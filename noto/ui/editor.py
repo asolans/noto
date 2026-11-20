@@ -21,10 +21,11 @@ from PySide6.QtGui import (
     QTextCursor,
     QTextFormat,
 )
-from PySide6.QtWidgets import QApplication, QPlainTextEdit
+from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
 
 from ..i18n import _
 from ..nucli.corrector import Diccionari, paraules
+from ..nucli.tipografia import substitucio
 
 COLUMNA_CARACTERS = 72
 
@@ -239,6 +240,10 @@ class Editor(QPlainTextEdit):
         self.setStyleSheet("QPlainTextEdit { background: palette(base); }")
         self.document().setDocumentMargin(24)
         self.ressaltador = Ressaltador(self.document())
+        self.tipografia = True
+        self.maquina_escriure = False
+        self.enfocament = False
+        self.cursorPositionChanged.connect(self._cursor_mogut)
 
     def text_cru(self) -> str:
         """El text sense cap substitució.
@@ -317,6 +322,55 @@ class Editor(QPlainTextEdit):
             self.ressaltador.corrector.afegeix(paraula)
             self.ressaltador.rehighlight()
 
+    # -- màquina d'escriure i enfocament (P8)
+
+    def posa_maquina_escriure(self, actiu: bool) -> None:
+        """La línia del cursor es queda al mig de la finestra."""
+        self.maquina_escriure = actiu
+        self.setCenterOnScroll(actiu)
+        if actiu:
+            self.centerCursor()
+
+    def posa_enfocament(self, actiu: bool) -> None:
+        """El paràgraf del cursor es veu normal i la resta, atenuada."""
+        self.enfocament = actiu
+        self._actualitza_enfocament()
+
+    def _cursor_mogut(self) -> None:
+        if self.maquina_escriure:
+            self.centerCursor()
+        if self.enfocament:
+            self._actualitza_enfocament()
+
+    def _paragraf(self) -> tuple[int, int]:
+        """Inici i final del paràgraf del cursor: les línies seguides que no són buides."""
+        bloc = self.textCursor().block()
+        primer = ultim = bloc
+        while primer.previous().isValid() and primer.previous().text().strip() and primer.text().strip():
+            primer = primer.previous()
+        while ultim.next().isValid() and ultim.next().text().strip() and ultim.text().strip():
+            ultim = ultim.next()
+        return primer.position(), ultim.position() + ultim.length() - 1
+
+    def _actualitza_enfocament(self) -> None:
+        if not self.enfocament:
+            self.setExtraSelections([])
+            return
+        pal = self.palette()
+        atenuat = _barreja(pal.color(QPalette.ColorRole.Text), pal.color(QPalette.ColorRole.Base), 0.65)
+        inici, fi = self._paragraf()
+        seleccions = []
+        for a, b in ((0, inici), (fi, self.document().characterCount() - 1)):
+            if b <= a:
+                continue
+            s = QTextEdit.ExtraSelection()
+            s.format.setForeground(atenuat)
+            s.cursor = QTextCursor(self.document())
+            s.cursor.setPosition(a)
+            s.cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+            seleccions.append(s)
+        self.setExtraSelections(seleccions)
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         columna = self.fontMetrics().averageCharWidth() * COLUMNA_CARACTERS
@@ -336,3 +390,20 @@ class Editor(QPlainTextEdit):
             self.escriptura_bloquejada.emit()
             return
         super().keyPressEvent(event)
+        if self.tipografia and len(event.text()) == 1 and event.text().isprintable():
+            self._tipografia()
+
+    def _tipografia(self) -> None:
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
+            return
+        linia = cursor.block().text()[: cursor.positionInBlock()]
+        s = substitucio(linia)
+        if s is None:
+            return
+        # Un pas de desfer propi: Ctrl+Z torna el que s'havia escrit tal com era.
+        cursor.beginEditBlock()
+        cursor.movePosition(QTextCursor.MoveOperation.Left, QTextCursor.MoveMode.KeepAnchor, s.llargada)
+        cursor.insertText(s.text)
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)

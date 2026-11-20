@@ -57,10 +57,10 @@ class Finestra(AmbCopia):
         cursor = self.f.editor.textCursor()
         cursor.movePosition(cursor.MoveOperation.End)
         self.f.editor.setTextCursor(cursor)
-        if text.isascii():
+        if text.isascii() and text.isprintable():
             QTest.keyClicks(self.f.editor, text)  # com si s'escrivís
         else:
-            cursor.insertText(text)  # QTest no sap teclejar fora de l'ASCII
+            cursor.insertText(text)  # QTest no sap teclejar salts de línia ni fora de l'ASCII
 
     def test_navegar_sense_editar_no_canvia_res(self):
         abans = self.bytes_()
@@ -118,6 +118,21 @@ class Finestra(AmbCopia):
         self.assertEqual(subratllats, {"canço"})  # ni l'enllaç ni l'Anna (és una fitxa)
         self.f._afegeix_al_diccionari("canço")
         self.assertEqual((self.projecte / "diccionari.txt").read_text(encoding="utf-8"), "canço\n")
+
+    def test_tipografia(self):
+        self.f.a_tipografia.setChecked(True)
+        self.f._commuta("tipografia")(True, desa=False)
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        self.escriu_al_final("\n")
+        self.escriu_al_final('--Va dir "hola" a l\'Anna...')
+        self.assertTrue(self.f.editor.text_cru().endswith("\n—Va dir «hola» a l’Anna…"))
+        # dins de la capçalera YAML no es toca res
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(len("---\nid: 0a1b2c3d"))
+        self.f.editor.setTextCursor(cursor)
+        QTest.keyClicks(self.f.editor, ' "x"')
+        self.assertIn('id: 0a1b2c3d "x"\n', self.f.editor.text_cru())
 
 
 if __name__ == "__main__":

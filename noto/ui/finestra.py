@@ -112,6 +112,10 @@ class FinestraPrincipal(QMainWindow):
 
         edita = self.menuBar().addMenu(_("&Edita"))
         self.a_tancat = accio(_("Permet editar el capítol tancat…"), None, self._demana_editar_tancat, edita)
+        edita.addSeparator()
+        self.a_tipografia = accio(
+            _("&Tipografia automàtica (« » — … ’)"), None, self._commuta("tipografia"), edita, checkable=True
+        )
 
         vista = self.menuBar().addMenu(_("&Visualitza"))
         self.a_concentracio = accio(
@@ -121,10 +125,41 @@ class FinestraPrincipal(QMainWindow):
             _("Corrector &ortogràfic"), QKeySequence(Qt.Key.Key_F7), self._commuta_corrector, vista, checkable=True
         )
         self.a_corrector.setChecked(config().value("editor/corrector", True, type=bool))
+        vista.addSeparator()
+        self.a_maquina = accio(
+            _("Mode &màquina d'escriure"), QKeySequence("Ctrl+Shift+M"), self._commuta("maquina_escriure"), vista,
+            checkable=True,
+        )
+        self.a_enfocament = accio(
+            _("Mode &enfocament"), QKeySequence("Ctrl+Shift+E"), self._commuta("enfocament"), vista, checkable=True
+        )
+        cfg = config()
+        for accio_, clau, defecte in (
+            (self.a_tipografia, "tipografia", True),
+            (self.a_maquina, "maquina_escriure", False),
+            (self.a_enfocament, "enfocament", False),
+        ):
+            accio_.setChecked(cfg.value(f"editor/{clau}", defecte, type=bool))
+            self._commuta(clau)(accio_.isChecked(), desa=False)
         sortir = QAction(self)
         sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         sortir.triggered.connect(lambda: self.a_concentracio.isChecked() and self.a_concentracio.trigger())
         self.addAction(sortir)
+
+    def _commuta(self, clau: str):
+        """Una preferència de l'editor que es recorda (tipografia, màquina d'escriure…)."""
+
+        def aplica(actiu: bool, desa: bool = True) -> None:
+            if clau == "tipografia":
+                self.editor.tipografia = actiu
+            elif clau == "maquina_escriure":
+                self.editor.posa_maquina_escriure(actiu)
+            elif clau == "enfocament":
+                self.editor.posa_enfocament(actiu)
+            if desa:
+                config().setValue(f"editor/{clau}", actiu)
+
+        return aplica
 
     def _dialeg_obre(self) -> None:
         carpeta = QFileDialog.getExistingDirectory(self, _("Obre un projecte"))
