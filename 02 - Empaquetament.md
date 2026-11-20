@@ -1,0 +1,66 @@
+# 02 · Empaquetament (2026-11-20)
+
+Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal·lar Python. Tots els paquets s'han de poder comprovar amb `--prova-arrencada`, que obre la finestra, escriu `arrencada correcta` i surt amb el codi 0.
+
+| Sistema | Paquet | Estat (2026-11-20) |
+|---|---|---|
+| Linux | Flatpak (`cat.noto.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
+| Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
+| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Recepta escrita, **sense provar**. |
+| Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
+
+## Identitat
+
+- **Identificador**: `cat.noto.Noto` **(provisional)**. L'han de fer servir el Flatpak, el fitxer `.desktop` i la finestra a Wayland (`setDesktopFileName`). Ha de ser un domini que controlem; s'ha de decidir abans de publicar res.
+- **Icona**: `noto/dades/noto.svg`. `empaquetament/pyinstaller/icona.py` en fa el `.ico` de Windows amb Qt.
+- **Llicència**: per decidir (principis, §3). El fitxer de metadades AppStream diu `LicenseRef-proprietary` mentre no es decideixi.
+
+## Linux: Flatpak
+
+```bash
+flatpak run org.flatpak.Builder --user --force-clean --install \
+    --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/cat.noto.Noto.yml
+flatpak run cat.noto.Noto --prova-arrencada
+```
+
+- Runtime `org.freedesktop.Platform` 26.08, no el de KDE: les rodes oficials de PySide6 ja porten Qt, i així no depenem del ritme del runtime de KDE.
+- Permisos: Wayland amb X11 de reserva, GPU i **tota la carpeta personal**. Els projectes i els vaults poden ser a qualsevol lloc, i Noto els ha de llegir sencers; amb el portal de fitxers només veuria el que s'obre un per un. No té xarxa (P11).
+- Ocupa 247 MB instal·lat, perquè PySide6-Essentials porta mòduls que no fem servir (QML, Quick). Es pot reduir més endavant amb més `cleanup`.
+- Només x86_64. Per a aarch64 cal afegir les rodes d'aquesta arquitectura.
+
+## Linux i Windows: PyInstaller
+
+La mateixa recepta (`empaquetament/pyinstaller/noto.spec`) serveix per als dos sistemes:
+
+```bash
+.venv/bin/python empaquetament/pyinstaller/icona.py build/icona
+.venv/bin/pyinstaller --noconfirm --distpath dist --workpath build/pyinstaller empaquetament/pyinstaller/noto.spec
+dist/noto/noto --prova-arrencada
+```
+
+A Linux fa una carpeta de 148 MB: 83 MB són Qt, i 31 MB d'aquests són les dades d'ICU.
+
+## Windows
+
+Des de l'arrel del projecte, en una màquina Windows amb Python 3.11 o posterior:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File empaquetament\windows\construeix.ps1
+```
+
+El guió:
+1. crea `.venv-windows`;
+2. passa les proves;
+3. fa l'executable;
+4. comprova que arrenca;
+5. si hi ha Inno Setup 6, fa `dist\instal-lador\noto-<versió>-windows-x64.exe`.
+
+L'instal·lador s'instal·la per a l'usuari, sense permisos d'administrador, i té els textos en català, castellà i anglès.
+
+Els fitxers d'aquesta carpeta porten BOM i salts CRLF, perquè Windows PowerShell 5.1 i Inno Setup llegeixin bé els accents.
+
+**Pendent de verificar a Windows**:
+- que les proves passen;
+- que l'executable arrenca;
+- que la configuració va a `%LOCALAPPDATA%\noto\noto.ini` i no al registre;
+- que el desat atòmic funciona amb un projecte sincronitzat (OneDrive, Syncthing).

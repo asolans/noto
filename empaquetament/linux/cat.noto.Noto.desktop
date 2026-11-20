@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Noto
+GenericName=Writing Studio
+GenericName[ca]=Taller d'escriptura
+GenericName[es]=Taller de escritura
+Comment=Write, organise books and do research in one application
+Comment[ca]=Escriure, organitzar llibres i fer recerca, en una sola aplicació
+Comment[es]=Escribir, organizar libros e investigar, en una sola aplicación
+Exec=noto-gui %f
+Icon=cat.noto.Noto
+Terminal=false
+Categories=Office;WordProcessor;
+Keywords=writing;novel;markdown;fabula;obsidian;escriure;novel·la;

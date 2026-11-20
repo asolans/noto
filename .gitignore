@@ -6,3 +6,5 @@ dist/
 .venv/
 # memòria cau de Noto (P1: es refà sola), excepte dins de les dades de prova
 /.noto/
+.flatpak-builder/
+.venv-windows/

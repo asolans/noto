@@ -177,6 +177,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-11-20 | Verificat: Fàbula obre i llegeix bé `fabula-lorem`. Encara cal contrastar-hi les regles provisionals de `01 - Format.md` (recomptes, títols, metadades). |
 | 2026-11-20 | Esquelet gràfic amb **Qt 6 i PySide6-Essentials 6.12** (`noto/ui/`): arbre del projecte, editor `QPlainTextEdit` amb Markdown viu, desat automàtic, recompte i capítols tancats. El text es llegeix amb `toRawText()` perquè `toPlainText()` canvia els espais no separables. La tria del toolkit queda pendent de confirmar fins que l'empaquetament funcioni a Linux i a Windows. |
 | 2026-11-20 | La configuració de la interfície és un fitxer INI a la carpeta de configuració del sistema (`~/.config/noto/noto.ini`), també a Windows, on `QSettings` faria servir el registre (P1). |
+| 2026-11-20 | Empaquetament (vegeu `02 - Empaquetament.md`): Flatpak amb el runtime de Freedesktop 26.08 i les rodes de PySide6, i PyInstaller per a Windows, amb instal·lador d'Inno Setup. Els dos paquets de Linux funcionen; el de Windows està per provar. Qt 6 i PySide6 queden confirmats per a Linux. L'identificador `cat.noto.Noto` és provisional. |
 
 ---
 
