@@ -171,8 +171,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_font(font)
         self.editor.blockSignals(False)
         self.editor.posa_columna(p.columna)
-        if self.editor.maquetacio.actiu != p.separacio_paragrafs:
-            self.editor.posa_separacio_paragrafs(p.separacio_paragrafs)
+        self.editor.posa_espai_paragrafs(p.espai_paragrafs)
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure)
         self.editor.posa_enfocament(p.enfocament)
@@ -193,9 +192,22 @@ class FinestraPrincipal(QMainWindow):
         self.prefs.desa()
         self.aplica_preferencies()
 
+    def _vista_previa(self, prefs: Preferencies) -> None:
+        """Mostra a l'editor la lletra i els espais del diàleg, sense desar res."""
+        desades = self.prefs
+        self.prefs = prefs
+        self.editor.blockSignals(True)  # que la vista prèvia no desi la font
+        try:
+            self.aplica_preferencies()
+        finally:
+            self.editor.blockSignals(False)
+            self.prefs = desades
+
     def _dialeg_preferencies(self) -> None:
-        dialeg = DialegPreferencies(self.prefs, self.editor.font_per_defecte, self)
-        if dialeg.exec() == QDialog.DialogCode.Accepted:
+        dialeg = DialegPreferencies(self.prefs, self.editor.font_per_defecte, self, self._vista_previa)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            self.aplica_preferencies()  # cancel·lat: es torna al que hi havia
+        else:
             idioma_abans = self.prefs.idioma
             self.prefs = dialeg.valors()
             self.prefs.desa()

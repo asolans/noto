@@ -59,7 +59,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 ## 4 bis. Paràgrafs
 
-Noto mostra cada línia del fitxer com un paràgraf: un sol Retorn es veu separat com si n'hi hagués dos, però al fitxer només hi ha un salt de línia (P2, P3). Els fitxers que ja separen els paràgrafs amb una línia buida es veuen igual que abans.
+Noto mostra cada línia del fitxer com un paràgraf: entre dues línies seguides s'hi veu un espai (per defecte, mitja línia; es tria a Preferències → Editor, del 0 al 200 %), però al fitxer només hi ha un salt de línia (P2, P3). Els fitxers que ja separen els paràgrafs amb una línia buida es veuen igual que abans.
 
 **Conseqüència per a l'exportació (pendent de decidir)**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. La compilació de Noto haurà de tractar cada línia com un paràgraf (per exemple, convertint els salts simples en dobles abans de passar el text a pandoc). Cal comprovar què fa Fàbula en compilar.
 

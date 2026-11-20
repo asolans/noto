@@ -29,6 +29,7 @@ from ..nucli.corrector import Diccionari, paraules
 from ..nucli.tipografia import substitucio
 
 COLUMNA_CARACTERS = 72
+ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
 MIDA_MINIMA, MIDA_MAXIMA = 6, 48  # punts sencers, com a qualsevol aplicació
 
 # Estats de bloc del ressaltador
@@ -231,8 +232,8 @@ _RE_LLISTA_O_TAULA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s|^\s*\|")
 class MaquetacioProsa(QPlainTextDocumentLayout):
     """Separa visualment els paràgrafs sense tocar el text.
 
-    Un sol Retorn al fitxer es veu com si n'hi hagués dos: entre dues línies de
-    text seguides s'afegeix l'alçada d'una línia. No s'afegeix res si ja hi ha
+    Entre dues línies de text seguides s'afegeix un espai: `proporcio` de
+    l'alçada d'una línia (1,0 = com si hi hagués dos Retorns; 0 = res). No s'afegeix res si ja hi ha
     una línia buida (els fitxers escrits amb doble Retorn es veuen igual), ni a
     la capçalera YAML, ni als blocs de codi, ni entre elements de llista o files
     de taula.
@@ -240,17 +241,17 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
 
     def __init__(self, document):
         super().__init__(document)
-        self.actiu = True
+        self.proporcio = ESPAI_PARAGRAFS / 100
         self.extra = 0.0
         self.actualitza()
 
     def actualitza(self) -> None:
-        self.extra = QFontMetricsF(self.document().defaultFont()).lineSpacing()
+        self.extra = QFontMetricsF(self.document().defaultFont()).lineSpacing() * self.proporcio
         self.requestUpdate()
 
     def separa(self, bloc) -> bool:
         seguent = bloc.next()
-        if not self.actiu or not seguent.isValid():
+        if self.extra <= 0 or not seguent.isValid():
             return False
         text, text_seguent = bloc.text(), seguent.text()
         if not text.strip() or not text_seguent.strip():
@@ -381,8 +382,12 @@ class Editor(QPlainTextEdit):
 
     # -- separació entre paràgrafs
 
-    def posa_separacio_paragrafs(self, activa: bool) -> None:
-        self.maquetacio.actiu = activa
+    def posa_espai_paragrafs(self, percentatge: int) -> None:
+        """Espai entre paràgrafs, en percentatge de l'alçada d'una línia (0: cap)."""
+        if self.maquetacio.proporcio == percentatge / 100:
+            return
+        self.maquetacio.proporcio = percentatge / 100
+        self.maquetacio.actualitza()
         doc = self.document()
         doc.markContentsDirty(0, doc.characterCount())
 

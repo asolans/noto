@@ -220,29 +220,44 @@ class Finestra(AmbCopia):
             self.assertEqual(self.f.editor.font().pointSize(), abans + 1, tecla)
         self.f.editor.restableix_mida()
 
-    def test_separacio_de_paragrafs(self):
+    def test_espai_entre_paragrafs(self):
         c = self.capitol("40-sense-capcalera.md")
         self.f.obre_element(c)
+        self.f._canvia_preferencia("espai_paragrafs", 100)
         self.f.editor.selectAll()
         self.f.editor.insertPlainText("Primer.\nSegon.\n\nTercer.")
         self.app.processEvents()
         doc = self.f.editor.document()
         maqueta = doc.documentLayout()
-        alcades = [maqueta.blockBoundingRect(doc.findBlockByNumber(i)).height() for i in range(4)]
-        self.assertGreater(alcades[0], alcades[1] * 1.5)  # «Primer.» té espai a sota
-        self.assertAlmostEqual(alcades[1], alcades[2])  # «Segon.» ja té una línia buida a sota
+
+        def alcada(n):
+            return maqueta.blockBoundingRect(doc.findBlockByNumber(n)).height()
+
+        linia = alcada(2)  # la línia buida: una línia normal
+        self.assertAlmostEqual(alcada(0), 2 * linia, delta=1)  # 100 %: com dos Retorns
+        self.assertAlmostEqual(alcada(1), linia, delta=1)  # ja té una línia buida a sota
         self.assertEqual(self.f.editor.text_cru(), "Primer.\nSegon.\n\nTercer.")  # el text no canvia
         # escriure a la línia buida canvia la separació de l'anterior
         cursor = self.f.editor.textCursor()
         cursor.setPosition(len("Primer.\nSegon.\n"))
         cursor.insertText("x")
         self.app.processEvents()
-        self.assertGreater(maqueta.blockBoundingRect(doc.findBlockByNumber(1)).height(), alcades[1] * 1.5)
-        self.f._canvia_preferencia("separacio_paragrafs", False)
-        self.app.processEvents()
-        self.assertAlmostEqual(maqueta.blockBoundingRect(doc.findBlockByNumber(0)).height(), alcades[1])
-        self.f._canvia_preferencia("separacio_paragrafs", True)
+        self.assertAlmostEqual(alcada(1), 2 * linia, delta=1)
+        for percentatge, esperat in ((50, 1.5), (0, 1.0)):
+            self.f._canvia_preferencia("espai_paragrafs", percentatge)
+            self.app.processEvents()
+            self.assertAlmostEqual(alcada(0), esperat * linia, delta=1, msg=percentatge)
         self.f.editor.document().setModified(False)
+
+    def test_vista_previa_i_cancel_la(self):
+        self.f._canvia_preferencia("espai_paragrafs", 50)
+        self.f._vista_previa(type(self.f.prefs)(**{**vars(self.f.prefs), "espai_paragrafs": 150, "columna": 50}))
+        self.assertEqual(self.f.editor.maquetacio.proporcio, 1.5)
+        self.assertEqual(self.f.editor.columna, 50)
+        self.assertEqual(self.f.prefs.espai_paragrafs, 50)  # no s'ha desat res
+        self.f.aplica_preferencies()  # el que fa «Cancel·la»
+        self.assertEqual(self.f.editor.maquetacio.proporcio, 0.5)
+        self.assertEqual(self.f.editor.columna, self.f.prefs.columna)
 
     def test_les_linies_llargues_s_ajusten_a_la_columna(self):
         """Es va escapar: el text s'ajustava a l'amplada de l'editor i no a la de la columna."""

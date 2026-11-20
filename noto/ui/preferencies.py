@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _
 from .config import config
-from .editor import COLUMNA_CARACTERS, MIDA_MAXIMA, MIDA_MINIMA
+from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, MIDA_MAXIMA, MIDA_MINIMA
 
 IDIOMES = [("ca", "Català"), ("es", "Castellano")]
 
@@ -36,7 +36,7 @@ class Preferencies:
     font_familia: str = ""  # buit: la del sistema
     font_mida: int = 0  # en punts; 0: la per defecte
     columna: int = COLUMNA_CARACTERS
-    separacio_paragrafs: bool = True
+    espai_paragrafs: int = ESPAI_PARAGRAFS  # % d'una línia; 0: cap
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -52,7 +52,7 @@ class Preferencies:
         "font_familia": "editor/font_familia",
         "font_mida": "editor/font_mida",
         "columna": "editor/columna",
-        "separacio_paragrafs": "editor/separacio_paragrafs",
+        "espai_paragrafs": "editor/espai_paragrafs",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "enfocament": "editor/enfocament",
@@ -62,7 +62,7 @@ class Preferencies:
     }
 
     # Límits dels valors numèrics: el que en surt es retalla.
-    LIMITS = {"font_mida": (0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60)}
+    LIMITS = {"espai_paragrafs": (0, 200), "font_mida": (0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60)}
 
     @classmethod
     def llegeix(cls) -> "Preferencies":
@@ -102,8 +102,10 @@ class Preferencies:
 
 
 class DialegPreferencies(QDialog):
-    def __init__(self, prefs: Preferencies, font_sistema: QFont, parent=None):
+    def __init__(self, prefs: Preferencies, font_sistema: QFont, parent=None, vista_previa=None):
+        """`vista_previa(Preferencies)`, si n'hi ha, es crida a cada canvi per veure'l a l'editor."""
         super().__init__(parent)
+        self._vista_previa = vista_previa
         self.setWindowTitle(_("Preferències"))
         self._font_sistema = font_sistema
         pestanyes = QTabWidget()
@@ -119,8 +121,11 @@ class DialegPreferencies(QDialog):
         f.addRow(_("Tipus de lletra:"), self.familia)
         f.addRow(_("Mida:"), self.mida)
         f.addRow(_("Amplada de la columna de text:"), self.columna)
-        self.separacio = QCheckBox(_("Separa visualment els paràgrafs (un Retorn es veu com dos)"))
-        f.addRow(self.separacio)
+        self.espai = QSpinBox(suffix=_(" % d'una línia"), singleStep=10)
+        self.espai.setRange(0, 200)
+        self.espai.setSpecialValueText(_("cap"))
+        self.espai.setToolTip(_("Espai que es veu entre dues línies seguides. El fitxer no canvia."))
+        f.addRow(_("Espai entre paràgrafs:"), self.espai)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -177,6 +182,12 @@ class DialegPreferencies(QDialog):
         disposicio.addWidget(pestanyes)
         disposicio.addWidget(botons)
         self._mostra(prefs)
+        if vista_previa is not None:
+            for senyal in (
+                self.familia.currentFontChanged, self.mida.valueChanged,
+                self.columna.valueChanged, self.espai.valueChanged,
+            ):
+                senyal.connect(lambda *_: self._vista_previa(self.valors()))
 
     def _mostra(self, p: Preferencies) -> None:
         self._mostrades = p
@@ -186,7 +197,7 @@ class DialegPreferencies(QDialog):
         self._familia_mostrada = self.familia.currentFont().family()
         self._mida_mostrada = self.mida.value()
         self.columna.setValue(p.columna)
-        self.separacio.setChecked(p.separacio_paragrafs)
+        self.espai.setValue(p.espai_paragrafs)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.enfocament.setChecked(p.enfocament)
@@ -202,7 +213,7 @@ class DialegPreferencies(QDialog):
             font_familia=self._mostrades.font_familia if familia == self._familia_mostrada else familia,
             font_mida=self._mostrades.font_mida if mida == self._mida_mostrada else mida,
             columna=self.columna.value(),
-            separacio_paragrafs=self.separacio.isChecked(),
+            espai_paragrafs=self.espai.value(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             enfocament=self.enfocament.isChecked(),
