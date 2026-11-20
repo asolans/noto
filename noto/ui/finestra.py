@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
-from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -26,7 +26,9 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import corrector as corr
-from ..nucli import gestio, sincronitzacio, versions
+from ..nucli import fitxer, gestio, sincronitzacio, versions
+from ..nucli import metadades as md
+from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
@@ -34,9 +36,10 @@ from ..nucli.fitxer import codifica as fitxer_codifica
 from ..nucli.projecte import Capitol, CapitolTancat, CopiaEnConflicte, Element, Fitxa, NoEsProjecte, Projecte
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte
-from .cerca import BarraCerca
+from .cerca import BarraCerca, a_utf16
 from .config import carpeta_dades, config
 from .editor import Editor
+from .metadades import CAPITOL, PanellMetadades
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
@@ -54,6 +57,9 @@ ESPERA_DIARI_MS = 30_000
 # Mentre hi ha canvis sense desar, se'n guarda una còpia de recuperació com a molt
 # cada tants mil·lisegons, encara que no es pari d'escriure (P4).
 ESPERA_RECUPERACIO_MS = 5000
+
+# El panell de metadades segueix el cursor (l'escena on és), però no a cada tecla.
+ESPERA_PANELL_MS = 150
 
 CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
 
@@ -99,11 +105,17 @@ class FinestraPrincipal(QMainWindow):
         capsa.addWidget(self.editor, 1)
         capsa.addWidget(self.barra_cerca)
 
+        self.panell = PanellMetadades()
+        self.panell.canvi.connect(self.aplica_metadada)
+        self.panell.obre_tancat.connect(self._obre_tancat)
+
         self.divisor = QSplitter()
         self.divisor.addWidget(self.arbre)
         self.divisor.addWidget(zona_editor)
+        self.divisor.addWidget(self.panell)
         self.divisor.setStretchFactor(1, 1)
-        self.divisor.setSizes([280, 900])
+        self.divisor.setCollapsible(1, False)
+        self.divisor.setSizes([260, 820, 300])
         self.setCentralWidget(self.divisor)
 
         self.l_paraules = QLabel()
@@ -129,6 +141,9 @@ class FinestraPrincipal(QMainWindow):
         self._t_recuperacio = QTimer(self, singleShot=True, interval=ESPERA_RECUPERACIO_MS)
         self._t_recuperacio.timeout.connect(self.guarda_recuperacio)
         self._inici_avui: tuple[str, int] | None = None
+        self._t_panell = QTimer(self, singleShot=True, interval=ESPERA_PANELL_MS)
+        self._t_panell.timeout.connect(self.actualitza_panell)
+        self.editor.cursorPositionChanged.connect(self._t_panell.start)
 
         # P3: el fitxer obert es vigila, i també es comprova en tornar a la finestra.
         self._vigilant = QFileSystemWatcher(self)
@@ -146,6 +161,9 @@ class FinestraPrincipal(QMainWindow):
         self._accions()
         self.prefs = Preferencies.llegeix()
         self.aplica_preferencies()
+        visible = config().value("finestra/metadades", True)
+        self.a_panell.setChecked(visible not in (False, "false"))
+        self.panell.setVisible(self.a_panell.isChecked())
         self.editor.font_canviada.connect(self._font_canviada)
         self._actualitza_titol()
         self.resize(1200, 800)
@@ -248,6 +266,9 @@ class FinestraPrincipal(QMainWindow):
         vista.addSeparator()
         self.a_concentracio = accio(
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
+        )
+        self.a_panell = accio(
+            "metadades", _("Panell de &metadades"), ["F9"], self._mostra_panell, vista, checkable=True
         )
         self.a_corrector = accio(
             "corrector", _("Corrector &ortogràfic"), ["F7"],
@@ -426,8 +447,15 @@ class FinestraPrincipal(QMainWindow):
         elif self.a_concentracio.isChecked():
             self.a_concentracio.trigger()
 
+    def _mostra_panell(self, visible: bool) -> None:
+        self.panell.setVisible(visible and not self.a_concentracio.isChecked())
+        config().setValue("finestra/metadades", visible)
+        if visible:
+            self.actualitza_panell()
+
     def _concentracio(self, actiu: bool) -> None:
         self.arbre.setVisible(not actiu)
+        self.panell.setVisible(not actiu and self.a_panell.isChecked())
         self.statusBar().setVisible(not actiu)
         self.menuBar().setVisible(not actiu)
         if actiu:
@@ -986,6 +1014,7 @@ class FinestraPrincipal(QMainWindow):
             self.arbre.setCurrentItem(item)
         self._recompta()
         self._actualitza_titol()
+        self.actualitza_panell()
         return True
 
     def _mostra_text(self, conserva_posicio: bool = False) -> None:
@@ -1104,6 +1133,124 @@ class FinestraPrincipal(QMainWindow):
         boto = caixa.clickedButton()
         return CONSERVA if boto is conserva else CARREGA if carrega is not None and boto is carrega else DESPRES
 
+    # ------------------------------------------------------------ metadades
+
+    def escena_del_cursor(self) -> int | None:
+        """L'índex de l'escena on és el cursor (per línies: no depèn de com compta Qt)."""
+        c = self.element
+        if not isinstance(c, Capitol) or not c.escenes:
+            return None
+        linia = self.editor.textCursor().blockNumber() - c.capcalera.text().count("\n")
+        cos, index, vist, linies = c.document.cos, None, 0, 0
+        for i, e in enumerate(c.escenes):
+            linies += cos.count("\n", vist, e.inici)
+            vist = e.inici
+            if linies > linia:
+                break
+            index = i
+        return index
+
+    def actualitza_panell(self, recompte: tuple[int, list[int]] | None = None) -> None:
+        if not self.panell.isVisible():
+            return
+        # El model no es torna a llegir de l'editor aquí (P8): ho fa el recompte quan
+        # l'usuari s'atura, i llavors també crida aquesta funció.
+        c = self.element if isinstance(self.element, Capitol) else None
+        self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._es_tancat(),
+                           paraules=recompte)
+
+    def _substitueix_text(self, nou: str) -> None:
+        """Posa `nou` a l'editor canviant només el tros diferent: un sol pas de desfer i el cursor on era."""
+        vell = self.editor.text_cru()
+
+        def comu(a: str, b: str, des_del_final: bool, maxim: int) -> int:
+            # Cerca binària amb comparacions de trossos: ràpid també amb el llibre en un sol fitxer.
+            lo, hi = 0, maxim
+            while lo < hi:
+                mig = (lo + hi + 1) // 2
+                igual = a[len(a) - mig:] == b[len(b) - mig:] if des_del_final else a[:mig] == b[:mig]
+                lo, hi = (mig, hi) if igual else (lo, mig - 1)
+            return lo
+
+        i = comu(vell, nou, False, min(len(vell), len(nou)))
+        j = comu(vell, nou, True, min(len(vell), len(nou)) - i)
+        (inici, fi), = a_utf16(vell, [(i, len(vell) - j)])
+        cursor = QTextCursor(self.editor.document())
+        cursor.setPosition(inici)
+        cursor.setPosition(fi, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(nou[i:len(nou) - j])
+
+    def _instantania_metadades(self, c: Capitol) -> None:
+        """P4: abans del primer canvi de metadades de la sessió, l'estat del disc a .versions/.
+
+        Si encara no s'ha desat res, ja la fa el primer desat. Una per document i sessió,
+        perquè cada camp del panell no en deixi una de nova.
+        """
+        if c.instantania is None or getattr(c, "instantania_metadades", False):
+            return
+        dades = fitxer.llegeix_dades(c.cami)
+        if dades is not None:
+            versions.desa(self.projecte.arrel, c.relatiu, dades[0])
+        c.instantania_metadades = True
+
+    def aplica_metadada(self, ambit, camp: str, valor) -> bool:
+        """Escriu un camp del panell al capítol obert (CAPITOL) o a una escena (el seu índex) i desa."""
+        c = self.element
+        if not isinstance(c, Capitol) or (self._es_tancat() and camp != "tancat"):
+            return False
+        text = self.editor.text_cru()
+        if c.document.salt == "\r\n":
+            text = text.replace("\n", "\r\n")
+        doc = Document.de_text(text)
+        try:
+            if ambit == CAPITOL:
+                canviat = md.posa_capitol(doc, camp, valor)
+            else:
+                escenes = analitza(doc.cos).escenes
+                if not isinstance(ambit, int) or ambit >= len(escenes):
+                    return False
+                cos = md.posa_escena(doc.cos, escenes[ambit], camp, valor, doc.salt)
+                canviat, doc.cos = cos != doc.cos, cos
+        except (md.ValorNoValid, ClauNoInterpretada) as e:
+            if isinstance(e, ClauNoInterpretada):
+                e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
+            self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
+            self.panell.mostra(self.projecte, None)  # torna a mostrar el que hi ha
+            self.actualitza_panell()
+            return False
+        if not canviat:
+            return False
+        self._instantania_metadades(c)
+        nou = doc.text()
+        if c.document.salt == "\r\n":
+            nou = nou.replace("\r\n", "\n")
+        self._substitueix_text(nou)
+        permet = self._permet_tancat
+        self._permet_tancat = True  # el canvi l'ha demanat l'usuari des del panell
+        try:
+            desat = self.desa()
+        finally:
+            self._permet_tancat = permet
+        if camp == "tancat":
+            self._permet_tancat = False
+            self.editor.setReadOnly(self._es_tancat())
+            self.a_tancat.setEnabled(self._es_tancat())
+            self._actualitza_titol()
+        self._recompta()
+        return desat
+
+    def _obre_tancat(self) -> None:
+        """Desmarcar «tancat» al panell: com escriure-hi, cal confirmar-ho."""
+        c = self.element
+        if not isinstance(c, Capitol) or not c.tancat:
+            return
+        resposta = QMessageBox.question(
+            self, _("Capítol tancat"),
+            _("Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(c.titol),
+        )
+        if resposta == QMessageBox.StandardButton.Yes:
+            self.aplica_metadada(CAPITOL, "tancat", False)
+
     # ------------------------------------------------------------ corrector
 
     def _idioma(self) -> str:
@@ -1164,6 +1311,7 @@ class FinestraPrincipal(QMainWindow):
             self.editor.setReadOnly(False)
             self.a_tancat.setEnabled(False)
             self._actualitza_titol()
+            self.actualitza_panell()
 
     def _sincronitza_model(self) -> None:
         """Passa el text de l'editor al model, amb el salt de línia del fitxer."""
@@ -1202,6 +1350,7 @@ class FinestraPrincipal(QMainWindow):
             manuscrit.setText(1, str(sum(int(manuscrit.child(i).text(1)) for i in range(manuscrit.childCount()))))
         elif item is not None and not self.element.nomes_lectura:
             item.setText(0, self.element.titol)
+        self.actualitza_panell(recompte if isinstance(self.element, Capitol) else None)
 
     # ------------------------------------------------------------ recuperació
 

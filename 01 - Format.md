@@ -153,3 +153,25 @@ Es fa en dues fases, perquè dos capítols es poden intercanviar el nom: primer 
 **Retirar**. El capítol o la fitxa van a la paperera (§9). Els altres no es renumeren.
 
 **Projectes recents i preferits**. No són del projecte, sinó de l'usuari: `[projectes]` de `noto.ini` (`recents`, com a molt 15, el darrer obert primer; `preferits`, en l'ordre en què s'hi han afegit; `carpeta_nous`, on es va crear l'últim projecte). Només hi ha camins: el títol es llegeix de `projecte.md` cada vegada.
+
+## 12. Metadades del capítol i de l'escena
+
+Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
+
+**Capítol**: `estat`, `pov`, `lloc`, `data`, `personatges`, `sinopsi`, `objectiu` i `tancat`, a la capçalera.
+
+- Canviar un camp reescriu només la seva línia (§2); un camp que no hi era va al final de la capçalera. Buidar-lo **treu la clau**, en lloc de deixar-la buida.
+- `personatges` és una llista: s'escriu en línia o en bloc segons com ja hi fos (en línia si és nova). Al panell, separats per comes.
+- Tots els valors són d'una sola línia (P2): els espais i els salts de línia de la sinopsi es redueixen a un espai.
+- `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. `objectiu`: un nombre de paraules més gran que zero. Un valor que no ho compleix no s'escriu.
+- `tancat`: tancar-lo escriu `tancat: si`; obrir-lo **treu la clau** **(provisional)**: cal veure si Fàbula hi escriu `no`. Obrir-lo des del panell demana confirmació, com escriure-hi.
+- Una clau que Noto no interpreta (amb una estructura niada, §2) no es canvia: s'avisa i no s'escriu res.
+
+**Escena**: `pov`, `lloc`, `data`, `personatges`, `sinopsi` i `estat`, al comentari d'una línia just sota el `###` (annex A).
+
+- Es reescriu aquella línia, `<!-- clau: valor; clau: valor -->`, amb el salt i el sagnat que ja tenia. Els camps que ja hi eren conserven l'ordre; un de nou va al final. Si es buiden tots, la línia desapareix.
+- Si l'escena no en tenia, s'afegeix just sota el títol, encara que a sota hi hagi un altre comentari (que no és de metadades i es conserva).
+- Un valor no pot tenir `;` ni `-->`, perquè trencarien el comentari.
+- El que l'escena no diu, ho hereta del capítol. El panell ho mostra en gris i no ho escriu a l'escena.
+
+**Al document obert**. El canvi s'aplica al text de l'editor substituint només el tros que canvia: es pot desfer amb Ctrl+Z i el cursor no es mou. Després es desa de seguida. Abans del primer canvi de metadades d'un document en una sessió, si ja s'havia desat, l'estat del disc es desa a `.versions/` (P4); si encara no, ja ho fa el primer desat. Només una vegada per document i sessió, perquè cada camp del panell no en deixi una de nova.

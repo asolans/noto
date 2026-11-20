@@ -1,0 +1,126 @@
+"""Metadades d'un capítol i de les seves escenes (`01 - Format.md`, §12).
+
+Les del capítol són claus de la capçalera: canviar-ne una toca només la seva
+línia (P3) i buidar-la la treu. Les d'una escena són al comentari d'una línia
+just sota el `###` (annex A): es reescriu aquella línia i prou; si s'hi buiden
+tots els camps, la línia desapareix, i si no n'hi havia, s'afegeix.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .document import Document
+from .escenes import CAMPS as CAMPS_ESCENA
+from .escenes import Escena, data_valida
+from .text import salt_de
+
+CAMPS_CAPITOL = ("estat", "pov", "lloc", "data", "personatges", "sinopsi", "objectiu", "tancat")
+LLISTES = {"personatges"}
+
+_RE_SAGNAT = re.compile(r"[ \t]*")
+
+
+class ValorNoValid(ValueError):
+    """El valor no es pot escriure en aquest camp (una data mal formada, un `;` en una escena…)."""
+
+
+def llista_de_text(text: str) -> list[str]:
+    """`Anna, Neus` → `["Anna", "Neus"]`."""
+    return [p.strip() for p in text.split(",") if p.strip()]
+
+
+def normalitza(camp: str, valor, escena: bool = False):
+    """Comprova i neteja un valor. Torna `""` (o `[]`) per a un camp buit."""
+    if camp == "tancat":
+        if escena:
+            raise ValorNoValid("una escena no es pot tancar")
+        return bool(valor)
+    if camp in LLISTES and not escena:
+        valors = llista_de_text(valor) if isinstance(valor, str) else [str(v).strip() for v in valor if str(v).strip()]
+        for v in valors:
+            if "\n" in v:
+                raise ValorNoValid(v)
+        return valors
+    if isinstance(valor, (list, tuple)):
+        valor = ", ".join(str(v).strip() for v in valor if str(v).strip())
+    # Una sola línia (P2: YAML pla; el comentari de l'escena també és d'una línia).
+    valor = " ".join(str(valor).split())
+    if not valor:
+        return ""
+    if camp == "data" and not data_valida(valor):
+        raise ValorNoValid(f"la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {valor}")
+    if camp == "objectiu":
+        if not valor.isdigit() or int(valor) <= 0:
+            raise ValorNoValid(f"l'objectiu ha de ser un nombre de paraules: {valor}")
+        valor = str(int(valor))
+    if escena:
+        if camp not in CAMPS_ESCENA:
+            raise ValorNoValid(f"camp d'escena desconegut: {camp}")
+        if ";" in valor or "-->" in valor:
+            raise ValorNoValid(f"una metadada d'escena no pot contenir «;» ni «-->»: {valor}")
+    return valor
+
+
+# ------------------------------------------------------------ capítol
+
+
+def valor_capitol(doc: Document, camp: str):
+    if camp == "tancat":
+        return (doc.capcalera.text_de("tancat") or "").strip() == "si"
+    if camp in LLISTES:
+        return doc.capcalera.llista(camp)
+    return doc.capcalera.text_de(camp) or ""
+
+
+def posa_capitol(doc: Document, camp: str, valor) -> bool:
+    """Canvia un camp de la capçalera del capítol. Torna si ha canviat res."""
+    if camp not in CAMPS_CAPITOL:
+        raise ValorNoValid(f"camp de capítol desconegut: {camp}")
+    valor = normalitza(camp, valor)
+    if valor == valor_capitol(doc, camp):
+        return False
+    cap = doc.capcalera
+    if camp == "tancat":
+        # **(provisional)**: per obrir-lo es treu la clau, en lloc d'escriure-hi «no».
+        if valor:
+            cap.posa("tancat", "si")
+        else:
+            cap.treu("tancat")
+    elif valor in ("", []):
+        cap.treu(camp)
+    else:
+        cap.posa(camp, valor)
+    return True
+
+
+# ------------------------------------------------------------ escena
+
+
+def formata_escena(camps: dict[str, str]) -> str:
+    return "<!-- " + "; ".join(f"{k}: {v}" for k, v in camps.items()) + " -->"
+
+
+def posa_escena(cos: str, escena: Escena, camp: str, valor, salt: str = "\n") -> str:
+    """El cos amb un camp de l'escena canviat. Si no canvia res, el mateix cos.
+
+    Es conserva l'ordre dels camps que ja hi eren; un camp nou va al final.
+    """
+    valor = normalitza(camp, valor, escena=True)
+    camps = dict(escena.metadades or {})
+    if camps.get(camp, "") == valor:
+        return cos
+    if valor:
+        camps[camp] = valor
+    else:
+        camps.pop(camp, None)
+    if escena.meta_inici is not None:
+        linia = cos[escena.meta_inici : escena.meta_fi]
+        sagnat = _RE_SAGNAT.match(linia).group(0)
+        nova = sagnat + formata_escena(camps) + salt_de(linia, "") if camps else ""
+        return cos[: escena.meta_inici] + nova + cos[escena.meta_fi :]
+    fi_titol = cos.find("\n", escena.inici)
+    if fi_titol < 0:  # el títol és l'última línia i no té salt
+        return cos + salt + formata_escena(camps)
+    salt_titol = "\r\n" if fi_titol > 0 and cos[fi_titol - 1] == "\r" else "\n"
+    return cos[: fi_titol + 1] + formata_escena(camps) + salt_titol + cos[fi_titol + 1 :]

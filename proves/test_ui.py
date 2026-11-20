@@ -900,3 +900,145 @@ class Projectes(BaseFinestra):
         self.f.projectes.obert(altre)
         entrades = self.f._entrades_projectes()
         self.assertEqual([e.detall for e in entrades], [str(altre)])
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class PanellDeMetadades(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()  # el panell només s'omple si es veu
+        self.p = self.f.panell
+        self.c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(self.c)
+
+    def cursor_a(self, text):
+        pos = self.f.editor.text_cru().index(text)
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(pos)
+        self.f.editor.setTextCursor(cursor)
+        self.f.actualitza_panell()
+
+    def escriu_camp(self, w, text):
+        w.setFocus()
+        w.selectAll()
+        if text:
+            QTest.keyClicks(w, text)
+        else:
+            QTest.keyClick(w, Qt.Key.Key_Backspace)
+        QTest.keyClick(w, Qt.Key.Key_Return)
+
+    def test_mostra_el_capitol_i_l_escena_del_cursor(self):
+        self.assertEqual(self.p.c["pov"].text(), "Anna")
+        self.assertEqual(self.p.c["personatges"].text(), "Anna, Neus")
+        self.assertEqual(self.p.c["objectiu"].value(), 4000)
+        self.assertRegex(self.p.c_progres.text(), r"de 4\D?000 paraules")
+        self.assertFalse(self.p.g_escena.isVisible())  # el cursor és al principi
+        self.cursor_a("Duis aute")
+        self.assertEqual(self.p.escena, 1)
+        self.assertTrue(self.p.e_titol.text().startswith("Consectetur"))
+        self.assertEqual(self.p.e["pov"].text(), "")
+        self.assertEqual(self.p.e["pov"].placeholderText(), "Anna")  # heretat del capítol
+        self.assertEqual(self.p.e["sinopsi"].text(), "Una escena sense pov propi")
+        self.cursor_a("Lorem ipsum dolor sit amet, consectetur")
+        self.assertEqual(self.p.escena, 0)
+        self.assertEqual(self.p.e["pov"].text(), "Neus")
+
+    def test_canvi_al_capitol_es_desa_i_es_pot_desfer(self):
+        abans = self.c.cami.read_bytes()
+        self.escriu_camp(self.p.c["pov"], "Neus")
+        text = self.c.cami.read_text()
+        self.assertIn("pov: Neus\n", text)
+        self.assertEqual(len(text.splitlines()), len(abans.decode().splitlines()))
+        self.assertIn("pov: Neus", self.f.editor.text_cru())
+        self.assertFalse(self.f.editor.document().isModified())
+        self.f.editor.undo()
+        self.assertIn("pov: Anna", self.f.editor.text_cru())
+        self.assertTrue(self.f.desa())
+        self.assertEqual(self.c.cami.read_bytes(), abans)
+
+    def test_el_cursor_no_es_mou(self):
+        self.cursor_a("exercitation")
+        pos = self.f.editor.textCursor().position()
+        self.escriu_camp(self.p.c["lloc"], "El pou")
+        nou = self.f.editor.text_cru().index("exercitation")
+        self.assertEqual(self.f.editor.textCursor().position(), nou)
+        self.assertEqual(nou, pos - len("Mas Roig") + len("El pou"))
+
+    def test_canvi_a_l_escena(self):
+        self.cursor_a("Duis aute")
+        self.escriu_camp(self.p.e["pov"], "Neus")
+        self.assertIn("<!-- personatges: Anna, Neus; sinopsi: Una escena sense pov propi; pov: Neus -->",
+                      self.c.cami.read_text())
+        self.assertEqual(self.p.escena, 1)
+        self.assertEqual(self.p.e["pov"].text(), "Neus")
+
+    def test_estat_amb_la_llista_del_projecte(self):
+        w = self.p.c["estat"]
+        self.assertEqual([w.itemText(i) for i in range(w.count())], ["", "esborrany", "revisat", "final"])
+        w.setCurrentIndex(3)
+        w.activated.emit(3)
+        self.assertIn("estat: final\n", self.c.cami.read_text())
+        self.assertIn("estat final", self.f._items[id(self.c)].toolTip(0).replace(":", ""))
+
+    def test_valor_no_valid(self):
+        abans = self.c.cami.read_bytes()
+        self.escriu_camp(self.p.c["data"], "ahir")
+        self.assertEqual(self.c.cami.read_bytes(), abans)
+        self.assertIn("No s'ha canviat", self.f.statusBar().currentMessage())
+        self.assertEqual(self.p.c["data"].text(), "1936-07-18")
+
+    def test_buidar_treu_la_clau(self):
+        self.escriu_camp(self.p.c["lloc"], "")
+        self.assertNotIn("\nlloc:", self.c.cami.read_text())  # la de la capçalera; la de l'escena es queda
+
+    def test_sinopsi_en_sortir(self):
+        w = self.p.c["sinopsi"]
+        w.setFocus()
+        w.selectAll()
+        w.insertPlainText("Una\nsinopsi nova")
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QFocusEvent
+        QApplication.sendEvent(w, QFocusEvent(QEvent.Type.FocusOut))  # sense pantalla, el focus no surt sol
+        self.assertIn("sinopsi: Una sinopsi nova\n", self.c.cami.read_text())
+
+    def test_tancar_i_obrir(self):
+        self.p.c["tancat"].setChecked(True)
+        self.assertIn("tancat: si\n", self.c.cami.read_text())
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertFalse(self.p.c["pov"].isEnabled())
+        self.assertTrue(self.f._items[id(self.c)].text(0).endswith("🔒"))
+        self.p.c["tancat"].setChecked(False)  # demana confirmació (la prova diu que sí)
+        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertNotIn("tancat", self.c.cami.read_text())
+        self.assertFalse(self.f.editor.isReadOnly())
+        self.assertTrue(self.p.c["pov"].isEnabled())
+
+    def test_capitol_tancat_crlf(self):
+        c = self.capitol("20-dolor-sit.md")
+        self.f.obre_element(c)
+        self.assertFalse(self.p.c["pov"].isEnabled())
+        self.f._demana_editar_tancat()
+        self.assertTrue(self.p.c["pov"].isEnabled())
+        self.escriu_camp(self.p.c["pov"], "Anna")
+        dades = c.cami.read_bytes()
+        self.assertIn(b"pov: Anna\r\n---\r\n", dades)
+        self.assertNotIn(b"\r\r", dades)
+        self.assertEqual(dades.count(b"\n"), dades.count(b"\r\n"))
+
+    def test_fitxa_i_panell_amagat(self):
+        self.f.obre_element(self.f.projecte.grups["personatges"][0])
+        self.assertFalse(self.p.g_capitol.isVisible())
+        self.assertTrue(self.p.buit.isVisible())
+        self.f.a_panell.trigger()
+        self.assertFalse(self.p.isVisible())
+        self.f.a_panell.trigger()
+        self.assertTrue(self.p.isVisible())
+
+    def test_instantania_un_cop_per_sessio(self):
+        self.escriu_al_final("x")
+        self.assertTrue(self.f.desa())  # primera instantània: l'original
+        carpeta = self.projecte / ".versions" / "manuscrit"
+        n = len(list(carpeta.glob("10-lorem-ipsum.*")))
+        self.escriu_camp(self.p.c["pov"], "Neus")
+        self.escriu_camp(self.p.c["lloc"], "El pou")
+        self.assertEqual(len(list(carpeta.glob("10-lorem-ipsum.*"))), n + 1)
