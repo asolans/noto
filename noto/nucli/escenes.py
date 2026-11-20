@@ -6,12 +6,15 @@ import re
 from dataclasses import dataclass, field
 
 from .marques import Zones, zones as calcula_zones
-from .text import contingut, linies
+from .text import contingut
 
 CAMPS = ("pov", "lloc", "data", "personatges", "sinopsi", "estat")
 
 _RE_ESCENA = re.compile(r"^###(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*$")
 _RE_TITOL = re.compile(r"^ {0,3}#(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*$")
+# Les mateixes, per cercar a tot el text d'una vegada (inclouen el salt de línia).
+_RE_ESCENA_M = re.compile(r"^###(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*\r?(?:\n|\Z)", re.M)
+_RE_TITOL_M = re.compile(r"^ {0,3}#(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*\r?$", re.M)
 _RE_META = re.compile(r"[ \t]*<!--(?P<interior>.*?)-->[ \t]*")
 _RE_CAMP = re.compile(r"(?P<clau>[^\W\d][\w-]*)[ \t]*:[ \t]*(?P<valor>.*)")
 _RE_DATA = re.compile(r"\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?")
@@ -62,30 +65,27 @@ def data_valida(valor: str) -> bool:
 def analitza(cos: str, zones: Zones | None = None) -> Estructura:
     zones = zones if zones is not None else calcula_zones(cos)
     titol: str | None = None
+    for m in _RE_TITOL_M.finditer(cos):
+        if not zones.es_codi_de_bloc(m.start()) and m.group("titol"):
+            titol = m.group("titol")
+            break
     escenes: list[Escena] = []
-    ls = linies(cos)
-    pos = 0
-    for i, l in enumerate(ls):
-        if zones.es_codi_de_bloc(pos):
-            pos += len(l)
+    for m in _RE_ESCENA_M.finditer(cos):
+        inici = m.start()
+        if zones.es_codi_de_bloc(inici):
             continue
-        c = contingut(l)
-        m = _RE_ESCENA.match(c)
-        if m:
-            if escenes:
-                escenes[-1].fi = pos
-            escena = Escena(m.group("titol"), pos, len(cos))
-            if i + 1 < len(ls):
-                meta = llegeix_metadades(ls[i + 1])
-                if meta is not None:
-                    escena.metadades = meta
-                    escena.meta_inici = pos + len(l)
-                    escena.meta_fi = escena.meta_inici + len(ls[i + 1])
-            escenes.append(escena)
-        elif titol is None:
-            mt = _RE_TITOL.match(c)
-            if mt and mt.group("titol"):
-                titol = mt.group("titol")
-        pos += len(l)
+        if escenes:
+            escenes[-1].fi = inici
+        escena = Escena(m.group("titol"), inici, len(cos))
+        seguent = m.end()
+        if seguent < len(cos):  # m.end() és just després del salt de línia
+            fi_linia = cos.find("\n", seguent)
+            fi_linia = len(cos) if fi_linia < 0 else fi_linia + 1
+            meta = llegeix_metadades(cos[seguent:fi_linia])
+            if meta is not None:
+                escena.metadades = meta
+                escena.meta_inici = seguent
+                escena.meta_fi = fi_linia
+        escenes.append(escena)
     preambul_fi = escenes[0].inici if escenes else len(cos)
     return Estructura(titol, preambul_fi, escenes)

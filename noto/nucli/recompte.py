@@ -13,7 +13,8 @@ from .marques import COMENTARI, zones
 from .text import linies
 
 _RE_TITOL = re.compile(r"^[ \t]{0,3}#{1,6}(?:[ \t]|\r?\n|$)")
-_RE_LLETRA_O_XIFRA = re.compile(r"[^\W_]")
+# Trossos sense cap lletra ni xifra (`—`, `---`, `###`, `_`): no són paraules.
+_RE_SENSE_PARAULA = re.compile(r"(?<!\S)(?:[^\w\s]|_)+(?!\S)")
 
 
 def neteja(text: str) -> str:
@@ -38,4 +39,5 @@ def neteja(text: str) -> str:
 
 
 def compta(text: str) -> int:
-    return sum(1 for tros in neteja(text).split() if _RE_LLETRA_O_XIFRA.search(tros))
+    net = neteja(text)
+    return len(net.split()) - len(_RE_SENSE_PARAULA.findall(net))

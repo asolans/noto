@@ -43,7 +43,7 @@ class Element:
         self.original = llegit.text
         self.empremta = llegit.empremta
         self.document = Document.de_text(llegit.text)
-        self._cau: tuple[str, Estructura, list[Enllac]] | None = None
+        self._cau: tuple[str, dict] | None = None
 
     @classmethod
     def llegeix(cls, cami: Path, arrel: Path, grup: str):
@@ -94,20 +94,32 @@ class Element:
 
     # -- cos
 
-    def _analitza(self) -> tuple[Estructura, list[Enllac]]:
+    def _analisi(self) -> dict:
+        """Memòria cau de l'anàlisi del cos; es buida quan el cos canvia."""
         cos = self.document.cos
         if self._cau is None or self._cau[0] is not cos:
-            z = zones(cos)
-            self._cau = (cos, analitza(cos, z), troba_enllacos(cos, z))
-        return self._cau[1], self._cau[2]
+            self._cau = (cos, {})
+        return self._cau[1]
+
+    def _zones(self):
+        cau = self._analisi()
+        if "zones" not in cau:
+            cau["zones"] = zones(self.document.cos)
+        return cau["zones"]
 
     @property
     def estructura(self) -> Estructura:
-        return self._analitza()[0]
+        cau = self._analisi()
+        if "estructura" not in cau:
+            cau["estructura"] = analitza(self.document.cos, self._zones())
+        return cau["estructura"]
 
     @property
     def enllacos(self) -> list[Enllac]:
-        return self._analitza()[1]
+        cau = self._analisi()
+        if "enllacos" not in cau:
+            cau["enllacos"] = troba_enllacos(self.document.cos, self._zones())
+        return cau["enllacos"]
 
     @property
     def paraules(self) -> int:
@@ -154,10 +166,15 @@ class Capitol(Element):
     def paraules_escena(self, escena: Escena) -> int:
         return compta(self.text_escena(escena))
 
+    def recompte(self) -> tuple[int, list[int]]:
+        """El total i el de cada escena, calculats una sola vegada."""
+        escenes = [self.paraules_escena(e) for e in self.escenes]
+        return compta(self.preambul) + sum(escenes), escenes
+
     @property
     def paraules(self) -> int:
         """Preàmbul més escenes (§7), perquè coincideixi amb la suma de l'arbre."""
-        return compta(self.preambul) + sum(self.paraules_escena(e) for e in self.escenes)
+        return self.recompte()[0]
 
     def valor_escena(self, escena: Escena, camp: str) -> str | list[str] | None:
         """El camp de l'escena o, si no el diu, el del capítol (herència)."""

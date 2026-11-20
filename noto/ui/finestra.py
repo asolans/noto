@@ -29,6 +29,9 @@ ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
 
 ESPERA_RECOMPTE_MS = 300
+# En documents grans, el recompte espera més, perquè es faci quan l'usuari
+# s'atura i no mentre escriu (P8): 300 ms més 1,5 s per MB.
+ESPERA_RECOMPTE_PER_MB_MS = 1500
 ESPERA_AUTODESAT_MS = 3000
 
 
@@ -179,16 +182,19 @@ class FinestraPrincipal(QMainWindow):
                 item.setToolTip(0, f.relatiu)
                 self._items[id(f)] = item
 
-    def _omple_capitol(self, item: QTreeWidgetItem, c: Capitol, paraules: int | None = None) -> None:
+    def _omple_capitol(
+        self, item: QTreeWidgetItem, c: Capitol, recompte: tuple[int, list[int]] | None = None
+    ) -> None:
+        total, per_escena = recompte or c.recompte()
         item.setText(0, c.titol + (" 🔒" if c.tancat else ""))
-        item.setText(1, str(c.paraules if paraules is None else paraules))
+        item.setText(1, str(total))
         item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
         consell = c.relatiu + (f"\n{_('estat')}: {c.estat}" if c.estat else "")
         item.setToolTip(0, consell)
         expandit = item.isExpanded()
         item.takeChildren()
-        for i, e in enumerate(c.escenes):
-            fill = QTreeWidgetItem(item, [e.titol, str(c.paraules_escena(e))])
+        for i, (e, n) in enumerate(zip(c.escenes, per_escena)):
+            fill = QTreeWidgetItem(item, [e.titol, str(n)])
             fill.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
             fill.setData(0, ROL_ELEMENT, c)
             fill.setData(0, ROL_ESCENA, i)
@@ -272,7 +278,8 @@ class FinestraPrincipal(QMainWindow):
     def _text_canviat(self) -> None:
         if self.element is None or not self.editor.document().isModified():
             return
-        self._t_recompte.start()
+        mida_mb = self.editor.document().characterCount() / 1_000_000
+        self._t_recompte.start(ESPERA_RECOMPTE_MS + int(ESPERA_RECOMPTE_PER_MB_MS * mida_mb))
         self._t_autodesat.start()
         self._actualitza_titol()
 
@@ -282,11 +289,15 @@ class FinestraPrincipal(QMainWindow):
             return
         if self.editor.document().isModified():
             self._sincronitza_model()
-        n = self.element.paraules
+        if isinstance(self.element, Capitol):
+            recompte = self.element.recompte()
+            n = recompte[0]
+        else:
+            n = self.element.paraules
         self.l_paraules.setText(ngettext("{} paraula", "{} paraules", n).format(n))
         item = self._items.get(id(self.element))
         if isinstance(self.element, Capitol) and item is not None:
-            self._omple_capitol(item, self.element, n)
+            self._omple_capitol(item, self.element, recompte)
             manuscrit = item.parent()
             manuscrit.setText(1, str(sum(int(manuscrit.child(i).text(1)) for i in range(manuscrit.childCount()))))
         elif item is not None:
