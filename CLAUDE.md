@@ -6,9 +6,11 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 
 ## Estructura i ordres
 
-- `noto/nucli/`: model, format i fitxers, sense interfície. `noto/cli.py`: línia d'ordres.
+- `noto/nucli/`: model, format i fitxers, sense interfície. `noto/cli.py`: línia d'ordres. `noto/ui/`: interfície Qt (PySide6), que només depèn del nucli.
 - `01 - Format.md`: les regles concretes del format. Les marcades **(provisional)** s'han de contrastar amb Fàbula real.
 - `proves/dades/fabula-lorem/`: projecte de prova, generat per `proves/eines/genera_fabula_lorem.py`. Els seus bytes són part de les proves (`.gitattributes` hi desactiva la conversió de salts de línia): si es canvia, es regenera amb l'script.
-- Proves: `python3 -m unittest discover -s proves -t .`
+- Entorn: `.venv/` amb PySide6 (`python3 -m venv .venv && .venv/bin/pip install -e .[gui]`).
+- Proves: `.venv/bin/python -m unittest discover -s proves -t .` (sense PySide6, les de la interfície se salten).
+- Interfície: `.venv/bin/python -m noto.ui [carpeta]`.
 - Ordres: `python3 -m noto resum -e <carpeta>` i `python3 -m noto comprova <carpeta>`.
 - Per provar-lo amb Fàbula, cal generar-ne una còpia fora del repositori (`python3 proves/eines/genera_fabula_lorem.py <carpeta>`): Fàbula hi escriu (diari, instantànies) i les proves depenen dels bytes exactes.

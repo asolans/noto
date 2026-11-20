@@ -1,0 +1,350 @@
+"""Finestra principal: arbre del projecte, editor i barra d'estat."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, Qt, QTimer
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHeaderView,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QSplitter,
+    QTreeWidget,
+    QTreeWidgetItem,
+)
+
+from ..i18n import _, ngettext
+from ..nucli.document import Document
+from ..nucli.escenes import analitza
+from ..nucli.fitxer import ConflicteExtern
+from ..nucli.projecte import Capitol, Element, NoEsProjecte, Projecte
+from .config import config
+from .editor import Editor
+
+ROL_ELEMENT = Qt.ItemDataRole.UserRole
+ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
+
+ESPERA_RECOMPTE_MS = 300
+ESPERA_AUTODESAT_MS = 3000
+
+
+class FinestraPrincipal(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.projecte: Projecte | None = None
+        self.element: Element | None = None
+        self._permet_tancat = False
+        self._avisat_conflicte = False
+        self._items: dict[int, QTreeWidgetItem] = {}
+
+        self.arbre = QTreeWidget()
+        self.arbre.setHeaderLabels([_("Projecte"), _("Paraules")])
+        self.arbre.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.arbre.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.arbre.header().setStretchLastSection(False)
+        self.arbre.itemActivated.connect(self._item_activat)
+        self.arbre.itemClicked.connect(self._item_activat)
+
+        self.editor = Editor()
+        self.editor.textChanged.connect(self._text_canviat)
+        self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
+
+        self.divisor = QSplitter()
+        self.divisor.addWidget(self.arbre)
+        self.divisor.addWidget(self.editor)
+        self.divisor.setStretchFactor(1, 1)
+        self.divisor.setSizes([280, 900])
+        self.setCentralWidget(self.divisor)
+
+        self.l_paraules = QLabel()
+        self.l_paraules.setMinimumWidth(self.fontMetrics().horizontalAdvance("000.000 paraules") + 16)
+        self.l_paraules.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.l_estat = QLabel()
+        self.statusBar().addPermanentWidget(self.l_estat)
+        self.statusBar().addPermanentWidget(self.l_paraules)
+
+        self._t_recompte = QTimer(self, singleShot=True, interval=ESPERA_RECOMPTE_MS)
+        self._t_recompte.timeout.connect(self._recompta)
+        self._t_autodesat = QTimer(self, singleShot=True, interval=ESPERA_AUTODESAT_MS)
+        self._t_autodesat.timeout.connect(lambda: self.desa(autodesat=True))
+
+        self._accions()
+        self._actualitza_titol()
+        self.resize(1200, 800)
+        cfg = config()
+        geometria = cfg.value("finestra/geometria")
+        if isinstance(geometria, QByteArray):
+            self.restoreGeometry(geometria)
+        darrer = cfg.value("projecte/darrer")
+        if darrer and Path(str(darrer)).is_dir():
+            QTimer.singleShot(0, lambda: self.projecte is None and self.obre_projecte(Path(str(darrer))))
+
+    # ------------------------------------------------------------ accions
+
+    def _accions(self) -> None:
+        def accio(text, drecera, fn, menu, checkable=False):
+            a = QAction(text, self, checkable=checkable)
+            if drecera:
+                a.setShortcut(drecera)
+            a.triggered.connect(fn)
+            menu.addAction(a)
+            self.addAction(a)  # també funciona amb el menú amagat
+            return a
+
+        fitxer = self.menuBar().addMenu(_("&Fitxer"))
+        accio(_("&Obre un projecte…"), QKeySequence.StandardKey.Open, self._dialeg_obre, fitxer)
+        accio(_("&Desa"), QKeySequence.StandardKey.Save, lambda: self.desa(), fitxer)
+        fitxer.addSeparator()
+        accio(_("&Surt"), QKeySequence.StandardKey.Quit, self.close, fitxer)
+
+        edita = self.menuBar().addMenu(_("&Edita"))
+        self.a_tancat = accio(_("Permet editar el capítol tancat…"), None, self._demana_editar_tancat, edita)
+
+        vista = self.menuBar().addMenu(_("&Visualitza"))
+        self.a_concentracio = accio(
+            _("Mode &concentració"), QKeySequence(Qt.Key.Key_F11), self._concentracio, vista, checkable=True
+        )
+        sortir = QAction(self)
+        sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
+        sortir.triggered.connect(lambda: self.a_concentracio.isChecked() and self.a_concentracio.trigger())
+        self.addAction(sortir)
+
+    def _dialeg_obre(self) -> None:
+        carpeta = QFileDialog.getExistingDirectory(self, _("Obre un projecte"))
+        if carpeta:
+            self.obre_projecte(Path(carpeta))
+
+    def _concentracio(self, actiu: bool) -> None:
+        self.arbre.setVisible(not actiu)
+        self.statusBar().setVisible(not actiu)
+        self.menuBar().setVisible(not actiu)
+        if actiu:
+            self.showFullScreen()
+        else:
+            self.showNormal()
+        self.editor.setFocus()
+
+    # ------------------------------------------------------------ projecte
+
+    def obre_projecte(self, arrel: Path) -> bool:
+        if not self.desa():
+            return False
+        try:
+            projecte = Projecte.obre(arrel)
+        except NoEsProjecte:
+            QMessageBox.warning(
+                self, _("Obre un projecte"),
+                _("{} no és un projecte Fàbula: no hi ha cap projecte.md.").format(arrel),
+            )
+            return False
+        self.projecte = projecte
+        self.element = None
+        config().setValue("projecte/darrer", str(arrel))
+        self._omple_arbre()
+        if projecte.errors:
+            QMessageBox.warning(
+                self, _("Fitxers que no s'han pogut llegir"),
+                "\n".join(f"{e.relatiu}: {e.missatge}" for e in projecte.errors),
+            )
+        primer = projecte.capitols[0] if projecte.capitols else (projecte.fitxes or [None])[0]
+        if primer is not None:
+            self.obre_element(primer)
+        else:
+            self.editor.posa_text("")
+            self._actualitza_titol()
+        return True
+
+    def _omple_arbre(self) -> None:
+        self.arbre.clear()
+        self._items.clear()
+        p = self.projecte
+        manuscrit = QTreeWidgetItem([_("Manuscrit"), str(p.paraules)])
+        self.arbre.addTopLevelItem(manuscrit)
+        for c in p.capitols:
+            item = QTreeWidgetItem(manuscrit)
+            item.setData(0, ROL_ELEMENT, c)
+            self._items[id(c)] = item
+            self._omple_capitol(item, c)
+        manuscrit.setExpanded(True)
+        for grup, fitxes in p.grups.items():
+            g = QTreeWidgetItem([grup, ""])
+            self.arbre.addTopLevelItem(g)
+            for f in fitxes:
+                item = QTreeWidgetItem(g, [f.titol, ""])
+                item.setData(0, ROL_ELEMENT, f)
+                item.setToolTip(0, f.relatiu)
+                self._items[id(f)] = item
+
+    def _omple_capitol(self, item: QTreeWidgetItem, c: Capitol, paraules: int | None = None) -> None:
+        item.setText(0, c.titol + (" 🔒" if c.tancat else ""))
+        item.setText(1, str(c.paraules if paraules is None else paraules))
+        item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
+        consell = c.relatiu + (f"\n{_('estat')}: {c.estat}" if c.estat else "")
+        item.setToolTip(0, consell)
+        expandit = item.isExpanded()
+        item.takeChildren()
+        for i, e in enumerate(c.escenes):
+            fill = QTreeWidgetItem(item, [e.titol, str(c.paraules_escena(e))])
+            fill.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
+            fill.setData(0, ROL_ELEMENT, c)
+            fill.setData(0, ROL_ESCENA, i)
+        item.setExpanded(expandit)
+
+    def _item_activat(self, item: QTreeWidgetItem) -> None:
+        element = item.data(0, ROL_ELEMENT)
+        if element is None:
+            return
+        if element is not self.element and not self.obre_element(element):
+            return
+        escena = item.data(0, ROL_ESCENA)
+        if escena is not None:
+            self._ves_a_escena(escena)
+        self.editor.setFocus()
+
+    def _ves_a_escena(self, index: int) -> None:
+        text = self.editor.text_cru()
+        doc = Document.de_text(text)
+        escenes = analitza(doc.cos).escenes
+        if index >= len(escenes):
+            return
+        pos = doc.desplacament + escenes[index].inici
+        cursor = self.editor.textCursor()
+        cursor.setPosition(pos)
+        self.editor.setTextCursor(cursor)
+        self.editor.verticalScrollBar().setValue(cursor.blockNumber())
+
+    # ------------------------------------------------------------ document
+
+    def obre_element(self, element: Element) -> bool:
+        if not self.desa():
+            return False
+        if not element.modificat and element.ha_canviat_al_disc():
+            try:
+                element.recarrega()
+            except (OSError, UnicodeDecodeError) as e:
+                QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{element.relatiu}: {e}")
+                return False
+        self.element = element
+        self._permet_tancat = False
+        self._avisat_conflicte = False
+        text = element.document.text()
+        if element.document.salt == "\r\n":
+            text = text.replace("\r\n", "\n")
+        self.editor.blockSignals(True)
+        self.editor.posa_text(text)
+        self.editor.blockSignals(False)
+        self.editor.setReadOnly(self._es_tancat())
+        self.a_tancat.setEnabled(self._es_tancat())
+        item = self._items.get(id(element))
+        if item is not None:
+            self.arbre.setCurrentItem(item)
+        self._recompta()
+        self._actualitza_titol()
+        return True
+
+    def _es_tancat(self) -> bool:
+        return isinstance(self.element, Capitol) and self.element.tancat and not self._permet_tancat
+
+    def _demana_editar_tancat(self) -> None:
+        if not self._es_tancat():
+            return
+        resposta = QMessageBox.question(
+            self, _("Capítol tancat"),
+            _("«{}» està tancat (tancat: si). Vols editar-lo igualment?").format(self.element.titol),
+        )
+        if resposta == QMessageBox.StandardButton.Yes:
+            self._permet_tancat = True
+            self.editor.setReadOnly(False)
+            self.a_tancat.setEnabled(False)
+            self._actualitza_titol()
+
+    def _sincronitza_model(self) -> None:
+        """Passa el text de l'editor al model, amb el salt de línia del fitxer."""
+        text = self.editor.text_cru()
+        if self.element.document.salt == "\r\n":
+            text = text.replace("\n", "\r\n")
+        self.element.document = Document.de_text(text)
+
+    def _text_canviat(self) -> None:
+        if self.element is None or not self.editor.document().isModified():
+            return
+        self._t_recompte.start()
+        self._t_autodesat.start()
+        self._actualitza_titol()
+
+    def _recompta(self) -> None:
+        if self.element is None:
+            self.l_paraules.clear()
+            return
+        if self.editor.document().isModified():
+            self._sincronitza_model()
+        n = self.element.paraules
+        self.l_paraules.setText(ngettext("{} paraula", "{} paraules", n).format(n))
+        item = self._items.get(id(self.element))
+        if isinstance(self.element, Capitol) and item is not None:
+            self._omple_capitol(item, self.element, n)
+            manuscrit = item.parent()
+            manuscrit.setText(1, str(sum(int(manuscrit.child(i).text(1)) for i in range(manuscrit.childCount()))))
+        elif item is not None:
+            item.setText(0, self.element.titol)
+
+    def desa(self, autodesat: bool = False) -> bool:
+        """Desa el document obert si ha canviat. Torna False si no s'ha pogut."""
+        if self.element is None or not self.editor.document().isModified():
+            return True
+        if autodesat and self._avisat_conflicte:
+            return False
+        self._sincronitza_model()
+        try:
+            if isinstance(self.element, Capitol):
+                self.element.desa(permet_tancat=self._permet_tancat or not self.element.tancat)
+            else:
+                self.element.desa()
+        except ConflicteExtern as e:
+            self._avisat_conflicte = True
+            QMessageBox.warning(
+                self, _("El fitxer ha canviat al disc"),
+                _(
+                    "{}\n\nUn altre programa l'ha modificat des que es va obrir. "
+                    "No s'hi ha escrit res, i els teus canvis continuen a l'editor."
+                ).format(e.cami),
+            )
+            return False
+        except OSError as e:
+            QMessageBox.critical(self, _("No s'ha pogut desar"), str(e))
+            return False
+        self.editor.document().setModified(False)
+        self.projecte.invalida_index()
+        self._actualitza_titol()
+        return True
+
+    def _actualitza_titol(self) -> None:
+        parts = ["Noto"]
+        if self.projecte is not None:
+            parts.insert(0, self.projecte.titol)
+        if self.element is not None:
+            parts.insert(0, self.element.titol + "[*]")
+        self.setWindowTitle(" — ".join(parts))
+        modificat = self.element is not None and self.editor.document().isModified()
+        if self.element is not None:
+            self.setWindowModified(modificat)
+        if self._es_tancat():
+            self.l_estat.setText(_("🔒 tancat"))
+        else:
+            self.l_estat.setText(_("sense desar") if modificat else _("desat"))
+
+    def closeEvent(self, event) -> None:
+        if not self.desa():
+            resposta = QMessageBox.question(
+                self, _("Surt"),
+                _("No s'ha pogut desar el document. Vols sortir igualment i perdre els canvis?"),
+            )
+            if resposta != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
+        config().setValue("finestra/geometria", self.saveGeometry())
+        event.accept()

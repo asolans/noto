@@ -9,8 +9,14 @@ description = "Escriure, organitzar llibres i fer recerca, en una sola aplicaciÃ
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.8"]
+
 [project.scripts]
 noto = "noto.cli:main"
+
+[project.gui-scripts]
+noto-gui = "noto.ui.aplicacio:main"
 
 [tool.setuptools.packages.find]
 include = ["noto*"]

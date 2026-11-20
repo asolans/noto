@@ -49,6 +49,19 @@ class Element:
     def llegeix(cls, cami: Path, arrel: Path, grup: str):
         return cls(cami, arrel, grup, fitxer.llegeix(cami))
 
+    def ha_canviat_al_disc(self) -> bool:
+        actual = fitxer.empremta_actual(self.cami)
+        return actual is None or actual.resum != self.empremta.resum
+
+    def recarrega(self) -> None:
+        """Torna a llegir el fitxer. Els canvis que no s'hagin desat es perden."""
+        llegit = fitxer.llegeix(self.cami)
+        self.bom = llegit.bom
+        self.original = llegit.text
+        self.empremta = llegit.empremta
+        self.document = Document.de_text(llegit.text)
+        self._cau = None
+
     # -- capçalera
 
     @property
