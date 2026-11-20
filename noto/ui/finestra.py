@@ -230,95 +230,91 @@ class FinestraPrincipal(QMainWindow):
             return a
 
         S = QKeySequence.StandardKey
+
+        # Cada menú, per seccions amb títol (en alguns estils, només una línia).
+        # -- Fitxer
         fitxer = self.menuBar().addMenu(_("&Fitxer"))
+        fitxer.addSection(_("Projectes"))
         accio("nou_projecte", _("&Nou projecte…"), [], self.nou_projecte, fitxer)
         accio("projectes", _("&Projectes…"), ["Ctrl+Shift+O"], lambda: self.mostra_projectes(), fitxer)
         accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), [S.Open], self._dialeg_obre, fitxer)
         self.m_recents = fitxer.addMenu(_("Projectes &recents"))
-        self.m_preferits = fitxer.addMenu(_("Projectes p&referits"))
+        self.m_preferits = fitxer.addMenu(_("Projectes pre&ferits"))
         self.m_recents.aboutToShow.connect(lambda: self._omple_menu_projectes(self.m_recents, self.projectes.recents))
         self.m_preferits.aboutToShow.connect(
             lambda: self._omple_menu_projectes(self.m_preferits, self.projectes.preferits)
         )
         self.a_preferit = accio(
-            "preferit", _("Projecte pre&ferit"), [], self._commuta_preferit, fitxer, checkable=True
+            "preferit", _("Projecte pr&eferit"), [], self._commuta_preferit, fitxer, checkable=True
         )
         self.a_preferit.setEnabled(False)
-        fitxer.addSeparator()
+        fitxer.addSection(_("Document"))
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
-        fitxer.addSeparator()
+        fitxer.addSection(_("Sincronització"))
         self.a_retira_conflicte = accio(
-            "retira_conflicte", _("&Retira la còpia en conflicte a la paperera…"), [], self.retira_conflicte, fitxer
+            "retira_conflicte", _("Re&tira la còpia en conflicte a la paperera…"), [], self.retira_conflicte, fitxer
         )
         self.a_retira_conflicte.setEnabled(False)
         fitxer.addSeparator()
         accio("surt", _("&Surt"), [S.Quit], self.close, fitxer)
 
+        # -- Edita
         edita = self.menuBar().addMenu(_("&Edita"))
-        self.a_tancat = accio("edita_tancat", _("Permet editar el capítol tancat…"), [], self._demana_editar_tancat, edita)
-        edita.addSeparator()
+        edita.addSection(_("Cerca"))
         accio("cerca", _("&Cerca…"), [S.Find], lambda: self.barra_cerca.mostra(), edita)
         accio("substitueix", _("&Substitueix…"), [S.Replace], lambda: self.barra_cerca.mostra(substitueix=True), edita)
         accio("cerca_seguent", _("Cerca la se&güent"), [S.FindNext], lambda: self.barra_cerca.seguent(), edita)
         accio("cerca_anterior", _("Cerca l'&anterior"), [S.FindPrevious],
               lambda: self.barra_cerca.seguent(enrere=True), edita)
-        edita.addSeparator()
+        edita.addSection(_("Escriptura"))
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
             lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,
         )
+        self.a_corrector = accio(
+            "corrector", _("Corrector &ortogràfic"), ["F7"],
+            lambda v: self._canvia_preferencia("corrector", v), edita, checkable=True,
+        )
+        self.a_tancat = accio("edita_tancat", _("Perm&et editar el capítol tancat…"), [],
+                              self._demana_editar_tancat, edita)
         edita.addSeparator()
         accio("preferencies", _("&Preferències…"), ["Ctrl+,"], self._dialeg_preferencies, edita)
 
+        # -- Projecte
         projecte = self.menuBar().addMenu(_("&Projecte"))
+        projecte.addSection(_("Crea"))
         self.accions_projecte = [
             accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol, projecte),
             accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], self.nova_fitxa, projecte),
         ]
-        projecte.addSeparator()
+        projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
             accio("mou_amunt", _("Mou el capítol a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
             accio("mou_avall", _("Mou el capítol a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
+            accio("retira", _("&Retira a la paperera…"), [], self.retira_element, projecte),
         ]
-        projecte.addSeparator()
-        self.accions_projecte.append(
-            accio("retira", _("&Retira a la paperera…"), [], self.retira_element, projecte)
-        )
         for a in self.accions_projecte:
             a.setEnabled(False)
 
+        # -- Visualitza
         vista = self.menuBar().addMenu(_("&Visualitza"))
-        accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+Shift+P"], lambda: self.mostra_paleta(), vista)
-        accio("ves_a", _("&Ves a un document…"), ["Ctrl+P"], lambda: self.mostra_paleta(documents=True), vista)
-        vista.addSeparator()
-        self.a_concentracio = accio(
-            "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
-        )
-        self.a_arbre = accio(
-            "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
-        )
-        self.a_panell = accio(
-            "metadades", _("Panell de &metadades"), ["F9"], self._mostra_panell, vista, checkable=True
-        )
-        accio("ves_a_arbre", _("Ves a l'arbre del p&rojecte"), ["Ctrl+1"], self.ves_a_arbre, vista)
+        vista.addSection(_("Vista"))
         self.a_outliner = accio(
             "outliner", _("&Outliner"), ["Ctrl+Shift+L"], self.mostra_outliner, vista, checkable=True
         )
         self.a_outliner.setEnabled(False)
-        menu_tema = vista.addMenu(_("&Tema"))
-        grup_tema = QActionGroup(self)
-        self.accions_tema = {}
-        for codi, _nom in temes.noms():
-            a = accio(f"tema_{codi}", temes.nom_accio(codi), [], lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi),
-                      menu_tema, checkable=True)
-            grup_tema.addAction(a)
-            self.accions_tema[codi] = a
-        self.a_corrector = accio(
-            "corrector", _("Corrector &ortogràfic"), ["F7"],
-            lambda v: self._canvia_preferencia("corrector", v), vista, checkable=True,
+        self.a_concentracio = accio(
+            "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
         )
-        vista.addSeparator()
+        vista.addSection(_("Panells"))
+        self.a_arbre = accio(
+            "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
+        )
+        self.a_panell = accio(
+            "metadades", _("&Panell de metadades"), ["F9"], self._mostra_panell, vista, checkable=True
+        )
+        vista.addSection(_("Escriptura"))
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
             lambda v: self._canvia_preferencia("maquina_escriure", v), vista, checkable=True,
@@ -327,13 +323,29 @@ class FinestraPrincipal(QMainWindow):
             "enfocament", _("Mode &enfocament"), ["Ctrl+Shift+E"],
             lambda v: self._canvia_preferencia("enfocament", v), vista, checkable=True,
         )
-        vista.addSeparator()
+        vista.addSection(_("Lletra i colors"))
         # Ctrl++ (teclat català: la tecla «+»), Ctrl+= (teclats on «+» va amb majúscules)
         # i la del sistema.
-        accio("amplia_lletra", _("&Amplia la lletra"), [S.ZoomIn, "Ctrl++", "Ctrl+=", "Ctrl+Shift+="],
+        accio("amplia_lletra", _("Amp&lia la lletra"), [S.ZoomIn, "Ctrl++", "Ctrl+=", "Ctrl+Shift+="],
               lambda: self.editor.canvia_mida(1), vista)
-        accio("redueix_lletra", _("&Redueix la lletra"), [S.ZoomOut], lambda: self.editor.canvia_mida(-1), vista)
-        accio("mida_original", _("Mida &original"), ["Ctrl+0"], self.editor.restableix_mida, vista)
+        accio("redueix_lletra", _("Re&dueix la lletra"), [S.ZoomOut], lambda: self.editor.canvia_mida(-1), vista)
+        accio("mida_original", _("Mida o&riginal"), ["Ctrl+0"], self.editor.restableix_mida, vista)
+        menu_tema = vista.addMenu(_("&Tema"))
+        grup_tema = QActionGroup(self)
+        self.accions_tema = {}
+        for codi, _nom in temes.noms():
+            a = accio(f"tema_{codi}", temes.nom_accio(codi), [],
+                      lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi), menu_tema, checkable=True)
+            grup_tema.addAction(a)
+            self.accions_tema[codi] = a
+
+        # -- Ves
+        ves = self.menuBar().addMenu(_("&Ves"))
+        ves.addSection(_("Ordres"))
+        accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+Shift+P"], lambda: self.mostra_paleta(), ves)
+        ves.addSection(_("Llocs"))
+        accio("ves_a", _("Ves a un &document…"), ["Ctrl+P"], lambda: self.mostra_paleta(documents=True), ves)
+        accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre, ves)
 
         # Les de fàbrica, per tornar-hi i per saber què ha canviat l'usuari.
         self.dreceres_defecte = {
