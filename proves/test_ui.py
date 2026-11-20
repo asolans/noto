@@ -24,6 +24,7 @@ class BaseFinestra(AmbCopia):
     def setUpClass(cls):
         cls._config = tempfile.TemporaryDirectory()
         os.environ["XDG_CONFIG_HOME"] = cls._config.name
+        os.environ["XDG_DATA_HOME"] = os.path.join(cls._config.name, "dades")  # la recuperació
         cls.app = QApplication.instance() or QApplication([])
 
     @classmethod
@@ -90,6 +91,98 @@ class Finestra(BaseFinestra):
         self.assertNotIn(b"\n", dades.replace(b"\r\n", b""))
         self.assertIn("amb espai".encode(), dades)
         self.assertIn(b"id: 7e4d2b90\r\n", dades)
+
+    def test_diari_i_paraules_d_avui(self):
+        from datetime import date
+
+        diari = self.projecte / ".fabula" / "diari.csv"
+        abans = diari.read_bytes()
+        self.assertEqual(self.f.l_avui.text(), "avui: 0")
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.escriu_al_final(" tres paraules noves")
+        self.f._recompta()
+        self.assertEqual(self.f.l_avui.text(), "avui: +3")
+        self.assertTrue(self.f.desa())
+        self.assertTrue(self.f._t_diari.isActive())
+        self.assertEqual(diari.read_bytes(), abans)  # encara no: s'espera
+        self.f.close()
+        avui = date.today().isoformat()
+        self.assertEqual(diari.read_bytes(), abans + f"{avui},174,177\n".encode())
+
+    def test_recuperacio_despres_d_una_fallada(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        disc = c.cami.read_bytes()
+        self.f.obre_element(c)
+        self.f._t_autodesat.stop()
+        self.f._avisat_conflicte = True  # com si el desat automàtic estigués aturat
+        self.escriu_al_final(" perdut")
+        self.f._t_autodesat.stop()
+        self.assertTrue(self.f._t_recuperacio.isActive())
+        self.f.guarda_recuperacio()
+        pendents = self.f.recuperacio.pendents(self.projecte)
+        self.assertEqual([p.relatiu for p in pendents], [c.relatiu])
+        # «Fallada»: la finestra desapareix sense tancar-se.
+        self.f._tancada = True
+        self.f._t_recuperacio.stop()
+        self.f = FinestraPrincipal()
+        self.f.pregunta_recuperacio = lambda pendent, element: True
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.f.ofereix_recuperacio()
+        self.assertEqual(self.f.element.relatiu, c.relatiu)
+        self.assertTrue(self.f.editor.text_cru().endswith(" perdut"))
+        self.assertTrue(self.f.editor.document().isModified())
+        self.assertEqual(c.cami.read_bytes(), disc)
+        self.assertTrue(self.f.desa())
+        self.assertTrue(c.cami.read_bytes().endswith(" perdut".encode()))
+        self.assertEqual(self.f.recuperacio.pendents(self.projecte), [])
+
+    def test_recuperacio_descartada_va_a_versions(self):
+        from noto.nucli import versions
+
+        c = self.capitol("5-proleg.md")
+        self.f.recuperacio.desa(self.projecte, c.relatiu, "Text no desat.\n", c.empremta.resum)
+        abans = set(versions.llista(self.projecte, c.relatiu))
+        self.f.pregunta_recuperacio = lambda pendent, element: False
+        self.f.ofereix_recuperacio()
+        noves = set(versions.llista(self.projecte, c.relatiu)) - abans
+        self.assertEqual([p.read_text(encoding="utf-8") for p in noves], ["Text no desat.\n"])
+        self.assertEqual(self.f.recuperacio.pendents(self.projecte), [])
+
+    def test_recuperacio_igual_al_disc_no_pregunta(self):
+        c = self.capitol("5-proleg.md")
+        self.f.recuperacio.desa(self.projecte, c.relatiu, c.document.text(), c.empremta.resum)
+        self.f.pregunta_recuperacio = lambda *a: self.fail("no calia preguntar")
+        self.f.ofereix_recuperacio()
+        self.assertEqual(self.f.recuperacio.pendents(self.projecte), [])
+
+    def test_paleta_d_ordres(self):
+        paleta = self.f.mostra_paleta()
+        QTest.keyClicks(paleta.cercador, "MAQ esc")
+        self.assertEqual([e.titol for e in paleta.visibles()], ["Mode màquina d'escriure"])
+        self.assertFalse(self.f.a_maquina.isChecked())
+        QTest.keyClick(paleta.cercador, Qt.Key.Key_Return)
+        self.assertTrue(self.f.a_maquina.isChecked())
+        self.assertFalse(paleta.isVisible())
+
+    def test_paleta_ordena_i_no_mostra_les_desactivades(self):
+        from noto.ui.paleta import Entrada, ordena
+
+        entrades = [Entrada(t, "", lambda: None) for t in ["Desa", "Mode concentració", "Cerca", "Recerca d'aigua"]]
+        self.assertEqual([e.titol for e in ordena(entrades, "cer")], ["Cerca", "Recerca d'aigua"])
+        self.assertEqual([e.titol for e in ordena(entrades, "CONCENTRACIO")], ["Mode concentració"])
+        titols = [e.titol for e in self.f._entrades_accions()]
+        self.assertNotIn("Retira la còpia en conflicte a la paperera…", titols)
+        self.assertIn("Desa", titols)
+
+    def test_ves_a_una_escena(self):
+        paleta = self.f.mostra_paleta(documents=True)
+        self.assertNotIn("Desa", [e.titol for e in paleta.visibles()])
+        escenes = [e for e in paleta.visibles() if e.detall.startswith("escena de")]
+        self.assertTrue(escenes)
+        QTest.keyClicks(paleta.cercador, escenes[-1].titol)
+        QTest.keyClick(paleta.cercador, Qt.Key.Key_Return)
+        bloc = self.f.editor.textCursor().block().text()
+        self.assertEqual(bloc, "### " + escenes[-1].titol)
 
     def conflicte(self, tria):
         """Obre un capítol, l'edita i un altre programa el canvia. `tria` respon el diàleg."""
@@ -264,6 +357,43 @@ class Finestra(BaseFinestra):
         self.assertEqual(self.f._t_autodesat.interval(), 10_000)
         self.assertTrue(self.f.a_maquina.isChecked())
         self.assertEqual(Preferencies.llegeix(), nova)
+        Preferencies().desa()
+
+    def dialeg_amb_dreceres(self):
+        from noto.ui.preferencies import DialegPreferencies
+
+        accions = [(i, a.text(), self.f.dreceres_defecte[i]) for i, a in self.f.accions.items()]
+        return DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte, accions=accions)
+
+    def test_dreceres_configurables(self):
+        from PySide6.QtGui import QKeySequence
+        from noto.ui.preferencies import Preferencies
+
+        d = self.dialeg_amb_dreceres()
+        self.assertEqual(d.valors().dreceres, {})  # sense tocar res, cap canvi (tampoc Ctrl++ i les seves)
+        d._editors_tecles["maquina_escriure"].setKeySequence(QKeySequence("Ctrl+Alt+M"))
+        d._editors_tecles["tipografia"].setKeySequence(QKeySequence("Ctrl+,"))  # la de Preferències
+        self.assertEqual(len(d.repetides()), 1)
+        d.accept()
+        self.assertEqual(self.missatges, ["Dreceres repetides"])
+        d._editors_tecles["tipografia"].setKeySequence(QKeySequence("Ctrl+Alt+,"))
+        d._editors_tecles["desa"].clear()
+        self.assertEqual(d.repetides(), [])
+        nova = d.valors()
+        self.assertEqual(nova.dreceres, {"maquina_escriure": "Ctrl+Alt+M", "tipografia": "Ctrl+Alt+,", "desa": ""})
+        nova.desa()
+        self.assertEqual(Preferencies.llegeix().dreceres, nova.dreceres)
+        self.f.prefs = Preferencies.llegeix()
+        self.f.aplica_preferencies()
+        self.assertEqual(self.f.a_maquina.shortcuts(), [QKeySequence("Ctrl+Alt+M")])
+        self.assertEqual(self.f.accions["desa"].shortcuts(), [])
+        self.assertEqual(len(self.f.accions["amplia_lletra"].shortcuts()), len(self.f.dreceres_defecte["amplia_lletra"]))
+        # Una altra vegada al diàleg: es veuen les noves i, sense tocar-les, es conserven.
+        self.assertEqual(self.dialeg_amb_dreceres().valors().dreceres, nova.dreceres)
+        # Tornar a la de fàbrica la treu del fitxer.
+        d = self.dialeg_amb_dreceres()
+        d._mostra(Preferencies())
+        self.assertEqual(d.valors().dreceres, {})
         Preferencies().desa()
 
     def test_mida_antiga_amb_decimals(self):

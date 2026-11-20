@@ -17,3 +17,10 @@ def config() -> QSettings:
     ) / "noto"
     carpeta.mkdir(parents=True, exist_ok=True)
     return QSettings(str(carpeta / "noto.ini"), QSettings.Format.IniFormat)
+
+
+def carpeta_dades() -> Path:
+    """Dades de l'usuari que no són configuració (la recuperació després d'una fallada)."""
+    return Path(
+        QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+    ) / "noto"

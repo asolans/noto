@@ -96,3 +96,19 @@ class CanvisExterns(AmbCopia):
         c.cami.write_bytes(b"un altre\n")
         self.assertIsNone(c.recarrega())
         self.assertEqual(versions.llista(self.projecte, c.relatiu), abans)
+
+
+class Recuperacio(AmbCopia):
+    def test_desa_llegeix_i_ignora_el_que_no_entén(self):
+        from noto.nucli.recuperacio import Recuperacio as R
+
+        r = R(self.tmp / "recuperacio")
+        r.desa(self.projecte, "manuscrit/10-x.md", "Hola\r\n«món»\n", "abc", datetime(2026, 11, 20, 10, 0))
+        r.desa(self.tmp / "un-altre", "manuscrit/10-x.md", "no és d'aquest projecte", None)
+        (r.carpeta / "trencat.json").write_text("{a mitges", encoding="utf-8")
+        (r.carpeta / "vell.json").write_text('{"versio": 0}', encoding="utf-8")
+        [p] = r.pendents(self.projecte)
+        self.assertEqual((p.relatiu, p.text, p.resum_disc), ("manuscrit/10-x.md", "Hola\r\n«món»\n", "abc"))
+        r.esborra(self.projecte, "manuscrit/10-x.md")
+        self.assertEqual(r.pendents(self.projecte), [])
+        self.assertEqual(len(r.pendents(self.tmp / "un-altre")), 1)

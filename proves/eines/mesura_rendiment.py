@@ -22,6 +22,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 _config = tempfile.TemporaryDirectory()
 os.environ["XDG_CONFIG_HOME"] = _config.name  # no toca la configuració de l'usuari
+os.environ["XDG_DATA_HOME"] = _config.name  # ni la seva carpeta de recuperació
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -88,6 +89,8 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
 
     t, _ = cronometra(finestra._recompta)
     print(f"  {'recompte (en aturar-se)':<38} {ms(t)}")
+    t, _ = cronometra(finestra.guarda_recuperacio)
+    print(f"  {'còpia de recuperació (cada 5 s)':<38} {ms(t)}")
     t, _ = cronometra(lambda: finestra.desa(autodesat=True))
     print(f"  {'desat automàtic':<38} {ms(t)}")
 

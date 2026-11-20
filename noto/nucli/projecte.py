@@ -422,6 +422,58 @@ class Projecte:
                 dies.append(DiaDiari(m.group(1), int(m.group(2)), int(m.group(3))))
         return dies
 
+    def inici_del_dia(self, data: str, si_no_n_hi_ha: int) -> int:
+        """El total amb què comença `data`: el de la seva línia, el final del darrer dia
+        anterior o, si el diari és buit, `si_no_n_hi_ha` (el total en obrir el projecte)."""
+        anteriors = [d for d in self.diari if d.data <= data]
+        if not anteriors:
+            return si_no_n_hi_ha
+        darrer = anteriors[-1]
+        return darrer.inici if darrer.data == data else darrer.final
+
+    def apunta_diari(self, data: str, si_no_n_hi_ha: int) -> bool:
+        """Apunta el total d'avui a `.fabula/diari.csv`, com Fàbula (§9). Torna si s'hi ha escrit.
+
+        Si la darrera línia és d'avui, només se'n canvia el final; si no, s'afegeix
+        una línia amb l'inici del dia. Un dia sense feina no s'hi apunta. La resta del
+        fitxer no es toca (P3). Si el fitxer canvia mentre tant, es torna a llegir i es
+        prova un altre cop; si una línia és d'un dia posterior, no s'hi escriu res.
+        """
+        total = self.paraules
+        cami = self.arrel / DIARI
+        for _intent in range(3):
+            llegit = fitxer.llegeix(cami) if cami.is_file() else None
+            text = llegit.text if llegit else ""
+            salt = llegit.salt if llegit else "\n"
+            linies = text.splitlines(keepends=True)
+            darrera = next(
+                ((i, m) for i in reversed(range(len(linies))) if (m := _RE_DIARI.match(linies[i]))), None
+            )
+            if darrera and darrera[1].group(1) > data:
+                return False  # el rellotge d'una altra màquina va endavant: no s'endevina res
+            if darrera and darrera[1].group(1) == data:
+                i, m = darrera
+                if int(m.group(3)) == total:
+                    return False
+                final_linia = linies[i][len(linies[i].rstrip("\r\n")):]
+                linies[i] = f"{m.group(1)},{m.group(2)},{total}{final_linia}"
+            else:
+                inici = int(darrera[1].group(3)) if darrera else si_no_n_hi_ha
+                if inici == total:
+                    return False
+                if linies and not linies[-1].endswith(("\n", "\r")):
+                    linies[-1] += salt
+                linies.append(f"{data},{inici},{total}{salt}")
+            if not cami.parent.is_dir():
+                cami.parent.mkdir()
+            try:
+                fitxer.desa(cami, "".join(linies), empremta=llegit.empremta if llegit else None,
+                            bom=llegit.bom if llegit else False)
+                return True
+            except fitxer.ConflicteExtern:
+                continue  # Fàbula o la sincronització hi ha escrit: es torna a llegir
+        return False
+
     # -- enllaços
 
     def _construeix_index(self) -> dict[str, list[tuple[int, int, Element]]]:

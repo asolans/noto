@@ -200,3 +200,64 @@ class LlibreGran(AmbCopia):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Diari(AmbCopia):
+    def setUp(self):
+        super().setUp()
+        self.cami = self.projecte / ".fabula" / "diari.csv"
+        self.p = Projecte.obre(self.projecte)
+
+    def escriu(self, paraules):
+        c = self.p.capitols[0]
+        c.document = c.document.__class__.de_text(c.document.text() + " ".join(["mot"] * paraules) + "\n")
+
+    def test_dia_nou(self):
+        self.escriu(6)
+        self.assertTrue(self.p.apunta_diari("2026-11-20", 0))
+        self.assertEqual(self.cami.read_bytes(), b"2026-11-18,0,120\n2026-11-19,120,174\n2026-11-20,174,180\n")
+        self.assertEqual(self.p.diari[-1].paraules, 6)
+
+    def test_el_mateix_dia_nomes_canvia_el_final(self):
+        self.escriu(6)
+        self.p.apunta_diari("2026-11-20", 0)
+        self.escriu(4)
+        self.assertTrue(self.p.apunta_diari("2026-11-20", 0))
+        self.assertEqual(self.cami.read_bytes().splitlines()[-1], b"2026-11-20,174,184")
+        self.assertEqual(len(self.p.diari), 3)
+        self.assertFalse(self.p.apunta_diari("2026-11-20", 0))  # sense canvis, no s'hi escriu
+
+    def test_dia_sense_feina_no_s_apunta(self):
+        abans = self.cami.read_bytes()
+        self.assertFalse(self.p.apunta_diari("2026-11-20", 0))
+        self.assertEqual(self.cami.read_bytes(), abans)
+
+    def test_crlf_i_sense_salt_final(self):
+        self.cami.write_bytes(b"2026-11-19,120,174\r\n2026-11-19x\r\n2026-11-19,120,170")
+        self.escriu(1)
+        self.p.apunta_diari("2026-11-19", 0)
+        self.assertEqual(self.cami.read_bytes(), b"2026-11-19,120,174\r\n2026-11-19x\r\n2026-11-19,120,175")
+        self.escriu(1)
+        self.p.apunta_diari("2026-11-20", 0)
+        self.assertEqual(
+            self.cami.read_bytes(), b"2026-11-19,120,174\r\n2026-11-19x\r\n2026-11-19,120,175\r\n2026-11-20,175,176\r\n"
+        )
+
+    def test_un_dia_posterior_no_es_toca(self):
+        self.cami.write_bytes(b"2026-11-25,0,10\n")
+        self.escriu(3)
+        self.assertFalse(self.p.apunta_diari("2026-11-20", 0))
+        self.assertEqual(self.cami.read_bytes(), b"2026-11-25,0,10\n")
+
+    def test_diari_nou(self):
+        import shutil
+
+        shutil.rmtree(self.cami.parent)
+        self.escriu(2)
+        self.assertTrue(self.p.apunta_diari("2026-11-20", 174))
+        self.assertEqual(self.cami.read_bytes(), b"2026-11-20,174,176\n")
+
+    def test_inici_del_dia(self):
+        self.assertEqual(self.p.inici_del_dia("2026-11-19", 0), 120)
+        self.assertEqual(self.p.inici_del_dia("2026-11-20", 0), 174)
+        self.assertEqual(self.p.inici_del_dia("2026-11-01", 50), 50)

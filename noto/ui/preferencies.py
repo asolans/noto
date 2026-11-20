@@ -6,9 +6,10 @@ diàleg; per afegir una preferència nova n'hi ha prou d'afegir-la aquí.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -16,8 +17,13 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFontComboBox,
     QFormLayout,
+    QHeaderView,
+    QKeySequenceEdit,
     QLabel,
+    QMessageBox,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -46,6 +52,9 @@ class Preferencies:
     idioma: str = "ca"  # quan ni el document ni el projecte no en diuen
     # Desat
     autodesat_s: int = 3
+    # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
+    # portable, separades per «; » («Ctrl+Shift+M»). Buit: cap drecera.
+    dreceres: dict[str, str] = field(default_factory=dict)
 
     # Clau del fitxer INI de cada camp. Les de l'editor ja existien: no es canvien.
     CLAUS = {
@@ -59,6 +68,7 @@ class Preferencies:
         "corrector": "editor/corrector",
         "idioma": "corrector/idioma",
         "autodesat_s": "desat/autodesat_s",
+        "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
     # Límits dels valors numèrics: el que en surt es retalla.
@@ -69,7 +79,15 @@ class Preferencies:
         """Llegeix el fitxer INI. Un valor que no s'entén es queda amb el per defecte."""
         cfg = config()
         p = cls()
+        cfg.beginGroup(cls.CLAUS["dreceres"])
+        for id_ in cfg.childKeys():
+            cru = cfg.value(id_)
+            # QSettings llegeix com a llista un valor amb comes que no estigui entre cometes.
+            p.dreceres[id_] = ", ".join(cru) if isinstance(cru, list) else str(cru or "")
+        cfg.endGroup()
         for f in fields(cls):
+            if f.name == "dreceres":
+                continue
             clau = cls.CLAUS[f.name]
             if not cfg.contains(clau):
                 continue
@@ -97,14 +115,32 @@ class Preferencies:
     def desa(self) -> None:
         cfg = config()
         for f in fields(self):
-            cfg.setValue(self.CLAUS[f.name], getattr(self, f.name))
+            if f.name != "dreceres":
+                cfg.setValue(self.CLAUS[f.name], getattr(self, f.name))
+        cfg.remove(self.CLAUS["dreceres"])
+        for id_, tecles in sorted(self.dreceres.items()):
+            cfg.setValue(f"{self.CLAUS['dreceres']}/{id_}", tecles)
         cfg.sync()
 
 
+def tecles(text: str) -> list[QKeySequence]:
+    """«Ctrl+S; Ctrl+Shift+S» → les seqüències, sense les buides."""
+    return [d for d in QKeySequence.listFromString(text, QKeySequence.SequenceFormat.PortableText) if not d.isEmpty()]
+
+
+def text_de(dreceres: list[QKeySequence] | list[str]) -> str:
+    seq = [QKeySequence(d) if isinstance(d, str) else d for d in dreceres]
+    return QKeySequence.listToString(seq, QKeySequence.SequenceFormat.PortableText)
+
+
 class DialegPreferencies(QDialog):
-    def __init__(self, prefs: Preferencies, font_sistema: QFont, parent=None, vista_previa=None):
-        """`vista_previa(Preferencies)`, si n'hi ha, es crida a cada canvi per veure'l a l'editor."""
+    def __init__(self, prefs: Preferencies, font_sistema: QFont, parent=None, vista_previa=None, accions=()):
+        """`vista_previa(Preferencies)`, si n'hi ha, es crida a cada canvi per veure'l a l'editor.
+
+        `accions` són tuples (identificador, nom, dreceres de fàbrica) per a la pestanya Dreceres.
+        """
         super().__init__(parent)
+        self._accions = list(accions)
         self._vista_previa = vista_previa
         self.setWindowTitle(_("Preferències"))
         self._font_sistema = font_sistema
@@ -167,6 +203,33 @@ class DialegPreferencies(QDialog):
         f.addRow(nota)
         pestanyes.addTab(desat, _("Desat"))
 
+        # -- Dreceres
+        dreceres = QWidget()
+        capsa = QVBoxLayout(dreceres)
+        self.taula = QTableWidget(len(self._accions), 2)
+        self.taula.setHorizontalHeaderLabels([_("Acció"), _("Drecera")])
+        self.taula.verticalHeader().hide()
+        self.taula.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.taula.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self._editors_tecles: dict[str, QKeySequenceEdit] = {}
+        for fila, (id_, nom, _defecte) in enumerate(self._accions):
+            item = QTableWidgetItem(nom)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.taula.setItem(fila, 0, item)
+            editor_ = QKeySequenceEdit()
+            editor_.setClearButtonEnabled(True)
+            editor_.setMaximumSequenceLength(1)
+            self.taula.setCellWidget(fila, 1, editor_)
+            self._editors_tecles[id_] = editor_
+        capsa.addWidget(self.taula)
+        nota = QLabel(_(
+            "Fes clic a una drecera i prem les tecles noves. Si una acció en té més d'una, "
+            "només se'n mostra la primera; si la canvies, es queda només la nova."
+        ))
+        nota.setWordWrap(True)
+        capsa.addWidget(nota)
+        pestanyes.addTab(dreceres, _("Dreceres"))
+
         botons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel
@@ -205,6 +268,51 @@ class DialegPreferencies(QDialog):
         i = self.idioma.findData(p.idioma)
         self.idioma.setCurrentIndex(i if i >= 0 else 0)
         self.autodesat.setValue(p.autodesat_s)
+        self._dreceres_mostrades = {}
+        for id_, _nom, defecte in self._accions:
+            text = p.dreceres.get(id_, text_de(defecte))
+            primera = (tecles(text) or [QKeySequence()])[0]
+            editor_ = self._editors_tecles[id_]
+            editor_.blockSignals(True)
+            editor_.setKeySequence(primera)
+            editor_.blockSignals(False)
+            self._dreceres_mostrades[id_] = (text, primera.toString(QKeySequence.SequenceFormat.PortableText))
+
+    def _dreceres(self, mostrades: Preferencies) -> dict[str, str]:
+        """Les dreceres que no són les de fàbrica. Si no es toca una fila, es conserva el que hi havia."""
+        defectes = {id_: text_de(d) for id_, _n, d in self._accions}
+        resultat = {k: v for k, v in mostrades.dreceres.items() if k not in defectes}  # accions desconegudes
+        for id_, editor_ in self._editors_tecles.items():
+            text, primera = self._dreceres_mostrades[id_]
+            ara = editor_.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+            final = text if ara == primera else ara
+            if final != defectes[id_]:
+                resultat[id_] = final
+        return resultat
+
+    def repetides(self) -> list[tuple[str, str, str]]:
+        """(tecla, acció, acció) per a cada drecera que fan servir dues accions."""
+        noms = {id_: nom.replace("&", "") for id_, nom, _d in self._accions}
+        dreceres = self._dreceres(self._mostrades)
+        vistes, repetides = {}, []
+        for id_, _nom, defecte in self._accions:
+            for d in tecles(dreceres.get(id_, text_de(defecte))):
+                clau = d.toString(QKeySequence.SequenceFormat.PortableText)
+                if clau in vistes:
+                    repetides.append((d.toString(QKeySequence.SequenceFormat.NativeText), noms[vistes[clau]], noms[id_]))
+                else:
+                    vistes[clau] = id_
+        return repetides
+
+    def accept(self) -> None:
+        if repetides := self.repetides():
+            QMessageBox.warning(
+                self, _("Dreceres repetides"),
+                "\n".join(_("{}: «{}» i «{}»").format(*r) for r in repetides)
+                + "\n\n" + _("Una drecera repetida no fa res. Canvia'n una abans d'acceptar."),
+            )
+            return
+        super().accept()
 
     def valors(self) -> Preferencies:
         familia = self.familia.currentFont().family()
@@ -220,4 +328,5 @@ class DialegPreferencies(QDialog):
             corrector=self.corrector.isChecked(),
             idioma=self.idioma.currentData(),
             autodesat_s=self.autodesat.value(),
+            dreceres=self._dreceres(self._mostrades),
         )
