@@ -235,7 +235,7 @@ class Editor(QPlainTextEdit):
         super().__init__(parent)
         self.columna = COLUMNA_CARACTERS
         self.font_per_defecte = QFont(self.font())
-        self.font_per_defecte.setPointSizeF(max(self.font_per_defecte.pointSizeF(), 11) * 1.15)
+        self.font_per_defecte.setPointSizeF(round(max(self.font_per_defecte.pointSizeF(), 11) * 1.15, 1))
         self.posa_font(self.font_per_defecte)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self.setFrameShape(QPlainTextEdit.Shape.NoFrame)
@@ -378,7 +378,8 @@ class Editor(QPlainTextEdit):
     def posa_font(self, font: QFont) -> None:
         """Canvia el tipus de lletra i la mida, i recalcula la columna de text."""
         font = QFont(font)
-        font.setPointSizeF(min(MIDA_MAXIMA, max(MIDA_MINIMA, font.pointSizeF())))
+        # Arrodonida a dècimes: sumar 1 a 12,65 molts cops acaba donant 27,099999…
+        font.setPointSizeF(round(min(MIDA_MAXIMA, max(MIDA_MINIMA, font.pointSizeF())), 1))
         self.setFont(font)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
         self._ajusta_marges()

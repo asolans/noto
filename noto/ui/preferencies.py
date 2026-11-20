@@ -88,6 +88,8 @@ class Preferencies:
             if f.name in cls.LIMITS:
                 minim, maxim = cls.LIMITS[f.name]
                 valor = min(maxim, max(minim, valor))
+            if isinstance(valor, float):
+                valor = round(valor, 1)
             setattr(p, f.name, valor)
         if p.idioma not in dict(IDIOMES):
             p.idioma = cls.idioma
