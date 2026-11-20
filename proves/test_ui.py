@@ -7,6 +7,7 @@ import unittest
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -274,6 +275,34 @@ class Finestra(AmbCopia):
             self.assertGreater(layout.lineCount(), 1)
         self.assertFalse(e.horizontalScrollBar().isVisible())
         e.posa_columna(72)
+
+    def test_enfocament_per_linia_mentre_s_escriu(self):
+        e = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        e.selectAll()
+        e.insertPlainText("Primer paràgraf.\nSegon paràgraf.\nTercer paràgraf.")
+        e.posa_enfocament(True)
+
+        def visibles():
+            """El text que no queda atenuat."""
+            text = e.text_cru()
+            atenuat = set()
+            for s in e.extraSelections():
+                atenuat.update(range(s.cursor.selectionStart(), s.cursor.selectionEnd()))
+            return "".join(c for i, c in enumerate(text) if i not in atenuat).strip()
+
+        cursor = e.textCursor()
+        cursor.setPosition(len("Primer paràgraf.\nSeg"))
+        e.setTextCursor(cursor)
+        self.assertEqual(visibles(), "Segon paràgraf.")
+        # en escriure i fer Retorn, l'enfocament passa a la línia nova
+        cursor.movePosition(cursor.MoveOperation.EndOfBlock)
+        e.setTextCursor(cursor)
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        QTest.keyClicks(e, "Nou")
+        self.assertEqual(visibles(), "Nou")
+        e.posa_enfocament(False)
+        e.document().setModified(False)
 
 
 if __name__ == "__main__":

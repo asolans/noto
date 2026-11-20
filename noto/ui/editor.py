@@ -425,14 +425,13 @@ class Editor(QPlainTextEdit):
             self._actualitza_enfocament()
 
     def _paragraf(self) -> tuple[int, int]:
-        """Inici i final del paràgraf del cursor: les línies seguides que no són buides."""
+        """Inici i final del paràgraf del cursor.
+
+        Noto tracta cada línia del fitxer com un paràgraf (`01 - Format.md`, §4 bis),
+        encara que a la pantalla n'ocupi diverses.
+        """
         bloc = self.textCursor().block()
-        primer = ultim = bloc
-        while primer.previous().isValid() and primer.previous().text().strip() and primer.text().strip():
-            primer = primer.previous()
-        while ultim.next().isValid() and ultim.next().text().strip() and ultim.text().strip():
-            ultim = ultim.next()
-        return primer.position(), ultim.position() + ultim.length() - 1
+        return bloc.position(), bloc.position() + bloc.length() - 1
 
     def _actualitza_enfocament(self) -> None:
         if not self.enfocament:
