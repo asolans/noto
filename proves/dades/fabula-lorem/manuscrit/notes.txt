@@ -1,0 +1,1 @@
+No és .md: s'ignora.

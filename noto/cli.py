@@ -1,0 +1,131 @@
+"""Línia d'ordres de Noto: el nucli sense interfície gràfica (P13).
+
+    noto resum <carpeta>     resum d'un projecte Fàbula
+    noto comprova <carpeta>  llegeix i reescriu en memòria cada .md i comprova
+                             que els bytes queden idèntics (P3)
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__
+from .i18n import _, ngettext
+from .nucli import fitxer
+from .nucli.document import Document
+from .nucli.projecte import NoEsProjecte, Projecte
+
+
+def _resum(args: argparse.Namespace) -> int:
+    try:
+        p = Projecte.obre(args.carpeta)
+    except NoEsProjecte:
+        print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
+        return 2
+
+    capcal = p.titol + (f" — {p.autor}" if p.autor else "")
+    print(capcal)
+    print("=" * len(capcal))
+    dades = []
+    if p.idioma:
+        dades.append(_("idioma: {}").format(p.idioma))
+    if p.objectiu:
+        dades.append(_("objectiu: {} paraules").format(p.objectiu))
+    if p.data_limit:
+        dades.append(_("data límit: {}").format(p.data_limit))
+    if dades:
+        print(" · ".join(dades))
+    total = p.paraules
+    linia = ngettext("{} paraula", "{} paraules", total).format(total)
+    if p.objectiu:
+        linia += f" ({100 * total / p.objectiu:.1f} %)"
+    print(linia)
+
+    print()
+    print(ngettext("Manuscrit: {} capítol", "Manuscrit: {} capítols", len(p.capitols)).format(len(p.capitols)))
+    amplada = max((len(c.titol) for c in p.capitols), default=0)
+    for c in p.capitols:
+        estat = c.estat or "—"
+        if not p.estat_conegut(c.estat):
+            estat += " (?)"
+        marca = " 🔒" if c.tancat else ""
+        print(f"  {c.titol:<{amplada}}  {estat:<14} {c.paraules:>7}{marca}")
+        if args.escenes:
+            for e in c.escenes:
+                pov = c.valor_escena(e, "pov")
+                extra = f"  [{pov}]" if pov else ""
+                print(f"    ### {e.titol}{extra}  {c.paraules_escena(e)}")
+
+    print()
+    print(_("Fitxes"))
+    for grup, fitxes in p.grups.items():
+        print(f"  {grup}: {len(fitxes)}")
+
+    avisos = []
+    for e, l in p.enllacos_trencats():
+        avisos.append(_("enllaç trencat a {}: [[{}]]").format(e.relatiu, l.desti))
+    for c in p.capitols:
+        if not c.id:
+            avisos.append(_("capítol sense id: {}").format(c.relatiu))
+        if not p.estat_conegut(c.estat):
+            avisos.append(_("estat que no és a la llista: {} ({})").format(c.estat, c.relatiu))
+    for err in p.errors:
+        avisos.append(_("no s'ha pogut llegir {}: {}").format(err.relatiu, err.missatge))
+    if avisos:
+        print()
+        print(_("Avisos"))
+        for a in avisos:
+            print(f"  - {a}")
+
+    if p.diari:
+        darrer = p.diari[-1]
+        print()
+        print(_("Diari: {} dies; el darrer, {} ({} paraules)").format(len(p.diari), darrer.data, darrer.paraules))
+    return 0
+
+
+def _comprova(args: argparse.Namespace) -> int:
+    arrel = Path(args.carpeta)
+    bons, dolents = 0, []
+    for cami in sorted(arrel.rglob("*.md")):
+        relatiu = cami.relative_to(arrel)
+        if any(part.startswith(".") for part in relatiu.parts) or cami.is_symlink():
+            continue
+        try:
+            llegit = fitxer.llegeix(cami)
+        except UnicodeDecodeError:
+            dolents.append((relatiu, _("no és UTF-8")))
+            continue
+        tornada = fitxer.codifica(Document.de_text(llegit.text).text(), llegit.bom)
+        if tornada == cami.read_bytes():
+            bons += 1
+        else:
+            dolents.append((relatiu, _("els bytes no coincideixen")))
+    for relatiu, motiu in dolents:
+        print(f"✗ {relatiu}: {motiu}")
+    print(_("{} fitxers idèntics, {} amb diferències").format(bons, len(dolents)))
+    return 1 if dolents else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="noto", description=_("Noto, des de la línia d'ordres."))
+    parser.add_argument("--version", action="version", version=f"noto {__version__}")
+    sub = parser.add_subparsers(dest="ordre", required=True)
+
+    r = sub.add_parser("resum", help=_("resum d'un projecte Fàbula"))
+    r.add_argument("carpeta")
+    r.add_argument("-e", "--escenes", action="store_true", help=_("mostra també les escenes"))
+    r.set_defaults(fn=_resum)
+
+    c = sub.add_parser("comprova", help=_("comprova que llegir i desar no canvia cap byte"))
+    c.add_argument("carpeta")
+    c.set_defaults(fn=_comprova)
+
+    args = parser.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

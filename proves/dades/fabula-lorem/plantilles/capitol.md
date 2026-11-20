@@ -1,0 +1,5 @@
+---
+titol: {{titol}}
+estat: esborrany
+---
+

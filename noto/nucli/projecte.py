@@ -1,0 +1,352 @@
+"""Model d'un projecte Fàbula (annex A i `01 - Format.md`, §3–4, §9)."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import fitxer
+from .capcalera import Capcalera
+from .document import Document
+from .enllacos import Enllac, troba as troba_enllacos
+from .escenes import Escena, Estructura, analitza
+from .marques import zones
+from .noms import normalitza, nou_id, ordre_natural, treu_prefix
+from .recompte import compta
+
+MANUSCRIT = "manuscrit"
+PLANTILLES = "plantilles"
+FITXER_PROJECTE = "projecte.md"
+DIARI = Path(".fabula") / "diari.csv"
+VALORS_SI = {"si", "sí", "true", "yes"}
+
+_RE_DIARI = re.compile(r"^(\d{4}-\d{2}-\d{2}),(\d+),(\d+)\s*$")
+
+
+class NoEsProjecte(Exception):
+    pass
+
+
+class CapitolTancat(Exception):
+    """S'ha intentat desar un capítol amb `tancat: si` sense confirmar-ho (P5)."""
+
+
+class Element:
+    """Un fitxer `.md` del projecte: capítol, fitxa o `projecte.md`."""
+
+    def __init__(self, cami: Path, arrel: Path, grup: str, llegit: fitxer.TextLlegit):
+        self.cami = cami
+        self.relatiu = cami.relative_to(arrel).as_posix()
+        self.grup = grup
+        self.bom = llegit.bom
+        self.original = llegit.text
+        self.empremta = llegit.empremta
+        self.document = Document.de_text(llegit.text)
+        self._cau: tuple[str, Estructura, list[Enllac]] | None = None
+
+    @classmethod
+    def llegeix(cls, cami: Path, arrel: Path, grup: str):
+        return cls(cami, arrel, grup, fitxer.llegeix(cami))
+
+    # -- capçalera
+
+    @property
+    def capcalera(self) -> Capcalera:
+        return self.document.capcalera
+
+    @property
+    def nom(self) -> str:
+        return treu_prefix(self.cami.stem)
+
+    @property
+    def titol(self) -> str:
+        return self.capcalera.text_de("titol") or self.estructura.titol or self.nom
+
+    @property
+    def id(self) -> str | None:
+        return self.capcalera.text_de("id") or None
+
+    @property
+    def alies(self) -> list[str]:
+        return self.capcalera.llista("alies") + self.capcalera.llista("aliases")
+
+    @property
+    def etiquetes(self) -> list[str]:
+        return self.capcalera.llista("etiquetes") + self.capcalera.llista("tags")
+
+    # -- cos
+
+    def _analitza(self) -> tuple[Estructura, list[Enllac]]:
+        cos = self.document.cos
+        if self._cau is None or self._cau[0] is not cos:
+            z = zones(cos)
+            self._cau = (cos, analitza(cos, z), troba_enllacos(cos, z))
+        return self._cau[1], self._cau[2]
+
+    @property
+    def estructura(self) -> Estructura:
+        return self._analitza()[0]
+
+    @property
+    def enllacos(self) -> list[Enllac]:
+        return self._analitza()[1]
+
+    @property
+    def paraules(self) -> int:
+        return compta(self.document.cos)
+
+    # -- desat
+
+    @property
+    def modificat(self) -> bool:
+        return self.document.text() != self.original
+
+    def desa(self) -> None:
+        """Desa el document si ha canviat (P3: si no, no s'hi escriu res)."""
+        if not self.modificat:
+            return
+        text = self.document.text()
+        self.empremta = fitxer.desa(self.cami, text, empremta=self.empremta, bom=self.bom)
+        self.original = text
+
+    def __repr__(self) -> str:
+        return f"<{type(self).__name__} {self.relatiu}>"
+
+
+class Capitol(Element):
+    @property
+    def estat(self) -> str | None:
+        return self.capcalera.text_de("estat") or None
+
+    @property
+    def tancat(self) -> bool:
+        return (self.capcalera.text_de("tancat") or "").strip().casefold() in VALORS_SI
+
+    @property
+    def escenes(self) -> list[Escena]:
+        return self.estructura.escenes
+
+    @property
+    def preambul(self) -> str:
+        return self.document.cos[: self.estructura.preambul_fi]
+
+    def text_escena(self, escena: Escena) -> str:
+        return escena.text(self.document.cos)
+
+    def paraules_escena(self, escena: Escena) -> int:
+        return compta(self.text_escena(escena))
+
+    @property
+    def paraules(self) -> int:
+        """Preàmbul més escenes (§7), perquè coincideixi amb la suma de l'arbre."""
+        return compta(self.preambul) + sum(self.paraules_escena(e) for e in self.escenes)
+
+    def valor_escena(self, escena: Escena, camp: str) -> str | list[str] | None:
+        """El camp de l'escena o, si no el diu, el del capítol (herència)."""
+        propi = (escena.metadades or {}).get(camp)
+        if camp == "personatges":
+            if propi is not None:
+                return [p.strip() for p in propi.split(",") if p.strip()]
+            return self.capcalera.llista(camp)
+        if propi is not None:
+            return propi
+        return self.capcalera.text_de(camp)
+
+    def desa(self, permet_tancat: bool = False) -> None:
+        if self.modificat and self.tancat and not permet_tancat:
+            raise CapitolTancat(self.relatiu)
+        super().desa()
+
+
+class Fitxa(Element):
+    @property
+    def tipus(self) -> str | None:
+        return self.capcalera.text_de("tipus") or None
+
+
+@dataclass(frozen=True)
+class DiaDiari:
+    data: str
+    inici: int
+    final: int
+
+    @property
+    def paraules(self) -> int:
+        return self.final - self.inici
+
+
+@dataclass(frozen=True)
+class ErrorLectura:
+    relatiu: str
+    missatge: str
+
+
+def _es_adjunt_no_md(enllac: Enllac) -> bool:
+    sufix = Path(enllac.desti).suffix.casefold()
+    return enllac.adjunt and sufix not in ("", ".md")
+
+
+def _fitxers_md(carpeta: Path) -> list[Path]:
+    """Els `.md` del primer nivell, sense punt ni enllaços simbòlics, en ordre natural."""
+    if not carpeta.is_dir():
+        return []
+    trobats = [
+        p
+        for p in carpeta.iterdir()
+        if not p.name.startswith(".")
+        and not p.is_symlink()
+        and p.is_file()
+        and p.suffix.casefold() == ".md"
+    ]
+    return sorted(trobats, key=lambda p: ordre_natural(p.name))
+
+
+class Projecte:
+    def __init__(self, arrel: Path):
+        self.arrel = arrel
+        self.errors: list[ErrorLectura] = []
+        self.dades = Element.llegeix(arrel / FITXER_PROJECTE, arrel, "")
+        self.capitols: list[Capitol] = self._llegeix_grup(MANUSCRIT, Capitol)
+        self.grups: dict[str, list[Fitxa]] = {}
+        for carpeta in sorted(arrel.iterdir(), key=lambda p: ordre_natural(p.name)):
+            if (
+                carpeta.name.startswith(".")
+                or carpeta.is_symlink()
+                or not carpeta.is_dir()
+                or carpeta.name in (MANUSCRIT, PLANTILLES)
+            ):
+                continue
+            self.grups[carpeta.name] = self._llegeix_grup(carpeta.name, Fitxa)
+        self._index: dict[str, list[tuple[int, int, Element]]] | None = None
+
+    @classmethod
+    def obre(cls, arrel: str | Path) -> "Projecte":
+        arrel = Path(arrel)
+        if not (arrel / FITXER_PROJECTE).is_file():
+            raise NoEsProjecte(str(arrel))
+        return cls(arrel)
+
+    def _llegeix_grup(self, nom: str, classe):
+        elements = []
+        for cami in _fitxers_md(self.arrel / nom):
+            try:
+                elements.append(classe.llegeix(cami, self.arrel, nom))
+            except (OSError, UnicodeDecodeError) as e:
+                self.errors.append(ErrorLectura(cami.relative_to(self.arrel).as_posix(), str(e)))
+        return elements
+
+    # -- dades del projecte
+
+    @property
+    def capcalera(self) -> Capcalera:
+        return self.dades.capcalera
+
+    @property
+    def titol(self) -> str:
+        return self.capcalera.text_de("titol") or self.arrel.name
+
+    @property
+    def autor(self) -> str | None:
+        return self.capcalera.text_de("autor")
+
+    @property
+    def idioma(self) -> str | None:
+        return self.capcalera.text_de("idioma")
+
+    @property
+    def objectiu(self) -> int | None:
+        try:
+            return int(self.capcalera.text_de("objectiu") or "")
+        except ValueError:
+            return None
+
+    @property
+    def data_limit(self) -> str | None:
+        return self.capcalera.text_de("data-limit")
+
+    @property
+    def estats(self) -> list[str]:
+        return self.capcalera.llista("estats")
+
+    def estat_conegut(self, estat: str | None) -> bool:
+        return estat is None or estat in self.estats
+
+    @property
+    def paraules(self) -> int:
+        return sum(c.paraules for c in self.capitols)
+
+    @property
+    def fitxes(self) -> list[Fitxa]:
+        return [f for grup in self.grups.values() for f in grup]
+
+    def elements(self) -> list[Element]:
+        return [*self.capitols, *self.fitxes]
+
+    def ids(self) -> set[str]:
+        return {e.id for e in self.elements() if e.id}
+
+    def nou_id(self) -> str:
+        return nou_id(self.ids())
+
+    # -- diari
+
+    @property
+    def diari(self) -> list[DiaDiari]:
+        cami = self.arrel / DIARI
+        if not cami.is_file():
+            return []
+        dies = []
+        for linia in fitxer.llegeix(cami).text.splitlines():
+            m = _RE_DIARI.match(linia)
+            if m:
+                dies.append(DiaDiari(m.group(1), int(m.group(2)), int(m.group(3))))
+        return dies
+
+    # -- enllaços
+
+    def _construeix_index(self) -> dict[str, list[tuple[int, int, Element]]]:
+        index: dict[str, list[tuple[int, int, Element]]] = {}
+        for ordre, e in enumerate(self.elements()):
+            claus = [(0, e.cami.stem), (1, e.titol)] + [(2, a) for a in e.alies]
+            for prioritat, clau in claus:
+                index.setdefault(normalitza(clau), []).append((prioritat, ordre, e))
+        for llista in index.values():
+            llista.sort(key=lambda t: (t[0], t[1]))
+        return index
+
+    def _candidats(self, desti: str) -> list[Element]:
+        if self._index is None:
+            self._index = self._construeix_index()
+        nom = desti.strip().rsplit("/", 1)[-1]
+        if nom.casefold().endswith(".md"):
+            nom = nom[:-3]
+        vistos, sortida = set(), []
+        for _, _, e in self._index.get(normalitza(nom), []):
+            if id(e) not in vistos:
+                vistos.add(id(e))
+                sortida.append(e)
+        return sortida
+
+    def resol(self, desti: str) -> Element | None:
+        candidats = self._candidats(desti)
+        return candidats[0] if candidats else None
+
+    def ambigu(self, desti: str) -> list[Element]:
+        """Tots els elements que responen a un destí, si n'hi ha més d'un."""
+        candidats = self._candidats(desti)
+        return candidats if len(candidats) > 1 else []
+
+    def enllacos_trencats(self) -> list[tuple[Element, Enllac]]:
+        trencats = []
+        for e in self.elements():
+            for enllac in e.enllacos:
+                if not enllac.desti or _es_adjunt_no_md(enllac):
+                    continue  # els adjunts (imatges, PDF…) encara no es modelen
+                if self.resol(enllac.desti) is None:
+                    trencats.append((e, enllac))
+        return trencats
+
+    def invalida_index(self) -> None:
+        """Cal cridar-ho després de canviar títols, àlies o fitxers."""
+        self._index = None

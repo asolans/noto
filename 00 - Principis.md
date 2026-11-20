@@ -1,0 +1,256 @@
+# 00 · Principis (2026-11-20)
+
+**Noto** és una aplicació d'escriptori, en Python, per escriure textos llargs, organitzar-los en projectes literaris i documentar-ne la recerca. Funciona a GNOME, a KDE i a Windows. És **una sola aplicació**, no un conjunt d'eines que es criden entre elles.
+
+Aquest document fixa el que no es negocia (els principis) i el que encara cal decidir. És el punt de partida del projecte: qualsevol decisió posterior que hi vagi en contra s'ha de discutir, i si s'accepta, s'anota aquí.
+
+## 1. Què és i què no és
+
+**És**:
+- Un editor de Markdown per escriure prosa, còmode durant hores, sense distraccions i amb el corrector de català i castellà sempre a punt.
+- Un organitzador de llibres: capítols, escenes, personatges, llocs, notes, objectius, estats i revisió.
+- Un espai de recerca: fitxes de fonts i de bibliografia, enllaços i cerca de text complet.
+- Compatible de manera nativa amb els **projectes Fàbula** i amb els **vaults d'Obsidian**.
+
+**No és**:
+- Un processador de textos amb maquetació. La forma final la dona l'exportació (pandoc).
+- Un clon d'Obsidian: no té connectors ni graf, i no vol ser una base de coneixement general.
+- Un servei al núvol. No té comptes, ni servidor, ni sincronització pròpia.
+- Un Scrivener complet. Si una funció no serveix per escriure, organitzar o documentar, no hi entra.
+
+## 2. Principis
+
+### P1. Els fitxers són la veritat
+
+Tot el que és de l'usuari viu en fitxers `.md` amb capçalera YAML i en carpetes normals. L'aplicació no té cap base de dades pròpia que contingui informació que no es pugui reconstruir a partir dels fitxers.
+
+- Els índexs (cerca, enllaços, recomptes) són **memòria cau**: van a una carpeta amb punt (`.noto/`), es poden esborrar sense perdre res i es refan sols.
+- Si l'aplicació desapareix demà, el projecte continua sent llegible i editable amb qualsevol editor de text o amb Obsidian.
+- La configuració de l'usuari és un fitxer de text llegible, no un registre ni un format binari.
+
+### P2. Markdown net i YAML pla
+
+El text que s'escriu és Markdown que es llegeix bé tal com és, sense l'aplicació.
+
+- **Markdown**: CommonMark amb les extensions que ja fa servir Obsidian i que tenen sentit en la prosa: `[[enllaços]]`, `[[nota|text]]`, `[[nota#secció]]`, `[[nota#^bloc]]`, `![[adjunt]]`, `#etiquetes` (també niades), comentaris `%% %%`, notes al peu `[^1]` i marques de revisió CriticMarkup.
+- **YAML**: només claus planes (`clau: valor`) i llistes, en línia (`[a, b]`) o en bloc (`- a`), que són les que escriu Obsidian. Cap estructura niada pròpia. Si un fitxer en porta, es respecta però no s'interpreta.
+- **Res de propietari dins del text**: res de marques invisibles, identificadors dins dels paràgrafs ni HTML generat. L'única excepció acceptada és la que ja defineix el format Fàbula: el comentari de metadades d'una línia sota una escena (vegeu l'annex).
+- Codificació UTF-8 sense BOM. Es conserva el salt de línia que ja tingui el fitxer (LF o CRLF), i en un fitxer nou es fa servir LF, també a Windows.
+
+### P3. Tocar el mínim
+
+Quan l'aplicació canvia un fitxer, ha de canviar **només el que cal**.
+
+- Canviar una propietat reescriu **només la seva línia** de la capçalera (o l'afegeix al final si no hi és). L'ordre de les claus, els comentaris, les claus desconegudes i el format de les llistes queden igual.
+- No es reformata mai el text en desar: ni l'ajust de línies, ni els espais, ni l'estil de les llistes, ni els títols. Si un fitxer s'obre i es desa sense canvis, ha de quedar idèntic, byte per byte.
+- El desat és atòmic (fitxer temporal, `fsync` i `rename`) i conserva els permisos.
+- Si un fitxer ha canviat al disc des que es va llegir (un altre programa, una sincronització), l'aplicació no el sobreescriu: avisa i deixa triar.
+
+### P4. Mai no es perd res
+
+- «Eliminar» vol dir moure a `.paperera/` amb la data al nom. L'aplicació no esborra mai un fitxer de l'usuari.
+- Abans de qualsevol canvi que no sigui l'escriptura normal (substitució al projecte, acceptar marques de revisió, recuperar una versió, canviar metadades), es desa una instantània a `.versions/`.
+- Desat automàtic freqüent i recuperació després d'una fallada.
+- Les operacions amb molts fitxers (reordenar, substituir a tot el projecte, reanomenar) es poden desfer o, si fallen a mitges, deixen un registre per recuperar-se.
+
+### P5. Compatibilitat amb Fàbula
+
+L'aplicació obre un projecte Fàbula tal com és, hi treballa i el deixa de manera que Fàbula el pugui continuar obrint sense diferències. L'annex en descriu el format.
+
+- **Llegir-ho tot**: `projecte.md`, grups, capítols, escenes `###`, metadades de capítol i d'escena, fitxes, àlies, enllaços, plantilles, estats, `tancat`, instantànies i diari d'escriptura.
+- **Escriure-ho igual**: el mateix format, els mateixos noms de camp (en català i sense accents: `titol`, `estat`, `sinopsi`, `data-limit`…), les mateixes convencions de noms de fitxer (prefix numèric, *slug* ASCII), el mateix ús de `.versions/` i `.paperera/`.
+- **Respectar la identitat**: el camp `id:` d'un capítol o d'una fitxa no es canvia ni s'esborra mai. Un fitxer nou en rep un de nou, amb el mateix format. Una còpia feta per l'aplicació no hereta l'`id:` de l'original.
+- **Respectar el que no és seu**: les dades internes de Fàbula a `.fabula/` (estat de la sincronització, llistes de la màquina) no es toquen. L'única excepció és `.fabula/diari.csv`, on s'hi pot afegir el dia si el format és exactament el mateix.
+- **Respectar el `tancat: si`**: un capítol tancat no el canvia cap operació massiva i l'editor demana confirmació abans d'escriure-hi.
+- **Alineat amb una versió concreta**: la compatibilitat es declara respecte d'una versió del format de Fàbula (la que descriu l'annex) i es verifica amb un joc de projectes de prova. Si Fàbula evoluciona, l'annex s'actualitza abans que el codi.
+- **Sense dependència**: l'aplicació no crida Fàbula ni en necessita el codi. Implementa el format pel seu compte.
+
+### P6. Compatibilitat amb Obsidian
+
+Un projecte o un vault es pot obrir alhora amb Obsidian i amb l'aplicació.
+
+- Els enllaços es resolen com ho fa Obsidian: pel nom del fitxer, pel títol i per `aliases`/`alies`, sense distingir majúscules (i, com a Fàbula, tampoc els accents).
+- Les propietats estàndard d'Obsidian (`tags`, `aliases`, `cssclasses`) s'entenen i es conserven.
+- La carpeta `.obsidian/` no es toca mai.
+- Qualsevol carpeta pot ser un espai de treball: un vault d'Obsidian, un projecte Fàbula o, simplement, una carpeta de textos.
+
+### P7. Una sola aplicació, tres maneres de treballar
+
+L'escriptura, el projecte i la recerca són **vistes del mateix espai de treball**, no programes.
+
+- **Escriure**: l'editor, a pantalla completa si cal.
+- **Projecte**: l'arbre del llibre (capítols, escenes, fitxes), l'outliner amb metadades, els objectius, la línia temporal, la revisió i la compilació.
+- **Recerca**: fitxes, etiquetes, relacions, cerca de text complet i un calaix d'idees.
+
+Tot es comparteix: un sol document obert, un sol porta-retalls, una sola cerca, una sola configuració, un sol corrector. Des d'una fitxa de recerca es pot citar al capítol sense canviar de programa, i des del capítol es pot consultar una fitxa en un panell lateral sense perdre el lloc.
+
+### P8. Escriure és el primer
+
+Totes les altres funcions són al servei de l'escriptura, i no al revés.
+
+- L'editor s'obre ràpid i no es bloqueja mai: indexar, comptar o cercar ho fa en segon pla.
+- Mode concentració (pantalla completa, sense panells), màquina d'escriure (la línia actual al centre) i enfocament (el paràgraf actual destacat).
+- Tipografia en escriure, per al català i el castellà: guió llarg, cometes « », punts suspensius, apòstrof tipogràfic. Es pot desactivar.
+- Corrector ortogràfic català i castellà (Hunspell), per document o per projecte (`idioma:`), amb un diccionari personal per projecte.
+- Markdown viu: els signes es veuen atenuats, no s'amaguen, i el text queda tal com és al fitxer.
+- Comptador de paraules, coherent arreu: la barra d'estat, l'arbre i el diari compten de la mateixa manera (la prosa, sense capçalera YAML ni metadades).
+
+### P9. Teclat primer, ratolí també
+
+- Totes les accions tenen tecla i una paleta d'ordres que les troba pel nom.
+- Les tecles segueixen les convencions de cada sistema (Ctrl+S, Ctrl+F…) i es poden canviar.
+- Amb el ratolí tot és igual d'accessible: menús, panells, arrossegar per reordenar capítols.
+
+### P10. Multiplataforma de debò
+
+- Linux (GNOME i KDE, Wayland i X11) i Windows 10/11 són plataformes de primera. macOS, si surt gairebé sense esforç.
+- Res que depengui d'un sol escriptori (cap servei de GNOME o de KDE obligatori).
+- Rutes, noms de fitxer i salts de línia es tracten de manera portable: noms vàlids a Windows, sense distinció de majúscules en comparar, i res de `:` ni de caràcters prohibits als noms que crea l'aplicació.
+- Es lliura amb instal·ladors per a cada sistema; l'usuari no ha d'instal·lar Python.
+
+### P11. Local, privat i sense lligams
+
+- Sense comptes, sense telemetria, sense connexions a la xarxa si l'usuari no les demana.
+- La sincronització entre ordinadors la fa una eina de l'usuari (Syncthing, Nextcloud, un núvol, git, un pendrive). L'aplicació no en té cap de pròpia, però ha de conviure bé amb totes: detectar els canvis externs (P3) i reconèixer els fitxers de conflicte habituals.
+- L'exportació (docx, odt, epub, pdf, html) es fa amb pandoc, si hi és; el Markdown compilat no necessita res més.
+
+### P12. Català primer
+
+- La interfície, el manual i els missatges estan en català; el castellà, com a segona llengua. Preparada per a la traducció des del primer dia (gettext o el sistema del toolkit), sense textos al codi.
+- Els noms dels camps del format són en català, sense accents, perquè són els de Fàbula. Els d'Obsidian es mantenen en anglès quan són els seus (`tags`, `aliases`).
+
+### P13. Senzill d'entendre i de mantenir
+
+- Abans d'afegir una funció, cal veure que l'usa algú que escriu. Les noves funcions entren per etapes petites, cadascuna usable per si sola.
+- Dependències poques, conegudes i amb vida llarga. El que és crític per a les dades (llegir i escriure l'YAML, el format Fàbula, el desat) és codi propi, petit i amb proves; no s'hi delega en una biblioteca que pugui reformatar els fitxers.
+- Proves automàtiques per al model (format, YAML, enllaços, comptatge, operacions amb fitxers) i un joc de projectes de prova reals: un de Fàbula, un vault d'Obsidian i un llibre gran (més de 150.000 paraules) per mesurar el rendiment.
+- Separació estricta entre el **nucli** (model, format, fitxers, sense interfície) i la **interfície**. El nucli es pot provar i fer servir des de la línia d'ordres.
+
+## 3. Decisions tècniques que cal prendre
+
+Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'ha de validar.
+
+| Tema | Proposta inicial | Per què / alternativa |
+|---|---|---|
+| Toolkit gràfic | **Qt 6 amb PySide6** | El mateix codi a KDE, GNOME i Windows amb un aspecte digne, un bon component de text i instal·ladors coneguts. L'alternativa, GTK 4 amb libadwaita, s'integra millor a GNOME però és feble a Windows. |
+| Component de l'editor | `QPlainTextEdit` amb ressaltat propi | Va bé amb textos llargs. `QTextEdit` (text enriquit) es descarta perquè tendeix a reescriure el text. Cal mesurar-lo amb el llibre gran. |
+| YAML | Lector i escriptor propis per línies (P3) | Les biblioteques (PyYAML, ruamel) reformaten o no conserven bé els comentaris. Es pot fer servir una biblioteca només per llegir, si es verifica que dona el mateix. |
+| Markdown | Analitzador propi per a l'estructura (títols, escenes, enllaços, marques) i `markdown-it-py` per a la vista prèvia, si n'hi ha | El ressaltat i el recompte necessiten saber on és cada cosa al text original. |
+| Cerca de text complet | `sqlite3` de la biblioteca estàndard amb FTS5, a `.noto/` | Sense dependències noves i provat amb vaults grans. |
+| Corrector | Hunspell amb els diccionaris del sistema o empaquetats (ca, es) | Cal triar l'enllaç: `pyenchant`, `spylls` (Python pur, més lent) o un *binding* de Hunspell. |
+| Distribució | Flatpak (Linux), instal·lador amb PyInstaller o Briefcase (Windows) i un paquet de PyPI | S'ha de provar aviat, en un esquelet, no al final. |
+| Versió de Python | 3.11 o posterior | La que porta Debian 13 i les versions actuals de Windows. |
+| Llicència | Per decidir | |
+
+## 4. Fora de l'abast, de moment
+
+- Edició col·laborativa en temps real.
+- Connectors o extensions de tercers.
+- Una sincronització pròpia (vegeu P11).
+- Maquetació i previsualització de pàgina.
+- Mòbil.
+
+## 5. Preguntes obertes
+
+1. ~~**Nom** definitiu de l'aplicació~~ — decidit el 2026-11-20: **Noto** (vegeu la secció 7).
+2. **Abast de la compatibilitat amb Fàbula**: llegir i escriure-ho tot des de la primera versió, o començar per llegir i editar el text i afegir després les operacions sobre el projecte (reordenar, metadades, revisió).
+3. **Espai de treball**: una carpeta oberta cada cop (com Obsidian), o una llista de projectes i vaults recents i favorits (com Fàbula).
+4. **Calaix d'idees**: un fitxer únic (`calaix.md`) o una nota per idea, directament al vault.
+5. **Recerca**: quins tipus de fitxa (fons, bibliografia, persona, lloc, nota de camp) es porten de fàbrica i com es defineixen els propis.
+6. **Vista de l'editor**: només text amb Markdown viu, o també una vista prèvia de lectura.
+
+## 6. Primers passos proposats
+
+1. Escriure l'**annex del format** amb exemples i convertir-lo en proves: un projecte Fàbula de prova que s'obre, es desa sense canvis i ha de quedar idèntic.
+2. **Nucli** sense interfície: model del projecte, lector i escriptor de l'YAML, escenes, enllaços, recompte. Amb una ordre de línia que en faci el resum.
+3. **Esquelet gràfic** amb el toolkit escollit i l'empaquetament a Linux i a Windows, per validar la tria abans d'invertir-hi més.
+4. **Editor** usable amb el llibre gran: desat atòmic, autodesat, corrector.
+5. Vista de **projecte**, després la de **recerca**.
+
+## 7. Decisions preses
+
+| Data | Decisió |
+|---|---|
+| 2026-11-20 | L'aplicació es diu **Noto**. El paquet de Python és `noto` i la memòria cau va a `.noto/`. |
+| 2026-11-20 | Les proves fan servir `unittest` de la biblioteca estàndard (cap dependència nova, P13). |
+| 2026-11-20 | El projecte Fàbula de prova és sintètic (lorem ipsum), generat a partir de l'annex A, a `proves/dades/fabula-lorem/`. S'haurà de contrastar amb un projecte real de Fàbula quan n'hi hagi un. |
+
+---
+
+## Annex A. Format de projecte Fàbula (el que s'ha de llegir i respectar)
+
+Resum de referència. La compatibilitat es verifica contra projectes reals.
+
+**Estructura**
+
+```
+nom-del-projecte/
+  projecte.md          dades del projecte (YAML) i un cos lliure
+  manuscrit/           un fitxer per capítol, ordenat pel prefix: 10-comencament.md, 20-el-pou.md
+  personatges/         una fitxa per fitxer
+  llocs/  recerca/  notes/   (altres grups de fitxes)
+  plantilles/          opcional: capitol.md, personatge.md, lloc.md, recerca.md, nota.md ({{titol}}, {{data}})
+  .versions/           instantànies, per grup
+  .paperera/           el que es retira, amb data al nom (AAAAMMDD-HHMMSS-…)
+  .fabula/             dades internes; només diari.csv és compartible
+```
+
+- Es llegeixen només els `.md`. S'ignoren els fitxers i les carpetes amb punt, els enllaços simbòlics, `plantilles/` i les subcarpetes dins dels grups.
+- Ordre natural dels prefixos numèrics (`2-` abans de `10-`). En reordenar, es renumera en passos de 10.
+- Noms de fitxer: *slug* ASCII del títol (`Anna Puig` → `anna-puig.md`). Mai no se sobreescriu un nom ocupat: s'afegeix `-2`, `-3`…
+
+**`projecte.md`**
+
+```yaml
+---
+titol: La casa del pou
+autor: …
+idioma: ca
+objectiu: 80000
+data-limit: 2027-06-30
+estats: [esborrany, revisat, final]
+---
+```
+
+**Capítol** (`manuscrit/NN-nom.md`)
+
+```yaml
+---
+id: c3f09a1e
+titol: El pou
+estat: revisat
+pov: Anna
+lloc: Mas Roig
+data: 1936-07-18
+personatges: [Anna, Neus]
+sinopsi: L'Anna arriba al mas i troba el pou tapat.
+objectiu: 4000
+tancat: si
+---
+```
+
+- El títol és `titol`; si no n'hi ha, el primer `#`/`##`; si no, el nom del fitxer.
+- Un estat que no és a la llista de `projecte.md` es mostra tal com és.
+- **Escenes**: cada secció `###` és una escena. Les metadades d'una escena van en un comentari d'**una sola línia just sota el títol**, amb camps separats per `;`:
+
+  ```markdown
+  ### L'arribada
+  <!-- pov: Neus; lloc: El pou; data: 1936-07-19; estat: esborrany -->
+  ```
+
+  Camps: `pov`, `lloc`, `data` (`AAAA`, `AAAA-MM` o `AAAA-MM-DD`), `personatges`, `sinopsi`, `estat`. Una escena hereta del capítol el que no diu. Un comentari que no és `clau: valor` es respecta i no es pren per metadades.
+
+**Fitxa** (`personatges/`, `llocs/`, `recerca/`, `notes/`): YAML amb `id`, `tipus`, `alies` (llista) i `etiquetes`, i un cos lliure.
+
+**Text**
+
+- Enllaços `[[Nom]]`, `[[Nom|text]]`, `[[Nom#Secció]]`, resolts pel títol, pel nom del fitxer o per un àlies, sense distingir majúscules ni accents. No compten dins del codi, de l'YAML ni del comentari de metadades.
+- Notes de treball `%%així%%`.
+- Marques de revisió CriticMarkup, que comencen i acaben dins del mateix paràgraf: `{++afegit++}`, `{--tret--}`, `{~~vell~>nou~~}`, `{>>comentari<<}`, `{==ressaltat==}`.
+- El recompte de paraules d'un capítol és només la prosa: sense la capçalera YAML, sense els títols i sense els comentaris de metadades. El del capítol és la suma de les seves escenes.
+
+**Diari** (`.fabula/diari.csv`): `AAAA-MM-DD,inici,final`, una línia per dia amb feina.
+
+**Compilació** (referència del que s'espera en exportar): capítols en ordre, sense YAML, sense metadades, sense `%%notes%%`, enllaços convertits en text i marques de revisió acceptades (els comentaris i els ressalts desapareixen). Els `TODO` i els `[?]` es conserven i s'avisa de quants n'hi ha.
+
+**Sincronització**: Fàbula sincronitza els seus projectes comparant cada fitxer amb una base desada a `.fabula/` i reconeix els capítols per l'`id:`. Els canvis que faci aquesta aplicació en un projecte són, per a Fàbula, canvis fets en un dels costats, i es tracten bé **si l'`id:` es conserva i `.fabula/` no es toca** (P5).

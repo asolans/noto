@@ -1,0 +1,186 @@
+import io
+import os
+import time
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from noto import cli
+from noto.nucli import fitxer
+from noto.nucli.projecte import CapitolTancat, NoEsProjecte, Projecte
+
+from .base import FABULA_LOREM, AmbCopia
+from .eines import genera_llibre_gran
+
+
+class Lectura(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.p = Projecte.obre(FABULA_LOREM)
+
+    def capitol(self, nom):
+        return next(c for c in self.p.capitols if c.cami.name == nom)
+
+    def test_dades_del_projecte(self):
+        self.assertEqual(self.p.titol, "Lorem ipsum")
+        self.assertEqual(self.p.objectiu, 80000)
+        self.assertEqual(self.p.estats, ["esborrany", "revisat", "final"])
+        self.assertEqual(self.p.errors, [])
+
+    def test_ordre_natural_i_fitxers_ignorats(self):
+        self.assertEqual(
+            [c.cami.name for c in self.p.capitols],
+            ["5-proleg.md", "10-lorem-ipsum.md", "20-dolor-sit.md", "30-consectetur.md", "40-sense-capcalera.md"],
+        )
+        self.assertEqual(list(self.p.grups), ["llocs", "notes", "personatges", "recerca"])
+        self.assertEqual([f.cami.name for f in self.p.grups["personatges"]], ["anna-puig.md", "neus-roig.md"])
+
+    def test_titols(self):
+        self.assertEqual(self.capitol("20-dolor-sit.md").titol, "Dolor: sit amet")
+        self.assertEqual(self.capitol("30-consectetur.md").titol, "Consectetur adipiscing")
+        self.assertEqual(self.capitol("40-sense-capcalera.md").titol, "sense-capcalera")
+        self.assertEqual(self.p.grups["personatges"][0].titol, "Anna Puig")
+
+    def test_estats_i_tancat(self):
+        self.assertTrue(self.capitol("20-dolor-sit.md").tancat)
+        self.assertFalse(self.capitol("10-lorem-ipsum.md").tancat)
+        self.assertFalse(self.p.estat_conegut(self.capitol("30-consectetur.md").estat))
+        self.assertIsNone(self.capitol("40-sense-capcalera.md").id)
+
+    def test_escenes_i_herencia(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        una, dues = c.escenes
+        self.assertEqual(c.valor_escena(una, "pov"), "Neus")
+        self.assertEqual(c.valor_escena(dues, "pov"), "Anna")  # del capítol
+        self.assertEqual(c.valor_escena(dues, "personatges"), ["Anna", "Neus"])
+        self.assertEqual(c.valor_escena(una, "lloc"), "El pou")
+        self.assertEqual(c.valor_escena(dues, "lloc"), "Mas Roig")
+
+    def test_recompte(self):
+        self.assertEqual([c.paraules for c in self.p.capitols], [21, 55, 21, 42, 12])
+        c = self.capitol("30-consectetur.md")
+        self.assertEqual(c.paraules, 9 + sum(c.paraules_escena(e) for e in c.escenes))
+        self.assertEqual(self.p.paraules, 151)
+
+    def test_resolucio_d_enllacos(self):
+        r = self.p.resol
+        self.assertEqual(r("anna puig").titol, "Anna Puig")  # títol
+        self.assertEqual(r("La Puig").titol, "Anna Puig")  # àlies
+        self.assertEqual(r("aigua subterrania").titol, "Aigua subterrània")  # accents
+        self.assertEqual(r("Pou vell").titol, "El pou")  # aliases d'Obsidian
+        self.assertEqual(r("mas-roig").titol, "Mas Roig")  # nom de fitxer
+        self.assertEqual(r("llocs/mas-roig.md").titol, "Mas Roig")
+        self.assertIsNone(r("Inexistent"))
+
+    def test_enllacos_trencats(self):
+        self.assertEqual(
+            [(e.relatiu, l.desti) for e, l in self.p.enllacos_trencats()],
+            [("manuscrit/30-consectetur.md", "Inexistent")],
+        )
+
+    def test_diari(self):
+        self.assertEqual([d.paraules for d in self.p.diari], [650, 550])
+
+    def test_no_es_projecte(self):
+        with self.assertRaises(NoEsProjecte):
+            Projecte.obre(FABULA_LOREM / "manuscrit")
+
+
+class Escriptura(AmbCopia):
+    def test_obrir_i_desar_no_canvia_res(self):
+        abans = {p: p.read_bytes() for p in self.projecte.rglob("*") if p.is_file()}
+        p = Projecte.obre(self.projecte)
+        for e in p.elements():
+            e.desa()
+        despres = {p: p.read_bytes() for p in self.projecte.rglob("*") if p.is_file()}
+        self.assertEqual(abans, despres)
+
+    def test_canviar_estat_toca_una_linia(self):
+        p = Projecte.obre(self.projecte)
+        c = p.capitols[1]
+        original = c.cami.read_bytes()
+        c.capcalera.posa("estat", "final")
+        c.desa()
+        self.assertEqual(c.cami.read_bytes(), original.replace(b"estat: revisat", b"estat: final"))
+        self.assertEqual(Projecte.obre(self.projecte).capitols[1].id, "c3f09a1e")
+
+    def test_crlf_i_tancat(self):
+        p = Projecte.obre(self.projecte)
+        c = p.capitols[2]
+        c.capcalera.posa("estat", "revisat")
+        with self.assertRaises(CapitolTancat):
+            c.desa()
+        c.desa(permet_tancat=True)
+        dades = c.cami.read_bytes()
+        self.assertIn(b"estat: revisat\r\n", dades)
+        self.assertNotIn(b"\n", dades.replace(b"\r\n", b""))
+
+    def test_conflicte_extern(self):
+        p = Projecte.obre(self.projecte)
+        c = p.capitols[0]
+        c.cami.write_text("Un altre programa hi ha escrit.\n", encoding="utf-8")
+        c.capcalera.posa("estat", "revisat")
+        with self.assertRaises(fitxer.ConflicteExtern):
+            c.desa()
+
+    def test_fabula_no_es_toca(self):
+        fabula = self.projecte / ".fabula"
+        abans = {p.name: p.read_bytes() for p in fabula.iterdir()}
+        p = Projecte.obre(self.projecte)
+        for e in p.elements():
+            e.capcalera.posa("revisio", "1")
+            e.desa(**({"permet_tancat": True} if hasattr(e, "tancat") else {}))
+        self.assertEqual({p.name: p.read_bytes() for p in fabula.iterdir()}, abans)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "sense enllaços simbòlics")
+    def test_enllac_simbolic_s_ignora(self):
+        desti = self.projecte / "manuscrit" / "99-enllac.md"
+        try:
+            desti.symlink_to(self.projecte / "manuscrit" / "5-proleg.md")
+        except OSError:
+            self.skipTest("no es poden crear enllaços simbòlics")
+        p = Projecte.obre(self.projecte)
+        self.assertNotIn("99-enllac.md", [c.cami.name for c in p.capitols])
+
+    def test_fitxer_que_no_es_utf8(self):
+        (self.projecte / "notes" / "latin1.md").write_bytes("caf\xe9\n".encode("latin-1"))
+        p = Projecte.obre(self.projecte)
+        self.assertEqual([e.relatiu for e in p.errors], ["notes/latin1.md"])
+
+
+class LiniaDOrdres(unittest.TestCase):
+    def executa(self, *args):
+        sortida = io.StringIO()
+        with redirect_stdout(sortida):
+            codi = cli.main(list(args))
+        return codi, sortida.getvalue()
+
+    def test_resum(self):
+        codi, text = self.executa("resum", "-e", str(FABULA_LOREM))
+        self.assertEqual(codi, 0)
+        self.assertIn("Lorem ipsum — Autoria de prova", text)
+        self.assertIn("151 paraules", text)
+        self.assertIn("[[Inexistent]]", text)
+
+    def test_comprova(self):
+        codi, text = self.executa("comprova", str(FABULA_LOREM))
+        self.assertEqual(codi, 0)
+        self.assertIn("0 amb diferències", text)
+
+
+class LlibreGran(AmbCopia):
+    """P13: el nucli ha de ser àgil amb un llibre de més de 150.000 paraules."""
+
+    def test_rendiment(self):
+        arrel = self.tmp / "gran"
+        generades = genera_llibre_gran.genera(arrel, 160_000)
+        inici = time.perf_counter()
+        p = Projecte.obre(arrel)
+        total = p.paraules
+        temps = time.perf_counter() - inici
+        self.assertEqual(total, generades)
+        self.assertLess(temps, 5.0, f"{temps:.2f} s")
+
+
+if __name__ == "__main__":
+    unittest.main()
