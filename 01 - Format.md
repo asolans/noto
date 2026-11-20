@@ -57,6 +57,12 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 - **`id`**: si no n'hi ha, el model ho indica però no n'escriu cap fins que l'usuari canviï el fitxer per una altra raó.
   *Observat el 2026-11-20*: Fàbula canvia l'`id` d'un capítol **cada cop** que es desbloqueja i es torna a bloquejar (`7e4d2b90` → `f0dac1e7`, i en una segona prova → `bbae8083`). Va contra el que diu l'annex A sobre la identitat i la sincronització. Noto no ho fa: l'`id` no es toca mai (P5).
 
+## 4 bis. Paràgrafs
+
+Noto mostra cada línia del fitxer com un paràgraf: un sol Retorn es veu separat com si n'hi hagués dos, però al fitxer només hi ha un salt de línia (P2, P3). Els fitxers que ja separen els paràgrafs amb una línia buida es veuen igual que abans.
+
+**Conseqüència per a l'exportació (pendent de decidir)**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. La compilació de Noto haurà de tractar cada línia com un paràgraf (per exemple, convertint els salts simples en dobles abans de passar el text a pandoc). Cal comprovar què fa Fàbula en compilar.
+
 ## 5. Escenes
 
 - Cada títol `###` (exactament tres `#` i un espai) fora d'un bloc de codi obre una escena, que dura fins al `###` següent o fins al final.

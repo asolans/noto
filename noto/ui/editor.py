@@ -21,7 +21,8 @@ from PySide6.QtGui import (
     QTextCursor,
     QTextFormat,
 )
-from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
+from PySide6.QtGui import QFontMetricsF, QResizeEvent, QTextDocument
+from PySide6.QtWidgets import QApplication, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit
 
 from ..i18n import _
 from ..nucli.corrector import Diccionari, paraules
@@ -224,6 +225,49 @@ class Ressaltador(QSyntaxHighlighter):
         self.setCurrentBlockState(NORMAL)
 
 
+_RE_LLISTA_O_TAULA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s|^\s*\|")
+
+
+class MaquetacioProsa(QPlainTextDocumentLayout):
+    """Separa visualment els paràgrafs sense tocar el text.
+
+    Un sol Retorn al fitxer es veu com si n'hi hagués dos: entre dues línies de
+    text seguides s'afegeix l'alçada d'una línia. No s'afegeix res si ja hi ha
+    una línia buida (els fitxers escrits amb doble Retorn es veuen igual), ni a
+    la capçalera YAML, ni als blocs de codi, ni entre elements de llista o files
+    de taula.
+    """
+
+    def __init__(self, document):
+        super().__init__(document)
+        self.actiu = True
+        self.extra = 0.0
+        self.actualitza()
+
+    def actualitza(self) -> None:
+        self.extra = QFontMetricsF(self.document().defaultFont()).lineSpacing()
+        self.requestUpdate()
+
+    def separa(self, bloc) -> bool:
+        seguent = bloc.next()
+        if not self.actiu or not seguent.isValid():
+            return False
+        text, text_seguent = bloc.text(), seguent.text()
+        if not text.strip() or not text_seguent.strip():
+            return False
+        if bloc.userState() in (YAML, CODI) or seguent.userState() in (YAML, CODI):
+            return False
+        if bloc.blockNumber() == 0 and text.rstrip() == "---":
+            return False
+        return not (_RE_LLISTA_O_TAULA.match(text) and _RE_LLISTA_O_TAULA.match(text_seguent))
+
+    def blockBoundingRect(self, bloc):
+        r = super().blockBoundingRect(bloc)
+        if self.separa(bloc):
+            r.setHeight(r.height() + self.extra)
+        return r
+
+
 class Editor(QPlainTextEdit):
     """L'editor. Torna el text tal com és, espais no separables inclosos."""
 
@@ -233,12 +277,22 @@ class Editor(QPlainTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        # Un document nou amb la maquetació ja posada: si es canvia la d'un document
+        # que ja és a l'editor, l'editor no li passa l'amplada i les línies no s'ajusten.
+        document = QTextDocument(self)
+        self.maquetacio = MaquetacioProsa(document)
+        document.setDocumentLayout(self.maquetacio)
+        self.setDocument(document)
+        document.contentsChange.connect(self._refa_bloc_anterior)
+        self._refent = False
         self.columna = COLUMNA_CARACTERS
+        self._posant_marges = False
         self.font_per_defecte = QFont(self.font())
         # Una mica més gran que la del sistema, per llegir còmodament: 11 pt → 13 pt.
         self.font_per_defecte.setPointSize(round(max(self.font_per_defecte.pointSizeF(), 11) * 1.15))
         self.posa_font(self.font_per_defecte)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # la prosa no es desplaça de costat
         self.setFrameShape(QPlainTextEdit.Shape.NoFrame)
         self.setStyleSheet("QPlainTextEdit { background: palette(base); }")
         self.document().setDocumentMargin(24)
@@ -325,6 +379,26 @@ class Editor(QPlainTextEdit):
             self.ressaltador.corrector.afegeix(paraula)
             self.ressaltador.rehighlight()
 
+    # -- separació entre paràgrafs
+
+    def posa_separacio_paragrafs(self, activa: bool) -> None:
+        self.maquetacio.actiu = activa
+        doc = self.document()
+        doc.markContentsDirty(0, doc.characterCount())
+
+    def _refa_bloc_anterior(self, posicio: int, _trets: int, _afegits: int) -> None:
+        """Si una línia passa a ser buida o deixa de ser-ho, la separació de
+        l'anterior canvia; Qt només torna a maquetar el bloc que ha canviat."""
+        if self._refent:
+            return
+        anterior = self.document().findBlock(posicio).previous()
+        if anterior.isValid():
+            self._refent = True
+            try:
+                self.document().markContentsDirty(anterior.position(), anterior.length())
+            finally:
+                self._refent = False
+
     # -- màquina d'escriure i enfocament (P8)
 
     def posa_maquina_escriure(self, actiu: bool) -> None:
@@ -382,6 +456,7 @@ class Editor(QPlainTextEdit):
         font.setPointSize(min(MIDA_MAXIMA, max(MIDA_MINIMA, round(font.pointSizeF()))))
         self.setFont(font)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
+        self.maquetacio.actualitza()
         self._ajusta_marges()
         self.font_canviada.emit()
 
@@ -411,14 +486,33 @@ class Editor(QPlainTextEdit):
         self.columna = caracters
         self._ajusta_marges()
 
-    def _ajusta_marges(self) -> None:
+    def _marges_per(self, amplada: int) -> int:
         columna = self.fontMetrics().averageCharWidth() * self.columna
-        marge = max(0, (self.width() - columna) // 2)
-        self.setViewportMargins(marge, 0, marge, 0)
+        return max(0, (amplada - columna) // 2)
+
+    def _posa_marges(self, marge: int) -> bool:
+        """Canvia els marges laterals si cal. Torna cert si han canviat."""
+        if self._posant_marges or self.viewportMargins().left() == marge:
+            return False
+        self._posant_marges = True  # setViewportMargins torna a cridar resizeEvent
+        try:
+            self.setViewportMargins(marge, 0, marge, 0)
+        finally:
+            self._posant_marges = False
+        return True
+
+    def _ajusta_marges(self) -> None:
+        if self._posa_marges(self._marges_per(self.width())):
+            # L'ajust de línia es calcula amb l'amplada del viewport: cal tornar-lo
+            # a calcular ara que els marges l'han fet més estret.
+            QPlainTextEdit.resizeEvent(self, QResizeEvent(self.size(), self.size()))
 
     def resizeEvent(self, event) -> None:
+        # Primer els marges i després l'ajust de línia, que fa servir l'amplada nova.
+        # Amb self.width() i no event.size(): Qt també hi envia els canvis de mida
+        # del viewport, que és més estret que l'editor.
+        self._posa_marges(self._marges_per(self.width()))
         super().resizeEvent(event)
-        self._ajusta_marges()
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

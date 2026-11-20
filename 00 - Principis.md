@@ -181,6 +181,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-11-20 | Diccionari personal de cada projecte: `diccionari.txt` a l'arrel, amb una paraula per línia (vegeu `01 - Format.md`, §10). Els títols i els àlies de les fitxes i dels capítols es reconeixen sols, sense escriure'ls enlloc. |
 | 2026-11-20 | Tipografia mentre s'escriu (`noto/nucli/tipografia.py`): `"` → « », `'` → ’ (‘ si obre), `--` → — quan arriba el caràcter següent, `...` → …; Ctrl+Z desfà només la substitució. Instantània a `.versions/` abans del primer desat de cada document en una sessió. |
 | 2026-11-20 | Finestra de **Preferències** (Edita → Preferències…, Ctrl+,), amb pestanyes Editor, Escriptura, Corrector i Desat. Totes les preferències són en un sol model (`noto/ui/preferencies.py`) i les dreceres dels menús el canvien. La mida de la lletra es canvia amb Ctrl++, Ctrl+- i Ctrl+0, o amb Ctrl+roda. Els textos del Qt (botons dels diàlegs) es carreguen en català (P12). |
+| 2026-11-20 | Separació visual de paràgrafs: un sol Retorn es veu com dos, sense canviar el fitxer (preferència activada per defecte). Implica que en compilar cada línia s'ha de tractar com un paràgraf (vegeu `01 - Format.md`, §4 bis). |
 
 ---
 

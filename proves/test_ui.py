@@ -220,6 +220,46 @@ class Finestra(AmbCopia):
             self.assertEqual(self.f.editor.font().pointSize(), abans + 1, tecla)
         self.f.editor.restableix_mida()
 
+    def test_separacio_de_paragrafs(self):
+        c = self.capitol("40-sense-capcalera.md")
+        self.f.obre_element(c)
+        self.f.editor.selectAll()
+        self.f.editor.insertPlainText("Primer.\nSegon.\n\nTercer.")
+        self.app.processEvents()
+        doc = self.f.editor.document()
+        maqueta = doc.documentLayout()
+        alcades = [maqueta.blockBoundingRect(doc.findBlockByNumber(i)).height() for i in range(4)]
+        self.assertGreater(alcades[0], alcades[1] * 1.5)  # «Primer.» té espai a sota
+        self.assertAlmostEqual(alcades[1], alcades[2])  # «Segon.» ja té una línia buida a sota
+        self.assertEqual(self.f.editor.text_cru(), "Primer.\nSegon.\n\nTercer.")  # el text no canvia
+        # escriure a la línia buida canvia la separació de l'anterior
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(len("Primer.\nSegon.\n"))
+        cursor.insertText("x")
+        self.app.processEvents()
+        self.assertGreater(maqueta.blockBoundingRect(doc.findBlockByNumber(1)).height(), alcades[1] * 1.5)
+        self.f._canvia_preferencia("separacio_paragrafs", False)
+        self.app.processEvents()
+        self.assertAlmostEqual(maqueta.blockBoundingRect(doc.findBlockByNumber(0)).height(), alcades[1])
+        self.f._canvia_preferencia("separacio_paragrafs", True)
+        self.f.editor.document().setModified(False)
+
+    def test_les_linies_llargues_s_ajusten_a_la_columna(self):
+        """Es va escapar: el text s'ajustava a l'amplada de l'editor i no a la de la columna."""
+        e = self.f.editor
+        self.f.resize(1000, 600)
+        self.f.show()
+        e.posa_text("Paraula " * 200)
+        for columna in (72, 40, 120):
+            e.posa_columna(columna)
+            self.app.processEvents()
+            layout = e.document().firstBlock().layout()
+            mes_ampla = max(layout.lineAt(i).naturalTextWidth() for i in range(layout.lineCount()))
+            self.assertLessEqual(mes_ampla, e.viewport().width(), columna)
+            self.assertGreater(layout.lineCount(), 1)
+        self.assertFalse(e.horizontalScrollBar().isVisible())
+        e.posa_columna(72)
+
 
 if __name__ == "__main__":
     unittest.main()

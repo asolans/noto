@@ -36,6 +36,7 @@ class Preferencies:
     font_familia: str = ""  # buit: la del sistema
     font_mida: int = 0  # en punts; 0: la per defecte
     columna: int = COLUMNA_CARACTERS
+    separacio_paragrafs: bool = True
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -51,6 +52,7 @@ class Preferencies:
         "font_familia": "editor/font_familia",
         "font_mida": "editor/font_mida",
         "columna": "editor/columna",
+        "separacio_paragrafs": "editor/separacio_paragrafs",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "enfocament": "editor/enfocament",
@@ -117,6 +119,8 @@ class DialegPreferencies(QDialog):
         f.addRow(_("Tipus de lletra:"), self.familia)
         f.addRow(_("Mida:"), self.mida)
         f.addRow(_("Amplada de la columna de text:"), self.columna)
+        self.separacio = QCheckBox(_("Separa visualment els paràgrafs (un Retorn es veu com dos)"))
+        f.addRow(self.separacio)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -182,6 +186,7 @@ class DialegPreferencies(QDialog):
         self._familia_mostrada = self.familia.currentFont().family()
         self._mida_mostrada = self.mida.value()
         self.columna.setValue(p.columna)
+        self.separacio.setChecked(p.separacio_paragrafs)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.enfocament.setChecked(p.enfocament)
@@ -197,6 +202,7 @@ class DialegPreferencies(QDialog):
             font_familia=self._mostrades.font_familia if familia == self._familia_mostrada else familia,
             font_mida=self._mostrades.font_mida if mida == self._mida_mostrada else mida,
             columna=self.columna.value(),
+            separacio_paragrafs=self.separacio.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             enfocament=self.enfocament.isChecked(),

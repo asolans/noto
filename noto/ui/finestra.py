@@ -171,6 +171,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_font(font)
         self.editor.blockSignals(False)
         self.editor.posa_columna(p.columna)
+        if self.editor.maquetacio.actiu != p.separacio_paragrafs:
+            self.editor.posa_separacio_paragrafs(p.separacio_paragrafs)
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure)
         self.editor.posa_enfocament(p.enfocament)
