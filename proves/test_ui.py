@@ -305,5 +305,100 @@ class Finestra(AmbCopia):
         e.document().setModified(False)
 
 
+    # -- cerca i substitució
+
+    def cerca(self, text, substitueix=False):
+        b = self.f.barra_cerca
+        b.mostra(substitueix=substitueix)
+        b.cerca.setText(text)
+        return b
+
+    def seleccionat(self):
+        return self.f.editor.textCursor().selectedText()
+
+    def test_cerca(self):
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        self.f.editor.moveCursor(self.f.editor.textCursor().MoveOperation.Start)
+        b = self.cerca("DOLOR")
+        self.assertTrue(b.oberta)
+        self.assertEqual(len(b.rangs), 2)  # dolor i dolore
+        self.assertEqual(self.seleccionat(), "dolor")
+        self.assertEqual(b.resultat.text(), "1 de 2")
+        QTest.keyClick(b.cerca, Qt.Key.Key_Return)
+        self.assertEqual(self.seleccionat(), "dolor")
+        self.assertEqual(b.resultat.text(), "2 de 2")
+        QTest.keyClick(b.cerca, Qt.Key.Key_Return)  # torna a començar
+        self.assertEqual(b.resultat.text(), "1 de 2")
+        QTest.keyClick(b.cerca, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        self.assertEqual(b.resultat.text(), "2 de 2")
+        b.paraula.setChecked(True)
+        self.assertEqual(len(b.rangs), 1)
+        b.cerca.setText("prò")  # sense accents: la capçalera també és text
+        b.paraula.setChecked(False)
+        self.assertEqual(b.rangs and self.seleccionat(), "Prò")
+        b.cerca.setText("res d'això")
+        self.assertEqual(b.resultat.text(), "Cap")
+        # Esc tanca la barra i treu els ressaltats
+        self.f._escapa()
+        self.assertFalse(b.oberta)
+        self.assertEqual(self.f.editor.extraSelections(), [])
+
+    def test_cerca_segueix_els_canvis(self):
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        b = self.cerca("lorem")
+        self.assertEqual(len(b.rangs), 1)
+        self.escriu_al_final(" Lorem!")
+        b._t_refes.timeout.emit()  # sense esperar el temporitzador
+        self.assertEqual(len(b.rangs), 2)
+
+    def test_substitueix(self):
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        self.f.editor.moveCursor(self.f.editor.textCursor().MoveOperation.Start)
+        b = self.cerca("dolor", substitueix=True)
+        b.paraula.setChecked(True)
+        b.substitucio.setText("dolç")
+        QTest.keyClick(b.substitucio, Qt.Key.Key_Return)
+        text = self.f.editor.text_cru()
+        self.assertIn("ipsum dolç sit", text)
+        self.assertIn("et dolore magna", text)
+        # Totes alhora, i un sol Ctrl+Z ho desfà
+        b.paraula.setChecked(False)
+        b.cerca.setText("or")
+        b.substitucio.setText("OR")
+        n = len(b.rangs)
+        self.assertGreater(n, 3)
+        b.substitueix_tot()
+        self.assertEqual(self.f.editor.text_cru().count("OR"), n)
+        self.assertEqual(b.rangs and len(b.rangs), n)  # sense distingir majúscules, OR també és «or»
+        self.f.editor.undo()
+        self.assertIn("ipsum dolç sit", self.f.editor.text_cru())
+        self.assertNotIn("OR", self.f.editor.text_cru())
+        self.assertTrue(self.f.desa())
+        self.assertIn("ipsum dolç sit", c.cami.read_text(encoding="utf-8"))
+
+    def test_substitueix_en_un_capitol_tancat(self):
+        c = self.capitol("20-dolor-sit.md")
+        self.f.obre_element(c)
+        b = self.cerca("voluptas", substitueix=True)
+        b.substitucio.setText("x")
+        QMessageBox.question = staticmethod(
+            lambda *a, **k: self.missatges.append(a[1]) or QMessageBox.StandardButton.No
+        )
+        b.substitueix_tot()
+        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertIn("voluptas", self.f.editor.text_cru())
+
+    def test_cerca_despres_d_un_emoji(self):
+        # Qt compta les posicions en UTF-16: un emoji n'ocupa dues.
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        self.escriu_al_final("\nUn 🙂 i la paraula clau.")
+        b = self.cerca("clau")
+        self.assertEqual(self.seleccionat(), "clau")
+
+
 if __name__ == "__main__":
     unittest.main()

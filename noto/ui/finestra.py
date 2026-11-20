@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTreeWidget,
     QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..i18n import _, ngettext
@@ -24,6 +26,7 @@ from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
 from ..nucli.projecte import Capitol, Element, NoEsProjecte, Projecte
+from .cerca import BarraCerca
 from .config import config
 from .editor import Editor
 from .preferencies import DialegPreferencies, Preferencies
@@ -61,9 +64,18 @@ class FinestraPrincipal(QMainWindow):
         self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
         self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
 
+        self.barra_cerca = BarraCerca(self.editor)
+        self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
+        zona_editor = QWidget()
+        capsa = QVBoxLayout(zona_editor)
+        capsa.setContentsMargins(0, 0, 0, 0)
+        capsa.setSpacing(0)
+        capsa.addWidget(self.editor, 1)
+        capsa.addWidget(self.barra_cerca)
+
         self.divisor = QSplitter()
         self.divisor.addWidget(self.arbre)
-        self.divisor.addWidget(self.editor)
+        self.divisor.addWidget(zona_editor)
         self.divisor.setStretchFactor(1, 1)
         self.divisor.setSizes([280, 900])
         self.setCentralWidget(self.divisor)
@@ -117,6 +129,13 @@ class FinestraPrincipal(QMainWindow):
         edita = self.menuBar().addMenu(_("&Edita"))
         self.a_tancat = accio(_("Permet editar el capítol tancat…"), None, self._demana_editar_tancat, edita)
         edita.addSeparator()
+        accio(_("&Cerca…"), QKeySequence.StandardKey.Find, lambda: self.barra_cerca.mostra(), edita)
+        accio(_("&Substitueix…"), QKeySequence.StandardKey.Replace, lambda: self.barra_cerca.mostra(substitueix=True), edita)
+        a_seguent = accio(_("Cerca la se&güent"), None, lambda: self.barra_cerca.seguent(), edita)
+        a_seguent.setShortcuts(QKeySequence.keyBindings(QKeySequence.StandardKey.FindNext))
+        a_anterior = accio(_("Cerca l'&anterior"), None, lambda: self.barra_cerca.seguent(enrere=True), edita)
+        a_anterior.setShortcuts(QKeySequence.keyBindings(QKeySequence.StandardKey.FindPrevious))
+        edita.addSeparator()
         self.a_tipografia = accio(
             _("&Tipografia automàtica (« » — … ’)"), None,
             lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,
@@ -154,7 +173,7 @@ class FinestraPrincipal(QMainWindow):
 
         sortir = QAction(self)
         sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
-        sortir.triggered.connect(lambda: self.a_concentracio.isChecked() and self.a_concentracio.trigger())
+        sortir.triggered.connect(self._escapa)
         self.addAction(sortir)
 
     # ------------------------------------------------------------ preferències
@@ -228,6 +247,13 @@ class FinestraPrincipal(QMainWindow):
         carpeta = QFileDialog.getExistingDirectory(self, _("Obre un projecte"))
         if carpeta:
             self.obre_projecte(Path(carpeta))
+
+    def _escapa(self) -> None:
+        """Esc tanca la barra de cerca i, si no n'hi ha, surt del mode concentració."""
+        if self.barra_cerca.oberta:
+            self.barra_cerca.amaga()
+        elif self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
 
     def _concentracio(self, actiu: bool) -> None:
         self.arbre.setVisible(not actiu)

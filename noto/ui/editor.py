@@ -6,9 +6,10 @@ el text de la pantalla és exactament el del fitxer.
 
 from __future__ import annotations
 
+import bisect
 import re
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -303,6 +304,18 @@ class Editor(QPlainTextEdit):
         self.tipografia = True
         self.maquina_escriure = False
         self.enfocament = False
+        self._sel_enfocament: list[QTextEdit.ExtraSelection] = []
+        self._sel_cerca: list[QTextEdit.ExtraSelection] = []
+        self._coincidencies: list[tuple[int, int]] = []
+        self._inicis_coincidencies: list[int] = []
+        self._coincidencia_actual: int | None = None
+        # En desplaçar-se, el ressaltat es refà després, no des de dins del senyal:
+        # setExtraSelections pot moure la barra i tornar-hi a entrar (Qt peta).
+        self._t_visibles = QTimer(self, singleShot=True, interval=0)
+        self._t_visibles.timeout.connect(self._ressalta_visibles)
+        self.verticalScrollBar().valueChanged.connect(
+            lambda: (self._coincidencies or self._sel_cerca) and self._t_visibles.start()
+        )
         self.cursorPositionChanged.connect(self._cursor_mogut)
 
     def text_cru(self) -> str:
@@ -435,9 +448,15 @@ class Editor(QPlainTextEdit):
         bloc = self.textCursor().block()
         return bloc.position(), bloc.position() + bloc.length() - 1
 
+    def _aplica_seleccions(self) -> None:
+        # Les de la cerca van després: es pinten per sobre de l'enfocament.
+        self.setExtraSelections(self._sel_enfocament + self._sel_cerca)
+
     def _actualitza_enfocament(self) -> None:
         if not self.enfocament:
-            self.setExtraSelections([])
+            if self._sel_enfocament:
+                self._sel_enfocament = []
+                self._aplica_seleccions()
             return
         pal = self.palette()
         atenuat = _barreja(pal.color(QPalette.ColorRole.Text), pal.color(QPalette.ColorRole.Base), 0.65)
@@ -452,7 +471,50 @@ class Editor(QPlainTextEdit):
             s.cursor.setPosition(a)
             s.cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
             seleccions.append(s)
-        self.setExtraSelections(seleccions)
+        self._sel_enfocament = seleccions
+        self._aplica_seleccions()
+
+    # -- coincidències de la cerca
+
+    def posa_coincidencies(self, rangs: list[tuple[int, int]], actual: int | None = None) -> None:
+        """Ressalta els rangs (posicions del document) i, més fort, el de l'índex `actual`.
+
+        Només es pinten els que es veuen: Qt calcula la geometria de cada selecció
+        i, amb milers de coincidències en un llibre gran, cercar es tornaria lent.
+        """
+        self._coincidencies = rangs
+        self._inicis_coincidencies = [a for a, _b in rangs]
+        self._coincidencia_actual = actual
+        self._ressalta_visibles()
+
+    def _ressalta_visibles(self) -> None:
+        rangs = self._coincidencies
+        if not rangs and not self._sel_cerca:
+            return
+        primer = self.firstVisibleBlock()
+        darrer = self.cursorForPosition(self.viewport().rect().bottomRight()).block()
+        desde = primer.position() if primer.isValid() else 0
+        fins = darrer.position() + darrer.length() if darrer.isValid() else self.document().characterCount()
+        i0 = max(0, bisect.bisect_left(self._inicis_coincidencies, desde) - 1)
+        i1 = bisect.bisect_right(self._inicis_coincidencies, fins)
+        pal = self.palette()
+        marca = pal.color(QPalette.ColorRole.Highlight)
+        suau = _barreja(marca, pal.color(QPalette.ColorRole.Base), 0.7)
+        seleccions = []
+        for i in range(i0, min(i1, len(rangs))):
+            a, b = rangs[i]
+            s = QTextEdit.ExtraSelection()
+            if i == self._coincidencia_actual:
+                s.format.setBackground(marca)
+                s.format.setForeground(pal.color(QPalette.ColorRole.HighlightedText))
+            else:
+                s.format.setBackground(suau)
+            s.cursor = QTextCursor(self.document())
+            s.cursor.setPosition(min(a, self.document().characterCount() - 1))
+            s.cursor.setPosition(min(b, self.document().characterCount() - 1), QTextCursor.MoveMode.KeepAnchor)
+            seleccions.append(s)
+        self._sel_cerca = seleccions
+        self._aplica_seleccions()
 
     # -- tipus de lletra i mida
 
@@ -519,6 +581,8 @@ class Editor(QPlainTextEdit):
         # del viewport, que és més estret que l'editor.
         self._posa_marges(self._marges_per(self.width()))
         super().resizeEvent(event)
+        if self._coincidencies:
+            self._t_visibles.start()
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

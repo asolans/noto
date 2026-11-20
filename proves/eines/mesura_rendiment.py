@@ -97,6 +97,38 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     t, _ = cronometra(lambda: (barra.setValue(0), app.processEvents()))
     print(f"  {'tornar al principi':<38} {ms(t)}")
 
+    # Cerca: escriure a la barra, anar a la següent, escriure amb la barra oberta.
+    cerca = finestra.barra_cerca
+    cerca.mostra()
+    temps = []
+    for i in range(1, len("casa") + 1):
+        inici = time.perf_counter()
+        cerca.cerca.setText("casa"[:i])
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    resum_tecles(f"cercar «casa» ({len(cerca.rangs)})", temps)
+    temps = []
+    for _ in range(20):
+        inici = time.perf_counter()
+        cerca.seguent()
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    resum_tecles("cerca la següent", temps)
+    cursor = editor.textCursor()
+    cursor.clearSelection()
+    editor.setTextCursor(cursor)
+    resum_tecles("escriure amb la barra oberta", escriu(app, finestra, frase))
+    t, _ = cronometra(lambda: (cerca.refes(salta=False), app.processEvents()))
+    print(f"  {'tornar a cercar (en aturar-se)':<38} {ms(t)}")
+    cerca.substitucio.setText("CASA")
+    n = len(cerca.rangs)
+    t, _ = cronometra(lambda: (cerca.substitueix_tot(), app.processEvents()))
+    print(f"  {f'substituir-les totes ({n})':<38} {ms(t)}")
+    t, _ = cronometra(lambda: (editor.undo(), app.processEvents()))
+    print(f"  {'desfer la substitució':<38} {ms(t)}")
+    cerca.amaga()
+    finestra.desa(autodesat=True)
+
 
 def main() -> None:
     paraules = int(sys.argv[1]) if len(sys.argv) > 1 else 160_000
