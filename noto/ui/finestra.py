@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
-from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut, QTextCursor
+from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -42,6 +42,7 @@ from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
+from . import temes
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -60,6 +61,14 @@ ESPERA_RECUPERACIO_MS = 5000
 
 # El panell de metadades segueix el cursor (l'escena on és), però no a cada tecla.
 ESPERA_PANELL_MS = 150
+
+# Amb les fletxes a l'arbre, s'obre el que queda seleccionat quan la tecla s'atura
+# (mantenir-la premuda no obre tots els capítols del camí).
+ESPERA_NAVEGACIO_MS = 120
+
+# Amplada dels laterals quan es tornen a mostrar després d'haver-los plegat del tot.
+AMPLADA_ARBRE = 260
+AMPLADA_PANELL = 300
 
 CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
 
@@ -85,6 +94,9 @@ class FinestraPrincipal(QMainWindow):
         self.arbre.itemActivated.connect(self._item_activat)
         self.arbre.itemClicked.connect(self._item_activat)
         self.arbre.capitol_mogut.connect(self.mou_capitol)
+        self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
+        self._t_navega.timeout.connect(self.obre_seleccionat)
+        self.arbre.navegat.connect(lambda _item: self._t_navega.start())
         self.arbre.menu_demanat.connect(self._menu_arbre)
         # Supr a l'arbre retira a la paperera; a l'editor és la tecla de sempre.
         retira = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.arbre)
@@ -115,7 +127,9 @@ class FinestraPrincipal(QMainWindow):
         self.divisor.addWidget(self.panell)
         self.divisor.setStretchFactor(1, 1)
         self.divisor.setCollapsible(1, False)
-        self.divisor.setSizes([260, 820, 300])
+        self.divisor.setSizes([AMPLADA_ARBRE, 820, AMPLADA_PANELL])
+        # Arrossegar el divisor fins a plegar un lateral és com amagar-lo des del menú.
+        self.divisor.splitterMoved.connect(lambda *_a: self._lateral_plegat())
         self.setCentralWidget(self.divisor)
 
         self.l_paraules = QLabel()
@@ -161,9 +175,14 @@ class FinestraPrincipal(QMainWindow):
         self._accions()
         self.prefs = Preferencies.llegeix()
         self.aplica_preferencies()
-        visible = config().value("finestra/metadades", True)
-        self.a_panell.setChecked(visible not in (False, "false"))
-        self.panell.setVisible(self.a_panell.isChecked())
+        estat_divisor = config().value("finestra/divisor")
+        if isinstance(estat_divisor, QByteArray):
+            self.divisor.restoreState(estat_divisor)
+        for accio_, clau, giny in self._laterals():
+            accio_.blockSignals(True)
+            accio_.setChecked(config().value(clau, True) not in (False, "false"))
+            accio_.blockSignals(False)
+            giny.setVisible(accio_.isChecked())
         self.editor.font_canviada.connect(self._font_canviada)
         self._actualitza_titol()
         self.resize(1200, 800)
@@ -267,9 +286,21 @@ class FinestraPrincipal(QMainWindow):
         self.a_concentracio = accio(
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
         )
+        self.a_arbre = accio(
+            "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
+        )
         self.a_panell = accio(
             "metadades", _("Panell de &metadades"), ["F9"], self._mostra_panell, vista, checkable=True
         )
+        accio("ves_a_arbre", _("Ves a l'arbre del p&rojecte"), ["Ctrl+1"], self.ves_a_arbre, vista)
+        menu_tema = vista.addMenu(_("&Tema"))
+        grup_tema = QActionGroup(self)
+        self.accions_tema = {}
+        for codi, _nom in temes.noms():
+            a = accio(f"tema_{codi}", temes.nom_accio(codi), [], lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi),
+                      menu_tema, checkable=True)
+            grup_tema.addAction(a)
+            self.accions_tema[codi] = a
         self.a_corrector = accio(
             "corrector", _("Corrector &ortogràfic"), ["F7"],
             lambda v: self._canvia_preferencia("corrector", v), vista, checkable=True,
@@ -306,9 +337,15 @@ class FinestraPrincipal(QMainWindow):
 
     def _entrades_accions(self) -> list[Entrada]:
         entrades = []
+        def accions_de(menu, cami):
+            for a in menu.actions():
+                if a.menu() is not None:  # un submenú (Visualitza › Tema)
+                    yield from accions_de(a.menu(), cami + " › " + a.text().replace("&", ""))
+                else:
+                    yield a, cami
+
         for menu in self.menuBar().actions():
-            nom_menu = menu.text().replace("&", "")
-            for a in menu.menu().actions():
+            for a, nom_menu in accions_de(menu.menu(), menu.text().replace("&", "")):
                 if a.isSeparator() or not a.isEnabled() or not a.objectName():
                     continue
                 titol = a.text().replace("&&", "\0").replace("&", "").replace("\0", "&")
@@ -381,7 +418,13 @@ class FinestraPrincipal(QMainWindow):
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure)
         self.editor.posa_enfocament(p.enfocament)
+        if temes.aplica(p.tema):
+            # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
+            # es torna a posar (el fons, palette(base)) i es refan els colors.
+            self.editor.setStyleSheet(self.editor.styleSheet())
+            self.editor.colors_canviats()
         for accio_, valor in (
+            *((a, codi == p.tema) for codi, a in self.accions_tema.items()),
             (self.a_tipografia, p.tipografia),
             (self.a_corrector, p.corrector),
             (self.a_maquina, p.maquina_escriure),
@@ -441,21 +484,69 @@ class FinestraPrincipal(QMainWindow):
             self.obre_projecte(Path(carpeta))
 
     def _escapa(self) -> None:
-        """Esc tanca la barra de cerca i, si no n'hi ha, surt del mode concentració."""
-        if self.barra_cerca.oberta:
+        """Esc: des de l'arbre o del panell, torna a l'editor; si no, tanca la barra de cerca
+        i, si no n'hi ha, surt del mode concentració."""
+        focus = QApplication.focusWidget()
+        if focus is not None and (focus is self.arbre or self.panell.isAncestorOf(focus)):
+            self.editor.setFocus()
+        elif self.barra_cerca.oberta:
             self.barra_cerca.amaga()
         elif self.a_concentracio.isChecked():
             self.a_concentracio.trigger()
 
+    def _laterals(self):
+        """(acció, clau de configuració, giny) de cada lateral, d'esquerra a dreta."""
+        return [(self.a_arbre, "finestra/arbre", self.arbre), (self.a_panell, "finestra/metadades", self.panell)]
+
+    def _mostra_lateral(self, giny: QWidget, clau: str, visible: bool) -> None:
+        config().setValue(clau, visible)
+        if self.a_concentracio.isChecked():
+            return  # es veurà en sortir del mode concentració
+        giny.setVisible(visible)
+        if visible:
+            self._desplega(giny)
+
+    def _desplega(self, giny: QWidget) -> None:
+        """Si el lateral s'havia plegat arrossegant el divisor, li torna una amplada."""
+        mides = self.divisor.sizes()
+        i = self.divisor.indexOf(giny)
+        if mides[i] > 0:
+            return
+        amplada = AMPLADA_ARBRE if giny is self.arbre else AMPLADA_PANELL
+        mides[i] = amplada
+        mides[1] = max(mides[1] - amplada, 200)
+        self.divisor.setSizes(mides)
+
+    def _mostra_arbre(self, visible: bool) -> None:
+        """F8: amaga o mostra l'arbre del projecte (el lateral esquerre)."""
+        self._mostra_lateral(self.arbre, "finestra/arbre", visible)
+        if not visible and self.arbre.hasFocus():
+            self.editor.setFocus()
+
     def _mostra_panell(self, visible: bool) -> None:
-        self.panell.setVisible(visible and not self.a_concentracio.isChecked())
-        config().setValue("finestra/metadades", visible)
+        """F9: amaga o mostra el panell de metadades (el lateral dret)."""
+        self._mostra_lateral(self.panell, "finestra/metadades", visible)
         if visible:
             self.actualitza_panell()
+        elif self.panell.isAncestorOf(QApplication.focusWidget()):
+            self.editor.setFocus()
+
+    def _lateral_plegat(self) -> None:
+        mides = self.divisor.sizes()
+        for accio_, clau, giny in self._laterals():
+            if giny.isVisible() and mides[self.divisor.indexOf(giny)] == 0:
+                accio_.blockSignals(True)
+                accio_.setChecked(False)
+                accio_.blockSignals(False)
+                giny.setVisible(False)
+                config().setValue(clau, False)
 
     def _concentracio(self, actiu: bool) -> None:
-        self.arbre.setVisible(not actiu)
+        self.arbre.setVisible(not actiu and self.a_arbre.isChecked())
         self.panell.setVisible(not actiu and self.a_panell.isChecked())
+        for accio_, _clau, giny in self._laterals():
+            if not actiu and accio_.isChecked():
+                self._desplega(giny)
         self.statusBar().setVisible(not actiu)
         self.menuBar().setVisible(not actiu)
         if actiu:
@@ -967,6 +1058,36 @@ class FinestraPrincipal(QMainWindow):
             fill.setData(0, ROL_ELEMENT, c)
             fill.setData(0, ROL_ESCENA, i)
         item.setExpanded(expandit)
+
+    def ves_a_arbre(self) -> None:
+        """Ctrl+1: el focus a l'arbre (i, si era amagat, es mostra), per navegar-hi amb les fletxes."""
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        if self.arbre.currentItem() is None and self.element is not None:
+            item = self._items.get(id(self.element))
+            if item is not None:
+                self.arbre.setCurrentItem(item)
+        self.arbre.setFocus()
+
+    def obre_seleccionat(self) -> bool:
+        """Obre el capítol, l'escena o la fitxa seleccionats a l'arbre, sense treure-hi el focus."""
+        self._t_navega.stop()
+        item = self.arbre.currentItem()
+        element = item.data(0, ROL_ELEMENT) if item is not None else None
+        if element is None:
+            return False
+        escena = item.data(0, ROL_ESCENA)
+        if element is not self.element and not self.obre_element(element):
+            return False
+        if escena is not None:
+            self._ves_a_escena(escena)
+            # En obrir el capítol, les escenes de l'arbre s'han refet: es torna a seleccionar la mateixa.
+            pare = self._items.get(id(element))
+            if pare is not None and escena < pare.childCount():
+                self.arbre.setCurrentItem(pare.child(escena))
+        return True
 
     def _item_activat(self, item: QTreeWidgetItem) -> None:
         element = item.data(0, ROL_ELEMENT)
@@ -1526,6 +1647,7 @@ class FinestraPrincipal(QMainWindow):
                 pass  # es queda la còpia de recuperació
         self._t_recuperacio.stop()
         config().setValue("finestra/geometria", self.saveGeometry())
+        config().setValue("finestra/divisor", self.divisor.saveState())
         self._tancada = True
         self._t_extern.stop()
         if vigilats := self._vigilant.files() + self._vigilant.directories():

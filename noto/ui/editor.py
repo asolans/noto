@@ -624,7 +624,14 @@ class Editor(QPlainTextEdit):
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == event.Type.PaletteChange:
-            self.ressaltador.actualitza_colors()
+            self.colors_canviats()
+
+    def colors_canviats(self) -> None:
+        """Torna a treure els colors de la paleta: el ressaltat, l'enfocament i la cerca."""
+        self.ressaltador.actualitza_colors()
+        self._actualitza_enfocament()
+        if self._coincidencies:
+            self._t_visibles.start()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if self.isReadOnly() and (

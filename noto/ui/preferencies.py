@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _
+from . import temes
 from .config import config
 from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, MIDA_MAXIMA, MIDA_MINIMA
 
@@ -52,6 +53,8 @@ class Preferencies:
     idioma: str = "ca"  # quan ni el document ni el projecte no en diuen
     # Desat
     autodesat_s: int = 3
+    # Aparença
+    tema: str = temes.SISTEMA
     # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
     # portable, separades per «; » («Ctrl+Shift+M»). Buit: cap drecera.
     dreceres: dict[str, str] = field(default_factory=dict)
@@ -68,6 +71,7 @@ class Preferencies:
         "corrector": "editor/corrector",
         "idioma": "corrector/idioma",
         "autodesat_s": "desat/autodesat_s",
+        "tema": "aparenca/tema",
         "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
@@ -110,6 +114,8 @@ class Preferencies:
             setattr(p, f.name, valor)
         if p.idioma not in dict(IDIOMES):
             p.idioma = cls.idioma
+        if p.tema not in dict(temes.noms()):
+            p.tema = cls.tema
         return p
 
     def desa(self) -> None:
@@ -203,6 +209,21 @@ class DialegPreferencies(QDialog):
         f.addRow(nota)
         pestanyes.addTab(desat, _("Desat"))
 
+        # -- Aparença
+        aparenca = QWidget()
+        f = QFormLayout(aparenca)
+        self.tema = QComboBox()
+        for codi, nom in temes.noms():
+            self.tema.addItem(nom, codi)
+        f.addRow(_("Tema:"), self.tema)
+        nota = QLabel(_(
+            "«Del sistema» fa servir els colors de l'escriptori. Clar i Fosc són iguals a tot arreu. "
+            "També es canvia a Visualitza → Tema."
+        ))
+        nota.setWordWrap(True)
+        f.addRow(nota)
+        pestanyes.addTab(aparenca, _("Aparença"))
+
         # -- Dreceres
         dreceres = QWidget()
         capsa = QVBoxLayout(dreceres)
@@ -248,7 +269,7 @@ class DialegPreferencies(QDialog):
         if vista_previa is not None:
             for senyal in (
                 self.familia.currentFontChanged, self.mida.valueChanged,
-                self.columna.valueChanged, self.espai.valueChanged,
+                self.columna.valueChanged, self.espai.valueChanged, self.tema.currentIndexChanged,
             ):
                 senyal.connect(lambda *_: self._vista_previa(self.valors()))
 
@@ -268,6 +289,8 @@ class DialegPreferencies(QDialog):
         i = self.idioma.findData(p.idioma)
         self.idioma.setCurrentIndex(i if i >= 0 else 0)
         self.autodesat.setValue(p.autodesat_s)
+        i = self.tema.findData(p.tema)
+        self.tema.setCurrentIndex(i if i >= 0 else 0)
         self._dreceres_mostrades = {}
         for id_, _nom, defecte in self._accions:
             text = p.dreceres.get(id_, text_de(defecte))
@@ -328,5 +351,6 @@ class DialegPreferencies(QDialog):
             corrector=self.corrector.isChecked(),
             idioma=self.idioma.currentData(),
             autodesat_s=self.autodesat.value(),
+            tema=self.tema.currentData(),
             dreceres=self._dreceres(self._mostrades),
         )

@@ -12,7 +12,7 @@ try:
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from noto.nucli import corrector
-    from noto.ui.arbre import ROL_ELEMENT
+    from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA
     from noto.ui.finestra import FinestraPrincipal
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
@@ -1042,3 +1042,178 @@ class PanellDeMetadades(BaseFinestra):
         self.escriu_camp(self.p.c["pov"], "Neus")
         self.escriu_camp(self.p.c["lloc"], "El pou")
         self.assertEqual(len(list(carpeta.glob("10-lorem-ipsum.*"))), n + 1)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class Laterals(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+
+    def test_amagar_i_mostrar(self):
+        self.assertTrue(self.f.arbre.isVisible() and self.f.panell.isVisible())
+        self.f.a_arbre.trigger()
+        self.assertFalse(self.f.arbre.isVisible())
+        self.f.a_panell.trigger()
+        self.assertFalse(self.f.panell.isVisible())
+        self.assertTrue(self.f.editor.isVisible())
+        self.f.a_arbre.trigger()
+        self.f.a_panell.trigger()
+        self.assertTrue(self.f.arbre.isVisible() and self.f.panell.isVisible())
+        self.assertGreater(self.f.divisor.sizes()[0], 0)
+
+    def test_es_recorda(self):
+        self.f.a_arbre.trigger()
+        self.f.close()
+        self.f = FinestraPrincipal()
+        self.f.show()
+        self.assertFalse(self.f.a_arbre.isChecked())
+        self.assertFalse(self.f.arbre.isVisible())
+        self.assertTrue(self.f.panell.isVisible())
+        self.f.a_arbre.trigger()  # que la propera prova comenci igual
+
+    def test_plegar_arrossegant(self):
+        mides = self.f.divisor.sizes()
+        self.f.divisor.setSizes([0, mides[0] + mides[1], mides[2]])
+        self.f._lateral_plegat()  # el que fa el senyal splitterMoved en arrossegar
+        self.assertFalse(self.f.a_arbre.isChecked())
+        self.f.a_arbre.trigger()
+        self.assertTrue(self.f.arbre.isVisible())
+        self.assertGreater(self.f.divisor.sizes()[0], 0)
+
+    def test_mode_concentracio(self):
+        self.f.a_panell.trigger()  # amagat abans d'entrar-hi
+        self.f.a_concentracio.trigger()
+        self.assertFalse(self.f.arbre.isVisible() or self.f.panell.isVisible())
+        self.f.a_concentracio.trigger()
+        self.assertTrue(self.f.arbre.isVisible())
+        self.assertFalse(self.f.panell.isVisible())  # continua amagat
+        self.f.a_panell.trigger()
+
+    def test_a_la_paleta(self):
+        titols = [e.titol for e in self.f._entrades_accions()]
+        self.assertIn("Arbre del projecte  ✓", titols)
+        self.assertIn("Panell de metadades  ✓", titols)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class NavegacioArbre(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)  # sense finestra activa, el focus no és de ningú
+        self.f.ves_a_arbre()
+
+    def prem(self, tecla, vegades=1):
+        for _ in range(vegades):
+            QTest.keyClick(self.f.arbre, tecla)
+        self.f.obre_seleccionat()  # el que fa el temporitzador quan la tecla s'atura
+
+    def test_fletxes_obren_el_que_seleccionen(self):
+        self.assertEqual(self.f.element.cami.name, "5-proleg.md")
+        self.assertIs(self.f.arbre.currentItem(), self.f._items[id(self.f.element)])
+        self.prem(Qt.Key.Key_Down)
+        self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
+        self.assertTrue(self.f.arbre.hasFocus())  # el focus es queda a l'arbre
+        self.prem(Qt.Key.Key_Right)  # desplega
+        self.prem(Qt.Key.Key_Down)  # la primera escena
+        item = self.f.arbre.currentItem()
+        self.assertEqual(item.data(0, ROL_ESCENA), 0)
+        self.prem(Qt.Key.Key_Down)
+        self.assertEqual(self.f.arbre.currentItem().data(0, ROL_ESCENA), 1)
+        linia = self.f.editor.textCursor().block().text()
+        self.assertEqual(linia, "### Consectetur")
+        self.prem(Qt.Key.Key_Up, 3)
+        self.assertEqual(self.f.element.cami.name, "5-proleg.md")
+
+    def test_escena_d_un_altre_capitol(self):
+        lorem = self.capitol("10-lorem-ipsum.md")
+        self.f._items[id(lorem)].setExpanded(True)
+        self.f.arbre.setCurrentItem(self.f._items[id(self.f.element)])
+        self.prem(Qt.Key.Key_Down, 3)  # pròleg → lorem → escena 0 → escena 1
+        self.assertIs(self.f.element, lorem)
+        item = self.f.arbre.currentItem()
+        self.assertEqual((item.parent().data(0, ROL_ELEMENT), item.data(0, ROL_ESCENA)), (lorem, 1))
+
+    def test_els_grups_no_obren_res(self):
+        abans = self.f.element
+        self.f.arbre.setCurrentItem(self.f.arbre.topLevelItem(1))  # «llocs»
+        self.f.obre_seleccionat()
+        self.assertIs(self.f.element, abans)
+
+    def test_retorn_i_esc_tornen_a_l_editor(self):
+        self.prem(Qt.Key.Key_Down)
+        QTest.keyClick(self.f.arbre, Qt.Key.Key_Return)
+        self.assertTrue(self.f.editor.hasFocus())
+        self.f.ves_a_arbre()
+        self.f._escapa()
+        self.assertTrue(self.f.editor.hasFocus())
+
+    def test_ctrl_1_mostra_l_arbre_amagat(self):
+        self.f.a_arbre.trigger()
+        self.assertFalse(self.f.arbre.isVisible())
+        self.f.ves_a_arbre()
+        self.assertTrue(self.f.arbre.isVisible() and self.f.arbre.hasFocus())
+
+    def test_navegar_desa_el_que_s_escrivia(self):
+        self.f.editor.setFocus()
+        self.escriu_al_final("Afegit")
+        self.f.ves_a_arbre()
+        self.prem(Qt.Key.Key_Down)
+        self.assertTrue(self.capitol("5-proleg.md").cami.read_text().endswith("Afegit"))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class Temes(BaseFinestra):
+    def tearDown(self):
+        self.f.accions["tema_sistema"].trigger()  # la paleta és de tota l'aplicació
+        super().tearDown()
+
+    def fons(self):
+        from PySide6.QtGui import QPalette
+        return QApplication.palette().color(QPalette.ColorRole.Base).name()
+
+    def test_fosc_clar_i_sistema(self):
+        from noto.ui import temes
+        original = self.fons()
+        self.assertEqual(self.f.prefs.tema, "sistema")
+        self.assertTrue(self.f.accions["tema_sistema"].isChecked())
+        self.f.accions["tema_fosc"].trigger()
+        self.assertEqual(self.fons(), "#1f1f1f")
+        self.assertEqual(QApplication.style().name().lower(), "fusion")
+        self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
+        self.assertTrue(self.f.accions["tema_fosc"].isChecked())
+        self.assertFalse(self.f.accions["tema_clar"].isChecked())
+        self.f.accions["tema_clar"].trigger()
+        self.assertEqual(self.fons(), "#ffffff")
+        self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#1f7a33")
+        self.f.accions["tema_sistema"].trigger()
+        self.assertEqual(self.fons(), original)
+        self.assertEqual(temes.actual(), "sistema")
+
+    def test_es_recorda(self):
+        from noto.ui.preferencies import Preferencies
+        self.f.accions["tema_fosc"].trigger()
+        self.assertEqual(Preferencies.llegeix().tema, "fosc")
+        from noto.ui.config import config
+        config().setValue("aparenca/tema", "lila")  # un tema que no existeix
+        self.assertEqual(Preferencies.llegeix().tema, "sistema")
+
+    def test_dialeg_amb_vista_previa_i_cancel_la(self):
+        from noto.ui.preferencies import DialegPreferencies
+        vistes = []
+        d = DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte, self.f,
+                               lambda p: (vistes.append(p.tema), self.f._vista_previa(p)))
+        d.tema.setCurrentIndex(d.tema.findData("fosc"))
+        self.assertEqual(vistes[-1], "fosc")
+        self.assertEqual(self.fons(), "#1f1f1f")  # es veu de seguida
+        d.reject()
+        self.f.aplica_preferencies()  # el que fa la finestra en cancel·lar
+        self.assertNotEqual(self.fons(), "#1f1f1f")
+        self.assertEqual(d.valors().tema, "fosc")
+
+    def test_a_la_paleta_d_ordres(self):
+        entrades = {e.titol: e.detall for e in self.f._entrades_accions()}
+        self.assertEqual(entrades["Tema fosc"], "Visualitza › Tema")
+        self.assertIn("Tema del sistema  ✓", entrades)

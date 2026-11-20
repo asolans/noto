@@ -18,6 +18,12 @@ class ArbreProjecte(QTreeWidget):
     # el capítol arrossegat i la posició on ha de quedar, comptada sense ell
     capitol_mogut = Signal(object, int)
     menu_demanat = Signal(object)  # la posició global
+    navegat = Signal(object)  # l'element nou, quan es canvia amb el teclat (↑ ↓ Re Pàg Av Pàg Inici Fi ← →)
+
+    TECLES_NAVEGACIO = {
+        Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown,
+        Qt.Key.Key_Home, Qt.Key.Key_End, Qt.Key.Key_Left, Qt.Key.Key_Right,
+    }
 
     def __init__(self):
         super().__init__()
@@ -27,6 +33,13 @@ class ArbreProjecte(QTreeWidget):
         self.invisibleRootItem().setFlags(Qt.ItemFlag.ItemIsEnabled)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.menu_demanat.emit(self.viewport().mapToGlobal(pos)))
+
+    def keyPressEvent(self, event) -> None:
+        abans = self.currentItem()
+        super().keyPressEvent(event)
+        actual = self.currentItem()
+        if event.key() in self.TECLES_NAVEGACIO and actual is not None and actual is not abans:
+            self.navegat.emit(actual)
 
     # -- marques dels elements
 
