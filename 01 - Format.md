@@ -52,7 +52,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 ## 4. Capítol
 
-- **Títol**: `titol:`; si no n'hi ha, el primer títol `#` (d'un sol coixinet) del cos que no sigui dins d'un bloc de codi; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Un `##` **no** fa de títol, encara que l'annex A digui que sí. *Verificat amb Fàbula el 2026-11-20, tant per a `#` com per a `##`.* La mateixa regla s'aplica a les fitxes **(provisional)**.
+- **Títol**: `titol:`; si no n'hi ha, el primer títol `#` (d'un sol coixinet) del cos que no sigui dins d'un bloc de codi; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Un `##` **no** fa de títol, encara que l'annex A digui que sí. *Verificat amb Fàbula el 2026-11-20, tant per a `#` com per a `##`.* La mateixa regla s'aplica a les fitxes. *Verificat amb Fàbula el 2026-11-20.*
 - **`tancat`**: és tancat només si el valor és exactament `si`. Qualsevol altre valor (`sí`, `Si`, `true`, `yes`) vol dir que no ho és. *Verificat amb Fàbula el 2026-11-20.*
 - **`id`**: si no n'hi ha, el model ho indica però no n'escriu cap fins que l'usuari canviï el fitxer per una altra raó.
   *Observat el 2026-11-20*: Fàbula canvia l'`id` d'un capítol **cada cop** que es desbloqueja i es torna a bloquejar (`7e4d2b90` → `f0dac1e7`, i en una segona prova → `bbae8083`). Va contra el que diu l'annex A sobre la identitat i la sincronització. Noto no ho fa: l'`id` no es toca mai (P5).
