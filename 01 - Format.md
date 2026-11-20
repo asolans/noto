@@ -55,12 +55,13 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 - **Títol**: `titol:`; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Els títols `#`/`##` del cos **no** fan de títol, encara que l'annex A digui el contrari. *Verificat amb Fàbula el 2026-11-20 per a `##`; amb `#` encara no s'ha provat.* La mateixa regla s'aplica a les fitxes **(provisional)**.
 - **`tancat`**: és tancat si el valor és `si`, `sí`, `true` o `yes` (sense distingir majúscules) **(provisional, l'annex només diu `si`)**.
 - **`id`**: si no n'hi ha, el model ho indica però no n'escriu cap fins que l'usuari canviï el fitxer per una altra raó.
+  *Observat el 2026-11-20*: Fàbula canvia l'`id` d'un capítol quan es desbloqueja i es torna a bloquejar (`7e4d2b90` → `f0dac1e7`). Va contra el que diu l'annex A sobre la identitat i la sincronització. Noto no ho fa: l'`id` no es toca mai (P5).
 
 ## 5. Escenes
 
 - Cada títol `###` (exactament tres `#` i un espai) fora d'un bloc de codi obre una escena, que dura fins al `###` següent o fins al final.
 - El text abans de la primera escena és el **preàmbul** del capítol. El títol del capítol (`#`/`##`) no en forma part com a prosa.
-- **Metadades d'escena**: la línia immediatament sota el títol, si és un comentari complet `<!-- … -->` d'una línia i **tots** els trossos separats per `;` són `clau: valor`. Si un tros no ho és, el comentari no són metadades i es respecta com a text. **(en dubte: Fàbula mostra l'escena «Ut enim» del projecte de prova com si tingués metadades, tot i que el seu comentari no és `clau: valor`; cal aclarir què hi veu)**.
+- **Metadades d'escena**: la línia immediatament sota el títol, si és un comentari complet `<!-- … -->` d'una línia i **tots** els trossos separats per `;` són `clau: valor`. Si un tros no ho és, el comentari no són metadades i es respecta com a text. *Verificat amb Fàbula el 2026-11-20: el comentari de l'escena «Ut enim» es mostra com a text de l'escena.*
 - Camps: `pov`, `lloc`, `data`, `personatges`, `sinopsi`, `estat`. `personatges` és una llista separada per comes **(provisional)**. Les claus desconegudes es conserven.
 - `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Una altra forma es conserva com a text i es marca com a no vàlida.
 - **Herència**: una escena pren del capítol els camps que no diu.
