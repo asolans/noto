@@ -11,7 +11,7 @@ from .text import contingut, linies
 CAMPS = ("pov", "lloc", "data", "personatges", "sinopsi", "estat")
 
 _RE_ESCENA = re.compile(r"^###(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*$")
-_RE_TITOL = re.compile(r"^ {0,3}#{1,2}(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*$")
+_RE_TITOL = re.compile(r"^ {0,3}#(?!#)[ \t]+(?P<titol>.*?)(?:[ \t]+#+)?[ \t]*$")
 _RE_META = re.compile(r"[ \t]*<!--(?P<interior>.*?)-->[ \t]*")
 _RE_CAMP = re.compile(r"(?P<clau>[^\W\d][\w-]*)[ \t]*:[ \t]*(?P<valor>.*)")
 _RE_DATA = re.compile(r"\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?")
@@ -32,7 +32,7 @@ class Escena:
 
 @dataclass
 class Estructura:
-    titol: str | None  # primer `#` o `##`
+    titol: str | None  # primer `#` (un sol coixinet) fora del codi
     preambul_fi: int  # el preàmbul va de 0 a aquí
     escenes: list[Escena] = field(default_factory=list)
 

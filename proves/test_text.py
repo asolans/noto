@@ -21,6 +21,8 @@ class Escenes(unittest.TestCase):
         )
         e = escenes.analitza(cos)
         self.assertEqual(e.titol, "Capítol")
+        self.assertIsNone(escenes.analitza("## Segon nivell\n\nText.\n").titol)
+        self.assertEqual(escenes.analitza("```\n# codi\n```\n# Bo\n").titol, "Bo")
         self.assertEqual([x.titol for x in e.escenes], ["Una", "Dues", "Tres"])
         self.assertEqual(e.escenes[0].metadades, {"pov": "Anna", "data": "1936"})
         self.assertIsNone(e.escenes[1].metadades)

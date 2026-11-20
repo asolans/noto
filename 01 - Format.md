@@ -52,10 +52,10 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 ## 4. Capítol
 
-- **Títol**: `titol:`; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Els títols `#`/`##` del cos **no** fan de títol, encara que l'annex A digui el contrari. *Verificat amb Fàbula el 2026-11-20 per a `##`; amb `#` encara no s'ha provat.* La mateixa regla s'aplica a les fitxes **(provisional)**.
-- **`tancat`**: és tancat si el valor és `si`, `sí`, `true` o `yes` (sense distingir majúscules) **(provisional, l'annex només diu `si`)**.
+- **Títol**: `titol:`; si no n'hi ha, el primer títol `#` (d'un sol coixinet) del cos que no sigui dins d'un bloc de codi; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Un `##` **no** fa de títol, encara que l'annex A digui que sí. *Verificat amb Fàbula el 2026-11-20, tant per a `#` com per a `##`.* La mateixa regla s'aplica a les fitxes **(provisional)**.
+- **`tancat`**: és tancat només si el valor és exactament `si`. Qualsevol altre valor (`sí`, `Si`, `true`, `yes`) vol dir que no ho és. *Verificat amb Fàbula el 2026-11-20.*
 - **`id`**: si no n'hi ha, el model ho indica però no n'escriu cap fins que l'usuari canviï el fitxer per una altra raó.
-  *Observat el 2026-11-20*: Fàbula canvia l'`id` d'un capítol quan es desbloqueja i es torna a bloquejar (`7e4d2b90` → `f0dac1e7`). Va contra el que diu l'annex A sobre la identitat i la sincronització. Noto no ho fa: l'`id` no es toca mai (P5).
+  *Observat el 2026-11-20*: Fàbula canvia l'`id` d'un capítol **cada cop** que es desbloqueja i es torna a bloquejar (`7e4d2b90` → `f0dac1e7`, i en una segona prova → `bbae8083`). Va contra el que diu l'annex A sobre la identitat i la sincronització. Noto no ho fa: l'`id` no es toca mai (P5).
 
 ## 5. Escenes
 
@@ -87,7 +87,7 @@ No es treu res més. Per tant:
 - `l'Anna`, `per-què`, `#etiqueta/niada` i `1936-07-19` són una paraula cadascun. Una marca de nota al peu enganxada a una paraula (`exercitation.[^1]`) no en suma cap, però la que comença una definició (`[^1]: …`) en suma una.
 - El recompte del capítol és el del preàmbul més el de les escenes.
 
-Queda per verificar si Fàbula també treu els comentaris HTML que no són metadades d'escena o que no són just sota el títol. Noto els treu tots, cosa que dona el mateix resultat al projecte de prova.
+Es treuen tots els comentaris HTML, siguin metadades d'escena o no i siguin on siguin. *Verificat amb Fàbula el 2026-11-20.*
 
 ## 8. Noms i identificadors
 

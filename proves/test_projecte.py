@@ -37,10 +37,11 @@ class Lectura(unittest.TestCase):
 
     def test_titols(self):
         self.assertEqual(self.capitol("20-dolor-sit.md").titol, "Dolor: sit amet")
-        # Verificat amb Fàbula: el `##` del cos no fa de títol.
+        # Verificat amb Fàbula: el `#` del cos fa de títol, el `##` no.
         self.assertEqual(self.capitol("30-consectetur.md").titol, "consectetur")
         self.assertEqual(self.capitol("40-sense-capcalera.md").titol, "sense capcalera")
-        self.assertEqual(self.p.grups["personatges"][0].titol, "anna puig")
+        self.assertEqual(self.p.grups["personatges"][0].titol, "Anna Puig")
+        self.assertEqual(self.p.grups["notes"][0].titol, "Idees")
         self.assertEqual(self.p.grups["personatges"][1].titol, "Neus Roig")
 
     def test_estats_i_tancat(self):
@@ -120,6 +121,15 @@ class Escriptura(AmbCopia):
         dades = c.cami.read_bytes()
         self.assertIn(b"estat: revisat\r\n", dades)
         self.assertNotIn(b"\n", dades.replace(b"\r\n", b""))
+
+    def test_tancat_nomes_amb_si(self):
+        from noto.nucli.document import Document
+        from noto.nucli.projecte import Capitol
+
+        c = Projecte.obre(self.projecte).capitols[0]
+        for valor, tancat in [("si", True), ("sí", False), ("Si", False), ("true", False), ("no", False)]:
+            c.document = Document.de_text(f"---\ntancat: {valor}\n---\n")
+            self.assertEqual(c.tancat, tancat, valor)
 
     def test_conflicte_extern(self):
         p = Projecte.obre(self.projecte)

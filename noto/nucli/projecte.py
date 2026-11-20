@@ -19,7 +19,7 @@ MANUSCRIT = "manuscrit"
 PLANTILLES = "plantilles"
 FITXER_PROJECTE = "projecte.md"
 DIARI = Path(".fabula") / "diari.csv"
-VALORS_SI = {"si", "sí", "true", "yes"}
+VALORS_SI = {"si"}  # Fàbula no accepta cap altre valor
 
 _RE_DIARI = re.compile(r"^(\d{4}-\d{2}-\d{2}),(\d+),(\d+)\s*$")
 
@@ -61,7 +61,11 @@ class Element:
 
     @property
     def titol(self) -> str:
-        return self.capcalera.text_de("titol") or titol_de_nom(self.cami.stem)
+        return (
+            self.capcalera.text_de("titol")
+            or self.estructura.titol
+            or titol_de_nom(self.cami.stem)
+        )
 
     @property
     def id(self) -> str | None:
@@ -121,7 +125,7 @@ class Capitol(Element):
 
     @property
     def tancat(self) -> bool:
-        return (self.capcalera.text_de("tancat") or "").strip().casefold() in VALORS_SI
+        return (self.capcalera.text_de("tancat") or "").strip() in VALORS_SI
 
     @property
     def escenes(self) -> list[Escena]:
