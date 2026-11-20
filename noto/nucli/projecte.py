@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from . import fitxer, paperera, sincronitzacio, versions
+from . import fitxer, paperera, reanomena, sincronitzacio, versions
 from .capcalera import Capcalera
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
@@ -52,6 +52,11 @@ class Element:
     @classmethod
     def llegeix(cls, cami: Path, arrel: Path, grup: str):
         return cls(cami, arrel, grup, fitxer.llegeix(cami))
+
+    def reubica(self, cami: Path) -> None:
+        """El fitxer s'ha reanomenat (el contingut és el mateix)."""
+        self.cami = cami
+        self.relatiu = cami.relative_to(self.arrel).as_posix()
 
     def ha_canviat_al_disc(self) -> bool:
         actual = fitxer.empremta_actual(self.cami)
@@ -302,6 +307,12 @@ class Projecte:
         self.arrel = arrel
         self.errors: list[ErrorLectura] = []
         self.conflictes: list[CopiaEnConflicte] = []
+        # P4: si un reordenament es va quedar a mitges, primer s'acaba.
+        try:
+            for problema in reanomena.completa(arrel):
+                self.errors.append(ErrorLectura(reanomena.REGISTRE.as_posix(), problema))
+        except (OSError, ValueError) as e:
+            self.errors.append(ErrorLectura(reanomena.REGISTRE.as_posix(), str(e)))
         self.dades = Element.llegeix(arrel / FITXER_PROJECTE, arrel, "")
         self._llegeix_conflictes(arrel, "")
         self.capitols: list[Capitol] = self._llegeix_grup(MANUSCRIT, Capitol)

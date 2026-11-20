@@ -6,17 +6,19 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
-from PySide6.QtGui import QAction, QFont, QKeySequence
+from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
     QHeaderView,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSplitter,
-    QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -24,22 +26,20 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import corrector as corr
-from ..nucli import sincronitzacio, versions
+from ..nucli import gestio, sincronitzacio, versions
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
 from ..nucli.fitxer import codifica as fitxer_codifica
-from ..nucli.projecte import Capitol, CopiaEnConflicte, Element, NoEsProjecte, Projecte
+from ..nucli.projecte import Capitol, CapitolTancat, CopiaEnConflicte, Element, Fitxa, NoEsProjecte, Projecte
 from ..nucli.recuperacio import Pendent, Recuperacio
+from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte
 from .cerca import BarraCerca
 from .config import carpeta_dades, config
 from .editor import Editor
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
-
-ROL_ELEMENT = Qt.ItemDataRole.UserRole
-ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
-ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
+from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
 # En documents grans, el recompte espera més, perquè es faci quan l'usuari
@@ -71,13 +71,19 @@ class FinestraPrincipal(QMainWindow):
         self._tancada = False
         self._items: dict[int, QTreeWidgetItem] = {}
 
-        self.arbre = QTreeWidget()
+        self.arbre = ArbreProjecte()
         self.arbre.setHeaderLabels([_("Projecte"), _("Paraules")])
         self.arbre.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.arbre.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.arbre.header().setStretchLastSection(False)
         self.arbre.itemActivated.connect(self._item_activat)
         self.arbre.itemClicked.connect(self._item_activat)
+        self.arbre.capitol_mogut.connect(self.mou_capitol)
+        self.arbre.menu_demanat.connect(self._menu_arbre)
+        # Supr a l'arbre retira a la paperera; a l'editor és la tecla de sempre.
+        retira = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.arbre)
+        retira.setContext(Qt.ShortcutContext.WidgetShortcut)
+        retira.activated.connect(self.retira_element)
 
         self.editor = Editor()
         self.editor.textChanged.connect(self._text_canviat)
@@ -136,6 +142,7 @@ class FinestraPrincipal(QMainWindow):
                 lambda estat: estat == Qt.ApplicationState.ApplicationActive and self._t_extern.start()
             )
 
+        self.projectes = LlistaProjectes(config())
         self._accions()
         self.prefs = Preferencies.llegeix()
         self.aplica_preferencies()
@@ -147,8 +154,11 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(geometria, QByteArray):
             self.restoreGeometry(geometria)
         darrer = cfg.value("projecte/darrer")
-        if darrer and Path(str(darrer)).is_dir():
+        if darrer and (Path(str(darrer)) / "projecte.md").is_file():
             QTimer.singleShot(0, lambda: self.projecte is None and self.obre_projecte(Path(str(darrer))))
+        else:
+            # Sense cap projecte per obrir: la llista de projectes, per triar-ne o crear-ne un.
+            QTimer.singleShot(0, lambda: self.projecte is None and self.isVisible() and self.mostra_projectes())
 
     # ------------------------------------------------------------ accions
 
@@ -175,7 +185,20 @@ class FinestraPrincipal(QMainWindow):
 
         S = QKeySequence.StandardKey
         fitxer = self.menuBar().addMenu(_("&Fitxer"))
-        accio("obre_projecte", _("&Obre un projecte…"), [S.Open], self._dialeg_obre, fitxer)
+        accio("nou_projecte", _("&Nou projecte…"), [], self.nou_projecte, fitxer)
+        accio("projectes", _("&Projectes…"), ["Ctrl+Shift+O"], lambda: self.mostra_projectes(), fitxer)
+        accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), [S.Open], self._dialeg_obre, fitxer)
+        self.m_recents = fitxer.addMenu(_("Projectes &recents"))
+        self.m_preferits = fitxer.addMenu(_("Projectes p&referits"))
+        self.m_recents.aboutToShow.connect(lambda: self._omple_menu_projectes(self.m_recents, self.projectes.recents))
+        self.m_preferits.aboutToShow.connect(
+            lambda: self._omple_menu_projectes(self.m_preferits, self.projectes.preferits)
+        )
+        self.a_preferit = accio(
+            "preferit", _("Projecte pre&ferit"), [], self._commuta_preferit, fitxer, checkable=True
+        )
+        self.a_preferit.setEnabled(False)
+        fitxer.addSeparator()
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
         fitxer.addSeparator()
         self.a_retira_conflicte = accio(
@@ -200,6 +223,24 @@ class FinestraPrincipal(QMainWindow):
         )
         edita.addSeparator()
         accio("preferencies", _("&Preferències…"), ["Ctrl+,"], self._dialeg_preferencies, edita)
+
+        projecte = self.menuBar().addMenu(_("&Projecte"))
+        self.accions_projecte = [
+            accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol, projecte),
+            accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], self.nova_fitxa, projecte),
+        ]
+        projecte.addSeparator()
+        self.accions_projecte += [
+            accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
+            accio("mou_amunt", _("Mou el capítol a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
+            accio("mou_avall", _("Mou el capítol a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
+        ]
+        projecte.addSeparator()
+        self.accions_projecte.append(
+            accio("retira", _("&Retira a la paperera…"), [], self.retira_element, projecte)
+        )
+        for a in self.accions_projecte:
+            a.setEnabled(False)
 
         vista = self.menuBar().addMenu(_("&Visualitza"))
         accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+Shift+P"], lambda: self.mostra_paleta(), vista)
@@ -256,6 +297,20 @@ class FinestraPrincipal(QMainWindow):
                 entrades.append(Entrada(titol, " · ".join(x for x in (tecla, nom_menu) if x), a.trigger))
         return entrades
 
+    def _entrades_projectes(self) -> list[Entrada]:
+        """Els projectes preferits i recents, a la paleta d'ordres (P9)."""
+        entrades, vistos = [], set()
+        actual = str(self.projecte.arrel.absolute()) if self.projecte else None
+        for cami in self.projectes.preferits + self.projectes.recents:
+            if cami in vistos or cami == actual:
+                continue
+            vistos.add(cami)
+            titol, hi_es = self.projectes.descriu(cami)
+            if hi_es:
+                entrades.append(Entrada(_("Obre el projecte «{}»").format(titol), cami,
+                                        lambda cami=cami: self.obre_projecte(Path(cami))))
+        return entrades
+
     def _entrades_documents(self) -> list[Entrada]:
         if self.projecte is None:
             return []
@@ -281,7 +336,8 @@ class FinestraPrincipal(QMainWindow):
         if documents:
             entrades, guia = self._entrades_documents(), _("Capítol, escena o fitxa…")
         else:
-            entrades, guia = self._entrades_accions() + self._entrades_documents(), _("Acció o document…")
+            entrades = self._entrades_accions() + self._entrades_documents() + self._entrades_projectes()
+            guia = _("Acció, document o projecte…")
         paleta = Paleta(entrades, guia, self)
         paleta.open()
         return paleta
@@ -406,6 +462,11 @@ class FinestraPrincipal(QMainWindow):
         except (OSError, UnicodeDecodeError):
             pass
         config().setValue("projecte/darrer", str(arrel))
+        self.projectes.obert(arrel)
+        self.a_preferit.setEnabled(True)
+        self.a_preferit.setChecked(self.projectes.es_preferit(arrel))
+        for a in self.accions_projecte:
+            a.setEnabled(True)
         self._omple_arbre()
         if projecte.errors:
             QMessageBox.warning(
@@ -427,18 +488,23 @@ class FinestraPrincipal(QMainWindow):
         self._items.clear()
         p = self.projecte
         manuscrit = QTreeWidgetItem([_("Manuscrit"), str(p.paraules)])
+        ArbreProjecte.marca_manuscrit(manuscrit)
         self.arbre.addTopLevelItem(manuscrit)
         for c in p.capitols:
             item = QTreeWidgetItem(manuscrit)
+            ArbreProjecte.marca_capitol(item)
             item.setData(0, ROL_ELEMENT, c)
             self._items[id(c)] = item
             self._omple_capitol(item, c)
         manuscrit.setExpanded(True)
         for grup, fitxes in p.grups.items():
             g = QTreeWidgetItem([grup, ""])
+            ArbreProjecte.marca_fix(g)
+            g.setData(0, ROL_GRUP, grup)
             self.arbre.addTopLevelItem(g)
             for f in fitxes:
                 item = QTreeWidgetItem(g, [f.titol, ""])
+                ArbreProjecte.marca_fix(item)
                 item.setData(0, ROL_ELEMENT, f)
                 item.setToolTip(0, f.relatiu)
                 self._items[id(f)] = item
@@ -453,11 +519,13 @@ class FinestraPrincipal(QMainWindow):
         if not self.projecte.conflictes:
             return
         g = QTreeWidgetItem([_("⚠ Còpies en conflicte"), str(len(self.projecte.conflictes))])
+        ArbreProjecte.marca_fix(g)
         g.setData(0, ROL_CONFLICTES, True)
         g.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
         self.arbre.addTopLevelItem(g)
         for c in self.projecte.conflictes:
             item = QTreeWidgetItem(g, [c.cami.name, ""])
+            ArbreProjecte.marca_fix(item)
             item.setData(0, ROL_ELEMENT, c)
             item.setToolTip(0, _("Còpia de {}, feta per una eina de sincronització").format(c.relatiu_original))
             self._items[id(c)] = item
@@ -533,6 +601,326 @@ class FinestraPrincipal(QMainWindow):
         )
         return True
 
+    # ------------------------------------------------------------ llista de projectes
+
+    def mostra_projectes(self) -> DialegProjectes:
+        """Ctrl+Maj+O: preferits i recents. També surt en arrencar si no hi ha cap projecte per obrir."""
+        dialeg = DialegProjectes(self.projectes, self)
+        dialeg.finished.connect(lambda resultat: self._projecte_triat(dialeg) if resultat else None)
+        dialeg.open()
+        return dialeg
+
+    def _projecte_triat(self, dialeg: DialegProjectes) -> None:
+        if dialeg.accio == OBRE and dialeg.cami is not None:
+            self.obre_projecte(dialeg.cami)
+        elif dialeg.accio == NOU:
+            self.nou_projecte()
+        elif dialeg.accio == CARPETA:
+            self._dialeg_obre()
+
+    def _omple_menu_projectes(self, menu: QMenu, camins: list[str]) -> None:
+        menu.clear()
+        for cami in camins:
+            titol, hi_es = self.projectes.descriu(cami)
+            a = menu.addAction(titol.replace("&", "&&") + ("" if hi_es else "  " + _("(no es troba)")))
+            a.setToolTip(cami)
+            a.setEnabled(hi_es)
+            a.triggered.connect(lambda _c=False, cami=cami: self.obre_projecte(Path(cami)))
+        if not camins:
+            menu.addAction(_("(cap)")).setEnabled(False)
+        menu.setToolTipsVisible(True)
+
+    def _commuta_preferit(self, preferit: bool) -> None:
+        if self.projecte is None:
+            return
+        self.projectes.posa_preferit(self.projecte.arrel, preferit)
+        missatge = _("«{}» és als projectes preferits.") if preferit else _("«{}» ja no és als projectes preferits.")
+        self.statusBar().showMessage(missatge.format(self.projecte.titol), 4000)
+
+    def carpeta_per_a_projectes_nous(self) -> Path:
+        desada = config().value("projectes/carpeta_nous")
+        if desada and Path(str(desada)).is_dir():
+            return Path(str(desada))
+        if self.projecte is not None:
+            return self.projecte.arrel.parent
+        documents = Path.home() / "Documents"
+        return documents if documents.is_dir() else Path.home()
+
+    def demana_nou_projecte(self) -> tuple[Path, str, str, str] | None:
+        """El diàleg del projecte nou: (carpeta on es crea, títol, autoria, idioma), o None."""
+        dialeg = DialegNouProjecte(self.carpeta_per_a_projectes_nous(), self.prefs.idioma, self)
+        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+
+    def nou_projecte(self) -> bool:
+        valors = self.demana_nou_projecte()
+        if valors is None:
+            return False
+        pare, titol, autor, idioma = valors
+        try:
+            arrel = gestio.crea_projecte(pare, titol, autor, idioma, primer_capitol=_("Capítol 1"))
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, _("No s'ha pogut crear el projecte"), str(e))
+            return False
+        config().setValue("projectes/carpeta_nous", str(pare))
+        if not self.obre_projecte(arrel):
+            return False
+        self.statusBar().showMessage(_("S'ha creat el projecte a {}").format(arrel), 8000)
+        return True
+
+    # ------------------------------------------------------------ gestió del projecte
+
+    def demana_titol(self, titol_finestra: str, etiqueta: str, valor: str = "") -> str | None:
+        text, ok = QInputDialog.getText(self, titol_finestra, etiqueta, QLineEdit.EchoMode.Normal, valor)
+        return text.strip() if ok and text.strip() else None
+
+    def demana_grup(self, grups: list[str], actual: str | None) -> str | None:
+        """El grup d'una fitxa nova. Se'n pot escriure un de nou."""
+        index = grups.index(actual) if actual in grups else 0
+        text, ok = QInputDialog.getItem(
+            self, _("Fitxa nova"), _("Grup (o el nom d'un de nou):"), grups, index, True
+        )
+        return text.strip() if ok and text.strip() else None
+
+    def _item_seleccionat(self) -> QTreeWidgetItem | None:
+        return self.arbre.currentItem()
+
+    def _element_seleccionat(self) -> Element | None:
+        """L'element de l'arbre sobre el qual s'actua; si no n'hi ha cap, l'obert."""
+        item = self._item_seleccionat()
+        element = item.data(0, ROL_ELEMENT) if item is not None else None
+        return element if element is not None else self.element
+
+    def _refresca_arbre(self, selecciona: Element | None = None) -> None:
+        """Torna a omplir l'arbre i en conserva què era desplegat."""
+        plegats = set()
+        for i in range(self.arbre.topLevelItemCount()):
+            g = self.arbre.topLevelItem(i)
+            if not g.isExpanded():
+                plegats.add(g.data(0, ROL_GRUP))
+        desplegats = {
+            e.cami for e, item in ((it.data(0, ROL_ELEMENT), it) for it in self._items.values())
+            if isinstance(e, Capitol) and item.isExpanded()
+        }
+        self._omple_arbre()
+        for i in range(self.arbre.topLevelItemCount()):
+            g = self.arbre.topLevelItem(i)
+            if g.data(0, ROL_GRUP) in plegats:
+                g.setExpanded(False)
+        for c in self.projecte.capitols:
+            if c.cami in desplegats and id(c) in self._items:
+                self._items[id(c)].setExpanded(True)
+        item = self._items.get(id(selecciona or self.element))
+        if item is not None:
+            self.arbre.setCurrentItem(item)
+
+    def _prepara_operacio(self) -> bool:
+        """Abans de tocar fitxers: el document obert, desat."""
+        return self.projecte is not None and self.desa()
+
+    def _error_operacio(self, titol: str, e: Exception) -> None:
+        if isinstance(e, gestio.CalDesar):
+            missatge = _("{} té canvis sense desar.").format(e)
+        elif isinstance(e, FileExistsError):
+            missatge = _("Ja hi ha un fitxer amb aquest nom: {}").format(e.filename or e)
+        else:
+            missatge = str(e)
+        QMessageBox.warning(self, titol, missatge)
+
+    def _confirma_tancat(self, element: Element, que: str) -> bool | None:
+        """Per a un capítol tancat, demana permís. None vol dir que no cal."""
+        if not (isinstance(element, Capitol) and element.tancat):
+            return None
+        resposta = QMessageBox.question(
+            self, _("Capítol tancat"),
+            _("«{}» està tancat (tancat: si). Vols {} igualment?").format(element.titol, que),
+        )
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def nou_capitol(self) -> Capitol | None:
+        """Ctrl+N: un capítol nou després del seleccionat (o al final) i s'hi comença a escriure."""
+        if not self._prepara_operacio():
+            return None
+        seleccionat = self._element_seleccionat()
+        posicio = None
+        if isinstance(seleccionat, Capitol) and seleccionat in self.projecte.capitols:
+            posicio = self.projecte.capitols.index(seleccionat) + 1
+        titol = self.demana_titol(_("Capítol nou"), _("Títol del capítol:"))
+        if titol is None:
+            return None
+        try:
+            capitol = gestio.nou_capitol(self.projecte, titol, posicio)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut crear el capítol"), e)
+            self._refresca_arbre()  # si s'ha renumerat a mitges
+            return None
+        self._refresca_arbre(capitol)
+        self._recompte_manuscrit()
+        self.obre_element(capitol)
+        self._cursor_al_final()
+        return capitol
+
+    def nova_fitxa(self) -> Fitxa | None:
+        """Ctrl+Maj+N: una fitxa al grup seleccionat (o el que es triï)."""
+        if not self._prepara_operacio():
+            return None
+        item = self._item_seleccionat()
+        actual = None
+        while item is not None:
+            if item.data(0, ROL_GRUP) and item.data(0, ROL_GRUP) != GRUP_MANUSCRIT:
+                actual = item.data(0, ROL_GRUP)
+                break
+            item = item.parent()
+        grups = list(self.projecte.grups) or list(gestio.GRUPS_DE_FABRICA)
+        grup = actual or self.demana_grup(grups, None)
+        if grup is None:
+            return None
+        titol = self.demana_titol(_("Fitxa nova"), _("Títol de la fitxa ({}):").format(grup))
+        if titol is None:
+            return None
+        try:
+            fitxa = gestio.nova_fitxa(self.projecte, grup, titol)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut crear la fitxa"), e)
+            return None
+        self._paraules_projecte |= corr.paraules_de_noms([fitxa.titol])
+        self._diccionaris.clear()
+        self._refresca_arbre(fitxa)
+        self.obre_element(fitxa)
+        self._cursor_al_final()
+        return fitxa
+
+    def canvia_titol(self) -> bool:
+        """F2: el títol del capítol o de la fitxa seleccionats."""
+        element = self._element_seleccionat()
+        if element is None or element.nomes_lectura or not self._prepara_operacio():
+            return False
+        permis = self._confirma_tancat(element, _("canviar-ne el títol"))
+        if permis is False:
+            return False
+        titol = self.demana_titol(_("Canvia el títol"), _("Títol nou:"), element.titol)
+        if titol is None:
+            return False
+        try:
+            canviat = gestio.canvia_titol(self.projecte, element, titol, permet_tancat=bool(permis))
+        except (OSError, ValueError, CapitolTancat, ConflicteExtern) as e:
+            self._error_operacio(_("No s'ha pogut canviar el títol"), e)
+            return False
+        if not canviat:
+            return False
+        if element is self.element:
+            self._mostra_text(conserva_posicio=True)
+            self.editor.document().setModified(False)
+        self._paraules_projecte |= corr.paraules_de_noms([titol])
+        self._diccionaris.clear()
+        self.editor.posa_corrector(self._corrector())
+        item = self._items.get(id(element))
+        if isinstance(element, Capitol) and item is not None:
+            self._omple_capitol(item, element)
+        elif item is not None:
+            item.setText(0, element.titol)
+        self._actualitza_titol()
+        return True
+
+    def mou_capitol(self, capitol: Capitol, posicio: int) -> bool:
+        """Arrossegar a l'arbre, o Alt+Maj+↑/↓: el capítol a una altra posició, renumerant (§11)."""
+        if not isinstance(capitol, Capitol) or not self._prepara_operacio():
+            return False
+        try:
+            mogut = gestio.mou_capitol(self.projecte, capitol, posicio)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut reordenar"), e)
+            self._refresca_arbre()
+            return False
+        if mogut:
+            if self.element is not None and isinstance(self.element, Capitol):
+                self._vigila(self.element)  # pot haver canviat de nom
+            self._refresca_arbre(capitol)
+            self._actualitza_titol()
+        return mogut
+
+    def mou_capitol_pas(self, pas: int) -> bool:
+        capitol = self._element_seleccionat()
+        if not isinstance(capitol, Capitol) or capitol not in self.projecte.capitols:
+            return False
+        nova = self.projecte.capitols.index(capitol) + pas
+        if nova < 0 or nova >= len(self.projecte.capitols):
+            return False
+        return self.mou_capitol(capitol, nova)
+
+    def retira_element(self) -> bool:
+        """Mou el capítol o la fitxa seleccionats a .paperera/ (P4)."""
+        element = self._element_seleccionat()
+        if element is None or isinstance(element, CopiaEnConflicte):
+            if isinstance(element, CopiaEnConflicte) and element is self.element:
+                return self.retira_conflicte()
+            return False
+        if not self._prepara_operacio():
+            return False
+        avis = _(" Està tancat (tancat: si).") if isinstance(element, Capitol) and element.tancat else ""
+        resposta = QMessageBox.question(
+            self, _("Retira a la paperera"),
+            _("Es mourà «{}» ({}) a .paperera/. No s'esborra: s'hi pot recuperar.{}").format(
+                element.titol, element.relatiu, avis
+            ),
+        )
+        if resposta != QMessageBox.StandardButton.Yes:
+            return False
+        try:
+            desti = gestio.retira(self.projecte, element, permet_tancat=True)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut retirar"), e)
+            return False
+        obert = element is self.element
+        llista = self.projecte.capitols if isinstance(element, Capitol) else self.projecte.fitxes
+        if obert:
+            self.element = None
+            self._t_recuperacio.stop()
+            self.recuperacio.esborra(self.projecte.arrel, element.relatiu)
+        self._refresca_arbre()
+        self._recompte_manuscrit()
+        if obert:
+            seguent = (llista or self.projecte.capitols or self.projecte.fitxes or [None])[0]
+            if seguent is not None:
+                self.obre_element(seguent)
+            else:
+                self.editor.posa_text("")
+                self.l_paraules.clear()
+                self._actualitza_titol()
+        self.statusBar().showMessage(
+            _("Retirat a {}").format(desti.relative_to(self.projecte.arrel).as_posix()), 8000
+        )
+        return True
+
+    def _recompte_manuscrit(self) -> None:
+        manuscrit = self.arbre.manuscrit()
+        if manuscrit is not None:
+            manuscrit.setText(1, str(self.projecte.paraules))
+        self._actualitza_avui()
+
+    def _cursor_al_final(self) -> None:
+        cursor = self.editor.textCursor()
+        cursor.movePosition(cursor.MoveOperation.End)
+        self.editor.setTextCursor(cursor)
+        self.editor.setFocus()
+
+    def _menu_arbre(self, posicio) -> None:
+        menu = QMenu(self)
+        element = self._element_seleccionat() if self._item_seleccionat() is not None else None
+        menu.addAction(self.accions["nou_capitol"])
+        menu.addAction(self.accions["nova_fitxa"])
+        if element is not None and not element.nomes_lectura:
+            menu.addSeparator()
+            menu.addAction(self.accions["canvia_titol"])
+            if isinstance(element, Capitol):
+                menu.addAction(self.accions["mou_amunt"])
+                menu.addAction(self.accions["mou_avall"])
+            menu.addSeparator()
+            menu.addAction(self.accions["retira"])
+        elif isinstance(element, CopiaEnConflicte):
+            menu.addSeparator()
+            menu.addAction(self.a_retira_conflicte)
+        menu.exec(posicio)
+
     def _omple_capitol(
         self, item: QTreeWidgetItem, c: Capitol, recompte: tuple[int, list[int]] | None = None
     ) -> None:
@@ -546,6 +934,7 @@ class FinestraPrincipal(QMainWindow):
         item.takeChildren()
         for i, (e, n) in enumerate(zip(c.escenes, per_escena)):
             fill = QTreeWidgetItem(item, [e.titol, str(n)])
+            ArbreProjecte.marca_fix(fill)
             fill.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
             fill.setData(0, ROL_ELEMENT, c)
             fill.setData(0, ROL_ESCENA, i)

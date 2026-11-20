@@ -131,3 +131,25 @@ Els noms entre parèntesis només compten si porten una data `AAAA-MM-DD`, perqu
 
 El corrector no revisa la capçalera, els blocs de codi, el codi en línia, els enllaços `[[…]]`, els comentaris HTML, les notes `%% %%`, les etiquetes ni les adreces.
 
+
+## 11. Gestió del projecte
+
+Operacions de `noto/nucli/gestio.py`. Totes respecten l'`id:` (no se'n canvia ni se n'esborra cap) i, abans de tocar el text d'un fitxer, en desen una instantània (§9).
+
+**Projecte nou**. Es crea `<carpeta>/<slug del títol>/` (si ja existeix, `-2`, `-3`…: mai no s'escriu dins d'una carpeta que ja hi era), amb `projecte.md` (`titol`, `autor` si n'hi ha, `idioma`, `estats: [esborrany, revisat, final]`), les carpetes `manuscrit/`, `personatges/`, `llocs/`, `recerca/` i `notes/`, i un primer capítol, `10-capitol-1.md`. **(provisional)**: cal comprovar què crea Fàbula en un projecte nou.
+
+**Capítol nou**. Es pot posar a qualsevol lloc del manuscrit. El prefix és un número lliure entre els dos veïns, rodó si pot ser (entre `10-` i `20-`, `15-`; al final, la desena següent; abans de `5-`, `2-`). Si no n'hi ha cap de lliure, o si algun capítol no té prefix, primer es renumera tot el manuscrit de 10 en 10. El nom és `<prefix>-<slug del títol>.md`, sense sobreescriure mai (§8). **(provisional)**: cal veure com numera Fàbula un capítol inserit.
+
+**Text d'un fitxer nou**. Si hi ha plantilla, es fa servir: `plantilles/capitol.md` per al manuscrit i, per als grups, `personatge.md`, `lloc.md`, `recerca.md` i `nota.md` (per a un grup que no és cap d'aquests, el nom sense la «s» final: `objectes/` → `objecte.md`). `{{titol}}` i `{{data}}` (`AAAA-MM-DD`) se substitueixen; a la capçalera, el títol va entre cometes si cal (§2). Si la plantilla no té `id:`, s'hi afegeix com a primera clau; si no té capçalera, se'n crea una; si no dona cap títol (ni `titol:` ni `#`), s'hi afegeix `titol:`. Sense plantilla, un capítol és `id`, `titol` i el primer estat de la llista; una fitxa, `id`, `tipus` (el nom del grup en singular) i un títol `#` al cos, com les de Fàbula. **(provisional)**.
+
+**Fitxa nova en un grup nou**. Es crea la carpeta. El nom no pot començar amb punt ni contenir `/`, i no pot ser `manuscrit` ni `plantilles`.
+
+**Canviar el títol**. Es canvia on és: a `titol:` si n'hi ha; si el títol surt del primer `#` del cos, en aquella línia; si no, s'afegeix `titol:`. El nom del fitxer no canvia, perquè els enllaços pel nom i la sincronització de Fàbula continuïn reconeixent-lo **(provisional)**. En un capítol tancat cal confirmar-ho.
+
+**Reordenar**. Els capítols es renumeren de 10 en 10 segons l'ordre nou i només es reanomenen els que canvien de prefix. El contingut no es toca, ni tan sols el dels capítols tancats: canviar el nom no és escriure-hi, i Fàbula els reconeix per l'`id:`. Un enllaç que fes servir el nom del fitxer amb el prefix (`[[10-lorem-ipsum]]`) deixaria d'anar; els que van pel títol o per l'àlies, no.
+
+Es fa en dues fases, perquè dos capítols es poden intercanviar el nom: primer cada fitxer passa a `<nom>.noto-temporal` (no és `.md`: ningú no el pren per un capítol) i després al nom final. Abans de començar, es comprova que no hi ha cap destí ocupat per un fitxer que no es mou i s'escriu el registre `.noto/reanomena.json` (`fase` i parells `origen → destí`). Si l'operació s'interromp, en obrir el projecte s'acaba: a la fase 1, els orígens que queden passen al nom temporal; a la fase 2, els temporals passen al nom final. El registre s'esborra quan tot és al seu lloc; si un destí és ocupat, el fitxer es queda amb el nom temporal, el registre es conserva i s'avisa.
+
+**Retirar**. El capítol o la fitxa van a la paperera (§9). Els altres no es renumeren.
+
+**Projectes recents i preferits**. No són del projecte, sinó de l'usuari: `[projectes]` de `noto.ini` (`recents`, com a molt 15, el darrer obert primer; `preferits`, en l'ordre en què s'hi han afegit; `carpeta_nous`, on es va crear l'últim projecte). Només hi ha camins: el títol es llegeix de `projecte.md` cada vegada.

@@ -3,6 +3,7 @@
     noto resum <carpeta>     resum d'un projecte Fàbula
     noto comprova <carpeta>  llegeix i reescriu en memòria cada .md i comprova
                              que els bytes queden idèntics (P3)
+    noto nou <carpeta> <títol>  crea un projecte Fàbula nou dins de <carpeta>
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from . import __version__
 from .i18n import _, ngettext
-from .nucli import fitxer
+from .nucli import fitxer, gestio
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
 
@@ -113,6 +114,17 @@ def _comprova(args: argparse.Namespace) -> int:
     return 1 if dolents else 0
 
 
+def _nou(args: argparse.Namespace) -> int:
+    try:
+        arrel = gestio.crea_projecte(Path(args.carpeta), args.titol, args.autor, args.idioma,
+                                     primer_capitol=_("Capítol 1"))
+    except (OSError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    print(arrel)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="noto", description=_("Noto, des de la línia d'ordres."))
     parser.add_argument("--version", action="version", version=f"noto {__version__}")
@@ -126,6 +138,13 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("comprova", help=_("comprova que llegir i desar no canvia cap byte"))
     c.add_argument("carpeta")
     c.set_defaults(fn=_comprova)
+
+    n = sub.add_parser("nou", help=_("crea un projecte Fàbula nou"))
+    n.add_argument("carpeta", help=_("la carpeta on es crea (el projecte en serà una subcarpeta)"))
+    n.add_argument("titol")
+    n.add_argument("--autor")
+    n.add_argument("--idioma", default="ca")
+    n.set_defaults(fn=_nou)
 
     args = parser.parse_args(argv)
     return args.fn(args)

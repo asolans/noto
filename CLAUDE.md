@@ -12,7 +12,8 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - Entorn: `.venv/` amb PySide6 (`python3 -m venv .venv && .venv/bin/pip install -e .[gui]`).
 - Proves: `.venv/bin/python -m unittest discover -s proves -t .` (sense PySide6, les de la interfície se salten).
 - Interfície: `.venv/bin/python -m noto.ui [carpeta]`.
-- Ordres: `python3 -m noto resum -e <carpeta>` i `python3 -m noto comprova <carpeta>`.
+- Ordres: `python3 -m noto resum -e <carpeta>`, `python3 -m noto comprova <carpeta>` i `python3 -m noto nou <carpeta> <títol>`.
+- Gestió del projecte (crear, reordenar, canviar el títol, retirar): `noto/nucli/gestio.py`, regles a `01 - Format.md`, §11. Una operació que toca molts noms de fitxer passa per `noto/nucli/reanomena.py` (registre a `.noto/`).
 - Rendiment: `.venv/bin/python proves/eines/mesura_rendiment.py` genera un llibre gran (`proves/eines/genera_llibre_gran.py`, també amb `--realista` i `--un-fitxer`) en una carpeta temporal i mesura obrir, escriure, comptar i desar. Cal passar-lo abans i després de tocar l'editor, el ressaltat, el recompte o el que passa mentre s'escriu (desat, recuperació).
 - Per provar-lo amb Fàbula, cal generar-ne una còpia fora del repositori (`python3 proves/eines/genera_fabula_lorem.py <carpeta>`): Fàbula hi escriu (diari, instantànies) i les proves depenen dels bytes exactes.
 - Empaquetament: `02 - Empaquetament.md` i `empaquetament/`. Tot paquet s'ha de comprovar amb `--prova-arrencada`.

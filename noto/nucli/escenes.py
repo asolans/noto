@@ -38,6 +38,7 @@ class Estructura:
     titol: str | None  # primer `#` (un sol coixinet) fora del codi
     preambul_fi: int  # el preàmbul va de 0 a aquí
     escenes: list[Escena] = field(default_factory=list)
+    titol_lloc: tuple[int, int] | None = None  # on és el text del títol `#` dins del cos
 
 
 def llegeix_metadades(linia: str) -> dict[str, str] | None:
@@ -65,9 +66,11 @@ def data_valida(valor: str) -> bool:
 def analitza(cos: str, zones: Zones | None = None) -> Estructura:
     zones = zones if zones is not None else calcula_zones(cos)
     titol: str | None = None
+    titol_lloc: tuple[int, int] | None = None
     for m in _RE_TITOL_M.finditer(cos):
         if not zones.es_codi_de_bloc(m.start()) and m.group("titol"):
             titol = m.group("titol")
+            titol_lloc = m.span("titol")
             break
     escenes: list[Escena] = []
     for m in _RE_ESCENA_M.finditer(cos):
@@ -88,4 +91,4 @@ def analitza(cos: str, zones: Zones | None = None) -> Estructura:
                 escena.meta_fi = fi_linia
         escenes.append(escena)
     preambul_fi = escenes[0].inici if escenes else len(cos)
-    return Estructura(titol, preambul_fi, escenes)
+    return Estructura(titol, preambul_fi, escenes, titol_lloc)

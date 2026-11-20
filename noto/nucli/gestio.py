@@ -1,0 +1,328 @@
+"""Gestió d'un projecte Fàbula (`01 - Format.md`, §11).
+
+Crear el projecte; crear, canviar el títol, reordenar i retirar capítols i
+fitxes. Cada operació toca només els fitxers que cal (P3), respecta l'`id:` i
+el `tancat: si` (P5) i no perd res (P4): abans de canviar un fitxer se'n desa
+una instantània i retirar vol dir moure a la paperera.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from pathlib import Path
+
+from . import fitxer, paperera, reanomena, versions
+from .capcalera import Capcalera, formata
+from .document import Document
+from .escenes import analitza
+from .noms import nom_lliure, ordre_natural, slug, treu_prefix
+from .projecte import (
+    FITXER_PROJECTE,
+    MANUSCRIT,
+    PLANTILLES,
+    Capitol,
+    CapitolTancat,
+    Element,
+    Fitxa,
+    Projecte,
+)
+
+PAS = 10  # en reordenar, 10-, 20-, 30-…
+GRUPS_DE_FABRICA = ("personatges", "llocs", "recerca", "notes")
+ESTATS_DE_FABRICA = ["esborrany", "revisat", "final"]
+# Plantilla de cada grup (annex A). Per a un grup que no és aquí, el nom sense la «s» final.
+PLANTILLA_DE = {
+    MANUSCRIT: "capitol",
+    "personatges": "personatge",
+    "llocs": "lloc",
+    "recerca": "recerca",
+    "notes": "nota",
+}
+
+_RE_PREFIX = re.compile(r"^(\d+)-")
+_RE_TITOL_VALOR = re.compile(r"(:[ \t]*)\{\{titol\}\}[ \t]*$", re.M)
+_RE_GRUP = re.compile(r"^[^\W_][\w -]*$")
+
+
+class CalDesar(Exception):
+    """L'element té canvis que no són al disc: primer s'han de desar."""
+
+
+def prefix(nom: str) -> int | None:
+    m = _RE_PREFIX.match(nom)
+    return int(m.group(1)) if m else None
+
+
+def singular(grup: str) -> str:
+    """`personatges` → `personatge`: el nom de la plantilla i del `tipus:` d'una fitxa."""
+    if grup in PLANTILLA_DE:
+        return PLANTILLA_DE[grup]
+    return grup[:-1] if len(grup) > 1 and grup.endswith("s") else grup
+
+
+def grup_valid(nom: str) -> bool:
+    """Un nom de carpeta per a un grup de fitxes nou: sense punt, ni `/`, ni noms reservats."""
+    return bool(_RE_GRUP.match(nom)) and nom not in (MANUSCRIT, PLANTILLES) and nom == nom.strip()
+
+
+def titol_de_projecte(arrel: Path) -> str | None:
+    """El títol de `projecte.md`, sense llegir la resta del projecte (per a les llistes)."""
+    try:
+        return Document.de_text(fitxer.llegeix(Path(arrel) / FITXER_PROJECTE).text).capcalera.text_de("titol")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+# ------------------------------------------------------------ projecte nou
+
+
+def crea_projecte(
+    pare: Path,
+    titol: str,
+    autor: str | None = None,
+    idioma: str | None = "ca",
+    primer_capitol: str | None = None,
+) -> Path:
+    """Crea un projecte Fàbula a `pare/<slug del títol>` i en torna la carpeta.
+
+    Si la carpeta ja existeix, se'n fa servir una altra (`-2`, `-3`…): mai no
+    s'escriu dins d'una carpeta que ja hi era.
+    """
+    titol = titol.strip()
+    if not titol:
+        raise ValueError("cal un títol")
+    pare = Path(pare)
+    pare.mkdir(parents=True, exist_ok=True)
+    arrel = nom_lliure(pare, slug(titol), extensio="")
+    arrel.mkdir()
+    cap = Capcalera([])
+    cap.posa("titol", titol)
+    if autor and autor.strip():
+        cap.posa("autor", autor.strip())
+    if idioma and idioma.strip():
+        cap.posa("idioma", idioma.strip())
+    cap.posa("estats", ESTATS_DE_FABRICA)
+    fitxer.desa(arrel / FITXER_PROJECTE, cap.text(), empremta=None)
+    for grup in (MANUSCRIT, *GRUPS_DE_FABRICA):
+        (arrel / grup).mkdir()
+    if primer_capitol:
+        nou_capitol(Projecte.obre(arrel), primer_capitol)
+    return arrel
+
+
+# ------------------------------------------------------------ text d'un fitxer nou
+
+
+def _plantilla(p: Projecte, grup: str) -> str | None:
+    cami = p.arrel / PLANTILLES / f"{singular(grup)}.md"
+    try:
+        return fitxer.llegeix(cami).text if cami.is_file() else None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _omple(plantilla: str, titol: str, avui: str) -> str:
+    """`{{titol}}` i `{{data}}`. A la capçalera, el títol va entre cometes si cal (P2)."""
+    doc = Document.de_text(plantilla)
+    capcalera = doc.capcalera.text()
+    capcalera = _RE_TITOL_VALOR.sub(lambda m: m.group(1) + formata(titol), capcalera)
+    capcalera = capcalera.replace("{{titol}}", titol).replace("{{data}}", avui)
+    return capcalera + doc.cos.replace("{{titol}}", titol).replace("{{data}}", avui)
+
+
+def text_nou(p: Projecte, grup: str, titol: str, id_: str, avui: str | None = None) -> str:
+    """El text d'un capítol o d'una fitxa nova: la plantilla del grup, si n'hi ha, amb un `id:` nou."""
+    avui = avui or date.today().isoformat()
+    plantilla = _plantilla(p, grup)
+    capitol = grup == MANUSCRIT
+    if plantilla is None:
+        cap = Capcalera([])
+        cap.posa("id", id_)
+        if capitol:
+            cap.posa("titol", titol)
+            if p.estats:
+                cap.posa("estat", p.estats[0])
+            return cap.text() + "\n"
+        cap.posa("tipus", singular(grup))
+        return cap.text() + f"\n# {titol}\n\n"
+
+    doc = Document.de_text(_omple(plantilla, titol, avui))
+    cap, salt = doc.capcalera, doc.salt
+    if not cap.existeix:
+        nova = Capcalera([], salt)
+        nova.posa("id", id_)
+        cos = doc.cos
+        if not cos.startswith(("\n", "\r\n")):
+            cos = salt + cos
+        doc = Document(nova, cos, salt)
+    elif not cap.text_de("id"):
+        if "id" in cap:
+            cap.posa("id", id_)
+        else:
+            # Com Fàbula, l'id és la primera clau.
+            doc.capcalera = Capcalera([cap.linies[0], f"id: {id_}{salt}", *cap.linies[1:]], salt)
+    titol_trobat = doc.capcalera.text_de("titol") or analitza(doc.cos).titol
+    if not titol_trobat:
+        doc.capcalera.posa("titol", titol)
+    return doc.text()
+
+
+# ------------------------------------------------------------ capítols
+
+
+def _nom_amb_prefix(cami: Path, n: int) -> str:
+    return f"{n}-{treu_prefix(cami.stem)}{cami.suffix}"
+
+
+def _renumera(p: Projecte, ordre: list[Capitol | None]) -> None:
+    """Posa a cada capítol el prefix de la seva posició (10-, 20-…). `None` és un lloc buit."""
+    parells, moguts = [], []
+    for i, c in enumerate(ordre):
+        if c is None:
+            continue
+        nom = _nom_amb_prefix(c.cami, (i + 1) * PAS)
+        if nom != c.cami.name:
+            parells.append((c.relatiu, f"{MANUSCRIT}/{nom}"))
+            moguts.append((c, c.cami.with_name(nom)))
+    reanomena.reanomena(p.arrel, parells)
+    for c, cami in moguts:
+        c.reubica(cami)
+
+
+def _prefix_entre(anterior: int, seguent: int | None) -> int | None:
+    """Un prefix lliure entre dos capítols, si n'hi ha; rodó si pot ser."""
+    if seguent is None:
+        return (anterior // PAS + 1) * PAS
+    if seguent - anterior < 2:
+        return None
+    rodo = (anterior // PAS + 1) * PAS
+    return rodo if rodo < seguent else (anterior + seguent) // 2
+
+
+def nou_capitol(p: Projecte, titol: str, posicio: int | None = None) -> Capitol:
+    """Crea un capítol a `posicio` (per defecte, al final) i el torna.
+
+    El prefix és un número lliure entre els capítols veïns. Si no n'hi ha cap,
+    primer es renumera el manuscrit de 10 en 10.
+    """
+    titol = titol.strip()
+    if not titol:
+        raise ValueError("cal un títol")
+    caps = p.capitols
+    posicio = len(caps) if posicio is None else max(0, min(posicio, len(caps)))
+    prefixos = [prefix(c.cami.name) for c in caps]
+    n = None
+    if None not in prefixos:
+        anterior = prefixos[posicio - 1] if posicio > 0 else 0
+        seguent = prefixos[posicio] if posicio < len(caps) else None
+        n = _prefix_entre(anterior, seguent)
+    if n is None:
+        ordre: list[Capitol | None] = list(caps)
+        ordre.insert(posicio, None)
+        _renumera(p, ordre)
+        n = (posicio + 1) * PAS
+    carpeta = p.arrel / MANUSCRIT
+    carpeta.mkdir(exist_ok=True)
+    cami = nom_lliure(carpeta, f"{n}-{slug(titol)}")
+    fitxer.desa(cami, text_nou(p, MANUSCRIT, titol, p.nou_id()), empremta=None)
+    capitol = Capitol.llegeix(cami, p.arrel, MANUSCRIT)
+    p.capitols.insert(posicio, capitol)
+    p.invalida_index()
+    return capitol
+
+
+def mou_capitol(p: Projecte, capitol: Capitol, posicio: int) -> bool:
+    """Mou el capítol a `posicio` (comptada sense ell) i renumera. Torna si ha canviat res."""
+    ordre = [c for c in p.capitols if c is not capitol]
+    posicio = max(0, min(posicio, len(ordre)))
+    ordre.insert(posicio, capitol)
+    if ordre == p.capitols:
+        return False
+    _renumera(p, ordre)
+    p.capitols[:] = ordre
+    p.invalida_index()
+    return True
+
+
+# ------------------------------------------------------------ fitxes
+
+
+def nova_fitxa(p: Projecte, grup: str, titol: str) -> Fitxa:
+    """Crea una fitxa al grup; si el grup no existeix, en crea la carpeta."""
+    titol = titol.strip()
+    if not titol:
+        raise ValueError("cal un títol")
+    if grup not in p.grups:
+        if not grup_valid(grup):
+            raise ValueError(f"nom de grup no vàlid: {grup!r}")
+        (p.arrel / grup).mkdir(exist_ok=True)
+        p.grups[grup] = []
+        p.grups = dict(sorted(p.grups.items(), key=lambda kv: ordre_natural(kv[0])))
+    cami = nom_lliure(p.arrel / grup, slug(titol))
+    fitxer.desa(cami, text_nou(p, grup, titol, p.nou_id()), empremta=None)
+    fitxa = Fitxa.llegeix(cami, p.arrel, grup)
+    llista = p.grups[grup]
+    llista.append(fitxa)
+    llista.sort(key=lambda f: ordre_natural(f.cami.name))
+    p.invalida_index()
+    return fitxa
+
+
+# ------------------------------------------------------------ comú
+
+
+def _comprova_tancat(element: Element, permet_tancat: bool) -> None:
+    if isinstance(element, Capitol) and element.tancat and not permet_tancat:
+        raise CapitolTancat(element.relatiu)
+
+
+def canvia_titol(p: Projecte, element: Element, titol: str, permet_tancat: bool = False) -> bool:
+    """Canvia el títol d'un capítol o d'una fitxa. Torna si ha canviat res.
+
+    Es canvia allà on és: el `titol:` de la capçalera o, si el títol surt del
+    primer `#` del cos, aquella línia. Si no hi ha cap de les dues coses,
+    s'afegeix `titol:`. El nom del fitxer no canvia **(provisional)**, perquè
+    els enllaços i la sincronització continuïn reconeixent-lo.
+    """
+    titol = titol.strip()
+    if not titol:
+        raise ValueError("cal un títol")
+    if element.nomes_lectura:
+        raise PermissionError(element.relatiu)
+    _comprova_tancat(element, permet_tancat)
+    if element.modificat:
+        raise CalDesar(element.relatiu)
+    if element.ha_canviat_al_disc():
+        element.recarrega()
+    if titol == element.titol:
+        return False
+    cap = element.capcalera
+    lloc = element.estructura.titol_lloc
+    if cap.text_de("titol") or lloc is None:
+        cap.posa("titol", titol)
+    else:
+        cos = element.document.cos
+        element.document.cos = cos[: lloc[0]] + titol + cos[lloc[1] :]
+    # P4: abans de canviar metadades, sempre una instantània.
+    element.instantania = versions.desa(p.arrel, element.relatiu, fitxer.codifica(element.original, element.bom))
+    if isinstance(element, Capitol):
+        element.desa(permet_tancat=True)
+    else:
+        element.desa()
+    p.invalida_index()
+    return True
+
+
+def retira(p: Projecte, element: Element, permet_tancat: bool = False) -> Path:
+    """Mou el capítol o la fitxa a `.paperera/` (P4) i el treu del projecte."""
+    _comprova_tancat(element, permet_tancat)
+    if element.modificat:
+        raise CalDesar(element.relatiu)
+    desti = paperera.retira(p.arrel, element.relatiu)
+    if isinstance(element, Capitol):
+        p.capitols.remove(element)
+    else:
+        p.grups[element.grup].remove(element)
+    p.invalida_index()
+    return desti

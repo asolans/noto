@@ -12,6 +12,7 @@ try:
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from noto.nucli import corrector
+    from noto.ui.arbre import ROL_ELEMENT
     from noto.ui.finestra import FinestraPrincipal
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
@@ -702,3 +703,200 @@ class CopiesEnConflicte(BaseFinestra):
         self.f.comprova_canvis_externs()
         self.assertIn(nova, [x.cami for x in self.f.projecte.conflictes])
         self.assertEqual(self.item_copia().parent().text(1), "2")
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class GestioDelProjecte(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.titols = []
+        self.f.demana_titol = lambda *a: self.titols.pop(0) if self.titols else None
+
+    def noms_arbre(self):
+        m = self.f.arbre.manuscrit()
+        return [m.child(i).data(0, ROL_ELEMENT).cami.name for i in range(m.childCount())]
+
+    def selecciona(self, element):
+        self.f.arbre.setCurrentItem(self.f._items[id(element)])
+
+    def test_capitol_nou_despres_del_seleccionat(self):
+        self.selecciona(self.capitol("10-lorem-ipsum.md"))
+        self.titols = ["L'arribada"]
+        c = self.f.nou_capitol()
+        self.assertEqual(c.cami.name, "15-l-arribada.md")
+        self.assertIs(self.f.element, c)
+        self.assertEqual(self.noms_arbre()[2], "15-l-arribada.md")
+        self.assertIs(self.f.arbre.currentItem(), self.f._items[id(c)])
+        self.escriu_al_final("Hola")
+        self.assertTrue(self.f.desa())
+        self.assertTrue(c.cami.read_text().endswith("Hola"))
+
+    def test_capitol_nou_cancel_lat(self):
+        abans = self.bytes_()
+        self.assertIsNone(self.f.nou_capitol())
+        self.assertEqual(self.bytes_(), abans)
+
+    def test_canvia_el_titol_del_document_obert_amb_canvis(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.escriu_al_final("Afegit")
+        self.titols = ["Títol nou"]
+        self.assertTrue(self.f.canvia_titol())
+        text = c.cami.read_text()
+        self.assertIn("titol: Títol nou", text)
+        self.assertTrue(text.endswith("Afegit"))  # primer s'ha desat el que s'escrivia
+        self.assertIn("titol: Títol nou", self.f.editor.text_cru())
+        self.assertFalse(self.f.editor.document().isModified())
+        self.assertTrue(self.f._items[id(c)].text(0).startswith("Títol nou"))
+        self.assertTrue(self.f.windowTitle().startswith("Títol nou"))
+
+    def test_canvia_el_titol_d_un_tancat_demana_permis(self):
+        c = self.capitol("20-dolor-sit.md")
+        self.selecciona(c)
+        self.titols = ["Un altre"]
+        self.assertTrue(self.f.canvia_titol())
+        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertTrue(c.tancat)
+        self.assertEqual(c.titol, "Un altre")
+
+    def test_mou_arrossegant_i_amb_el_teclat(self):
+        obert = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(obert)
+        darrer = self.capitol("40-sense-capcalera.md")
+        self.assertTrue(self.f.mou_capitol(darrer, 0))
+        self.assertEqual(self.noms_arbre(), [
+            "10-sense-capcalera.md", "20-proleg.md", "30-lorem-ipsum.md", "40-dolor-sit.md", "50-consectetur.md",
+        ])
+        self.assertIs(self.f.element, obert)
+        self.assertIn(str(obert.cami), self.f._vigilant.files())
+        self.escriu_al_final("x")
+        self.assertTrue(self.f.desa())
+        self.assertTrue((self.projecte / "manuscrit" / "30-lorem-ipsum.md").read_text().endswith("x"))
+        self.assertFalse((self.projecte / "manuscrit" / "10-lorem-ipsum.md").exists())
+        self.selecciona(obert)
+        self.assertTrue(self.f.mou_capitol_pas(-1))
+        self.assertEqual(self.noms_arbre()[1], "20-lorem-ipsum.md")
+        self.selecciona(self.f.projecte.capitols[0])
+        self.assertFalse(self.f.mou_capitol_pas(-1))
+
+    def test_on_es_deixa_en_arrossegar(self):
+        from PySide6.QtWidgets import QAbstractItemView
+        P = QAbstractItemView.DropIndicatorPosition
+        a = self.f.arbre
+        m = a.manuscrit()
+        primer, tercer = m.child(0), m.child(2)
+        self.assertEqual(a.posicio_per_deixar(primer, tercer, P.BelowItem), 2)
+        self.assertEqual(a.posicio_per_deixar(primer, tercer, P.AboveItem), 1)
+        self.assertEqual(a.posicio_per_deixar(tercer, primer, P.AboveItem), 0)
+        self.assertEqual(a.posicio_per_deixar(primer, m, P.OnItem), 4)
+        escena = m.child(1).child(0)  # una escena de 10-lorem-ipsum: com deixar-lo després del capítol
+        self.assertEqual(a.posicio_per_deixar(m.child(4), escena, P.OnItem), 2)
+        grup = a.topLevelItem(1)
+        self.assertIsNone(a.posicio_per_deixar(primer, grup, P.OnItem))
+        self.assertIsNone(a.posicio_per_deixar(grup.child(0), primer, P.BelowItem))
+        self.assertFalse(primer.flags() & Qt.ItemFlag.ItemIsDropEnabled)
+        self.assertTrue(primer.flags() & Qt.ItemFlag.ItemIsDragEnabled)
+        self.assertFalse(grup.child(0).flags() & Qt.ItemFlag.ItemIsDragEnabled)
+
+    def test_retira_el_document_obert(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.assertTrue(self.f.retira_element())
+        self.assertEqual(self.missatges, ["Retira a la paperera"])
+        self.assertFalse(c.cami.exists())
+        self.assertEqual([p.name[16:] for p in (self.projecte / ".paperera" / "manuscrit").iterdir()], ["10-lorem-ipsum.md"])
+        self.assertNotIn("10-lorem-ipsum.md", self.noms_arbre())
+        self.assertEqual(self.f.element.cami.name, "5-proleg.md")
+        self.assertEqual(self.f.arbre.manuscrit().text(1), str(self.f.projecte.paraules))
+
+    def test_fitxa_nova_al_grup_seleccionat(self):
+        grup = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
+                    if self.f.arbre.topLevelItem(i).text(0) == "llocs")
+        self.f.arbre.setCurrentItem(grup)
+        self.titols = ["La font vella"]
+        f = self.f.nova_fitxa()
+        self.assertEqual(f.relatiu, "llocs/la-font-vella.md")
+        self.assertIs(self.f.element, f)
+        self.assertIs(self.f.projecte.resol("la font vella"), f)
+
+    def test_fitxa_nova_demana_el_grup(self):
+        self.f.demana_grup = lambda grups, actual: "objectes"
+        self.titols = ["La clau"]
+        f = self.f.nova_fitxa()
+        self.assertEqual(f.relatiu, "objectes/la-clau.md")
+        noms = [self.f.arbre.topLevelItem(i).text(0) for i in range(self.f.arbre.topLevelItemCount())]
+        self.assertIn("objectes", noms)
+
+    def test_accions_al_menu_i_a_la_paleta(self):
+        for id_ in ("nou_capitol", "nova_fitxa", "canvia_titol", "mou_amunt", "mou_avall", "retira",
+                    "nou_projecte", "projectes", "preferit"):
+            self.assertTrue(self.f.accions[id_].isEnabled(), id_)
+        titols = [e.titol for e in self.f._entrades_accions()]
+        self.assertIn("Capítol nou…", titols)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class Projectes(BaseFinestra):
+    def test_llista_de_recents_i_preferits(self):
+        from PySide6.QtCore import QSettings
+        from noto.ui.projectes import LlistaProjectes
+        cfg = QSettings(str(self.tmp / "prova.ini"), QSettings.Format.IniFormat)
+        l = LlistaProjectes(cfg)
+        self.assertEqual(l.recents, [])
+        l.obert(self.tmp / "a")
+        self.assertEqual(LlistaProjectes(cfg).recents, [str(self.tmp / "a")])  # un sol element
+        l.obert(self.tmp / "b")
+        l.obert(self.tmp / "a")
+        self.assertEqual(l.recents, [str(self.tmp / "a"), str(self.tmp / "b")])
+        l.posa_preferit(self.tmp / "b", True)
+        self.assertTrue(l.es_preferit(self.tmp / "b"))
+        self.assertEqual(LlistaProjectes(cfg).preferits, [str(self.tmp / "b")])
+        l.treu(self.tmp / "b")
+        self.assertEqual((l.recents, l.preferits), ([str(self.tmp / "a")], []))
+        self.assertEqual(l.descriu(str(self.projecte)), ("Lorem ipsum", True))
+        self.assertEqual(l.descriu(str(self.tmp / "no")), ("no", False))
+
+    def test_el_projecte_obert_va_als_recents(self):
+        self.assertEqual(self.f.projectes.recents[0], str(self.projecte))
+        self.assertFalse(self.f.a_preferit.isChecked())
+        self.f.a_preferit.trigger()
+        self.assertTrue(self.f.projectes.es_preferit(self.projecte))
+
+    def test_projecte_nou(self):
+        pare = self.tmp / "llibres"
+        self.f.demana_nou_projecte = lambda: (pare, "El llibre nou", "Anna", "ca")
+        self.assertTrue(self.f.nou_projecte())
+        arrel = pare / "el-llibre-nou"
+        self.assertEqual(self.f.projecte.arrel, arrel)
+        self.assertEqual(self.f.projecte.titol, "El llibre nou")
+        self.assertEqual(self.f.element.cami, arrel / "manuscrit" / "10-capitol-1.md")
+        self.assertEqual(self.f.projectes.recents[:2], [str(arrel), str(self.projecte)])
+        self.assertEqual(self.f.carpeta_per_a_projectes_nous(), pare)
+
+    def test_dialeg(self):
+        from noto.ui.projectes import OBRE, DialegProjectes
+        altre = self.tmp / "altre"
+        altre.mkdir()
+        self.f.projectes.obert(altre)  # ja no és un projecte
+        self.f.projectes.posa_preferit(self.projecte, True)
+        d = self.f.mostra_projectes()
+        noms = [d.arbre.topLevelItem(i).text(0) for i in range(d.arbre.topLevelItemCount())]
+        self.assertEqual(noms, ["Preferits", "★ Lorem ipsum", "Recents", "altre  (no es troba)"])
+        self.assertEqual(d.cami_seleccionat(), str(self.projecte))
+        d.filtre.setText("altr")
+        self.assertEqual(d.cami_seleccionat(), str(altre))
+        self.assertFalse(d.b_obre.isEnabled())
+        d.b_treu.click()
+        self.assertNotIn(str(altre), self.f.projectes.recents)
+        d.filtre.setText("lorem")
+        d.b_obre.click()
+        self.assertEqual((d.accio, d.cami), (OBRE, self.projecte))
+        d.close()
+
+    def test_paleta_amb_projectes(self):
+        altre = self.tmp / "altre"
+        import shutil
+        shutil.copytree(self.projecte, altre)
+        self.f.projectes.obert(altre)
+        entrades = self.f._entrades_projectes()
+        self.assertEqual([e.detall for e in entrades], [str(altre)])
