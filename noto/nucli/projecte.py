@@ -55,14 +55,24 @@ class Element:
         actual = fitxer.empremta_actual(self.cami)
         return actual is None or actual.resum != self.empremta.resum
 
-    def recarrega(self) -> None:
-        """Torna a llegir el fitxer. Els canvis que no s'hagin desat es perden."""
+    def recarrega(self) -> Path | None:
+        """Torna a llegir el fitxer del disc.
+
+        Si hi havia canvis sense desar, abans es desen a `.versions/` (P4) i
+        se'n torna el camí. La propera vegada que es desi es farà una
+        instantània nova, perquè el fitxer del disc ja no és el que es va obrir.
+        """
         llegit = fitxer.llegeix(self.cami)
+        guardats = None
+        if self.modificat:
+            guardats = versions.desa(self.arrel, self.relatiu, fitxer.codifica(self.document.text(), self.bom))
         self.bom = llegit.bom
         self.original = llegit.text
         self.empremta = llegit.empremta
         self.document = Document.de_text(llegit.text)
+        self.instantania = None
         self._cau = None
+        return guardats
 
     # -- capçalera
 
@@ -133,18 +143,33 @@ class Element:
     def modificat(self) -> bool:
         return self.document.text() != self.original
 
-    def desa(self) -> None:
-        """Desa el document si ha canviat (P3: si no, no s'hi escriu res)."""
-        if not self.modificat:
+    def desa(self, sobreescriu: bool = False) -> None:
+        """Desa el document si ha canviat (P3: si no, no s'hi escriu res).
+
+        Si el fitxer ha canviat al disc des que es va llegir, llança
+        `ConflicteExtern`. Amb `sobreescriu`, en canvi, s'hi escriu igualment
+        (i, si havia desaparegut, es torna a crear), però el que hi havia al
+        disc es desa abans a `.versions/` (P4).
+        """
+        empremta = self.empremta
+        if sobreescriu:
+            disc = fitxer.llegeix_dades(self.cami)
+            igual = disc is not None and disc[1].resum == self.empremta.resum
+            if igual and not self.modificat:
+                return
+            if disc is not None and not igual:
+                versions.desa(self.arrel, self.relatiu, disc[0])
+            empremta = disc[1] if disc else None
+        elif not self.modificat:
             return
-        if self.ha_canviat_al_disc():
+        elif self.ha_canviat_al_disc():
             raise fitxer.ConflicteExtern(self.cami, "ha canviat al disc des que es va llegir")
         if self.instantania is None:
             # P4: abans del primer canvi de la sessió, una còpia exacta a .versions/.
             original = fitxer.codifica(self.original, self.bom)
             self.instantania = versions.desa(self.arrel, self.relatiu, original)
         text = self.document.text()
-        self.empremta = fitxer.desa(self.cami, text, empremta=self.empremta, bom=self.bom)
+        self.empremta = fitxer.desa(self.cami, text, empremta=empremta, bom=self.bom)
         self.original = text
 
     def __repr__(self) -> str:
@@ -199,10 +224,10 @@ class Capitol(Element):
             return propi
         return self.capcalera.text_de(camp)
 
-    def desa(self, permet_tancat: bool = False) -> None:
+    def desa(self, permet_tancat: bool = False, sobreescriu: bool = False) -> None:
         if self.modificat and self.tancat and not permet_tancat:
             raise CapitolTancat(self.relatiu)
-        super().desa()
+        super().desa(sobreescriu=sobreescriu)
 
 
 class Fitxa(Element):

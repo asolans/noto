@@ -66,15 +66,21 @@ def codifica(text: str, bom: bool = False) -> bytes:
     return ((BOM if bom else "") + text).encode("utf-8")
 
 
-def empremta_actual(cami: str | os.PathLike) -> Empremta | None:
-    """L'empremta del fitxer tal com és ara al disc, o `None` si no hi és."""
+def llegeix_dades(cami: str | os.PathLike) -> tuple[bytes, Empremta] | None:
+    """Els bytes del fitxer tal com és ara al disc i la seva empremta, o `None` si no hi és."""
     try:
         with open(cami, "rb") as f:
             dades = f.read()
             mtime = os.fstat(f.fileno()).st_mtime_ns
     except FileNotFoundError:
         return None
-    return Empremta.de(dades, mtime)
+    return dades, Empremta.de(dades, mtime)
+
+
+def empremta_actual(cami: str | os.PathLike) -> Empremta | None:
+    """L'empremta del fitxer tal com és ara al disc, o `None` si no hi és."""
+    llegit = llegeix_dades(cami)
+    return llegit[1] if llegit else None
 
 
 def desa(

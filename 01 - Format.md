@@ -106,7 +106,7 @@ Es treuen tots els comentaris HTML, siguin metadades d'escena o no i siguin on s
 
 **Diari** (`.fabula/diari.csv`): una línia `AAAA-MM-DD,inici,final` per dia. `inici` és el total de paraules del projecte quan comença el dia (el `final` del dia anterior) i `final`, el total actual; les paraules del dia són la diferència. *Observat a Fàbula el 2026-11-20.* Noto el llegeix; escriure-hi queda per a més endavant.
 
-**Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md`, amb el contingut exacte del fitxer abans del canvi (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Observat a Fàbula el 2026-11-20.* Si el nom ja existeix i el contingut és diferent, Noto hi afegeix `-2`, `-3`… abans de `.md`. Els fitxers de l'arrel, com `projecte.md`, van a `.versions/` directament.
+**Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md`, amb el contingut exacte del fitxer abans del canvi (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Observat a Fàbula el 2026-11-20.* Si el nom ja existeix i el contingut és diferent, Noto hi afegeix `-2`, `-3`… abans de `.md`. Els fitxers de l'arrel, com `projecte.md`, van a `.versions/` directament. Quan el fitxer ha canviat al disc i l'usuari tria una de les dues versions, l'altra s'hi desa amb el mateix nom: la del disc, si conserva la seva, o el text de l'editor (que mai no va arribar al fitxer), si carrega la del disc.
 
 Noto en fa una abans del primer desat de cada document en una sessió (com Fàbula) i abans de qualsevol operació que no sigui escriure (P4). Si el fitxer ha canviat al disc, no en fa cap: el desat s'atura abans per conflicte.
 

@@ -85,14 +85,91 @@ class Finestra(AmbCopia):
         self.assertIn("amb espai".encode(), dades)
         self.assertIn(b"id: 7e4d2b90\r\n", dades)
 
-    def test_conflicte_no_sobreescriu(self):
+    def conflicte(self, tria):
+        """Obre un capítol, l'edita i un altre programa el canvia. `tria` respon el diàleg."""
+        from noto.nucli import versions
+
+        self.preguntes = []
+        self.f.pregunta_conflicte = lambda desaparegut: self.preguntes.append(desaparegut) or tria
         c = self.capitol("10-lorem-ipsum.md")
         self.f.obre_element(c)
+        self.escriu_al_final("zzz")
         c.cami.write_text("Un altre programa.\n", encoding="utf-8")
-        self.escriu_al_final("z")
-        self.assertFalse(self.f.desa())
+        self.versions_abans = set(versions.llista(self.projecte, c.relatiu))
+        return c
+
+    def versions_noves(self, c):
+        from noto.nucli import versions
+
+        return [p.read_text(encoding="utf-8") for p in set(versions.llista(self.projecte, c.relatiu)) - self.versions_abans]
+
+    def test_conflicte_decideix_mes_tard(self):
+        from noto.ui.finestra import DESPRES
+
+        c = self.conflicte(DESPRES)
+        self.assertFalse(self.f.desa(autodesat=True))
         self.assertEqual(c.cami.read_text(encoding="utf-8"), "Un altre programa.\n")
-        self.assertEqual(self.missatges, ["El fitxer ha canviat al disc"])
+        self.assertFalse(self.f.desa(autodesat=True))  # l'autodesat no torna a preguntar
+        self.assertEqual(self.preguntes, [False])
+        self.assertFalse(self.f.desa())  # Ctrl+S, sí
+        self.assertEqual(self.preguntes, [False, False])
+        self.assertIn("zzz", self.f.editor.text_cru())
+
+    def test_conflicte_conserva_els_meus(self):
+        from noto.ui.finestra import CONSERVA
+
+        c = self.conflicte(CONSERVA)
+        self.assertTrue(self.f.desa())
+        self.assertIn("zzz", c.cami.read_text(encoding="utf-8"))
+        self.assertIn("Un altre programa.\n", self.versions_noves(c))
+        self.assertFalse(self.f.editor.document().isModified())
+
+    def test_conflicte_carrega_la_del_disc(self):
+        from noto.ui.finestra import CARREGA
+
+        c = self.conflicte(CARREGA)
+        self.f.comprova_canvis_externs()
+        self.assertEqual(self.f.editor.text_cru(), "Un altre programa.\n")
+        self.assertFalse(self.f.editor.document().isModified())
+        self.assertTrue(any("zzz" in v for v in self.versions_noves(c)))
+        self.assertTrue(self.f.desa())
+        self.assertEqual(c.cami.read_text(encoding="utf-8"), "Un altre programa.\n")
+
+    def test_conflicte_fitxer_esborrat(self):
+        from noto.ui.finestra import CONSERVA
+
+        c = self.conflicte(CONSERVA)
+        c.cami.unlink()
+        self.f.comprova_canvis_externs()
+        self.assertEqual(self.preguntes, [True])
+        self.assertIn("zzz", c.cami.read_text(encoding="utf-8"))
+
+    def test_canvi_extern_sense_canvis_es_recarrega(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(40)
+        self.f.editor.setTextCursor(cursor)
+        nou = c.cami.read_text(encoding="utf-8") + "Una línia nova.\n"
+        c.cami.write_text(nou, encoding="utf-8")
+        self.f.comprova_canvis_externs()
+        self.assertEqual(self.f.editor.text_cru(), nou)
+        self.assertEqual(self.f.editor.textCursor().position(), 40)
+        self.assertFalse(self.f.editor.document().isModified())
+        self.assertEqual(self.missatges, [])
+
+    def test_el_vigilant_ho_detecta_sol(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        # Com ho fan els editors i les eines de sincronització: un temporal i un rename.
+        temporal = c.cami.with_name(".temporal")
+        temporal.write_text("Des de fora.\n", encoding="utf-8")
+        temporal.replace(c.cami)
+        for _ in range(40):
+            QTest.qWait(50)
+            if self.f.editor.text_cru() == "Des de fora.\n":
+                break
+        self.assertEqual(self.f.editor.text_cru(), "Des de fora.\n")
 
     def test_recompte_en_escriure(self):
         c = self.capitol("5-proleg.md")

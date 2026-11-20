@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, Qt, QTimer
+from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
 from PySide6.QtGui import QAction, QFont, QKeySequence
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -38,6 +39,10 @@ ESPERA_RECOMPTE_MS = 300
 # En documents grans, el recompte espera més, perquè es faci quan l'usuari
 # s'atura i no mentre escriu (P8): 300 ms més 1,5 s per MB.
 ESPERA_RECOMPTE_PER_MB_MS = 1500
+# Un programa extern pot escriure un fitxer en diversos passos: s'espera que acabi.
+ESPERA_CANVI_EXTERN_MS = 250
+
+CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
 
 
 class FinestraPrincipal(QMainWindow):
@@ -49,6 +54,8 @@ class FinestraPrincipal(QMainWindow):
         self._paraules_projecte: set[str] = set()
         self._permet_tancat = False
         self._avisat_conflicte = False
+        self._resolent = False
+        self._tancada = False
         self._items: dict[int, QTreeWidgetItem] = {}
 
         self.arbre = QTreeWidget()
@@ -93,6 +100,18 @@ class FinestraPrincipal(QMainWindow):
         self._t_recompte.timeout.connect(self._recompta)
         self._t_autodesat = QTimer(self, singleShot=True)
         self._t_autodesat.timeout.connect(lambda: self.desa(autodesat=True))
+
+        # P3: el fitxer obert es vigila, i també es comprova en tornar a la finestra.
+        self._vigilant = QFileSystemWatcher(self)
+        self._vigilant.fileChanged.connect(lambda _c: self._t_extern.start())
+        self._vigilant.directoryChanged.connect(lambda _c: self._t_extern.start())
+        self._t_extern = QTimer(self, singleShot=True, interval=ESPERA_CANVI_EXTERN_MS)
+        self._t_extern.timeout.connect(self.comprova_canvis_externs)
+        app = QApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(
+                lambda estat: estat == Qt.ApplicationState.ApplicationActive and self._t_extern.start()
+            )
 
         self._accions()
         self.prefs = Preferencies.llegeix()
@@ -378,21 +397,120 @@ class FinestraPrincipal(QMainWindow):
         self.element = element
         self._permet_tancat = False
         self._avisat_conflicte = False
-        text = element.document.text()
-        if element.document.salt == "\r\n":
-            text = text.replace("\r\n", "\n")
+        self._vigila(element)
         self.editor.ressaltador.corrector = self._corrector()  # abans del text: un sol ressaltat
-        self.editor.blockSignals(True)
-        self.editor.posa_text(text)
-        self.editor.blockSignals(False)
-        self.editor.setReadOnly(self._es_tancat())
-        self.a_tancat.setEnabled(self._es_tancat())
+        self._mostra_text()
         item = self._items.get(id(element))
         if item is not None:
             self.arbre.setCurrentItem(item)
         self._recompta()
         self._actualitza_titol()
         return True
+
+    def _mostra_text(self, conserva_posicio: bool = False) -> None:
+        """Posa a l'editor el text de l'element obert."""
+        cursor, desplacament = self.editor.textCursor().position(), self.editor.verticalScrollBar().value()
+        text = self.element.document.text()
+        if self.element.document.salt == "\r\n":
+            text = text.replace("\r\n", "\n")
+        self.editor.blockSignals(True)
+        self.editor.posa_text(text)
+        self.editor.blockSignals(False)
+        if conserva_posicio:
+            c = self.editor.textCursor()
+            c.setPosition(min(cursor, len(text)))
+            self.editor.setTextCursor(c)
+            self.editor.verticalScrollBar().setValue(desplacament)
+        self.editor.setReadOnly(self._es_tancat())
+        self.a_tancat.setEnabled(self._es_tancat())
+
+    # ------------------------------------------------------------ canvis externs
+
+    def _vigila(self, element: Element) -> None:
+        """Vigila el fitxer i la seva carpeta: qui desa de manera atòmica hi posa un fitxer nou."""
+        if vigilats := self._vigilant.files() + self._vigilant.directories():
+            self._vigilant.removePaths(vigilats)
+        camins = [str(element.cami.parent)] + ([str(element.cami)] if element.cami.exists() else [])
+        self._vigilant.addPaths(camins)
+
+    def comprova_canvis_externs(self) -> None:
+        """Si el fitxer obert ha canviat al disc, el recarrega o deixa triar (P3)."""
+        e = self.element
+        if e is None or self._resolent or self._tancada:
+            return
+        if e.cami.exists() and str(e.cami) not in self._vigilant.files():
+            self._vigilant.addPath(str(e.cami))  # un rename el treu de la llista
+        if not e.ha_canviat_al_disc():
+            return
+        if not self.editor.document().isModified() and not e.modificat and e.cami.exists():
+            if self._recarrega():
+                self.statusBar().showMessage(
+                    _("{} ha canviat al disc i s'ha tornat a carregar.").format(e.relatiu), 6000
+                )
+        elif not self._avisat_conflicte:
+            self._resol_conflicte()
+
+    def _recarrega(self) -> bool:
+        """Torna a llegir el fitxer obert; els canvis sense desar van a .versions/."""
+        if self.editor.document().isModified():
+            self._sincronitza_model()
+        try:
+            guardats = self.element.recarrega()
+        except (OSError, UnicodeDecodeError) as e:
+            QMessageBox.warning(self, _("No s'ha pogut tornar a carregar"), f"{self.element.relatiu}: {e}")
+            return False
+        self._avisat_conflicte = False
+        self._mostra_text(conserva_posicio=True)
+        self._recompta()
+        self._actualitza_titol()
+        if guardats is not None:
+            self.statusBar().showMessage(
+                _("S'ha carregat la versió del disc. Els teus canvis són a {}").format(
+                    guardats.relative_to(self.element.arrel).as_posix()
+                ), 10000,
+            )
+        return True
+
+    def _resol_conflicte(self) -> bool:
+        """Pregunta què cal fer amb el fitxer canviat al disc. Torna True si queda desat."""
+        self._resolent = True
+        try:
+            tria = self.pregunta_conflicte(not self.element.cami.exists())
+        finally:
+            self._resolent = False
+        if tria == CARREGA:
+            self._recarrega()
+            return True
+        if tria == CONSERVA:
+            return self.desa(sobreescriu=True)
+        self._avisat_conflicte = True
+        self.statusBar().showMessage(
+            _("Desat automàtic aturat: el fitxer ha canviat al disc. Ctrl+S per decidir-ho."), 10000
+        )
+        return False
+
+    def pregunta_conflicte(self, desaparegut: bool) -> str:
+        """El diàleg del conflicte. Torna CONSERVA, CARREGA o DESPRES."""
+        caixa = QMessageBox(self)
+        caixa.setIcon(QMessageBox.Icon.Warning)
+        caixa.setWindowTitle(_("El fitxer ha canviat al disc"))
+        if desaparegut:
+            caixa.setText(_("«{}» ja no és al disc.").format(self.element.relatiu))
+            caixa.setInformativeText(_("Un altre programa l'ha mogut o esborrat. El teu text continua a l'editor."))
+            conserva = caixa.addButton(_("&Torna'l a desar"), QMessageBox.ButtonRole.AcceptRole)
+            carrega = None
+        else:
+            caixa.setText(_("Un altre programa ha modificat «{}».").format(self.element.relatiu))
+            caixa.setInformativeText(_(
+                "No es perd res: la versió que no triïs es desa a .versions/."
+            ))
+            conserva = caixa.addButton(_("&Conserva els meus canvis"), QMessageBox.ButtonRole.AcceptRole)
+            carrega = caixa.addButton(_("C&arrega la del disc"), QMessageBox.ButtonRole.DestructiveRole)
+        despres = caixa.addButton(_("&Decideix-ho més tard"), QMessageBox.ButtonRole.RejectRole)
+        caixa.setDefaultButton(despres)
+        caixa.exec()
+        boto = caixa.clickedButton()
+        return CONSERVA if boto is conserva else CARREGA if carrega is not None and boto is carrega else DESPRES
 
     # ------------------------------------------------------------ corrector
 
@@ -483,31 +601,36 @@ class FinestraPrincipal(QMainWindow):
         elif item is not None:
             item.setText(0, self.element.titol)
 
-    def desa(self, autodesat: bool = False) -> bool:
-        """Desa el document obert si ha canviat. Torna False si no s'ha pogut."""
-        if self.element is None or not self.editor.document().isModified():
+    def desa(self, autodesat: bool = False, sobreescriu: bool = False) -> bool:
+        """Desa el document obert si ha canviat. Torna False si no s'ha pogut.
+
+        Si el fitxer ha canviat al disc, es pregunta què cal fer; el desat
+        automàtic no torna a preguntar fins que l'usuari desa amb Ctrl+S.
+        """
+        if self.element is None:
+            return True
+        if not self.editor.document().isModified() and not sobreescriu:
             return True
         if autodesat and self._avisat_conflicte:
             return False
         self._sincronitza_model()
         try:
             if isinstance(self.element, Capitol):
-                self.element.desa(permet_tancat=self._permet_tancat or not self.element.tancat)
+                self.element.desa(
+                    permet_tancat=self._permet_tancat or not self.element.tancat, sobreescriu=sobreescriu
+                )
             else:
-                self.element.desa()
-        except ConflicteExtern as e:
-            self._avisat_conflicte = True
-            QMessageBox.warning(
-                self, _("El fitxer ha canviat al disc"),
-                _(
-                    "{}\n\nUn altre programa l'ha modificat des que es va obrir. "
-                    "No s'hi ha escrit res, i els teus canvis continuen a l'editor."
-                ).format(e.cami),
-            )
-            return False
+                self.element.desa(sobreescriu=sobreescriu)
+        except ConflicteExtern:
+            if self._resolent:
+                return False
+            return self._resol_conflicte()
         except OSError as e:
             QMessageBox.critical(self, _("No s'ha pogut desar"), str(e))
             return False
+        if sobreescriu:
+            self._avisat_conflicte = False
+            self._vigila(self.element)
         self.editor.document().setModified(False)
         self.projecte.invalida_index()
         self._actualitza_titol()
@@ -538,4 +661,8 @@ class FinestraPrincipal(QMainWindow):
                 event.ignore()
                 return
         config().setValue("finestra/geometria", self.saveGeometry())
+        self._tancada = True
+        self._t_extern.stop()
+        if vigilats := self._vigilant.files() + self._vigilant.directories():
+            self._vigilant.removePaths(vigilats)
         event.accept()

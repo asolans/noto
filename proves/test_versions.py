@@ -51,3 +51,48 @@ class Instantanies(AmbCopia):
         with self.assertRaises(fitxer.ConflicteExtern):
             c.desa()
         self.assertEqual(versions.llista(self.projecte, c.relatiu), abans)
+
+
+class CanvisExterns(AmbCopia):
+    """P3 i P4: quan el fitxer canvia al disc, es tria quina versió queda i l'altra no es perd."""
+
+    def setUp(self):
+        super().setUp()
+        self.c = Projecte.obre(self.projecte).capitols[0]
+        self.original = self.c.cami.read_bytes()
+        self.c.capcalera.posa("estat", "revisat")
+        self.c.cami.write_bytes(b"extern\n")
+
+    def noves(self, abans):
+        return {p.read_bytes() for p in set(versions.llista(self.projecte, self.c.relatiu)) - abans}
+
+    def test_sobreescriu_desa_la_del_disc(self):
+        abans = set(versions.llista(self.projecte, self.c.relatiu))
+        self.c.desa(sobreescriu=True)
+        self.assertIn(b"estat: revisat", self.c.cami.read_bytes())
+        self.assertEqual(self.noves(abans), {b"extern\n", self.original})
+        self.assertFalse(self.c.ha_canviat_al_disc())
+
+    def test_sobreescriu_un_fitxer_desaparegut(self):
+        self.c.cami.unlink()
+        self.c.desa(sobreescriu=True)
+        self.assertIn(b"estat: revisat", self.c.cami.read_bytes())
+
+    def test_recarrega_desa_els_canvis(self):
+        abans = set(versions.llista(self.projecte, self.c.relatiu))
+        guardats = self.c.recarrega()
+        self.assertEqual(self.c.document.text(), "extern\n")
+        self.assertFalse(self.c.modificat)
+        self.assertIn(b"estat: revisat", guardats.read_bytes())
+        self.assertEqual(self.noves(abans), {guardats.read_bytes()})
+        # El primer desat després de recarregar fa una instantània de la versió externa.
+        self.c.capcalera.posa("estat", "final")
+        self.c.desa()
+        self.assertIn(b"extern\n", self.noves(abans))
+
+    def test_recarrega_sense_canvis_no_fa_instantania(self):
+        c = Projecte.obre(self.projecte).capitols[0]
+        abans = versions.llista(self.projecte, c.relatiu)
+        c.cami.write_bytes(b"un altre\n")
+        self.assertIsNone(c.recarrega())
+        self.assertEqual(versions.llista(self.projecte, c.relatiu), abans)
