@@ -15,3 +15,4 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - Ordres: `python3 -m noto resum -e <carpeta>` i `python3 -m noto comprova <carpeta>`.
 - Per provar-lo amb Fàbula, cal generar-ne una còpia fora del repositori (`python3 proves/eines/genera_fabula_lorem.py <carpeta>`): Fàbula hi escriu (diari, instantànies) i les proves depenen dels bytes exactes.
 - Empaquetament: `02 - Empaquetament.md` i `empaquetament/`. Tot paquet s'ha de comprovar amb `--prova-arrencada`.
+- Preferències: `noto/ui/preferencies.py`. Una preferència nova és un camp del model (amb la seva clau INI i, si és numèrica, els límits) i un control al diàleg; `FinestraPrincipal.aplica_preferencies` la porta a l'editor.

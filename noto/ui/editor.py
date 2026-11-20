@@ -28,6 +28,7 @@ from ..nucli.corrector import Diccionari, paraules
 from ..nucli.tipografia import substitucio
 
 COLUMNA_CARACTERS = 72
+MIDA_MINIMA, MIDA_MAXIMA = 6.0, 48.0
 
 # Estats de bloc del ressaltador
 NORMAL, YAML, COMENTARI, CODI, NOTA = range(5)
@@ -228,14 +229,15 @@ class Editor(QPlainTextEdit):
 
     escriptura_bloquejada = Signal()
     afegeix_al_diccionari = Signal(str)
+    font_canviada = Signal()  # per desar la preferència
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        font = QFont(self.font())
-        font.setPointSizeF(max(font.pointSizeF(), 11) * 1.15)
-        self.setFont(font)
+        self.columna = COLUMNA_CARACTERS
+        self.font_per_defecte = QFont(self.font())
+        self.font_per_defecte.setPointSizeF(max(self.font_per_defecte.pointSizeF(), 11) * 1.15)
+        self.posa_font(self.font_per_defecte)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
         self.setFrameShape(QPlainTextEdit.Shape.NoFrame)
         self.setStyleSheet("QPlainTextEdit { background: palette(base); }")
         self.document().setDocumentMargin(24)
@@ -371,11 +373,51 @@ class Editor(QPlainTextEdit):
             seleccions.append(s)
         self.setExtraSelections(seleccions)
 
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        columna = self.fontMetrics().averageCharWidth() * COLUMNA_CARACTERS
+    # -- tipus de lletra i mida
+
+    def posa_font(self, font: QFont) -> None:
+        """Canvia el tipus de lletra i la mida, i recalcula la columna de text."""
+        font = QFont(font)
+        font.setPointSizeF(min(MIDA_MAXIMA, max(MIDA_MINIMA, font.pointSizeF())))
+        self.setFont(font)
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
+        self._ajusta_marges()
+        self.font_canviada.emit()
+
+    def canvia_mida(self, passos: int) -> None:
+        """Amplia (+) o redueix (-) la lletra, un punt per pas."""
+        font = QFont(self.font())
+        # Qt ignora una mida negativa en lloc de retallar-la: es retalla aquí.
+        font.setPointSizeF(min(MIDA_MAXIMA, max(MIDA_MINIMA, font.pointSizeF() + passos)))
+        self.posa_font(font)
+
+    def restableix_mida(self) -> None:
+        font = QFont(self.font())
+        font.setPointSizeF(self.font_per_defecte.pointSizeF())
+        self.posa_font(font)
+
+    def wheelEvent(self, event) -> None:
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            passos = 1 if event.angleDelta().y() > 0 else -1 if event.angleDelta().y() < 0 else 0
+            if passos:
+                self.canvia_mida(passos)
+            event.accept()
+            return
+        super().wheelEvent(event)
+
+    def posa_columna(self, caracters: int) -> None:
+        """Amplada màxima de la columna de text, en caràcters."""
+        self.columna = caracters
+        self._ajusta_marges()
+
+    def _ajusta_marges(self) -> None:
+        columna = self.fontMetrics().averageCharWidth() * self.columna
         marge = max(0, (self.width() - columna) // 2)
         self.setViewportMargins(marge, 0, marge, 0)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._ajusta_marges()
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

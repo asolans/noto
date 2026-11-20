@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QFont, QKeySequence
 from PySide6.QtWidgets import (
+    QDialog,
     QFileDialog,
     QHeaderView,
     QLabel,
@@ -25,6 +26,7 @@ from ..nucli.fitxer import ConflicteExtern
 from ..nucli.projecte import Capitol, Element, NoEsProjecte, Projecte
 from .config import config
 from .editor import Editor
+from .preferencies import DialegPreferencies, Preferencies
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
@@ -33,7 +35,6 @@ ESPERA_RECOMPTE_MS = 300
 # En documents grans, el recompte espera més, perquè es faci quan l'usuari
 # s'atura i no mentre escriu (P8): 300 ms més 1,5 s per MB.
 ESPERA_RECOMPTE_PER_MB_MS = 1500
-ESPERA_AUTODESAT_MS = 3000
 
 
 class FinestraPrincipal(QMainWindow):
@@ -78,10 +79,13 @@ class FinestraPrincipal(QMainWindow):
 
         self._t_recompte = QTimer(self, singleShot=True, interval=ESPERA_RECOMPTE_MS)
         self._t_recompte.timeout.connect(self._recompta)
-        self._t_autodesat = QTimer(self, singleShot=True, interval=ESPERA_AUTODESAT_MS)
+        self._t_autodesat = QTimer(self, singleShot=True)
         self._t_autodesat.timeout.connect(lambda: self.desa(autodesat=True))
 
         self._accions()
+        self.prefs = Preferencies.llegeix()
+        self.aplica_preferencies()
+        self.editor.font_canviada.connect(self._font_canviada)
         self._actualitza_titol()
         self.resize(1200, 800)
         cfg = config()
@@ -114,52 +118,92 @@ class FinestraPrincipal(QMainWindow):
         self.a_tancat = accio(_("Permet editar el capítol tancat…"), None, self._demana_editar_tancat, edita)
         edita.addSeparator()
         self.a_tipografia = accio(
-            _("&Tipografia automàtica (« » — … ’)"), None, self._commuta("tipografia"), edita, checkable=True
+            _("&Tipografia automàtica (« » — … ’)"), None,
+            lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,
         )
+        edita.addSeparator()
+        accio(_("&Preferències…"), QKeySequence("Ctrl+,"), self._dialeg_preferencies, edita)
 
         vista = self.menuBar().addMenu(_("&Visualitza"))
         self.a_concentracio = accio(
             _("Mode &concentració"), QKeySequence(Qt.Key.Key_F11), self._concentracio, vista, checkable=True
         )
         self.a_corrector = accio(
-            _("Corrector &ortogràfic"), QKeySequence(Qt.Key.Key_F7), self._commuta_corrector, vista, checkable=True
+            _("Corrector &ortogràfic"), QKeySequence(Qt.Key.Key_F7),
+            lambda v: self._canvia_preferencia("corrector", v), vista, checkable=True,
         )
-        self.a_corrector.setChecked(config().value("editor/corrector", True, type=bool))
         vista.addSeparator()
         self.a_maquina = accio(
-            _("Mode &màquina d'escriure"), QKeySequence("Ctrl+Shift+M"), self._commuta("maquina_escriure"), vista,
-            checkable=True,
+            _("Mode &màquina d'escriure"), QKeySequence("Ctrl+Shift+M"),
+            lambda v: self._canvia_preferencia("maquina_escriure", v), vista, checkable=True,
         )
         self.a_enfocament = accio(
-            _("Mode &enfocament"), QKeySequence("Ctrl+Shift+E"), self._commuta("enfocament"), vista, checkable=True
+            _("Mode &enfocament"), QKeySequence("Ctrl+Shift+E"),
+            lambda v: self._canvia_preferencia("enfocament", v), vista, checkable=True,
         )
-        cfg = config()
-        for accio_, clau, defecte in (
-            (self.a_tipografia, "tipografia", True),
-            (self.a_maquina, "maquina_escriure", False),
-            (self.a_enfocament, "enfocament", False),
-        ):
-            accio_.setChecked(cfg.value(f"editor/{clau}", defecte, type=bool))
-            self._commuta(clau)(accio_.isChecked(), desa=False)
+        vista.addSeparator()
+        a_amplia = accio(_("&Amplia la lletra"), QKeySequence.StandardKey.ZoomIn, lambda: self.editor.canvia_mida(1), vista)
+        a_amplia.setShortcuts([QKeySequence.StandardKey.ZoomIn, QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
+        accio(_("&Redueix la lletra"), QKeySequence.StandardKey.ZoomOut, lambda: self.editor.canvia_mida(-1), vista)
+        accio(_("Mida &original"), QKeySequence("Ctrl+0"), self.editor.restableix_mida, vista)
+
         sortir = QAction(self)
         sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         sortir.triggered.connect(lambda: self.a_concentracio.isChecked() and self.a_concentracio.trigger())
         self.addAction(sortir)
 
-    def _commuta(self, clau: str):
-        """Una preferència de l'editor que es recorda (tipografia, màquina d'escriure…)."""
+    # ------------------------------------------------------------ preferències
 
-        def aplica(actiu: bool, desa: bool = True) -> None:
-            if clau == "tipografia":
-                self.editor.tipografia = actiu
-            elif clau == "maquina_escriure":
-                self.editor.posa_maquina_escriure(actiu)
-            elif clau == "enfocament":
-                self.editor.posa_enfocament(actiu)
-            if desa:
-                config().setValue(f"editor/{clau}", actiu)
+    def aplica_preferencies(self) -> None:
+        """Porta les preferències a l'editor, als menús i als temporitzadors."""
+        p = self.prefs
+        font = QFont(self.editor.font_per_defecte)
+        if p.font_familia:
+            font.setFamily(p.font_familia)
+        if p.font_mida:
+            font.setPointSizeF(p.font_mida)
+        self.editor.blockSignals(True)  # no cal tornar a desar la font
+        self.editor.posa_font(font)
+        self.editor.blockSignals(False)
+        self.editor.posa_columna(p.columna)
+        self.editor.tipografia = p.tipografia
+        self.editor.posa_maquina_escriure(p.maquina_escriure)
+        self.editor.posa_enfocament(p.enfocament)
+        for accio_, valor in (
+            (self.a_tipografia, p.tipografia),
+            (self.a_corrector, p.corrector),
+            (self.a_maquina, p.maquina_escriure),
+            (self.a_enfocament, p.enfocament),
+        ):
+            accio_.blockSignals(True)
+            accio_.setChecked(valor)
+            accio_.blockSignals(False)
+        self._t_autodesat.setInterval(p.autodesat_s * 1000)
+        self.editor.posa_corrector(self._corrector())
 
-        return aplica
+    def _canvia_preferencia(self, nom: str, valor) -> None:
+        setattr(self.prefs, nom, valor)
+        self.prefs.desa()
+        self.aplica_preferencies()
+
+    def _dialeg_preferencies(self) -> None:
+        dialeg = DialegPreferencies(self.prefs, self.editor.font_per_defecte, self)
+        if dialeg.exec() == QDialog.DialogCode.Accepted:
+            idioma_abans = self.prefs.idioma
+            self.prefs = dialeg.valors()
+            self.prefs.desa()
+            if self.prefs.idioma != idioma_abans:
+                self._diccionaris.clear()
+            self.aplica_preferencies()
+
+    def _font_canviada(self) -> None:
+        """Ctrl++ / Ctrl+- / Ctrl+0: es recorda la mida."""
+        font = self.editor.font()
+        per_defecte = self.editor.font_per_defecte
+        self.prefs.font_familia = "" if font.family() == per_defecte.family() else font.family()
+        self.prefs.font_mida = 0.0 if font.pointSizeF() == per_defecte.pointSizeF() else font.pointSizeF()
+        self.prefs.desa()
+        self.statusBar().showMessage(_("{} · {} pt").format(font.family(), round(font.pointSizeF(), 1)), 2000)
 
     def _dialeg_obre(self) -> None:
         carpeta = QFileDialog.getExistingDirectory(self, _("Obre un projecte"))
@@ -309,10 +353,10 @@ class FinestraPrincipal(QMainWindow):
 
     def _idioma(self) -> str:
         propi = self.element.capcalera.text_de("idioma") if self.element else None
-        return (propi or (self.projecte.idioma if self.projecte else None) or "ca").strip()
+        return (propi or (self.projecte.idioma if self.projecte else None) or self.prefs.idioma).strip()
 
     def _corrector(self) -> corr.Diccionari | None:
-        if self.element is None or not self.a_corrector.isChecked():
+        if self.element is None or not self.prefs.corrector:
             self.l_idioma.clear()
             return None
         idioma = self._idioma()
@@ -328,10 +372,6 @@ class FinestraPrincipal(QMainWindow):
         d = self._diccionaris[idioma]
         self.l_idioma.setText(idioma if d else f"{idioma} ✗")
         return d
-
-    def _commuta_corrector(self, actiu: bool) -> None:
-        config().setValue("editor/corrector", actiu)
-        self.editor.posa_corrector(self._corrector())
 
     def _afegeix_al_diccionari(self, paraula: str) -> None:
         if self.projecte is None:

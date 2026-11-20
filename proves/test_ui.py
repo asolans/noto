@@ -103,8 +103,7 @@ class Finestra(AmbCopia):
     def test_corrector(self):
         if self.f._diccionaris.get("ca", 0) is None or corrector.troba_diccionari("ca") is None:
             self.skipTest("no hi ha el diccionari català")
-        self.f.a_corrector.setChecked(True)
-        self.f._commuta_corrector(True)
+        self.f._canvia_preferencia("corrector", True)
         c = self.capitol("5-proleg.md")
         self.f.obre_element(c)
         self.escriu_al_final("\nUna canço de [[Neus]] amb l'Anna.")
@@ -120,8 +119,7 @@ class Finestra(AmbCopia):
         self.assertEqual((self.projecte / "diccionari.txt").read_text(encoding="utf-8"), "canço\n")
 
     def test_tipografia(self):
-        self.f.a_tipografia.setChecked(True)
-        self.f._commuta("tipografia")(True, desa=False)
+        self.f._canvia_preferencia("tipografia", True)
         c = self.capitol("5-proleg.md")
         self.f.obre_element(c)
         self.escriu_al_final("\n")
@@ -133,6 +131,60 @@ class Finestra(AmbCopia):
         self.f.editor.setTextCursor(cursor)
         QTest.keyClicks(self.f.editor, ' "x"')
         self.assertIn('id: 0a1b2c3d "x"\n', self.f.editor.text_cru())
+
+    def test_mida_i_tipus_de_lletra(self):
+        from PySide6.QtGui import QFont
+
+        from noto.ui.config import config
+
+        e = self.f.editor
+        inicial = e.font().pointSizeF()
+        e.canvia_mida(2)
+        self.assertEqual(e.font().pointSizeF(), inicial + 2)
+        self.assertEqual(config().value("editor/font_mida", type=float), inicial + 2)
+        self.assertEqual(self.f.prefs.font_mida, inicial + 2)
+        e.canvia_mida(-200)
+        self.assertEqual(e.font().pointSizeF(), 6.0)  # mínim
+        e.restableix_mida()
+        self.assertEqual(e.font().pointSizeF(), e.font_per_defecte.pointSizeF())
+        e.posa_font(QFont("Serif", 15))
+        self.assertEqual(config().value("editor/font_mida", type=float), 15.0)
+        # una finestra nova recorda la tria
+        nova = FinestraPrincipal()
+        self.assertEqual(nova.editor.font().pointSizeF(), 15.0)
+        self.assertEqual(nova.editor.font().family(), e.font().family())
+        nova.close()
+
+    def test_preferencies(self):
+        from noto.ui.preferencies import DialegPreferencies, Preferencies
+
+        d = DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte)
+        d.columna.setValue(90)
+        d.autodesat.setValue(10)
+        d.maquina.setChecked(True)
+        d.idioma.setCurrentIndex(d.idioma.findData("es"))
+        nova = d.valors()
+        self.assertEqual((nova.columna, nova.autodesat_s, nova.maquina_escriure, nova.idioma), (90, 10, True, "es"))
+        # els valors per defecte
+        d._mostra(Preferencies())
+        self.assertEqual(d.valors(), Preferencies())
+        # aplicar-les a la finestra i recuperar-les d'un fitxer nou
+        self.f.prefs = nova
+        nova.desa()
+        self.f.aplica_preferencies()
+        self.assertEqual(self.f.editor.columna, 90)
+        self.assertEqual(self.f._t_autodesat.interval(), 10_000)
+        self.assertTrue(self.f.a_maquina.isChecked())
+        self.assertEqual(Preferencies.llegeix(), nova)
+        Preferencies().desa()
+
+    def test_preferencia_estranya_no_trenca_res(self):
+        from noto.ui.config import config
+        from noto.ui.preferencies import Preferencies
+
+        config().setValue("editor/columna", "moltes")
+        self.assertEqual(Preferencies.llegeix().columna, Preferencies().columna)
+        config().remove("editor/columna")
 
 
 if __name__ == "__main__":
