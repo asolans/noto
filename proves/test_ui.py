@@ -250,6 +250,45 @@ class Finestra(AmbCopia):
             self.assertAlmostEqual(alcada(0), esperat * linia, delta=1, msg=percentatge)
         self.f.editor.document().setModified(False)
 
+    def test_espai_en_premer_retorn(self):
+        """L'espai entre paràgrafs hi és des del Retorn: no salta en escriure la primera lletra."""
+        e = self.f.editor
+        c = self.capitol("40-sense-capcalera.md")
+        self.f.obre_element(c)
+        self.f._canvia_preferencia("espai_paragrafs", 100)
+        e.selectAll()
+        e.insertPlainText("Primer.\n\nTercer.")
+        doc = e.document()
+        maqueta = doc.documentLayout()
+
+        def alcada(n):
+            self.app.processEvents()
+            return maqueta.blockBoundingRect(doc.findBlockByNumber(n)).height()
+
+        linia = alcada(1)
+        # Retorn al final del primer paràgraf
+        cursor = e.textCursor()
+        cursor.setPosition(len("Primer."))
+        e.setTextCursor(cursor)
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertAlmostEqual(alcada(0), 2 * linia, delta=1)  # ja hi ha l'espai
+        QTest.keyClicks(e, "S")
+        self.assertAlmostEqual(alcada(0), 2 * linia, delta=1)  # i no canvia
+        # Un segon Retorn deixa una línia buida de debò, i en sortir-ne continua buida.
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertAlmostEqual(alcada(2), linia, delta=1)  # la buida del mig
+        self.assertAlmostEqual(alcada(1), linia, delta=1)  # «S» té una línia buida a sota
+        e.moveCursor(e.textCursor().MoveOperation.End)
+        self.assertAlmostEqual(alcada(3), linia, delta=1)  # la que s'havia creat, ja sense cursor
+        # Passar per una línia buida existent no canvia res.
+        cursor = e.textCursor()
+        cursor.setPosition(doc.findBlockByNumber(2).position())
+        e.setTextCursor(cursor)
+        self.assertAlmostEqual(alcada(1), linia, delta=1)
+        self.assertEqual(e.text_cru(), "Primer.\nS\n\n\n\nTercer.")
+        e.document().setModified(False)
+
     def test_vista_previa_i_cancel_la(self):
         self.f._canvia_preferencia("espai_paragrafs", 50)
         self.f._vista_previa(type(self.f.prefs)(**{**vars(self.f.prefs), "espai_paragrafs": 150, "columna": 50}))

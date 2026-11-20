@@ -240,12 +240,18 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
     una línia buida (els fitxers escrits amb doble Retorn es veuen igual), ni a
     la capçalera YAML, ni als blocs de codi, ni entre elements de llista o files
     de taula.
+
+    La línia buida que s'acaba de crear amb Retorn (`bloc_nou`) compta com un
+    paràgraf mentre el cursor hi sigui: l'espai hi és des del Retorn i el text no
+    salta en escriure'n la primera lletra. Si se'n surt i continua buida, és una
+    línia buida de debò.
     """
 
     def __init__(self, document):
         super().__init__(document)
         self.proporcio = ESPAI_PARAGRAFS / 100
         self.extra = 0.0
+        self.bloc_nou = -1  # número del bloc, o -1
         self.actualitza()
 
     def actualitza(self) -> None:
@@ -257,8 +263,15 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
         if self.extra <= 0 or not seguent.isValid():
             return False
         text, text_seguent = bloc.text(), seguent.text()
-        if not text.strip() or not text_seguent.strip():
+        nou = self.bloc_nou
+        if not text.strip() and bloc.blockNumber() != nou:
             return False
+        if not text_seguent.strip():
+            if seguent.blockNumber() != nou:
+                return False
+            # Després d'un element de llista, el Retorn sol començar-ne un altre.
+            if _RE_LLISTA_O_TAULA.match(text):
+                return False
         if bloc.userState() in (YAML, CODI) or seguent.userState() in (YAML, CODI):
             return False
         if bloc.blockNumber() == 0 and text.rstrip() == "---":
@@ -328,6 +341,7 @@ class Editor(QPlainTextEdit):
         return self.document().toRawText().replace(" ", "\n")
 
     def posa_text(self, text: str) -> None:
+        self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
         self.setPlainText(text)
         self.document().setModified(False)
 
@@ -406,6 +420,27 @@ class Editor(QPlainTextEdit):
         doc = self.document()
         doc.markContentsDirty(0, doc.characterCount())
 
+    def _refa_blocs(self, numero: int) -> None:
+        """Torna a maquetar el bloc i l'anterior (la separació depèn de tots dos)."""
+        doc = self.document()
+        self._refent = True
+        try:
+            for n in (numero - 1, numero):
+                bloc = doc.findBlockByNumber(n)
+                if bloc.isValid():
+                    doc.markContentsDirty(bloc.position(), bloc.length())
+        finally:
+            self._refent = False
+
+    def _posa_bloc_nou(self, numero: int) -> None:
+        anterior = self.maquetacio.bloc_nou
+        if anterior == numero:
+            return
+        self.maquetacio.bloc_nou = numero
+        for n in (anterior, numero):
+            if n >= 0:
+                self._refa_blocs(n)
+
     def _refa_bloc_anterior(self, posicio: int, _trets: int, _afegits: int) -> None:
         """Si una línia passa a ser buida o deixa de ser-ho, la separació de
         l'anterior canvia; Qt només torna a maquetar el bloc que ha canviat."""
@@ -434,6 +469,8 @@ class Editor(QPlainTextEdit):
         self._actualitza_enfocament()
 
     def _cursor_mogut(self) -> None:
+        if self.maquetacio.bloc_nou >= 0 and self.textCursor().blockNumber() != self.maquetacio.bloc_nou:
+            self._posa_bloc_nou(-1)
         if self.maquina_escriure:
             self.centerCursor()
         if self.enfocament:
@@ -597,6 +634,12 @@ class Editor(QPlainTextEdit):
             self.escriptura_bloquejada.emit()
             return
         super().keyPressEvent(event)
+        if (
+            event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier  # Maj+Retorn no fa bloc nou
+            and not self.textCursor().block().text().strip()
+        ):
+            self._posa_bloc_nou(self.textCursor().blockNumber())
         if self.tipografia and len(event.text()) == 1 and event.text().isprintable():
             self._tipografia()
 
