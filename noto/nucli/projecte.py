@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fitxer
+from . import fitxer, versions
 from .capcalera import Capcalera
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
@@ -37,7 +37,9 @@ class Element:
 
     def __init__(self, cami: Path, arrel: Path, grup: str, llegit: fitxer.TextLlegit):
         self.cami = cami
+        self.arrel = arrel
         self.relatiu = cami.relative_to(arrel).as_posix()
+        self.instantania: Path | None = None  # la d'aquesta sessió, si se n'ha fet
         self.grup = grup
         self.bom = llegit.bom
         self.original = llegit.text
@@ -135,6 +137,12 @@ class Element:
         """Desa el document si ha canviat (P3: si no, no s'hi escriu res)."""
         if not self.modificat:
             return
+        if self.ha_canviat_al_disc():
+            raise fitxer.ConflicteExtern(self.cami, "ha canviat al disc des que es va llegir")
+        if self.instantania is None:
+            # P4: abans del primer canvi de la sessió, una còpia exacta a .versions/.
+            original = fitxer.codifica(self.original, self.bom)
+            self.instantania = versions.desa(self.arrel, self.relatiu, original)
         text = self.document.text()
         self.empremta = fitxer.desa(self.cami, text, empremta=self.empremta, bom=self.bom)
         self.original = text

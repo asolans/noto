@@ -179,6 +179,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-11-20 | La configuració de la interfície és un fitxer INI a la carpeta de configuració del sistema (`~/.config/noto/noto.ini`), també a Windows, on `QSettings` faria servir el registre (P1). |
 | 2026-11-20 | Empaquetament (vegeu `02 - Empaquetament.md`): Flatpak amb el runtime de Freedesktop 26.08 i les rodes de PySide6, i PyInstaller per a Windows, amb instal·lador d'Inno Setup. Els dos paquets de Linux funcionen; el de Windows està per provar. Qt 6 i PySide6 queden confirmats per a Linux. L'identificador `cat.noto.Noto` és provisional. |
 | 2026-11-20 | Diccionari personal de cada projecte: `diccionari.txt` a l'arrel, amb una paraula per línia (vegeu `01 - Format.md`, §10). Els títols i els àlies de les fitxes i dels capítols es reconeixen sols, sense escriure'ls enlloc. |
+| 2026-11-20 | Tipografia mentre s'escriu (`noto/nucli/tipografia.py`): `"` → « », `'` → ’ (‘ si obre), `--` → — quan arriba el caràcter següent, `...` → …; Ctrl+Z desfà només la substitució. Instantània a `.versions/` abans del primer desat de cada document en una sessió. |
 
 ---
 
