@@ -25,7 +25,7 @@ from PySide6.QtGui import QFontMetricsF, QResizeEvent, QTextDocument
 from PySide6.QtWidgets import QApplication, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit
 
 from ..i18n import _
-from ..nucli.corrector import Diccionari, paraules
+from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
 from ..nucli.tipografia import substitucio
 
 COLUMNA_CARACTERS = 72
@@ -137,20 +137,22 @@ class Ressaltador(QSyntaxHighlighter):
         self._multilinia(text, anterior)
         self._corregeix(text)
 
-    def paraula_incorrecta(self, text: str, inici: int, paraula: str) -> bool:
-        if self.corrector is None or self.format(inici).property(NO_CORREGIR):
-            return False
-        return not self.corrector.es_correcta(paraula)
-
     def _corregeix(self, text: str) -> None:
         if self.corrector is None:
             return
-        for inici, fi, paraula in paraules(text):
-            if self.paraula_incorrecta(text, inici, paraula):
-                f = self.format(inici)
-                f.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
-                f.setUnderlineColor(self.vermell)
-                self.setFormat(inici, fi - inici, f)
+        # És el bucle més calent en obrir un document gran: primer el diccionari
+        # (amb memòria cau), i el format només per a les poques paraules dolentes.
+        es_correcta = self.corrector.es_correcta
+        for m in RE_PARAULA.finditer(text):
+            if es_correcta(m.group()):
+                continue
+            inici = m.start()
+            f = self.format(inici)
+            if f.property(NO_CORREGIR):
+                continue
+            f.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
+            f.setUnderlineColor(self.vermell)
+            self.setFormat(inici, m.end() - inici, f)
 
     def _yaml(self, text: str, bloc: int) -> None:
         if bloc > 0 and _RE_TANCA_YAML.match(text):

@@ -1,0 +1,137 @@
+"""Mesura el rendiment de Noto amb el llibre gran (P8, P13).
+
+Genera el llibre (variant realista) en una carpeta temporal, l'obre amb la
+finestra real sense pantalla (`offscreen`) i mesura el que nota qui escriu:
+obrir el projecte, obrir un capítol, escriure, el recompte i el desat.
+
+No és una prova automàtica: els temps depenen de la màquina. Serveix per
+trobar colls d'ampolla i per comparar abans i després d'un canvi.
+
+Ús:  .venv/bin/python proves/eines/mesura_rendiment.py [paraules]
+"""
+
+from __future__ import annotations
+
+import os
+import statistics
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+_config = tempfile.TemporaryDirectory()
+os.environ["XDG_CONFIG_HOME"] = _config.name  # no toca la configuració de l'usuari
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QTextCursor  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+
+from noto.nucli.projecte import Projecte  # noqa: E402
+from noto.ui.finestra import FinestraPrincipal  # noqa: E402
+from proves.eines.genera_llibre_gran import genera  # noqa: E402
+
+
+def cronometra(f):
+    inici = time.perf_counter()
+    resultat = f()
+    return time.perf_counter() - inici, resultat
+
+
+def ms(segons: float) -> str:
+    return f"{segons * 1000:8.1f} ms"
+
+
+def escriu(app, finestra, text: str) -> list[float]:
+    """Escriu caràcter a caràcter i torna el temps de cadascun (tecla + pintat)."""
+    temps = []
+    for c in text:
+        inici = time.perf_counter()
+        QTest.keyClicks(finestra.editor, c)
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    return temps
+
+
+def resum_tecles(nom: str, temps: list[float]) -> None:
+    temps = sorted(temps)
+    p95 = temps[int(len(temps) * 0.95) - 1]
+    print(f"  {nom:<38} mitjana {ms(statistics.mean(temps))}  p95 {ms(p95)}  màx {ms(temps[-1])}")
+
+
+def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
+    mida = len(capitol.document.text())
+    print(f"\n{etiqueta}: {capitol.relatiu}, {capitol.paraules} paraules, {mida / 1e6:.2f} MB")
+    t, _ = cronometra(lambda: (finestra.obre_element(capitol), app.processEvents()))
+    print(f"  {'obrir (text, ressaltat, recompte)':<38} {ms(t)}")
+
+    editor = finestra.editor
+    cursor = editor.textCursor()
+    cursor.setPosition(editor.document().characterCount() // 2)
+    cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
+    editor.setTextCursor(cursor)
+    app.processEvents()
+
+    frase = " una frase nova amb «cometes» i... punts"
+    resum_tecles("escriure al mig", escriu(app, finestra, frase))
+
+    finestra.editor.posa_enfocament(True)
+    resum_tecles("escriure al mig, amb enfocament", escriu(app, finestra, frase))
+    finestra.editor.posa_enfocament(False)
+
+    finestra.editor.posa_maquina_escriure(True)
+    resum_tecles("escriure al mig, màquina d'escriure", escriu(app, finestra, frase))
+    finestra.editor.posa_maquina_escriure(False)
+
+    t, _ = cronometra(finestra._recompta)
+    print(f"  {'recompte (en aturar-se)':<38} {ms(t)}")
+    t, _ = cronometra(lambda: finestra.desa(autodesat=True))
+    print(f"  {'desat automàtic':<38} {ms(t)}")
+
+    barra = editor.verticalScrollBar()
+    t, _ = cronometra(lambda: (barra.setValue(barra.maximum()), app.processEvents()))
+    print(f"  {'anar al final':<38} {ms(t)}")
+    t, _ = cronometra(lambda: (barra.setValue(0), app.processEvents()))
+    print(f"  {'tornar al principi':<38} {ms(t)}")
+
+
+def main() -> None:
+    paraules = int(sys.argv[1]) if len(sys.argv) > 1 else 160_000
+    app = QApplication.instance() or QApplication([])
+    QMessageBox.warning = staticmethod(lambda *a, **k: print("  avís:", a[1]))
+    with tempfile.TemporaryDirectory() as tmp:
+        capitols = Path(tmp) / "capitols"
+        un_fitxer = Path(tmp) / "un-fitxer"
+        n = genera(capitols, paraules, realista=True)
+        genera(un_fitxer, paraules, realista=True, un_fitxer=True)
+        print(f"Llibre de {n} paraules ({tmp})")
+
+        t, p = cronometra(lambda: Projecte.obre(capitols))
+        print(f"\nNucli: obrir el projecte {ms(t)}")
+        t, _ = cronometra(lambda: p.paraules)
+        print(f"Nucli: recompte del llibre {ms(t)}")
+
+        finestra = FinestraPrincipal()
+        finestra.resize(1200, 800)
+        finestra.show()
+        app.processEvents()
+        t, _ = cronometra(lambda: (finestra.obre_projecte(capitols), app.processEvents()))
+        print(f"Interfície: obrir el projecte (i el primer capítol) {ms(t)}")
+
+        llarg = max(finestra.projecte.capitols, key=lambda c: len(c.document.text()))
+        mesura_capitol(app, finestra, finestra.projecte.capitols[0], "Capítol normal")
+        mesura_capitol(app, finestra, llarg, "Capítol llarg")
+
+        t, _ = cronometra(lambda: (finestra.obre_projecte(un_fitxer), app.processEvents()))
+        print(f"\nInterfície: obrir el llibre d'un sol fitxer {ms(t)}")
+        mesura_capitol(app, finestra, finestra.projecte.capitols[0], "Tot el llibre en un fitxer")
+
+        finestra.editor.document().setModified(False)
+        finestra.close()
+
+
+if __name__ == "__main__":
+    main()

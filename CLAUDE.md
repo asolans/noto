@@ -13,6 +13,7 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - Proves: `.venv/bin/python -m unittest discover -s proves -t .` (sense PySide6, les de la interfície se salten).
 - Interfície: `.venv/bin/python -m noto.ui [carpeta]`.
 - Ordres: `python3 -m noto resum -e <carpeta>` i `python3 -m noto comprova <carpeta>`.
+- Rendiment: `.venv/bin/python proves/eines/mesura_rendiment.py` genera un llibre gran (`proves/eines/genera_llibre_gran.py`, també amb `--realista` i `--un-fitxer`) en una carpeta temporal i mesura obrir, escriure, comptar i desar. Cal passar-lo abans i després de tocar l'editor, el ressaltat o el recompte.
 - Per provar-lo amb Fàbula, cal generar-ne una còpia fora del repositori (`python3 proves/eines/genera_fabula_lorem.py <carpeta>`): Fàbula hi escriu (diari, instantànies) i les proves depenen dels bytes exactes.
 - Empaquetament: `02 - Empaquetament.md` i `empaquetament/`. Tot paquet s'ha de comprovar amb `--prova-arrencada`.
 - Preferències: `noto/ui/preferencies.py`. Una preferència nova és un camp del model (amb la seva clau INI i, si és numèrica, els límits) i un control al diàleg; `FinestraPrincipal.aplica_preferencies` la porta a l'editor.

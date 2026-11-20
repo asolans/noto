@@ -18,12 +18,16 @@ COMENTARI = "comentari"
 NOTA = "nota"  # %% … %%
 
 _RE_OBRE_BLOC = re.compile(r"^ {0,3}(?P<tanca>`{3,}|~{3,})(?P<info>.*)$")
+# La mirada endavant fa que el motor descarti de seguida les posicions que no
+# comencen per `<`, `%` o `` ` `` (tres vegades més ràpid en un llibre gran).
 _RE_EN_LINIA = re.compile(
-    r"(?P<comentari><!--.*?-->)"
+    r"(?=[<%`])"
+    r"(?:(?P<comentari><!--.*?-->)"
     r"|(?P<nota>%%.*?%%)"
-    r"|(?P<tics>(?<!`)`+(?!`))(?P<codi>.+?)(?<!`)(?P=tics)(?!`)",
+    r"|(?P<tics>(?<!`)`+(?!`))(?P<codi>.+?)(?<!`)(?P=tics)(?!`))",
     re.S,
 )
+_RE_POT_OBRIR_BLOC = re.compile(r"^ {0,3}(?:`{3,}|~{3,})", re.M)
 _RE_LINIA_BUIDA = re.compile(r"\n[ \t]*\r?\n")
 
 
@@ -71,6 +75,8 @@ def zones(text: str) -> Zones:
 
 
 def _blocs_de_codi(text: str) -> list[tuple[int, int]]:
+    if not _RE_POT_OBRIR_BLOC.search(text):
+        return []  # el cas habitual en la prosa: no cal mirar línia per línia
     blocs = []
     pos = 0
     obert: tuple[int, str] | None = None

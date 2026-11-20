@@ -10,9 +10,9 @@ from __future__ import annotations
 import re
 
 from .marques import COMENTARI, zones
-from .text import linies
 
-_RE_TITOL = re.compile(r"^[ \t]{0,3}#{1,6}(?:[ \t]|\r?\n|$)")
+# Una línia de títol sencera, amb el salt (es busca a tot el text d'una vegada).
+_RE_LINIA_TITOL = re.compile(r"^[ \t]{0,3}#{1,6}(?=[ \t]|\r?\n|\Z)[^\n]*\n?", re.M)
 # Trossos sense cap lletra ni xifra (`—`, `---`, `###`, `_`): no són paraules.
 _RE_SENSE_PARAULA = re.compile(r"(?<!\S)(?:[^\w\s]|_)+(?!\S)")
 
@@ -31,10 +31,11 @@ def neteja(text: str) -> str:
     sense_comentaris = "".join(trossos)
 
     sortida, pos = [], 0
-    for l in linies(sense_comentaris):
-        if z.es_codi_de_bloc(pos) or not _RE_TITOL.match(l):
-            sortida.append(l)
-        pos += len(l)
+    for m in _RE_LINIA_TITOL.finditer(sense_comentaris):
+        if not z.es_codi_de_bloc(m.start()):
+            sortida.append(sense_comentaris[pos : m.start()])
+            pos = m.end()
+    sortida.append(sense_comentaris[pos:])
     return "".join(sortida)
 
 

@@ -175,9 +175,13 @@ class Capitol(Element):
         return compta(self.text_escena(escena))
 
     def recompte(self) -> tuple[int, list[int]]:
-        """El total i el de cada escena, calculats una sola vegada."""
-        escenes = [self.paraules_escena(e) for e in self.escenes]
-        return compta(self.preambul) + sum(escenes), escenes
+        """El total i el de cada escena, calculats una sola vegada per a cada text."""
+        cau = self._analisi()
+        if "recompte" not in cau:
+            escenes = [self.paraules_escena(e) for e in self.escenes]
+            cau["recompte"] = (compta(self.preambul) + sum(escenes), escenes)
+        total, escenes = cau["recompte"]
+        return total, list(escenes)
 
     @property
     def paraules(self) -> int:
