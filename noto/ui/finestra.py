@@ -166,7 +166,7 @@ class FinestraPrincipal(QMainWindow):
         if p.font_familia:
             font.setFamily(p.font_familia)
         if p.font_mida:
-            font.setPointSizeF(p.font_mida)
+            font.setPointSize(p.font_mida)
         self.editor.blockSignals(True)  # no cal tornar a desar la font
         self.editor.posa_font(font)
         self.editor.blockSignals(False)
@@ -206,9 +206,9 @@ class FinestraPrincipal(QMainWindow):
         font = self.editor.font()
         per_defecte = self.editor.font_per_defecte
         self.prefs.font_familia = "" if font.family() == per_defecte.family() else font.family()
-        self.prefs.font_mida = 0.0 if font.pointSizeF() == per_defecte.pointSizeF() else font.pointSizeF()
+        self.prefs.font_mida = 0 if font.pointSize() == per_defecte.pointSize() else font.pointSize()
         self.prefs.desa()
-        self.statusBar().showMessage(_("{} · {} pt").format(font.family(), round(font.pointSizeF(), 1)), 2000)
+        self.statusBar().showMessage(_("{} · {} pt").format(font.family(), font.pointSize()), 2000)
 
     def _dialeg_obre(self) -> None:
         carpeta = QFileDialog.getExistingDirectory(self, _("Obre un projecte"))

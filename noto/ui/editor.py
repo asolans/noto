@@ -28,7 +28,7 @@ from ..nucli.corrector import Diccionari, paraules
 from ..nucli.tipografia import substitucio
 
 COLUMNA_CARACTERS = 72
-MIDA_MINIMA, MIDA_MAXIMA = 6.0, 48.0
+MIDA_MINIMA, MIDA_MAXIMA = 6, 48  # punts sencers, com a qualsevol aplicació
 
 # Estats de bloc del ressaltador
 NORMAL, YAML, COMENTARI, CODI, NOTA = range(5)
@@ -235,7 +235,8 @@ class Editor(QPlainTextEdit):
         super().__init__(parent)
         self.columna = COLUMNA_CARACTERS
         self.font_per_defecte = QFont(self.font())
-        self.font_per_defecte.setPointSizeF(round(max(self.font_per_defecte.pointSizeF(), 11) * 1.15, 1))
+        # Una mica més gran que la del sistema, per llegir còmodament: 11 pt → 13 pt.
+        self.font_per_defecte.setPointSize(round(max(self.font_per_defecte.pointSizeF(), 11) * 1.15))
         self.posa_font(self.font_per_defecte)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self.setFrameShape(QPlainTextEdit.Shape.NoFrame)
@@ -378,8 +379,7 @@ class Editor(QPlainTextEdit):
     def posa_font(self, font: QFont) -> None:
         """Canvia el tipus de lletra i la mida, i recalcula la columna de text."""
         font = QFont(font)
-        # Arrodonida a dècimes: sumar 1 a 12,65 molts cops acaba donant 27,099999…
-        font.setPointSizeF(round(min(MIDA_MAXIMA, max(MIDA_MINIMA, font.pointSizeF())), 1))
+        font.setPointSize(min(MIDA_MAXIMA, max(MIDA_MINIMA, round(font.pointSizeF()))))
         self.setFont(font)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
         self._ajusta_marges()
@@ -389,12 +389,12 @@ class Editor(QPlainTextEdit):
         """Amplia (+) o redueix (-) la lletra, un punt per pas."""
         font = QFont(self.font())
         # Qt ignora una mida negativa en lloc de retallar-la: es retalla aquí.
-        font.setPointSizeF(min(MIDA_MAXIMA, max(MIDA_MINIMA, font.pointSizeF() + passos)))
+        font.setPointSize(min(MIDA_MAXIMA, max(MIDA_MINIMA, round(font.pointSizeF()) + passos)))
         self.posa_font(font)
 
     def restableix_mida(self) -> None:
         font = QFont(self.font())
-        font.setPointSizeF(self.font_per_defecte.pointSizeF())
+        font.setPointSize(self.font_per_defecte.pointSize())
         self.posa_font(font)
 
     def wheelEvent(self, event) -> None:

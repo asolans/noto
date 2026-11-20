@@ -1,6 +1,7 @@
 """Proves de la interfície sense pantalla (`offscreen`). Se salten sense PySide6."""
 
 import os
+from pathlib import Path
 import tempfile
 import unittest
 
@@ -138,20 +139,23 @@ class Finestra(AmbCopia):
         from noto.ui.config import config
 
         e = self.f.editor
-        inicial = e.font().pointSizeF()
+        inicial = e.font().pointSize()
+        self.assertEqual(e.font_per_defecte.pointSizeF(), e.font_per_defecte.pointSize())  # sencer
         e.canvia_mida(2)
-        self.assertEqual(e.font().pointSizeF(), inicial + 2)
-        self.assertEqual(config().value("editor/font_mida", type=float), inicial + 2)
+        self.assertEqual(e.font().pointSize(), inicial + 2)
+        cfg = config()
+        cfg.sync()
+        self.assertIn(f"font_mida={inicial + 2}\n", Path(cfg.fileName()).read_text())  # sense decimals
         self.assertEqual(self.f.prefs.font_mida, inicial + 2)
         e.canvia_mida(-200)
-        self.assertEqual(e.font().pointSizeF(), 6.0)  # mínim
+        self.assertEqual(e.font().pointSize(), 6)  # mínim
         e.restableix_mida()
-        self.assertEqual(e.font().pointSizeF(), e.font_per_defecte.pointSizeF())
+        self.assertEqual(e.font().pointSize(), e.font_per_defecte.pointSize())
         e.posa_font(QFont("Serif", 15))
-        self.assertEqual(config().value("editor/font_mida", type=float), 15.0)
+        self.assertEqual(config().value("editor/font_mida", type=int), 15)
         # una finestra nova recorda la tria
         nova = FinestraPrincipal()
-        self.assertEqual(nova.editor.font().pointSizeF(), 15.0)
+        self.assertEqual(nova.editor.font().pointSize(), 15)
         self.assertEqual(nova.editor.font().family(), e.font().family())
         nova.close()
 
@@ -178,6 +182,14 @@ class Finestra(AmbCopia):
         self.assertEqual(Preferencies.llegeix(), nova)
         Preferencies().desa()
 
+    def test_mida_antiga_amb_decimals(self):
+        from noto.ui.config import config
+        from noto.ui.preferencies import Preferencies
+
+        config().setValue("editor/font_mida", "27.099999999999998")
+        self.assertEqual(Preferencies.llegeix().font_mida, 27)
+        config().remove("editor/font_mida")
+
     def test_preferencia_estranya_no_trenca_res(self):
         from noto.ui.config import config
         from noto.ui.preferencies import Preferencies
@@ -203,9 +215,9 @@ class Finestra(AmbCopia):
         self.f.editor.setFocus()
         self.app.processEvents()
         for tecla in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-            abans = self.f.editor.font().pointSizeF()
+            abans = self.f.editor.font().pointSize()
             QTest.keyClick(self.f.editor, tecla, Qt.KeyboardModifier.ControlModifier)
-            self.assertEqual(self.f.editor.font().pointSizeF(), abans + 1, tecla)
+            self.assertEqual(self.f.editor.font().pointSize(), abans + 1, tecla)
         self.f.editor.restableix_mida()
 
 

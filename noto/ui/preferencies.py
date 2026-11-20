@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QDoubleSpinBox,
     QFontComboBox,
     QFormLayout,
     QLabel,
@@ -35,7 +34,7 @@ IDIOMES = [("ca", "Català"), ("es", "Castellano")]
 class Preferencies:
     # Editor
     font_familia: str = ""  # buit: la del sistema
-    font_mida: float = 0.0  # 0: la per defecte
+    font_mida: int = 0  # en punts; 0: la per defecte
     columna: int = COLUMNA_CARACTERS
     # Escriptura
     tipografia: bool = True
@@ -61,7 +60,7 @@ class Preferencies:
     }
 
     # Límits dels valors numèrics: el que en surt es retalla.
-    LIMITS = {"font_mida": (0.0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60)}
+    LIMITS = {"font_mida": (0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60)}
 
     @classmethod
     def llegeix(cls) -> "Preferencies":
@@ -78,7 +77,7 @@ class Preferencies:
                 if isinstance(defecte, bool):
                     valor = str(cru).strip().lower() in ("true", "1", "si", "sí", "yes")
                 elif isinstance(defecte, int):
-                    valor = int(str(cru).strip())
+                    valor = round(float(str(cru).strip()))  # «27.1» d'abans → 27
                 elif isinstance(defecte, float):
                     valor = float(str(cru).strip())
                 else:
@@ -88,8 +87,6 @@ class Preferencies:
             if f.name in cls.LIMITS:
                 minim, maxim = cls.LIMITS[f.name]
                 valor = min(maxim, max(minim, valor))
-            if isinstance(valor, float):
-                valor = round(valor, 1)
             setattr(p, f.name, valor)
         if p.idioma not in dict(IDIOMES):
             p.idioma = cls.idioma
@@ -113,7 +110,7 @@ class DialegPreferencies(QDialog):
         editor = QWidget()
         f = QFormLayout(editor)
         self.familia = QFontComboBox()
-        self.mida = QDoubleSpinBox(decimals=1, singleStep=0.5, suffix=" pt")
+        self.mida = QSpinBox(suffix=" pt")
         self.mida.setRange(MIDA_MINIMA, MIDA_MAXIMA)
         self.columna = QSpinBox(suffix=_(" caràcters"))
         self.columna.setRange(40, 200)
@@ -180,7 +177,7 @@ class DialegPreferencies(QDialog):
     def _mostra(self, p: Preferencies) -> None:
         self._mostrades = p
         self.familia.setCurrentFont(QFont(p.font_familia) if p.font_familia else self._font_sistema)
-        self.mida.setValue(p.font_mida or self._font_sistema.pointSizeF())
+        self.mida.setValue(p.font_mida or self._font_sistema.pointSize())
         # El selector mostra el nom real de la font; si no es toca, es conserva el valor.
         self._familia_mostrada = self.familia.currentFont().family()
         self._mida_mostrada = self.mida.value()
