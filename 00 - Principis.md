@@ -174,6 +174,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-11-20 | L'aplicació es diu **Noto**. El paquet de Python és `noto` i la memòria cau va a `.noto/`. |
 | 2026-11-20 | Les proves fan servir `unittest` de la biblioteca estàndard (cap dependència nova, P13). |
 | 2026-11-20 | El projecte Fàbula de prova és sintètic (lorem ipsum), generat a partir de l'annex A, a `proves/dades/fabula-lorem/`. S'haurà de contrastar amb un projecte real de Fàbula quan n'hi hagi un. |
+| 2026-11-20 | Verificat: Fàbula obre i llegeix bé `fabula-lorem`. Encara cal contrastar-hi les regles provisionals de `01 - Format.md` (recomptes, títols, metadades). |
 
 ---
 
