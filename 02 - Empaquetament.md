@@ -35,7 +35,7 @@ Cada paquet ha de portar, o trobar, la biblioteca de Hunspell i els diccionaris 
 | Paquet | Biblioteca | Diccionaris |
 |---|---|---|
 | Debian i altres distribucions (`.venv`, PyInstaller) | `libhunspell-1.7` del sistema | `/usr/share/hunspell` (paquets `hunspell-ca`, `hunspell-es`) |
-| Flatpak | La del runtime | Els del runtime, **però només dels idiomes configurats al sistema**. Aquí només hi ha el català; el castellà s'activa amb `flatpak config --user --set extra-languages es` i després `flatpak update` |
+| Flatpak | La del runtime | Els del runtime, **però només dels idiomes configurats al sistema**. Aquí només hi ha el català; el castellà s'activa a la instal·lació on hi ha el runtime, que normalment és la del sistema: `sudo flatpak config --system --set extra-languages es` i després `flatpak update` (amb `--user` no fa res si el runtime és del sistema) |
 | Windows | **Pendent**: cal posar una DLL de Hunspell al costat de `noto.exe` | **Pendent**: cal posar-los a `noto/dades/diccionaris/` |
 
 Empaquetar els diccionaris dins de Noto resoldria el Flatpak i Windows alhora, però depèn de la llicència. El diccionari català de Softcatalà és GPL o LGPL i el castellà de RLA-ES és GPL, LGPL o MPL, i per tant cal decidir primer la llicència de Noto.
