@@ -11,3 +11,4 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - `proves/dades/fabula-lorem/`: projecte de prova, generat per `proves/eines/genera_fabula_lorem.py`. Els seus bytes són part de les proves (`.gitattributes` hi desactiva la conversió de salts de línia): si es canvia, es regenera amb l'script.
 - Proves: `python3 -m unittest discover -s proves -t .`
 - Ordres: `python3 -m noto resum -e <carpeta>` i `python3 -m noto comprova <carpeta>`.
+- Per provar-lo amb Fàbula, cal generar-ne una còpia fora del repositori (`python3 proves/eines/genera_fabula_lorem.py <carpeta>`): Fàbula hi escriu (diari, instantànies) i les proves depenen dels bytes exactes.

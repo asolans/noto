@@ -12,7 +12,7 @@ from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
 from .escenes import Escena, Estructura, analitza
 from .marques import zones
-from .noms import normalitza, nou_id, ordre_natural, treu_prefix
+from .noms import normalitza, nou_id, ordre_natural, titol_de_nom, treu_prefix
 from .recompte import compta
 
 MANUSCRIT = "manuscrit"
@@ -61,7 +61,7 @@ class Element:
 
     @property
     def titol(self) -> str:
-        return self.capcalera.text_de("titol") or self.estructura.titol or self.nom
+        return self.capcalera.text_de("titol") or titol_de_nom(self.cami.stem)
 
     @property
     def id(self) -> str | None:

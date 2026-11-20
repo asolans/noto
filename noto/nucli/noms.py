@@ -34,6 +34,12 @@ def treu_prefix(nom: str) -> str:
     return _RE_PREFIX.sub("", nom, count=1)
 
 
+def titol_de_nom(nom: str) -> str:
+    """`40-sense-capcalera` → `sense capcalera` (com Fàbula, §4)."""
+    text = " ".join(re.split(r"[-_\s]+", treu_prefix(nom))).strip()
+    return text or nom
+
+
 def ordre_natural(nom: str) -> list:
     """Clau d'ordenació: `2-` abans de `10-`, sense distingir majúscules."""
     return [int(t) if t.isdigit() else t.casefold() for t in _RE_XIFRES.split(nom)]

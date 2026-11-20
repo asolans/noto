@@ -223,8 +223,10 @@ estat: esborrany
 
 """, "\n"),
 
-    # Carpetes amb punt: no es llegeixen com a contingut.
-    (".versions/manuscrit/10-lorem-ipsum-20261101-120000.md", """\
+    # Carpetes amb punt: no es llegeixen com a contingut. Les instantànies
+    # segueixen el nom que fa servir Fàbula: `nom.AAAAMMDD-HHMMSS.md`.
+    # El diari és coherent amb el total del projecte (174 paraules).
+    (".versions/manuscrit/10-lorem-ipsum.20261101-120000.md", """\
 ---
 id: c3f09a1e
 titol: Lorem ipsum
@@ -233,7 +235,7 @@ titol: Lorem ipsum
 Versió antiga.
 """, "\n"),
     (".paperera/20261101-120000-esborrany-vell.md", "Esborrany retirat.\n", "\n"),
-    (".fabula/diari.csv", "2026-11-18,1200,1850\n2026-11-19,1850,2400\n", "\n"),
+    (".fabula/diari.csv", "2026-11-18,0,120\n2026-11-19,120,174\n", "\n"),
     (".fabula/sincronitzacio.json", '{"no": "es toca"}\n', "\n"),
 ]
 

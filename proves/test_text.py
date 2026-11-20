@@ -62,6 +62,8 @@ class Enllacos(unittest.TestCase):
 
 
 class Recompte(unittest.TestCase):
+    """La regla de Fàbula (`01 - Format.md`, §7)."""
+
     def casos(self, casos):
         for text, esperat in casos:
             self.assertEqual(compta(text), esperat, repr(text))
@@ -73,29 +75,46 @@ class Recompte(unittest.TestCase):
             ("L'Anna i la Neus, per-què no?", 6),
             ("Col·lecció d’aigua", 2),
             ("Diàleg — amb guió llarg… i «cometes».", 6),
-            ("snake_case 1936-07-18", 3),
+            ("snake_case 1936-07-18", 2),
+            ("— · … ***", 0),
         ])
 
     def test_el_que_no_compta(self):
         self.casos([
             ("# Títol\n\nText aquí.", 2),
             ("### Escena\n<!-- pov: Anna -->\nText.", 1),
-            ("Text %%nota llarga%% final.", 2),
-            ("Abans\n```\ncodi molt llarg\n```\ndesprés", 2),
-            ("Text[^1] amb nota.\n\n[^1]: La nota compta.", 6),
+            ("Text <!-- comentari\nllarg --> final.", 2),
             ("Un\n\n---\n\ndos", 2),
+            ("#etiqueta no és un títol", 5),
         ])
 
-    def test_enllacos_i_marques(self):
+    def test_tot_la_resta_compta(self):
         self.casos([
-            ("Veu [[Anna Puig|la germana]] ara.", 4),
-            ("Al [[Mas Roig#Història]].", 3),
-            ("Imatge ![[foto.png]] aquí.", 2),
-            ("[text visible](https://example.com/a-b-c)", 2),
-            ("Vegeu https://example.com/a/b/c ara.", 3),
-            ("ut {++afegit++} {--tret del tot--} {~~vell~>nou~~} {>>comentari llarg<<} {==ressalt==}", 4),
+            ("Text %%nota llarga%% final.", 4),
+            ("Abans\n```\n# no és títol\n```\ndesprés", 5),
+            ("Text[^1] amb nota.\n\n[^1]: La nota compta.", 7),
+            ("Veu [[Anna Puig|la germana]] ara.", 5),
+            ("Imatge ![[foto.png]] aquí.", 3),
+            ("ut {++afegit++} {--tret del tot--} {~~vell~>nou~~} {>>comentari llarg<<} {==ressalt==}", 9),
             ("#etiqueta/niada i #altra", 3),
         ])
+
+    def test_recomptes_verificats_amb_fabula(self):
+        from noto.nucli.projecte import Projecte
+        from .base import FABULA_LOREM
+
+        p = Projecte.obre(FABULA_LOREM)
+        fabula = {
+            "5-proleg.md": (21, []),
+            "10-lorem-ipsum.md": (68, [41, 27]),
+            "20-dolor-sit.md": (31, [31]),
+            "30-consectetur.md": (42, [12, 21]),
+            "40-sense-capcalera.md": (12, []),
+        }
+        for c in p.capitols:
+            total, escenes_ = fabula[c.cami.name]
+            self.assertEqual(c.paraules, total, c.relatiu)
+            self.assertEqual([c.paraules_escena(e) for e in c.escenes], escenes_, c.relatiu)
 
 
 class Noms(unittest.TestCase):
@@ -119,6 +138,12 @@ class Noms(unittest.TestCase):
             (d / "X.md").touch()
             (d / "x-2.md").touch()
             self.assertEqual(noms.nom_lliure(d, "x").name, "x-3.md")
+
+    def test_titol_de_nom(self):
+        self.assertEqual(noms.titol_de_nom("40-sense-capcalera"), "sense capcalera")
+        self.assertEqual(noms.titol_de_nom("30-consectetur"), "consectetur")
+        self.assertEqual(noms.titol_de_nom("El_pou vell"), "El pou vell")
+        self.assertEqual(noms.titol_de_nom("10-"), "10-")
 
     def test_nou_id(self):
         i = noms.nou_id(["aaaaaaaa"])

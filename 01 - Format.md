@@ -52,7 +52,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 ## 4. Capítol
 
-- **Títol**: `titol:`; si no n'hi ha, el primer títol `#` o `##` del cos; si no, el nom del fitxer sense el prefix numèric ni l'extensió (`40-sense-capcalera.md` → `sense-capcalera`) **(provisional)**.
+- **Títol**: `titol:`; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Els títols `#`/`##` del cos **no** fan de títol, encara que l'annex A digui el contrari. *Verificat amb Fàbula el 2026-11-20 per a `##`; amb `#` encara no s'ha provat.* La mateixa regla s'aplica a les fitxes **(provisional)**.
 - **`tancat`**: és tancat si el valor és `si`, `sí`, `true` o `yes` (sense distingir majúscules) **(provisional, l'annex només diu `si`)**.
 - **`id`**: si no n'hi ha, el model ho indica però no n'escriu cap fins que l'usuari canviï el fitxer per una altra raó.
 
@@ -60,7 +60,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 - Cada títol `###` (exactament tres `#` i un espai) fora d'un bloc de codi obre una escena, que dura fins al `###` següent o fins al final.
 - El text abans de la primera escena és el **preàmbul** del capítol. El títol del capítol (`#`/`##`) no en forma part com a prosa.
-- **Metadades d'escena**: la línia immediatament sota el títol, si és un comentari complet `<!-- … -->` d'una línia i **tots** els trossos separats per `;` són `clau: valor`. Si un tros no ho és, el comentari no són metadades i es respecta com a text.
+- **Metadades d'escena**: la línia immediatament sota el títol, si és un comentari complet `<!-- … -->` d'una línia i **tots** els trossos separats per `;` són `clau: valor`. Si un tros no ho és, el comentari no són metadades i es respecta com a text. **(en dubte: Fàbula mostra l'escena «Ut enim» del projecte de prova com si tingués metadades, tot i que el seu comentari no és `clau: valor`; cal aclarir què hi veu)**.
 - Camps: `pov`, `lloc`, `data`, `personatges`, `sinopsi`, `estat`. `personatges` és una llista separada per comes **(provisional)**. Les claus desconegudes es conserven.
 - `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Una altra forma es conserva com a text i es marca com a no vàlida.
 - **Herència**: una escena pren del capítol els camps que no diu.
@@ -73,14 +73,20 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 ## 7. Recompte de paraules
 
-S'aplica igual a tot arreu (barra d'estat, arbre, diari).
+S'aplica igual a tot arreu (barra d'estat, arbre, diari). És la regla de Fàbula, *verificada el 2026-11-20* amb els nou recomptes del projecte de prova. Ha de ser idèntica perquè el diari (`.fabula/diari.csv`) és compartit.
 
-- **No compta**: la capçalera, els títols, les metadades d'escena, els comentaris HTML, les notes `%% %%`, els blocs de codi, les marques de nota al peu `[^1]` i les línies de separació (`---`, `***`).
-- **Enllaços**: compta el text que es veu (`[[a|b]]` → `b`; `[[a#s]]` → `a`; `[text](url)` → `text`). Els adjunts `![[…]]` i les imatges no compten. Una adreça (`https://…`) és una paraula.
-- **Codi en línia**: compta el que hi ha entre les cometes inverses.
-- **CriticMarkup**: compta el text acceptat, com a la compilació: `{++x++}` → `x`; `{--x--}` → res; `{~~a~>b~~}` → `b`; `{==x==}` → `x`; `{>>x<<}` → res **(provisional)**.
-- **Paraula**: una seqüència de lletres o xifres. L'apòstrof (`'` o `’`), el guionet i el punt volat (`l·l`) entre dues lletres no la tallen: `l'Anna`, `per-què` i `col·lecció` són una paraula cadascuna **(provisional)**. Una `#etiqueta` compta com una paraula.
+1. Es treuen la capçalera YAML i els comentaris HTML `<!-- … -->` (les metadades d'escena incloses).
+2. Es treuen les línies de títol (`#` a `######`) que no són dins d'un bloc de codi.
+3. La resta se separa pels espais en blanc. **Cada tros que conté almenys una lletra o una xifra és una paraula.** Els trossos fets només de signes (`—`, `---`, `` ``` ``, `###`) no compten.
+
+No es treu res més. Per tant:
+
+- Compten el codi, les notes `%% %%` i tot el text de les marques de revisió, també el que s'esborra o es comenta.
+- Un enllaç compta pels trossos que té tal com és escrit: `[[Neus Roig|La Neus]]` en són 3 (`[[Neus`, `Roig|La`, `Neus]]`).
+- `l'Anna`, `per-què`, `#etiqueta/niada` i `1936-07-19` són una paraula cadascun. Una marca de nota al peu enganxada a una paraula (`exercitation.[^1]`) no en suma cap, però la que comença una definició (`[^1]: …`) en suma una.
 - El recompte del capítol és el del preàmbul més el de les escenes.
+
+Queda per verificar si Fàbula també treu els comentaris HTML que no són metadades d'escena o que no són just sota el títol. Noto els treu tots, cosa que dona el mateix resultat al projecte de prova.
 
 ## 8. Noms i identificadors
 
@@ -89,6 +95,8 @@ S'aplica igual a tot arreu (barra d'estat, arbre, diari).
 - **Prefix de capítol**: en reordenar, `10-`, `20-`, `30-`…
 - **`id` nou**: 8 xifres hexadecimals en minúscula, a l'atzar, que no coincideixin amb cap `id` del projecte.
 
-## 9. Diari
+## 9. Diari i instantànies
 
-`.fabula/diari.csv`: una línia `AAAA-MM-DD,inici,final` per dia. Noto el llegeix. Escriure-hi queda per a més endavant.
+**Diari** (`.fabula/diari.csv`): una línia `AAAA-MM-DD,inici,final` per dia. `inici` és el total de paraules del projecte quan comença el dia (el `final` del dia anterior) i `final`, el total actual; les paraules del dia són la diferència. *Observat a Fàbula el 2026-11-20.* Noto el llegeix; escriure-hi queda per a més endavant.
+
+**Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md`, amb el contingut exacte del fitxer abans del canvi (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Observat a Fàbula el 2026-11-20.*

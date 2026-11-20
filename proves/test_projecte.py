@@ -37,9 +37,11 @@ class Lectura(unittest.TestCase):
 
     def test_titols(self):
         self.assertEqual(self.capitol("20-dolor-sit.md").titol, "Dolor: sit amet")
-        self.assertEqual(self.capitol("30-consectetur.md").titol, "Consectetur adipiscing")
-        self.assertEqual(self.capitol("40-sense-capcalera.md").titol, "sense-capcalera")
-        self.assertEqual(self.p.grups["personatges"][0].titol, "Anna Puig")
+        # Verificat amb Fàbula: el `##` del cos no fa de títol.
+        self.assertEqual(self.capitol("30-consectetur.md").titol, "consectetur")
+        self.assertEqual(self.capitol("40-sense-capcalera.md").titol, "sense capcalera")
+        self.assertEqual(self.p.grups["personatges"][0].titol, "anna puig")
+        self.assertEqual(self.p.grups["personatges"][1].titol, "Neus Roig")
 
     def test_estats_i_tancat(self):
         self.assertTrue(self.capitol("20-dolor-sit.md").tancat)
@@ -57,19 +59,22 @@ class Lectura(unittest.TestCase):
         self.assertEqual(c.valor_escena(dues, "lloc"), "Mas Roig")
 
     def test_recompte(self):
-        self.assertEqual([c.paraules for c in self.p.capitols], [21, 55, 21, 42, 12])
+        self.assertEqual([c.paraules for c in self.p.capitols], [21, 68, 31, 42, 12])
         c = self.capitol("30-consectetur.md")
         self.assertEqual(c.paraules, 9 + sum(c.paraules_escena(e) for e in c.escenes))
-        self.assertEqual(self.p.paraules, 151)
+        self.assertEqual(self.p.paraules, 174)
 
     def test_resolucio_d_enllacos(self):
-        r = self.p.resol
-        self.assertEqual(r("anna puig").titol, "Anna Puig")  # títol
-        self.assertEqual(r("La Puig").titol, "Anna Puig")  # àlies
-        self.assertEqual(r("aigua subterrania").titol, "Aigua subterrània")  # accents
-        self.assertEqual(r("Pou vell").titol, "El pou")  # aliases d'Obsidian
-        self.assertEqual(r("mas-roig").titol, "Mas Roig")  # nom de fitxer
-        self.assertEqual(r("llocs/mas-roig.md").titol, "Mas Roig")
+        def r(desti):
+            e = self.p.resol(desti)
+            return e and e.relatiu
+
+        self.assertEqual(r("Anna Puig"), "personatges/anna-puig.md")  # títol del nom
+        self.assertEqual(r("La Puig"), "personatges/anna-puig.md")  # àlies
+        self.assertEqual(r("aigua subterrania"), "recerca/aigua-subterrania.md")  # accents
+        self.assertEqual(r("Pou vell"), "llocs/el-pou.md")  # aliases d'Obsidian
+        self.assertEqual(r("mas-roig"), "llocs/mas-roig.md")  # nom de fitxer
+        self.assertEqual(r("llocs/mas-roig.md"), "llocs/mas-roig.md")
         self.assertIsNone(r("Inexistent"))
 
     def test_enllacos_trencats(self):
@@ -79,7 +84,8 @@ class Lectura(unittest.TestCase):
         )
 
     def test_diari(self):
-        self.assertEqual([d.paraules for d in self.p.diari], [650, 550])
+        self.assertEqual([d.paraules for d in self.p.diari], [120, 54])
+        self.assertEqual(self.p.diari[-1].final, self.p.paraules)
 
     def test_no_es_projecte(self):
         with self.assertRaises(NoEsProjecte):
@@ -159,7 +165,7 @@ class LiniaDOrdres(unittest.TestCase):
         codi, text = self.executa("resum", "-e", str(FABULA_LOREM))
         self.assertEqual(codi, 0)
         self.assertIn("Lorem ipsum — Autoria de prova", text)
-        self.assertIn("151 paraules", text)
+        self.assertIn("174 paraules", text)
         self.assertIn("[[Inexistent]]", text)
 
     def test_comprova(self):
