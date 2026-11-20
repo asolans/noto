@@ -137,7 +137,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | YAML | Lector i escriptor propis per línies (P3) | Les biblioteques (PyYAML, ruamel) reformaten o no conserven bé els comentaris. Es pot fer servir una biblioteca només per llegir, si es verifica que dona el mateix. |
 | Markdown | Analitzador propi per a l'estructura (títols, escenes, enllaços, marques) i `markdown-it-py` per a la vista prèvia, si n'hi ha | El ressaltat i el recompte necessiten saber on és cada cosa al text original. |
 | Cerca de text complet | `sqlite3` de la biblioteca estàndard amb FTS5, a `.noto/` | Sense dependències noves i provat amb vaults grans. |
-| Corrector | Hunspell amb els diccionaris del sistema o empaquetats (ca, es) | Cal triar l'enllaç: `pyenchant`, `spylls` (Python pur, més lent) o un *binding* de Hunspell. |
+| Corrector | **Decidit (2026-11-20)**: Hunspell cridat amb `ctypes` (`noto/nucli/corrector.py`), sense cap dependència de Python | 0,7 µs per paraula en català i 80 ms per carregar el diccionari. `pyenchant` afegia una capa i `spylls` era lent. |
 | Distribució | Flatpak (Linux), instal·lador amb PyInstaller o Briefcase (Windows) i un paquet de PyPI | S'ha de provar aviat, en un esquelet, no al final. |
 | Versió de Python | 3.11 o posterior | La que porta Debian 13 i les versions actuals de Windows. |
 | Llicència | Per decidir | |
@@ -178,6 +178,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-11-20 | Esquelet gràfic amb **Qt 6 i PySide6-Essentials 6.12** (`noto/ui/`): arbre del projecte, editor `QPlainTextEdit` amb Markdown viu, desat automàtic, recompte i capítols tancats. El text es llegeix amb `toRawText()` perquè `toPlainText()` canvia els espais no separables. La tria del toolkit queda pendent de confirmar fins que l'empaquetament funcioni a Linux i a Windows. |
 | 2026-11-20 | La configuració de la interfície és un fitxer INI a la carpeta de configuració del sistema (`~/.config/noto/noto.ini`), també a Windows, on `QSettings` faria servir el registre (P1). |
 | 2026-11-20 | Empaquetament (vegeu `02 - Empaquetament.md`): Flatpak amb el runtime de Freedesktop 26.08 i les rodes de PySide6, i PyInstaller per a Windows, amb instal·lador d'Inno Setup. Els dos paquets de Linux funcionen; el de Windows està per provar. Qt 6 i PySide6 queden confirmats per a Linux. L'identificador `cat.noto.Noto` és provisional. |
+| 2026-11-20 | Diccionari personal de cada projecte: `diccionari.txt` a l'arrel, amb una paraula per línia (vegeu `01 - Format.md`, §10). Els títols i els àlies de les fitxes i dels capítols es reconeixen sols, sense escriure'ls enlloc. |
 
 ---
 

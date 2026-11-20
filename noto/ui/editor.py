@@ -10,6 +10,7 @@ import re
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import (
+    QAction,
     QColor,
     QFont,
     QFontDatabase,
@@ -17,8 +18,13 @@ from PySide6.QtGui import (
     QPalette,
     QSyntaxHighlighter,
     QTextCharFormat,
+    QTextCursor,
+    QTextFormat,
 )
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
+
+from ..i18n import _
+from ..nucli.corrector import Diccionari, paraules
 
 COLUMNA_CARACTERS = 72
 
@@ -29,6 +35,10 @@ _RE_TANCA_YAML = re.compile(r"^(---|\.\.\.)\s*$")
 _RE_BLOC_CODI = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _RE_TITOL = re.compile(r"^(#{1,6})([ \t].*|)$")
 _RE_CLAU_YAML = re.compile(r"^([^\s#:][^:]*:)")
+_RE_ADRECA = re.compile(r"\b[a-z][a-z0-9+.\-]*://\S+", re.I)
+
+# Propietat dels formats on el corrector no ha de mirar (codi, enllaços…).
+NO_CORREGIR = QTextFormat.Property.UserProperty + 1
 
 
 def _barreja(a: QColor, b: QColor, t: float) -> QColor:
@@ -42,6 +52,7 @@ def _barreja(a: QColor, b: QColor, t: float) -> QColor:
 class Ressaltador(QSyntaxHighlighter):
     def __init__(self, document):
         super().__init__(document)
+        self.corrector: Diccionari | None = None
         self.actualitza_colors()
 
     def actualitza_colors(self) -> None:
@@ -51,8 +62,10 @@ class Ressaltador(QSyntaxHighlighter):
         enllac = pal.color(QPalette.ColorRole.Link)
         fosc = fons.lightness() < 128
 
-        def fmt(color=None, negreta=False, cursiva=False, ratllat=False, fons_=None, mono=False):
+        def fmt(color=None, negreta=False, cursiva=False, ratllat=False, fons_=None, mono=False, corregir=True):
             f = QTextCharFormat()
+            if not corregir:
+                f.setProperty(NO_CORREGIR, True)
             if color is not None:
                 f.setForeground(color)
             if negreta:
@@ -73,15 +86,17 @@ class Ressaltador(QSyntaxHighlighter):
         groc = _barreja(QColor("#f2c94c"), fons, 0.6)
         accent = _barreja(enllac, text, 0.25)
 
-        self.f_signe = fmt(atenuat)
-        self.f_yaml = fmt(atenuat, mono=True)
-        self.f_yaml_clau = fmt(_barreja(text, fons, 0.35), mono=True)
-        self.f_comentari = fmt(atenuat, cursiva=True)
-        self.f_codi = fmt(_barreja(text, fons, 0.25), mono=True)
+        self.vermell = vermell
+        self.f_signe = fmt(atenuat, corregir=False)
+        self.f_yaml = fmt(atenuat, mono=True, corregir=False)
+        self.f_yaml_clau = fmt(_barreja(text, fons, 0.35), mono=True, corregir=False)
+        self.f_comentari = fmt(atenuat, cursiva=True, corregir=False)
+        self.f_codi = fmt(_barreja(text, fons, 0.25), mono=True, corregir=False)
+        self.f_adreca = fmt(atenuat, corregir=False)
         self.f_titol = fmt(negreta=True)
         self.f_escena = fmt(accent, negreta=True)
-        self.f_enllac = fmt(enllac)
-        self.f_etiqueta = fmt(accent)
+        self.f_enllac = fmt(enllac, corregir=False)
+        self.f_etiqueta = fmt(accent, corregir=False)
         self.f_afegit = fmt(verd)
         self.f_tret = fmt(vermell, ratllat=True)
         self.f_ressalt = fmt(fons_=groc)
@@ -116,6 +131,22 @@ class Ressaltador(QSyntaxHighlighter):
             self.setFormat(0, len(m.group(1)), self.f_signe)
         self._en_linia(text)
         self._multilinia(text, anterior)
+        self._corregeix(text)
+
+    def paraula_incorrecta(self, text: str, inici: int, paraula: str) -> bool:
+        if self.corrector is None or self.format(inici).property(NO_CORREGIR):
+            return False
+        return not self.corrector.es_correcta(paraula)
+
+    def _corregeix(self, text: str) -> None:
+        if self.corrector is None:
+            return
+        for inici, fi, paraula in paraules(text):
+            if self.paraula_incorrecta(text, inici, paraula):
+                f = self.format(inici)
+                f.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
+                f.setUnderlineColor(self.vermell)
+                self.setFormat(inici, fi - inici, f)
 
     def _yaml(self, text: str, bloc: int) -> None:
         if bloc > 0 and _RE_TANCA_YAML.match(text):
@@ -143,6 +174,8 @@ class Ressaltador(QSyntaxHighlighter):
         for m in re.finditer(r"(?<![\w#&])#[\w/\-]*[^\W\d_][\w/\-]*", text):
             if m.start() > 0 or not _RE_TITOL.match(text):
                 self.setFormat(m.start(), m.end() - m.start(), self.f_etiqueta)
+        for m in _RE_ADRECA.finditer(text):
+            self.setFormat(m.start(), m.end() - m.start(), self.f_adreca)
         for m in re.finditer(r"`[^`]+`", text):
             self._marca(m.start(), m.end(), self.f_codi, 1, 1)
         for m in re.finditer(r"!?\[\[[^\[\]\n]+?\]\]", text):
@@ -193,6 +226,7 @@ class Editor(QPlainTextEdit):
     """L'editor. Torna el text tal com és, espais no separables inclosos."""
 
     escriptura_bloquejada = Signal()
+    afegeix_al_diccionari = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -218,6 +252,70 @@ class Editor(QPlainTextEdit):
     def posa_text(self, text: str) -> None:
         self.setPlainText(text)
         self.document().setModified(False)
+
+    def posa_corrector(self, corrector: Diccionari | None) -> None:
+        if corrector is not self.ressaltador.corrector:
+            self.ressaltador.corrector = corrector
+            self.ressaltador.rehighlight()
+
+    def contextMenuEvent(self, event) -> None:
+        menu = self.createStandardContextMenu(event.pos())
+        incorrecta = self._paraula_incorrecta_a(event.pos())
+        if incorrecta is not None:
+            inici, fi, paraula = incorrecta
+            primera = menu.actions()[0] if menu.actions() else None
+            noves: list[QAction] = []
+            suggeriments = self.ressaltador.corrector.suggeriments(paraula)
+            for s in suggeriments:
+                a = QAction(s, menu)
+                f = a.font()
+                f.setBold(True)
+                a.setFont(f)
+                a.setEnabled(not self.isReadOnly())
+                a.triggered.connect(lambda _=False, s=s: self._substitueix(inici, fi, s))
+                noves.append(a)
+            if not suggeriments:
+                buit = QAction(_("(cap suggeriment)"), menu)
+                buit.setEnabled(False)
+                noves.append(buit)
+            afegeix = QAction(_("Afegeix «{}» al diccionari").format(paraula), menu)
+            afegeix.triggered.connect(lambda: self.afegeix_al_diccionari.emit(paraula))
+            ignora = QAction(_("Ignora «{}»").format(paraula), menu)
+            ignora.triggered.connect(lambda: self._ignora(paraula))
+            noves += [afegeix, ignora]
+            menu.insertActions(primera, noves)
+            menu.insertSeparator(primera)
+        menu.exec(event.globalPos())
+
+    def _paraula_incorrecta_a(self, pos) -> tuple[int, int, str] | None:
+        if self.ressaltador.corrector is None:
+            return None
+        cursor = self.cursorForPosition(pos)
+        bloc = cursor.block()
+        columna = cursor.positionInBlock()
+        for inici, fi, paraula in paraules(bloc.text()):
+            if inici <= columna <= fi:
+                if self._es_incorrecta(bloc, inici, paraula):
+                    return bloc.position() + inici, bloc.position() + fi, paraula
+                return None
+        return None
+
+    def _es_incorrecta(self, bloc, inici: int, paraula: str) -> bool:
+        for rang in bloc.layout().formats():
+            if rang.start <= inici < rang.start + rang.length and rang.format.property(NO_CORREGIR):
+                return False
+        return not self.ressaltador.corrector.es_correcta(paraula)
+
+    def _substitueix(self, inici: int, fi: int, text: str) -> None:
+        cursor = QTextCursor(self.document())
+        cursor.setPosition(inici)
+        cursor.setPosition(fi, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(text)
+
+    def _ignora(self, paraula: str) -> None:
+        if self.ressaltador.corrector is not None:
+            self.ressaltador.corrector.afegeix(paraula)
+            self.ressaltador.rehighlight()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

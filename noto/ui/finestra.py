@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import corrector as corr
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
@@ -40,6 +41,8 @@ class FinestraPrincipal(QMainWindow):
         super().__init__()
         self.projecte: Projecte | None = None
         self.element: Element | None = None
+        self._diccionaris: dict[str, corr.Diccionari | None] = {}
+        self._paraules_projecte: set[str] = set()
         self._permet_tancat = False
         self._avisat_conflicte = False
         self._items: dict[int, QTreeWidgetItem] = {}
@@ -55,6 +58,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor = Editor()
         self.editor.textChanged.connect(self._text_canviat)
         self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
+        self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
 
         self.divisor = QSplitter()
         self.divisor.addWidget(self.arbre)
@@ -67,6 +71,8 @@ class FinestraPrincipal(QMainWindow):
         self.l_paraules.setMinimumWidth(self.fontMetrics().horizontalAdvance("000.000 paraules") + 16)
         self.l_paraules.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.l_estat = QLabel()
+        self.l_idioma = QLabel()
+        self.statusBar().addPermanentWidget(self.l_idioma)
         self.statusBar().addPermanentWidget(self.l_estat)
         self.statusBar().addPermanentWidget(self.l_paraules)
 
@@ -111,6 +117,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_concentracio = accio(
             _("Mode &concentració"), QKeySequence(Qt.Key.Key_F11), self._concentracio, vista, checkable=True
         )
+        self.a_corrector = accio(
+            _("Corrector &ortogràfic"), QKeySequence(Qt.Key.Key_F7), self._commuta_corrector, vista, checkable=True
+        )
+        self.a_corrector.setChecked(config().value("editor/corrector", True, type=bool))
         sortir = QAction(self)
         sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         sortir.triggered.connect(lambda: self.a_concentracio.isChecked() and self.a_concentracio.trigger())
@@ -146,6 +156,13 @@ class FinestraPrincipal(QMainWindow):
             return False
         self.projecte = projecte
         self.element = None
+        self._diccionaris.clear()
+        noms = [e.titol for e in projecte.elements()] + [a for e in projecte.elements() for a in e.alies]
+        self._paraules_projecte = corr.paraules_de_noms(noms)
+        try:
+            self._paraules_projecte |= set(corr.DiccionariPersonal(projecte.arrel).paraules())
+        except (OSError, UnicodeDecodeError):
+            pass
         config().setValue("projecte/darrer", str(arrel))
         self._omple_arbre()
         if projecte.errors:
@@ -240,6 +257,7 @@ class FinestraPrincipal(QMainWindow):
         text = element.document.text()
         if element.document.salt == "\r\n":
             text = text.replace("\r\n", "\n")
+        self.editor.ressaltador.corrector = self._corrector()  # abans del text: un sol ressaltat
         self.editor.blockSignals(True)
         self.editor.posa_text(text)
         self.editor.blockSignals(False)
@@ -251,6 +269,48 @@ class FinestraPrincipal(QMainWindow):
         self._recompta()
         self._actualitza_titol()
         return True
+
+    # ------------------------------------------------------------ corrector
+
+    def _idioma(self) -> str:
+        propi = self.element.capcalera.text_de("idioma") if self.element else None
+        return (propi or (self.projecte.idioma if self.projecte else None) or "ca").strip()
+
+    def _corrector(self) -> corr.Diccionari | None:
+        if self.element is None or not self.a_corrector.isChecked():
+            self.l_idioma.clear()
+            return None
+        idioma = self._idioma()
+        if idioma not in self._diccionaris:
+            try:
+                d = corr.Diccionari.per_idioma(idioma)
+                for paraula in self._paraules_projecte:
+                    d.afegeix(paraula)
+            except corr.CorrectorNoDisponible as e:
+                d = None
+                self.statusBar().showMessage(_("Corrector no disponible: {}").format(e), 8000)
+            self._diccionaris[idioma] = d
+        d = self._diccionaris[idioma]
+        self.l_idioma.setText(idioma if d else f"{idioma} ✗")
+        return d
+
+    def _commuta_corrector(self, actiu: bool) -> None:
+        config().setValue("editor/corrector", actiu)
+        self.editor.posa_corrector(self._corrector())
+
+    def _afegeix_al_diccionari(self, paraula: str) -> None:
+        if self.projecte is None:
+            return
+        try:
+            corr.DiccionariPersonal(self.projecte.arrel).afegeix(paraula)
+        except (OSError, ConflicteExtern) as e:
+            QMessageBox.warning(self, _("No s'ha pogut afegir la paraula"), str(e))
+            return
+        self._paraules_projecte.add(paraula)
+        for d in self._diccionaris.values():
+            if d is not None:
+                d.afegeix(paraula)
+        self.editor.ressaltador.rehighlight()
 
     def _es_tancat(self) -> bool:
         return isinstance(self.element, Capitol) and self.element.tancat and not self._permet_tancat

@@ -9,6 +9,7 @@ try:
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QMessageBox
 
+    from noto.nucli import corrector
     from noto.ui.finestra import FinestraPrincipal
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
@@ -56,7 +57,10 @@ class Finestra(AmbCopia):
         cursor = self.f.editor.textCursor()
         cursor.movePosition(cursor.MoveOperation.End)
         self.f.editor.setTextCursor(cursor)
-        QTest.keyClicks(self.f.editor, text)
+        if text.isascii():
+            QTest.keyClicks(self.f.editor, text)  # com si s'escrivís
+        else:
+            cursor.insertText(text)  # QTest no sap teclejar fora de l'ASCII
 
     def test_navegar_sense_editar_no_canvia_res(self):
         abans = self.bytes_()
@@ -95,6 +99,25 @@ class Finestra(AmbCopia):
         self.escriu_al_final(" dues paraules")
         self.f._recompta()
         self.assertEqual(self.f.l_paraules.text(), "23 paraules")
+
+    def test_corrector(self):
+        if self.f._diccionaris.get("ca", 0) is None or corrector.troba_diccionari("ca") is None:
+            self.skipTest("no hi ha el diccionari català")
+        self.f.a_corrector.setChecked(True)
+        self.f._commuta_corrector(True)
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        self.escriu_al_final("\nUna canço de [[Neus]] amb l'Anna.")
+        self.app.processEvents()
+        bloc = self.f.editor.document().lastBlock()
+        subratllats = {
+            bloc.text()[r.start : r.start + r.length]
+            for r in bloc.layout().formats()
+            if r.format.underlineStyle() == r.format.UnderlineStyle.SpellCheckUnderline
+        }
+        self.assertEqual(subratllats, {"canço"})  # ni l'enllaç ni l'Anna (és una fitxa)
+        self.f._afegeix_al_diccionari("canço")
+        self.assertEqual((self.projecte / "diccionari.txt").read_text(encoding="utf-8"), "canço\n")
 
 
 if __name__ == "__main__":

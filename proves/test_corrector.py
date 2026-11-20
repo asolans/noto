@@ -1,0 +1,75 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from noto.nucli import corrector
+from noto.nucli.corrector import DiccionariPersonal, paraules, paraules_de_noms
+
+CATALA = corrector.troba_diccionari("ca") if corrector.biblioteca() else None
+CASTELLA = corrector.troba_diccionari("es") if corrector.biblioteca() else None
+
+
+class Paraules(unittest.TestCase):
+    def test_talla_les_paraules(self):
+        text = "L'Anna, la col·lecció d’aigua i el per-què 1936 digues-m'ho"
+        self.assertEqual(
+            [p for _, _, p in paraules(text)],
+            ["L'Anna", "la", "col·lecció", "d’aigua", "i", "el", "per-què", "digues-m'ho"],
+        )
+
+    def test_noms(self):
+        self.assertEqual(paraules_de_noms(["Anna Puig", "Mas Roig"]), {"Anna", "Puig", "Mas", "Roig"})
+
+
+class Personal(unittest.TestCase):
+    def test_afegeix_sense_tocar_la_resta(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = DiccionariPersonal(Path(d))
+            self.assertEqual(p.paraules(), [])
+            p.afegeix("Puig")
+            p.afegeix("Puig")
+            self.assertEqual(p.cami.read_bytes(), b"Puig\n")
+            p.cami.write_bytes(b"# noms\r\nNeus")
+            p.afegeix("Roig")
+            self.assertEqual(p.cami.read_bytes(), b"# noms\r\nNeus\r\nRoig\r\n")
+            self.assertEqual(p.paraules(), ["Neus", "Roig"])
+
+
+@unittest.skipIf(CATALA is None, "no hi ha Hunspell o el diccionari català")
+class Catala(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.d = corrector.Diccionari(*CATALA)
+
+    def test_correctes(self):
+        for p in ["col·lecció", "l'Anna", "l’aigua", "pingüí", "per-què", "d'aigua", "Perquè"]:
+            self.assertTrue(self.d.es_correcta(p), p)
+
+    def test_incorrectes_i_suggeriments(self):
+        self.assertFalse(self.d.es_correcta("canço"))
+        self.assertIn("cançó", self.d.suggeriments("canço"))
+
+    def test_afegeix(self):
+        self.assertFalse(self.d.es_correcta("Xqzwy"))
+        self.d.afegeix("Xqzwy")
+        self.assertTrue(self.d.es_correcta("Xqzwy"))
+
+
+@unittest.skipIf(CASTELLA is None, "no hi ha Hunspell o el diccionari castellà")
+class Castella(unittest.TestCase):
+    def test_basic(self):
+        d = corrector.Diccionari(*CASTELLA)
+        self.assertTrue(d.es_correcta("camión"))
+        self.assertIn("canción", d.suggeriments("cancion"))
+
+
+class SenseDiccionari(unittest.TestCase):
+    def test_idioma_inexistent(self):
+        if corrector.biblioteca() is None:
+            self.skipTest("no hi ha Hunspell")
+        with self.assertRaises(corrector.CorrectorNoDisponible):
+            corrector.Diccionari.per_idioma("xx_ZZ")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -101,3 +101,10 @@ Es treuen tots els comentaris HTML, siguin metadades d'escena o no i siguin on s
 **Diari** (`.fabula/diari.csv`): una línia `AAAA-MM-DD,inici,final` per dia. `inici` és el total de paraules del projecte quan comença el dia (el `final` del dia anterior) i `final`, el total actual; les paraules del dia són la diferència. *Observat a Fàbula el 2026-11-20.* Noto el llegeix; escriure-hi queda per a més endavant.
 
 **Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md`, amb el contingut exacte del fitxer abans del canvi (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Observat a Fàbula el 2026-11-20.*
+
+## 10. Diccionari personal
+
+`diccionari.txt` a l'arrel del projecte o del vault: UTF-8, una paraula per línia; les línies buides i les que comencen amb `#` no compten. Noto hi afegeix paraules al final, amb el salt de línia que ja tingui el fitxer, i no en toca la resta (P3). Fàbula i Obsidian l'ignoren, perquè no és `.md`.
+
+El corrector no revisa la capçalera, els blocs de codi, el codi en línia, els enllaços `[[…]]`, els comentaris HTML, les notes `%% %%`, les etiquetes ni les adreces.
+
