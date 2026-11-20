@@ -174,4 +174,6 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - Un valor no pot tenir `;` ni `-->`, perquè trencarien el comentari.
 - El que l'escena no diu, ho hereta del capítol. El panell ho mostra en gris i no ho escriu a l'escena.
 
+**En un capítol que no és obert** (l'outliner). Es fa el mateix canvi directament al fitxer: si ha canviat al disc, primer es torna a llegir; si té canvis sense desar, no es toca. Un capítol tancat només es pot tancar; per a qualsevol altre canvi cal permís.
+
 **Al document obert**. El canvi s'aplica al text de l'editor substituint només el tros que canvia: es pot desfer amb Ctrl+Z i el cursor no es mou. Després es desa de seguida. Abans del primer canvi de metadades d'un document en una sessió, si ja s'havia desat, l'estat del disc es desa a `.versions/` (P4); si encara no, ja ho fa el primer desat. Només una vegada per document i sessió, perquè cada camp del panell no en deixi una de nova.

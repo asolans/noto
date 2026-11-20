@@ -1,0 +1,420 @@
+"""Outliner: el manuscrit en una taula, un capítol o una escena per fila (P7).
+
+Les columnes són el títol, les metadades (`01 - Format.md`, §12), les paraules,
+l'objectiu i si el capítol és tancat. Les escenes mostren en gris el que
+hereten del capítol. Es pot filtrar (text, estat, POV), ordenar per qualsevol
+columna (i tornar a l'ordre del manuscrit) i editar cada cel·la: el canvi no
+s'escriu aquí, sinó que s'emet amb `canvi` perquè la finestra l'apliqui.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QLocale, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtGui import QIntValidator, QStandardItem, QStandardItemModel
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QStyledItemDelegate,
+    QTreeView,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..i18n import _, ngettext
+from ..nucli import metadades as md
+from ..nucli.noms import normalitza
+from ..nucli.projecte import Capitol, Projecte
+
+(COL_TITOL, COL_ESTAT, COL_POV, COL_LLOC, COL_DATA, COL_PERSONATGES, COL_SINOPSI,
+ COL_PARAULES, COL_OBJECTIU, COL_TANCAT) = range(10)
+CAMPS = {COL_ESTAT: "estat", COL_POV: "pov", COL_LLOC: "lloc", COL_DATA: "data",
+         COL_PERSONATGES: "personatges", COL_SINOPSI: "sinopsi"}
+
+ROL_CAPITOL = Qt.ItemDataRole.UserRole + 10
+ROL_ESCENA = Qt.ItemDataRole.UserRole + 11  # índex de l'escena, o None per al capítol
+ROL_PROPI = Qt.ItemDataRole.UserRole + 12  # el valor que es pot editar (sense herència)
+ROL_ORDENA = Qt.ItemDataRole.UserRole + 13
+ROL_EFECTIU = Qt.ItemDataRole.UserRole + 14  # el valor que compta per filtrar (amb herència)
+
+TOTS = "\0tots"
+SENSE = "\0sense"
+
+
+def _capcaleres() -> list[str]:
+    return [_("Títol"), _("Estat"), _("POV"), _("Lloc"), _("Data"), _("Personatges"), _("Sinopsi"),
+            _("Paraules"), _("Objectiu"), _("Tancat")]
+
+
+class _Filtre(QSortFilterProxyModel):
+    def __init__(self, pare):
+        super().__init__(pare)
+        self.paraules: list[str] = []
+        self.estat = TOTS
+        self.pov = TOTS
+        self.setRecursiveFilteringEnabled(True)  # un capítol es veu si en passa alguna escena
+        self.setSortRole(ROL_ORDENA)
+
+    def filterAcceptsRow(self, fila: int, pare) -> bool:
+        model = self.sourceModel()
+        valor = lambda col: model.index(fila, col, pare).data(ROL_EFECTIU) or ""
+        if self.estat != TOTS and valor(COL_ESTAT) != ("" if self.estat == SENSE else self.estat):
+            return False
+        if self.pov != TOTS and valor(COL_POV) != ("" if self.pov == SENSE else self.pov):
+            return False
+        if self.paraules:
+            text = normalitza(" ".join(str(model.index(fila, c, pare).data() or "") for c in range(COL_PARAULES)))
+            if not all(p in text for p in self.paraules):
+                return False
+        return True
+
+    def refes(self) -> None:
+        self.beginFilterChange()
+        self.endFilterChange()
+
+
+class _Delegat(QStyledItemDelegate):
+    """Edita el valor propi (no l'heretat). L'estat es tria de la llista del projecte."""
+
+    def __init__(self, outliner: "Outliner"):
+        super().__init__(outliner)
+        self.outliner = outliner
+
+    def createEditor(self, pare, opcio, index):
+        if index.column() == COL_ESTAT:
+            w = QComboBox(pare, editable=True)
+            w.addItems(["", *self.outliner.estats])
+            return w
+        w = QLineEdit(pare)
+        if index.column() == COL_OBJECTIU:
+            w.setValidator(QIntValidator(0, 10_000_000, w))
+            w.setPlaceholderText(_("paraules"))
+        elif index.column() == COL_DATA:
+            w.setPlaceholderText(_("AAAA-MM-DD"))
+        return w
+
+    def setEditorData(self, editor, index) -> None:
+        propi = index.data(ROL_PROPI) or ""
+        if isinstance(editor, QComboBox):
+            editor.setCurrentText(propi)
+        else:
+            editor.setText(propi)
+
+    def setModelData(self, editor, model, index) -> None:
+        text = editor.currentText() if isinstance(editor, QComboBox) else editor.text()
+        if text.strip() != (index.data(ROL_PROPI) or "").strip():
+            self.outliner.edita(index, text)
+
+
+class Outliner(QWidget):
+    canvi = Signal(object, object, str, object)  # capítol, escena (o None), camp, valor
+    obre = Signal(object, object)  # capítol, escena (o None): a l'editor
+
+    def __init__(self, pare: QWidget | None = None):
+        super().__init__(pare)
+        self.projecte: Projecte | None = None
+        self.estats: list[str] = []
+        self._omplint = False
+        self._ordre: tuple[int, Qt.SortOrder] | None = None
+
+        self.cerca = QLineEdit(placeholderText=_("Filtra (títol, metadades)…"))
+        self.cerca.setClearButtonEnabled(True)
+        self.f_estat = QComboBox()
+        self.f_pov = QComboBox()
+        self.b_ordre = QPushButton(_("Ordre del &manuscrit"))
+        self.b_ordre.setToolTip(_("Torna a l'ordre dels capítols i les escenes al manuscrit"))
+        self.b_ordre.clicked.connect(lambda: self.ordena(None))
+        self.b_ordre.setEnabled(False)  # ja és l'ordre del manuscrit
+        barra = QHBoxLayout()
+        barra.addWidget(self.cerca, 2)
+        barra.addWidget(QLabel(_("Estat:")))
+        barra.addWidget(self.f_estat, 1)
+        barra.addWidget(QLabel(_("POV:")))
+        barra.addWidget(self.f_pov, 1)
+        barra.addWidget(self.b_ordre)
+
+        self.model = QStandardItemModel(self)
+        self.model.itemChanged.connect(self._item_canviat)
+        self.filtre = _Filtre(self)
+        self.filtre.setSourceModel(self.model)
+        self.vista = QTreeView()
+        self.vista.setModel(self.filtre)
+        self.vista.setItemDelegate(_Delegat(self))
+        self.vista.setUniformRowHeights(True)
+        self.vista.setAlternatingRowColors(True)
+        self.vista.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.vista.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed
+            | QAbstractItemView.EditTrigger.AnyKeyPressed
+        )
+        self.vista.activated.connect(self._activat)
+        capcalera = self.vista.header()
+        capcalera.setSectionsClickable(True)
+        capcalera.sectionClicked.connect(self._capcalera_clicada)
+        capcalera.setStretchLastSection(False)
+
+        self.resum = QLabel()
+        capsa = QVBoxLayout(self)
+        capsa.setContentsMargins(6, 6, 6, 6)
+        capsa.addLayout(barra)
+        capsa.addWidget(self.vista, 1)
+        capsa.addWidget(self.resum)
+
+        self.cerca.textChanged.connect(self._filtra)
+        self.f_estat.currentIndexChanged.connect(self._filtra)
+        self.f_pov.currentIndexChanged.connect(self._filtra)
+        self._posa_capcaleres()
+
+    def _posa_capcaleres(self) -> None:
+        self.model.setHorizontalHeaderLabels(_capcaleres())
+        h = self.vista.header()
+        h.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        h.setSectionResizeMode(COL_SINOPSI, QHeaderView.ResizeMode.Stretch)
+        for col, amplada in ((COL_TITOL, 220), (COL_ESTAT, 90), (COL_POV, 90), (COL_LLOC, 110),
+                             (COL_DATA, 90), (COL_PERSONATGES, 130), (COL_PARAULES, 80),
+                             (COL_OBJECTIU, 110), (COL_TANCAT, 60)):
+            self.vista.setColumnWidth(col, amplada)
+
+    # ------------------------------------------------------------ omplir
+
+    def omple(self, projecte: Projecte | None) -> None:
+        """Torna a construir la taula. Conserva la fila actual, què és plegat i l'ordenació."""
+        actual = self.actual()
+        columna = self.vista.currentIndex().column()
+        plegats = {
+            id(self._capitol_de_font(self.model.index(i, 0)))
+            for i in range(self.model.rowCount())
+            if not self.vista.isExpanded(self.filtre.mapFromSource(self.model.index(i, 0)))
+        }
+        self.projecte = projecte
+        self.estats = projecte.estats if projecte else []
+        self._omplint = True
+        try:
+            self.model.removeRows(0, self.model.rowCount())
+            if projecte is not None:
+                for c in projecte.capitols:
+                    total, per_escena = c.recompte()
+                    fila = self._fila(c, None, total)
+                    for j, _e in enumerate(c.escenes):
+                        fila[0].appendRow(self._fila(c, j, per_escena[j] if j < len(per_escena) else 0))
+                    self.model.appendRow(fila)
+            self._omple_filtres()
+        finally:
+            self._omplint = False
+        self.filtre.refes()
+        self.vista.expandAll()
+        for i in range(self.model.rowCount()):
+            if id(self._capitol_de_font(self.model.index(i, 0))) in plegats:
+                self.vista.collapse(self.filtre.mapFromSource(self.model.index(i, 0)))
+        if actual is not None:
+            self.selecciona(*actual, columna=max(columna, 0))
+        self._actualitza_resum()
+
+    def _item(self, text: str = "", propi: str | None = None, efectiu: str | None = None, ordena=None,
+               editable: bool = False, heretat: bool = False) -> QStandardItem:
+        item = QStandardItem(text)
+        item.setEditable(editable)
+        item.setData(propi, ROL_PROPI)
+        item.setData(text if efectiu is None else efectiu, ROL_EFECTIU)
+        item.setData(normalitza(text) if ordena is None else ordena, ROL_ORDENA)
+        if heretat:
+            item.setForeground(self.palette().placeholderText())
+            font = item.font()
+            font.setItalic(True)
+            item.setFont(font)
+            item.setToolTip(_("Heretat del capítol"))
+        return item
+
+    def _fila(self, c: Capitol, escena: int | None, paraules: int) -> list[QStandardItem]:
+        cap = c.capcalera
+        obert = not c.tancat
+        fila: list[QStandardItem] = []
+        if escena is None:
+            titol = self._item(c.titol + ("  🔒" if c.tancat else ""), propi=c.titol, editable=obert)
+            titol.setToolTip(c.relatiu)
+        else:
+            e = c.escenes[escena]
+            titol = self._item(e.titol, propi=e.titol)
+            titol.setToolTip(_("Escena de «{}»").format(c.titol))
+        titol.setData(c, ROL_CAPITOL)
+        titol.setData(escena, ROL_ESCENA)
+        fila.append(titol)
+        propis = (c.escenes[escena].metadades or {}) if escena is not None else {}
+        for col, camp in CAMPS.items():
+            del_capitol = ", ".join(cap.llista(camp)) if camp in md.LLISTES else (cap.text_de(camp) or "")
+            if escena is None:
+                propi, efectiu, heretat = del_capitol, del_capitol, False
+            else:
+                propi = propis.get(camp, "")
+                efectiu = propi or del_capitol
+                heretat = not propi and bool(del_capitol)
+            item = self._item(efectiu, propi=propi, efectiu=efectiu, editable=obert, heretat=heretat)
+            if camp == "estat" and efectiu and self.projecte is not None and not self.projecte.estat_conegut(efectiu):
+                item.setToolTip(_("«{}» no és a la llista d'estats del projecte").format(efectiu))
+                font = item.font()
+                font.setUnderline(True)
+                item.setFont(font)
+            fila.append(item)
+        nombre = QLocale().toString
+        p = self._item(nombre(paraules), ordena=paraules)
+        p.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        fila.append(p)
+        if escena is None:
+            objectiu = cap.text_de("objectiu") or ""
+            n = int(objectiu) if objectiu.isdigit() else 0
+            text = _("{} ({:.0f} %)").format(nombre(n), 100 * paraules / n) if n else ""
+            o = self._item(text, propi=objectiu, ordena=paraules / n if n else -1.0, editable=obert)
+            o.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            t = self._item(ordena=int(c.tancat))
+            t.setCheckable(True)
+            t.setCheckState(Qt.CheckState.Checked if c.tancat else Qt.CheckState.Unchecked)
+            t.setToolTip(_("tancat: si"))
+        else:
+            o, t = self._item(ordena=-1.0), self._item(ordena=0)
+        fila += [o, t]
+        return fila
+
+    def _omple_filtres(self) -> None:
+        for combo, valors in (
+            (self.f_estat, self.estats + sorted({c.estat for c in self._capitols() if c.estat} - set(self.estats))),
+            (self.f_pov, sorted(self._povs(), key=str.casefold)),
+        ):
+            actual = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(_("Tots"), TOTS)
+            for v in valors:
+                combo.addItem(v, v)
+            combo.addItem(_("(sense)"), SENSE)
+            i = combo.findData(actual)
+            combo.setCurrentIndex(i if i >= 0 else 0)
+            combo.blockSignals(False)
+
+    def _capitols(self) -> list[Capitol]:
+        return self.projecte.capitols if self.projecte else []
+
+    def _povs(self) -> set[str]:
+        povs = set()
+        for c in self._capitols():
+            if c.capcalera.text_de("pov"):
+                povs.add(c.capcalera.text_de("pov"))
+            for e in c.escenes:
+                if (e.metadades or {}).get("pov"):
+                    povs.add(e.metadades["pov"])
+        return povs
+
+    # ------------------------------------------------------------ filtres i ordre
+
+    def _filtra(self) -> None:
+        self.filtre.paraules = normalitza(self.cerca.text()).split()
+        self.filtre.estat = self.f_estat.currentData() or TOTS
+        self.filtre.pov = self.f_pov.currentData() or TOTS
+        self.filtre.refes()
+        self.vista.expandAll()
+        self._actualitza_resum()
+
+    def _capcalera_clicada(self, col: int) -> None:
+        """Ascendent, descendent i, al tercer clic, l'ordre del manuscrit."""
+        if self._ordre and self._ordre[0] == col:
+            self.ordena(None if self._ordre[1] == Qt.SortOrder.DescendingOrder else (col, Qt.SortOrder.DescendingOrder))
+        else:
+            self.ordena((col, Qt.SortOrder.AscendingOrder))
+
+    def ordena(self, ordre: tuple[int, Qt.SortOrder] | None) -> None:
+        self._ordre = ordre
+        h = self.vista.header()
+        if ordre is None:
+            self.filtre.sort(-1)
+            h.setSortIndicatorShown(False)
+        else:
+            self.filtre.sort(*ordre)
+            h.setSortIndicatorShown(True)
+            h.setSortIndicator(*ordre)
+        self.b_ordre.setEnabled(ordre is not None)
+
+    def _actualitza_resum(self) -> None:
+        capitols = escenes = paraules = 0
+        for i in range(self.filtre.rowCount()):
+            index = self.filtre.index(i, 0)
+            capitols += 1
+            escenes += self.filtre.rowCount(index)
+            capitol = index.data(ROL_CAPITOL)
+            paraules += capitol.recompte()[0] if capitol else 0
+        total = len(self._capitols())
+        parts = [
+            ngettext("{} capítol", "{} capítols", capitols).format(capitols),
+            ngettext("{} escena", "{} escenes", escenes).format(escenes),
+            ngettext("{} paraula", "{} paraules", paraules).format(QLocale().toString(paraules)),
+        ]
+        if capitols != total:
+            parts.append(_("filtrat: es veuen {} de {} capítols").format(capitols, total))
+        self.resum.setText(" · ".join(parts))
+
+    # ------------------------------------------------------------ selecció i edició
+
+    def _capitol_de_font(self, index) -> Capitol | None:
+        return self.model.index(index.row(), 0, index.parent()).data(ROL_CAPITOL)
+
+    def actual(self) -> tuple[Capitol, int | None] | None:
+        """El capítol i l'escena de la fila actual."""
+        index = self.vista.currentIndex()
+        if not index.isValid():
+            return None
+        primer = index.siblingAtColumn(0)
+        capitol = primer.data(ROL_CAPITOL)
+        return (capitol, primer.data(ROL_ESCENA)) if capitol is not None else None
+
+    def selecciona(self, capitol: Capitol, escena: int | None = None, columna: int = 0) -> bool:
+        for i in range(self.model.rowCount()):
+            index = self.model.index(i, 0)
+            if index.data(ROL_CAPITOL) is capitol:
+                if escena is not None and escena < self.model.rowCount(index):
+                    index = self.model.index(escena, 0, index)
+                vista = self.filtre.mapFromSource(index.siblingAtColumn(columna))
+                if not vista.isValid():
+                    return False
+                self.vista.setCurrentIndex(vista)
+                self.vista.scrollTo(vista)
+                return True
+        return False
+
+    def edita(self, index, text) -> None:
+        """Un valor nou d'una cel·la (de la vista o del delegat): s'emet perquè s'apliqui."""
+        primer = index.siblingAtColumn(0)
+        capitol, escena = primer.data(ROL_CAPITOL), primer.data(ROL_ESCENA)
+        col = index.column()
+        camp = "titol" if col == COL_TITOL else "objectiu" if col == COL_OBJECTIU else CAMPS.get(col)
+        if capitol is not None and camp is not None:
+            self.canvi.emit(capitol, escena, camp, text)
+
+    def _item_canviat(self, item: QStandardItem) -> None:
+        """La casella «Tancat»: no es canvia aquí; la finestra ho aplica (i, per obrir-lo, ho confirma)."""
+        if self._omplint or item.column() != COL_TANCAT:
+            return
+        primer = self.model.index(item.row(), 0, item.index().parent())
+        capitol = primer.data(ROL_CAPITOL)
+        marcat = item.checkState() == Qt.CheckState.Checked
+        self._omplint = True
+        item.setCheckState(Qt.CheckState.Unchecked if marcat else Qt.CheckState.Checked)  # fins que s'apliqui
+        self._omplint = False
+        if capitol is not None and primer.data(ROL_ESCENA) is None:
+            self.canvi.emit(capitol, None, "tancat", marcat)
+
+    def _activat(self, index) -> None:
+        primer = index.siblingAtColumn(0)
+        capitol = primer.data(ROL_CAPITOL)
+        if capitol is not None:
+            self.obre.emit(capitol, primer.data(ROL_ESCENA))
+
+    def edita_actual(self) -> bool:
+        """F2 a l'outliner: edita la cel·la actual (si es pot)."""
+        index = self.vista.currentIndex()
+        if index.isValid() and index.flags() & Qt.ItemFlag.ItemIsEditable:
+            self.vista.edit(index)
+            return True
+        return False

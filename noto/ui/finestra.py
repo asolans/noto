@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QSplitter,
+    QStackedWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -40,6 +41,7 @@ from .cerca import BarraCerca, a_utf16
 from .config import carpeta_dades, config
 from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
+from .outliner import COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import temes
@@ -110,7 +112,7 @@ class FinestraPrincipal(QMainWindow):
 
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
-        zona_editor = QWidget()
+        self.zona_editor = zona_editor = QWidget()
         capsa = QVBoxLayout(zona_editor)
         capsa.setContentsMargins(0, 0, 0, 0)
         capsa.setSpacing(0)
@@ -123,7 +125,14 @@ class FinestraPrincipal(QMainWindow):
 
         self.divisor = QSplitter()
         self.divisor.addWidget(self.arbre)
-        self.divisor.addWidget(zona_editor)
+        # L'editor i l'outliner comparteixen el lloc central (Visualitza → Outliner).
+        self.outliner = Outliner()
+        self.outliner.canvi.connect(self._canvi_outliner)
+        self.outliner.obre.connect(self._obre_des_de_outliner)
+        self.pila = QStackedWidget()
+        self.pila.addWidget(zona_editor)
+        self.pila.addWidget(self.outliner)
+        self.divisor.addWidget(self.pila)
         self.divisor.addWidget(self.panell)
         self.divisor.setStretchFactor(1, 1)
         self.divisor.setCollapsible(1, False)
@@ -293,6 +302,10 @@ class FinestraPrincipal(QMainWindow):
             "metadades", _("Panell de &metadades"), ["F9"], self._mostra_panell, vista, checkable=True
         )
         accio("ves_a_arbre", _("Ves a l'arbre del p&rojecte"), ["Ctrl+1"], self.ves_a_arbre, vista)
+        self.a_outliner = accio(
+            "outliner", _("&Outliner"), ["Ctrl+Shift+L"], self.mostra_outliner, vista, checkable=True
+        )
+        self.a_outliner.setEnabled(False)
         menu_tema = vista.addMenu(_("&Tema"))
         grup_tema = QActionGroup(self)
         self.accions_tema = {}
@@ -487,7 +500,9 @@ class FinestraPrincipal(QMainWindow):
         """Esc: des de l'arbre o del panell, torna a l'editor; si no, tanca la barra de cerca
         i, si no n'hi ha, surt del mode concentració."""
         focus = QApplication.focusWidget()
-        if focus is not None and (focus is self.arbre or self.panell.isAncestorOf(focus)):
+        if self.outliner_visible() and (focus is None or self.outliner.isAncestorOf(focus)):
+            self.a_outliner.trigger()  # de l'outliner, a l'editor
+        elif focus is not None and (focus is self.arbre or self.panell.isAncestorOf(focus)):
             self.editor.setFocus()
         elif self.barra_cerca.oberta:
             self.barra_cerca.amaga()
@@ -586,7 +601,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_preferit.setChecked(self.projectes.es_preferit(arrel))
         for a in self.accions_projecte:
             a.setEnabled(True)
+        self.a_outliner.setEnabled(True)
         self._omple_arbre()
+        if self.outliner_visible():
+            self.outliner.omple(projecte)
         if projecte.errors:
             QMessageBox.warning(
                 self, _("Fitxers que no s'han pogut llegir"),
@@ -804,7 +822,10 @@ class FinestraPrincipal(QMainWindow):
         return self.arbre.currentItem()
 
     def _element_seleccionat(self) -> Element | None:
-        """L'element de l'arbre sobre el qual s'actua; si no n'hi ha cap, l'obert."""
+        """L'element sobre el qual s'actua: la fila de l'outliner, si es veu; si no, el de l'arbre
+        i, si no n'hi ha cap, l'obert."""
+        if self.outliner_visible() and (actual := self.outliner.actual()) is not None:
+            return actual[0]
         item = self._item_seleccionat()
         element = item.data(0, ROL_ELEMENT) if item is not None else None
         return element if element is not None else self.element
@@ -831,6 +852,10 @@ class FinestraPrincipal(QMainWindow):
         item = self._items.get(id(selecciona or self.element))
         if item is not None:
             self.arbre.setCurrentItem(item)
+        if self.outliner_visible():
+            self.outliner.omple(self.projecte)
+            if isinstance(selecciona, Capitol):
+                self.outliner.selecciona(selecciona)
 
     def _prepara_operacio(self) -> bool:
         """Abans de tocar fitxers: el document obert, desat."""
@@ -909,7 +934,11 @@ class FinestraPrincipal(QMainWindow):
         return fitxa
 
     def canvia_titol(self) -> bool:
-        """F2: el títol del capítol o de la fitxa seleccionats."""
+        """F2: el títol del capítol o de la fitxa seleccionats. A l'outliner, edita la cel·la actual."""
+        if self.outliner_visible() and self.outliner.isAncestorOf(QApplication.focusWidget()):
+            if self.outliner.vista.currentIndex().column() != COL_TITOL or self.outliner.actual() is None \
+                    or self.outliner.actual()[1] is not None:
+                return self.outliner.edita_actual()
         element = self._element_seleccionat()
         if element is None or element.nomes_lectura or not self._prepara_operacio():
             return False
@@ -926,6 +955,11 @@ class FinestraPrincipal(QMainWindow):
             return False
         if not canviat:
             return False
+        self._titol_canviat(element, titol)
+        return True
+
+    def _titol_canviat(self, element: Element, titol: str) -> None:
+        """Després de canviar un títol al disc: l'editor, el corrector, l'arbre i l'outliner."""
         if element is self.element:
             self._mostra_text(conserva_posicio=True)
             self.editor.document().setModified(False)
@@ -938,7 +972,8 @@ class FinestraPrincipal(QMainWindow):
         elif item is not None:
             item.setText(0, element.titol)
         self._actualitza_titol()
-        return True
+        if self.outliner_visible():
+            self.outliner.omple(self.projecte)
 
     def mou_capitol(self, capitol: Capitol, posicio: int) -> bool:
         """Arrossegar a l'arbre, o Alt+Maj+↑/↓: el capítol a una altra posició, renumerant (§11)."""
@@ -1072,13 +1107,16 @@ class FinestraPrincipal(QMainWindow):
         self.arbre.setFocus()
 
     def obre_seleccionat(self) -> bool:
-        """Obre el capítol, l'escena o la fitxa seleccionats a l'arbre, sense treure-hi el focus."""
+        """Obre el capítol, l'escena o la fitxa seleccionats a l'arbre, sense treure-hi el focus.
+        Amb l'outliner visible, un capítol o una escena s'hi seleccionen en lloc d'obrir-se."""
         self._t_navega.stop()
         item = self.arbre.currentItem()
         element = item.data(0, ROL_ELEMENT) if item is not None else None
         if element is None:
             return False
         escena = item.data(0, ROL_ESCENA)
+        if self.outliner_visible() and isinstance(element, Capitol):
+            return self.outliner.selecciona(element, escena)
         if element is not self.element and not self.obre_element(element):
             return False
         if escena is not None:
@@ -1093,6 +1131,12 @@ class FinestraPrincipal(QMainWindow):
         element = item.data(0, ROL_ELEMENT)
         if element is None:
             return
+        if self.outliner_visible():
+            if isinstance(element, Capitol):
+                self.outliner.selecciona(element, item.data(0, ROL_ESCENA))
+                return
+            self.a_outliner.setChecked(False)  # una fitxa: a l'editor
+            self.mostra_outliner(False)
         if element is not self.element and not self.obre_element(element):
             return
         escena = item.data(0, ROL_ESCENA)
@@ -1301,19 +1345,6 @@ class FinestraPrincipal(QMainWindow):
         cursor.setPosition(fi, QTextCursor.MoveMode.KeepAnchor)
         cursor.insertText(nou[i:len(nou) - j])
 
-    def _instantania_metadades(self, c: Capitol) -> None:
-        """P4: abans del primer canvi de metadades de la sessió, l'estat del disc a .versions/.
-
-        Si encara no s'ha desat res, ja la fa el primer desat. Una per document i sessió,
-        perquè cada camp del panell no en deixi una de nova.
-        """
-        if c.instantania is None or getattr(c, "instantania_metadades", False):
-            return
-        dades = fitxer.llegeix_dades(c.cami)
-        if dades is not None:
-            versions.desa(self.projecte.arrel, c.relatiu, dades[0])
-        c.instantania_metadades = True
-
     def aplica_metadada(self, ambit, camp: str, valor) -> bool:
         """Escriu un camp del panell al capítol obert (CAPITOL) o a una escena (el seu índex) i desa."""
         c = self.element
@@ -1341,7 +1372,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         if not canviat:
             return False
-        self._instantania_metadades(c)
+        md.instantania(self.projecte.arrel, c)
         nou = doc.text()
         if c.document.salt == "\r\n":
             nou = nou.replace("\r\n", "\n")
@@ -1359,6 +1390,71 @@ class FinestraPrincipal(QMainWindow):
             self._actualitza_titol()
         self._recompta()
         return desat
+
+    # ------------------------------------------------------------ outliner
+
+    def outliner_visible(self) -> bool:
+        return self.pila.currentWidget() is self.outliner
+
+    def mostra_outliner(self, visible: bool) -> bool:
+        """Ctrl+Maj+L: l'outliner en lloc de l'editor (i tornar-hi)."""
+        if visible:
+            if self.projecte is None or not self.desa():
+                self.a_outliner.setChecked(False)
+                return False
+            if self.barra_cerca.oberta:
+                self.barra_cerca.amaga()
+            self.outliner.omple(self.projecte)
+            if isinstance(self.element, Capitol):
+                self.outliner.selecciona(self.element, self.escena_del_cursor())
+            self.pila.setCurrentWidget(self.outliner)
+            self.outliner.vista.setFocus()
+        else:
+            self.pila.setCurrentWidget(self.zona_editor)
+            self.editor.setFocus()
+        self.a_outliner.setChecked(visible)
+        return True
+
+    def _obre_des_de_outliner(self, capitol: Capitol, escena: int | None) -> None:
+        """Retorn (o doble clic on no s'edita) a l'outliner: a l'editor, al capítol o a l'escena."""
+        self.mostra_outliner(False)
+        if capitol is not self.element and not self.obre_element(capitol):
+            return
+        if escena is not None:
+            self._ves_a_escena(escena)
+        self.editor.setFocus()
+
+    def _canvi_outliner(self, capitol: Capitol, escena: int | None, camp: str, valor) -> None:
+        """Una cel·la editada a l'outliner: s'escriu al capítol (a l'editor, si és l'obert)."""
+        try:
+            if camp == "titol":
+                if capitol is self.element and not self.desa():
+                    return
+                if gestio.canvia_titol(self.projecte, capitol, valor):
+                    self._titol_canviat(capitol, valor.strip())
+                return
+            obrir = camp == "tancat" and not valor and capitol.tancat
+            if obrir:
+                resposta = QMessageBox.question(
+                    self, _("Capítol tancat"),
+                    _("Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(capitol.titol),
+                )
+                if resposta != QMessageBox.StandardButton.Yes:
+                    return
+            if capitol is self.element:
+                self.aplica_metadada(CAPITOL if escena is None else escena, camp, valor)
+                return
+            if md.aplica(self.projecte.arrel, capitol, escena, camp, valor, permet_tancat=obrir):
+                item = self._items.get(id(capitol))
+                if item is not None:
+                    self._omple_capitol(item, capitol)
+        except (md.ValorNoValid, ValueError, ClauNoInterpretada, CapitolTancat, gestio.CalDesar,
+                ConflicteExtern, OSError) as e:
+            if isinstance(e, ClauNoInterpretada):
+                e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
+            self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
+        finally:
+            self.outliner.omple(self.projecte)
 
     def _obre_tancat(self) -> None:
         """Desmarcar «tancat» al panell: com escriure-hi, cal confirmar-ho."""

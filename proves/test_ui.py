@@ -1217,3 +1217,143 @@ class Temes(BaseFinestra):
         entrades = {e.titol: e.detall for e in self.f._entrades_accions()}
         self.assertEqual(entrades["Tema fosc"], "Visualitza › Tema")
         self.assertIn("Tema del sistema  ✓", entrades)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class OutlinerUI(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        from noto.ui import outliner as o
+        self.o = o
+        self.f.show()
+        self.assertTrue(self.f.mostra_outliner(True))
+        self.ol = self.f.outliner
+
+    def fila(self, nom, escena=None):
+        """L'índex (de la vista) de la fila d'un capítol o d'una escena."""
+        for i in range(self.ol.filtre.rowCount()):
+            index = self.ol.filtre.index(i, 0)
+            if index.data(self.o.ROL_CAPITOL).cami.name == nom:
+                return index if escena is None else self.ol.filtre.index(escena, 0, index)
+        return None
+
+    def cel(self, nom, col, escena=None):
+        return self.fila(nom, escena).siblingAtColumn(col)
+
+    def titols(self):
+        return [self.ol.filtre.index(i, 0).data(self.o.ROL_CAPITOL).cami.name for i in range(self.ol.filtre.rowCount())]
+
+    def test_mostra_el_manuscrit(self):
+        self.assertTrue(self.ol.isVisible())
+        self.assertFalse(self.f.editor.isVisible())
+        self.assertEqual(self.titols(), ["5-proleg.md", "10-lorem-ipsum.md", "20-dolor-sit.md",
+                                         "30-consectetur.md", "40-sense-capcalera.md"])
+        self.assertEqual(self.cel("10-lorem-ipsum.md", self.o.COL_POV).data(), "Anna")
+        self.assertEqual(self.cel("10-lorem-ipsum.md", self.o.COL_PARAULES).data(), "68")
+        self.assertIn("%", self.cel("10-lorem-ipsum.md", self.o.COL_OBJECTIU).data())
+        escena = self.cel("10-lorem-ipsum.md", self.o.COL_POV, escena=1)
+        self.assertEqual(escena.data(), "Anna")  # heretat
+        self.assertEqual(escena.data(self.o.ROL_PROPI), "")
+        self.assertTrue(escena.data(Qt.ItemDataRole.FontRole).italic())
+        self.assertEqual(self.cel("10-lorem-ipsum.md", self.o.COL_POV, escena=0).data(), "Neus")
+        self.assertIn("5 capítols", self.ol.resum.text())
+
+    def test_edita_un_capitol_que_no_es_obert(self):
+        c = self.capitol("30-consectetur.md")
+        self.assertIsNot(c, self.f.element)
+        self.ol.edita(self.cel("30-consectetur.md", self.o.COL_POV), "Neus")
+        self.assertIn("pov: Neus\n", c.cami.read_text())
+        self.assertEqual(self.cel("30-consectetur.md", self.o.COL_POV).data(), "Neus")
+        self.ol.edita(self.cel("30-consectetur.md", self.o.COL_LLOC, escena=0), "El pou")
+        self.assertIn("### Ut enim\n<!-- lloc: El pou -->\n", c.cami.read_text())
+
+    def test_edita_el_capitol_obert_passa_per_l_editor(self):
+        c = self.f.element
+        self.ol.edita(self.cel(c.cami.name, self.o.COL_ESTAT), "revisat")
+        self.assertIn("estat: revisat\n", c.cami.read_text())
+        self.assertIn("estat: revisat", self.f.editor.text_cru())
+        self.f.editor.undo()
+        self.assertIn("estat: final", self.f.editor.text_cru())
+
+    def test_delegat_edita_el_valor_propi(self):
+        from PySide6.QtWidgets import QLineEdit
+        delegat = self.ol.vista.itemDelegate()
+        index = self.cel("10-lorem-ipsum.md", self.o.COL_POV, escena=1)
+        editor = delegat.createEditor(self.ol.vista, None, index)
+        delegat.setEditorData(editor, index)
+        self.assertEqual(editor.text(), "")  # no l'heretat
+        editor.setText("Neus")
+        delegat.setModelData(editor, self.ol.filtre, index)
+        self.assertIn("pov: Neus -->", self.capitol("10-lorem-ipsum.md").cami.read_text())
+        self.assertIsInstance(editor, QLineEdit)
+
+    def test_valor_no_valid(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        abans = c.cami.read_bytes()
+        self.ol.edita(self.cel("10-lorem-ipsum.md", self.o.COL_DATA), "ahir")
+        self.assertEqual(c.cami.read_bytes(), abans)
+        self.assertIn("No s'ha canviat", self.f.statusBar().currentMessage())
+
+    def test_titol(self):
+        c = self.capitol("30-consectetur.md")
+        self.ol.edita(self.cel("30-consectetur.md", self.o.COL_TITOL), "Un títol")
+        self.assertEqual(c.titol, "Un títol")
+        self.assertTrue(self.f._items[id(c)].text(0).startswith("Un títol"))
+        self.assertEqual(self.cel("30-consectetur.md", self.o.COL_TITOL).data(), "Un títol")
+
+    def test_capitol_tancat(self):
+        c = self.capitol("20-dolor-sit.md")
+        self.assertFalse(self.cel("20-dolor-sit.md", self.o.COL_POV).flags() & Qt.ItemFlag.ItemIsEditable)
+        tancat = self.ol.model.itemFromIndex(self.ol.filtre.mapToSource(self.cel("20-dolor-sit.md", self.o.COL_TANCAT)))
+        tancat.setCheckState(Qt.CheckState.Unchecked)  # com un clic
+        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertFalse(c.tancat)
+        self.assertNotIn(b"tancat", c.cami.read_bytes())
+        self.assertTrue(self.cel("20-dolor-sit.md", self.o.COL_POV).flags() & Qt.ItemFlag.ItemIsEditable)
+        self.assertFalse(self.f._items[id(c)].text(0).endswith("🔒"))
+
+    def test_filtres(self):
+        self.ol.f_estat.setCurrentIndex(self.ol.f_estat.findData("revisat"))
+        # Lorem (revisat) i Dolor (una escena revisada); les escenes hereten l'estat del capítol.
+        self.assertEqual(self.titols(), ["10-lorem-ipsum.md", "20-dolor-sit.md"])
+        self.assertEqual(self.ol.filtre.rowCount(self.fila("10-lorem-ipsum.md")), 1)  # la que hereta «revisat»
+        self.assertIn("filtrat", self.ol.resum.text())
+        self.ol.f_estat.setCurrentIndex(0)
+        self.ol.cerca.setText("pou tapat")
+        self.assertEqual(self.titols(), ["10-lorem-ipsum.md"])
+        self.ol.cerca.setText("")
+        self.ol.f_pov.setCurrentIndex(self.ol.f_pov.findData("Neus"))
+        self.assertEqual(self.titols(), ["10-lorem-ipsum.md"])
+
+    def test_ordena_i_torna_a_l_ordre_del_manuscrit(self):
+        self.ol.ordena((self.o.COL_PARAULES, Qt.SortOrder.DescendingOrder))
+        self.assertEqual(self.titols()[0], "10-lorem-ipsum.md")
+        self.ol._capcalera_clicada(self.o.COL_PARAULES)  # el tercer clic
+        self.assertEqual(self.titols()[0], "5-proleg.md")
+        self.assertFalse(self.ol.b_ordre.isEnabled())
+
+    def test_retorn_obre_a_l_editor(self):
+        self.ol.vista.setCurrentIndex(self.fila("10-lorem-ipsum.md", escena=1))
+        self.ol._activat(self.ol.vista.currentIndex())
+        self.assertFalse(self.f.outliner_visible())
+        self.assertFalse(self.f.a_outliner.isChecked())
+        self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
+        self.assertEqual(self.f.editor.textCursor().block().text(), "### Consectetur")
+
+    def test_accions_del_projecte_sobre_la_fila(self):
+        self.ol.vista.setCurrentIndex(self.fila("5-proleg.md"))
+        self.assertTrue(self.f.mou_capitol_pas(1))
+        self.assertEqual(self.titols()[:2], ["10-lorem-ipsum.md", "20-proleg.md"])
+        self.assertEqual(self.ol.actual()[0].cami.name, "20-proleg.md")
+
+    def test_l_arbre_selecciona_la_fila(self):
+        c = self.capitol("30-consectetur.md")
+        self.f._item_activat(self.f._items[id(c)])
+        self.assertTrue(self.f.outliner_visible())
+        self.assertIs(self.ol.actual()[0], c)
+
+    def test_esc_torna_a_l_editor(self):
+        self.ol.vista.setFocus()
+        self.f._escapa()
+        self.assertFalse(self.f.outliner_visible())
+        self.assertTrue(self.f.editor.isVisible())

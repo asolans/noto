@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import re
 
+from . import fitxer, versions
 from .document import Document
 from .escenes import CAMPS as CAMPS_ESCENA
-from .escenes import Escena, data_valida
+from .escenes import Escena, analitza, data_valida
+from .gestio import CalDesar
+from .projecte import CapitolTancat
 from .text import salt_de
 
 CAMPS_CAPITOL = ("estat", "pov", "lloc", "data", "personatges", "sinopsi", "objectiu", "tancat")
@@ -124,3 +127,54 @@ def posa_escena(cos: str, escena: Escena, camp: str, valor, salt: str = "\n") ->
         return cos + salt + formata_escena(camps)
     salt_titol = "\r\n" if fi_titol > 0 and cos[fi_titol - 1] == "\r" else "\n"
     return cos[: fi_titol + 1] + formata_escena(camps) + salt_titol + cos[fi_titol + 1 :]
+
+
+# ------------------------------------------------------------ al disc
+
+
+def instantania(arrel, capitol) -> None:
+    """P4: abans del primer canvi de metadades de la sessió, l'estat del disc a `.versions/`.
+
+    Si encara no s'ha desat res, ja la fa el primer desat (`Element.desa`). Una per
+    capítol i sessió, perquè cada camp que es canvia no en deixi una de nova.
+    """
+    if getattr(capitol, "instantania_metadades", False):
+        return
+    capitol.instantania_metadades = True
+    if capitol.instantania is None:
+        return  # la farà el desat que ve, amb el fitxer tal com era
+    dades = fitxer.llegeix_dades(capitol.cami)
+    if dades is not None:
+        versions.desa(arrel, capitol.relatiu, dades[0])
+
+
+def aplica(arrel, capitol, ambit, camp: str, valor, permet_tancat: bool = False) -> bool:
+    """Canvia un camp del capítol (`ambit` és `None`) o d'una escena (el seu índex) i el desa.
+
+    És per als capítols que no són oberts a l'editor (l'outliner): si el capítol té
+    canvis sense desar, llança `CalDesar`. Si ha canviat al disc, primer es torna a
+    llegir. Un capítol tancat no es toca sense `permet_tancat`, llevat de tancar-lo.
+    Torna si ha canviat res.
+    """
+    if capitol.modificat:
+        raise CalDesar(capitol.relatiu)
+    if capitol.ha_canviat_al_disc():
+        capitol.recarrega()
+    obrir_o_canviar = not (ambit is None and camp == "tancat" and valor)
+    if capitol.tancat and obrir_o_canviar and not permet_tancat:
+        raise CapitolTancat(capitol.relatiu)
+    doc = Document.de_text(capitol.document.text())
+    if ambit is None:
+        canviat = posa_capitol(doc, camp, valor)
+    else:
+        escenes = analitza(doc.cos).escenes
+        if not 0 <= ambit < len(escenes):
+            raise ValorNoValid(f"no hi ha cap escena {ambit}")
+        cos = posa_escena(doc.cos, escenes[ambit], camp, valor, doc.salt)
+        canviat, doc.cos = cos != doc.cos, cos
+    if not canviat:
+        return False
+    instantania(arrel, capitol)
+    capitol.document = doc
+    capitol.desa(permet_tancat=True)
+    return True
