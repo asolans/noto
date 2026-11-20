@@ -143,7 +143,12 @@ class FinestraPrincipal(QMainWindow):
         )
         vista.addSeparator()
         a_amplia = accio(_("&Amplia la lletra"), QKeySequence.StandardKey.ZoomIn, lambda: self.editor.canvia_mida(1), vista)
-        a_amplia.setShortcuts([QKeySequence.StandardKey.ZoomIn, QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
+        # Ctrl++ (teclat català: la tecla «+»), Ctrl+= (teclats on «+» va amb majúscules)
+        # i la del sistema. Sense repeticions: una drecera repetida és ambigua i no fa res.
+        dreceres = QKeySequence.keyBindings(QKeySequence.StandardKey.ZoomIn) + [
+            QKeySequence("Ctrl++"), QKeySequence("Ctrl+="), QKeySequence("Ctrl+Shift+=")
+        ]
+        a_amplia.setShortcuts(list({d.toString(): d for d in dreceres if not d.isEmpty()}.values()))
         accio(_("&Redueix la lletra"), QKeySequence.StandardKey.ZoomOut, lambda: self.editor.canvia_mida(-1), vista)
         accio(_("Mida &original"), QKeySequence("Ctrl+0"), self.editor.restableix_mida, vista)
 

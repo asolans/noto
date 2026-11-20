@@ -186,6 +186,28 @@ class Finestra(AmbCopia):
         self.assertEqual(Preferencies.llegeix().columna, Preferencies().columna)
         config().remove("editor/columna")
 
+    def test_cap_drecera_repetida(self):
+        """Una drecera repetida és ambigua i Qt no l'executa (va passar amb Ctrl++)."""
+        vistes = {}
+        for accio in self.f.actions():
+            for drecera in accio.shortcuts():
+                nom = drecera.toString()
+                self.assertNotIn(nom, vistes, f"{nom}: «{vistes.get(nom)}» i «{accio.text()}»")
+                vistes[nom] = accio.text()
+
+    def test_ctrl_mes_amplia(self):
+        from PySide6.QtCore import Qt
+
+        self.f.show()
+        self.f.activateWindow()  # les dreceres només funcionen a la finestra activa
+        self.f.editor.setFocus()
+        self.app.processEvents()
+        for tecla in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            abans = self.f.editor.font().pointSizeF()
+            QTest.keyClick(self.f.editor, tecla, Qt.KeyboardModifier.ControlModifier)
+            self.assertEqual(self.f.editor.font().pointSizeF(), abans + 1, tecla)
+        self.f.editor.restableix_mida()
+
 
 if __name__ == "__main__":
     unittest.main()
