@@ -108,7 +108,22 @@ Es treuen tots els comentaris HTML, siguin metadades d'escena o no i siguin on s
 
 **Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md`, amb el contingut exacte del fitxer abans del canvi (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Observat a Fàbula el 2026-11-20.* Si el nom ja existeix i el contingut és diferent, Noto hi afegeix `-2`, `-3`… abans de `.md`. Els fitxers de l'arrel, com `projecte.md`, van a `.versions/` directament. Quan el fitxer ha canviat al disc i l'usuari tria una de les dues versions, l'altra s'hi desa amb el mateix nom: la del disc, si conserva la seva, o el text de l'editor (que mai no va arribar al fitxer), si carrega la del disc.
 
-Noto en fa una abans del primer desat de cada document en una sessió (com Fàbula) i abans de qualsevol operació que no sigui escriure (P4). Si el fitxer ha canviat al disc, no en fa cap: el desat s'atura abans per conflicte.
+Noto en fa una abans del primer desat de cada document en una sessió (com Fàbula) i abans de qualsevol operació que no sigui escriure (P4). Si el fitxer ha canviat al disc, el desat normal s'atura per conflicte i no en fa cap fins que l'usuari tria.
+
+**Paperera** (`.paperera/<grup>/`): `<AAAAMMDD-HHMMSS>-<nom del fitxer>`, amb el fitxer mogut tal com era (`.paperera/manuscrit/20261120-135948-10-lorem-ipsum.md`). Si el nom ja existeix, `-2`, `-3`… abans de l'extensió. **(provisional)**: el prefix de data és el de l'annex A, però cal contrastar amb Fàbula si fa servir subcarpetes per grup.
+
+## 9 bis. Còpies en conflicte de la sincronització
+
+Les eines de sincronització deixen una còpia al costat del fitxer quan dues màquines l'han canviat alhora (P11). Noto les reconeix pel nom (`noto/nucli/sincronitzacio.py`):
+
+| Eina | Nom de la còpia |
+|---|---|
+| Syncthing | `10-x.sync-conflict-20261120-135948-ABCDEF7.md` |
+| ownCloud | `10-x_conflict-20261120-135948.md` |
+| Nextcloud | `10-x (conflicted copy 2026-11-20 135948).md` |
+| Dropbox | `10-x (Anna's conflicted copy 2026-11-20).md`, també traduït (`còpia en conflicte`, `copia en conflicto`…) |
+
+Els noms entre parèntesis només compten si porten una data `AAAA-MM-DD`, perquè un capítol es pot dir «La guerra (el conflicte)». Una còpia en conflicte d'un grup o de `projecte.md` no és ni capítol ni fitxa: no compta, no s'enllaça, no se n'aprofiten els `id:` i no s'hi escriu mai. Es mostra a part, només de lectura, i es pot retirar a la paperera. També s'avisa dels fitxers amb marques de conflicte de git (una línia `<<<<<<<`, una `=======` i una `>>>>>>>`, en aquest ordre).
 
 ## 10. Diccionari personal
 

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from . import fitxer, versions
+from . import fitxer, paperera, sincronitzacio, versions
 from .capcalera import Capcalera
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
@@ -34,6 +34,8 @@ class CapitolTancat(Exception):
 
 class Element:
     """Un fitxer `.md` del projecte: capítol, fitxa o `projecte.md`."""
+
+    nomes_lectura = False
 
     def __init__(self, cami: Path, arrel: Path, grup: str, llegit: fitxer.TextLlegit):
         self.cami = cami
@@ -230,6 +232,28 @@ class Capitol(Element):
         super().desa(sobreescriu=sobreescriu)
 
 
+class CopiaEnConflicte(Element):
+    """Una còpia que ha deixat una eina de sincronització (P11).
+
+    No és ni capítol ni fitxa: no compta, no s'enllaça i no s'escriu. Es pot
+    llegir per comparar-la amb l'original i, quan ja s'ha fusionat, retirar.
+    """
+
+    nomes_lectura = True
+
+    @property
+    def nom_original(self) -> str:
+        return sincronitzacio.original_de(self.cami.name) or self.cami.name
+
+    @property
+    def relatiu_original(self) -> str:
+        return PurePosixPath(self.relatiu).with_name(self.nom_original).as_posix()
+
+    def desa(self, sobreescriu: bool = False) -> None:
+        if self.modificat:
+            raise PermissionError(f"{self.relatiu}: és una còpia en conflicte i no s'hi escriu")
+
+
 class Fitxa(Element):
     @property
     def tipus(self) -> str | None:
@@ -277,7 +301,9 @@ class Projecte:
     def __init__(self, arrel: Path):
         self.arrel = arrel
         self.errors: list[ErrorLectura] = []
+        self.conflictes: list[CopiaEnConflicte] = []
         self.dades = Element.llegeix(arrel / FITXER_PROJECTE, arrel, "")
+        self._llegeix_conflictes(arrel, "")
         self.capitols: list[Capitol] = self._llegeix_grup(MANUSCRIT, Capitol)
         self.grups: dict[str, list[Fitxa]] = {}
         for carpeta in sorted(arrel.iterdir(), key=lambda p: ordre_natural(p.name)):
@@ -301,11 +327,33 @@ class Projecte:
     def _llegeix_grup(self, nom: str, classe):
         elements = []
         for cami in _fitxers_md(self.arrel / nom):
-            try:
-                elements.append(classe.llegeix(cami, self.arrel, nom))
-            except (OSError, UnicodeDecodeError) as e:
-                self.errors.append(ErrorLectura(cami.relative_to(self.arrel).as_posix(), str(e)))
+            if sincronitzacio.es_copia_en_conflicte(cami.name):
+                self._llegeix(cami, nom, CopiaEnConflicte, self.conflictes)
+            else:
+                self._llegeix(cami, nom, classe, elements)
         return elements
+
+    def _llegeix_conflictes(self, carpeta: Path, grup: str) -> None:
+        """A l'arrel només interessen les còpies de `projecte.md`."""
+        for cami in _fitxers_md(carpeta):
+            if sincronitzacio.original_de(cami.name) == FITXER_PROJECTE:
+                self._llegeix(cami, grup, CopiaEnConflicte, self.conflictes)
+
+    def _llegeix(self, cami: Path, grup: str, classe, llista: list) -> None:
+        try:
+            llista.append(classe.llegeix(cami, self.arrel, grup))
+        except (OSError, UnicodeDecodeError) as e:
+            self.errors.append(ErrorLectura(cami.relative_to(self.arrel).as_posix(), str(e)))
+
+    def amb_marques_de_git(self) -> list[Element]:
+        """Els elements amb un conflicte de git a mig resoldre dins del text."""
+        return [e for e in [self.dades, *self.elements()] if sincronitzacio.te_marques_de_git(e.document.text())]
+
+    def retira_conflicte(self, copia: CopiaEnConflicte) -> Path:
+        """Mou la còpia a la paperera (P4) i la treu del projecte."""
+        desti = paperera.retira(self.arrel, copia.relatiu)
+        self.conflictes.remove(copia)
+        return desti
 
     # -- dades del projecte
 

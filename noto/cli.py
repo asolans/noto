@@ -71,6 +71,10 @@ def _resum(args: argparse.Namespace) -> int:
             avisos.append(_("capítol sense id: {}").format(c.relatiu))
         if not p.estat_conegut(c.estat):
             avisos.append(_("estat que no és a la llista: {} ({})").format(c.estat, c.relatiu))
+    for copia in p.conflictes:
+        avisos.append(_("còpia en conflicte de {}: {}").format(copia.relatiu_original, copia.relatiu))
+    for e in p.amb_marques_de_git():
+        avisos.append(_("marques de conflicte de git a {}").format(e.relatiu))
     for err in p.errors:
         avisos.append(_("no s'ha pogut llegir {}: {}").format(err.relatiu, err.missatge))
     if avisos:

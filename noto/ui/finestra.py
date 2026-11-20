@@ -23,10 +23,11 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import corrector as corr
+from ..nucli import sincronitzacio
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
-from ..nucli.projecte import Capitol, Element, NoEsProjecte, Projecte
+from ..nucli.projecte import Capitol, CopiaEnConflicte, Element, NoEsProjecte, Projecte
 from .cerca import BarraCerca
 from .config import config
 from .editor import Editor
@@ -34,6 +35,7 @@ from .preferencies import DialegPreferencies, Preferencies
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
+ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
 
 ESPERA_RECOMPTE_MS = 300
 # En documents grans, el recompte espera més, perquè es faci quan l'usuari
@@ -142,6 +144,11 @@ class FinestraPrincipal(QMainWindow):
         fitxer = self.menuBar().addMenu(_("&Fitxer"))
         accio(_("&Obre un projecte…"), QKeySequence.StandardKey.Open, self._dialeg_obre, fitxer)
         accio(_("&Desa"), QKeySequence.StandardKey.Save, lambda: self.desa(), fitxer)
+        fitxer.addSeparator()
+        self.a_retira_conflicte = accio(
+            _("&Retira la còpia en conflicte a la paperera…"), None, self.retira_conflicte, fitxer
+        )
+        self.a_retira_conflicte.setEnabled(False)
         fitxer.addSeparator()
         accio(_("&Surt"), QKeySequence.StandardKey.Quit, self.close, fitxer)
 
@@ -313,6 +320,7 @@ class FinestraPrincipal(QMainWindow):
                 self, _("Fitxers que no s'han pogut llegir"),
                 "\n".join(f"{e.relatiu}: {e.missatge}" for e in projecte.errors),
             )
+        self._avisa_conflictes()
         primer = projecte.capitols[0] if projecte.capitols else (projecte.fitxes or [None])[0]
         if primer is not None:
             self.obre_element(primer)
@@ -341,6 +349,96 @@ class FinestraPrincipal(QMainWindow):
                 item.setData(0, ROL_ELEMENT, f)
                 item.setToolTip(0, f.relatiu)
                 self._items[id(f)] = item
+
+        self._omple_conflictes()
+
+    def _omple_conflictes(self) -> None:
+        """El grup de les còpies en conflicte, al final de l'arbre i només si n'hi ha."""
+        for i in reversed(range(self.arbre.topLevelItemCount())):
+            if self.arbre.topLevelItem(i).data(0, ROL_CONFLICTES):
+                self.arbre.takeTopLevelItem(i)
+        if not self.projecte.conflictes:
+            return
+        g = QTreeWidgetItem([_("⚠ Còpies en conflicte"), str(len(self.projecte.conflictes))])
+        g.setData(0, ROL_CONFLICTES, True)
+        g.setTextAlignment(1, Qt.AlignmentFlag.AlignRight)
+        self.arbre.addTopLevelItem(g)
+        for c in self.projecte.conflictes:
+            item = QTreeWidgetItem(g, [c.cami.name, ""])
+            item.setData(0, ROL_ELEMENT, c)
+            item.setToolTip(0, _("Còpia de {}, feta per una eina de sincronització").format(c.relatiu_original))
+            self._items[id(c)] = item
+        g.setExpanded(True)
+
+    def _avisa_conflictes(self) -> None:
+        p = self.projecte
+        git = p.amb_marques_de_git()
+        if not p.conflictes and not git:
+            return
+        linies = []
+        if p.conflictes:
+            linies.append(_(
+                "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, "
+                "només de lectura: compara-les amb l'original, copia'n el que calgui i retira-les a la paperera."
+            ))
+            linies += [f"  • {c.relatiu}" for c in p.conflictes]
+        if git:
+            linies.append(_("Aquests fitxers tenen marques de conflicte de git (<<<<<<< ======= >>>>>>>):"))
+            linies += [f"  • {e.relatiu}" for e in git]
+        QMessageBox.warning(self, _("Conflictes de sincronització"), "\n".join(linies))
+
+    def _busca_conflictes_nous(self, element: Element) -> None:
+        """Si al costat del fitxer obert ha aparegut una còpia en conflicte, s'afegeix (P11)."""
+        if self.projecte is None or isinstance(element, CopiaEnConflicte):
+            return
+        coneguts = {c.cami for c in self.projecte.conflictes}
+        nous = []
+        try:
+            germans = list(element.cami.parent.iterdir())
+        except OSError:
+            return
+        for cami in germans:
+            if cami not in coneguts and sincronitzacio.original_de(cami.name) == element.cami.name:
+                try:
+                    nous.append(CopiaEnConflicte.llegeix(cami, self.projecte.arrel, element.grup))
+                except (OSError, UnicodeDecodeError):
+                    continue
+        if nous:
+            self.projecte.conflictes += nous
+            self._omple_conflictes()
+            self.statusBar().showMessage(
+                _("Ha aparegut una còpia en conflicte de {}: {}").format(element.relatiu, nous[0].cami.name), 10000
+            )
+
+    def retira_conflicte(self) -> bool:
+        """Mou a la paperera la còpia en conflicte oberta i obre l'original."""
+        copia = self.element
+        if not isinstance(copia, CopiaEnConflicte):
+            return False
+        resposta = QMessageBox.question(
+            self, _("Retira la còpia en conflicte"),
+            _("Es mourà «{}» a .paperera/. Ja n'has passat a «{}» el que calia?").format(
+                copia.relatiu, copia.relatiu_original
+            ),
+        )
+        if resposta != QMessageBox.StandardButton.Yes:
+            return False
+        try:
+            desti = self.projecte.retira_conflicte(copia)
+        except OSError as e:
+            QMessageBox.warning(self, _("No s'ha pogut retirar"), str(e))
+            return False
+        self._items.pop(id(copia), None)
+        self._omple_conflictes()
+        self.element = None
+        original = next((e for e in self.projecte.elements() if e.relatiu == copia.relatiu_original), None)
+        seguent = original or (self.projecte.capitols or self.projecte.fitxes or [None])[0]
+        if seguent is not None:
+            self.obre_element(seguent)
+        self.statusBar().showMessage(
+            _("Retirada a {}").format(desti.relative_to(self.projecte.arrel).as_posix()), 8000
+        )
+        return True
 
     def _omple_capitol(
         self, item: QTreeWidgetItem, c: Capitol, recompte: tuple[int, list[int]] | None = None
@@ -398,6 +496,7 @@ class FinestraPrincipal(QMainWindow):
         self._permet_tancat = False
         self._avisat_conflicte = False
         self._vigila(element)
+        self._busca_conflictes_nous(element)
         self.editor.ressaltador.corrector = self._corrector()  # abans del text: un sol ressaltat
         self._mostra_text()
         item = self._items.get(id(element))
@@ -421,8 +520,9 @@ class FinestraPrincipal(QMainWindow):
             c.setPosition(min(cursor, len(text)))
             self.editor.setTextCursor(c)
             self.editor.verticalScrollBar().setValue(desplacament)
-        self.editor.setReadOnly(self._es_tancat())
+        self.editor.setReadOnly(self._es_tancat() or self.element.nomes_lectura)
         self.a_tancat.setEnabled(self._es_tancat())
+        self.a_retira_conflicte.setEnabled(isinstance(self.element, CopiaEnConflicte))
 
     # ------------------------------------------------------------ canvis externs
 
@@ -440,7 +540,15 @@ class FinestraPrincipal(QMainWindow):
             return
         if e.cami.exists() and str(e.cami) not in self._vigilant.files():
             self._vigilant.addPath(str(e.cami))  # un rename el treu de la llista
+        self._busca_conflictes_nous(e)
         if not e.ha_canviat_al_disc():
+            return
+        if isinstance(e, CopiaEnConflicte) and not e.cami.exists():
+            # Algú altre ja l'ha resolta: es treu de l'arbre i prou.
+            self.projecte.conflictes.remove(e)
+            self._items.pop(id(e), None)
+            self._omple_conflictes()
+            self.statusBar().showMessage(_("{} ja no és al disc.").format(e.relatiu), 6000)
             return
         if not self.editor.document().isModified() and not e.modificat and e.cami.exists():
             if self._recarrega():
@@ -554,6 +662,13 @@ class FinestraPrincipal(QMainWindow):
         return isinstance(self.element, Capitol) and self.element.tancat and not self._permet_tancat
 
     def _demana_editar_tancat(self) -> None:
+        if self.element is not None and self.element.nomes_lectura:
+            self.statusBar().showMessage(
+                _("És una còpia en conflicte: no s'hi escriu. Passa'n el que calgui a {}.").format(
+                    self.element.relatiu_original
+                ), 6000,
+            )
+            return
         if not self._es_tancat():
             return
         resposta = QMessageBox.question(
@@ -598,7 +713,7 @@ class FinestraPrincipal(QMainWindow):
             self._omple_capitol(item, self.element, recompte)
             manuscrit = item.parent()
             manuscrit.setText(1, str(sum(int(manuscrit.child(i).text(1)) for i in range(manuscrit.childCount()))))
-        elif item is not None:
+        elif item is not None and not self.element.nomes_lectura:
             item.setText(0, self.element.titol)
 
     def desa(self, autodesat: bool = False, sobreescriu: bool = False) -> bool:
@@ -646,7 +761,9 @@ class FinestraPrincipal(QMainWindow):
         modificat = self.element is not None and self.editor.document().isModified()
         if self.element is not None:
             self.setWindowModified(modificat)
-        if self._es_tancat():
+        if self.element is not None and self.element.nomes_lectura:
+            self.l_estat.setText(_("⚠ còpia en conflicte"))
+        elif self._es_tancat():
             self.l_estat.setText(_("🔒 tancat"))
         else:
             self.l_estat.setText(_("sense desar") if modificat else _("desat"))

@@ -19,8 +19,7 @@ except ImportError:  # pragma: no cover
 from .base import AmbCopia
 
 
-@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
-class Finestra(AmbCopia):
+class BaseFinestra(AmbCopia):
     @classmethod
     def setUpClass(cls):
         cls._config = tempfile.TemporaryDirectory()
@@ -31,8 +30,12 @@ class Finestra(AmbCopia):
     def tearDownClass(cls):
         cls._config.cleanup()
 
+    def prepara(self):
+        """Per canviar el projecte de prova abans d'obrir la finestra."""
+
     def setUp(self):
         super().setUp()
+        self.prepara()
         self.missatges = []
         self._originals = (QMessageBox.question, QMessageBox.warning)
         QMessageBox.question = staticmethod(
@@ -64,6 +67,9 @@ class Finestra(AmbCopia):
         else:
             cursor.insertText(text)  # QTest no sap teclejar salts de línia ni fora de l'ASCII
 
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class Finestra(BaseFinestra):
     def test_navegar_sense_editar_no_canvia_res(self):
         abans = self.bytes_()
         for e in self.f.projecte.elements():
@@ -518,3 +524,51 @@ class Finestra(AmbCopia):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class CopiesEnConflicte(BaseFinestra):
+    nom_copia = "10-lorem-ipsum (conflicted copy 2026-11-20 135948).md"
+
+    def prepara(self):
+        original = self.projecte / "manuscrit" / "10-lorem-ipsum.md"
+        self.copia = original.with_name(self.nom_copia)
+        self.copia.write_bytes(original.read_bytes() + b"Altra maquina.\n")
+
+    def item_copia(self):
+        return self.f._items[id(self.f.projecte.conflictes[0])]
+
+    def test_avis_i_grup_a_l_arbre(self):
+        self.assertEqual(self.missatges, ["Conflictes de sincronització"])
+        item = self.item_copia()
+        self.assertEqual(item.text(0), self.nom_copia)
+        self.assertEqual(item.parent().text(0), "⚠ Còpies en conflicte")
+
+    def test_nomes_lectura(self):
+        self.f._item_activat(self.item_copia())
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertEqual(self.f.l_estat.text(), "⚠ còpia en conflicte")
+        QTest.keyClicks(self.f.editor, "x")
+        self.assertNotIn("x" + "Altra", self.f.editor.text_cru())
+        self.assertEqual(self.missatges, ["Conflictes de sincronització"])  # cap diàleg més
+        self.assertEqual(self.item_copia().text(0), self.nom_copia)
+
+    def test_retira(self):
+        self.f._item_activat(self.item_copia())
+        self.assertTrue(self.f.a_retira_conflicte.isEnabled())
+        self.assertTrue(self.f.retira_conflicte())
+        self.assertFalse(self.copia.exists())
+        self.assertEqual(len(list((self.projecte / ".paperera" / "manuscrit").iterdir())), 1)
+        self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
+        self.assertFalse(self.f.a_retira_conflicte.isEnabled())
+        noms = [self.f.arbre.topLevelItem(i).text(0) for i in range(self.f.arbre.topLevelItemCount())]
+        self.assertNotIn("⚠ Còpies en conflicte", noms)
+
+    def test_copia_nova_mentre_s_escriu(self):
+        c = self.capitol("30-consectetur.md")
+        self.f.obre_element(c)
+        nova = c.cami.with_name("30-consectetur.sync-conflict-20261120-140000-ABCDEF7.md")
+        nova.write_bytes(c.cami.read_bytes())
+        self.f.comprova_canvis_externs()
+        self.assertIn(nova, [x.cami for x in self.f.projecte.conflictes])
+        self.assertEqual(self.item_copia().parent().text(1), "2")
