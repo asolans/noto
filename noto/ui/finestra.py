@@ -67,6 +67,7 @@ from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
+from .consulta import PanellConsulta
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -187,7 +188,18 @@ class FinestraPrincipal(QMainWindow):
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
         self.pila.addWidget(self.outliner)
-        self.divisor.addWidget(self.pila)
+        # El panell de consulta (només lectura) va al costat o a sota de l'editor (P7).
+        self.consulta = PanellConsulta()
+        self.consulta.tanca.connect(lambda: self.a_consulta.isChecked() and self.a_consulta.trigger())
+        self.consulta.nomes_lectura.connect(lambda: self.statusBar().showMessage(
+            _("El panell de consulta és només per llegir: s'escriu a l'editor."), 4000))
+        self.centre = QSplitter()
+        self.centre.addWidget(self.pila)
+        self.centre.addWidget(self.consulta)
+        self.centre.setStretchFactor(0, 1)
+        self.centre.setCollapsible(0, False)
+        self.consulta.hide()
+        self.divisor.addWidget(self.centre)
         self.divisor.addWidget(self.panell)
         self.divisor.setStretchFactor(1, 1)
         self.divisor.setCollapsible(1, False)
@@ -251,6 +263,13 @@ class FinestraPrincipal(QMainWindow):
         self.a_barra.setChecked(config().value("finestra/barra", True) not in (False, "false"))
         self.a_barra.blockSignals(False)
         self.barra.setVisible(self.a_barra.isChecked())
+        a_sota = config().value("finestra/consulta_a_sota", False) not in (False, "false")
+        self.a_consulta_a_sota.setChecked(a_sota)
+        estat_centre = config().value("finestra/centre")
+        if isinstance(estat_centre, QByteArray):
+            self.centre.restoreState(estat_centre)
+        self.centre.setOrientation(Qt.Orientation.Vertical if a_sota else Qt.Orientation.Horizontal)
+        self.consulta.hide()  # fins que s'hi posi un document
         self.editor.font_canviada.connect(self._font_canviada)
         self._actualitza_titol()
         self.resize(1200, 800)
@@ -404,6 +423,13 @@ class FinestraPrincipal(QMainWindow):
         self.a_panell = accio(
             "metadades", _("&Panell de metadades"), ["F9"], self._mostra_panell, vista, checkable=True
         )
+        self.a_consulta = accio(
+            "consulta", _("Panell de co&nsulta"), [], self._mostra_consulta, vista, checkable=True
+        )
+        self.a_consulta.setEnabled(False)
+        self.a_consulta_a_sota = accio(
+            "consulta_a_sota", _("Panell de consulta a &sota"), [], self._consulta_a_sota, vista, checkable=True
+        )
         vista.addSection(_("Escriptura"))
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
@@ -436,6 +462,12 @@ class FinestraPrincipal(QMainWindow):
         ves.addSection(_("Llocs"))
         accio("ves_a", _("Ves a un &document…"), ["Ctrl+P"], lambda: self.mostra_paleta(documents=True), ves)
         accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre, ves)
+        self.a_consulta_document = accio(
+            "consulta_document", _("&Consulta un document…"), ["Ctrl+Shift+J"],
+            lambda: self.mostra_paleta(documents=True, consulta=True), ves,
+        )
+        self.a_consulta_document.setEnabled(False)
+        accio("ves_a_consulta", _("Ves al panell de c&onsulta"), ["Ctrl+2"], self.ves_a_consulta, ves)
 
         # -- Ajuda (l'últim de la barra)
         ajuda = self.menuBar().addMenu(_("&Ajuda"))
@@ -603,17 +635,19 @@ class FinestraPrincipal(QMainWindow):
                                         lambda cami=cami: self.obre_projecte(Path(cami))))
         return entrades
 
-    def _entrades_documents(self) -> list[Entrada]:
+    def _entrades_documents(self, consulta: bool = False) -> list[Entrada]:
+        """Capítols, escenes i fitxes: s'obren a l'editor o, amb `consulta`, al panell de consulta."""
         if self.projecte is None:
             return []
+        ves = self.consulta_element if consulta else self._ves_a
         entrades = []
         for c in self.projecte.capitols:
-            entrades.append(Entrada(c.titol, _("Manuscrit"), lambda c=c: self._ves_a(c), [c.cami.stem, *c.alies]))
+            entrades.append(Entrada(c.titol, _("Manuscrit"), lambda c=c: ves(c), [c.cami.stem, *c.alies]))
             for i, e in enumerate(c.escenes):
-                entrades.append(Entrada(e.titol, _("escena de {}").format(c.titol), lambda c=c, i=i: self._ves_a(c, i)))
+                entrades.append(Entrada(e.titol, _("escena de {}").format(c.titol), lambda c=c, i=i: ves(c, i)))
         for grup, fitxes in self.projecte.grups.items():
             for f in fitxes:
-                entrades.append(Entrada(f.titol, nom_visible(grup), lambda f=f: self._ves_a(f), [f.cami.stem, *f.alies]))
+                entrades.append(Entrada(f.titol, nom_visible(grup), lambda f=f: ves(f), [f.cami.stem, *f.alies]))
         return entrades
 
     def _ves_a(self, element: Element, escena: int | None = None) -> None:
@@ -623,9 +657,12 @@ class FinestraPrincipal(QMainWindow):
             self._ves_a_escena(escena)
         self.editor.setFocus()
 
-    def mostra_paleta(self, documents: bool = False) -> Paleta:
-        """Ctrl+Maj+P: accions i documents. Ctrl+P: només documents."""
-        if documents:
+    def mostra_paleta(self, documents: bool = False, consulta: bool = False) -> Paleta:
+        """Ctrl+Maj+P: accions i documents. Ctrl+P: només documents. Ctrl+Maj+J: documents
+        per al panell de consulta."""
+        if consulta:
+            entrades, guia = self._entrades_documents(consulta=True), _("Què vols consultar?")
+        elif documents:
             entrades, guia = self._entrades_documents(), _("Capítol, escena o fitxa…")
         else:
             entrades = self._entrades_accions() + self._entrades_documents() + self._entrades_projectes()
@@ -649,14 +686,18 @@ class FinestraPrincipal(QMainWindow):
         self.editor.blockSignals(False)
         self.editor.posa_columna(p.columna)
         self.editor.posa_espai_paragrafs(p.espai_paragrafs)
+        self.consulta.editor.posa_font(font)
+        self.consulta.editor.posa_columna(p.columna)
+        self.consulta.editor.posa_espai_paragrafs(p.espai_paragrafs)
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure)
         self.editor.posa_enfocament(p.enfocament)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
             # es torna a posar (el fons, palette(base)) i es refan els colors.
-            self.editor.setStyleSheet(self.editor.styleSheet())
-            self.editor.colors_canviats()
+            for ed in (self.editor, self.consulta.editor):
+                ed.setStyleSheet(ed.styleSheet())
+                ed.colors_canviats()
         for accio_, valor in (
             *((a, codi == p.tema) for codi, a in self.accions_tema.items()),
             (self.a_tipografia, p.tipografia),
@@ -727,7 +768,9 @@ class FinestraPrincipal(QMainWindow):
         focus = QApplication.focusWidget()
         if self.outliner_visible() and (focus is None or self.outliner.isAncestorOf(focus)):
             self.a_outliner.trigger()  # de l'outliner, a l'editor
-        elif focus is not None and (focus is self.arbre or self.panell.isAncestorOf(focus)):
+        elif focus is not None and (
+            focus is self.arbre or self.panell.isAncestorOf(focus) or self.consulta.isAncestorOf(focus)
+        ):
             self.editor.setFocus()
         elif self.barra_cerca.oberta:
             self.barra_cerca.amaga()
@@ -771,6 +814,59 @@ class FinestraPrincipal(QMainWindow):
         elif self.panell.isAncestorOf(QApplication.focusWidget()):
             self.editor.setFocus()
 
+    # ------------------------------------------------------------ panell de consulta
+
+    def _mostra_consulta(self, visible: bool) -> None:
+        """Visualitza → Panell de consulta. Si encara no hi ha res, s'hi posa el document obert."""
+        if visible and self.consulta.element is None:
+            if self.element is None:
+                self.a_consulta.setChecked(False)
+                return
+            self.consulta.mostra(self.element)
+        if visible and not self.a_concentracio.isChecked():
+            self.consulta.show()
+            mides = self.centre.sizes()
+            if mides[1] == 0:  # plegat arrossegant el divisor
+                total = sum(mides)
+                self.centre.setSizes([total - total // 2, total // 2])
+        else:
+            if not visible and self.consulta.isAncestorOf(QApplication.focusWidget()):
+                self.editor.setFocus()
+            self.consulta.setVisible(visible and not self.a_concentracio.isChecked())
+
+    def _consulta_a_sota(self, a_sota: bool) -> None:
+        config().setValue("finestra/consulta_a_sota", a_sota)
+        self.centre.setOrientation(Qt.Orientation.Vertical if a_sota else Qt.Orientation.Horizontal)
+        total = sum(self.centre.sizes())
+        self.centre.setSizes([total - total // 2, total // 2])
+
+    def consulta_element(self, element: Element, escena: int | None = None) -> bool:
+        """Posa el capítol (o l'escena) o la fitxa al panell de consulta i el mostra."""
+        if not self.consulta.mostra(element, escena):
+            QMessageBox.warning(self, _("No s'ha pogut consultar"), element.relatiu)
+            return False
+        if not self.a_consulta.isChecked():
+            self.a_consulta.trigger()
+        if self.a_concentracio.isChecked():  # s'ha demanat expressament: també es veu
+            self.consulta.show()
+        return True
+
+    def _consulta_seleccionat(self) -> bool:
+        item = self._item_seleccionat()
+        element = item.data(0, ROL_ELEMENT) if item is not None else None
+        return element is not None and self.consulta_element(element, item.data(0, ROL_ESCENA))
+
+    def ves_a_consulta(self) -> None:
+        """Ctrl+2: el focus al panell de consulta, per desplaçar-s'hi amb el teclat."""
+        if self.consulta.element is None and self.element is not None:
+            self.consulta.mostra(self.element)
+        if self.consulta.element is None:
+            return
+        if not self.a_consulta.isChecked():
+            self.a_consulta.trigger()
+        self.consulta.show()
+        self.consulta.editor.setFocus()
+
     def _lateral_plegat(self) -> None:
         mides = self.divisor.sizes()
         for accio_, clau, giny in self._laterals():
@@ -784,6 +880,7 @@ class FinestraPrincipal(QMainWindow):
     def _concentracio(self, actiu: bool) -> None:
         self.arbre.setVisible(not actiu and self.a_arbre.isChecked())
         self.panell.setVisible(not actiu and self.a_panell.isChecked())
+        self.consulta.setVisible(not actiu and self.a_consulta.isChecked())
         for accio_, _clau, giny in self._laterals():
             if not actiu and accio_.isChecked():
                 self._desplega(giny)
@@ -829,6 +926,12 @@ class FinestraPrincipal(QMainWindow):
             a.setEnabled(True)
         self.m_plantilles.setEnabled(True)
         self.a_outliner.setEnabled(True)
+        self.a_consulta.setEnabled(True)
+        self.a_consulta_document.setEnabled(True)
+        self.consulta.buida()  # era d'un altre projecte
+        self.consulta.hide()
+        if self.a_consulta.isChecked():
+            self.a_consulta.setChecked(False)
         self._omple_arbre()
         if self.outliner_visible():
             self.outliner.omple(projecte)
@@ -1308,6 +1411,10 @@ class FinestraPrincipal(QMainWindow):
             self._error_operacio(_("No s'ha pogut retirar"), e)
             return False
         obert = element is self.element
+        if element is self.consulta.element:
+            self.consulta.buida()
+            if self.a_consulta.isChecked():
+                self.a_consulta.trigger()
         llista = self.projecte.capitols if isinstance(element, Capitol) else self.projecte.fitxes
         if obert:
             self.element = None
@@ -1400,6 +1507,11 @@ class FinestraPrincipal(QMainWindow):
             menu.addSeparator()
             menu.addAction(_("Edita la plantilla ({})…").format(self.nom_plantilla(grup).lower()),
                            lambda: self.edita_plantilla(grup))
+        if element is not None:
+            menu.addSeparator()
+            escena = item.data(0, ROL_ESCENA)
+            menu.addAction(_("Consulta l'escena al panell") if escena is not None else _("Consulta al panell"),
+                           self._consulta_seleccionat)
         if element is not None and not element.nomes_lectura:
             menu.addSeparator()
             menu.addAction(self.accions["canvia_titol"])
@@ -2143,7 +2255,7 @@ class FinestraPrincipal(QMainWindow):
 
     DRECERES_AJUDA = (
         "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix",
-        "paleta", "ves_a", "ves_a_arbre", "outliner", "concentracio", "arbre", "metadades",
+        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "outliner", "concentracio", "arbre", "metadades",
         "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
     )
 
@@ -2215,6 +2327,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_recuperacio.stop()
         config().setValue("finestra/geometria", self.saveGeometry())
         config().setValue("finestra/divisor", self.divisor.saveState())
+        config().setValue("finestra/centre", self.centre.saveState())
         self._tancada = True
         self._t_extern.stop()
         if vigilats := self._vigilant.files() + self._vigilant.directories():

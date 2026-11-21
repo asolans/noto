@@ -1298,6 +1298,109 @@ class NavegacioArbre(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class PanellDeConsulta(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+
+    def fitxa(self, nom):
+        return next(f for f in self.f.projecte.fitxes if f.cami.name == nom)
+
+    def test_consultar_no_canvia_el_document_obert(self):
+        obert = self.f.element
+        abans = self.bytes_()
+        anna = self.fitxa("anna-puig.md")
+        self.assertTrue(self.f.consulta_element(anna))
+        self.assertTrue(self.f.consulta.isVisible() and self.f.a_consulta.isChecked())
+        self.assertIs(self.f.element, obert)
+        self.assertTrue(self.f.editor.isVisible())
+        self.assertEqual(self.f.consulta.editor.text_cru(), anna.cami.read_text(encoding="utf-8"))
+        self.assertIn(anna.titol, self.f.consulta.titol.text())
+        self.assertTrue(self.f.consulta.editor.isReadOnly())
+        QTest.keyClicks(self.f.consulta.editor, "x")  # no s'hi escriu
+        self.assertEqual(self.f.consulta.editor.text_cru(), anna.cami.read_text(encoding="utf-8"))
+        self.assertEqual(self.bytes_(), abans)
+
+    def test_mostrar_sense_res_hi_posa_el_document_obert(self):
+        self.f.a_consulta.trigger()
+        self.assertIs(self.f.consulta.element, self.f.element)
+        self.assertTrue(self.f.consulta.isVisible())
+        self.f.a_consulta.trigger()
+        self.assertFalse(self.f.consulta.isVisible())
+
+    def test_es_refresca_en_desar_i_conserva_la_posicio(self):
+        c = self.f.element
+        self.f.consulta_element(c)
+        cursor = self.f.consulta.editor.textCursor()
+        cursor.setPosition(40)
+        self.f.consulta.editor.setTextCursor(cursor)
+        self.escriu_al_final("Afegit")
+        self.assertTrue(self.f.desa())
+        for _ in range(40):
+            QTest.qWait(50)
+            if self.f.consulta.editor.text_cru().endswith("Afegit"):
+                break
+        self.assertTrue(self.f.consulta.editor.text_cru().endswith("Afegit"))
+        self.assertEqual(self.f.consulta.editor.textCursor().position(), 40)
+
+    def test_crlf(self):
+        c = self.capitol("20-dolor-sit.md")
+        self.f.consulta_element(c)
+        self.assertNotIn("\r", self.f.consulta.editor.text_cru())
+
+    def test_una_escena_des_de_l_arbre(self):
+        c = next(c for c in self.f.projecte.capitols if c.escenes)
+        item = self.f._items[id(c)]
+        self.f.arbre.setCurrentItem(item.child(item.childCount() - 1))
+        self.assertTrue(self.f._consulta_seleccionat())
+        self.assertIs(self.f.consulta.element, c)
+        bloc = self.f.consulta.editor.textCursor().block().text()
+        self.assertEqual(bloc, "### " + c.escenes[-1].titol)
+
+    def test_des_de_la_paleta(self):
+        paleta = self.f.mostra_paleta(documents=True, consulta=True)
+        QTest.keyClicks(paleta.cercador, "Neus Roig")
+        QTest.keyClick(paleta.cercador, Qt.Key.Key_Return)
+        self.assertEqual(self.f.consulta.element.cami.name, "neus-roig.md")
+        self.assertNotEqual(self.f.element.cami.name, "neus-roig.md")
+
+    def test_retirar_el_consultat_el_buida(self):
+        anna = self.fitxa("anna-puig.md")
+        self.f.consulta_element(anna)
+        self.f.arbre.setCurrentItem(self.f._items[id(anna)])
+        self.assertTrue(self.f.retira_element())
+        self.assertIsNone(self.f.consulta.element)
+        self.assertFalse(self.f.consulta.isVisible())
+
+    def test_a_sota_i_concentracio(self):
+        self.f.consulta_element(self.f.element)
+        self.f.a_consulta_a_sota.trigger()
+        self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Vertical)
+        self.assertGreater(self.f.centre.sizes()[1], 0)
+        self.f.a_concentracio.trigger()
+        self.assertFalse(self.f.consulta.isVisible())
+        self.f.a_concentracio.trigger()
+        self.assertTrue(self.f.consulta.isVisible())
+        self.f.a_consulta_a_sota.trigger()  # que la propera prova comenci igual
+        self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Horizontal)
+
+    def test_esc_torna_a_l_editor(self):
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.f.consulta_element(self.f.element)
+        self.f.ves_a_consulta()
+        self.assertTrue(self.f.consulta.editor.hasFocus())
+        self.f._escapa()
+        self.assertTrue(self.f.editor.hasFocus())
+
+    def test_un_altre_projecte_el_buida(self):
+        self.f.consulta_element(self.f.element)
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertIsNone(self.f.consulta.element)
+        self.assertFalse(self.f.consulta.isVisible())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class Temes(BaseFinestra):
     def tearDown(self):
         self.f.accions["tema_sistema"].trigger()  # la paleta és de tota l'aplicació

@@ -22,6 +22,14 @@ Un títol de tres coixinets obre una escena, fins al títol següent:
 La línia de comentari just a sota, si n'hi ha, són les metadades de l'escena. També es
 poden canviar al panell de metadades (F9).
 
+## Panell de consulta
+
+Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un document…*
+(Ctrl+Maj+J), o *Consulta al panell* al menú contextual de l'arbre. S'obre al costat de
+l'editor (o a sota, amb *Visualitza → Panell de consulta a sota*) i és només per llegir:
+el document que s'edita continua sent el de l'editor. Si el fitxer canvia, el panell es
+refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i Esc torna a l'editor.
+
 ## Enllaços
 
 - `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.
