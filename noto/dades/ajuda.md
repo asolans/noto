@@ -1,0 +1,55 @@
+# Com es fa servir Noto
+
+Noto és una carpeta de fitxers Markdown: un capítol per fitxer al grup *Manuscrit*, i
+les fitxes (personatges, llocs, notes, recerca) als altres grups de l'arbre. Tot el que
+escrius es queda en aquests fitxers, que es poden obrir amb Fàbula, amb Obsidian o amb
+qualsevol editor de text.
+
+## Dreceres principals
+
+{{dreceres}}
+
+Totes les dreceres es poden canviar a *Edita → Preferències → Dreceres*. La paleta
+d'ordres (Ctrl+Maj+P) troba qualsevol acció pel nom.
+
+## Escenes
+
+Un títol de tres coixinets obre una escena, fins al títol següent:
+
+    ### La cuina
+    <!-- pov: Anna; lloc: el mas; data: 1936-07 -->
+
+La línia de comentari just a sota, si n'hi ha, són les metadades de l'escena. També es
+poden canviar al panell de metadades (F9).
+
+## Enllaços
+
+- `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.
+- `[[Anna Puig|l'Anna]]` mostra un altre text; `[[el pou#Fons]]` va a una secció.
+- `![[mapa.png]]` és un adjunt. En compilar, els enllaços es queden amb el text que es veu.
+
+## Notes i pendents
+
+- `%% una nota %%`: una nota per a tu. No surt al manuscrit compilat ni la revisa el corrector.
+- `TODO`: una cosa per fer. Es conserva al text, i en compilar se n'avisa.
+- `[?]`: un dubte (una dada per comprovar, una paraula per decidir). També se n'avisa en compilar.
+
+## Marques de revisió (CriticMarkup)
+
+| Marca | Vol dir | En compilar |
+|---|---|---|
+| `{++text++}` | text afegit | es queda el text |
+| `{--text--}` | text esborrat | desapareix |
+| `{~~abans~>després~~}` | substitució | es queda *després* |
+| `{==text==}` | text ressaltat | es queda el text |
+| `{>>comentari<<}` | comentari | desapareix |
+
+Una marca no pot passar d'un paràgraf a un altre.
+
+## Desat i còpies
+
+Per defecte, Noto desa sol quan deixes d'escriure uns segons, quan canvies de document i
+quan surts. Es pot apagar a *Preferències → Desat*: aleshores només es desa amb Ctrl+S, i
+en canviar de document o en sortir es pregunta què fer amb els canvis. Sempre es guarda
+una còpia de recuperació per si l'ordinador o Noto fallen, i abans del primer desat de
+cada document se'n guarda la versió anterior a `.versions/`.

@@ -193,3 +193,22 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Paràgrafs** (§4 bis): *cada línia* posa una línia buida entre dues línies de text seguides, menys entre els elements d'una llista, les files d'una taula i les línies d'una cita (que reben una `>` buida, per seguir dins de la cita). *Markdown* deixa les línies com són. *Automàtic* (per defecte) ho decideix per a cada capítol: una línia que no acaba amb un signe de final de frase i és seguida d'una que comença amb minúscula és un paràgraf tallat; si ho són almenys la meitat de les parelles de línies seguides, el capítol és Markdown.
 - **Avisos**: els `TODO` i els `[?]` es conserven al text i se n'avisa amb el fitxer i la línia (els que són dins d'un comentari o d'una nota, no). Els salts de línia de la sortida són `\n`.
 - pandoc rep el text amb `markdown-smart`: la tipografia automàtica ja és al text i no se n'ha de fer més.
+
+## 14. Marques
+
+`noto/nucli/anotacions.py` i el menú *Marques* (també al menú contextual de l'editor). Cada marca substitueix la selecció en un sol pas de desfer; sense selecció, s'escriu al cursor i el cursor queda on s'ha d'escriure.
+
+| Marca | Drecera | Amb selecció `a` | Sense selecció (`‸` és el cursor) |
+|---|---|---|---|
+| Afegeix text | Ctrl+Maj+A | `{++a++}` | `{++‸++}` |
+| Treu text | Ctrl+Maj+B | `{--a--}` | `{--‸--}` |
+| Substitueix | Ctrl+Maj+R | `{~~a~>‸~~}` | `{~~‸~>~~}` |
+| Comentari | Ctrl+Maj+C | `{==a==}{>>‸<<}` (el comentari és sobre el text ressaltat) | `{>>‸<<}` |
+| Ressalta | Ctrl+Maj+H | `{==a==}` | `{==‸==}` |
+| Nota per a mi | Ctrl+Maj+K | `%%a%%` | `%%‸%%` |
+| TODO | Ctrl+Maj+T | `TODO a` | `TODO ‸` |
+| Dubte | Ctrl+Maj+D | `a [?]` (després del que es dubta) | `[?]` |
+
+- El `TODO` i el `[?]` se separen amb un espai del que tenen al costat, si cal (no davant d'un signe de puntuació). A l'editor es ressalten, perquè la compilació en avisa (§13).
+- Una marca no pot passar d'un paràgraf a un altre (§13): si la selecció té una línia buida, no es posa. Tampoc a la capçalera YAML ni dins d'un bloc de codi. Al capítol tancat, primer es demana permís, com en escriure-hi.
+- Les dreceres es poden canviar (identificadors `marca_afegit`, `marca_tret`, `marca_substitucio`, `marca_comentari`, `marca_ressalt`, `marca_nota`, `marca_todo`, `marca_dubte`).

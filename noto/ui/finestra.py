@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import anotacions as an
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
 from ..nucli import fitxer, gestio, sincronitzacio, versions
@@ -57,12 +58,14 @@ from ..nucli.recuperacio import Pendent, Recuperacio
 from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte, nom_visible
 from .cerca import BarraCerca, a_utf16
 from .config import carpeta_dades, config
+from . import editor as editor_mod
 from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
+from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
@@ -124,6 +127,7 @@ CONSELLS_BARRA = {
 }
 
 CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
+DESA, DESCARTA = "desa", "descarta"  # canvis sense desar, amb el desat automàtic apagat
 
 
 class FinestraPrincipal(QMainWindow):
@@ -337,6 +341,27 @@ class FinestraPrincipal(QMainWindow):
         edita.addSeparator()
         accio("preferencies", _("&Preferències…"), ["Ctrl+,"], self._dialeg_preferencies, edita)
 
+        # -- Marques (noto/nucli/anotacions.py)
+        self.m_marques = marques = self.menuBar().addMenu(_("&Marques"))
+        for seccio, llista in (
+            (_("Revisió"), (
+                (an.AFEGIT, _("&Afegeix text\t{++ ++}"), "Ctrl+Shift+A"),
+                (an.TRET, _("&Treu text\t{-- --}"), "Ctrl+Shift+B"),
+                (an.SUBSTITUCIO, _("&Substitueix\t{~~ ~> ~~}"), "Ctrl+Shift+R"),
+                (an.COMENTARI, _("&Comentari\t{>> <<}"), "Ctrl+Shift+C"),
+                (an.RESSALT, _("&Ressalta\t{== ==}"), "Ctrl+Shift+H"),
+            )),
+            (_("Per a mi"), (
+                (an.NOTA, _("&Nota per a mi\t%% %%"), "Ctrl+Shift+K"),
+                (an.TODO, _("T&ODO"), "Ctrl+Shift+T"),
+                (an.DUBTE, _("&Dubte\t[?]"), "Ctrl+Shift+D"),
+            )),
+        ):
+            marques.addSection(seccio)
+            for tipus, text, drecera in llista:
+                accio(f"marca_{tipus}", text, [drecera], lambda _v=False, t=tipus: self.marca(t), marques)
+        self.editor.menu_marques = marques
+
         # -- Projecte
         projecte = self.menuBar().addMenu(_("&Projecte"))
         projecte.addSection(_("Crea"))
@@ -411,6 +436,13 @@ class FinestraPrincipal(QMainWindow):
         ves.addSection(_("Llocs"))
         accio("ves_a", _("Ves a un &document…"), ["Ctrl+P"], lambda: self.mostra_paleta(documents=True), ves)
         accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre, ves)
+
+        # -- Ajuda (l'últim de la barra)
+        ajuda = self.menuBar().addMenu(_("&Ajuda"))
+        accio("ajuda", _("&Ajuda d'ús…"), [S.HelpContents, "F1"], self.mostra_ajuda, ajuda)
+        ajuda.addSeparator()
+        accio("quant_a", _("&Quant a Noto…"), [], self.mostra_quant_a, ajuda)
+        accio("quant_a_qt", _("Quant a Q&t…"), [], lambda: QMessageBox.aboutQt(self), ajuda)
 
         self._crea_barra()
 
@@ -632,6 +664,8 @@ class FinestraPrincipal(QMainWindow):
             accio_.setChecked(valor)
             accio_.blockSignals(False)
         self._t_autodesat.setInterval(p.autodesat_s * 1000)
+        if not p.autodesat:
+            self._t_autodesat.stop()
         for id_, a in self.accions.items():
             propi = p.dreceres.get(id_)
             a.setShortcuts(tecles(propi) if propi is not None else [QKeySequence(d) for d in self.dreceres_defecte[id_]])
@@ -761,7 +795,7 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ projecte
 
     def obre_projecte(self, arrel: Path) -> bool:
-        if not self.desa():
+        if not self.deixa_document():
             return False
         self.apunta_diari()
         try:
@@ -1103,7 +1137,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _prepara_operacio(self) -> bool:
         """Abans de tocar fitxers: el document obert, desat."""
-        return self.projecte is not None and self.desa()
+        return self.projecte is not None and self.deixa_document()
 
     def _error_operacio(self, titol: str, e: Exception) -> None:
         if isinstance(e, gestio.CalDesar):
@@ -1459,7 +1493,10 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ document
 
     def obre_element(self, element: Element) -> bool:
-        if not self.desa():
+        if element is not self.element:
+            if not self.deixa_document():
+                return False
+        elif not self._cal_preguntar() and not self.desa():  # el mateix: sense autodesat, es queda com és
             return False
         if not element.modificat and element.ha_canviat_al_disc():
             try:
@@ -1624,6 +1661,44 @@ class FinestraPrincipal(QMainWindow):
         self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._es_tancat(),
                            paraules=recompte)
 
+    def marca(self, tipus: str) -> bool:
+        """Menú Marques: posa la marca `tipus` a la selecció (o al cursor) de l'editor,
+        en un sol pas de desfer."""
+        if self.element is None:
+            return False
+        if self.editor.isReadOnly():
+            self._demana_editar_tancat()  # el capítol tancat demana confirmació
+            if self.editor.isReadOnly():
+                return False
+        cursor = self.editor.textCursor()
+        inici, fi = cursor.selectionStart(), cursor.selectionEnd()
+        bloc = self.editor.document().findBlock(inici)
+        if bloc.userState() in (editor_mod.YAML, editor_mod.CODI) or (
+            bloc.blockNumber() == 0 and bloc.text().rstrip() == "---"
+        ):
+            self.statusBar().showMessage(_("Aquí no es pot posar cap marca: és la capçalera o codi."), 5000)
+            return False
+        doc = self.editor.document()
+        abans = doc.characterAt(inici - 1) if inici > 0 else ""
+        despres = doc.characterAt(fi)
+        abans = "" if abans in (" ", "\0") else abans
+        despres = "" if despres in (" ", "\0") else despres
+        try:
+            m = an.marca(tipus, cursor.selectedText().replace(" ", "\n"), abans, despres)
+        except an.MarcaImpossible:
+            self.statusBar().showMessage(_("Una marca no pot passar d'un paràgraf a un altre."), 5000)
+            return False
+        cursor.beginEditBlock()
+        cursor.insertText(m.text)
+        cursor.endEditBlock()
+        # Les posicions de Qt compten en UTF-16 (un emoji en val dues).
+        (a, b), = a_utf16(m.text, [(m.inici, m.fi)])
+        cursor.setPosition(inici + a)
+        cursor.setPosition(inici + b, QTextCursor.MoveMode.KeepAnchor)
+        self.editor.setTextCursor(cursor)
+        self.editor.setFocus()
+        return True
+
     def _substitueix_text(self, nou: str) -> None:
         """Posa `nou` a l'editor canviant només el tros diferent: un sol pas de desfer i el cursor on era."""
         vell = self.editor.text_cru()
@@ -1699,7 +1774,7 @@ class FinestraPrincipal(QMainWindow):
     def mostra_outliner(self, visible: bool) -> bool:
         """Ctrl+Maj+L: l'outliner en lloc de l'editor (i tornar-hi)."""
         if visible:
-            if self.projecte is None or not self.desa():
+            if self.projecte is None or not self.deixa_document():
                 self.a_outliner.setChecked(False)
                 return False
             if self.barra_cerca.oberta:
@@ -1842,7 +1917,8 @@ class FinestraPrincipal(QMainWindow):
             return
         mida_mb = self.editor.document().characterCount() / 1_000_000
         self._t_recompte.start(ESPERA_RECOMPTE_MS + int(ESPERA_RECOMPTE_PER_MB_MS * mida_mb))
-        self._t_autodesat.start()
+        if self.prefs.autodesat:
+            self._t_autodesat.start()
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
         self._actualitza_titol()
@@ -2004,6 +2080,87 @@ class FinestraPrincipal(QMainWindow):
         self._actualitza_titol()
         return True
 
+    # ------------------------------------------------------------ desat manual
+
+    def _cal_preguntar(self) -> bool:
+        """Amb el desat automàtic apagat, deixar un document amb canvis demana què fer-ne."""
+        return not self.prefs.autodesat and self.element is not None and self.editor.document().isModified()
+
+    def deixa_document(self) -> bool:
+        """Abans de deixar el document obert (per un altre, o per un altre projecte).
+
+        Amb el desat automàtic, es desa; sense, es pregunta. Torna False si no es pot
+        deixar (no s'ha pogut desar, o l'usuari s'hi fa enrere).
+        """
+        if not self._cal_preguntar():
+            return self.desa()
+        tria = self.pregunta_canvis()
+        if tria == DESA:
+            return self.desa()
+        if tria == DESCARTA:
+            return self.descarta_canvis()
+        return False
+
+    def descarta_canvis(self) -> bool:
+        """Torna a la versió del disc. El text de l'editor no es perd: va a .versions/ (P4)."""
+        self._sincronitza_model()
+        try:
+            guardats = self.element.recarrega()
+        except (OSError, UnicodeDecodeError) as e:
+            QMessageBox.warning(self, _("No s'han pogut descartar els canvis"), f"{self.element.relatiu}: {e}")
+            return False
+        self.editor.document().setModified(False)
+        self._t_autodesat.stop()
+        self._t_recuperacio.stop()
+        self.recuperacio.esborra(self.projecte.arrel, self.element.relatiu)
+        self._mostra_text(conserva_posicio=True)
+        self._recompta()
+        if guardats is not None:
+            self.statusBar().showMessage(_("Els canvis descartats són a {}").format(guardats.name), 8000)
+        self._actualitza_titol()
+        return True
+
+    def pregunta_canvis(self) -> str | None:
+        """El diàleg dels canvis sense desar. Torna DESA, DESCARTA o None (cancel·la)."""
+        caixa = QMessageBox(self)
+        caixa.setIcon(QMessageBox.Icon.Question)
+        caixa.setWindowTitle(_("Canvis sense desar"))
+        caixa.setText(_("«{}» té canvis sense desar.").format(self.element.titol))
+        caixa.setInformativeText(_("Si no els deses, no es perden del tot: es guarden a .versions/."))
+        desa = caixa.addButton(_("&Desa"), QMessageBox.ButtonRole.AcceptRole)
+        descarta = caixa.addButton(_("&No desis"), QMessageBox.ButtonRole.DestructiveRole)
+        caixa.addButton(_("&Cancel·la"), QMessageBox.ButtonRole.RejectRole)
+        caixa.setDefaultButton(desa)
+        caixa.exec()
+        boto = caixa.clickedButton()
+        return DESA if boto is desa else DESCARTA if boto is descarta else None
+
+    # ------------------------------------------------------------ ajuda
+
+    DRECERES_AJUDA = (
+        "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix",
+        "paleta", "ves_a", "ves_a_arbre", "outliner", "concentracio", "arbre", "metadades",
+        "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
+    )
+
+    def mostra_ajuda(self) -> DialegAjuda:
+        """F1: l'ajuda d'ús, amb les dreceres que hi ha ara (també les que ha canviat l'usuari)."""
+        dreceres = []
+        for id_ in self.DRECERES_AJUDA:
+            if (a := self.accions.get(id_)) is not None:
+                tecles_ = ", ".join(d.toString(QKeySequence.SequenceFormat.NativeText) for d in a.shortcuts())
+                dreceres.append((a.text().replace("&", "").split("\t")[0], tecles_))
+        dialeg = DialegAjuda(text_ajuda(dreceres), self)
+        dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialeg.show()
+        return dialeg
+
+    def mostra_quant_a(self) -> DialegQuantA:
+        dialeg = DialegQuantA(self)
+        dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialeg.open()
+        return dialeg
+
     def _actualitza_titol(self) -> None:
         parts = ["Noto"]
         if self.projecte is not None:
@@ -2024,8 +2181,14 @@ class FinestraPrincipal(QMainWindow):
             self.l_estat.setText(_("sense desar") if modificat else _("desat"))
 
     def closeEvent(self, event) -> None:
-        desat = self.desa()
-        if not desat:
+        tria = DESA
+        if self._cal_preguntar():
+            tria = self.pregunta_canvis()
+            if tria is None:
+                event.ignore()
+                return
+        desat = self.desa() if tria == DESA else False
+        if not desat and tria == DESA:
             resposta = QMessageBox.question(
                 self, _("Surt"),
                 _("No s'ha pogut desar el document. Vols sortir igualment i perdre els canvis?"),
@@ -2037,6 +2200,8 @@ class FinestraPrincipal(QMainWindow):
             self.apunta_diari()
         elif self.element is not None and self.projecte is not None:
             # L'usuari surt sense desar: el text no es perd, va a .versions/ (P4).
+            if tria == DESCARTA:
+                self._sincronitza_model()
             try:
                 versions.desa(self.projecte.arrel, self.element.relatiu,
                               fitxer_codifica(self.element.document.text(), self.element.bom))

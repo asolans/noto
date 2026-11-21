@@ -299,6 +299,39 @@ class Finestra(BaseFinestra):
         self.f._afegeix_al_diccionari("canço")
         self.assertEqual((self.projecte / "diccionari.txt").read_text(encoding="utf-8"), "canço\n")
 
+    def test_menu_marques(self):
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        e = self.f.editor
+        self.escriu_al_final("\nUna paraula.")
+        text = e.text_cru()
+        cursor = e.textCursor()
+        cursor.setPosition(len(text) - len("paraula."))
+        cursor.setPosition(len(text) - 1, QTextCursor.MoveMode.KeepAnchor)
+        e.setTextCursor(cursor)
+        self.assertTrue(self.f.marca("comentari"))
+        QTest.keyClicks(e, "dubtosa")  # el cursor és dins del comentari
+        self.assertTrue(e.text_cru().endswith("\nUna {==paraula==}{>>dubtosa<<}."))
+        e.undo()
+        e.undo()  # un sol pas desfà la marca
+        self.assertEqual(e.text_cru(), text)
+        # sense selecció, al cursor; i el menú té les dues seccions
+        self.f.accions["marca_dubte"].trigger()
+        self.assertTrue(e.text_cru().endswith("\nUna paraula [?]."))
+        noms = [a.text() for a in self.f.m_marques.actions() if a.isSeparator()]
+        self.assertEqual(noms, ["Revisió", "Per a mi"])
+        # ni a la capçalera ni més enllà d'un paràgraf
+        cursor.setPosition(1)
+        e.setTextCursor(cursor)
+        abans = e.text_cru()
+        self.assertFalse(self.f.marca("afegit"))
+        cursor.setPosition(len(abans) - 20)
+        cursor.setPosition(len(abans), QTextCursor.MoveMode.KeepAnchor)
+        e.setTextCursor(cursor)
+        self.assertIn(".\n\nUna", abans[-20:])  # dos paràgrafs
+        self.assertFalse(self.f.marca("afegit"))
+        self.assertEqual(e.text_cru(), abans)
+
     def test_tipografia(self):
         self.f._canvia_preferencia("tipografia", True)
         c = self.capitol("5-proleg.md")
@@ -1502,3 +1535,152 @@ class CompilacioUI(BaseFinestra):
 
     def test_l_accio_es_a_la_paleta_i_actiu_amb_projecte(self):
         self.assertTrue(self.f.accions["compila"].isEnabled())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class DesatManual(BaseFinestra):
+    """Preferències → Desat amb el desat automàtic apagat."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.prefs.autodesat = False
+        self.f.aplica_preferencies()
+        self.c = self.capitol("10-lorem-ipsum.md")
+        self.disc = self.c.cami.read_bytes()
+        self.f.obre_element(self.c)
+        self.respostes = []
+        self.f.pregunta_canvis = lambda: self.respostes.pop(0)
+
+    def tearDown(self):
+        self.f.prefs.autodesat = True
+        super().tearDown()
+
+    def test_el_model_i_el_dialeg(self):
+        from noto.ui.preferencies import DialegPreferencies, Preferencies
+
+        self.assertTrue(Preferencies().autodesat)
+        p = Preferencies(autodesat=False, autodesat_s=7)
+        p.desa()
+        try:
+            self.assertEqual(Preferencies.llegeix(), p)
+            d = DialegPreferencies(p, self.f.editor.font_per_defecte)
+            self.assertFalse(d.autodesat_actiu.isChecked())
+            self.assertFalse(d.autodesat.isEnabled())  # l'interval no té sentit sense autodesat
+            d.autodesat_actiu.setChecked(True)
+            self.assertTrue(d.autodesat.isEnabled())
+            self.assertEqual((d.valors().autodesat, d.valors().autodesat_s), (True, 7))
+            d.close()
+        finally:
+            Preferencies().desa()
+
+    def test_no_desa_sol_pero_guarda_la_recuperacio(self):
+        self.escriu_al_final(" manual")
+        self.assertFalse(self.f._t_autodesat.isActive())
+        self.assertTrue(self.f._t_recuperacio.isActive())
+        self.f.guarda_recuperacio()
+        self.assertEqual([p.relatiu for p in self.f.recuperacio.pendents(self.projecte)], [self.c.relatiu])
+        self.assertEqual(self.c.cami.read_bytes(), self.disc)
+        self.assertTrue(self.f.desa())  # Ctrl+S
+        self.assertNotEqual(self.c.cami.read_bytes(), self.disc)
+        self.assertEqual(self.f.recuperacio.pendents(self.projecte), [])
+
+    def test_tornar_a_activar_l_autodesat(self):
+        self.f.prefs.autodesat = True
+        self.f.aplica_preferencies()
+        self.escriu_al_final(" auto")
+        self.assertTrue(self.f._t_autodesat.isActive())
+
+    def test_canviar_de_document_pregunta(self):
+        from noto.nucli import versions
+        from noto.ui.finestra import DESA, DESCARTA
+
+        altre = self.capitol("30-consectetur.md")
+        self.escriu_al_final(" primer")
+        self.respostes = [None]  # cancel·la: es queda on era, amb els canvis
+        self.assertFalse(self.f.obre_element(altre))
+        self.assertIs(self.f.element, self.c)
+        self.assertTrue(self.f.editor.document().isModified())
+        abans = set(versions.llista(self.projecte, self.c.relatiu))
+        self.respostes = [DESCARTA]  # no desa, però el text va a .versions/
+        self.assertTrue(self.f.obre_element(altre))
+        self.assertEqual(self.c.cami.read_bytes(), self.disc)
+        noves = set(versions.llista(self.projecte, self.c.relatiu)) - abans
+        self.assertEqual(len(noves), 1)
+        self.assertIn(" primer", noves.pop().read_text(encoding="utf-8"))
+        self.assertFalse(self.c.modificat)
+        self.assertEqual(self.f.recuperacio.pendents(self.projecte), [])
+        self.respostes = [DESA]
+        self.escriu_al_final(" segon")
+        self.assertTrue(self.f.obre_element(self.c))
+        self.assertIn(" segon", altre.cami.read_text(encoding="utf-8"))
+        self.assertEqual(self.respostes, [])
+
+    def test_sense_canvis_no_pregunta(self):
+        self.assertTrue(self.f.obre_element(self.capitol("20-dolor-sit.md")))
+
+    def test_tancar_pregunta(self):
+        from noto.ui.finestra import DESA
+
+        self.escriu_al_final(" tancant")
+        self.respostes = [None]
+        self.assertFalse(self.f.close())  # cancel·la
+        self.assertEqual(self.c.cami.read_bytes(), self.disc)
+        self.respostes = [DESA]
+        self.assertTrue(self.f.close())
+        self.assertIn(" tancant", self.c.cami.read_text(encoding="utf-8"))
+
+    def test_tancar_sense_desar(self):
+        from noto.nucli import versions
+        from noto.ui.finestra import DESCARTA
+
+        self.escriu_al_final(" perdut")
+        abans = set(versions.llista(self.projecte, self.c.relatiu))
+        self.respostes = [DESCARTA]
+        self.assertTrue(self.f.close())
+        self.assertEqual(self.c.cami.read_bytes(), self.disc)
+        noves = set(versions.llista(self.projecte, self.c.relatiu)) - abans
+        self.assertIn(" perdut", noves.pop().read_text(encoding="utf-8"))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class Ajuda(BaseFinestra):
+    def test_el_menu_ajuda_va_l_ultim_sense_tecles_repetides(self):
+        menus = [a for a in self.f.menuBar().actions() if a.menu() is not None]
+        self.assertEqual(menus[-1].text(), "&Ajuda")
+        lletres = [a.text().split("&")[1][0].lower() for a in menus if "&" in a.text()]
+        self.assertEqual(lletres.count("a"), 1)
+        dins = [a.text() for a in menus[-1].menu().actions() if a.text()]
+        lletres = [t.split("&")[1][0].lower() for t in dins]
+        self.assertEqual(len(lletres), len(set(lletres)), dins)
+        for id_ in ("ajuda", "quant_a", "quant_a_qt"):
+            self.assertIn(id_, self.f.accions)
+        self.assertIn("F1", [d.toString() for d in self.f.accions["ajuda"].shortcuts()])
+
+    def test_l_ajuda_explica_el_format_i_les_dreceres(self):
+        d = self.f.mostra_ajuda()
+        text = d.text.toPlainText()
+        for tros in ("{++", "{~~", "{>>", "%%", "TODO", "[?]", "###", "[[", "Ctrl+S", "F1", "Desa"):
+            self.assertIn(tros, text)
+        self.assertNotIn("{{dreceres}}", text)
+        d.close()
+
+    def test_l_ajuda_mostra_les_dreceres_canviades(self):
+        self.f.prefs.dreceres["desa"] = "Ctrl+Alt+D"
+        self.f.aplica_preferencies()
+        try:
+            d = self.f.mostra_ajuda()
+            self.assertIn("Ctrl+Alt+D", d.text.toPlainText())
+            d.close()
+        finally:
+            del self.f.prefs.dreceres["desa"]
+            self.f.aplica_preferencies()
+
+    def test_quant_a(self):
+        from noto import __version__
+
+        d = self.f.mostra_quant_a()
+        text = d.text.text()
+        self.assertEqual(__version__, "0.1.0")
+        for tros in (f"Noto {__version__}", "Llicència", "https://github.com/asolans/noto"):
+            self.assertIn(tros, text)
+        d.close()

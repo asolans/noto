@@ -1,0 +1,72 @@
+"""Menú Ajuda: l'ajuda d'ús (`noto/dades/ajuda.md`) i la finestra Quant a Noto.
+
+Els colors són els de la paleta (els enllaços, el rol Link), perquè segueixin el tema.
+"""
+
+from __future__ import annotations
+
+import html
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QTextBrowser, QVBoxLayout
+
+from .. import __version__
+from ..i18n import _
+
+DADES = Path(__file__).resolve().parents[1] / "dades"
+FITXER_AJUDA = DADES / "ajuda.md"
+REPOSITORI = "https://github.com/asolans/noto"
+MARCA_DRECERES = "{{dreceres}}"
+
+
+def text_ajuda(dreceres: list[tuple[str, str]]) -> str:
+    """El Markdown de l'ajuda, amb la taula de `dreceres` (nom de l'acció, tecles) on hi ha la marca."""
+    files = [f"| {nom} | {tecles or '—'} |" for nom, tecles in dreceres]
+    taula = "\n".join([f"| {_('Acció')} | {_('Drecera')} |", "|---|---|", *files])
+    return FITXER_AJUDA.read_text(encoding="utf-8").replace(MARCA_DRECERES, taula)
+
+
+class DialegAjuda(QDialog):
+    def __init__(self, markdown: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(_("Ajuda de Noto"))
+        self.text = QTextBrowser()
+        self.text.setOpenExternalLinks(True)
+        self.text.setMarkdown(markdown)
+        botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        botons.rejected.connect(self.reject)
+        capsa = QVBoxLayout(self)
+        capsa.addWidget(self.text)
+        capsa.addWidget(botons)
+        self.resize(QSize(640, 640))
+
+
+class DialegQuantA(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(_("Quant a Noto"))
+        icona = QLabel()
+        icona.setPixmap(QIcon(str(DADES / "noto.svg")).pixmap(64, 64))
+        icona.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.text = QLabel(
+            f"<h2>Noto {html.escape(__version__)}</h2>"
+            f"<p>{html.escape(_('Escriure, organitzar llibres i fer recerca, en una sola aplicació.'))}</p>"
+            f"<p>{html.escape(_('Els projectes són carpetes de Markdown, compatibles amb Fàbula i Obsidian.'))}</p>"
+            f"<p><b>{html.escape(_('Llicència:'))}</b> {html.escape(_('Encara per decidir. Mentre no es decideixi, tots els drets reservats.'))}</p>"
+            f'<p><a href="{REPOSITORI}">{REPOSITORI}</a></p>'
+        )
+        self.text.setTextFormat(Qt.TextFormat.RichText)
+        self.text.setOpenExternalLinks(True)
+        self.text.setWordWrap(True)
+        self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        fila = QHBoxLayout()
+        fila.addWidget(icona)
+        fila.addWidget(self.text, 1)
+        botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        botons.rejected.connect(self.reject)
+        capsa = QVBoxLayout(self)
+        capsa.addLayout(fila)
+        capsa.addWidget(botons)
+        self.setMinimumWidth(420)

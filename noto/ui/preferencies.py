@@ -52,6 +52,7 @@ class Preferencies:
     corrector: bool = True
     idioma: str = "ca"  # quan ni el document ni el projecte no en diuen
     # Desat
+    autodesat: bool = True  # apagat: només es desa amb Ctrl+S (o en preguntar-ho)
     autodesat_s: int = 3
     # Aparença
     tema: str = temes.SISTEMA
@@ -70,6 +71,7 @@ class Preferencies:
         "enfocament": "editor/enfocament",
         "corrector": "editor/corrector",
         "idioma": "corrector/idioma",
+        "autodesat": "desat/autodesat",
         "autodesat_s": "desat/autodesat_s",
         "tema": "aparenca/tema",
         "dreceres": "dreceres",  # un grup sencer, no una clau
@@ -198,12 +200,18 @@ class DialegPreferencies(QDialog):
         # -- Desat
         desat = QWidget()
         f = QFormLayout(desat)
+        self.autodesat_actiu = QCheckBox(_("Desa automàticament"))
         self.autodesat = QSpinBox(suffix=" s")
         self.autodesat.setRange(1, 60)
-        f.addRow(_("Desa automàticament després de:"), self.autodesat)
+        self.autodesat_actiu.toggled.connect(self.autodesat.setEnabled)
+        f.addRow(self.autodesat_actiu)
+        f.addRow(_("Desa després de deixar d'escriure:"), self.autodesat)
         nota = QLabel(_(
-            "Noto desa sol quan deixes d'escriure aquesta estona, quan canvies de document i "
-            "quan surts. Abans del primer desat de cada document en guarda una còpia a .versions/."
+            "Amb el desat automàtic, Noto desa sol quan deixes d'escriure aquesta estona, quan canvies "
+            "de document i quan surts. Si l'apagues, només desa amb Ctrl+S, i en canviar de document o "
+            "en sortir pregunta què fer amb els canvis. En tots dos casos es guarda una còpia de "
+            "recuperació per si hi ha una fallada, i abans del primer desat de cada document se'n "
+            "guarda una còpia a .versions/."
         ))
         nota.setWordWrap(True)
         f.addRow(nota)
@@ -289,6 +297,8 @@ class DialegPreferencies(QDialog):
         i = self.idioma.findData(p.idioma)
         self.idioma.setCurrentIndex(i if i >= 0 else 0)
         self.autodesat.setValue(p.autodesat_s)
+        self.autodesat_actiu.setChecked(p.autodesat)
+        self.autodesat.setEnabled(p.autodesat)
         i = self.tema.findData(p.tema)
         self.tema.setCurrentIndex(i if i >= 0 else 0)
         self._dreceres_mostrades = {}
@@ -350,6 +360,7 @@ class DialegPreferencies(QDialog):
             enfocament=self.enfocament.isChecked(),
             corrector=self.corrector.isChecked(),
             idioma=self.idioma.currentData(),
+            autodesat=self.autodesat_actiu.isChecked(),
             autodesat_s=self.autodesat.value(),
             tema=self.tema.currentData(),
             dreceres=self._dreceres(self._mostrades),

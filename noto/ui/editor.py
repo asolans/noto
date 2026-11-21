@@ -23,7 +23,7 @@ from PySide6.QtGui import (
     QTextFormat,
 )
 from PySide6.QtGui import QFontMetricsF, QResizeEvent, QTextDocument
-from PySide6.QtWidgets import QApplication, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit
+from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit
 
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
@@ -41,6 +41,7 @@ _RE_BLOC_CODI = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _RE_TITOL = re.compile(r"^(#{1,6})([ \t].*|)$")
 _RE_CLAU_YAML = re.compile(r"^([^\s#:][^:]*:)")
 _RE_ADRECA = re.compile(r"\b[a-z][a-z0-9+.\-]*://\S+", re.I)
+_RE_PER_FER = re.compile(r"\bTODO\b|\[\?\]")  # els que avisa la compilació (§13)
 
 # Propietat dels formats on el corrector no ha de mirar (codi, enllaços…).
 NO_CORREGIR = QTextFormat.Property.UserProperty + 1
@@ -106,6 +107,7 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_tret = fmt(vermell, ratllat=True)
         self.f_ressalt = fmt(fons_=groc)
         self.f_nota_revisio = fmt(atenuat, cursiva=True, fons_=groc)
+        self.f_per_fer = fmt(vermell, negreta=True, corregir=False)  # TODO i [?]
         self.f_negreta = fmt(negreta=True)
         self.f_cursiva = fmt(cursiva=True)
         self.rehighlight()
@@ -198,6 +200,8 @@ class Ressaltador(QSyntaxHighlighter):
         ):
             for m in re.finditer(patro, text):
                 self._marca(m.start(), m.end(), f, 3, 3)
+        for m in _RE_PER_FER.finditer(text):
+            self.setFormat(m.start(), m.end() - m.start(), self.f_per_fer)
         for m in re.finditer(r"\{~~(.*?)~>(.*?)~~\}", text):
             self._marca(m.start(1) - 3, m.end(1) + 2, self.f_tret, 3, 2)
             self._marca(m.start(2), m.end(), self.f_afegit, 0, 3)
@@ -294,6 +298,7 @@ class Editor(QPlainTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
         # Un document nou amb la maquetació ja posada: si es canvia la d'un document
         # que ja és a l'editor, l'editor no li passa l'amplada i les línies no s'ajusten.
         document = QTextDocument(self)
@@ -377,6 +382,9 @@ class Editor(QPlainTextEdit):
             noves += [afegeix, ignora]
             menu.insertActions(primera, noves)
             menu.insertSeparator(primera)
+        if self.menu_marques is not None:
+            menu.addSeparator()
+            menu.addMenu(self.menu_marques)
         menu.exec(event.globalPos())
 
     def _paraula_incorrecta_a(self, pos) -> tuple[int, int, str] | None:
