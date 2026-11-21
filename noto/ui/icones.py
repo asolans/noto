@@ -21,22 +21,26 @@ def existeix(nom: str) -> bool:
     return (CARPETA / f"{nom}.svg").is_file()
 
 
-def icona(nom: str, color: QColor) -> QIcon:
-    """La icona `nom`, pintada amb `color`. Buida si no n'hi ha."""
+def icona(nom: str, color: QColor, premuda: QColor | None = None) -> QIcon:
+    """La icona `nom`, pintada amb `color` i, si és un botó premut, amb `premuda`. Buida si no n'hi ha."""
     try:
         svg = (CARPETA / f"{nom}.svg").read_text(encoding="utf-8")
     except OSError:
         return QIcon()
-    renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", color.name()).encode("utf-8")))
-    if not renderer.isValid():
-        return QIcon()
     resultat = QIcon()
-    for mida in MIDES:
-        pixmap = QPixmap(mida, mida)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        pintor = QPainter(pixmap)
-        pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
-        renderer.render(pintor, QRectF(0, 0, mida, mida))
-        pintor.end()
-        resultat.addPixmap(pixmap)
+    estats = [(color, QIcon.State.Off)]
+    if premuda is not None and premuda != color:
+        estats.append((premuda, QIcon.State.On))
+    for c, estat in estats:
+        renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", c.name()).encode("utf-8")))
+        if not renderer.isValid():
+            return QIcon()
+        for mida in MIDES:
+            pixmap = QPixmap(mida, mida)
+            pixmap.fill(Qt.GlobalColor.transparent)
+            pintor = QPainter(pixmap)
+            pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+            renderer.render(pintor, QRectF(0, 0, mida, mida))
+            pintor.end()
+            resultat.addPixmap(pixmap, QIcon.Mode.Normal, estat)
     return resultat

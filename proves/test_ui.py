@@ -1325,6 +1325,17 @@ class Temes(BaseFinestra):
         self.assertEqual(self.fons(), original)
         self.assertEqual(temes.actual(), "sistema")
 
+    def test_temes_de_phileas(self):
+        from noto.ui import temes
+        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True),
+                                 ("wordperfect", "#0000aa", True)):
+            self.f.accions[f"tema_{codi}"].trigger()
+            self.assertEqual(temes.actual(), codi)
+            self.assertEqual(self.fons(), fons)
+            self.assertEqual(temes.es_fosc(codi), fosc)
+            self.assertTrue(self.f.accions[f"tema_{codi}"].isChecked())
+        self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
+
     def test_es_recorda(self):
         from noto.ui.preferencies import Preferencies
         self.f.accions["tema_fosc"].trigger()

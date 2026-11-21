@@ -525,11 +525,15 @@ class FinestraPrincipal(QMainWindow):
         if not hasattr(self, "botons_barra"):
             return
         # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
-        color = QApplication.palette().color(QPalette.ColorRole.ButtonText)
+        # El color del text, perquè el marc té el fons del text; premut, el botó té el fons
+        # dels botons i la icona, el seu color (a WordPerfect, el text és blau i els botons, grisos).
+        pal = QApplication.palette()
+        color = pal.color(QPalette.ColorRole.Text)
+        premuda = pal.color(QPalette.ColorRole.ButtonText)
         for id_, boto in self.botons_barra.items():
             a = boto.defaultAction()
             if icones.existeix(id_):
-                a.setIcon(icones.icona(id_, color))
+                a.setIcon(icones.icona(id_, color, premuda))
             if a.icon().isNull():
                 boto.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         for marc in self._grups_barra:

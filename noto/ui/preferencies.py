@@ -225,7 +225,7 @@ class DialegPreferencies(QDialog):
             self.tema.addItem(nom, codi)
         f.addRow(_("Tema:"), self.tema)
         nota = QLabel(_(
-            "«Del sistema» fa servir els colors de l'escriptori. Clar i Fosc són iguals a tot arreu. "
+            "«Del sistema» fa servir els colors de l'escriptori; els altres són iguals a tot arreu. "
             "També es canvia a Visualitza → Tema."
         ))
         nota.setWordWrap(True)

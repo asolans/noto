@@ -4,9 +4,13 @@ Un tema és una taula de colors per a cada rol de la paleta de Qt. L'editor, el
 ressaltat del Markdown, l'enfocament i els panells en treuen tots els colors, de
 manera que canviar el tema és canviar la paleta de l'aplicació.
 
-De moment n'hi ha tres: el del sistema (el que dona l'escriptori, sense tocar
-res), un de clar i un de fosc, tots dos genèrics. Més endavant, un tema propi
-serà una taula més (per exemple, llegida d'un fitxer de text, P1).
+Hi ha el del sistema (el que dona l'escriptori, sense tocar res), un de clar i
+un de fosc, genèrics, i els de Phileas: el seu fosc (colors suaus sobre gris
+molt fosc), Sèpia (tinta
+marró sobre paper crema), Fòsfor (la pantalla verda d'un ordinador antic) i
+WordPerfect (el 5.1 per a DOS: text gris sobre blau, menús grisos). Més
+endavant, un tema propi serà una taula més (per exemple, llegida d'un fitxer de
+text, P1).
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from PySide6.QtWidgets import QApplication, QStyleFactory
 from ..i18n import _
 
 SISTEMA, CLAR, FOSC = "sistema", "clar", "fosc"
+FOSC_PHILEAS, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "sepia", "fosfor", "wordperfect"
 
 R = QPalette.ColorRole
 
@@ -43,21 +48,80 @@ COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
         R.ToolTipBase: "#3a3a3a", R.ToolTipText: "#e3e3e3", R.PlaceholderText: "#8c8c8c",
         R.Accent: "#3d7fd1",
     },
+    # El fosc de Phileas: colors suaus sobre un negre blavós (el fons del terminal on
+    # s'hi fa servir, no el #1d1f21 de la seva paleta de consola), la selecció en blau
+    # pissarra i els accents en cian i lila.
+    FOSC_PHILEAS: {
+        R.Window: "#1e1b2a", R.WindowText: "#c5c8c6",
+        R.Base: "#171421", R.AlternateBase: "#1b1826", R.Text: "#c5c8c6",
+        R.Button: "#262336", R.ButtonText: "#c5c8c6", R.BrightText: "#eaeaea",
+        R.Light: "#383450", R.Midlight: "#2e2b42", R.Mid: "#2c2940", R.Dark: "#0f0d16", R.Shadow: "#08070c",
+        R.Highlight: "#34506a", R.HighlightedText: "#eaeaea",
+        R.Link: "#81a2be", R.LinkVisited: "#b294bb",
+        R.ToolTipBase: "#262336", R.ToolTipText: "#c5c8c6", R.PlaceholderText: "#7a7c7a",
+        R.Accent: "#8abeb7",
+    },
+    # Tinta marró sobre paper crema; la selecció, d'un to més torrat del mateix paper.
+    SEPIA: {
+        R.Window: "#eadfc4", R.WindowText: "#433422",
+        R.Base: "#f4ecd8", R.AlternateBase: "#efe5cd", R.Text: "#433422",
+        R.Button: "#e4d6b6", R.ButtonText: "#433422", R.BrightText: "#fffaf0",
+        R.Light: "#fffaf0", R.Midlight: "#f0e6cf", R.Mid: "#b8a684", R.Dark: "#a89878", R.Shadow: "#6b5b3f",
+        R.Highlight: "#d8c598", R.HighlightedText: "#1f160c",
+        R.Link: "#2f4f6f", R.LinkVisited: "#8b3a1a",
+        R.ToolTipBase: "#fffaf0", R.ToolTipText: "#433422", R.PlaceholderText: "#8a7a5a",
+        R.Accent: "#7b5b33",
+    },
+    # Un sol verd sobre negre verdós; la selecció, en vídeo invers.
+    FOSFOR: {
+        R.Window: "#0d170d", R.WindowText: "#33dd55",
+        R.Base: "#0a120a", R.AlternateBase: "#0f1c0f", R.Text: "#33dd55",
+        R.Button: "#132213", R.ButtonText: "#33dd55", R.BrightText: "#88ffaa",
+        R.Light: "#1f3a1f", R.Midlight: "#1a2e1a", R.Mid: "#163016", R.Dark: "#050a05", R.Shadow: "#000000",
+        R.Highlight: "#33dd55", R.HighlightedText: "#0a120a",
+        R.Link: "#88ffaa", R.LinkVisited: "#ffb000",
+        R.ToolTipBase: "#132213", R.ToolTipText: "#88ffaa", R.PlaceholderText: "#2f9a43",
+        R.Accent: "#33dd55",
+    },
+    # La paleta CGA: el text, gris sobre blau; els menús i els panells, grisos amb
+    # text negre, com els programes de DOS; la selecció, blanc sobre negre. El
+    # text atenuat és un gris blavós: el gris fosc de la CGA no es llegeix sobre el blau.
+    WORDPERFECT: {
+        R.Window: "#aaaaaa", R.WindowText: "#000000",
+        R.Base: "#0000aa", R.AlternateBase: "#00008f", R.Text: "#aaaaaa",
+        R.Button: "#aaaaaa", R.ButtonText: "#000000", R.BrightText: "#ffffff",
+        R.Light: "#ffffff", R.Midlight: "#d4d4d4", R.Mid: "#808080", R.Dark: "#555555", R.Shadow: "#000000",
+        R.Highlight: "#000000", R.HighlightedText: "#ffffff",
+        R.Link: "#55ffff", R.LinkVisited: "#ff55ff",
+        R.ToolTipBase: "#00aaaa", R.ToolTipText: "#000000", R.PlaceholderText: "#7d7dd0",
+        R.Accent: "#00aaaa",
+    },
 }
 _DESACTIVATS = {
     CLAR: {R.WindowText: "#9a9a9a", R.Text: "#9a9a9a", R.ButtonText: "#9a9a9a", R.Base: "#f4f4f4"},
     FOSC: {R.WindowText: "#6e6e6e", R.Text: "#6e6e6e", R.ButtonText: "#6e6e6e", R.Base: "#262626"},
+    FOSC_PHILEAS: {R.WindowText: "#5c5a66", R.Text: "#5c5a66", R.ButtonText: "#5c5a66", R.Base: "#1b1826"},
+    SEPIA: {R.WindowText: "#a89878", R.Text: "#a89878", R.ButtonText: "#a89878", R.Base: "#efe6d0"},
+    FOSFOR: {R.WindowText: "#1f5f2f", R.Text: "#1f5f2f", R.ButtonText: "#1f5f2f", R.Base: "#0d160d"},
+    WORDPERFECT: {R.WindowText: "#555555", R.Text: "#5555aa", R.ButtonText: "#555555", R.Base: "#00008f"},
 }
 
 
 def noms() -> list[tuple[str, str]]:
     """(identificador, nom per mostrar), en l'ordre dels menús."""
-    return [(SISTEMA, _("Del sistema")), (CLAR, _("Clar")), (FOSC, _("Fosc"))]
+    return [(SISTEMA, _("Del sistema")), (CLAR, _("Clar")), (FOSC, _("Fosc")),
+            (FOSC_PHILEAS, _("Fosc Phileas")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
 
 
 def nom_accio(tema: str) -> str:
     """El nom al menú i a les dreceres, que s'ha d'entendre sol (a la paleta d'ordres)."""
-    return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc")}[tema]
+    return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc"),
+            FOSC_PHILEAS: _("Tema fosc Phileas"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
+
+
+def es_fosc(tema: str) -> bool:
+    """Si el fons del text és fosc (per a la barra de títol i els diàlegs del sistema)."""
+    return QColor(COLORS[tema][R.Base]).lightness() < 128
 
 
 def paleta(tema: str) -> QPalette:
@@ -104,6 +168,6 @@ def aplica(tema: str) -> bool:
         app.setStyle("Fusion")
         app.setPalette(paleta(tema))
         # La barra de títol i els diàlegs del sistema, si la plataforma ho permet.
-        hints.setColorScheme(Qt.ColorScheme.Dark if tema == FOSC else Qt.ColorScheme.Light)
+        hints.setColorScheme(Qt.ColorScheme.Dark if es_fosc(tema) else Qt.ColorScheme.Light)
     _Estat.tema = tema
     return True
