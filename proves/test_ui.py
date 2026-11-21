@@ -1457,3 +1457,48 @@ class OutlinerUI(BaseFinestra):
         self.f._escapa()
         self.assertFalse(self.f.outliner_visible())
         self.assertTrue(self.f.editor.isVisible())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class CompilacioUI(BaseFinestra):
+    def test_compila_el_que_es_veu_sense_desar(self):
+        from noto.nucli import compilacio as comp
+        c = self.capitol("5-proleg.md")
+        abans = c.cami.read_bytes()
+        self.f.obre_element(c)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " Encara no desat.")
+        desti = self.tmp / "llibre.md"
+        self.f.demana_compilacio = lambda: (comp.Opcions(), desti)
+        self.assertTrue(self.f.compila())
+        self.assertIn("Encara no desat.", desti.read_text(encoding="utf-8"))
+        self.assertEqual(c.cami.read_bytes(), abans)
+        self.assertTrue(self.f.editor.document().isModified())
+
+    def test_no_es_desa_dins_del_projecte_com_a_md(self):
+        from noto.nucli import compilacio as comp
+        desti = self.projecte / "llibre.md"
+        self.f.demana_compilacio = lambda: (comp.Opcions(), desti)
+        self.assertFalse(self.f.compila())
+        self.assertFalse(desti.exists())
+        self.assertEqual(len(self.missatges), 1)
+
+    def test_dialeg(self):
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        d = DialegCompila("La casa del pou", self.tmp, config())
+        self.assertEqual(d.desti(), self.tmp / "la-casa-del-pou.md")
+        i = d.c_format.findData("docx")
+        d.c_format.setCurrentIndex(i)
+        if d.te_pandoc:
+            self.assertEqual(d.desti(), self.tmp / "la-casa-del-pou.docx")
+        d.c_escenes.setCurrentIndex(d.c_escenes.findData("titols"))
+        opcions, _desti = d.valors()
+        self.assertEqual(opcions.escenes, "titols")
+        d2 = DialegCompila("La casa del pou", self.tmp, config())
+        self.assertEqual(d2.opcions().escenes, "titols")  # es recorda
+        d.close()
+        d2.close()
+
+    def test_l_accio_es_a_la_paleta_i_actiu_amb_projecte(self):
+        self.assertTrue(self.f.accions["compila"].isEnabled())

@@ -4,6 +4,8 @@
     noto comprova <carpeta>  llegeix i reescriu en memòria cada .md i comprova
                              que els bytes queden idèntics (P3)
     noto nou <carpeta> <títol>  crea un projecte Fàbula nou dins de <carpeta>
+    noto compila <carpeta> [-o fitxer]  el manuscrit en un sol text (o, amb
+                             pandoc, en .docx, .odt, .epub, .html o .pdf)
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from pathlib import Path
 
 from . import __version__
 from .i18n import _, ngettext
-from .nucli import fitxer, gestio
+from .nucli import compilacio, fitxer, gestio
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
 
@@ -125,6 +127,32 @@ def _nou(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compila(args: argparse.Namespace) -> int:
+    try:
+        p = Projecte.obre(args.carpeta)
+    except NoEsProjecte:
+        print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
+        return 2
+    opcions = compilacio.Opcions(escenes=args.escenes, paragrafs=args.paragrafs,
+                                 titols_capitol=not args.sense_titols)
+    r = compilacio.compila(p, opcions)
+    if args.sortida:
+        try:
+            compilacio.exporta(r, args.sortida)
+        except (compilacio.ErrorExportacio, OSError) as e:
+            print(e, file=sys.stderr)
+            return 2
+    else:
+        sys.stdout.write(r.text)
+    noms = {"todo": "TODO", "dubte": "[?]", "adjunt": _("adjunt tret")}
+    for a in r.avisos:
+        print(f"{a.relatiu}:{a.linia}: {noms[a.tipus]}: {a.text}", file=sys.stderr)
+    if args.sortida:
+        print(ngettext("{} capítol compilat a {}", "{} capítols compilats a {}", r.capitols)
+              .format(r.capitols, args.sortida), file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="noto", description=_("Noto, des de la línia d'ordres."))
     parser.add_argument("--version", action="version", version=f"noto {__version__}")
@@ -145,6 +173,16 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--autor")
     n.add_argument("--idioma", default="ca")
     n.set_defaults(fn=_nou)
+
+    k = sub.add_parser("compila", help=_("compila el manuscrit en un sol text"))
+    k.add_argument("carpeta")
+    k.add_argument("-o", "--sortida", help=_("fitxer de sortida; el format és el de l'extensió (sense, a la sortida estàndard)"))
+    k.add_argument("--escenes", choices=[compilacio.ESCENES_SEPARADOR, compilacio.ESCENES_TITOLS, compilacio.ESCENES_RES],
+                   default=compilacio.ESCENES_SEPARADOR, help=_("com es veuen les escenes (per defecte, %(default)s)"))
+    k.add_argument("--paragrafs", choices=[compilacio.PARAGRAFS_AUTO, compilacio.PARAGRAFS_LINIA, compilacio.PARAGRAFS_MARKDOWN],
+                   default=compilacio.PARAGRAFS_AUTO, help=_("què és un paràgraf (per defecte, %(default)s)"))
+    k.add_argument("--sense-titols", action="store_true", help=_("no posa el títol de cada capítol"))
+    k.set_defaults(fn=_compila)
 
     args = parser.parse_args(argv)
     return args.fn(args)

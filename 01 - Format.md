@@ -61,7 +61,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 Noto mostra cada línia del fitxer com un paràgraf: entre dues línies seguides s'hi veu un espai (per defecte, mitja línia; es tria a Preferències → Editor, del 0 al 200 %), però al fitxer només hi ha un salt de línia (P2, P3). Els fitxers que ja separen els paràgrafs amb una línia buida es veuen igual que abans.
 
-**Conseqüència per a l'exportació (pendent de decidir)**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. La compilació de Noto haurà de tractar cada línia com un paràgraf (per exemple, convertint els salts simples en dobles abans de passar el text a pandoc). Cal comprovar què fa Fàbula en compilar.
+**Conseqüència per a l'exportació**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. Per això la compilació (§13) posa una línia buida entre dues línies de text seguides quan el capítol és de l'estil de Noto, i no ho fa quan el capítol ja talla els paràgrafs en diverses línies. Cal comprovar què fa Fàbula en compilar **(provisional)**.
 
 ## 5. Escenes
 
@@ -177,3 +177,19 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 **En un capítol que no és obert** (l'outliner). Es fa el mateix canvi directament al fitxer: si ha canviat al disc, primer es torna a llegir; si té canvis sense desar, no es toca. Un capítol tancat només es pot tancar; per a qualsevol altre canvi cal permís.
 
 **Al document obert**. El canvi s'aplica al text de l'editor substituint només el tros que canvia: es pot desfer amb Ctrl+Z i el cursor no es mou. Després es desa de seguida. Abans del primer canvi de metadades d'un document en una sessió, si ja s'havia desat, l'estat del disc es desa a `.versions/` (P4); si encara no, ja ho fa el primer desat. Només una vegada per document i sessió, perquè cada camp del panell no en deixi una de nova.
+
+## 13. Compilació
+
+`noto/nucli/compilacio.py`, Fitxer → *Compila el manuscrit…* (Ctrl+Maj+X) i `noto compila <carpeta> [-o fitxer]`. Fa un sol text Markdown amb tots els capítols en l'ordre del manuscrit, i pandoc el converteix en el format de l'extensió (`.docx`, `.odt`, `.epub`, `.html`, `.pdf`); per a `.md` no cal pandoc. No toca cap fitxer del projecte, i a la interfície compila el que es veu a l'editor encara que no s'hagi desat. Un `.md` no es pot desar dins del projecte, perquè es llegiria com un capítol o una fitxa.
+
+- **Capçalera**: un bloc YAML per a pandoc amb `title`, `author` i `lang`, de `projecte.md`. La capçalera de cada capítol no hi va.
+- **Capítols**: cada un comença amb `# <títol>`, el títol del model (§4); el `#` del cos, si n'hi havia, es treu perquè no surti dues vegades. Es pot demanar sense títols.
+- **Escenes**: la línia `###` i la de metadades se substitueixen, segons l'opció, per una ratlla (`* * *`, que pandoc converteix en un separador), pel títol de l'escena com a `##` o per res. La ratlla no es posa si abans no hi ha text (la primera escena sense preàmbul, o una escena buida). **(provisional)**: cal veure què fa Fàbula amb les escenes.
+- **Es treuen**: els comentaris HTML (les metadades d'escena incloses) i les notes `%% %%`; si ocupaven tota la línia, la línia sencera. Els adjunts `![[…]]` es treuen i se n'avisa.
+- **Enllaços**: el text que es veu (`[[Anna Puig|l'Anna]]` → `l'Anna`, `[[el pou#Fons]]` → `el pou`).
+- **Marques de revisió** acceptades: `{++a++}` → `a`, `{--a--}` → res, `{~~a~>b~~}` → `b`, `{==a==}` → `a`, `{>>a<<}` → res. Una marca que passa d'un paràgraf a un altre no és una marca i es deixa tal com és.
+- **Codi**: el codi en línia i els blocs de codi no es toquen.
+- **Espais**: on hi havia una marca o un comentari, els espais seguits queden en un; dos espais al final d'una línia (un salt dur de Markdown) es conserven.
+- **Paràgrafs** (§4 bis): *cada línia* posa una línia buida entre dues línies de text seguides, menys entre els elements d'una llista, les files d'una taula i les línies d'una cita (que reben una `>` buida, per seguir dins de la cita). *Markdown* deixa les línies com són. *Automàtic* (per defecte) ho decideix per a cada capítol: una línia que no acaba amb un signe de final de frase i és seguida d'una que comença amb minúscula és un paràgraf tallat; si ho són almenys la meitat de les parelles de línies seguides, el capítol és Markdown.
+- **Avisos**: els `TODO` i els `[?]` es conserven al text i se n'avisa amb el fitxer i la línia (els que són dins d'un comentari o d'una nota, no). Els salts de línia de la sortida són `\n`.
+- pandoc rep el text amb `markdown-smart`: la tipografia automàtica ja és al text i no se n'ha de fer més.

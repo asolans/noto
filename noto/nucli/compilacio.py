@@ -1,0 +1,352 @@
+"""Compilació del manuscrit en un sol text (`01 - Format.md`, §13).
+
+El resultat és Markdown de pandoc: els capítols en ordre, sense capçalera
+YAML, sense metadades d'escena, sense comentaris ni notes `%% %%`, amb els
+enllaços convertits en text i les marques de revisió acceptades. Els `TODO` i
+els `[?]` es conserven i se n'avisa. A partir d'aquí, pandoc en fa qualsevol
+altre format (`exporta`).
+
+No es toca cap fitxer del projecte (P3).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import fitxer
+from .enllacos import troba as troba_enllacos
+from .marques import BLOC_CODI, CODI, COMENTARI, NOTA
+from .projecte import Capitol, Projecte
+
+# Com es veuen les escenes al text compilat.
+ESCENES_SEPARADOR = "separador"  # una ratlla (`* * *`) entre escenes
+ESCENES_TITOLS = "titols"  # el títol de l'escena, com a `##`
+ESCENES_RES = "res"  # res: el text continua
+
+# Què és un paràgraf.
+PARAGRAFS_LINIA = "linia"  # cada línia, com es veu a l'editor (§4 bis)
+PARAGRAFS_MARKDOWN = "markdown"  # una línia buida, com a Markdown estricte
+PARAGRAFS_AUTO = "auto"  # markdown si el capítol talla els paràgrafs en línies
+
+SEPARADOR = "* * *"
+
+# Formats de sortida, per l'extensió. `md` no necessita pandoc.
+FORMATS = {
+    "md": "Markdown",
+    "docx": "Word",
+    "odt": "OpenDocument",
+    "epub": "EPUB",
+    "html": "HTML",
+    "pdf": "PDF",
+}
+
+# Una marca no passa d'un paràgraf a un altre (annex A): `.` sense línia buida.
+_DINS = r"(?:(?!\n[ \t]*\r?\n).)*?"
+_RE_CRITIC = re.compile(
+    r"\{\+\+(?P<afegit>" + _DINS + r")\+\+\}"
+    r"|\{--(?P<tret>" + _DINS + r")--\}"
+    r"|\{~~(?P<vell>" + _DINS + r")~>(?P<nou>" + _DINS + r")~~\}"
+    r"|\{>>(?P<comentari>" + _DINS + r")<<\}"
+    r"|\{==(?P<ressalt>" + _DINS + r")==\}",
+    re.S,
+)
+_RE_TODO = re.compile(r"\bTODO\b")
+_RE_DUBTE = re.compile(r"\[\?\]")
+_RE_LLISTA = re.compile(r"^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+")
+_RE_TAULA = re.compile(r"^[ \t]*\|")
+_RE_CITA = re.compile(r"^[ \t]{0,3}>")
+_RE_DEFINICIO_NOTA = re.compile(r"^\[\^[^\]\s]+\]:")
+_RE_TITOL = re.compile(r"^[ \t]{0,3}#{1,6}(?:[ \t]|$)")
+_RE_SAGNAT = re.compile(r"^(?: {4}|\t)")
+# Un marcador per al codi, que no conté cap caràcter de marca.
+_MARCADOR = "\x00{}\x00"
+_RE_MARCADOR = re.compile("\x00(\\d+)\x00")
+_FINAL_DE_FRASE = set(".!?…:;»”\"')]—-*_")
+_ESCENA = "\x01"  # la línia d'una escena, fins que se sap si cal separador
+
+
+@dataclass
+class Opcions:
+    escenes: str = ESCENES_SEPARADOR
+    paragrafs: str = PARAGRAFS_AUTO
+    titols_capitol: bool = True  # cada capítol comença amb `# títol`
+
+
+@dataclass
+class Avis:
+    relatiu: str
+    linia: int  # 1 = primera línia del cos
+    tipus: str  # "todo", "dubte", "adjunt"
+    text: str
+
+
+@dataclass
+class Resultat:
+    text: str
+    capitols: int
+    avisos: list[Avis] = field(default_factory=list)
+
+    def compte(self, tipus: str) -> int:
+        return sum(1 for a in self.avisos if a.tipus == tipus)
+
+
+def compila(projecte: Projecte, opcions: Opcions | None = None,
+            capitols: list[Capitol] | None = None) -> Resultat:
+    """El manuscrit compilat (o només els `capitols` donats, en el seu ordre)."""
+    opcions = opcions or Opcions()
+    capitols = projecte.capitols if capitols is None else capitols
+    avisos: list[Avis] = []
+    trossos = [_capcalera_pandoc(projecte)]
+    for c in capitols:
+        cos = compila_capitol(c, opcions, avisos)
+        if cos:
+            trossos.append(cos)
+    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos)
+
+
+def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
+                    avisos: list[Avis] | None = None) -> str:
+    opcions = opcions or Opcions()
+    avisos = avisos if avisos is not None else []
+    cos = capitol.document.cos
+    estructura = capitol.estructura
+    zones = capitol._zones()
+
+    # 1. Canvis sobre el cos original, per posicions: (inici, fi, nou text).
+    canvis: list[tuple[int, int, str]] = []
+    codi: list[str] = []
+    if estructura.titol_lloc is not None:
+        ini = cos.rfind("\n", 0, estructura.titol_lloc[0]) + 1
+        canvis.append((ini, _fi_de_linia(cos, ini), ""))
+    for e in estructura.escenes:
+        fi = e.meta_fi if e.meta_fi is not None else _fi_de_linia(cos, e.inici)
+        canvis.append((e.inici, fi, _ESCENA + _sense_enllacos(e.titol) + "\n"))
+    for z in zones:
+        if z.tipus in (COMENTARI, NOTA):
+            canvis.append(_linia_sencera(cos, z.inici, z.fi, ""))
+        elif z.tipus in (CODI, BLOC_CODI):
+            tros = cos[z.inici : z.fi]
+            codi.append(tros)
+            salt = "\n" if tros.endswith("\n") else ""  # un bloc acaba amb el salt de línia
+            canvis.append((z.inici, z.fi, _MARCADOR.format(len(codi) - 1) + salt))
+    for l in capitol.enllacos:
+        if l.adjunt:
+            avisos.append(Avis(capitol.relatiu, _num_linia(cos, l.inici), "adjunt", cos[l.inici : l.fi]))
+            canvis.append((l.inici, l.fi, ""))
+        else:
+            canvis.append((l.inici, l.fi, l.visible))
+    text = _aplica(cos, canvis)
+
+    # 2. Revisió acceptada (el codi ja no hi és).
+    text = _RE_CRITIC.sub(_accepta, text)
+
+    # 3. Paràgrafs, escenes i línies buides.
+    text = text.replace("\r\n", "\n")
+    linies = text.split("\n")
+    paragrafs = opcions.paragrafs
+    if paragrafs == PARAGRAFS_AUTO:
+        paragrafs = PARAGRAFS_MARKDOWN if linies_tallades(linies) else PARAGRAFS_LINIA
+    if paragrafs == PARAGRAFS_LINIA:
+        linies = _cada_linia_un_paragraf(linies)
+    text = _escenes("\n".join(linies), opcions.escenes)
+    text = re.sub(r"(?<=\S) {2,}(?=\S)", " ", text)  # el lloc d'una marca o d'un comentari tret
+    text = re.sub(r"^[ \t]+$|(?<=\S) $", "", text, flags=re.M)  # dos espais al final són un salt
+    text = re.sub(r"\n{3,}", "\n\n", text).strip("\n")
+    text = _RE_MARCADOR.sub(lambda m: codi[int(m.group(1))].replace("\r\n", "\n").rstrip("\n"), text)
+
+    if opcions.titols_capitol:
+        text = f"# {capitol.titol}\n\n{text}" if text else f"# {capitol.titol}"
+
+    # 4. El que s'ha de revisar abans de publicar (al text original, per la línia).
+    for patro, tipus in ((_RE_TODO, "todo"), (_RE_DUBTE, "dubte")):
+        for m in patro.finditer(cos):
+            z = zones.a(m.start())
+            if z is None or z.tipus not in (COMENTARI, NOTA):
+                avisos.append(Avis(capitol.relatiu, _num_linia(cos, m.start()), tipus, _linia_de(cos, m.start())))
+    return text
+
+
+def _capcalera_pandoc(projecte: Projecte) -> str:
+    """El bloc de metadades de pandoc; `json.dumps` dona cadenes YAML vàlides."""
+    camps = [("title", projecte.titol)]
+    if projecte.autor:
+        camps.append(("author", projecte.autor))
+    if projecte.idioma:
+        camps.append(("lang", projecte.idioma))
+    linies = [f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in camps]
+    return "---\n" + "\n".join(linies) + "\n---"
+
+
+def _sense_enllacos(text: str) -> str:
+    return _aplica(text, [(l.inici, l.fi, "" if l.adjunt else l.visible) for l in troba_enllacos(text)])
+
+
+def _accepta(m: re.Match) -> str:
+    if m.group("afegit") is not None:
+        return m.group("afegit")
+    if m.group("nou") is not None:
+        return m.group("nou")
+    if m.group("ressalt") is not None:
+        return m.group("ressalt")
+    return ""  # el que es treu i els comentaris
+
+
+def _aplica(text: str, canvis: list[tuple[int, int, str]]) -> str:
+    """Aplica els canvis per ordre; si un se'n solapa amb un d'anterior, es descarta."""
+    sortida, pos = [], 0
+    for inici, fi, nou in sorted(canvis, key=lambda c: (c[0], -c[1])):
+        if inici < pos:
+            continue
+        sortida.append(text[pos:inici])
+        sortida.append(nou)
+        pos = fi
+    sortida.append(text[pos:])
+    return "".join(sortida)
+
+
+def _fi_de_linia(text: str, pos: int) -> int:
+    i = text.find("\n", pos)
+    return len(text) if i < 0 else i + 1
+
+
+def _linia_sencera(text: str, inici: int, fi: int, nou: str) -> tuple[int, int, str]:
+    """Si el tros ocupa tota la línia (només amb espais al voltant), la treu sencera."""
+    ini_linia = text.rfind("\n", 0, inici) + 1
+    fi_linia = _fi_de_linia(text, fi) if not text[fi - 1 : fi] == "\n" else fi
+    abans = text[ini_linia:inici]
+    despres = text[fi:fi_linia]
+    if not abans.strip() and not despres.strip():
+        return ini_linia, fi_linia, nou
+    return inici, fi, nou
+
+
+def _num_linia(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def _linia_de(text: str, pos: int) -> str:
+    return text[text.rfind("\n", 0, pos) + 1 : _fi_de_linia(text, pos)].strip()
+
+
+def _junts(anterior: str, actual: str) -> bool:
+    """Dues línies seguides que han d'anar juntes encara que cada línia sigui un paràgraf."""
+    if _RE_TAULA.match(anterior) and _RE_TAULA.match(actual):
+        return True
+    if _RE_LLISTA.match(actual) and (_RE_LLISTA.match(anterior) or anterior.startswith((" ", "\t"))):
+        return True
+    if actual.startswith((" ", "\t")) and (_RE_LLISTA.match(anterior) or anterior.startswith((" ", "\t"))):
+        return True  # continuació d'un element de llista o text sagnat
+    return False
+
+
+def _es_prosa(linia: str) -> bool:
+    return bool(linia.strip()) and not linia.startswith(_ESCENA) and not _RE_TITOL.match(linia) \
+        and not _RE_MARCADOR.fullmatch(linia.strip())
+
+
+def linies_tallades(linies: list[str]) -> bool:
+    """Si el text talla els paràgrafs en diverses línies (Markdown estricte).
+
+    Una línia que no acaba amb un signe de final de frase i és seguida d'una
+    que comença amb minúscula és un paràgraf tallat. Si ho són almenys la
+    meitat de les parelles de línies de prosa seguides, el text és d'aquest
+    estil; si no, és l'estil de Noto, una línia per paràgraf (§4 bis).
+    """
+    parelles = tallades = 0
+    for anterior, l in zip(linies, linies[1:]):
+        if not (_es_prosa(anterior) and _es_prosa(l)) or _junts(anterior, l) \
+                or _RE_CITA.match(anterior) or _RE_DEFINICIO_NOTA.match(l):
+            continue
+        parelles += 1
+        final = anterior.rstrip()[-1]
+        if final not in _FINAL_DE_FRASE and l.lstrip()[0].islower():
+            tallades += 1
+    return parelles > 0 and 2 * tallades >= parelles
+
+
+def _cada_linia_un_paragraf(linies: list[str]) -> list[str]:
+    """Una línia buida entre dues línies de text seguides (§4 bis)."""
+    sortida: list[str] = []
+    for l in linies:
+        if sortida and sortida[-1].strip() and l.strip() and not _junts(sortida[-1], l):
+            if _RE_CITA.match(sortida[-1]) and _RE_CITA.match(l):
+                sortida.append(">")  # un paràgraf nou dins de la mateixa cita
+            else:
+                sortida.append("")
+        sortida.append(l)
+    return sortida
+
+
+def _escenes(text: str, mode: str) -> str:
+    """Converteix les línies d'escena segons el mode.
+
+    La primera escena no porta separador si abans no hi ha text (el preàmbul
+    és buit), i tampoc no se'n posen dos de seguits.
+    """
+    linies = text.split("\n")
+    sortida: list[str] = []
+    hi_ha_text = False
+    for l in linies:
+        if l.startswith(_ESCENA):
+            titol = l[len(_ESCENA):]
+            if mode == ESCENES_TITOLS:
+                nou = f"## {titol}" if titol.strip() else ""
+            elif mode == ESCENES_SEPARADOR and hi_ha_text:
+                nou = SEPARADOR
+            else:
+                nou = ""
+            sortida += ["", nou, ""] if nou else [""]
+            hi_ha_text = False
+            continue
+        if l.strip():
+            hi_ha_text = True
+        sortida.append(l)
+    return "\n".join(sortida)
+
+
+# -- exportació
+
+
+class ErrorExportacio(Exception):
+    pass
+
+
+def pandoc() -> str | None:
+    """El camí de pandoc, si n'hi ha."""
+    return shutil.which("pandoc")
+
+
+def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> Path:
+    """Desa el text compilat a `desti`; el format és el de l'extensió.
+
+    Si no és `.md`, el converteix pandoc. Les marques tipogràfiques ja són al
+    text, i per això no es demana a pandoc que en faci (`-smart`).
+    """
+    desti = Path(desti)
+    format_ = desti.suffix.lower().lstrip(".")
+    if format_ not in FORMATS:
+        raise ErrorExportacio(f"format desconegut: .{format_}")
+    if format_ == "md":
+        empremta = fitxer.empremta_actual(desti)
+        if empremta is not None and not sobreescriu:
+            raise ErrorExportacio(f"ja existeix: {desti}")
+        fitxer.desa(desti, resultat.text, empremta=empremta)
+        return desti
+    cami_pandoc = pandoc()
+    if cami_pandoc is None:
+        raise ErrorExportacio("cal pandoc per exportar en aquest format")
+    if desti.exists() and not sobreescriu:
+        raise ErrorExportacio(f"ja existeix: {desti}")
+    ordre = [cami_pandoc, "--from", "markdown-smart", "--standalone", "--output", str(desti)]
+    try:
+        r = subprocess.run(ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ErrorExportacio(str(e)) from e
+    if r.returncode != 0:
+        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or f"pandoc ha acabat amb {r.returncode}")
+    return desti

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import corrector as corr
+from ..nucli import compilacio as comp
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
 from ..nucli.capcalera import ClauNoInterpretada
@@ -62,6 +63,7 @@ from .outliner import COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
+from .compilacio import DialegCompila, resum_avisos
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -303,6 +305,8 @@ class FinestraPrincipal(QMainWindow):
         self.a_preferit.setEnabled(False)
         fitxer.addSection(_("Document"))
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
+        fitxer.addSection(_("Exporta"))
+        self.a_compila = accio("compila", _("Co&mpila el manuscrit…"), ["Ctrl+Shift+X"], self.compila, fitxer)
         fitxer.addSection(_("Sincronització"))
         self.a_retira_conflicte = accio(
             "retira_conflicte", _("Re&tira la còpia en conflicte a la paperera…"), [], self.retira_conflicte, fitxer
@@ -351,6 +355,7 @@ class FinestraPrincipal(QMainWindow):
         self.m_plantilles = projecte.addMenu(_("&Edita la plantilla"))
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
+        self.accions_projecte.append(self.a_compila)
         for a in self.accions_projecte:
             a.setEnabled(False)
 
@@ -987,6 +992,55 @@ class FinestraPrincipal(QMainWindow):
         if not self.obre_projecte(arrel):
             return False
         self.statusBar().showMessage(_("S'ha creat el projecte a {}").format(arrel), 8000)
+        return True
+
+    # ------------------------------------------------------------ compilació
+
+    def demana_compilacio(self) -> tuple[comp.Opcions, Path] | None:
+        """El diàleg de la compilació: (opcions, fitxer de sortida), o None."""
+        carpeta = Path(str(config().value("compilacio/carpeta", self.projecte.arrel.absolute().parent)))
+        dialeg = DialegCompila(self.projecte.titol, carpeta, config(), self)
+        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+
+    def compila(self) -> bool:
+        """Fitxer → Compila el manuscrit: no desa ni toca cap fitxer del projecte (P3)."""
+        if self.projecte is None:
+            return False
+        valors = self.demana_compilacio()
+        if valors is None:
+            return False
+        opcions, desti = valors
+        if self.element is not None and self.editor.document().isModified():
+            self._sincronitza_model()  # el que es veu a l'editor, encara que no s'hagi desat
+        if desti.resolve().is_relative_to(self.projecte.arrel.resolve()) and desti.suffix == ".md":
+            QMessageBox.warning(self, _("Compila el manuscrit"), _(
+                "El text compilat no es pot desar dins del projecte com a .md: "
+                "es llegiria com un capítol o una fitxa. Tria una altra carpeta."))
+            return False
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # pandoc, amb el llibre gran, triga ~1 s
+        try:
+            resultat = comp.compila(self.projecte, opcions)
+            comp.exporta(resultat, desti)
+        except (comp.ErrorExportacio, OSError) as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, _("No s'ha pogut compilar"), str(e))
+            return False
+        QApplication.restoreOverrideCursor()
+        missatge = ngettext("S'ha compilat {} capítol a {}.", "S'han compilat {} capítols a {}.",
+                            resultat.capitols).format(resultat.capitols, desti)
+        if resultat.avisos:
+            parts = []
+            for tipus, nom in (("todo", "TODO"), ("dubte", "[?]")):
+                if n := resultat.compte(tipus):
+                    parts.append(f"{n} × {nom}")
+            if n := resultat.compte("adjunt"):
+                parts.append(ngettext("{} adjunt tret", "{} adjunts trets", n).format(n))
+            caixa = QMessageBox(QMessageBox.Icon.Information, _("Compila el manuscrit"),
+                                missatge + "\n\n" + _("Queda per revisar: {}.").format(", ".join(parts)),
+                                QMessageBox.StandardButton.Ok, self)
+            caixa.setDetailedText(resum_avisos(resultat, maxim=200))
+            caixa.exec()
+        self.statusBar().showMessage(missatge, 8000)
         return True
 
     # ------------------------------------------------------------ gestió del projecte

@@ -12,7 +12,8 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - Entorn: `.venv/` amb PySide6 (`python3 -m venv .venv && .venv/bin/pip install -e .[gui]`).
 - Proves: `.venv/bin/python -m unittest discover -s proves -t .` (sense PySide6, les de la interfície se salten).
 - Interfície: `.venv/bin/python -m noto.ui [carpeta]`.
-- Ordres: `python3 -m noto resum -e <carpeta>`, `python3 -m noto comprova <carpeta>` i `python3 -m noto nou <carpeta> <títol>`.
+- Ordres: `python3 -m noto resum -e <carpeta>`, `python3 -m noto comprova <carpeta>`, `python3 -m noto nou <carpeta> <títol>` i `python3 -m noto compila <carpeta> [-o fitxer.docx]`.
+- Compilació: `noto/nucli/compilacio.py` (regles a `01 - Format.md`, §13) i el diàleg `noto/ui/compilacio.py`. Els formats que no són `.md` els fa pandoc, si hi és; les proves que el necessiten se salten sense.
 - Gestió del projecte (crear, reordenar, canviar el títol, retirar): `noto/nucli/gestio.py`, regles a `01 - Format.md`, §11. Una operació que toca molts noms de fitxer passa per `noto/nucli/reanomena.py` (registre a `.noto/`).
 - Metadades de capítol i d'escena: `noto/nucli/metadades.py` (regles a `01 - Format.md`, §12) i el panell `noto/ui/metadades.py`. Els canvis del panell passen per l'editor (`FinestraPrincipal.aplica_metadada`), no directament al fitxer, perquè es puguin desfer. L'outliner (`noto/ui/outliner.py`) fa el mateix amb el capítol obert i, amb els altres, `metadades.aplica`.
 - Rendiment: `.venv/bin/python proves/eines/mesura_rendiment.py` genera un llibre gran (`proves/eines/genera_llibre_gran.py`, també amb `--realista` i `--un-fitxer`) en una carpeta temporal i mesura obrir, escriure, comptar i desar. Cal passar-lo abans i després de tocar l'editor, el ressaltat, el recompte o el que passa mentre s'escriu (desat, recuperació).
