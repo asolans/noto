@@ -9,6 +9,24 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 | Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Recepta escrita, **sense provar**. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
+## Publicar una versió
+
+Les versions es publiquen com a *releases* del repositori privat [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`. La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/cat.noto.Noto.metainfo.xml`. Paquets que s'hi adjunten (Linux, x86_64):
+
+```bash
+tar -C dist -czf dist/noto-X.Y.Z-linux-x86_64.tar.gz noto
+flatpak run org.flatpak.Builder --user --force-clean --repo=build/flatpak-repo \
+    --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/cat.noto.Noto.yml
+flatpak build-bundle build/flatpak-repo dist/noto-X.Y.Z-x86_64.flatpak cat.noto.Noto \
+    --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.flatpak` i baixa el runtime de Flathub si no hi és. La carpeta de PyInstaller necessita Hunspell i els diccionaris del sistema (vegeu *Corrector*).
+
+| Versió | Data | Abast |
+|---|---|---|
+| 0.1.0 | 2026-11-21 | Prealfa, només Linux (Flatpak i PyInstaller), per provar-la. |
+
 ## Identitat
 
 - **Identificador**: `cat.noto.Noto` **(provisional)**. L'han de fer servir el Flatpak, el fitxer `.desktop` i la finestra a Wayland (`setDesktopFileName`). Ha de ser un domini que controlem; s'ha de decidir abans de publicar res.
