@@ -22,4 +22,4 @@ noto-gui = "noto.ui.aplicacio:main"
 include = ["noto*"]
 
 [tool.setuptools.package-data]
-noto = ["dades/*", "locale/*/LC_MESSAGES/*.mo"]
+noto = ["dades/*", "dades/plantilles/*", "dades/icones/*", "locale/*/LC_MESSAGES/*.mo"]

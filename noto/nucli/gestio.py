@@ -20,16 +20,18 @@ from .noms import nom_lliure, ordre_natural, slug, treu_prefix
 from .projecte import (
     FITXER_PROJECTE,
     MANUSCRIT,
+    ORDRE_GRUPS,
     PLANTILLES,
     Capitol,
     CapitolTancat,
     Element,
     Fitxa,
     Projecte,
+    clau_de_grup,
 )
 
 PAS = 10  # en reordenar, 10-, 20-, 30-…
-GRUPS_DE_FABRICA = ("personatges", "llocs", "recerca", "notes")
+GRUPS_DE_FABRICA = ORDRE_GRUPS
 ESTATS_DE_FABRICA = ["esborrany", "revisat", "final"]
 # Plantilla de cada grup (annex A). Per a un grup que no és aquí, el nom sense la «s» final.
 PLANTILLA_DE = {
@@ -114,12 +116,50 @@ def crea_projecte(
 # ------------------------------------------------------------ text d'un fitxer nou
 
 
-def _plantilla(p: Projecte, grup: str) -> str | None:
-    cami = p.arrel / PLANTILLES / f"{singular(grup)}.md"
+# Les plantilles que porta Noto, per als grups que no en tenen al projecte (`01 - Format.md`, §11).
+CARPETA_PLANTILLES_DE_FABRICA = Path(__file__).resolve().parents[1] / "dades" / "plantilles"
+
+
+def plantilla_de_fabrica(grup: str) -> str | None:
+    """La plantilla de Noto per al grup (personatges, llocs, notes), o `None`."""
+    cami = CARPETA_PLANTILLES_DE_FABRICA / f"{singular(grup)}.md"
     try:
-        return fitxer.llegeix(cami).text if cami.is_file() else None
-    except (OSError, UnicodeDecodeError):
+        return cami.read_text(encoding="utf-8") if cami.is_file() else None
+    except OSError:
         return None
+
+
+def cami_plantilla(p: Projecte, grup: str) -> Path:
+    return p.arrel / PLANTILLES / f"{singular(grup)}.md"
+
+
+def _plantilla(p: Projecte, grup: str) -> str | None:
+    """La del projecte, si n'hi ha; si no, la de fàbrica."""
+    cami = cami_plantilla(p, grup)
+    try:
+        if cami.is_file():
+            return fitxer.llegeix(cami).text
+    except (OSError, UnicodeDecodeError):
+        pass
+    return plantilla_de_fabrica(grup)
+
+
+def prepara_plantilla(p: Projecte, grup: str) -> Path:
+    """La plantilla del grup al projecte, per editar-la. Si no hi és, es crea a partir de la de
+    fàbrica (o de la que fa servir Noto quan no n'hi ha cap). Mai no se sobreescriu."""
+    cami = cami_plantilla(p, grup)
+    if cami.exists():
+        return cami
+    text = plantilla_de_fabrica(grup)
+    if text is None:
+        if grup == MANUSCRIT:
+            estat = f"estat: {p.estats[0]}\n" if p.estats else ""
+            text = f"---\ntitol: {{{{titol}}}}\n{estat}---\n\n"
+        else:
+            text = f"---\ntipus: {singular(grup)}\n---\n\n# {{{{titol}}}}\n\n"
+    cami.parent.mkdir(exist_ok=True)
+    fitxer.desa(cami, text, empremta=None)
+    return cami
 
 
 def _omple(plantilla: str, titol: str, avui: str) -> str:
@@ -258,7 +298,7 @@ def nova_fitxa(p: Projecte, grup: str, titol: str) -> Fitxa:
             raise ValueError(f"nom de grup no vàlid: {grup!r}")
         (p.arrel / grup).mkdir(exist_ok=True)
         p.grups[grup] = []
-        p.grups = dict(sorted(p.grups.items(), key=lambda kv: ordre_natural(kv[0])))
+        p.grups = dict(sorted(p.grups.items(), key=lambda kv: clau_de_grup(kv[0])))
     cami = nom_lliure(p.arrel / grup, slug(titol))
     fitxer.desa(cami, text_nou(p, grup, titol, p.nou_id()), empremta=None)
     fitxa = Fitxa.llegeix(cami, p.arrel, grup)

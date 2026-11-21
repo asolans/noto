@@ -1,0 +1,42 @@
+"""Les icones pròpies de Noto (`noto/dades/icones/`), del color del text del tema.
+
+Són SVG amb traç `currentColor`: es pinten amb el color de la paleta i es tornen
+a fer quan canvia el tema. Així són iguals a GNOME, KDE i Windows, encara que el
+tema de l'escriptori no tingui icones.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+
+CARPETA = Path(__file__).resolve().parents[1] / "dades" / "icones"
+MIDES = (16, 20, 24, 32, 48, 64)
+
+
+def existeix(nom: str) -> bool:
+    return (CARPETA / f"{nom}.svg").is_file()
+
+
+def icona(nom: str, color: QColor) -> QIcon:
+    """La icona `nom`, pintada amb `color`. Buida si no n'hi ha."""
+    try:
+        svg = (CARPETA / f"{nom}.svg").read_text(encoding="utf-8")
+    except OSError:
+        return QIcon()
+    renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", color.name()).encode("utf-8")))
+    if not renderer.isValid():
+        return QIcon()
+    resultat = QIcon()
+    for mida in MIDES:
+        pixmap = QPixmap(mida, mida)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        pintor = QPainter(pixmap)
+        pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+        renderer.render(pintor, QRectF(0, 0, mida, mida))
+        pintor.end()
+        resultat.addPixmap(pixmap)
+    return resultat

@@ -32,7 +32,7 @@ class Lectura(unittest.TestCase):
             [c.cami.name for c in self.p.capitols],
             ["5-proleg.md", "10-lorem-ipsum.md", "20-dolor-sit.md", "30-consectetur.md", "40-sense-capcalera.md"],
         )
-        self.assertEqual(list(self.p.grups), ["llocs", "notes", "personatges", "recerca"])
+        self.assertEqual(list(self.p.grups), ["personatges", "llocs", "notes", "recerca"])
         self.assertEqual([f.cami.name for f in self.p.grups["personatges"]], ["anna-puig.md", "neus-roig.md"])
 
     def test_titols(self):

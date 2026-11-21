@@ -21,6 +21,18 @@ FITXER_PROJECTE = "projecte.md"
 DIARI = Path(".fabula") / "diari.csv"
 VALORS_SI = {"si"}  # Fàbula no accepta cap altre valor
 
+# Ordre dels grups a l'arbre i a les llistes: primer els de fàbrica i després la resta,
+# en ordre natural. El nom de la carpeta no canvia (Fàbula els fa en minúscula).
+ORDRE_GRUPS = ("personatges", "llocs", "notes", "recerca")
+
+
+def clau_de_grup(nom: str) -> tuple:
+    plec = nom.casefold()
+    if plec in ORDRE_GRUPS:
+        return (0, ORDRE_GRUPS.index(plec))
+    return (1, ordre_natural(nom))
+
+
 _RE_DIARI = re.compile(r"^(\d{4}-\d{2}-\d{2}),(\d+),(\d+)\s*$")
 
 
@@ -317,7 +329,7 @@ class Projecte:
         self._llegeix_conflictes(arrel, "")
         self.capitols: list[Capitol] = self._llegeix_grup(MANUSCRIT, Capitol)
         self.grups: dict[str, list[Fitxa]] = {}
-        for carpeta in sorted(arrel.iterdir(), key=lambda p: ordre_natural(p.name)):
+        for carpeta in sorted(arrel.iterdir(), key=lambda p: clau_de_grup(p.name)):
             if (
                 carpeta.name.startswith(".")
                 or carpeta.is_symlink()

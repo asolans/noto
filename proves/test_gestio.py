@@ -32,7 +32,7 @@ class ProjecteNou(unittest.TestCase):
         )
         p = Projecte.obre(arrel)
         self.assertEqual(p.titol, "La casa del pou")
-        self.assertEqual(list(p.grups), ["llocs", "notes", "personatges", "recerca"])
+        self.assertEqual(list(p.grups), ["personatges", "llocs", "notes", "recerca"])
         self.assertEqual(noms(p), ["10-capitol-1.md"])
         c = p.capitols[0]
         self.assertEqual(c.titol, "Capítol 1")
@@ -266,14 +266,40 @@ class Fitxes(AmbCopia):
         super().setUp()
         self.p = Projecte.obre(self.projecte)
 
-    def test_nova_sense_plantilla(self):
+    def test_nova_amb_la_plantilla_de_fabrica(self):
         f = gestio.nova_fitxa(self.p, "personatges", "Àngel Roca")
         self.assertEqual(f.cami.name, "angel-roca.md")
-        self.assertEqual(f.cami.read_text(), f"---\nid: {f.id}\ntipus: personatge\n---\n\n# Àngel Roca\n\n")
+        text = f.cami.read_text()
+        self.assertTrue(text.startswith(f"---\nid: {f.id}\ntipus: personatge\nalies: []\n"), text)
+        self.assertIn("\n# Àngel Roca\n\n## Aparença\n", text)
         self.assertEqual(f.titol, "Àngel Roca")
         self.assertEqual([x.cami.name for x in self.p.grups["personatges"]],
                          ["angel-roca.md", "anna-puig.md", "neus-roig.md"])
         self.assertIs(self.p.resol("angel roca"), f)
+        self.assertFalse((self.projecte / "plantilles" / "personatge.md").exists())  # P3
+
+    def test_nota_de_fabrica_amb_data(self):
+        f = gestio.nova_fitxa(self.p, "notes", "Idea solta")
+        self.assertRegex(f.cami.read_text(), rf"^---\nid: {f.id}\ntipus: nota\ndata: \d{{4}}-\d\d-\d\d\n")
+
+    def test_nova_sense_plantilla(self):
+        f = gestio.nova_fitxa(self.p, "recerca", "Pous de glaç")
+        self.assertEqual(f.cami.read_text(), f"---\nid: {f.id}\ntipus: recerca\n---\n\n# Pous de glaç\n\n")
+
+    def test_prepara_plantilla(self):
+        cami = gestio.prepara_plantilla(self.p, "llocs")
+        self.assertEqual(cami, self.projecte / "plantilles" / "lloc.md")
+        self.assertEqual(cami.read_text(), gestio.plantilla_de_fabrica("llocs"))
+        cami.write_text("---\ntipus: lloc\n---\n\n# {{titol}}\n\nUna altra.\n")
+        self.assertEqual(gestio.prepara_plantilla(self.p, "llocs"), cami)  # no se sobreescriu
+        f = gestio.nova_fitxa(self.p, "llocs", "La font")
+        self.assertTrue(f.cami.read_text().endswith("# La font\n\nUna altra.\n"))
+        capitol = self.projecte / "plantilles" / "capitol.md"
+        abans = capitol.read_bytes()
+        self.assertEqual(gestio.prepara_plantilla(self.p, "manuscrit"), capitol)
+        self.assertEqual(capitol.read_bytes(), abans)
+        recerca = gestio.prepara_plantilla(self.p, "recerca")
+        self.assertEqual(recerca.read_text(), "---\ntipus: recerca\n---\n\n# {{titol}}\n\n")
 
     def test_nom_ocupat(self):
         f = gestio.nova_fitxa(self.p, "personatges", "Anna Puig")
@@ -293,7 +319,7 @@ class Fitxes(AmbCopia):
         f = gestio.nova_fitxa(self.p, "objectes", "La clau")
         self.assertEqual(f.relatiu, "objectes/la-clau.md")
         self.assertIn("tipus: objecte", f.cami.read_text())
-        self.assertEqual(list(self.p.grups), ["llocs", "notes", "objectes", "personatges", "recerca"])
+        self.assertEqual(list(self.p.grups), ["personatges", "llocs", "notes", "recerca", "objectes"])
         for dolent in (".ocult", "manuscrit", "plantilles", "a/b", ""):
             with self.assertRaises(ValueError):
                 gestio.nova_fitxa(self.p, dolent, "x")

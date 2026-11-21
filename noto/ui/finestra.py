@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import html
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence, QShortcut, QTextCursor
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence, QPalette, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
+    QFrame,
+    QHBoxLayout,
     QHeaderView,
     QInputDialog,
     QLabel,
@@ -18,8 +21,11 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QToolBar,
+    QToolButton,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -34,9 +40,20 @@ from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
 from ..nucli.fitxer import codifica as fitxer_codifica
-from ..nucli.projecte import Capitol, CapitolTancat, CopiaEnConflicte, Element, Fitxa, NoEsProjecte, Projecte
+from ..nucli.projecte import (
+    MANUSCRIT,
+    PLANTILLES,
+    Capitol,
+    CapitolTancat,
+    CopiaEnConflicte,
+    Element,
+    Fitxa,
+    NoEsProjecte,
+    Projecte,
+    clau_de_grup,
+)
 from ..nucli.recuperacio import Pendent, Recuperacio
-from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte
+from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte, nom_visible
 from .cerca import BarraCerca, a_utf16
 from .config import carpeta_dades, config
 from .editor import Editor
@@ -44,7 +61,7 @@ from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
-from . import temes
+from . import icones, temes
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -71,6 +88,38 @@ ESPERA_NAVEGACIO_MS = 120
 # Amplada dels laterals quan es tornen a mostrar després d'haver-los plegat del tot.
 AMPLADA_ARBRE = 260
 AMPLADA_PANELL = 300
+
+# La barra d'eines: identificadors d'accions; «|» és un separador i «>» empeny la resta
+# cap a la dreta. Els botons dels laterals van a cada extrem, al costat del panell que
+# obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
+# (per defecte), `icones_i_text` o `text`.
+BARRA_PER_DEFECTE = (
+    "arbre", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "paleta", "|", "outliner", "concentracio", "|",
+    "maquina_escriure", "enfocament", ">", "metadades",
+)
+# Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
+# El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
+TEMES_BARRA = {
+    "arbre": _("Lateral esquerre"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
+    "cerca": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"),
+    "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
+}
+ESTIL_GRUP_BARRA = (
+    "QFrame#grupBarra { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }"
+)
+# El consell de cada botó: què fa (el títol és el text del menú, i la drecera s'hi afegeix).
+CONSELLS_BARRA = {
+    "arbre": _("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
+    "metadades": _("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
+    "nou_capitol": _("Crea un capítol després del seleccionat"),
+    "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
+    "cerca": _("Cerca i substitueix al document obert"),
+    "paleta": _("Troba qualsevol ordre o document escrivint-ne una part"),
+    "outliner": _("Tot el manuscrit en una taula: capítols, escenes i metadades"),
+    "concentracio": _("Pantalla completa, només amb el text"),
+    "maquina_escriure": _("La línia on s'escriu es queda al mig de la pantalla"),
+    "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
+}
 
 CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
 
@@ -192,6 +241,10 @@ class FinestraPrincipal(QMainWindow):
             accio_.setChecked(config().value(clau, True) not in (False, "false"))
             accio_.blockSignals(False)
             giny.setVisible(accio_.isChecked())
+        self.a_barra.blockSignals(True)
+        self.a_barra.setChecked(config().value("finestra/barra", True) not in (False, "false"))
+        self.a_barra.blockSignals(False)
+        self.barra.setVisible(self.a_barra.isChecked())
         self.editor.font_canviada.connect(self._font_canviada)
         self._actualitza_titol()
         self.resize(1200, 800)
@@ -294,6 +347,10 @@ class FinestraPrincipal(QMainWindow):
             accio("mou_avall", _("Mou el capítol a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
             accio("retira", _("&Retira a la paperera…"), [], self.retira_element, projecte),
         ]
+        projecte.addSection(_("Plantilles"))
+        self.m_plantilles = projecte.addMenu(_("&Edita la plantilla"))
+        self.m_plantilles.setEnabled(False)
+        self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
         for a in self.accions_projecte:
             a.setEnabled(False)
 
@@ -308,6 +365,9 @@ class FinestraPrincipal(QMainWindow):
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
         )
         vista.addSection(_("Panells"))
+        self.a_barra = accio(
+            "barra_eines", _("&Barra d'eines"), [], self._mostra_barra, vista, checkable=True
+        )
         self.a_arbre = accio(
             "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
         )
@@ -347,6 +407,8 @@ class FinestraPrincipal(QMainWindow):
         accio("ves_a", _("Ves a un &document…"), ["Ctrl+P"], lambda: self.mostra_paleta(documents=True), ves)
         accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre, ves)
 
+        self._crea_barra()
+
         # Les de fàbrica, per tornar-hi i per saber què ha canviat l'usuari.
         self.dreceres_defecte = {
             id_: [d.toString(QKeySequence.SequenceFormat.PortableText) for d in a.shortcuts()]
@@ -357,6 +419,112 @@ class FinestraPrincipal(QMainWindow):
         sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         sortir.triggered.connect(self._escapa)
         self.addAction(sortir)
+
+    # ------------------------------------------------------------ barra d'eines
+
+    def _crea_barra(self) -> None:
+        """Botons sota el menú amb les accions principals: les mateixes accions del menú (P9),
+        agrupats per temes (Crea, Troba, Vista, Escriptura) i amb els laterals als extrems."""
+        self.barra = QToolBar(_("Barra d'eines"), self)
+        self.barra.setObjectName("barra")
+        self.barra.setMovable(False)
+        self.barra.setFloatable(False)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.barra)
+        cfg = config()
+        ids = cfg.value("barra/accions")
+        if ids is None:
+            ids = BARRA_PER_DEFECTE
+        elif isinstance(ids, str):
+            ids = [ids]
+        S = Qt.ToolButtonStyle
+        estil = {"text": S.ToolButtonTextOnly, "icones_i_text": S.ToolButtonTextBesideIcon}.get(
+            str(cfg.value("barra/estil", "icones")), S.ToolButtonIconOnly)
+        self.botons_barra: dict[str, QToolButton] = {}
+        self._grups_barra: list[QFrame] = []
+        grups: list[list[str]] = [[]]
+        for id_ in (str(i).strip() for i in ids):
+            if id_ in ("|", ">"):
+                grups.append([id_] if id_ == ">" else [])
+            elif id_ in self.accions:
+                grups[-1].append(id_)
+        primer = True
+        for grup in grups:
+            if grup and grup[0] == ">":
+                espai = QWidget()
+                espai.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+                self.barra.addWidget(espai)
+                grup = grup[1:]
+                primer = True
+            if not grup:
+                continue
+            if not primer:
+                espai = QWidget()
+                espai.setFixedWidth(10)
+                self.barra.addWidget(espai)
+            primer = False
+            marc = QFrame()
+            marc.setObjectName("grupBarra")
+            marc.setToolTip(TEMES_BARRA.get(grup[0], ""))
+            capsa = QHBoxLayout(marc)
+            capsa.setContentsMargins(2, 2, 2, 2)
+            capsa.setSpacing(1)
+            for id_ in grup:
+                a = self.accions[id_]
+                a.setIconVisibleInMenu(False)  # les icones són per a la barra; el menú ja té el text
+                boto = QToolButton()
+                boto.setObjectName(f"barra_{id_}")
+                boto.setDefaultAction(a)
+                boto.setAutoRaise(True)
+                boto.setToolButtonStyle(estil)
+                boto.setIconSize(self.barra.iconSize())
+                capsa.addWidget(boto)
+                self.botons_barra[id_] = boto
+            self.barra.addWidget(marc)
+            self._grups_barra.append(marc)
+        self._pinta_icones()
+
+    def _pinta_icones(self) -> None:
+        """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
+        if not hasattr(self, "botons_barra"):
+            return
+        # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
+        color = QApplication.palette().color(QPalette.ColorRole.ButtonText)
+        for id_, boto in self.botons_barra.items():
+            a = boto.defaultAction()
+            if icones.existeix(id_):
+                a.setIcon(icones.icona(id_, color))
+            if a.icon().isNull():
+                boto.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        for marc in self._grups_barra:
+            marc.setStyleSheet(ESTIL_GRUP_BARRA)  # torna a llegir palette(): el tema pot haver canviat
+
+    def _actualitza_consells(self) -> None:
+        """El consell emergent de cada botó: què és, la drecera (que es pot haver canviat) i què fa."""
+        for boto in self.botons_barra.values():
+            a = boto.defaultAction()
+            text = a.text().replace("&", "").rstrip("…")
+            drecera = a.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+            consell = f"<b>{html.escape(text)}</b>"
+            if drecera:
+                consell += f"&nbsp;&nbsp;<span style='opacity:.7'>{html.escape(drecera)}</span>"
+            if a.objectName() in CONSELLS_BARRA:
+                consell += f"<br>{html.escape(CONSELLS_BARRA[a.objectName()])}"
+            a.setToolTip(consell)
+
+    def _mostra_barra(self, visible: bool) -> None:
+        config().setValue("finestra/barra", visible)
+        if not self.a_concentracio.isChecked():
+            self.barra.setVisible(visible)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        # El tema del sistema pot canviar mentre Noto és obert (clar ↔ fosc).
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
+            self._pinta_icones()
+
+    def createPopupMenu(self):
+        # El menú de Qt per amagar barres i panells: aquí ja ho fa Visualitza → Panells.
+        return None
 
     # ------------------------------------------------------------ paleta
 
@@ -404,7 +572,7 @@ class FinestraPrincipal(QMainWindow):
                 entrades.append(Entrada(e.titol, _("escena de {}").format(c.titol), lambda c=c, i=i: self._ves_a(c, i)))
         for grup, fitxes in self.projecte.grups.items():
             for f in fitxes:
-                entrades.append(Entrada(f.titol, grup, lambda f=f: self._ves_a(f), [f.cami.stem, *f.alies]))
+                entrades.append(Entrada(f.titol, nom_visible(grup), lambda f=f: self._ves_a(f), [f.cami.stem, *f.alies]))
         return entrades
 
     def _ves_a(self, element: Element, escena: int | None = None) -> None:
@@ -463,6 +631,8 @@ class FinestraPrincipal(QMainWindow):
             propi = p.dreceres.get(id_)
             a.setShortcuts(tecles(propi) if propi is not None else [QKeySequence(d) for d in self.dreceres_defecte[id_]])
         self.editor.posa_corrector(self._corrector())
+        self._pinta_icones()
+        self._actualitza_consells()
 
     def _canvia_preferencia(self, nom: str, valor) -> None:
         setattr(self.prefs, nom, valor)
@@ -576,6 +746,7 @@ class FinestraPrincipal(QMainWindow):
                 self._desplega(giny)
         self.statusBar().setVisible(not actiu)
         self.menuBar().setVisible(not actiu)
+        self.barra.setVisible(not actiu and self.a_barra.isChecked())
         if actiu:
             self.showFullScreen()
         else:
@@ -613,6 +784,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_preferit.setChecked(self.projectes.es_preferit(arrel))
         for a in self.accions_projecte:
             a.setEnabled(True)
+        self.m_plantilles.setEnabled(True)
         self.a_outliner.setEnabled(True)
         self._omple_arbre()
         if self.outliner_visible():
@@ -647,7 +819,8 @@ class FinestraPrincipal(QMainWindow):
             self._omple_capitol(item, c)
         manuscrit.setExpanded(True)
         for grup, fitxes in p.grups.items():
-            g = QTreeWidgetItem([grup, ""])
+            g = QTreeWidgetItem([nom_visible(grup), ""])
+            g.setToolTip(0, grup + "/")
             ArbreProjecte.marca_fix(g)
             g.setData(0, ROL_GRUP, grup)
             self.arbre.addTopLevelItem(g)
@@ -824,11 +997,16 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_grup(self, grups: list[str], actual: str | None) -> str | None:
         """El grup d'una fitxa nova. Se'n pot escriure un de nou."""
+        noms = [nom_visible(g) for g in grups]
         index = grups.index(actual) if actual in grups else 0
         text, ok = QInputDialog.getItem(
-            self, _("Fitxa nova"), _("Grup (o el nom d'un de nou):"), grups, index, True
+            self, _("Fitxa nova"), _("Grup (o el nom d'un de nou):"), noms, index, True
         )
-        return text.strip() if ok and text.strip() else None
+        text = text.strip()
+        if not ok or not text:
+            return None
+        # El nom que es veu és el de la carpeta amb majúscula: es torna la carpeta.
+        return next((g for g in grups if g == text or nom_visible(g) == text), text)
 
     def _item_seleccionat(self) -> QTreeWidgetItem | None:
         return self.arbre.currentItem()
@@ -926,11 +1104,12 @@ class FinestraPrincipal(QMainWindow):
                 actual = item.data(0, ROL_GRUP)
                 break
             item = item.parent()
-        grups = list(self.projecte.grups) or list(gestio.GRUPS_DE_FABRICA)
+        grups = list(dict.fromkeys([*self.projecte.grups, *gestio.GRUPS_DE_FABRICA]))
+        grups.sort(key=clau_de_grup)
         grup = actual or self.demana_grup(grups, None)
         if grup is None:
             return None
-        titol = self.demana_titol(_("Fitxa nova"), _("Títol de la fitxa ({}):").format(grup))
+        titol = self.demana_titol(_("Fitxa nova"), _("Títol de la fitxa ({}):").format(nom_visible(grup)))
         if titol is None:
             return None
         try:
@@ -1069,11 +1248,66 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setTextCursor(cursor)
         self.editor.setFocus()
 
+    # ------------------------------------------------------------ plantilles
+
+    def grups_amb_plantilla(self) -> list[str]:
+        """El manuscrit, els grups de fàbrica i els del projecte, en l'ordre de l'arbre."""
+        grups = list(dict.fromkeys([*gestio.GRUPS_DE_FABRICA, *self.projecte.grups]))
+        return [MANUSCRIT, *sorted(grups, key=clau_de_grup)]
+
+    @staticmethod
+    def nom_plantilla(grup: str) -> str:
+        return _("Capítol") if grup == MANUSCRIT else nom_visible(gestio.singular(grup))
+
+    def _omple_menu_plantilles(self) -> None:
+        self.m_plantilles.clear()
+        if self.projecte is None:
+            return
+        for grup in self.grups_amb_plantilla():
+            a = self.m_plantilles.addAction(self.nom_plantilla(grup), lambda g=grup: self.edita_plantilla(g))
+            cami = gestio.cami_plantilla(self.projecte, grup)
+            relatiu = cami.relative_to(self.projecte.arrel).as_posix()
+            if cami.is_file():
+                a.setToolTip(relatiu)
+            elif gestio.plantilla_de_fabrica(grup) is not None:
+                a.setToolTip(_("{}: encara és la de Noto; en editar-la, es copia al projecte").format(relatiu))
+            else:
+                a.setToolTip(_("{}: encara no n'hi ha; en editar-la, se'n crea una").format(relatiu))
+        self.m_plantilles.setToolTipsVisible(True)
+
+    def edita_plantilla(self, grup: str) -> Fitxa | None:
+        """Obre a l'editor la plantilla del grup (`plantilles/…`). Si el projecte no en té,
+        primer s'hi copia la de Noto: a partir d'aquí, és la que es fa servir (també Fàbula)."""
+        if not self._prepara_operacio():
+            return None
+        try:
+            cami = gestio.prepara_plantilla(self.projecte, grup)
+            if self.element is not None and self.element.cami == cami:
+                return self.element
+            plantilla = Fitxa.llegeix(cami, self.projecte.arrel, PLANTILLES)
+        except (OSError, UnicodeDecodeError) as e:
+            self._error_operacio(_("No s'ha pogut obrir la plantilla"), e)
+            return None
+        if not self.obre_element(plantilla):
+            return None
+        self.arbre.setCurrentItem(None)
+        self.statusBar().showMessage(
+            _("Plantilla de {}: {{titol}} i {{data}} es canvien pel títol i la data de cada fitxer nou.")
+            .format(self.nom_plantilla(grup).lower()), 8000)
+        return plantilla
+
     def _menu_arbre(self, posicio) -> None:
         menu = QMenu(self)
-        element = self._element_seleccionat() if self._item_seleccionat() is not None else None
+        item = self._item_seleccionat()
+        element = self._element_seleccionat() if item is not None else None
         menu.addAction(self.accions["nou_capitol"])
         menu.addAction(self.accions["nova_fitxa"])
+        grup = item.data(0, ROL_GRUP) if item is not None and item.parent() is None else None
+        if grup and self.projecte is not None:
+            grup = MANUSCRIT if grup == GRUP_MANUSCRIT else grup
+            menu.addSeparator()
+            menu.addAction(_("Edita la plantilla ({})…").format(self.nom_plantilla(grup).lower()),
+                           lambda: self.edita_plantilla(grup))
         if element is not None and not element.nomes_lectura:
             menu.addSeparator()
             menu.addAction(self.accions["canvia_titol"])
@@ -1720,7 +1954,9 @@ class FinestraPrincipal(QMainWindow):
         parts = ["Noto"]
         if self.projecte is not None:
             parts.insert(0, self.projecte.titol)
-        if self.element is not None:
+        if self.element is not None and self.element.grup == PLANTILLES:
+            parts.insert(0, _("Plantilla {}").format(self.element.relatiu) + "[*]")
+        elif self.element is not None:
             parts.insert(0, self.element.titol + "[*]")
         self.setWindowTitle(" — ".join(parts))
         modificat = self.element is not None and self.editor.document().isModified()

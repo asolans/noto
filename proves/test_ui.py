@@ -8,12 +8,14 @@ import unittest
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt
+    from PySide6.QtGui import QTextCursor
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMessageBox, QToolButton
 
     from noto.nucli import corrector
     from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA
     from noto.ui.finestra import FinestraPrincipal
+    from noto.ui.metadades import CAPITOL
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
 
@@ -811,7 +813,7 @@ class GestioDelProjecte(BaseFinestra):
 
     def test_fitxa_nova_al_grup_seleccionat(self):
         grup = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
-                    if self.f.arbre.topLevelItem(i).text(0) == "llocs")
+                    if self.f.arbre.topLevelItem(i).text(0) == "Llocs")
         self.f.arbre.setCurrentItem(grup)
         self.titols = ["La font vella"]
         f = self.f.nova_fitxa()
@@ -825,7 +827,88 @@ class GestioDelProjecte(BaseFinestra):
         f = self.f.nova_fitxa()
         self.assertEqual(f.relatiu, "objectes/la-clau.md")
         noms = [self.f.arbre.topLevelItem(i).text(0) for i in range(self.f.arbre.topLevelItemCount())]
-        self.assertIn("objectes", noms)
+        self.assertIn("Objectes", noms)
+
+    def test_demana_grup_torna_la_carpeta(self):
+        from PySide6.QtWidgets import QInputDialog
+        original = QInputDialog.getItem
+        try:
+            QInputDialog.getItem = staticmethod(lambda *a, **k: ("Personatges", True))
+            self.assertEqual(self.f.demana_grup(["personatges", "llocs"], None), "personatges")
+            QInputDialog.getItem = staticmethod(lambda *a, **k: ("Objectes", True))
+            self.assertEqual(self.f.demana_grup(["personatges", "llocs"], None), "Objectes")
+        finally:
+            QInputDialog.getItem = original
+
+    def test_ordre_i_noms_dels_grups(self):
+        noms = [self.f.arbre.topLevelItem(i).text(0) for i in range(self.f.arbre.topLevelItemCount())]
+        self.assertEqual(noms[:5], ["Manuscrit", "Personatges", "Llocs", "Notes", "Recerca"])
+
+    def test_edita_plantilla(self):
+        cami = self.projecte / "plantilles" / "personatge.md"
+        self.assertFalse(cami.exists())
+        self.assertEqual([a.text() for a in (self.f._omple_menu_plantilles() or self.f.m_plantilles.actions())],
+                         ["Capítol", "Personatge", "Lloc", "Nota", "Recerca"])
+        p = self.f.edita_plantilla("personatges")
+        self.assertIs(self.f.element, p)
+        self.assertTrue(cami.is_file())
+        self.assertIn("{{titol}}", self.f.editor.toPlainText())
+        self.assertIn("Plantilla plantilles/personatge.md", self.f.windowTitle())
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.f.editor.insertPlainText("## Notes\n")
+        self.assertTrue(self.f.desa())
+        self.assertNotIn("plantilles", self.f.projecte.grups)
+        self.titols = ["Joan Mas"]
+        self.f.demana_grup = lambda grups, actual: "personatges"
+        self.f.arbre.setCurrentItem(None)
+        f = self.f.nova_fitxa()
+        self.assertTrue(f.cami.read_text().endswith("## Notes\n"))
+
+    def test_barra_eines(self):
+        ids = list(self.f.botons_barra)
+        self.assertEqual(ids[0], "arbre")  # els laterals, a cada extrem
+        self.assertEqual(ids[-1], "metadades")
+        self.assertEqual(ids[1:3], ["nou_capitol", "nova_fitxa"])
+        for id_ in ids:
+            a = self.f.accions[id_]
+            self.assertFalse(a.icon().isNull(), id_)
+            self.assertFalse(a.isIconVisibleInMenu())
+            boto = self.f.botons_barra[id_]
+            self.assertIs(boto.defaultAction(), a)
+            self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.assertIn("Ctrl+N", self.f.accions["nou_capitol"].toolTip())
+        self.assertIn("Crea un capítol", self.f.accions["nou_capitol"].toolTip())
+        self.assertIn("F8", self.f.accions["arbre"].toolTip())
+        grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
+        self.assertEqual(grups, [["arbre"], ["nou_capitol", "nova_fitxa"], ["cerca", "paleta"],
+                                 ["outliner", "concentracio"], ["maquina_escriure", "enfocament"], ["metadades"]])
+        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:5], ["Crea", "Troba", "Vista", "Escriptura"])
+        self.f.accions["concentracio"].trigger()
+        self.assertFalse(self.f.barra.isVisible())
+        self.f.accions["concentracio"].trigger()
+        self.assertEqual(self.f.barra.isVisible(), self.f.a_barra.isChecked())
+        self.f.a_barra.trigger()
+        self.assertFalse(self.f.barra.isVisibleTo(self.f))
+        self.f.a_barra.trigger()
+
+    def test_icones_del_color_del_tema(self):
+        from PySide6.QtGui import QPalette
+
+        def lluminositat():
+            imatge = self.f.accions["cerca"].icon().pixmap(48, 48).toImage()
+            colors = [imatge.pixelColor(x, y) for x in range(48) for y in range(48)]
+            return max((c for c in colors if c.alpha() > 200), key=lambda c: c.alpha()).lightness()
+
+        try:
+            self.f._canvia_preferencia("tema", "fosc")
+            fons = QApplication.palette().color(QPalette.ColorRole.Button).lightness()
+            self.assertGreater(lluminositat(), fons + 100)
+            self.f._canvia_preferencia("tema", "clar")
+            fons = QApplication.palette().color(QPalette.ColorRole.Button).lightness()
+            self.assertLess(lluminositat(), fons - 100)
+        finally:
+            self.f._canvia_preferencia("tema", "sistema")
+        self.f.a_barra.trigger()
 
     def test_accions_al_menu_i_a_la_paleta(self):
         for id_ in ("nou_capitol", "nova_fitxa", "canvia_titol", "mou_amunt", "mou_avall", "retira",
@@ -919,6 +1002,8 @@ class PanellDeMetadades(BaseFinestra):
         self.f.actualitza_panell()
 
     def escriu_camp(self, w, text):
+        if hasattr(w, "lineEdit"):  # POV i lloc: desplegables on també s'escriu
+            w = w.lineEdit()
         w.setFocus()
         w.selectAll()
         if text:
@@ -928,7 +1013,7 @@ class PanellDeMetadades(BaseFinestra):
         QTest.keyClick(w, Qt.Key.Key_Return)
 
     def test_mostra_el_capitol_i_l_escena_del_cursor(self):
-        self.assertEqual(self.p.c["pov"].text(), "Anna")
+        self.assertEqual(self.p.c["pov"].currentText(), "Anna")
         self.assertEqual(self.p.c["personatges"].text(), "Anna, Neus")
         self.assertEqual(self.p.c["objectiu"].value(), 4000)
         self.assertRegex(self.p.c_progres.text(), r"de 4\D?000 paraules")
@@ -936,12 +1021,12 @@ class PanellDeMetadades(BaseFinestra):
         self.cursor_a("Duis aute")
         self.assertEqual(self.p.escena, 1)
         self.assertTrue(self.p.e_titol.text().startswith("Consectetur"))
-        self.assertEqual(self.p.e["pov"].text(), "")
-        self.assertEqual(self.p.e["pov"].placeholderText(), "Anna")  # heretat del capítol
+        self.assertEqual(self.p.e["pov"].currentText(), "")
+        self.assertEqual(self.p.e["pov"].lineEdit().placeholderText(), "Anna")  # heretat del capítol
         self.assertEqual(self.p.e["sinopsi"].text(), "Una escena sense pov propi")
         self.cursor_a("Lorem ipsum dolor sit amet, consectetur")
         self.assertEqual(self.p.escena, 0)
-        self.assertEqual(self.p.e["pov"].text(), "Neus")
+        self.assertEqual(self.p.e["pov"].currentText(), "Neus")
 
     def test_canvi_al_capitol_es_desa_i_es_pot_desfer(self):
         abans = self.c.cami.read_bytes()
@@ -970,7 +1055,7 @@ class PanellDeMetadades(BaseFinestra):
         self.assertIn("<!-- personatges: Anna, Neus; sinopsi: Una escena sense pov propi; pov: Neus -->",
                       self.c.cami.read_text())
         self.assertEqual(self.p.escena, 1)
-        self.assertEqual(self.p.e["pov"].text(), "Neus")
+        self.assertEqual(self.p.e["pov"].currentText(), "Neus")
 
     def test_estat_amb_la_llista_del_projecte(self):
         w = self.p.c["estat"]
@@ -1024,6 +1109,21 @@ class PanellDeMetadades(BaseFinestra):
         self.assertIn(b"pov: Anna\r\n---\r\n", dades)
         self.assertNotIn(b"\r\r", dades)
         self.assertEqual(dades.count(b"\n"), dades.count(b"\r\n"))
+
+    def test_desplegables_de_pov_i_lloc(self):
+        w = self.p.c["pov"]
+        self.assertEqual([w.itemText(i) for i in range(w.count())], ["", "Anna Puig", "Neus Roig"])
+        w.setCurrentIndex(2)
+        w.activated.emit(2)
+        self.assertIn("pov: Neus Roig\n", self.c.cami.read_text())
+        llocs = self.p.c["lloc"]
+        self.assertIn("El pou", [llocs.itemText(i) for i in range(llocs.count())])
+
+    def test_tria_de_personatges(self):
+        self.p._tria_personatge(CAPITOL, self.p.c["personatges"], "Anna", False)
+        self.assertIn("personatges: [Neus]\n", self.c.cami.read_text())
+        self.p._tria_personatge(CAPITOL, self.p.c["personatges"], "Anna Puig", True)
+        self.assertIn("personatges: [Neus, Anna Puig]\n", self.c.cami.read_text())
 
     def test_fitxa_i_panell_amagat(self):
         self.f.obre_element(self.f.projecte.grups["personatges"][0])

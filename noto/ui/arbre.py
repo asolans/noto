@@ -11,6 +11,14 @@ ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
 ROL_GRUP = Qt.ItemDataRole.UserRole + 3  # el nom del grup a l'element de capçalera
 GRUP_MANUSCRIT = "\0manuscrit"
 
+
+
+def nom_visible(grup: str) -> str:
+    """El nom d'un grup a la interfície: la carpeta amb la primera lletra en majúscula
+    (`personatges` → «Personatges»). La carpeta no canvia."""
+    return grup[:1].upper() + grup[1:]
+
+
 _BASE = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
 
 
