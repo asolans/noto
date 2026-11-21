@@ -192,6 +192,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Espais**: on hi havia una marca o un comentari, els espais seguits queden en un; dos espais al final d'una línia (un salt dur de Markdown) es conserven.
 - **Paràgrafs** (§4 bis): *cada línia* posa una línia buida entre dues línies de text seguides, menys entre els elements d'una llista, les files d'una taula i les línies d'una cita (que reben una `>` buida, per seguir dins de la cita). *Markdown* deixa les línies com són. *Automàtic* (per defecte) ho decideix per a cada capítol: una línia que no acaba amb un signe de final de frase i és seguida d'una que comença amb minúscula és un paràgraf tallat; si ho són almenys la meitat de les parelles de línies seguides, el capítol és Markdown.
 - **Avisos**: els `TODO` i els `[?]` es conserven al text i se n'avisa amb el fitxer i la línia (els que són dins d'un comentari o d'una nota, no). Els salts de línia de la sortida són `\n`.
+- **Notes al peu**: es tornen a numerar 1, 2, 3… per a tot el llibre, perquè les etiquetes de capítols diferents no es trepitgin (§15). Les del codi no es toquen.
 - pandoc rep el text amb `markdown-smart`: la tipografia automàtica ja és al text i no se n'ha de fer més.
 
 ## 14. Marques
@@ -212,3 +213,13 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - El `TODO` i el `[?]` se separen amb un espai del que tenen al costat, si cal (no davant d'un signe de puntuació). A l'editor es ressalten, perquè la compilació en avisa (§13).
 - Una marca no pot passar d'un paràgraf a un altre (§13): si la selecció té una línia buida, no es posa. Tampoc a la capçalera YAML ni dins d'un bloc de codi. Al capítol tancat, primer es demana permís, com en escriure-hi.
 - Les dreceres es poden canviar (identificadors `marca_afegit`, `marca_tret`, `marca_substitucio`, `marca_comentari`, `marca_ressalt`, `marca_nota`, `marca_todo`, `marca_dubte`).
+
+## 15. Notes al peu
+
+`noto/nucli/notes_peu.py` i la secció *Notes al peu* del menú *Marques*. Són les de pandoc, com les de Fàbula: la marca `[^1]` al text i la definició `[^1]: …` al començament d'una línia. Una definició continua fins a una línia buida seguida d'una línia que no és sagnada (quatre espais o un tabulador), com a pandoc. Les marques i les definicions que són dins de codi, d'un comentari o d'una nota `%% %%` no compten.
+
+- **Insereix una nota al peu** (Ctrl+Alt+F): la marca va al cursor (després de la selecció; si el cursor és dins d'una marca, després d'aquesta) i la definició buida, al final del fitxer, on queda el cursor per escriure-la. L'etiqueta és el número següent al més alt del fitxer. Si el fitxer ja acaba amb definicions, la nova hi va a sota, sense línia buida; si no, amb una línia buida abans. Tot és un sol pas de desfer.
+- **Ves a la nota o torna al text** (Ctrl+Maj+F): des d'una marca (el cursor dins de la marca o just abans o just després), al començament del text de la seva nota; si no en té, se li crea la definició buida al final. Des de qualsevol lloc d'una nota, de tornada al text, just després de la primera marca que la cita. Moure's no demana permís al capítol tancat; crear una definició, sí.
+- **Renumera les notes**: les etiquetes numèriques passen a ser 1, 2, 3… per l'ordre en què se citen al text (una nota citada dues vegades conserva un sol número; les que no se citen enlloc van després). Les etiquetes amb nom (`[^font]`) no es toquen. Si les definicions fan un sol bloc al final del fitxer, s'hi ordenen; si n'hi ha d'escampades, cadascuna es queda on és. Un sol pas de desfer.
+- A la compilació (§13), les notes es tornen a numerar per a tot el llibre: cada capítol té les seves `[^1]`, i pandoc només faria servir la primera definició d'una etiqueta repetida.
+- Les dreceres es poden canviar (identificadors `nota_peu`, `salta_nota`, `renumera_notes`).

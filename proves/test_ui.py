@@ -319,7 +319,7 @@ class Finestra(BaseFinestra):
         self.f.accions["marca_dubte"].trigger()
         self.assertTrue(e.text_cru().endswith("\nUna paraula [?]."))
         noms = [a.text() for a in self.f.m_marques.actions() if a.isSeparator()]
-        self.assertEqual(noms, ["Revisió", "Per a mi"])
+        self.assertEqual(noms, ["Revisió", "Per a mi", "Notes al peu"])
         # ni a la capçalera ni més enllà d'un paràgraf
         cursor.setPosition(1)
         e.setTextCursor(cursor)
@@ -330,6 +330,40 @@ class Finestra(BaseFinestra):
         e.setTextCursor(cursor)
         self.assertIn(".\n\nUna", abans[-20:])  # dos paràgrafs
         self.assertFalse(self.f.marca("afegit"))
+        self.assertEqual(e.text_cru(), abans)
+
+    def test_notes_al_peu(self):
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        e = self.f.editor
+        self.escriu_al_final("\nUn 🙂 emoji")
+        text = e.text_cru()
+        self.assertTrue(self.f.nota_peu())
+        e.undo()  # un sol pas desfà la marca i la nota
+        self.assertEqual(e.text_cru(), text)
+        self.f.accions["nota_peu"].trigger()
+        QTest.keyClicks(e, "La nota.")
+        self.assertTrue(e.text_cru().endswith("\nUn 🙂 emoji[^1]\n\n[^1]: La nota.\n"))
+        # de la nota, al text, just després de la marca (Qt compta l'emoji com a dos)
+        self.f.accions["salta_nota"].trigger()
+        nou = e.text_cru()
+        fi_marca = nou.index("[^1]") + 4
+        self.assertEqual(e.textCursor().position(), len(nou[:fi_marca].encode("utf-16-le")) // 2)
+        # i de la marca, a la nota
+        self.f.accions["salta_nota"].trigger()
+        QTest.keyClicks(e, "Ara ")
+        self.assertIn("[^1]: Ara La nota.", e.text_cru())
+        # fora de cap nota, no fa res
+        cursor = e.textCursor()
+        cursor.setPosition(0)
+        e.setTextCursor(cursor)
+        self.assertFalse(self.f.salta_nota())
+        # renumerar, en un sol pas de desfer
+        self.escriu_al_final(" i dues[^3].\n[^3]: Una altra.")
+        abans = e.text_cru()
+        self.assertTrue(self.f.renumera_notes())
+        self.assertTrue(e.text_cru().endswith(" i dues[^2].\n[^2]: Una altra."))
+        e.undo()
         self.assertEqual(e.text_cru(), abans)
 
     def test_tipografia(self):

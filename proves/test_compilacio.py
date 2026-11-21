@@ -136,6 +136,12 @@ class Projecte_(AmbProjecte):
         )
         self.assertEqual(r.capitols, 2)
 
+    def test_notes_al_peu_numerades_per_a_tot_el_llibre(self):
+        p = self.capitols("A[^1].\n\n[^1]: u\n", "B[^1] C[^x] `[^1]`.\n\n[^1]: dos\n[^x]: tres\n")
+        text = comp.compila(p).text
+        self.assertIn("A[^1].\n\n[^1]: u", text)
+        self.assertIn("B[^2] C[^3] `[^1]`.\n\n[^2]: dos\n\n[^3]: tres", text)
+
     def test_no_toca_cap_fitxer(self):
         abans = {c: c.read_bytes() for c in FABULA_LOREM.rglob("*") if c.is_file()}
         comp.compila(Projecte.obre(FABULA_LOREM))

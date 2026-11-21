@@ -37,6 +37,7 @@ from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
+from ..nucli import notes_peu
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
@@ -56,7 +57,7 @@ from ..nucli.projecte import (
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte, nom_visible
-from .cerca import BarraCerca, a_utf16
+from .cerca import BarraCerca, a_utf16, de_utf16
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -379,6 +380,10 @@ class FinestraPrincipal(QMainWindow):
             marques.addSection(seccio)
             for tipus, text, drecera in llista:
                 accio(f"marca_{tipus}", text, [drecera], lambda _v=False, t=tipus: self.marca(t), marques)
+        marques.addSection(_("Notes al peu"))
+        accio("nota_peu", _("&Insereix una nota al peu\t[^1]"), ["Ctrl+Alt+F"], lambda: self.nota_peu(), marques)
+        accio("salta_nota", _("&Ves a la nota o torna al text"), ["Ctrl+Shift+F"], lambda: self.salta_nota(), marques)
+        accio("renumera_notes", _("&Renumera les notes"), [], lambda: self.renumera_notes(), marques)
         self.editor.menu_marques = marques
 
         # -- Projecte
@@ -1780,20 +1785,10 @@ class FinestraPrincipal(QMainWindow):
     def marca(self, tipus: str) -> bool:
         """Menú Marques: posa la marca `tipus` a la selecció (o al cursor) de l'editor,
         en un sol pas de desfer."""
-        if self.element is None:
+        if not self._pot_marcar():
             return False
-        if self.editor.isReadOnly():
-            self._demana_editar_tancat()  # el capítol tancat demana confirmació
-            if self.editor.isReadOnly():
-                return False
         cursor = self.editor.textCursor()
         inici, fi = cursor.selectionStart(), cursor.selectionEnd()
-        bloc = self.editor.document().findBlock(inici)
-        if bloc.userState() in (editor_mod.YAML, editor_mod.CODI) or (
-            bloc.blockNumber() == 0 and bloc.text().rstrip() == "---"
-        ):
-            self.statusBar().showMessage(_("Aquí no es pot posar cap marca: és la capçalera o codi."), 5000)
-            return False
         doc = self.editor.document()
         abans = doc.characterAt(inici - 1) if inici > 0 else ""
         despres = doc.characterAt(fi)
@@ -1814,6 +1809,97 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setTextCursor(cursor)
         self.editor.setFocus()
         return True
+
+    def _pot_marcar(self) -> bool:
+        """Si es pot escriure una marca al cursor: hi ha document, no és tancat (o l'usuari
+        ho permet) i el cursor no és a la capçalera ni al codi."""
+        if self.element is None:
+            return False
+        if self.editor.isReadOnly():
+            self._demana_editar_tancat()  # el capítol tancat demana confirmació
+            if self.editor.isReadOnly():
+                return False
+        cursor = self.editor.textCursor()
+        bloc = self.editor.document().findBlock(cursor.selectionStart())
+        if bloc.userState() in (editor_mod.YAML, editor_mod.CODI) or (
+            bloc.blockNumber() == 0 and bloc.text().rstrip() == "---"
+        ):
+            self.statusBar().showMessage(_("Aquí no es pot posar cap marca: és la capçalera o codi."), 5000)
+            return False
+        return True
+
+    def nota_peu(self) -> bool:
+        """Menú Marques: la marca `[^n]` al cursor (després de la selecció, si n'hi ha) i la
+        nota buida al final del fitxer, on queda el cursor. Un sol pas de desfer."""
+        if not self._pot_marcar():
+            return False
+        text = self.editor.text_cru()
+        pos = de_utf16(text, self.editor.textCursor().selectionEnd())
+        self._aplica_insercio(text, notes_peu.insereix(text, pos))
+        return True
+
+    def salta_nota(self) -> bool:
+        """Menú Marques: de la marca `[^n]` on és el cursor, al text de la nota; de la nota,
+        de tornada al text, just després de la marca. Si la marca no té nota, se li crea."""
+        if self.element is None:
+            return False
+        text = self.editor.text_cru()
+        salt = notes_peu.salta(text, de_utf16(text, self.editor.textCursor().position()))
+        if salt is None:
+            self.statusBar().showMessage(_("El cursor no és en cap nota al peu ni en cap marca [^…]."), 5000)
+            return False
+        if salt.insercio is not None:
+            if self.editor.isReadOnly():
+                self._demana_editar_tancat()
+                if self.editor.isReadOnly():
+                    return False
+            self._aplica_insercio(text, salt.insercio)
+            self.statusBar().showMessage(_("La nota [^{}] no tenia text: s'hi pot escriure.").format(salt.etiqueta), 5000)
+            return True
+        (pos, _f), = a_utf16(text, [(salt.posicio, salt.posicio)])
+        cursor = self.editor.textCursor()
+        cursor.setPosition(pos)
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+        self.editor.setFocus()
+        return True
+
+    def renumera_notes(self) -> bool:
+        """Menú Marques: les notes del document, 1, 2, 3… per ordre d'aparició, en un sol
+        pas de desfer (per si se n'ha tret una del mig)."""
+        if self.element is None:
+            return False
+        text = self.editor.text_cru()
+        nou = notes_peu.renumera(text)
+        if nou == text:
+            self.statusBar().showMessage(_("Les notes ja són en ordre."), 5000)
+            return False
+        if self.editor.isReadOnly():
+            self._demana_editar_tancat()
+            if self.editor.isReadOnly():
+                return False
+        cursor = self.editor.textCursor()
+        cursor.beginEditBlock()
+        self._substitueix_text(nou)
+        cursor.endEditBlock()
+        self.statusBar().showMessage(_("Notes renumerades."), 5000)
+        return True
+
+    def _aplica_insercio(self, text: str, ins: "notes_peu.Insercio") -> None:
+        # El cursor de l'editor: en desfer, torna on era.
+        cursor = self.editor.textCursor()
+        cursor.beginEditBlock()
+        for pos, tros in ins.trossos:  # de més avançat a menys: les posicions no es mouen
+            (p, _f), = a_utf16(text, [(pos, pos)])
+            cursor.setPosition(p)
+            cursor.insertText(tros)
+        cursor.endEditBlock()
+        nou = self.editor.text_cru()
+        (c, _f), = a_utf16(nou, [(ins.cursor, ins.cursor)])
+        cursor.setPosition(c)
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+        self.editor.setFocus()
 
     def _substitueix_text(self, nou: str) -> None:
         """Posa `nou` a l'editor canviant només el tros diferent: un sol pas de desfer i el cursor on era."""

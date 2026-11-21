@@ -60,6 +60,7 @@ _RE_DUBTE = re.compile(r"\[\?\]")
 _RE_LLISTA = re.compile(r"^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+")
 _RE_TAULA = re.compile(r"^[ \t]*\|")
 _RE_CITA = re.compile(r"^[ \t]{0,3}>")
+_RE_MARCA_NOTA = re.compile(r"\[\^([^\]\s]+)\]")
 _RE_DEFINICIO_NOTA = re.compile(r"^\[\^[^\]\s]+\]:")
 _RE_TITOL = re.compile(r"^[ \t]{0,3}#{1,6}(?:[ \t]|$)")
 _RE_SAGNAT = re.compile(r"^(?: {4}|\t)")
@@ -102,15 +103,19 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
     capitols = projecte.capitols if capitols is None else capitols
     avisos: list[Avis] = []
     trossos = [_capcalera_pandoc(projecte)]
+    notes = [0]  # les notes al peu, numerades per a tot el llibre
     for c in capitols:
-        cos = compila_capitol(c, opcions, avisos)
+        cos = compila_capitol(c, opcions, avisos, notes)
         if cos:
             trossos.append(cos)
     return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos)
 
 
 def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
-                    avisos: list[Avis] | None = None) -> str:
+                    avisos: list[Avis] | None = None, notes: list[int] | None = None) -> str:
+    """Un capítol compilat. Amb `notes` (el nombre de notes al peu dels capítols
+    anteriors), les notes es tornen a numerar a partir d'aquí: cada capítol té les
+    seves `[^1]`, i pandoc només en faria servir una."""
     opcions = opcions or Opcions()
     avisos = avisos if avisos is not None else []
     cos = capitol.document.cos
@@ -144,6 +149,8 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
 
     # 2. Revisió acceptada (el codi ja no hi és).
     text = _RE_CRITIC.sub(_accepta, text)
+    if notes is not None:
+        text = _numera_notes(text, notes)
 
     # 3. Paràgrafs, escenes i línies buides.
     text = text.replace("\r\n", "\n")
@@ -169,6 +176,18 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
             if z is None or z.tipus not in (COMENTARI, NOTA):
                 avisos.append(Avis(capitol.relatiu, _num_linia(cos, m.start()), tipus, _linia_de(cos, m.start())))
     return text
+
+
+def _numera_notes(text: str, notes: list[int]) -> str:
+    propies: dict[str, str] = {}
+
+    def nova(m: re.Match) -> str:
+        if m.group(1) not in propies:
+            notes[0] += 1
+            propies[m.group(1)] = str(notes[0])
+        return f"[^{propies[m.group(1)]}]"
+
+    return _RE_MARCA_NOTA.sub(nova, text)
 
 
 def _capcalera_pandoc(projecte: Projecte) -> str:

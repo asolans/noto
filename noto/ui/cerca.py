@@ -41,6 +41,18 @@ def a_utf16(text: str, rangs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return [(f(a), f(b)) for a, b in rangs]
 
 
+def de_utf16(text: str, pos: int) -> int:
+    """El contrari d'`a_utf16`: una posició del document de Qt al text de Python."""
+    if not _RE_ASTRAL.search(text):
+        return pos
+    i = u = 0
+    for i, c in enumerate(text):
+        if u >= pos:
+            return i
+        u += 2 if ord(c) > 0xFFFF else 1
+    return len(text) if u >= pos else i
+
+
 class BarraCerca(QWidget):
     missatge = Signal(str)  # per a la barra d'estat
 
