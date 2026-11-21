@@ -50,6 +50,20 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 - Ordre: natural pel nom de fitxer, sense distingir majúscules (`5-` abans de `10-`).
 - `estats:` de `projecte.md` és la llista d'estats. Un estat que no hi és es mostra tal com és i es marca com a desconegut.
 
+## 3 bis. Dades del projecte
+
+`noto/nucli/dades_projecte.py` i *Projecte → Dades del projecte…*. Els camps són claus de la capçalera de `projecte.md`: `titol`, `subtitol`, `autor`, `idioma`, `objectiu`, `data-limit`, `sinopsi` i `estats`. `subtitol` i `sinopsi` no són a l'annex A: són de Noto **(provisional)**.
+
+Fàbula (Phileas, `fabula/project.c`, tecla `D`) fa la mateixa operació amb les mateixes regles, perquè els dos programes deixin els fitxers iguals. *Contrastat amb el codi de Fàbula el 2026-11-21.*
+
+- Canviar un camp reescriu només la seva línia (§2); un de nou va al final de la capçalera. Buidar-lo **treu la clau**, llevat del títol, que no pot quedar buit. Les claus que Noto no coneix es conserven.
+- Tots els valors són d'una sola línia (P2): els salts de la sinopsi es converteixen en espais.
+- `idioma`: un codi (`ca`, `es`, `en-GB`, `ca_ES`). Sense `idioma:`, Fàbula fa servir `ca` i Noto, el de les preferències. `objectiu`: un nombre de paraules més gran que zero. `data-limit`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Un valor que no ho compleix no s'escriu, i no s'escriu res més.
+- `estats`: com a mínim un, sense repetits ni buits, i sense `,`, `;`, `-->`, `[` o `]`, que trencarien la llista o el comentari d'una escena. La llista **no es pot buidar**: sense `estats:`, Fàbula fa servir `[esborrany, revisat, final]`. Noto conserva l'estil en bloc si hi era; Fàbula encara no llegeix les llistes en bloc (hi veu els estats de fàbrica), però en escriure-hi la reescriu sencera en línia.
+- **Canvi de nom d'un estat**: es reescriu l'`estat:` dels capítols, de les **fitxes** (Fàbula també els en posa) i de les escenes que l'escriuen (no on s'hereta), amb una instantània de cada fitxer abans (P4). Els canvis de nom s'apliquen tots alhora: `a → b` i `b → a` els intercanvien. Un fitxer tancat (`tancat: si`, també en una fitxa) només es toca amb permís, i un fitxer amb canvis sense desar atura l'operació. Tot això es comprova abans d'escriure res; després s'escriuen els fitxers i, al final, `projecte.md`, de manera que repetir una operació interrompuda l'acaba.
+- **Treure un estat** de la llista no toca cap fitxer: el que el fa servir el conserva, i es mostra com a desconegut (§3). La interfície avisa de quants el fan servir.
+- La compilació passa `subtitol` a pandoc com a `subtitle` (§13). Fàbula també.
+
 ## 4. Capítol
 
 - **Títol**: `titol:`; si no n'hi ha, el primer títol `#` (d'un sol coixinet) del cos que no sigui dins d'un bloc de codi; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Un `##` **no** fa de títol, encara que l'annex A digui que sí. *Verificat amb Fàbula el 2026-11-20, tant per a `#` com per a `##`.* La mateixa regla s'aplica a les fitxes. *Verificat amb Fàbula el 2026-11-20.*
@@ -182,7 +196,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 `noto/nucli/compilacio.py`, Fitxer → *Compila el manuscrit…* (Ctrl+Maj+X) i `noto compila <carpeta> [-o fitxer]`. Fa un sol text Markdown amb tots els capítols en l'ordre del manuscrit, i pandoc el converteix en el format de l'extensió (`.docx`, `.odt`, `.epub`, `.html`, `.pdf`); per a `.md` no cal pandoc. No toca cap fitxer del projecte, i a la interfície compila el que es veu a l'editor encara que no s'hagi desat. Un `.md` no es pot desar dins del projecte, perquè es llegiria com un capítol o una fitxa.
 
-- **Capçalera**: un bloc YAML per a pandoc amb `title`, `author` i `lang`, de `projecte.md`. La capçalera de cada capítol no hi va.
+- **Capçalera**: un bloc YAML per a pandoc amb `title`, `subtitle`, `author` i `lang`, de `projecte.md`. La capçalera de cada capítol no hi va.
 - **Capítols**: cada un comença amb `# <títol>`, el títol del model (§4); el `#` del cos, si n'hi havia, es treu perquè no surti dues vegades. Es pot demanar sense títols.
 - **Escenes**: la línia `###` i la de metadades se substitueixen, segons l'opció, per una ratlla (`* * *`, que pandoc converteix en un separador), pel títol de l'escena com a `##` o per res. La ratlla no es posa si abans no hi ha text (la primera escena sense preàmbul, o una escena buida). **(provisional)**: cal veure què fa Fàbula amb les escenes.
 - **Es treuen**: els comentaris HTML (les metadades d'escena incloses) i les notes `%% %%`; si ocupaven tota la línia, la línia sencera. Els adjunts `![[…]]` es treuen i se n'avisa.

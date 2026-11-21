@@ -12,6 +12,17 @@ qualsevol editor de text.
 Totes les dreceres es poden canviar a *Edita → Preferències → Dreceres*. La paleta
 d'ordres (Ctrl+Maj+P) troba qualsevol acció pel nom.
 
+## Dades del projecte
+
+*Projecte → Dades del projecte…* canvia el títol, el subtítol, l'autoria, l'idioma
+(el del corrector i el de la compilació), l'objectiu de paraules, la data límit, la
+sinopsi i la llista d'estats, que són a `projecte.md`. Els estats es poden reordenar
+(arrossegant-los o amb *Amunt* i *Avall*) i canviar de nom amb un doble clic: el nom
+nou passa també als capítols, a les fitxes i a les escenes que el feien servir, després
+de confirmar-ho i amb una còpia de cada fitxer a `.versions/`. Treure un estat de la llista
+no canvia cap fitxer: el que el feia servir el conserva i es mostra com a desconegut. La
+llista no pot quedar buida. Fàbula fa el mateix amb la tecla D.
+
 ## Escenes
 
 Un títol de tres coixinets obre una escena, fins al títol següent:

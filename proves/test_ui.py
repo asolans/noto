@@ -978,7 +978,7 @@ class GestioDelProjecte(BaseFinestra):
         self.f.a_barra.trigger()
 
     def test_accions_al_menu_i_a_la_paleta(self):
-        for id_ in ("nou_capitol", "nova_fitxa", "canvia_titol", "mou_amunt", "mou_avall", "retira",
+        for id_ in ("dades_projecte", "nou_capitol", "nova_fitxa", "canvia_titol", "mou_amunt", "mou_avall", "retira",
                     "nou_projecte", "projectes", "preferit"):
             self.assertTrue(self.f.accions[id_].isEnabled(), id_)
         titols = [e.titol for e in self.f._entrades_accions()]
@@ -1683,6 +1683,59 @@ class CompilacioUI(BaseFinestra):
 
     def test_l_accio_es_a_la_paleta_i_actiu_amb_projecte(self):
         self.assertTrue(self.f.accions["compila"].isEnabled())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class DadesDelProjecte(BaseFinestra):
+    def test_dialeg(self):
+        from noto.ui.dades_projecte import DialegDadesProjecte
+        d = DialegDadesProjecte(self.f.projecte, self.f)
+        self.assertEqual(d.e_titol.text(), "Lorem ipsum")
+        self.assertEqual(d.s_objectiu.value(), 80000)
+        self.assertEqual((d.camps(), d.estats(), d.noms()), ({}, ["esborrany", "revisat", "final"], {}))
+        d.e_subtitol.setText("Novel·la")
+        d.s_objectiu.setValue(0)
+        d.l_estats.item(1).setText("corregit")
+        d._afegeix()
+        d.l_estats.item(3).setText("publicat")
+        d.l_estats.setCurrentRow(0)
+        d._mou(1)
+        self.assertEqual(d.camps(), {"subtitol": "Novel·la", "objectiu": ""})
+        self.assertEqual(d.estats(), ["corregit", "esborrany", "final", "publicat"])
+        self.assertEqual(d.noms(), {"revisat": "corregit"})
+        d.close()
+
+    def test_canvi_de_nom_al_document_obert(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.escriu_al_final("Afegit")
+        self.f.demana_dades_projecte = lambda: (
+            {"titol": "La casa del pou"}, ["esborrany", "corregit", "final"], {"revisat": "corregit"})
+        self.assertTrue(self.f.dades_projecte())
+        self.assertEqual(self.missatges, ["Canvi de nom d'estats"])  # i un dels capítols és tancat
+        text = c.cami.read_text()
+        self.assertIn("estat: corregit\n", text)
+        self.assertTrue(text.endswith("Afegit"))  # primer s'ha desat el que s'escrivia
+        self.assertIn("estat: corregit", self.f.editor.text_cru())
+        self.assertFalse(self.f.editor.document().isModified())
+        self.assertEqual(self.f.projecte.estats, ["esborrany", "corregit", "final"])
+        self.assertTrue(self.f.windowTitle().endswith("La casa del pou — Noto"))
+        self.assertIn(b"<!-- estat: corregit -->", self.capitol("20-dolor-sit.md").cami.read_bytes())
+
+    def test_si_no_es_confirma_no_es_toca_res(self):
+        abans = self.bytes_()
+        QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.No)
+        self.f.demana_dades_projecte = lambda: ({}, ["esborrany", "corregit", "final"], {"revisat": "corregit"})
+        self.assertFalse(self.f.dades_projecte())
+        self.f.demana_dades_projecte = lambda: ({}, ["esborrany"], {})
+        self.assertFalse(self.f.dades_projecte())
+        self.assertEqual(self.bytes_(), abans)
+
+    def test_treure_un_estat_usat_avisa(self):
+        self.f.demana_dades_projecte = lambda: ({}, ["esborrany", "revisat"], {})
+        self.assertTrue(self.f.dades_projecte())
+        self.assertEqual(self.missatges, ["Estats que es fan servir"])
+        self.assertEqual(self.f.projecte.estats, ["esborrany", "revisat"])
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")

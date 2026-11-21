@@ -37,6 +37,7 @@ from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
+from ..nucli import dades_projecte as dp
 from ..nucli import notes_peu
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -69,6 +70,7 @@ from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import PanellConsulta
+from .dades_projecte import DialegDadesProjecte
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -388,8 +390,11 @@ class FinestraPrincipal(QMainWindow):
 
         # -- Projecte
         projecte = self.menuBar().addMenu(_("&Projecte"))
-        projecte.addSection(_("Crea"))
         self.accions_projecte = [
+            accio("dades_projecte", _("&Dades del projecte…"), [], self.dades_projecte, projecte),
+        ]
+        projecte.addSection(_("Crea"))
+        self.accions_projecte += [
             accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol, projecte),
             accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], self.nova_fitxa, projecte),
         ]
@@ -1348,6 +1353,75 @@ class FinestraPrincipal(QMainWindow):
             return False
         self._titol_canviat(element, titol)
         return True
+
+    def dades_projecte(self) -> bool:
+        """Projecte → Dades del projecte: els camps de `projecte.md` i la llista d'estats."""
+        if not self._prepara_operacio():
+            return False
+        valors = self.demana_dades_projecte()
+        if valors is None:
+            return False
+        camps, estats, noms = valors
+        if not self._prepara_operacio():  # si mentrestant s'ha escrit al document obert
+            return False
+        try:
+            pla = dp.planifica(self.projecte, estats, noms)
+        except ValueError as e:
+            self._error_operacio(_("No s'han pogut desar les dades del projecte"), e)
+            return False
+        if pla.trets:
+            llista = "\n".join(
+                "• " + ngettext("«{}»: {} lloc", "«{}»: {} llocs", len(us)).format(e, len(us))
+                for e, us in pla.trets.items()
+            )
+            resposta = QMessageBox.question(
+                self, _("Estats que es fan servir"),
+                _("Aquests estats surten de la llista però encara es fan servir:\n\n{}\n\n"
+                  "Els capítols, les fitxes i les escenes els conservaran, i es mostraran com a desconeguts. "
+                  "Vols continuar?").format(llista),
+            )
+            if resposta != QMessageBox.StandardButton.Yes:
+                return False
+        permis = False
+        if pla.fitxers:
+            canvis = ", ".join(f"«{a}» → «{n}»" for a, n in pla.noms.items())
+            text = ngettext("Es canviarà l'estat ({}) a {} capítol o fitxa.",
+                            "Es canviarà l'estat ({}) a {} capítols o fitxes.",
+                            len(pla.fitxers)).format(canvis, len(pla.fitxers))
+            if pla.tancats:
+                text += "\n\n" + ngettext(
+                    "N'hi ha {} de tancat (tancat: si): {}.", "N'hi ha {} de tancats (tancat: si): {}.",
+                    len(pla.tancats)).format(len(pla.tancats), ", ".join(f"«{c.titol}»" for c in pla.tancats))
+            text += "\n\n" + _("Abans de canviar-los se'n desa una còpia a .versions/. Vols continuar?")
+            if QMessageBox.question(self, _("Canvi de nom d'estats"), text) != QMessageBox.StandardButton.Yes:
+                return False
+            permis = bool(pla.tancats)
+        idioma_abans = self.projecte.idioma
+        try:
+            canviats = dp.aplica(self.projecte, camps, estats, noms, permet_tancat=permis)
+        except (OSError, ValueError, CapitolTancat, ConflicteExtern, gestio.CalDesar) as e:
+            self._error_operacio(_("No s'han pogut desar les dades del projecte"), e)
+            self._refresca_arbre()
+            return False
+        if self.element in canviats:
+            self._mostra_text(conserva_posicio=True)
+            self.editor.document().setModified(False)
+        if self.projecte.idioma != idioma_abans:
+            self._diccionaris.clear()
+            self.editor.posa_corrector(self._corrector())
+        self._refresca_arbre()
+        self._actualitza_titol()
+        if self.outliner_visible():
+            self.outliner.omple(self.projecte)
+        self.actualitza_panell()
+        return True
+
+    def demana_dades_projecte(self) -> tuple[dict[str, str], list[str], dict[str, str]] | None:
+        """El diàleg: (camps que canvien, llista d'estats, canvis de nom), o None."""
+        dialeg = DialegDadesProjecte(self.projecte, self)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return dialeg.camps(), dialeg.estats(), dialeg.noms()
 
     def _titol_canviat(self, element: Element, titol: str) -> None:
         """Després de canviar un títol al disc: l'editor, el corrector, l'arbre i l'outliner."""

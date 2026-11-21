@@ -136,6 +136,11 @@ class Projecte_(AmbProjecte):
         )
         self.assertEqual(r.capitols, 2)
 
+    def test_subtitol(self):
+        (self.arrel / "projecte.md").write_text("---\ntitol: El llibre\nsubtitol: Novel·la\n---\n", encoding="utf-8")
+        r = comp.compila(self.capitols("U.\n"))
+        self.assertTrue(r.text.startswith('---\ntitle: "El llibre"\nsubtitle: "Novel·la"\n---\n'))
+
     def test_notes_al_peu_numerades_per_a_tot_el_llibre(self):
         p = self.capitols("A[^1].\n\n[^1]: u\n", "B[^1] C[^x] `[^1]`.\n\n[^1]: dos\n[^x]: tres\n")
         text = comp.compila(p).text

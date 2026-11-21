@@ -193,6 +193,8 @@ def _numera_notes(text: str, notes: list[int]) -> str:
 def _capcalera_pandoc(projecte: Projecte) -> str:
     """El bloc de metadades de pandoc; `json.dumps` dona cadenes YAML vàlides."""
     camps = [("title", projecte.titol)]
+    if projecte.subtitol:
+        camps.append(("subtitle", projecte.subtitol))
     if projecte.autor:
         camps.append(("author", projecte.autor))
     if projecte.idioma:

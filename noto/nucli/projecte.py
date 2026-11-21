@@ -389,6 +389,14 @@ class Projecte:
         return self.capcalera.text_de("titol") or self.arrel.name
 
     @property
+    def subtitol(self) -> str | None:
+        return self.capcalera.text_de("subtitol") or None
+
+    @property
+    def sinopsi(self) -> str | None:
+        return self.capcalera.text_de("sinopsi") or None
+
+    @property
     def autor(self) -> str | None:
         return self.capcalera.text_de("autor")
 
