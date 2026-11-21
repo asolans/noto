@@ -1881,7 +1881,9 @@ class Ajuda(BaseFinestra):
 
         d = self.f.mostra_quant_a()
         text = d.text.text()
-        self.assertEqual(__version__, "0.1.0")
+        import re
+        pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertEqual(__version__, re.search(r'^version = "(.+)"', pyproject, re.M).group(1))
         for tros in (f"Noto {__version__}", "Llicència", "https://github.com/asolans/noto"):
             self.assertIn(tros, text)
         d.close()

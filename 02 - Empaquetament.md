@@ -26,6 +26,15 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 | Versió | Data | Abast |
 |---|---|---|
 | 0.1.0 | 2026-11-21 | Prealfa, només Linux (Flatpak i PyInstaller), per provar-la. |
+| 0.2.0 | 2026-11-21 | Alfa, només Linux. Escriure i organitzar complets i amb proves: marques, notes al peu, panell de consulta, temes, dades del projecte i estats (iguals que a Fàbula). |
+
+**Per passar a beta** (decidit el 2026-11-21), la beta ha de fer tot el que diuen els principis i només li ha de faltar polir errors:
+
+- la vista de Recerca lligada a Obsidian (P7, pregunta oberta 5);
+- la cerca a tot el projecte (FTS5);
+- el paquet de Windows provat en un Windows de debò, amb el corrector (P10);
+- la llicència i l'identificador definitius (canviar l'identificador després faria que el Flatpak s'instal·lés com una aplicació nova);
+- les regles **(provisional)** de `01 - Format.md` contrastades amb Fàbula, ara que se'n pot llegir el codi (Phileas, `fabula/`).
 
 ## Identitat
 
