@@ -51,6 +51,15 @@ Amb la fletxa avall passes als resultats, i moure-t'hi obre cada lloc a l'editor
 sortir de la llista; Retorn hi va. La barra de cerca de l'editor es queda amb la mateixa
 cerca, perquè F3 continuï pel document. Esc torna a l'arbre.
 
+## Outliner
+
+*Visualitza → Outliner* (Ctrl+Maj+L) mostra el manuscrit en una taula, un capítol o una
+escena per fila. Cada cel·la s'edita al lloc: doble clic, F2 o començant a escriure, i
+Retorn per acabar. El botó dret obre un menú per canviar l'estat, editar el POV, el lloc,
+la data, els personatges, la sinopsi o l'objectiu, tancar o obrir el capítol, obrir-lo a
+l'editor o consultar-lo al panell. En escriure el POV, el lloc o els personatges, se
+suggereixen les fitxes del projecte. Un capítol tancat (🔒) no es pot editar fins que l'obres.
+
 ## Panell de consulta
 
 Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un document…*

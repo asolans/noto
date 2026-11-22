@@ -345,6 +345,14 @@ class Editor(QPlainTextEdit):
         """
         return self.document().toRawText().replace(" ", "\n")
 
+    def mostra_cursor_a_dalt(self) -> None:
+        """Desplaça la vista perquè la línia del cursor quedi a dalt de tot (un salt a una
+        escena). No es pot fer amb el número de paràgraf: la barra de desplaçament compta
+        línies de pantalla, i un paràgraf llarg n'ocupa diverses."""
+        barra = self.verticalScrollBar()
+        barra.setValue(barra.maximum())
+        self.ensureCursorVisible()  # des de baix, la línia queda a dalt
+
     def posa_text(self, text: str) -> None:
         self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
         self.setPlainText(text)

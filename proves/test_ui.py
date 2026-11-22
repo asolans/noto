@@ -1555,16 +1555,16 @@ class OutlinerUI(BaseFinestra):
         self.assertIn("estat: final", self.f.editor.text_cru())
 
     def test_delegat_edita_el_valor_propi(self):
-        from PySide6.QtWidgets import QLineEdit
+        from PySide6.QtWidgets import QComboBox
         delegat = self.ol.vista.itemDelegate()
         index = self.cel("10-lorem-ipsum.md", self.o.COL_POV, escena=1)
         editor = delegat.createEditor(self.ol.vista, None, index)
         delegat.setEditorData(editor, index)
-        self.assertEqual(editor.text(), "")  # no l'heretat
-        editor.setText("Neus")
+        self.assertEqual(editor.currentText(), "")  # no l'heretat
+        editor.setCurrentText("Neus")
         delegat.setModelData(editor, self.ol.filtre, index)
         self.assertIn("pov: Neus -->", self.capitol("10-lorem-ipsum.md").cami.read_text())
-        self.assertIsInstance(editor, QLineEdit)
+        self.assertIsInstance(editor, QComboBox)
 
     def test_valor_no_valid(self):
         c = self.capitol("10-lorem-ipsum.md")
@@ -2206,3 +2206,138 @@ class CarpetaQueNoHiEs(BaseFinestra):
             self.assertIsNone(f.projecte)  # el darrer era el de la prova, i no s'ha obert
         finally:
             f.close()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class SaltAEscenaAmbParagrafsLlargs(BaseFinestra):
+    """La vista no es pot desplaçar pel número de paràgraf: un paràgraf llarg ocupa
+    diverses línies de pantalla (passava amb el llibre gran)."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.resize(900, 600)
+        self.f.show()
+        frase = "Una frase prou llarga perquè el paràgraf ocupi unes quantes línies a la pantalla. " * 8
+        escenes = "".join(f"### Escena {i}\n\n" + (frase + "\n\n") * 12 for i in range(1, 6))
+        self.f.editor.posa_text(f"---\nid: abcdef01\n---\n\n# Llarg\n\n{escenes}")
+        self.app.processEvents()
+
+    def test_l_escena_queda_a_dalt(self):
+        for i in (3, 0, 2, 4, 1):
+            self.f._ves_a_escena(i)
+            self.app.processEvents()
+            self.assertEqual(self.f.editor.textCursor().block().text(), f"### Escena {i + 1}")
+            self.assertEqual(self.f.editor.firstVisibleBlock().text(), f"### Escena {i + 1}")
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class MenuOutliner(OutlinerUI):
+    """El menú del botó dret, els suggeriments i el focus després d'editar."""
+
+    def menu(self, nom, escena=None):
+        self.ol.vista.setCurrentIndex(self.fila(nom, escena))
+        return self.f.menu_outliner()
+
+    def accio(self, menu, text):
+        for a in menu.actions():
+            if a.text().replace("&", "").startswith(text):
+                return a
+            if a.menu() is not None and (b := self.accio(a.menu(), text)) is not None:
+                return b
+        return None
+
+    def test_estat_des_del_menu(self):
+        c = self.capitol("30-consectetur.md")
+        m = self.menu("30-consectetur.md")
+        estat = self.accio(m, "Estat").menu()
+        noms = [a.text() for a in estat.actions()]
+        self.assertEqual(noms[1:4], self.f.projecte.estats)
+        self.assertEqual(noms[4], "corregint (no és a la llista)")  # el que té ara, marcat
+        self.assertTrue(estat.actions()[4].isChecked())
+        self.accio(estat, "revisat").trigger()
+        self.assertIn("estat: revisat\n", c.cami.read_text())
+        self.assertEqual(self.cel("30-consectetur.md", self.o.COL_ESTAT).data(), "revisat")
+        # Una escena pot tornar a fer servir el del capítol.
+        m = self.menu("10-lorem-ipsum.md", escena=0)
+        self.accio(m, "El del capítol").trigger()
+        self.assertNotIn("estat: esborrany -->", self.capitol("10-lorem-ipsum.md").cami.read_text())
+
+    def test_edita_un_camp_des_del_menu(self):
+        from PySide6.QtWidgets import QComboBox
+
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        m = self.menu("30-consectetur.md")
+        self.accio(m, "Edita el POV").trigger()
+        self.assertEqual(self.ol.vista.currentIndex().column(), self.o.COL_POV)
+        self.assertIsInstance(QApplication.focusWidget(), QComboBox)
+
+    def test_tancar_i_obrir(self):
+        c = self.capitol("30-consectetur.md")
+        self.accio(self.menu("30-consectetur.md"), "Tanca el capítol").trigger()
+        self.assertTrue(c.tancat)
+        m = self.menu("30-consectetur.md")
+        self.assertFalse(self.accio(m, "Edita el POV").isEnabled())
+        self.assertFalse(self.accio(m, "Estat").isEnabled())
+        self.accio(m, "Obre el capítol").trigger()
+        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertFalse(c.tancat)
+        self.assertIsNone(self.accio(self.menu("30-consectetur.md", escena=0), "Tanca el capítol"))
+
+    def test_obre_i_consulta(self):
+        c = self.capitol("30-consectetur.md")
+        self.accio(self.menu("30-consectetur.md"), "Consulta al panell").trigger()
+        self.assertIs(self.f.consulta.element, c)
+        self.accio(self.menu("30-consectetur.md", escena=0), "Obre a l'editor").trigger()
+        self.assertIs(self.f.element, c)
+        self.assertFalse(self.f.outliner_visible())
+
+    def test_desplegables_i_suggeriments(self):
+        from PySide6.QtWidgets import QComboBox
+
+        delegat = self.ol.vista.itemDelegate()
+        pov = delegat.createEditor(self.ol.vista, None, self.cel("30-consectetur.md", self.o.COL_POV))
+        self.assertIsInstance(pov, QComboBox)  # un desplegable amb les fitxes de personatges
+        self.assertIn("Anna Puig", [pov.itemText(i) for i in range(pov.count())])
+        model = pov.completer().model()
+        self.assertIn("Anna", [model.index(i, 0).data() for i in range(model.rowCount())])  # i els àlies
+        lloc = delegat.createEditor(self.ol.vista, None, self.cel("30-consectetur.md", self.o.COL_LLOC))
+        self.assertIn("Mas Roig", [lloc.itemText(i) for i in range(lloc.count())])
+        index = self.cel("30-consectetur.md", self.o.COL_LLOC)
+        lloc.setCurrentText("Mas Roig")
+        delegat.setModelData(lloc, self.ol.filtre, index)
+        self.assertIn("lloc: Mas Roig\n", self.capitol("30-consectetur.md").cami.read_text())
+
+        # Els personatges: el que es tria del desplegable s'afegeix a la llista.
+        pers = delegat.createEditor(self.ol.vista, None, self.cel("30-consectetur.md", self.o.COL_PERSONATGES))
+        pers.setEditText("Neus")
+        pers._abans = pers.currentText()  # com showPopup
+        pers.textActivated.emit("Anna Puig")
+        self.assertEqual(pers.currentText(), "Neus, Anna Puig")
+        pers._abans = pers.currentText()
+        pers.textActivated.emit("Anna Puig")  # no es repeteix
+        self.assertEqual(pers.currentText(), "Neus, Anna Puig")
+        # Escrivint, es completa el darrer nom.
+        camp = pers.lineEdit()
+        camp.setText("Neus, An")
+        camp.setCursorPosition(len("Neus, An"))
+        pers.completador._tria("Anna Puig")
+        self.assertEqual(camp.text(), "Neus, Anna Puig")
+
+    def test_el_focus_torna_a_l_outliner_despres_d_editar(self):
+        self.f.activateWindow()
+        self.assertTrue(QTest.qWaitForWindowActive(self.f))
+        v = self.ol.vista
+        # La sinopsi no té suggeriments: la llista que s'obre és una finestra a part, i sense
+        # pantalla (offscreen) desactiva la principal.
+        v.setCurrentIndex(self.cel("30-consectetur.md", self.o.COL_SINOPSI))
+        v.setFocus()
+        for text in ("Una sinopsi", "Una altra"):
+            QTest.keyClick(v, Qt.Key.Key_F2)
+            editor = QApplication.focusWidget()
+            editor.selectAll()
+            QTest.keyClicks(editor, text)
+            QTest.keyClick(editor, Qt.Key.Key_Return)
+            QTest.qWait(50)  # el focus hi torna quan l'editor de la cel·la ja s'ha tancat
+            self.assertIs(QApplication.focusWidget(), v)
+            self.assertEqual(self.cel("30-consectetur.md", self.o.COL_SINOPSI).data(), text)

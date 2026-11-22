@@ -126,7 +126,7 @@ class PanellConsulta(QWidget):
         cursor = self.editor.textCursor()
         cursor.setPosition(doc.desplacament + escenes[index].inici)
         self.editor.setTextCursor(cursor)
-        self.editor.verticalScrollBar().setValue(cursor.blockNumber())
+        self.editor.mostra_cursor_a_dalt()
 
     def _vigila(self) -> None:
         if vigilats := self._vigilant.files() + self._vigilant.directories():

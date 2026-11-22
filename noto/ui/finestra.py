@@ -68,7 +68,7 @@ from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
-from .outliner import COL_TITOL, Outliner
+from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
@@ -219,6 +219,7 @@ class FinestraPrincipal(QMainWindow):
         self.outliner = Outliner()
         self.outliner.canvi.connect(self._canvi_outliner)
         self.outliner.obre.connect(self._obre_des_de_outliner)
+        self.outliner.menu_demanat.connect(lambda pos: (m := self.menu_outliner()) and m.exec(pos))
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
         self.pila.addWidget(self.outliner)
@@ -2026,7 +2027,7 @@ class FinestraPrincipal(QMainWindow):
         cursor = self.editor.textCursor()
         cursor.setPosition(pos)
         self.editor.setTextCursor(cursor)
-        self.editor.verticalScrollBar().setValue(cursor.blockNumber())
+        self.editor.mostra_cursor_a_dalt()
 
     # ------------------------------------------------------------ document
 
@@ -2418,6 +2419,62 @@ class FinestraPrincipal(QMainWindow):
             self._ves_a_escena(escena)
         self.editor.setFocus()
 
+    def menu_outliner(self) -> QMenu | None:
+        """El menú del botó dret a l'outliner, sobre la fila actual (capítol o escena)."""
+        actual = self.outliner.actual()
+        if actual is None or self.projecte is None:
+            return None
+        capitol, escena = actual
+        editable = not capitol.tancat
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+
+        # L'estat: de la llista del projecte; una escena pot tornar a fer servir el del capítol.
+        if escena is None:
+            propi = capitol.capcalera.text_de("estat") or ""
+        else:
+            propi = (capitol.escenes[escena].metadades or {}).get("estat", "")
+        m_estat = menu.addMenu(_("&Estat"))
+        grup = QActionGroup(m_estat)
+        opcions = [("", _("Sense estat") if escena is None else _("El del capítol"))]
+        opcions += [(e, e) for e in self.projecte.estats]
+        if propi and propi not in self.projecte.estats:
+            opcions.append((propi, _("{} (no és a la llista)").format(propi)))
+        for valor, nom in opcions:
+            a = m_estat.addAction(nom)
+            a.setCheckable(True)
+            a.setChecked(valor == propi)
+            grup.addAction(a)
+            a.triggered.connect(lambda _c=False, v=valor: self._canvi_outliner(capitol, escena, "estat", v))
+        m_estat.setEnabled(editable)
+
+        menu.addSeparator()
+        camps = [(COL_POV, _("Edita el &POV…")), (COL_LLOC, _("Edita el &lloc…")), (COL_DATA, _("Edita la &data…")),
+                 (COL_PERSONATGES, _("Edita els perso&natges…")), (COL_SINOPSI, _("Edita la &sinopsi…"))]
+        if escena is None:
+            camps.append((COL_OBJECTIU, _("Edita l'o&bjectiu…")))
+        for col, text in camps:
+            a = menu.addAction(text, lambda c=col: self.outliner.edita_columna(c))
+            a.setEnabled(editable)
+            if not editable:
+                a.setToolTip(_("El capítol és tancat: obre'l abans"))
+        if escena is None:
+            menu.addSeparator()
+            if capitol.tancat:
+                menu.addAction(_("Obre el ca&pítol (treu «tancat»)…"),
+                               lambda: self._canvi_outliner(capitol, None, "tancat", False))
+            else:
+                menu.addAction(_("&Tanca el capítol"), lambda: self._canvi_outliner(capitol, None, "tancat", True))
+
+        menu.addSeparator()
+        menu.addAction(_("&Obre a l'editor"), lambda: self._obre_des_de_outliner(capitol, escena))
+        menu.addAction(_("&Consulta al panell"), lambda: self.consulta_element(capitol, escena))
+        if escena is None:
+            menu.addSeparator()
+            for id_ in ("canvia_titol", "mou_amunt", "mou_avall", "retira"):
+                menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
+        return menu
+
     def _canvi_outliner(self, capitol: Capitol, escena: int | None, camp: str, valor) -> None:
         """Una cel·la editada a l'outliner: s'escriu al capítol (a l'editor, si és l'obert)."""
         try:
@@ -2449,6 +2506,10 @@ class FinestraPrincipal(QMainWindow):
             self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
         finally:
             self.outliner.omple(self.projecte)
+            if self.outliner_visible():
+                # Refer el model tanca l'editor de la cel·la, i el focus se n'anava al panell de
+                # metadades: F2 o escriure ja no editaven res. Torna a la llista, a la mateixa cel·la.
+                QTimer.singleShot(0, self.outliner.vista.setFocus)
 
     def _obre_tancat(self) -> None:
         """Desmarcar «tancat» al panell: com escriure-hi, cal confirmar-ho."""

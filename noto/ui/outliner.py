@@ -14,6 +14,7 @@ from PySide6.QtGui import QIntValidator, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QCompleter,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -77,6 +78,65 @@ class _Filtre(QSortFilterProxyModel):
         self.endFilterChange()
 
 
+class _CompletaLlista(QCompleter):
+    """Compleció d'una llista separada per comes (els personatges): completa el nom que
+    s'està escrivint, després de l'última coma, i en triar-lo el posa al seu lloc."""
+
+    def __init__(self, noms: list[str], camp: QLineEdit):
+        super().__init__(noms, camp)
+        self.camp = camp
+        self.setWidget(camp)
+        self.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        camp.textEdited.connect(self._escrit)
+        self.activated[str].connect(self._tria)
+
+    def _escrit(self, text: str) -> None:
+        tros = text[: self.camp.cursorPosition()].rsplit(",", 1)[-1].strip()
+        self.setCompletionPrefix(tros)
+        if tros:
+            self.complete()
+        else:
+            self.popup().hide()
+
+    def _tria(self, nom: str) -> None:
+        text, pos = self.camp.text(), self.camp.cursorPosition()
+        inici = text.rfind(",", 0, pos) + 1
+        fi = text.find(",", pos)
+        abans = text[:inici] + (" " if inici else "")
+        despres = text[fi:] if fi >= 0 else ""
+        self.camp.setText(abans + nom + despres)
+        self.camp.setCursorPosition(len(abans + nom))
+
+
+class _ComboLlista(QComboBox):
+    """Els personatges: un desplegable amb les fitxes on el que es tria s'afegeix a la llista
+    (separada per comes), en lloc de substituir-la. Escrivint, es completa el darrer nom."""
+
+    def __init__(self, titols: list[str], noms: list[str], pare=None):
+        super().__init__(pare, editable=True)
+        self.addItems(titols)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.setCompleter(None)  # el de sèrie completaria tot el text, no el darrer nom
+        self.completador = _CompletaLlista(noms, self.lineEdit())
+        self._abans: str | None = None
+        self.textActivated.connect(self._afegeix)
+
+    def showPopup(self) -> None:
+        self._abans = self.currentText()  # el combo hi posarà el triat: es recorda què hi havia
+        super().showPopup()
+
+    def _afegeix(self, nom: str) -> None:
+        if self._abans is None:
+            return
+        actuals = [n.strip() for n in self._abans.split(",") if n.strip()]
+        if nom.casefold() not in (n.casefold() for n in actuals):
+            actuals.append(nom)
+        self._abans = None
+        self.setEditText(", ".join(actuals))
+
+
 class _Delegat(QStyledItemDelegate):
     """Edita el valor propi (no l'heretat). L'estat es tria de la llista del projecte."""
 
@@ -89,6 +149,21 @@ class _Delegat(QStyledItemDelegate):
             w = QComboBox(pare, editable=True)
             w.addItems(["", *self.outliner.estats])
             return w
+        noms, titols = self.outliner.noms, self.outliner.titols
+        if index.column() in (COL_POV, COL_LLOC):
+            # Com al panell de metadades: es tria de les fitxes o s'escriu, amb compleció
+            # (també pels àlies).
+            grup = "llocs" if index.column() == COL_LLOC else "personatges"
+            w = QComboBox(pare, editable=True)
+            w.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+            w.addItems(["", *titols[grup]])
+            completador = QCompleter(noms[grup], w)
+            completador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+            completador.setFilterMode(Qt.MatchFlag.MatchContains)
+            w.setCompleter(completador)
+            return w
+        if index.column() == COL_PERSONATGES:
+            return _ComboLlista(titols["personatges"], noms["personatges"], pare)
         w = QLineEdit(pare)
         if index.column() == COL_OBJECTIU:
             w.setValidator(QIntValidator(0, 10_000_000, w))
@@ -113,11 +188,14 @@ class _Delegat(QStyledItemDelegate):
 class Outliner(QWidget):
     canvi = Signal(object, object, str, object)  # capítol, escena (o None), camp, valor
     obre = Signal(object, object)  # capítol, escena (o None): a l'editor
+    menu_demanat = Signal(object)  # la posició global; la fila on s'ha fet clic ja és l'actual
 
     def __init__(self, pare: QWidget | None = None):
         super().__init__(pare)
         self.projecte: Projecte | None = None
         self.estats: list[str] = []
+        self.noms: dict[str, list[str]] = {"personatges": [], "llocs": []}  # per completar (amb àlies)
+        self.titols: dict[str, list[str]] = {"personatges": [], "llocs": []}  # per als desplegables
         self._omplint = False
         self._ordre: tuple[int, Qt.SortOrder] | None = None
 
@@ -153,6 +231,8 @@ class Outliner(QWidget):
             | QAbstractItemView.EditTrigger.AnyKeyPressed
         )
         self.vista.activated.connect(self._activat)
+        self.vista.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.vista.customContextMenuRequested.connect(self._menu)
         capcalera = self.vista.header()
         capcalera.setSectionsClickable(True)
         capcalera.sectionClicked.connect(self._capcalera_clicada)
@@ -193,6 +273,14 @@ class Outliner(QWidget):
         }
         self.projecte = projecte
         self.estats = projecte.estats if projecte else []
+        grups = projecte.grups if projecte else {}
+        self.noms = {
+            grup: sorted({n for f in grups.get(grup, []) for n in (f.titol, *f.alies)}, key=str.casefold)
+            for grup in ("personatges", "llocs")
+        }
+        self.titols = {
+            grup: sorted({f.titol for f in grups.get(grup, [])}, key=str.casefold) for grup in ("personatges", "llocs")
+        }
         self._omplint = True
         try:
             self.model.removeRows(0, self.model.rowCount())
@@ -405,11 +493,31 @@ class Outliner(QWidget):
         if capitol is not None and primer.data(ROL_ESCENA) is None:
             self.canvi.emit(capitol, None, "tancat", marcat)
 
+    def _menu(self, pos) -> None:
+        index = self.vista.indexAt(pos)
+        if not index.isValid():
+            return
+        self.vista.setCurrentIndex(index)
+        self.menu_demanat.emit(self.vista.viewport().mapToGlobal(pos))
+
     def _activat(self, index) -> None:
         primer = index.siblingAtColumn(0)
         capitol = primer.data(ROL_CAPITOL)
         if capitol is not None:
             self.obre.emit(capitol, primer.data(ROL_ESCENA))
+
+    def edita_columna(self, columna: int) -> bool:
+        """Obre l'editor de la cel·la `columna` de la fila actual (el menú del botó dret)."""
+        index = self.vista.currentIndex()
+        if not index.isValid():
+            return False
+        cela = index.siblingAtColumn(columna)
+        if not cela.flags() & Qt.ItemFlag.ItemIsEditable:
+            return False
+        self.vista.setCurrentIndex(cela)
+        self.vista.setFocus()
+        self.vista.edit(cela)
+        return True
 
     def edita_actual(self) -> bool:
         """F2 a l'outliner: edita la cel·la actual (si es pot)."""
