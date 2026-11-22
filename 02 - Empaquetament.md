@@ -28,6 +28,7 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 | 0.1.0 | 2026-11-21 | Prealfa, només Linux (Flatpak i PyInstaller), per provar-la. |
 | 0.2.0 | 2026-11-21 | Alfa, només Linux. Escriure i organitzar complets i amb proves: marques, notes al peu, panell de consulta, temes, dades del projecte i estats (iguals que a Fàbula). |
 | 0.3.0 | 2026-11-22 | Alfa, només Linux. Cerca a tot el projecte, llista de marques (acceptar, rebutjar, tancar), estadístiques (diari i manuscrit) i instantànies intercanviables amb Fàbula (provades amb el seu codi); paperera i `id:` com els de Fàbula. |
+| 0.3.1 | 2026-11-22 | Alfa, només Linux. Tancar el projecte i desar-lo com (una còpia sencera amb un títol nou), plegar i desplegar tot l'arbre i l'outliner, capçalera YAML plegable, el cursor i el darrer document es recorden, i tema WordPerfect més llegible. |
 
 **Per passar a beta** (decidit el 2026-11-21), la beta ha de fer tot el que diuen els principis i només li ha de faltar polir errors:
 
