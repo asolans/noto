@@ -38,16 +38,26 @@ def main(argv: list[str] | None = None) -> int:
     app.setDesktopFileName(APP_ID)  # Wayland: lliga la finestra amb el seu .desktop
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent.parent / "dades" / "noto.svg")))
 
-    finestra = FinestraPrincipal()
-    finestra.show()
     carpetes = [a for a in app.arguments()[1:] if not a.startswith("-")]
-    if carpetes:
-        finestra.obre_projecte(Path(carpetes[0]))
+    # Amb una carpeta, s'obre aquesta i no el darrer projecte: si no es pot (no existeix o
+    # no és un projecte), se'n diu el motiu i es mostra la llista de projectes.
+    finestra = FinestraPrincipal(obre_darrer=not carpetes)
+    finestra.show()
     if "--prova-arrencada" in app.arguments():
         # Per comprovar un paquet: arrenca, mostra la finestra i surt.
         def acaba():
+            for w in app.topLevelWidgets():  # un avís obert (una carpeta que no hi és) no ho atura
+                if w.isModal() and w.isVisible():
+                    w.close()
             print(f"noto {__version__}: arrencada correcta ({app.platformName()})")
             app.quit()
+            QTimer.singleShot(0, app.quit)  # si encara no s'havia entrat al bucle (hi havia l'avís)
 
         QTimer.singleShot(1000, acaba)
+    if carpetes:
+        cami = Path(carpetes[0]).expanduser()
+        if not finestra.obre_projecte(cami):
+            print(f"noto: no s'ha pogut obrir {cami}", file=sys.stderr)
+            if "--prova-arrencada" not in app.arguments():
+                QTimer.singleShot(0, finestra.mostra_projectes)
     return app.exec()

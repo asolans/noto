@@ -23,6 +23,14 @@ de confirmar-ho i amb una còpia de cada fitxer a `.versions/`. Treure un estat 
 no canvia cap fitxer: el que el feia servir el conserva i es mostra com a desconegut. La
 llista no pot quedar buida. Fàbula fa el mateix amb la tecla D.
 
+## Estadístiques
+
+*Projecte → Estadístiques…* mostra el diari d'escriptura: les paraules d'avui, dels darrers 7
+i 30 dies, la ratxa de dies seguits, la mitjana i el millor dia, amb un gràfic de les
+paraules de cada dia i la taula dels dies. A la pestanya *Manuscrit*, quants capítols i
+paraules hi ha en cada estat, i cada capítol amb les paraules i el seu objectiu. El diari
+és `.fabula/diari.csv`, el mateix de Fàbula.
+
 ## Escenes
 
 Un títol de tres coixinets obre una escena, fins al títol següent:
@@ -32,6 +40,16 @@ Un títol de tres coixinets obre una escena, fins al títol següent:
 
 La línia de comentari just a sota, si n'hi ha, són les metadades de l'escena. També es
 poden canviar al panell de metadades (F9).
+
+## Cerca a tot el projecte
+
+*Edita → Cerca a tot el projecte…* (Ctrl+Maj+I) cerca a tots els capítols i fitxes, també
+el que encara no s'ha desat. Ocupa el lloc de l'arbre, amb els resultats agrupats per
+document. Com a la cerca del document, no distingeix majúscules ni accents si no ho
+demanes, i `l'Anna` troba `l’Anna`. Es pot cercar només al manuscrit o només a les fitxes.
+Amb la fletxa avall passes als resultats, i moure-t'hi obre cada lloc a l'editor sense
+sortir de la llista; Retorn hi va. La barra de cerca de l'editor es queda amb la mateixa
+cerca, perquè F3 continuï pel document. Esc torna a l'arbre.
 
 ## Panell de consulta
 
@@ -65,7 +83,20 @@ refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i Esc torna a l'editor.
 
 Una marca no pot passar d'un paràgraf a un altre.
 
+*Marques → Llista de marques…* (Ctrl+Alt+M) mostra totes les marques del manuscrit, o només
+les del capítol obert, al lloc de l'arbre. Moure-t'hi amb les fletxes porta l'editor a cada
+marca. *Accepta* deixa el canvi i *Rebutja* torna al text d'abans; un comentari, un ressalt,
+una nota, un `TODO` o un `[?]` es tanquen amb *Tanca*. Des de l'editor, Ctrl+Alt+N i
+Ctrl+Alt+P van a la marca següent i a l'anterior, i Ctrl+Alt+A i Ctrl+Alt+R accepten o
+rebutgen la marca on és el cursor. Tot es pot desfer amb Ctrl+Z.
+
 ## Desat i còpies
+
+Fitxer → *Desa una instantània* (Ctrl+Alt+S) guarda una còpia del capítol o la fitxa a
+`.versions/`, i *Versions anteriors…* (Ctrl+Alt+V) les mostra amb la data, les paraules i el
+text, per recuperar-ne una (abans se'n desa una de l'estat d'ara, i es pot desfer amb Ctrl+Z).
+Són les mateixes instantànies que fa i llegeix Fàbula. Se'n guarden 20 de cada document; les
+més antigues van a `.paperera/`.
 
 Per defecte, Noto desa sol quan deixes d'escriure uns segons, quan canvies de document i
 quan surts. Es pot apagar a *Preferències → Desat*: aleshores només es desa amb Ctrl+S, i

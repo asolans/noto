@@ -36,7 +36,7 @@ adipiscing elit, sed do eiusmod tempor incididunt ut labore.
     # Prefix d'un sol dígit: ha d'anar abans de 10- (ordre natural). Sense escenes.
     ("manuscrit/5-proleg.md", """\
 ---
-id: 0a1b2c3d
+id: da1b2c3d
 titol: Pròleg
 estat: final
 ---
@@ -86,7 +86,7 @@ Duis aute irure dolor in reprehenderit [[La Puig]] in voluptate velit esse.
     # de codi amb coses que no són escenes ni enllaços, codi en línia.
     ("manuscrit/20-dolor-sit.md", """\
 ---
-id: 7e4d2b90
+id: ee4d2b90
 titol: "Dolor: sit amet"
 estat: final
 tancat: si
@@ -118,7 +118,7 @@ Nemo enim ipsam voluptatem `[[tampoc]]` quia voluptas sit aspernatur.
     # trencat, etiqueta niada, data parcial, apòstrofs i guions.
     ("manuscrit/30-consectetur.md", """\
 ---
-id: 5f6a7b8c
+id: bf6a7b8c
 estat: corregint
 ---
 

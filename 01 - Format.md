@@ -69,7 +69,7 @@ Fàbula (Phileas, `fabula/project.c`, tecla `D`) fa la mateixa operació amb les
 - **Títol**: `titol:`; si no n'hi ha, el primer títol `#` (d'un sol coixinet) del cos que no sigui dins d'un bloc de codi; si no n'hi ha, el nom del fitxer sense el prefix numèric ni l'extensió, amb els `-` i els `_` convertits en espais (`40-sense-capcalera.md` → `sense capcalera`, `30-consectetur.md` → `consectetur`). Un `##` **no** fa de títol, encara que l'annex A digui que sí. *Verificat amb Fàbula el 2026-11-20, tant per a `#` com per a `##`.* La mateixa regla s'aplica a les fitxes. *Verificat amb Fàbula el 2026-11-20.*
 - **`tancat`**: és tancat només si el valor és exactament `si`. Qualsevol altre valor (`sí`, `Si`, `true`, `yes`) vol dir que no ho és. *Verificat amb Fàbula el 2026-11-20.*
 - **`id`**: si no n'hi ha, el model ho indica però no n'escriu cap fins que l'usuari canviï el fitxer per una altra raó.
-  *Observat el 2026-11-20*: Fàbula canvia l'`id` d'un capítol **cada cop** que es desbloqueja i es torna a bloquejar (`7e4d2b90` → `f0dac1e7`, i en una segona prova → `bbae8083`). Va contra el que diu l'annex A sobre la identitat i la sincronització. Noto no ho fa: l'`id` no es toca mai (P5).
+  *Observat el 2026-11-20*: Fàbula canviava l'`id` d'un capítol quan es desbloquejava i es tornava a bloquejar (`7e4d2b90` → `f0dac1e7`, i en una segona prova → `bbae8083`). *Explicat el 2026-11-22*: no era el bloqueig, sinó que `7e4d2b90` no és un `id` vàlid per a Fàbula (comença per una xifra, §8), i Fàbula canvia els que no ho són. El projecte de prova ja en té de vàlids. Un `id` vàlid, Fàbula no el toca, i Noto no el toca mai (P5).
 
 ## 4 bis. Paràgrafs
 
@@ -114,17 +114,23 @@ Es treuen tots els comentaris HTML, siguin metadades d'escena o no i siguin on s
 - **Slug**: es treuen els accents, es passa a minúscules, tot el que no és `a-z` o `0-9` es converteix en `-` i es treuen els `-` repetits i dels extrems. `Anna Puig` → `anna-puig`; `Col·lecció d'Àngels` → `colleccio-d-angels`. Un slug buit esdevé `sense-titol`.
 - **Nom lliure**: si `nom.md` ja existeix (sense distingir majúscules), es prova `nom-2.md`, `nom-3.md`…
 - **Prefix de capítol**: en reordenar, `10-`, `20-`, `30-`…
-- **`id` nou**: 8 xifres hexadecimals en minúscula, a l'atzar, que no coincideixin amb cap `id` del projecte.
+- **`id` nou**: 8 xifres hexadecimals en minúscula, a l'atzar, la primera de les quals és una lletra (`a`–`f`), que no coincideixin amb cap `id` del projecte. És la regla de Fàbula (`fk_valid_id`, `fk_new_id`): així l'YAML no el llegeix mai com un número. *Contrastat amb Fàbula el 2026-11-22*: Fàbula canvia per un de nou qualsevol `id:` que no la compleixi; fins aquell dia Noto en feia que podien començar per una xifra.
 
 ## 9. Diari i instantànies
 
 **Diari** (`.fabula/diari.csv`): una línia `AAAA-MM-DD,inici,final` per dia. `inici` és el total de paraules del projecte quan comença el dia (el `final` del dia anterior) i `final`, el total actual; les paraules del dia són la diferència. *Observat a Fàbula el 2026-11-20.* Noto hi escriu així: si la darrera línia és d'avui, en canvia només el `final`; si no, afegeix `avui,<final del darrer dia>,<total>` (o, si el diari és buit, el total en obrir el projecte com a inici). Un dia sense canvis al total no s'hi apunta. Es conserva el salt de línia del fitxer, i també la manca de salt al final; les línies que no entén es deixen tal com són. Si hi ha una línia d'un dia posterior (un rellotge desajustat), no s'hi escriu res. Si el fitxer canvia mentre s'hi escriu, es torna a llegir. **(provisional)**: si el projecte no té `.fabula/`, Noto la crea només amb `diari.csv`; cal comprovar que Fàbula ho accepta.
 
-**Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md`, amb el contingut exacte del fitxer abans del canvi (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Observat a Fàbula el 2026-11-20.* Si el nom ja existeix i el contingut és diferent, Noto hi afegeix `-2`, `-3`… abans de `.md`. Els fitxers de l'arrel, com `projecte.md`, van a `.versions/` directament. Quan el fitxer ha canviat al disc i l'usuari tria una de les dues versions, l'altra s'hi desa amb el mateix nom: la del disc, si conserva la seva, o el text de l'editor (que mai no va arribar al fitxer), si carrega la del disc.
+**Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md` (hora local), amb el contingut exacte del fitxer (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Contrastat amb el codi de Fàbula el 2026-11-22* (`fabula/project.c`, `project_snapshot`, `project_versions`, `project_restore`); les dues aplicacions fan i llegeixen les mateixes:
+
+- Fàbula només reconeix els noms amb exactament aquesta forma. Si el nom d'aquell segon ja hi és amb un altre contingut, Noto fa servir el segon següent (abans hi afegia `-2`, que Fàbula no veu; Noto encara les llegeix).
+- No se'n fa cap d'idèntica a la darrera.
+- De cada fitxer se'n guarden 20 (`FK_VERSIONS_MAX`). Les més antigues van a la paperera com a `versio-<nom de la instantània>` (`.paperera/20261122-101500-versio-10-lorem-ipsum.20261101-080000.md`); no s'esborra mai res.
+- **Recuperar-ne una**: abans es desa una instantània de l'estat d'ara, i la versió recuperada conserva l'`id:` del fitxer d'ara (és el mateix document). A Noto es fa a l'editor i es desfà amb Ctrl+Z.
+- Fàbula en fa de capítols i de fitxes: una de manual (`s`) i una d'automàtica abans d'obrir el fitxer a l'editor, com a molt una per hora. Noto en fa a mà (Fitxer → *Desa una instantània*, Ctrl+Alt+S) i, automàticament, les que diu el paràgraf següent. Les de `projecte.md` (que Fàbula no fa) van a `.versions/` directament. Quan el fitxer ha canviat al disc i l'usuari tria una de les dues versions, l'altra s'hi desa amb el mateix nom: la del disc, si conserva la seva, o el text de l'editor (que mai no va arribar al fitxer), si carrega la del disc.
 
 Noto en fa una abans del primer desat de cada document en una sessió (com Fàbula) i abans de qualsevol operació que no sigui escriure (P4). Si el fitxer ha canviat al disc, el desat normal s'atura per conflicte i no en fa cap fins que l'usuari tria.
 
-**Paperera** (`.paperera/<grup>/`): `<AAAAMMDD-HHMMSS>-<nom del fitxer>`, amb el fitxer mogut tal com era (`.paperera/manuscrit/20261120-135948-10-lorem-ipsum.md`). Si el nom ja existeix, `-2`, `-3`… abans de l'extensió. **(provisional)**: el prefix de data és el de l'annex A, però cal contrastar amb Fàbula si fa servir subcarpetes per grup.
+**Paperera** (`.paperera/`, sense subcarpetes): `<AAAAMMDD-HHMMSS>-<nom del fitxer>`, amb el fitxer mogut tal com era (`.paperera/20261120-135948-10-lorem-ipsum.md`). Si el nom ja existeix, `<AAAAMMDD-HHMMSS>-1-<nom>`, `-2-`… *Contrastat amb Fàbula el 2026-11-22* (`trash_path`): fins aquell dia Noto feia una subcarpeta per grup. Les que ja hi hagi en subcarpetes no es mouen.
 
 ## 9 bis. Còpies en conflicte de la sincronització
 
@@ -237,3 +243,37 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Renumera les notes**: les etiquetes numèriques passen a ser 1, 2, 3… per l'ordre en què se citen al text (una nota citada dues vegades conserva un sol número; les que no se citen enlloc van després). Les etiquetes amb nom (`[^font]`) no es toquen. Si les definicions fan un sol bloc al final del fitxer, s'hi ordenen; si n'hi ha d'escampades, cadascuna es queda on és. Un sol pas de desfer.
 - A la compilació (§13), les notes es tornen a numerar per a tot el llibre: cada capítol té les seves `[^1]`, i pandoc només faria servir la primera definició d'una etiqueta repetida.
 - Les dreceres es poden canviar (identificadors `nota_peu`, `salta_nota`, `renumera_notes`).
+
+## 16. Cerca a tot el projecte
+
+`noto/nucli/cerca_projecte.py`, el panell `noto/ui/cerca_projecte.py` (Edita → *Cerca a tot el projecte…*, Ctrl+Maj+I) i `noto cerca <carpeta> <text>`.
+
+- **On**: el text sencer (capçalera YAML inclosa) de cada capítol i de cada fitxa, en l'ordre de l'arbre. No s'hi cerca `projecte.md`, ni les plantilles, ni les còpies en conflicte. Es pot limitar al manuscrit o a les fitxes.
+- **Què**: les regles de la cerca al document (`cerca.py`): sense majúscules ni accents si no es demana, la tipografia sempre unificada (’ és ', « » són ") i, si es demana, només paraules senceres.
+- **Amb quin text**: el que és a memòria, no un índex. El document obert es cerca amb el text de l'editor, també el que no s'ha desat. Un altre fitxer que ha canviat al disc (mida o data diferents) i no té canvis per desar es torna a llegir abans. Els salts de línia es cerquen com a `\n`, com a l'editor.
+- **Resultats**: agrupats per document, amb el context de la mateixa línia (40 caràcters a cada costat, retallats amb «…») i el número de línia. Es compten totes, però se'n mostren 1.000 com a molt.
+- **Anar-hi**: s'obre el document i se selecciona la coincidència pel seu ordinal dins del document (si el text ha canviat des de la cerca, la del mateix ordinal o l'última). La barra de cerca de l'editor queda oberta amb la mateixa consulta i opcions.
+- La CLI torna 0 si n'ha trobat alguna i 1 si no, com `grep`. Escriu `camí:línia: context` a la sortida estàndard i el recompte a la d'error.
+
+## 17. Llista de marques i revisió
+
+`noto/nucli/revisio.py`, el panell `noto/ui/revisio.py` (Marques → *Llista de marques…*, Ctrl+Alt+M) i les accions de la secció *Revisa* del menú *Marques*.
+
+- **Què es llista**: les marques de §14 al cos de cada capítol (no a la capçalera, al codi ni als comentaris HTML): afegit `{++ ++}`, tret `{-- --}`, substitució `{~~ ~> ~~}`, comentari `{>> <<}` (amb el text ressaltat que comenta, si va just després d'un `{== ==}`), ressalt `{== ==}`, nota `%% %%`, `TODO` i `[?]`. El que hi ha dins d'una nota `%% %%` o d'una marca de revisió no es llista a part. Una marca no passa d'un paràgraf a un altre.
+- **Acceptar o rebutjar** (només afegit, tret i substitució): acceptar deixa el text nou (l'afegit es queda, el tret desapareix, la substitució deixa el text de després de `~>`); rebutjar, el d'abans.
+- **Tancar** (la resta): el comentari i la nota desapareixen; el ressalt i el text comentat es queden sense marca; el `TODO` i el `[?]` es treuen.
+- **Espais**: si una marca desapareix del tot, també s'hi treu un espai perquè no en quedin dos ni un davant de la puntuació (`Dorm {--molt--}.` → `Dorm.`; `TODO revisar` → `revisar`).
+- **Totes les del capítol**: només les revisions (afegit, tret, substitució); els comentaris i les marques per a mi no es toquen. Un sol pas de desfer.
+- Resoldre és una edició de l'editor (es desfà amb Ctrl+Z) i al capítol tancat demana permís. Des del panell, si el capítol no és l'obert, primer s'obre.
+- Dreceres configurables: `llista_marques` (Ctrl+Alt+M), `marca_seguent` (Ctrl+Alt+N), `marca_anterior` (Ctrl+Alt+P), `accepta_marca` (Ctrl+Alt+A) i `rebutja_marca` (Ctrl+Alt+R).
+
+## 18. Estadístiques
+
+`noto/nucli/estadistiques.py` i el diàleg `noto/ui/estadistiques.py` (Projecte → *Estadístiques…*). Només llegeix el diari (§9) i el manuscrit.
+
+- **Paraules d'un dia**: `final − inici` de la seva línia del diari; poden ser negatives. Un dia sense línia val 0. Si una data surt dues vegades, se sumen. Les línies que no s'entenen (data no vàlida) no compten.
+- **Ratxa**: dies seguits amb paraules de més, comptant enrere des d'avui; si avui encara no se n'ha escrit cap, des d'ahir.
+- **Mitjana**: de les paraules dels dies amb paraules de més. **Darrers 7 i 30 dies**: inclouen avui.
+- Abans d'obrir el diàleg, s'apunta el dia d'avui (si el manuscrit desat ha canviat), perquè hi surti.
+- **Per estat**: primer els estats de la llista del projecte, en el seu ordre (també els que no fa servir cap capítol); després els estats que no hi són i, al final, els capítols sense estat. El percentatge és sobre les paraules del manuscrit.
+- **Per capítol**: les paraules (§7) i, si en té, l'objectiu del capítol (`objectiu:`, §12) amb el percentatge.

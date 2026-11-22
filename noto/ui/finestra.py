@@ -38,7 +38,10 @@ from ..nucli import compilacio as comp
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
+from ..nucli import cerca_projecte as cp
 from ..nucli import notes_peu
+from ..nucli import revisio as rv
+from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
@@ -59,6 +62,8 @@ from ..nucli.projecte import (
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte, nom_visible
 from .cerca import BarraCerca, a_utf16, de_utf16
+from .cerca_projecte import PanellCercaProjecte
+from .revisio import PanellMarques
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -71,6 +76,8 @@ from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import PanellConsulta
 from .dades_projecte import DialegDadesProjecte
+from .estadistiques import DialegEstadistiques
+from .versions import DialegVersions
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -82,6 +89,8 @@ ESPERA_CANVI_EXTERN_MS = 250
 
 # El diari (.fabula/diari.csv) s'apunta poc després de desar, no a cada desat automàtic.
 ESPERA_DIARI_MS = 30_000
+# La llista de marques, si es veu, es refà quan fa aquesta estona que no s'escriu.
+ESPERA_MARQUES_MS = 800
 
 # Mentre hi ha canvis sense desar, se'n guarda una còpia de recuperació com a molt
 # cada tants mil·lisegons, encara que no es pari d'escriure (P4).
@@ -103,14 +112,14 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "paleta", "|", "outliner", "concentracio", "|",
+    "arbre", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
     "arbre": _("Lateral esquerre"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
-    "cerca": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"),
+    "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
 }
 ESTIL_GRUP_BARRA = (
@@ -123,6 +132,7 @@ CONSELLS_BARRA = {
     "nou_capitol": _("Crea un capítol després del seleccionat"),
     "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
     "cerca": _("Cerca i substitueix al document obert"),
+    "cerca_projecte": _("Cerca a tots els capítols i fitxes, també el que no s'ha desat"),
     "paleta": _("Troba qualsevol ordre o document escrivint-ne una part"),
     "outliner": _("Tot el manuscrit en una taula: capítols, escenes i metadades"),
     "concentracio": _("Pantalla completa, només amb el text"),
@@ -135,7 +145,9 @@ DESA, DESCARTA = "desa", "descarta"  # canvis sense desar, amb el desat automàt
 
 
 class FinestraPrincipal(QMainWindow):
-    def __init__(self):
+    def __init__(self, obre_darrer: bool = True):
+        """Amb `obre_darrer` (el normal), en arrencar s'obre el darrer projecte o, si no n'hi
+        ha, la llista de projectes. Sense, qui crea la finestra decideix què s'obre."""
         super().__init__()
         self.projecte: Projecte | None = None
         self.element: Element | None = None
@@ -182,8 +194,27 @@ class FinestraPrincipal(QMainWindow):
         self.panell.canvi.connect(self.aplica_metadada)
         self.panell.obre_tancat.connect(self._obre_tancat)
 
+        # El lateral esquerre: l'arbre o, mentre es fa servir, la cerca a tot el projecte.
+        self.cerca_projecte = PanellCercaProjecte()
+        self.cerca_projecte.font_textos = self._textos_per_cercar
+        self.cerca_projecte.obre.connect(self._obre_coincidencia)
+        self.cerca_projecte.tanca.connect(self.tanca_cerca_projecte)
+        self.marques = PanellMarques()
+        self.marques.font_textos = self._textos_de_marques
+        self.marques.obre.connect(self._obre_marca)
+        self.marques.resol.connect(self._resol_des_del_panell)
+        self.marques.resol_totes.connect(self.resol_totes)
+        self.marques.tanca.connect(self.tanca_cerca_projecte)
+        # Si es veu, la llista es refà quan s'atura d'escriure (es pot haver posat o tret una marca).
+        self._t_marques = QTimer(self, singleShot=True, interval=ESPERA_MARQUES_MS)
+        self._t_marques.timeout.connect(lambda: self._marques_visibles() and self.marques.refes())
+        self.esquerra = QStackedWidget()
+        self.esquerra.addWidget(self.arbre)
+        self.esquerra.addWidget(self.cerca_projecte)
+        self.esquerra.addWidget(self.marques)
+
         self.divisor = QSplitter()
-        self.divisor.addWidget(self.arbre)
+        self.divisor.addWidget(self.esquerra)
         # L'editor i l'outliner comparteixen el lloc central (Visualitza → Outliner).
         self.outliner = Outliner()
         self.outliner.canvi.connect(self._canvi_outliner)
@@ -277,9 +308,9 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(geometria, QByteArray):
             self.restoreGeometry(geometria)
         darrer = cfg.value("projecte/darrer")
-        if darrer and (Path(str(darrer)) / "projecte.md").is_file():
+        if obre_darrer and darrer and (Path(str(darrer)) / "projecte.md").is_file():
             QTimer.singleShot(0, lambda: self.projecte is None and self.obre_projecte(Path(str(darrer))))
-        else:
+        elif obre_darrer:
             # Sense cap projecte per obrir: la llista de projectes, per triar-ne o crear-ne un.
             QTimer.singleShot(0, lambda: self.projecte is None and self.isVisible() and self.mostra_projectes())
 
@@ -327,6 +358,11 @@ class FinestraPrincipal(QMainWindow):
         self.a_preferit.setEnabled(False)
         fitxer.addSection(_("Document"))
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
+        fitxer.addSection(_("Instantànies"))
+        self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
+                                   lambda: self.desa_instantania(), fitxer)
+        self.a_versions = accio("versions", _("&Versions anteriors…"), ["Ctrl+Alt+V"],
+                                lambda: self.mostra_versions(), fitxer)
         fitxer.addSection(_("Exporta"))
         self.a_compila = accio("compila", _("Co&mpila el manuscrit…"), ["Ctrl+Shift+X"], self.compila, fitxer)
         fitxer.addSection(_("Sincronització"))
@@ -345,6 +381,9 @@ class FinestraPrincipal(QMainWindow):
         accio("cerca_seguent", _("Cerca la se&güent"), [S.FindNext], lambda: self.barra_cerca.seguent(), edita)
         accio("cerca_anterior", _("Cerca l'&anterior"), [S.FindPrevious],
               lambda: self.barra_cerca.seguent(enrere=True), edita)
+        self.a_cerca_projecte = accio("cerca_projecte", _("Cerca a tot el &projecte…"), ["Ctrl+Shift+I"],
+                                      lambda: self.mostra_cerca_projecte(), edita)
+        self.a_cerca_projecte.setEnabled(False)
         edita.addSection(_("Escriptura"))
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
@@ -378,6 +417,15 @@ class FinestraPrincipal(QMainWindow):
             marques.addSection(seccio)
             for tipus, text, drecera in llista:
                 accio(f"marca_{tipus}", text, [drecera], lambda _v=False, t=tipus: self.marca(t), marques)
+        marques.addSection(_("Revisa"))
+        self.a_llista_marques = accio("llista_marques", _("&Llista de marques…"), ["Ctrl+Alt+M"],
+                                      lambda: self.mostra_marques(), marques)
+        self.a_llista_marques.setEnabled(False)
+        accio("marca_seguent", _("Marca s&egüent"), ["Ctrl+Alt+N"], lambda: self.salta_marca(1), marques)
+        accio("marca_anterior", _("Marca a&nterior"), ["Ctrl+Alt+P"], lambda: self.salta_marca(-1), marques)
+        accio("accepta_marca", _("Accepta o tan&ca la marca"), ["Ctrl+Alt+A"],
+              lambda: self.resol_marca(True), marques)
+        accio("rebutja_marca", _("Re&butja el canvi"), ["Ctrl+Alt+R"], lambda: self.resol_marca(False), marques)
         marques.addSection(_("Notes al peu"))
         accio("nota_peu", _("&Insereix una nota al peu\t[^1]"), ["Ctrl+Alt+F"], lambda: self.nota_peu(), marques)
         accio("salta_nota", _("&Ves a la nota o torna al text"), ["Ctrl+Shift+F"], lambda: self.salta_nota(), marques)
@@ -388,6 +436,7 @@ class FinestraPrincipal(QMainWindow):
         projecte = self.menuBar().addMenu(_("&Projecte"))
         self.accions_projecte = [
             accio("dades_projecte", _("&Dades del projecte…"), [], self.dades_projecte, projecte),
+            accio("estadistiques", _("&Estadístiques…"), [], lambda: self.mostra_estadistiques(), projecte),
         ]
         projecte.addSection(_("Crea"))
         self.accions_projecte += [
@@ -772,7 +821,9 @@ class FinestraPrincipal(QMainWindow):
         """Esc: des de l'arbre o del panell, torna a l'editor; si no, tanca la barra de cerca
         i, si no n'hi ha, surt del mode concentració."""
         focus = QApplication.focusWidget()
-        if self.outliner_visible() and (focus is None or self.outliner.isAncestorOf(focus)):
+        if focus is not None and self.esquerra.currentWidget() is not self.arbre and self.esquerra.isAncestorOf(focus):
+            self.tanca_cerca_projecte()
+        elif self.outliner_visible() and (focus is None or self.outliner.isAncestorOf(focus)):
             self.a_outliner.trigger()  # de l'outliner, a l'editor
         elif focus is not None and (
             focus is self.arbre or self.panell.isAncestorOf(focus) or self.consulta.isAncestorOf(focus)
@@ -785,7 +836,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _laterals(self):
         """(acció, clau de configuració, giny) de cada lateral, d'esquerra a dreta."""
-        return [(self.a_arbre, "finestra/arbre", self.arbre), (self.a_panell, "finestra/metadades", self.panell)]
+        return [(self.a_arbre, "finestra/arbre", self.esquerra), (self.a_panell, "finestra/metadades", self.panell)]
 
     def _mostra_lateral(self, giny: QWidget, clau: str, visible: bool) -> None:
         config().setValue(clau, visible)
@@ -801,15 +852,15 @@ class FinestraPrincipal(QMainWindow):
         i = self.divisor.indexOf(giny)
         if mides[i] > 0:
             return
-        amplada = AMPLADA_ARBRE if giny is self.arbre else AMPLADA_PANELL
+        amplada = AMPLADA_ARBRE if giny is self.esquerra else AMPLADA_PANELL
         mides[i] = amplada
         mides[1] = max(mides[1] - amplada, 200)
         self.divisor.setSizes(mides)
 
     def _mostra_arbre(self, visible: bool) -> None:
         """F8: amaga o mostra l'arbre del projecte (el lateral esquerre)."""
-        self._mostra_lateral(self.arbre, "finestra/arbre", visible)
-        if not visible and self.arbre.hasFocus():
+        self._mostra_lateral(self.esquerra, "finestra/arbre", visible)
+        if not visible and self.esquerra.isAncestorOf(QApplication.focusWidget()):
             self.editor.setFocus()
 
     def _mostra_panell(self, visible: bool) -> None:
@@ -819,6 +870,214 @@ class FinestraPrincipal(QMainWindow):
             self.actualitza_panell()
         elif self.panell.isAncestorOf(QApplication.focusWidget()):
             self.editor.setFocus()
+
+    # ------------------------------------------------------------ cerca a tot el projecte
+
+    def mostra_cerca_projecte(self, text: str | None = None) -> PanellCercaProjecte | None:
+        """Ctrl+Maj+I: la cerca a tot el projecte, al lateral esquerre. Comença amb la
+        selecció de l'editor, si n'hi ha i és d'una sola línia."""
+        if self.projecte is None:
+            return None
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        if text is None:
+            seleccionat = self.editor.textCursor().selectedText()
+            text = seleccionat if seleccionat and "\u2029" not in seleccionat else None
+        self.esquerra.setCurrentWidget(self.cerca_projecte)
+        self.cerca_projecte.comenca(text)
+        return self.cerca_projecte
+
+    def tanca_cerca_projecte(self) -> None:
+        """Esc o ✕: el lateral torna a ser l'arbre, i el focus a l'editor."""
+        self.esquerra.setCurrentWidget(self.arbre)
+        self.editor.setFocus()
+
+    def _textos_per_cercar(self, ambit: str) -> list:
+        if self.projecte is None:
+            return []
+        obert = self.editor.text_cru() if self.element is not None else None
+        return cp.textos(self.projecte, ambit, self.element, obert)
+
+    def _obre_coincidencia(self, element: Element, consulta: str, opcions: OpcionsCerca,
+                           ordinal: int, ves: bool) -> bool:
+        """Obre el document i hi selecciona la coincidència `ordinal` (la barra de cerca
+        queda oberta amb la mateixa consulta, perquè F3 continuï pel document)."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        if element is not self.element and not self.obre_element(element):
+            return False
+        text = self.editor.text_cru()
+        rangs = Cercador(text, opcions).troba(consulta)
+        if not rangs:  # el text ha canviat des que es va cercar
+            self.statusBar().showMessage(_("Ja no hi és: torna a cercar."), 4000)
+            return False
+        (a, b), = a_utf16(text, [rangs[min(ordinal, len(rangs) - 1)]])
+        cursor = self.editor.textCursor()
+        cursor.setPosition(a)
+        cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+        self.barra_cerca.posa(consulta, opcions)
+        if ves:
+            self.editor.setFocus()
+        return True
+
+    # ------------------------------------------------------------ marques (revisió)
+
+    def mostra_marques(self) -> PanellMarques | None:
+        """Ctrl+Alt+M: la llista de marques del manuscrit, al lateral esquerre."""
+        if self.projecte is None:
+            return None
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        self.esquerra.setCurrentWidget(self.marques)
+        self.marques.comenca()
+        return self.marques
+
+    def _textos_de_marques(self, nomes_obert: bool) -> list:
+        if self.projecte is None:
+            return []
+        if nomes_obert and not isinstance(self.element, Capitol):
+            return []
+        textos = self._textos_per_cercar(cp.MANUSCRIT)
+        return [(c, t) for c, t in textos if c is self.element] if nomes_obert else textos
+
+    def _marques_visibles(self) -> bool:
+        return self.esquerra.currentWidget() is self.marques and self.marques.isVisible()
+
+    def _marques_de_l_editor(self) -> tuple[str, list[rv.Marca]]:
+        text = self.editor.text_cru()
+        return text, rv.troba(text)
+
+    def _selecciona_rang(self, text: str, inici: int, fi: int) -> None:
+        (a, b), = a_utf16(text, [(inici, fi)])
+        cursor = self.editor.textCursor()
+        cursor.setPosition(a)
+        cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+
+    def _marca_del_panell(self, capitol: Capitol, ordinal: int) -> tuple[str, rv.Marca] | None:
+        """Obre el capítol (si cal) i hi torna a trobar la marca `ordinal` del panell."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        if capitol is not self.element and not self.obre_element(capitol):
+            return None
+        text, marques = self._marques_de_l_editor()
+        marques = self.marques.filtra(marques)
+        if not marques:
+            self.statusBar().showMessage(_("Ja no hi és: el capítol ha canviat."), 4000)
+            return None
+        return text, marques[min(ordinal, len(marques) - 1)]
+
+    def _obre_marca(self, capitol: Capitol, _marca, ordinal: int, ves: bool) -> bool:
+        trobada = self._marca_del_panell(capitol, ordinal)
+        if trobada is None:
+            return False
+        text, m = trobada
+        self._selecciona_rang(text, m.inici, m.fi)
+        if ves:
+            self.editor.setFocus()
+        return True
+
+    def _pot_resoldre(self) -> bool:
+        if self.element is None:
+            return False
+        if self.editor.isReadOnly():
+            self._demana_editar_tancat()  # el capítol tancat demana confirmació
+        return not self.editor.isReadOnly()
+
+    def _aplica_canvi(self, text: str, canvi: rv.Canvi) -> None:
+        (a, b), = a_utf16(text, [(canvi.inici, canvi.fi)])
+        cursor = QTextCursor(self.editor.document())
+        cursor.beginEditBlock()
+        cursor.setPosition(a)
+        cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(canvi.text)
+        cursor.endEditBlock()
+        cursor.setPosition(a + len(canvi.text.encode("utf-16-le")) // 2)
+        self.editor.setTextCursor(cursor)
+
+    def _resol_des_del_panell(self, capitol: Capitol, _marca, ordinal: int, accepta: bool) -> bool:
+        trobada = self._marca_del_panell(capitol, ordinal)
+        if trobada is None or not self._pot_resoldre():
+            return False
+        text, m = trobada
+        if not accepta and m.tipus not in rv.REVISIO:
+            return False
+        self._aplica_canvi(text, rv.resol(text, m, accepta))
+        self.marques.refes(conserva=(capitol, ordinal))
+        if (seguent := self.marques.actual()) is not None and seguent[0] is capitol:
+            self._obre_marca(capitol, seguent[1], seguent[2], ves=False)
+        return True
+
+    def resol_marca(self, accepta: bool) -> bool:
+        """Ctrl+Alt+A / Ctrl+Alt+R: accepta o rebutja la marca on és el cursor."""
+        if self.element is None:
+            return False
+        text, marques = self._marques_de_l_editor()
+        pos = de_utf16(text, self.editor.textCursor().selectionStart())
+        m = rv.a_la_posicio(marques, pos)
+        if m is None:
+            self.statusBar().showMessage(_("El cursor no és en cap marca."), 4000)
+            return False
+        if not accepta and m.tipus not in rv.REVISIO:
+            self.statusBar().showMessage(_("Només es pot rebutjar un afegit, un tret o una substitució."), 5000)
+            return False
+        if not self._pot_resoldre():
+            return False
+        self._aplica_canvi(text, rv.resol(text, m, accepta))
+        if self._marques_visibles():
+            self.marques.refes()
+        return True
+
+    def salta_marca(self, pas: int) -> bool:
+        """Ctrl+Alt+N / Ctrl+Alt+P: selecciona la marca següent o l'anterior del capítol."""
+        if self.element is None:
+            return False
+        text, marques = self._marques_de_l_editor()
+        if not marques:
+            self.statusBar().showMessage(_("Aquest document no té cap marca."), 4000)
+            return False
+        cursor = self.editor.textCursor()
+        if pas > 0:
+            pos = de_utf16(text, cursor.selectionEnd() if cursor.hasSelection() else cursor.position())
+            m = next((m for m in marques if m.inici >= pos), None)
+            if m is None:
+                m = marques[0]
+                self.statusBar().showMessage(_("S'ha tornat a començar pel principi"), 3000)
+        else:
+            pos = de_utf16(text, cursor.selectionStart())
+            m = next((m for m in reversed(marques) if m.fi <= pos), None)
+            if m is None:
+                m = marques[-1]
+                self.statusBar().showMessage(_("S'ha tornat a començar pel final"), 3000)
+        self._selecciona_rang(text, m.inici, m.fi)
+        return True
+
+    def resol_totes(self, capitol: Capitol, accepta: bool) -> bool:
+        """Accepta o rebutja totes les revisions del capítol, en un sol pas de desfer."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        if capitol is not self.element and not self.obre_element(capitol):
+            return False
+        text, marques = self._marques_de_l_editor()
+        n = sum(m.tipus in rv.REVISIO for m in marques)
+        if not n or not self._pot_resoldre():
+            return False
+        pregunta = (_("Vols acceptar les {} revisions de «{}»?") if accepta
+                    else _("Vols rebutjar les {} revisions de «{}»?")).format(n, capitol.titol)
+        if QMessageBox.question(self, _("Revisió"), pregunta + "\n" + _("Es pot desfer amb Ctrl+Z.")) \
+                != QMessageBox.StandardButton.Yes:
+            return False
+        self._substitueix_text(rv.resol_totes(text, marques, accepta))
+        if self._marques_visibles():
+            self.marques.refes()
+        return True
 
     # ------------------------------------------------------------ panell de consulta
 
@@ -884,7 +1143,7 @@ class FinestraPrincipal(QMainWindow):
                 config().setValue(clau, False)
 
     def _concentracio(self, actiu: bool) -> None:
-        self.arbre.setVisible(not actiu and self.a_arbre.isChecked())
+        self.esquerra.setVisible(not actiu and self.a_arbre.isChecked())
         self.panell.setVisible(not actiu and self.a_panell.isChecked())
         self.consulta.setVisible(not actiu and self.a_consulta.isChecked())
         for accio_, _clau, giny in self._laterals():
@@ -905,6 +1164,9 @@ class FinestraPrincipal(QMainWindow):
         if not self.deixa_document():
             return False
         self.apunta_diari()
+        if not arrel.is_dir():
+            QMessageBox.warning(self, _("Obre un projecte"), _("La carpeta {} no existeix.").format(arrel))
+            return False
         try:
             projecte = Projecte.obre(arrel)
         except NoEsProjecte:
@@ -933,6 +1195,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_outliner.setEnabled(True)
         self.a_consulta.setEnabled(True)
         self.a_consulta_document.setEnabled(True)
+        self.a_cerca_projecte.setEnabled(True)
+        self.a_llista_marques.setEnabled(True)
+        self.cerca_projecte.oblida()
+        self.marques.oblida()
         self.consulta.buida()  # era d'un altre projecte
         self.consulta.hide()
         if self.a_consulta.isChecked():
@@ -1349,6 +1615,88 @@ class FinestraPrincipal(QMainWindow):
         self._titol_canviat(element, titol)
         return True
 
+    # ------------------------------------------------------------ instantànies
+
+    def _te_versions(self) -> bool:
+        """Com Fàbula: les instantànies són de capítols i fitxes."""
+        if isinstance(self.element, (Capitol, Fitxa)) and not isinstance(self.element, CopiaEnConflicte):
+            return True
+        self.statusBar().showMessage(_("Les instantànies són de capítols i fitxes."), 4000)
+        return False
+
+    def desa_instantania(self) -> Path | None:
+        """Ctrl+Alt+S: desa (si cal) i guarda una còpia del document a .versions/."""
+        if not self._te_versions() or not self.desa():
+            return None
+        e = self.element
+        abans = versions.llista(self.projecte.arrel, e.relatiu)
+        try:
+            cami = versions.desa(self.projecte.arrel, e.relatiu, e.cami.read_bytes())
+        except OSError as err:
+            QMessageBox.warning(self, _("No s'ha pogut desar la instantània"), str(err))
+            return None
+        if cami in abans:
+            self.statusBar().showMessage(_("Ja hi ha una instantània idèntica a l'actual."), 4000)
+        else:
+            self.statusBar().showMessage(_("Instantània de «{}» desada.").format(e.titol), 4000)
+        return cami
+
+    def demana_versio(self, dialeg: DialegVersions) -> versions.Versio | None:
+        """Mostra les versions i torna la triada (a part, perquè les proves la puguin triar)."""
+        return dialeg.triada if dialeg.exec() == QDialog.DialogCode.Accepted else None
+
+    def mostra_versions(self) -> bool:
+        """Ctrl+Alt+V: les instantànies del document obert; se'n pot recuperar una."""
+        if not self._te_versions():
+            return False
+        e = self.element
+        llista = versions.versions(self.projecte.arrel, e.relatiu)
+        if self.editor.document().isModified():
+            self._sincronitza_model()
+        dialeg = DialegVersions(e.titol, llista, e.paraules, self.editor.font(), self)
+        triada = self.demana_versio(dialeg)
+        if triada is None:
+            return False
+        return self.recupera_versio(triada)
+
+    def recupera_versio(self, versio: versions.Versio) -> bool:
+        """Posa la versió a l'editor (amb l'id d'ara) i desa; abans, una instantània de l'estat
+        d'ara. Es desfà amb Ctrl+Z."""
+        if self.editor.isReadOnly():
+            self._demana_editar_tancat()
+            if self.editor.isReadOnly():
+                return False
+        if not self.desa():
+            return False
+        e = self.element
+        try:
+            versions.desa(self.projecte.arrel, e.relatiu, e.cami.read_bytes())
+            text = fitxer.llegeix(versio.cami).text.replace("\r\n", "\n")
+        except (OSError, UnicodeDecodeError) as err:
+            QMessageBox.warning(self, _("No s'ha pogut recuperar la versió"), str(err))
+            return False
+        nou = versions.per_recuperar(self.editor.text_cru(), text)
+        if nou == self.editor.text_cru():
+            self.statusBar().showMessage(_("Aquesta versió és igual que el document d'ara."), 4000)
+            return True
+        self._substitueix_text(nou)
+        self.desa()
+        self._recompta()
+        self.actualitza_panell()
+        self.statusBar().showMessage(_("S'ha recuperat la versió de {}.").format(
+            versio.moment.strftime("%d/%m/%Y %H:%M:%S")), 5000)
+        return True
+
+    def mostra_estadistiques(self) -> DialegEstadistiques | None:
+        """Projecte → Estadístiques: el diari (abans s'hi apunta el d'avui) i el manuscrit."""
+        if self.projecte is None:
+            return None
+        self.apunta_diari()
+        dialeg = DialegEstadistiques(self.projecte, self)
+        dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialeg.open()
+        return dialeg
+
     def dades_projecte(self) -> bool:
         """Projecte → Dades del projecte: els camps de `projecte.md` i la llista d'estats."""
         if not self._prepara_operacio():
@@ -1623,6 +1971,7 @@ class FinestraPrincipal(QMainWindow):
             self.a_arbre.trigger()
         if self.a_concentracio.isChecked():
             self.a_concentracio.trigger()
+        self.esquerra.setCurrentWidget(self.arbre)
         if self.arbre.currentItem() is None and self.element is not None:
             item = self._items.get(id(self.element))
             if item is not None:
@@ -2191,6 +2540,8 @@ class FinestraPrincipal(QMainWindow):
             self._t_autodesat.start()
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
+        if self._marques_visibles():
+            self._t_marques.start()
         self._actualitza_titol()
 
     def _recompta(self) -> None:
@@ -2393,7 +2744,7 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ ajuda
 
     DRECERES_AJUDA = (
-        "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix",
+        "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
         "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "outliner", "concentracio", "arbre", "metadades",
         "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
     )

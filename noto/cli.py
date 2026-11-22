@@ -6,6 +6,7 @@
     noto nou <carpeta> <títol>  crea un projecte Fàbula nou dins de <carpeta>
     noto compila <carpeta> [-o fitxer]  el manuscrit en un sol text (o, amb
                              pandoc, en .docx, .odt, .epub, .html o .pdf)
+    noto cerca <carpeta> <text>  cerca a tots els capítols i fitxes
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from pathlib import Path
 
 from . import __version__
 from .i18n import _, ngettext
-from .nucli import compilacio, fitxer, gestio
+from .nucli import cerca_projecte, compilacio, fitxer, gestio
+from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
 
@@ -153,6 +155,24 @@ def _compila(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cerca(args: argparse.Namespace) -> int:
+    try:
+        p = Projecte.obre(args.carpeta)
+    except NoEsProjecte:
+        print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
+        return 2
+    opcions = OpcionsCerca(args.majuscules, args.accents, args.paraula)
+    r = cerca_projecte.cerca(cerca_projecte.textos(p, args.ambit), args.text, opcions, maxim=args.maxim)
+    for doc in r.documents:
+        for c in doc.coincidencies:
+            print(f"{doc.clau.relatiu}:{c.linia}: {c.abans}{c.trobat}{c.despres}")
+    if r.retallat:
+        print(_("… se n'han mostrat {} de {}").format(args.maxim, r.total), file=sys.stderr)
+    print(ngettext("{} coincidència en {} document", "{} coincidències en {} documents", r.total)
+          .format(r.total, len(r.documents)), file=sys.stderr)
+    return 0 if r.total else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="noto", description=_("Noto, des de la línia d'ordres."))
     parser.add_argument("--version", action="version", version=f"noto {__version__}")
@@ -183,6 +203,18 @@ def main(argv: list[str] | None = None) -> int:
                    default=compilacio.PARAGRAFS_AUTO, help=_("què és un paràgraf (per defecte, %(default)s)"))
     k.add_argument("--sense-titols", action="store_true", help=_("no posa el títol de cada capítol"))
     k.set_defaults(fn=_compila)
+
+    s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"))
+    s.add_argument("carpeta")
+    s.add_argument("text")
+    s.add_argument("--ambit", choices=[cerca_projecte.TOT, cerca_projecte.MANUSCRIT, cerca_projecte.FITXES],
+                   default=cerca_projecte.TOT, help=_("on es cerca (per defecte, %(default)s)"))
+    s.add_argument("-m", "--majuscules", action="store_true", help=_("distingeix majúscules"))
+    s.add_argument("-a", "--accents", action="store_true", help=_("distingeix accents"))
+    s.add_argument("-p", "--paraula", action="store_true", help=_("només paraules senceres"))
+    s.add_argument("-n", "--maxim", type=int, default=cerca_projecte.MAXIM_PER_DEFECTE,
+                   help=_("quantes se'n mostren com a molt (per defecte, %(default)s)"))
+    s.set_defaults(fn=_cerca)
 
     args = parser.parse_args(argv)
     return args.fn(args)

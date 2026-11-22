@@ -93,7 +93,7 @@ class Finestra(BaseFinestra):
         dades = c.cami.read_bytes()
         self.assertNotIn(b"\n", dades.replace(b"\r\n", b""))
         self.assertIn("amb espai".encode(), dades)
-        self.assertIn(b"id: 7e4d2b90\r\n", dades)
+        self.assertIn(b"id: ee4d2b90\r\n", dades)
 
     def test_diari(self):
         from datetime import date
@@ -316,7 +316,7 @@ class Finestra(BaseFinestra):
         self.f.accions["marca_dubte"].trigger()
         self.assertTrue(e.text_cru().endswith("\nUna paraula [?]."))
         noms = [a.text() for a in self.f.m_marques.actions() if a.isSeparator()]
-        self.assertEqual(noms, ["Revisió", "Per a mi", "Notes al peu"])
+        self.assertEqual(noms, ["Revisió", "Per a mi", "Revisa", "Notes al peu"])
         # ni a la capçalera ni més enllà d'un paràgraf
         cursor.setPosition(1)
         e.setTextCursor(cursor)
@@ -372,10 +372,10 @@ class Finestra(BaseFinestra):
         self.assertTrue(self.f.editor.text_cru().endswith("\n—Va dir «hola» a l’Anna…"))
         # dins de la capçalera YAML no es toca res
         cursor = self.f.editor.textCursor()
-        cursor.setPosition(len("---\nid: 0a1b2c3d"))
+        cursor.setPosition(len("---\nid: da1b2c3d"))
         self.f.editor.setTextCursor(cursor)
         QTest.keyClicks(self.f.editor, ' "x"')
-        self.assertIn('id: 0a1b2c3d "x"\n', self.f.editor.text_cru())
+        self.assertIn('id: da1b2c3d "x"\n', self.f.editor.text_cru())
 
     def test_mida_i_tipus_de_lletra(self):
         from PySide6.QtGui import QFont
@@ -438,7 +438,7 @@ class Finestra(BaseFinestra):
 
         d = self.dialeg_amb_dreceres()
         self.assertEqual(d.valors().dreceres, {})  # sense tocar res, cap canvi (tampoc Ctrl++ i les seves)
-        d._editors_tecles["maquina_escriure"].setKeySequence(QKeySequence("Ctrl+Alt+M"))
+        d._editors_tecles["maquina_escriure"].setKeySequence(QKeySequence("Ctrl+Alt+J"))
         d._editors_tecles["tipografia"].setKeySequence(QKeySequence("Ctrl+,"))  # la de Preferències
         self.assertEqual(len(d.repetides()), 1)
         d.accept()
@@ -447,12 +447,12 @@ class Finestra(BaseFinestra):
         d._editors_tecles["desa"].clear()
         self.assertEqual(d.repetides(), [])
         nova = d.valors()
-        self.assertEqual(nova.dreceres, {"maquina_escriure": "Ctrl+Alt+M", "tipografia": "Ctrl+Alt+,", "desa": ""})
+        self.assertEqual(nova.dreceres, {"maquina_escriure": "Ctrl+Alt+J", "tipografia": "Ctrl+Alt+,", "desa": ""})
         nova.desa()
         self.assertEqual(Preferencies.llegeix().dreceres, nova.dreceres)
         self.f.prefs = Preferencies.llegeix()
         self.f.aplica_preferencies()
-        self.assertEqual(self.f.a_maquina.shortcuts(), [QKeySequence("Ctrl+Alt+M")])
+        self.assertEqual(self.f.a_maquina.shortcuts(), [QKeySequence("Ctrl+Alt+J")])
         self.assertEqual(self.f.accions["desa"].shortcuts(), [])
         self.assertEqual(len(self.f.accions["amplia_lletra"].shortcuts()), len(self.f.dreceres_defecte["amplia_lletra"]))
         # Una altra vegada al diàleg: es veuen les noves i, sense tocar-les, es conserven.
@@ -755,7 +755,7 @@ class CopiesEnConflicte(BaseFinestra):
         self.assertTrue(self.f.a_retira_conflicte.isEnabled())
         self.assertTrue(self.f.retira_conflicte())
         self.assertFalse(self.copia.exists())
-        self.assertEqual(len(list((self.projecte / ".paperera" / "manuscrit").iterdir())), 1)
+        self.assertEqual(len([p for p in (self.projecte / ".paperera").iterdir() if "conflicted copy" in p.name]), 1)
         self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
         self.assertFalse(self.f.a_retira_conflicte.isEnabled())
         noms = [self.f.arbre.topLevelItem(i).text(0) for i in range(self.f.arbre.topLevelItemCount())]
@@ -870,7 +870,8 @@ class GestioDelProjecte(BaseFinestra):
         self.assertTrue(self.f.retira_element())
         self.assertEqual(self.missatges, ["Retira a la paperera"])
         self.assertFalse(c.cami.exists())
-        self.assertEqual([p.name[16:] for p in (self.projecte / ".paperera" / "manuscrit").iterdir()], ["10-lorem-ipsum.md"])
+        self.assertEqual([p.name[16:] for p in (self.projecte / ".paperera").iterdir() if "lorem" in p.name],
+                         ["10-lorem-ipsum.md"])
         self.assertNotIn("10-lorem-ipsum.md", self.noms_arbre())
         self.assertEqual(self.f.element.cami.name, "5-proleg.md")
         self.assertEqual(self.f.arbre.manuscrit().text(1), str(self.f.projecte.paraules))
@@ -944,7 +945,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("Crea un capítol", self.f.accions["nou_capitol"].toolTip())
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
-        self.assertEqual(grups, [["arbre"], ["nou_capitol", "nova_fitxa"], ["cerca", "paleta"],
+        self.assertEqual(grups, [["arbre"], ["nou_capitol", "nova_fitxa"], ["cerca", "cerca_projecte", "paleta"],
                                  ["outliner", "concentracio"], ["maquina_escriure", "enfocament"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:5], ["Crea", "Troba", "Vista", "Escriptura"])
         self.f.accions["concentracio"].trigger()
@@ -1884,3 +1885,324 @@ class Ajuda(BaseFinestra):
         for tros in (f"Noto {__version__}", "Llicència", "https://github.com/asolans/noto"):
             self.assertIn(tros, text)
         d.close()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class CercaAlProjecte(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+
+    def cerca(self, text):
+        p = self.f.mostra_cerca_projecte()
+        p.cerca.setText(text)
+        p.refes()
+        return p
+
+    def test_mostra_al_lateral_i_esc_torna_a_l_arbre(self):
+        p = self.cerca("anna")
+        self.assertIs(self.f.esquerra.currentWidget(), p)
+        self.assertTrue(p.isVisible() and p.cerca.hasFocus())
+        self.assertFalse(self.f.arbre.isVisible())
+        self.assertGreater(p.llista.topLevelItemCount(), 1)
+        self.assertIn("coincidències", p.resum.text())
+        QTest.keyClick(p.cerca, Qt.Key.Key_Escape)
+        self.assertIs(self.f.esquerra.currentWidget(), self.f.arbre)
+        self.assertTrue(self.f.arbre.isVisible() and self.f.editor.hasFocus())
+
+    def test_amb_el_lateral_amagat_el_mostra(self):
+        self.f.a_arbre.trigger()
+        self.assertFalse(self.f.esquerra.isVisible())
+        p = self.cerca("anna")
+        self.assertTrue(p.isVisible() and self.f.a_arbre.isChecked())
+        self.f.ves_a_arbre()
+        self.assertIs(self.f.esquerra.currentWidget(), self.f.arbre)
+
+    def test_retorn_obre_la_primera_i_selecciona_la(self):
+        p = self.cerca("anna")
+        primer = p.llista.topLevelItem(0).data(0, Qt.ItemDataRole.UserRole)
+        self.f.obre_element(self.f.projecte.fitxes[-1])
+        QTest.keyClick(p.cerca, Qt.Key.Key_Return)
+        self.assertIs(self.f.element, primer)
+        self.assertEqual(self.f.editor.textCursor().selectedText().casefold(), "anna")
+        self.assertTrue(self.f.editor.hasFocus())
+        # La barra de cerca continua la mateixa cerca pel document (F3).
+        self.assertTrue(self.f.barra_cerca.oberta)
+        self.assertEqual(self.f.barra_cerca.cerca.text(), "anna")
+        self.assertIsNotNone(self.f.barra_cerca.actual)
+
+    def test_fletxes_obren_sense_treure_el_focus(self):
+        p = self.cerca("anna")
+        QTest.keyClick(p.cerca, Qt.Key.Key_Down)  # a la primera coincidència, que s'obre
+        self.assertTrue(p.llista.hasFocus())
+        self.assertIs(p.llista.currentItem(), p.llista.topLevelItem(0).child(0))
+        # Fins a una coincidència d'un altre document.
+        primer = self.f.element
+        while self.f.element is primer:
+            QTest.keyClick(p.llista, Qt.Key.Key_Down)
+        item = p.llista.currentItem()
+        self.assertIsNotNone(item.data(0, Qt.ItemDataRole.UserRole + 1))
+        self.assertIs(self.f.element, item.data(0, Qt.ItemDataRole.UserRole))
+        self.assertTrue(p.llista.hasFocus())
+        c = item.data(0, Qt.ItemDataRole.UserRole + 1)
+        self.assertEqual(self.f.editor.textCursor().selectionStart(), c.inici)
+
+    def test_troba_el_que_no_s_ha_desat(self):
+        self.f.prefs.autodesat = False
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " xilofon")
+        p = self.cerca("xilofon")
+        self.assertEqual(p.resultat.total, 1)
+        self.assertIs(p.resultat.documents[0].clau, self.f.element)
+
+    def test_parteix_de_la_seleccio(self):
+        c = self.f.editor.textCursor()
+        text = self.f.editor.text_cru()
+        i = text.casefold().find("lorem")
+        c.setPosition(i)
+        c.setPosition(i + 5, QTextCursor.MoveMode.KeepAnchor)
+        self.f.editor.setTextCursor(c)
+        self.f.a_cerca_projecte.trigger()
+        self.assertEqual(self.f.cerca_projecte.cerca.text().casefold(), "lorem")
+        self.assertGreater(self.f.cerca_projecte.resultat.total, 0)
+
+    def test_ambit_i_opcions(self):
+        p = self.cerca("anna")
+        tot = p.resultat.total
+        p.ambit.setCurrentIndex(p.ambit.findData("fitxes"))
+        self.assertLess(p.resultat.total, tot)
+        self.assertTrue(all(not d.clau.relatiu.startswith("manuscrit/") for d in p.resultat.documents))
+        p.majuscules.setChecked(True)
+        p.cerca.setText("ANNA")
+        p.refes()
+        self.assertEqual(p.resultat.total, 0)
+        self.assertIn("No s'ha trobat", p.resum.text())
+
+    def test_un_altre_projecte_la_buida(self):
+        p = self.cerca("anna")
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class LlistaDeMarques(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.lorem = self.capitol("10-lorem-ipsum.md")
+
+    def test_llista_el_manuscrit(self):
+        p = self.f.mostra_marques()
+        self.assertIs(self.f.esquerra.currentWidget(), p)
+        self.assertTrue(p.llista.hasFocus())
+        capitols = [c for c, _ms in p.capitols]
+        self.assertIn(self.lorem, capitols)
+        tipus = [m.tipus for c, ms in p.capitols if c is self.lorem for m in ms]
+        self.assertEqual(tipus, ["afegit", "tret", "substitucio", "comentari", "nota", "ressalt"])
+        self.assertIn("Afegit: 1", p.resum.text())
+        p.filtre.setCurrentIndex(p.filtre.findData("per_a_mi"))
+        self.assertEqual([m.tipus for _c, ms in p.capitols for m in ms], ["nota"])
+        QTest.keyClick(p.llista, Qt.Key.Key_Escape)
+        self.assertIs(self.f.esquerra.currentWidget(), self.f.arbre)
+
+    def test_navegar_i_acceptar_al_panell(self):
+        self.f.obre_element(self.f.projecte.capitols[0])
+        p = self.f.mostra_marques()
+        pare = next(p.llista.topLevelItem(i) for i in range(p.llista.topLevelItemCount())
+                    if p.llista.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole) is self.lorem)
+        p.llista.setCurrentItem(pare.child(0))
+        p._ves(pare.child(0), ves=False)
+        self.assertIs(self.f.element, self.lorem)
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "{++incididunt++}")
+        p.b_accepta.click()
+        text = self.f.editor.text_cru()
+        self.assertIn("tempor incididunt ut", text)
+        # Queda seleccionada la següent (el tret), i l'editor hi és.
+        self.assertEqual(p.actual()[1].tipus, "tret")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "{--et dolore--}")
+        p.b_rebutja.click()
+        self.assertIn("ut labore et dolore magna", self.f.editor.text_cru())
+        self.assertEqual(p.actual()[1].tipus, "substitucio")
+        self.assertTrue(p.b_rebutja.isEnabled())
+        p.b_accepta.click()  # la substitució
+        self.assertIn("magna\naliquam.", self.f.editor.text_cru())
+        self.assertEqual(p.actual()[1].tipus, "comentari")
+        self.assertFalse(p.b_rebutja.isEnabled())
+        self.assertEqual(p.b_accepta.text(), "Tanca")
+        # Es desfà pas a pas.
+        self.f.editor.undo()
+        self.assertIn("{~~aliqua~>aliquam~~}", self.f.editor.text_cru())
+        self.f.editor.undo()
+        self.assertIn("{--et dolore--}", self.f.editor.text_cru())
+
+    def test_al_cursor_i_seguent(self):
+        self.f.obre_element(self.lorem)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.Start)
+        self.assertTrue(self.f.salta_marca(1))
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "{++incididunt++}")
+        self.assertTrue(self.f.salta_marca(1))
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "{--et dolore--}")
+        self.assertTrue(self.f.resol_marca(True))
+        self.assertIn("ut labore magna", self.f.editor.text_cru())
+        self.assertTrue(self.f.salta_marca(-1))
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "{++incididunt++}")
+        self.assertTrue(self.f.resol_marca(False))
+        self.assertIn("tempor ut labore", self.f.editor.text_cru())
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.assertTrue(self.f.salta_marca(1))  # torna a començar
+        self.assertTrue(self.f.editor.textCursor().selectedText().startswith("{~~"))
+
+    def test_rebutjar_una_nota_no_fa_res(self):
+        self.f.obre_element(self.lorem)
+        text = self.f.editor.text_cru()
+        c = self.f.editor.textCursor()
+        c.setPosition(text.index("%%nota") + 3)
+        self.f.editor.setTextCursor(c)
+        self.assertFalse(self.f.resol_marca(False))
+        self.assertEqual(self.f.editor.text_cru(), text)
+        self.assertTrue(self.f.resol_marca(True))
+        self.assertNotIn("%%", self.f.editor.text_cru())
+
+    def test_totes_del_capitol_en_un_pas(self):
+        self.f.obre_element(self.lorem)
+        abans = self.f.editor.text_cru()
+        self.assertTrue(self.f.resol_totes(self.lorem, True))
+        text = self.f.editor.text_cru()
+        self.assertNotIn("{++", text)
+        self.assertNotIn("{--", text)
+        self.assertIn("%%nota", text)  # les notes per a mi no es toquen
+        self.assertTrue(self.missatges)  # s'ha preguntat
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), abans)
+
+    def test_capitol_tancat_demana_permis(self):
+        tancat = self.capitol("20-dolor-sit.md")
+        self.f.obre_element(tancat)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.f.editor.setReadOnly(False)
+        self.f.editor.insertPlainText(" TODO mirar")
+        self.f.editor.setReadOnly(True)
+        c = self.f.editor.textCursor()
+        c.setPosition(self.f.editor.text_cru().rindex("TODO") + 1)
+        self.f.editor.setTextCursor(c)
+        self.missatges.clear()
+        self.assertTrue(self.f.resol_marca(True))  # la pregunta del capítol tancat diu que sí
+        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertNotIn("TODO", self.f.editor.text_cru())
+
+    def test_es_refa_quan_s_escriu(self):
+        self.f.obre_element(self.lorem)
+        p = self.f.mostra_marques()
+        n = len([m for c, ms in p.capitols if c is self.lorem for m in ms])
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " TODO mirar")
+        self.assertTrue(self.f._t_marques.isActive())
+        self.f._t_marques.timeout.emit()
+        self.assertEqual(len([m for c, ms in p.capitols if c is self.lorem for m in ms]), n + 1)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class Estadistiques(BaseFinestra):
+    def test_apunta_avui_i_mostra_el_diari(self):
+        from datetime import date
+
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " una dues tres quatre")
+        self.assertTrue(self.f.desa())
+        d = self.f.mostra_estadistiques()
+        self.assertTrue((self.projecte / ".fabula" / "diari.csv").is_file())
+        self.assertEqual(d.xifres["Avui"].text(), "4")
+        self.assertIn(date.today().isoformat(), [d.t_dies.item(i, 0).text() for i in range(d.t_dies.rowCount())])
+        self.assertEqual(d.grafic.dies[-1].paraules, 4)
+        d.periode.setCurrentIndex(d.periode.count() - 1)  # des del primer dia
+        self.assertEqual(d.grafic.dies[-1].data, date.today())
+        d.close()
+
+    def test_manuscrit(self):
+        d = self.f.mostra_estadistiques()
+        self.assertEqual(d.t_capitols.rowCount(), len(self.f.projecte.capitols))
+        self.assertEqual(d.t_capitols.item(0, 0).text(), self.f.projecte.capitols[0].titol)
+        estats = [d.t_estats.item(i, 0).text() for i in range(d.t_estats.rowCount())]
+        self.assertEqual(estats[: len(self.f.projecte.estats)], self.f.projecte.estats)
+        self.assertIn("capítols", d.l_total.text())
+        d.close()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class Instantanies(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.lorem = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(self.lorem)
+
+    def llista(self):
+        from noto.nucli import versions
+
+        return versions.llista(self.projecte, self.lorem.relatiu)
+
+    def test_desa_una_instantania_i_no_en_repeteix(self):
+        abans = len(self.llista())
+        cami = self.f.desa_instantania()
+        self.assertEqual(cami.read_bytes(), self.lorem.cami.read_bytes())
+        self.assertRegex(cami.name, r"^10-lorem-ipsum\.\d{8}-\d{6}\.md$")  # el nom que llegeix Fàbula
+        self.assertEqual(len(self.llista()), abans + 1)
+        self.f.desa_instantania()
+        self.assertEqual(len(self.llista()), abans + 1)
+        self.assertIn("idèntica", self.f.statusBar().currentMessage())
+
+    def test_recupera_una_versio_i_es_desfa(self):
+        self.f.desa_instantania()
+        original = self.f.editor.text_cru()
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, "Afegit despres.")
+        self.assertTrue(self.f.desa())
+        triades = []
+
+        def tria(dialeg):
+            self.assertEqual(dialeg.llista.count(), len(self.llista()))
+            self.assertIn("Lorem ipsum", dialeg.text.toPlainText())
+            triades.append(dialeg.versions[0])
+            return dialeg.versions[0]
+
+        self.f.demana_versio = tria
+        self.assertTrue(self.f.mostra_versions())
+        self.assertEqual(self.f.editor.text_cru(), original)
+        self.assertEqual(self.lorem.cami.read_text(encoding="utf-8"), original)
+        # L'estat d'abans de recuperar també és a .versions/.
+        self.assertTrue(any("Afegit despres." in p.read_text(encoding="utf-8") for p in self.llista()))
+        self.f.editor.undo()
+        self.assertIn("Afegit despres.", self.f.editor.text_cru())
+
+    def test_el_dialeg(self):
+        from noto.nucli import versions
+        from noto.ui.versions import DialegVersions
+
+        self.f.desa_instantania()
+        vs = versions.versions(self.projecte, self.lorem.relatiu)
+        d = DialegVersions(self.lorem.titol, vs, self.lorem.paraules + 5)
+        self.assertIn("(-5)", d.llista.item(0).text())
+        d._recupera()
+        self.assertIs(d.triada, vs[0])
+        buit = DialegVersions("x", [], 0)
+        self.assertFalse(buit.b_recupera.isEnabled())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class CarpetaQueNoHiEs(BaseFinestra):
+    def test_avisa_i_no_canvia_el_projecte(self):
+        obert = self.f.projecte
+        self.assertFalse(self.f.obre_projecte(self.tmp / "no-hi-es"))
+        self.assertEqual(self.missatges, ["Obre un projecte"])
+        self.assertIs(self.f.projecte, obert)
+
+    def test_amb_una_carpeta_no_s_obre_el_darrer(self):
+        f = FinestraPrincipal(obre_darrer=False)
+        try:
+            QApplication.processEvents()
+            self.assertIsNone(f.projecte)  # el darrer era el de la prova, i no s'ha obert
+        finally:
+            f.close()

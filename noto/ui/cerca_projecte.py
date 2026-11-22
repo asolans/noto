@@ -1,0 +1,272 @@
+"""Cerca a tot el projecte (Edita → Cerca a tot el projecte…), al lateral esquerre.
+
+Ocupa el lloc de l'arbre mentre es fa servir. Els resultats s'agrupen per
+document, amb el context de cada coincidència; moure-s'hi amb les fletxes obre
+el document al lloc trobat sense treure el focus de la llista, i Retorn hi va.
+La cerca és la del nucli (`noto.nucli.cerca_projecte`), al text que és a
+memòria: el que no s'ha desat també s'hi troba.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from PySide6.QtCore import QEvent, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QFont, QFontMetrics, QPalette
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QToolButton,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..i18n import _, ngettext
+from ..nucli import cerca_projecte as cp
+from ..nucli.cerca import Opcions
+from ..nucli.projecte import Capitol
+from .arbre import nom_visible
+
+ESPERA_MS = 150
+ROL_ELEMENT = Qt.ItemDataRole.UserRole
+ROL_COINCIDENCIA = Qt.ItemDataRole.UserRole + 1
+ROL_ORDINAL = Qt.ItemDataRole.UserRole + 2  # quina és dins del document (des de 0)
+
+# Font: (àmbit) -> [(element, text)], la dona la finestra.
+Font = Callable[[str], list]
+
+
+class DelegatCoincidencia(QStyledItemDelegate):
+    """Pinta el context d'una coincidència amb el tros trobat en negreta, sempre visible."""
+
+    def paint(self, painter, option, index) -> None:
+        c = index.data(ROL_COINCIDENCIA)
+        if c is None:
+            super().paint(painter, option, index)
+            return
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        widget = opt.widget
+        estil = widget.style() if widget is not None else None
+        if estil is None:
+            return
+        estil.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+        rect: QRect = estil.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, widget)
+        normal = QFont(opt.font)
+        negreta = QFont(opt.font)
+        negreta.setBold(True)
+        fm, fb = QFontMetrics(normal), QFontMetrics(negreta)
+        seleccionat = bool(opt.state & QStyle.StateFlag.State_Selected)
+        rol = QPalette.ColorRole.HighlightedText if seleccionat else QPalette.ColorRole.Text
+        painter.save()
+        painter.setPen(opt.palette.color(rol))
+        amplada = rect.width()
+        trobat = fb.elidedText(c.trobat, Qt.TextElideMode.ElideRight, amplada)
+        wt = fb.horizontalAdvance(trobat)
+        abans = c.abans
+        if fm.horizontalAdvance(abans) + wt + fm.horizontalAdvance(c.despres) > amplada:
+            # Que es vegi el tros trobat: el context de davant, com a molt un terç del que queda.
+            abans = fm.elidedText(abans, Qt.TextElideMode.ElideLeft, max((amplada - wt) // 3, 0))
+        if not abans.strip("…"):
+            abans = ""
+        wa = fm.horizontalAdvance(abans)
+        despres = fm.elidedText(c.despres, Qt.TextElideMode.ElideRight, max(amplada - wa - wt, 0))
+        alinea = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        x = rect.left()
+        painter.setFont(normal)
+        painter.drawText(QRect(x, rect.top(), wa, rect.height()), alinea, abans)
+        painter.setFont(negreta)
+        painter.drawText(QRect(x + wa, rect.top(), wt, rect.height()), alinea, trobat)
+        painter.setFont(normal)
+        painter.drawText(QRect(x + wa + wt, rect.top(), max(amplada - wa - wt, 0), rect.height()), alinea, despres)
+        painter.restore()
+
+
+class PanellCercaProjecte(QWidget):
+    # element, consulta, opcions, quina coincidència és (des de 0), si s'hi ha d'anar (focus a l'editor)
+    obre = Signal(object, str, object, int, bool)
+    tanca = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.font_textos: Font | None = None
+        self._cerca = cp.CercaProjecte()
+        self.resultat: cp.Resultat | None = None
+
+        titol = QLabel(_("Cerca a tot el projecte"))
+        f = titol.font()
+        f.setBold(True)
+        titol.setFont(f)
+        b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))
+        b_tanca.clicked.connect(self.tanca)
+        capcalera = QHBoxLayout()
+        capcalera.setContentsMargins(0, 0, 0, 0)
+        capcalera.addWidget(titol, 1)
+        capcalera.addWidget(b_tanca)
+
+        self.cerca = QLineEdit(placeholderText=_("Cerca a capítols i fitxes"))
+        self.cerca.setClearButtonEnabled(True)
+        self.ambit = QComboBox()
+        self.ambit.addItem(_("A tot el projecte"), cp.TOT)
+        self.ambit.addItem(_("Al manuscrit"), cp.MANUSCRIT)
+        self.ambit.addItem(_("A les fitxes"), cp.FITXES)
+        self.majuscules = QCheckBox(_("Majúscules"), toolTip=_("Distingeix majúscules i minúscules"))
+        self.accents = QCheckBox(_("Accents"), toolTip=_("Distingeix les lletres amb accent i sense"))
+        self.paraula = QCheckBox(_("Paraula sencera"))
+        opcions = QHBoxLayout()
+        opcions.setContentsMargins(0, 0, 0, 0)
+        for c in (self.majuscules, self.accents, self.paraula):
+            opcions.addWidget(c)
+        opcions.addStretch(1)
+        self.resum = QLabel()
+        self.resum.setWordWrap(True)
+
+        self.llista = QTreeWidget()
+        self.llista.setHeaderHidden(True)
+        self.llista.setRootIsDecorated(True)
+        self.llista.setUniformRowHeights(True)
+        self.llista.setItemDelegate(DelegatCoincidencia(self.llista))
+        self.llista.itemActivated.connect(lambda item: self._activa(item, ves=True))
+        self.llista.itemClicked.connect(lambda item: self._activa(item, ves=False))
+        self.llista.currentItemChanged.connect(self._actual_canviat)
+
+        capsa = QVBoxLayout(self)
+        capsa.setContentsMargins(6, 4, 6, 4)
+        capsa.setSpacing(4)
+        capsa.addLayout(capcalera)
+        capsa.addWidget(self.cerca)
+        capsa.addWidget(self.ambit)
+        capsa.addLayout(opcions)
+        capsa.addWidget(self.resum)
+        capsa.addWidget(self.llista, 1)
+
+        self._t_cerca = QTimer(self, singleShot=True, interval=ESPERA_MS)
+        self._t_cerca.timeout.connect(self.refes)
+        self.cerca.textChanged.connect(self._t_cerca.start)
+        self.ambit.currentIndexChanged.connect(self.refes)
+        for c in (self.majuscules, self.accents, self.paraula):
+            c.toggled.connect(self.refes)
+        self.cerca.installEventFilter(self)
+        self.llista.installEventFilter(self)
+        self._navegant = False  # el canvi de fila ve del teclat, no de refer la llista
+
+    # -- dades
+
+    def opcions(self) -> Opcions:
+        return Opcions(self.majuscules.isChecked(), self.accents.isChecked(), self.paraula.isChecked())
+
+    def oblida(self) -> None:
+        """S'ha obert un altre projecte: fora resultats i memòria cau."""
+        self._cerca.oblida()
+        self.resultat = None
+        self.llista.clear()
+        self.resum.clear()
+
+    def comenca(self, text: str | None = None) -> None:
+        """El focus a la casella (amb `text`, si se'n dona) i torna a cercar."""
+        if text:
+            self.cerca.blockSignals(True)
+            self.cerca.setText(text)
+            self.cerca.blockSignals(False)
+        self.cerca.setFocus()
+        self.cerca.selectAll()
+        self.refes()
+
+    def refes(self) -> None:
+        self._t_cerca.stop()
+        consulta = self.cerca.text()
+        self.llista.clear()
+        if not consulta or self.font_textos is None:
+            self.resultat = None
+            self.resum.clear()
+            return
+        textos = self.font_textos(self.ambit.currentData())
+        self._cerca.oblida(e for e, _t in textos)
+        self.resultat = r = self._cerca.cerca(textos, consulta, self.opcions())
+        if not r.total:
+            self.resum.setText(_("No s'ha trobat enlloc."))
+            return
+        resum = ngettext("{} coincidència", "{} coincidències", r.total).format(r.total)
+        resum += " " + ngettext("en {} document", "en {} documents", len(r.documents)).format(len(r.documents))
+        if r.retallat:
+            mostrades = sum(len(d.coincidencies) for d in r.documents)
+            resum += " " + _("(se n'hi mostren {})").format(mostrades)
+        self.resum.setText(resum)
+        for doc in r.documents:
+            e = doc.clau
+            grup = _("Manuscrit") if isinstance(e, Capitol) else nom_visible(e.grup)
+            pare = QTreeWidgetItem([f"{e.titol}  ({doc.total})"])
+            pare.setToolTip(0, f"{grup} · {e.relatiu}")
+            pare.setData(0, ROL_ELEMENT, e)
+            f = pare.font(0)
+            f.setBold(True)
+            pare.setFont(0, f)
+            for i, c in enumerate(doc.coincidencies):
+                fill = QTreeWidgetItem(pare, [c.abans + c.trobat + c.despres])
+                fill.setData(0, ROL_ELEMENT, e)
+                fill.setData(0, ROL_COINCIDENCIA, c)
+                fill.setData(0, ROL_ORDINAL, i)
+                fill.setToolTip(0, _("Línia {}").format(c.linia))
+            self.llista.addTopLevelItem(pare)
+            pare.setExpanded(True)
+
+    # -- navegació
+
+    def _activa(self, item: QTreeWidgetItem | None, ves: bool) -> None:
+        if item is None:
+            return
+        if item.data(0, ROL_COINCIDENCIA) is None:  # el document: la primera
+            if item.childCount() == 0:
+                return
+            item = item.child(0)
+            self.llista.blockSignals(True)
+            self.llista.setCurrentItem(item)
+            self.llista.blockSignals(False)
+        self.obre.emit(item.data(0, ROL_ELEMENT), self.cerca.text(), self.opcions(),
+                       item.data(0, ROL_ORDINAL), ves)
+
+    def _actual_canviat(self, actual: QTreeWidgetItem | None, _abans) -> None:
+        if self._navegant and actual is not None and actual.data(0, ROL_COINCIDENCIA) is not None:
+            self._activa(actual, ves=False)
+
+    def primera(self, ves: bool = True) -> None:
+        if self.llista.topLevelItemCount():
+            self._activa(self.llista.topLevelItem(0), ves)
+
+    def eventFilter(self, objecte, event) -> bool:
+        if event.type() == QEvent.Type.KeyPress:
+            tecla = event.key()
+            if tecla == Qt.Key.Key_Escape:
+                self.tanca.emit()
+                return True
+            if objecte is self.cerca:
+                if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    if self._t_cerca.isActive():
+                        self.refes()
+                    self.primera(ves=True)
+                    return True
+                if tecla == Qt.Key.Key_Down and self.llista.topLevelItemCount():
+                    self.llista.setFocus()
+                    actual = self.llista.currentItem()
+                    if actual is None or actual.data(0, ROL_COINCIDENCIA) is None:
+                        primer = self.llista.topLevelItem(0)
+                        self.llista.setCurrentItem(primer.child(0) if primer.childCount() else primer)
+                        self._activa(self.llista.currentItem(), ves=False)
+                    return True
+            elif objecte is self.llista:
+                self._navegant = True
+                try:
+                    self.llista.keyPressEvent(event)
+                finally:
+                    self._navegant = False
+                return True
+        return super().eventFilter(objecte, event)

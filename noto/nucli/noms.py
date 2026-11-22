@@ -55,10 +55,25 @@ def nom_lliure(carpeta: Path, base: str, extensio: str = ".md") -> Path:
     return carpeta / candidat
 
 
+LLARGADA_ID = 8
+
+
+def es_id_valid(id_: str | None) -> bool:
+    """Com `fk_valid_id` de Fàbula: 8 xifres hexadecimals en minúscula i la primera,
+    una lletra (a-f), perquè l'YAML no el llegeixi mai com un número. Fàbula canvia
+    per un de nou qualsevol `id:` que no ho sigui."""
+    return (
+        isinstance(id_, str)
+        and len(id_) == LLARGADA_ID
+        and id_[0] in "abcdef"
+        and all(c in "0123456789abcdef" for c in id_)
+    )
+
+
 def nou_id(existents: Iterable[str] = ()) -> str:
-    """8 xifres hexadecimals que no coincideixen amb cap `id` existent."""
+    """Un `id` vàlid per a Fàbula (`es_id_valid`) que no coincideix amb cap dels existents."""
     usats = {e.casefold() for e in existents}
     while True:
-        candidat = secrets.token_hex(4)
+        candidat = secrets.choice("abcdef") + secrets.token_hex(4)[1:]
         if candidat not in usats:
             return candidat

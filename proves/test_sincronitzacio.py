@@ -83,7 +83,7 @@ class AlProjecte(AmbCopia):
         dades = self.copia.read_bytes()
         desti = p.retira_conflicte(p.conflictes[0])
         self.assertFalse(self.copia.exists())
-        self.assertEqual(desti.parent, self.projecte / ".paperera" / "manuscrit")
+        self.assertEqual(desti.parent, self.projecte / ".paperera")  # com Fàbula: sense subcarpetes
         self.assertRegex(desti.name, r"^\d{8}-\d{6}-10-lorem-ipsum\.sync-conflict-.*\.md$")
         self.assertEqual(desti.read_bytes(), dades)
         self.assertEqual(p.conflictes, [])
@@ -94,7 +94,7 @@ class AlProjecte(AmbCopia):
         a = paperera.retira(self.projecte, "notes/a.md", moment)
         (self.projecte / "notes" / "a.md").write_text("dos")
         b = paperera.retira(self.projecte, "notes/a.md", moment)
-        self.assertEqual((a.name, b.name), ("20261120-120000-a.md", "20261120-120000-a-2.md"))
+        self.assertEqual((a.name, b.name), ("20261120-120000-a.md", "20261120-120000-1-a.md"))
         self.assertEqual((a.read_text(), b.read_text()), ("u", "dos"))
 
     def test_marques_de_git_al_projecte(self):

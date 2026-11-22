@@ -254,7 +254,8 @@ class Capitols(AmbCopia):
         c = self.capitol("30-consectetur.md")
         desti = gestio.retira(self.p, c)
         self.assertFalse(c.cami.exists())
-        self.assertEqual(desti.parent, self.projecte / ".paperera" / "manuscrit")
+        self.assertEqual(desti, self.projecte / ".paperera" / desti.name)
+        self.assertTrue(desti.name.endswith("-30-consectetur.md"))
         self.assertNotIn(c, self.p.capitols)
         self.assertNotIn("30-consectetur.md", noms(Projecte.obre(self.projecte)))
         with self.assertRaises(CapitolTancat):
@@ -328,7 +329,7 @@ class Fitxes(AmbCopia):
         f = self.p.grups["llocs"][0]
         gestio.retira(self.p, f)
         self.assertNotIn(f, self.p.grups["llocs"])
-        self.assertTrue((self.projecte / ".paperera" / "llocs").is_dir())
+        self.assertTrue(any(p.name.endswith("-" + f.cami.name) for p in (self.projecte / ".paperera").iterdir()))
 
 
 if __name__ == "__main__":

@@ -138,6 +138,24 @@ class BarraCerca(QWidget):
             self.cerca.selectAll()
         self.refes(salta=True)
 
+    def posa(self, consulta: str, opcions: Opcions) -> None:
+        """Obre la barra amb una consulta i unes opcions, sense treure el focus ni moure
+        la selecció (ho fa la cerca a tot el projecte, perquè F3 hi continuï)."""
+        if self.isHidden():
+            for w in self._fila_substitucio:
+                w.setVisible(False)
+        for giny, valor in ((self.majuscules, opcions.majuscules), (self.accents, opcions.accents),
+                            (self.paraula, opcions.paraula)):
+            giny.blockSignals(True)
+            giny.setChecked(valor)
+            giny.blockSignals(False)
+        self.cerca.blockSignals(True)
+        self.cerca.setText(consulta)
+        self.cerca.blockSignals(False)
+        self._origen = self.editor.textCursor().selectionStart()
+        self.show()
+        self.refes(salta=False)
+
     def amaga(self) -> None:
         self.hide()
         self._t_refes.stop()

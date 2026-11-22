@@ -18,8 +18,44 @@ class Instantanies(AmbCopia):
         a = versions.desa(self.projecte, "notes/n.md", b"u", moment)
         self.assertEqual(versions.desa(self.projecte, "notes/n.md", b"u", moment), a)
         b = versions.desa(self.projecte, "notes/n.md", b"dos", moment)
-        self.assertEqual(b.name, "n.20261120-120000-2.md")
+        self.assertEqual(b.name, "n.20261120-120001.md")  # el segon següent: Fàbula no llegeix «-2»
         self.assertEqual(versions.llista(self.projecte, "notes/n.md"), [a, b])
+
+    def test_no_en_fa_cap_d_identica_a_la_darrera(self):
+        a = versions.desa(self.projecte, "notes/n.md", b"u", datetime(2026, 11, 20, 12, 0, 0))
+        self.assertEqual(versions.desa(self.projecte, "notes/n.md", b"u", datetime(2026, 11, 21, 9, 0, 0)), a)
+        self.assertEqual(len(versions.llista(self.projecte, "notes/n.md")), 1)
+
+    def test_n_hi_ha_com_a_molt_vint(self):
+        for i in range(versions.MAXIM + 3):
+            versions.desa(self.projecte, "notes/n.md", str(i).encode(), datetime(2026, 11, 20, 12, 0, i))
+        queden = versions.llista(self.projecte, "notes/n.md")
+        self.assertEqual(len(queden), versions.MAXIM)
+        self.assertEqual(queden[0].read_bytes(), b"3")
+        paperera = sorted(p.name for p in (self.projecte / ".paperera").iterdir() if "versio-" in p.name)
+        self.assertEqual(len(paperera), 3)
+        self.assertRegex(paperera[0], r"^\d{8}-\d{6}-versio-n\.20261120-120000\.md$")
+
+    def test_versions_i_recuperar_conserva_l_id(self):
+        versions.desa(self.projecte, "notes/n.md", "---\nid: e0000001\n---\nu dos\n".encode(), datetime(2026, 11, 20, 12))
+        versions.desa(self.projecte, "notes/n.md", b"un dos tres\n", datetime(2026, 11, 21, 12))
+        vs = versions.versions(self.projecte, "notes/n.md")
+        self.assertEqual([v.moment.day for v in vs], [21, 20])
+        self.assertEqual([v.paraules for v in vs], [3, 2])
+        actual = "---\nid: abcdef12\ntitol: N\n---\nara\n"
+        self.assertEqual(versions.per_recuperar(actual, "---\nid: e0000001\n---\nu dos\n"),
+                         "---\nid: abcdef12\n---\nu dos\n")
+        self.assertIn("id: abcdef12", versions.per_recuperar(actual, "sense capçalera\n"))
+        self.assertEqual(versions.per_recuperar("sense id\n", "x\n"), "x\n")
+
+    def test_llegeix_les_de_fabula(self):
+        carpeta = self.projecte / ".versions" / "manuscrit"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "10-x.20261101-080000.md").write_bytes(b"de Fabula\n")
+        (carpeta / "10-x.20261101-080000.md.bak").write_bytes(b"no\n")
+        (carpeta / "10-xy.20261101-080000.md").write_bytes(b"un altre\n")
+        self.assertEqual([p.name for p in versions.llista(self.projecte, "manuscrit/10-x.md")],
+                         ["10-x.20261101-080000.md"])
 
     def test_una_per_sessio_amb_els_bytes_originals(self):
         p = Projecte.obre(self.projecte)
