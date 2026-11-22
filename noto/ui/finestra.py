@@ -216,9 +216,6 @@ class FinestraPrincipal(QMainWindow):
         self.l_paraules.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.l_estat = QLabel()
         self.l_idioma = QLabel()
-        self.l_avui = QLabel()
-        self.l_avui.setToolTip(_("Paraules escrites avui al manuscrit, com al diari de Fàbula"))
-        self.statusBar().addPermanentWidget(self.l_avui)
         self.statusBar().addPermanentWidget(self.l_idioma)
         self.statusBar().addPermanentWidget(self.l_estat)
         self.statusBar().addPermanentWidget(self.l_paraules)
@@ -233,7 +230,6 @@ class FinestraPrincipal(QMainWindow):
         self.recuperacio = Recuperacio(carpeta_dades() / "recuperacio")
         self._t_recuperacio = QTimer(self, singleShot=True, interval=ESPERA_RECUPERACIO_MS)
         self._t_recuperacio.timeout.connect(self.guarda_recuperacio)
-        self._inici_avui: tuple[str, int] | None = None
         self._t_panell = QTimer(self, singleShot=True, interval=ESPERA_PANELL_MS)
         self._t_panell.timeout.connect(self.actualitza_panell)
         self.editor.cursorPositionChanged.connect(self._t_panell.start)
@@ -920,7 +916,6 @@ class FinestraPrincipal(QMainWindow):
         self.projecte = projecte
         self.element = None
         self._total_en_obrir = projecte.paraules
-        self._inici_avui = None
         self._diccionaris.clear()
         noms = [e.titol for e in projecte.elements()] + [a for e in projecte.elements() for a in e.alies]
         self._paraules_projecte = corr.paraules_de_noms(noms)
@@ -1518,7 +1513,6 @@ class FinestraPrincipal(QMainWindow):
         manuscrit = self.arbre.manuscrit()
         if manuscrit is not None:
             manuscrit.setText(1, str(self.projecte.paraules))
-        self._actualitza_avui()
 
     def _cursor_al_final(self) -> None:
         cursor = self.editor.textCursor()
@@ -2211,7 +2205,6 @@ class FinestraPrincipal(QMainWindow):
         else:
             n = self.element.paraules
         self.l_paraules.setText(ngettext("{} paraula", "{} paraules", n).format(n))
-        self._actualitza_avui()
         item = self._items.get(id(self.element))
         if isinstance(self.element, Capitol) and item is not None:
             self._omple_capitol(item, self.element, recompte)
@@ -2292,20 +2285,6 @@ class FinestraPrincipal(QMainWindow):
         return caixa.clickedButton() is recupera
 
     # ------------------------------------------------------------ diari
-
-    def _actualitza_avui(self) -> None:
-        if self.projecte is None:
-            self.l_avui.clear()
-            return
-        avui = date.today().isoformat()
-        if self._inici_avui is None or self._inici_avui[0] != avui:
-            try:
-                inici = self.projecte.inici_del_dia(avui, self._total_en_obrir)
-            except (OSError, UnicodeDecodeError):
-                inici = self._total_en_obrir
-            self._inici_avui = (avui, inici)
-        n = self.projecte.paraules - self._inici_avui[1]
-        self.l_avui.setText(_("avui: {:+d}").format(n) if n else _("avui: 0"))
 
     def apunta_diari(self) -> None:
         """Apunta el dia a .fabula/diari.csv (P5) si el manuscrit ha canviat."""

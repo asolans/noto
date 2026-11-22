@@ -40,6 +40,20 @@ modules:
       - /lib/python*/site-packages/PySide6/glue
       - /bin/pyside6-*
 
+  # pandoc per compilar en formats que no són .md (01 - Format, §13). El
+  # runtime no en porta i el del sistema no es veu des del Flatpak. És el
+  # binari estàtic oficial: no depèn de cap biblioteca del runtime.
+  - name: pandoc
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 bin/pandoc /app/bin/pandoc
+    sources:
+      - type: archive
+        url: https://github.com/jgm/pandoc/releases/download/3.13/pandoc-3.13-linux-amd64.tar.gz
+        sha256: 38aa33b325a2bc96a4c39409631212db55702f564250bcdbead180b3bf646389
+        only-arches:
+          - x86_64
+
   - name: noto
     buildsystem: simple
     build-commands:

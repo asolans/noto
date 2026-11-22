@@ -95,16 +95,13 @@ class Finestra(BaseFinestra):
         self.assertIn("amb espai".encode(), dades)
         self.assertIn(b"id: 7e4d2b90\r\n", dades)
 
-    def test_diari_i_paraules_d_avui(self):
+    def test_diari(self):
         from datetime import date
 
         diari = self.projecte / ".fabula" / "diari.csv"
         abans = diari.read_bytes()
-        self.assertEqual(self.f.l_avui.text(), "avui: 0")
         self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
         self.escriu_al_final(" tres paraules noves")
-        self.f._recompta()
-        self.assertEqual(self.f.l_avui.text(), "avui: +3")
         self.assertTrue(self.f.desa())
         self.assertTrue(self.f._t_diari.isActive())
         self.assertEqual(diari.read_bytes(), abans)  # encara no: s'espera

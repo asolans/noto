@@ -52,7 +52,8 @@ flatpak run cat.noto.Noto --prova-arrencada
 
 - Runtime `org.freedesktop.Platform` 26.08, no el de KDE: les rodes oficials de PySide6 ja porten Qt, i així no depenem del ritme del runtime de KDE.
 - Permisos: Wayland amb X11 de reserva, GPU i **tota la carpeta personal**. Els projectes i els vaults poden ser a qualsevol lloc, i Noto els ha de llegir sencers; amb el portal de fitxers només veuria el que s'obre un per un. No té xarxa (P11).
-- Ocupa 247 MB instal·lat, perquè PySide6-Essentials porta mòduls que no fem servir (QML, Quick). Es pot reduir més endavant amb més `cleanup`.
+- **pandoc** va dins del paquet (mòdul `pandoc`, el binari estàtic oficial, 3.13): el runtime no en porta i el del sistema no es veu des del Flatpak, i sense ell la compilació només pot fer `.md`. Per canviar-ne la versió cal canviar l'URL i el `sha256` (el publica GitHub a la pàgina de la versió). pandoc és GPL-2.0-or-later; va com un programa a part que Noto crida, però s'ha de tenir en compte quan es decideixi la llicència. *Verificat el 2026-11-22: compila a docx, odt, epub i html.*
+- Ocupa uns 416 MB instal·lat: 247 MB sense pandoc, perquè PySide6-Essentials porta mòduls que no fem servir (QML, Quick), i la resta és pandoc. Es pot reduir més endavant amb més `cleanup`.
 - Només x86_64. Per a aarch64 cal afegir les rodes d'aquesta arquitectura.
 
 ## Corrector
