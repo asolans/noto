@@ -9,13 +9,14 @@ from __future__ import annotations
 import bisect
 import re
 
-from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtCore import QRect, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
     QFont,
     QFontDatabase,
     QKeyEvent,
+    QPainter,
     QPalette,
     QSyntaxHighlighter,
     QTextCharFormat,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPl
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
 from ..nucli.tipografia import substitucio
+from . import temes
 
 COLUMNA_CARACTERS = 72
 ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
@@ -42,6 +44,9 @@ _RE_TITOL = re.compile(r"^(#{1,6})([ \t].*|)$")
 _RE_CLAU_YAML = re.compile(r"^([^\s#:][^:]*:)")
 _RE_ADRECA = re.compile(r"\b[a-z][a-z0-9+.\-]*://\S+", re.I)
 _RE_PER_FER = re.compile(r"\bTODO\b|\[\?\]")  # els que avisa la compilació (§13)
+
+# Una capçalera més llarga que això no es plega (seria un fitxer sense tancar el `---`).
+MAX_LINIES_CAPCALERA = 500
 
 # Propietat dels formats on el corrector no ha de mirar (codi, enllaços…).
 NO_CORREGIR = QTextFormat.Property.UserProperty + 1
@@ -86,30 +91,34 @@ class Ressaltador(QSyntaxHighlighter):
                 f.setFontFamilies([QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()])
             return f
 
+        propis = temes.colors_editor()  # els del tema, si en té (WordPerfect)
         atenuat = _barreja(text, fons, 0.55)
-        verd = QColor("#5fbf6f" if fosc else "#1f7a33")
+        verd = propis.get("afegit", QColor("#5fbf6f" if fosc else "#1f7a33"))
         vermell = QColor("#e57373" if fosc else "#b3261e")
-        groc = _barreja(QColor("#f2c94c"), fons, 0.6)
+        groc = propis.get("ressalt", _barreja(QColor("#f2c94c"), fons, 0.6))
         accent = _barreja(enllac, text, 0.25)
 
-        self.vermell = vermell
-        self.f_signe = fmt(atenuat, corregir=False)
-        self.f_yaml = fmt(atenuat, mono=True, corregir=False)
-        self.f_yaml_clau = fmt(_barreja(text, fons, 0.35), mono=True, corregir=False)
-        self.f_comentari = fmt(atenuat, cursiva=True, corregir=False)
-        self.f_codi = fmt(_barreja(text, fons, 0.25), mono=True, corregir=False)
-        self.f_adreca = fmt(atenuat, corregir=False)
-        self.f_titol = fmt(negreta=True)
-        self.f_escena = fmt(accent, negreta=True)
+        def c(clau, defecte):
+            return propis.get(clau, defecte)
+
+        self.vermell = c("vermell", vermell)
+        self.f_signe = fmt(c("signe", atenuat), corregir=False)
+        self.f_yaml = fmt(c("yaml", atenuat), mono=True, corregir=False)
+        self.f_yaml_clau = fmt(c("yaml_clau", _barreja(text, fons, 0.35)), mono=True, corregir=False)
+        self.f_comentari = fmt(c("comentari", atenuat), cursiva=True, corregir=False)
+        self.f_codi = fmt(c("codi", _barreja(text, fons, 0.25)), mono=True, corregir=False)
+        self.f_adreca = fmt(c("adreca", atenuat), corregir=False)
+        self.f_titol = fmt(propis.get("titol"), negreta=True)
+        self.f_escena = fmt(c("escena", accent), negreta=True)
         self.f_enllac = fmt(enllac, corregir=False)
-        self.f_etiqueta = fmt(accent, corregir=False)
+        self.f_etiqueta = fmt(c("etiqueta", accent), corregir=False)
         self.f_afegit = fmt(verd)
-        self.f_tret = fmt(vermell, ratllat=True)
-        self.f_ressalt = fmt(fons_=groc)
-        self.f_nota_revisio = fmt(atenuat, cursiva=True, fons_=groc)
-        self.f_per_fer = fmt(vermell, negreta=True, corregir=False)  # TODO i [?]
-        self.f_negreta = fmt(negreta=True)
-        self.f_cursiva = fmt(cursiva=True)
+        self.f_tret = fmt(c("tret", vermell), ratllat=True)
+        self.f_ressalt = fmt(propis.get("ressalt_text"), fons_=groc)
+        self.f_nota_revisio = fmt(propis.get("ressalt_text", atenuat), cursiva=True, fons_=groc)
+        self.f_per_fer = fmt(self.vermell, negreta=True, corregir=False)  # TODO i [?]
+        self.f_negreta = fmt(propis.get("negreta"), negreta=True)
+        self.f_cursiva = fmt(propis.get("cursiva"), cursiva=True)
         self.rehighlight()
 
     # -- ressaltat per línia
@@ -284,7 +293,7 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
 
     def blockBoundingRect(self, bloc):
         r = super().blockBoundingRect(bloc)
-        if self.separa(bloc):
+        if bloc.isVisible() and self.separa(bloc):  # un bloc amagat (la capçalera plegada) no fa alçada
             r.setHeight(r.height() + self.extra)
         return r
 
@@ -298,6 +307,10 @@ class Editor(QPlainTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        # La capçalera YAML plegada: (primer, darrer) bloc amagat, o None si es veu.
+        self.plega_capcalera = False
+        self._plegat: tuple[int, int] | None = None
+        self._resum_plegat = ""
         self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
         # Un document nou amb la maquetació ja posada: si es canvia la d'un document
         # que ja és a l'editor, l'editor no li passa l'amplada i les línies no s'ajusten.
@@ -335,6 +348,10 @@ class Editor(QPlainTextEdit):
             lambda: (self._coincidencies or self._sel_cerca) and self._t_visibles.start()
         )
         self.cursorPositionChanged.connect(self._cursor_mogut)
+        # Després d'un canvi al text, no des de dins del senyal (es toca la maquetació).
+        self._t_plegat = QTimer(self, singleShot=True, interval=0)
+        self._t_plegat.timeout.connect(self._actualitza_plegat)
+        document.contentsChange.connect(lambda *_a: (self.plega_capcalera or self._plegat) and self._t_plegat.start())
 
     def text_cru(self) -> str:
         """El text sense cap substitució.
@@ -355,8 +372,98 @@ class Editor(QPlainTextEdit):
 
     def posa_text(self, text: str) -> None:
         self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
+        self._plegat = None  # els blocs nous es veuen tots
         self.setPlainText(text)
         self.document().setModified(False)
+        self._t_plegat.stop()
+        self._actualitza_plegat()
+
+    # -- capçalera YAML plegada
+
+    def posa_plega_capcalera(self, actiu: bool) -> None:
+        """Plega la capçalera YAML: es veu només el primer `---` i, al costat, les claus que hi ha.
+
+        És només de la vista (el text no canvia). Mentre el cursor hi és (una cerca, un clic
+        al resum, Ctrl+Z), es desplega, i es torna a plegar quan en surt.
+        """
+        self.plega_capcalera = actiu
+        self._actualitza_plegat()
+
+    def rang_capcalera(self) -> tuple[int, int] | None:
+        """El primer i el darrer bloc de la capçalera, sense el `---` d'obertura (sí el de tancament)."""
+        bloc = self.document().firstBlock()
+        if bloc.text().rstrip() != "---":
+            return None
+        bloc = bloc.next()
+        while bloc.isValid() and bloc.blockNumber() <= MAX_LINIES_CAPCALERA:
+            if _RE_TANCA_YAML.match(bloc.text()):
+                return (1, bloc.blockNumber()) if bloc.blockNumber() > 1 else None
+            bloc = bloc.next()
+        return None
+
+    def capcalera_plegada(self) -> bool:
+        return self._plegat is not None
+
+    def _actualitza_plegat(self) -> None:
+        rang = self.rang_capcalera() if self.plega_capcalera else None
+        if rang is not None and rang[0] <= self.textCursor().blockNumber() <= rang[1]:
+            rang = None  # s'hi està escrivint: es veu mentre el cursor hi sigui
+        if rang is None and self._plegat is None:
+            return
+        doc = self.document()
+        fins = max(rang[1] if rang else 0, self._plegat[1] if self._plegat else 0)
+        canviat = False
+        bloc, darrer = doc.firstBlock().next(), doc.firstBlock()
+        while bloc.isValid() and bloc.blockNumber() <= fins:
+            visible = rang is None or bloc.blockNumber() > rang[1]
+            if bloc.isVisible() != visible:
+                bloc.setVisible(visible)
+                canviat = True
+            darrer, bloc = bloc, bloc.next()
+        self._plegat = rang
+        claus = []
+        if rang is not None:
+            bloc = doc.firstBlock().next()
+            while bloc.isValid() and bloc.blockNumber() < rang[1]:
+                if m := _RE_CLAU_YAML.match(bloc.text()):
+                    claus.append(m.group(1).rstrip(":").strip())
+                bloc = bloc.next()
+        self._resum_plegat = "▸ " + (", ".join(claus) if claus else "…")
+        if canviat:
+            doc.markContentsDirty(0, darrer.position() + darrer.length())
+            self.viewport().update()
+
+    def _rect_resum_plegat(self) -> QRect | None:
+        """On es pinta el resum de la capçalera plegada, a la dreta del primer `---`."""
+        if self._plegat is None:
+            return None
+        cursor = QTextCursor(self.document().firstBlock())
+        cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
+        r = self.cursorRect(cursor)
+        mides = self.fontMetrics()
+        amplada = min(mides.horizontalAdvance(self._resum_plegat) + 8, max(0, self.viewport().width() - r.right() - 16))
+        return QRect(r.right() + mides.horizontalAdvance("  "), r.top(), amplada, r.height())
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        rect = self._rect_resum_plegat()
+        if rect is None or not rect.intersects(event.rect()):
+            return
+        pintor = QPainter(self.viewport())
+        pintor.setFont(self.font())
+        pintor.setPen(self.palette().color(QPalette.ColorRole.PlaceholderText))
+        text = self.fontMetrics().elidedText(self._resum_plegat, Qt.TextElideMode.ElideRight, rect.width())
+        pintor.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+        pintor.end()
+
+    def mousePressEvent(self, event) -> None:
+        rect = self._rect_resum_plegat()
+        if rect is not None and event.button() == Qt.MouseButton.LeftButton and rect.contains(event.position().toPoint()):
+            # Un clic al resum hi entra: el cursor a la primera clau, i es desplega.
+            cursor = QTextCursor(self.document().firstBlock().next())
+            self.setTextCursor(cursor)
+            return
+        super().mousePressEvent(event)
 
     def posa_corrector(self, corrector: Diccionari | None) -> None:
         if corrector is not self.ressaltador.corrector:
@@ -485,6 +592,8 @@ class Editor(QPlainTextEdit):
         self._actualitza_enfocament()
 
     def _cursor_mogut(self) -> None:
+        if self.plega_capcalera or self._plegat is not None:
+            self._actualitza_plegat()
         if self.maquetacio.bloc_nou >= 0 and self.textCursor().blockNumber() != self.maquetacio.bloc_nou:
             self._posa_bloc_nou(-1)
         if self.maquina_escriure:
@@ -512,7 +621,8 @@ class Editor(QPlainTextEdit):
                 self._aplica_seleccions()
             return
         pal = self.palette()
-        atenuat = _barreja(pal.color(QPalette.ColorRole.Text), pal.color(QPalette.ColorRole.Base), 0.65)
+        atenuat = temes.colors_editor().get(
+            "enfocament", _barreja(pal.color(QPalette.ColorRole.Text), pal.color(QPalette.ColorRole.Base), 0.65))
         inici, fi = self._paragraf()
         seleccions = []
         for a, b in ((0, inici), (fi, self.document().characterCount() - 1)):

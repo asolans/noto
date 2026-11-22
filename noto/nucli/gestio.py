@@ -9,6 +9,7 @@ una instantània i retirar vol dir moure a la paperera.
 from __future__ import annotations
 
 import re
+import shutil
 from datetime import date
 from pathlib import Path
 
@@ -111,6 +112,38 @@ def crea_projecte(
     if primer_capitol:
         nou_capitol(Projecte.obre(arrel), primer_capitol)
     return arrel
+
+
+def copia_projecte(origen: Path, pare: Path, titol: str) -> Path:
+    """Copia el projecte `origen` sencer a `pare/<slug del títol>` amb el títol nou, i en
+    torna la carpeta (Fitxer → *Desa el projecte com…*, `01 - Format.md`, §11).
+
+    Es copia tot tal com és al disc, també el que comença amb punt (`.versions/`,
+    `.paperera/`, `.fabula/`): la còpia és un projecte complet amb la seva història.
+    Només es canvia el `titol:` de `projecte.md` de la còpia. L'original no es toca. Com
+    en un projecte nou, si la carpeta ja existeix se'n fa servir una altra (`-2`, `-3`…),
+    i no pot anar dins del mateix projecte. Si la còpia falla a mitges, s'esborra.
+    """
+    from .dades_projecte import aplica  # dades_projecte importa aquest mòdul
+
+    titol = " ".join(titol.split())
+    if not titol:
+        raise ValueError("cal un títol")
+    origen = Path(origen).resolve()
+    if not (origen / FITXER_PROJECTE).is_file():
+        raise ValueError(f"{origen} no és un projecte")
+    pare = Path(pare)
+    if pare.resolve().is_relative_to(origen):
+        raise ValueError("la còpia no pot anar dins del mateix projecte")
+    pare.mkdir(parents=True, exist_ok=True)
+    desti = nom_lliure(pare, slug(titol), extensio="")
+    try:
+        shutil.copytree(origen, desti, symlinks=True)
+        aplica(Projecte.obre(desti), {"titol": titol})
+    except BaseException:
+        shutil.rmtree(desti, ignore_errors=True)
+        raise
+    return desti
 
 
 # ------------------------------------------------------------ text d'un fitxer nou

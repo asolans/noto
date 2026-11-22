@@ -239,11 +239,16 @@ class DialegProjectes(QDialog):
 
 
 class DialegNouProjecte(QDialog):
-    """El títol, l'autoria, l'idioma i on es crea la carpeta del projecte."""
+    """El títol, l'autoria, l'idioma i on es crea la carpeta del projecte.
 
-    def __init__(self, carpeta: Path, idioma: str, pare: QWidget | None = None):
+    Amb `copia_de` (el títol del projecte obert), és el de *Desa el projecte com…*:
+    només el títol nou i on va la còpia.
+    """
+
+    def __init__(self, carpeta: Path, idioma: str, pare: QWidget | None = None, copia_de: str | None = None):
         super().__init__(pare)
-        self.setWindowTitle(_("Nou projecte"))
+        self.copia = copia_de is not None
+        self.setWindowTitle(_("Desa el projecte com") if self.copia else _("Nou projecte"))
         self.resize(520, 0)
         self.titol = QLineEdit(placeholderText=_("La casa del pou"))
         self.autor = QLineEdit()
@@ -261,13 +266,24 @@ class DialegNouProjecte(QDialog):
         self.resultat.setWordWrap(True)
 
         form = QFormLayout()
+        if self.copia:
+            explicacio = QLabel(_(
+                "Es fa una còpia de tot el projecte «{}» (capítols, fitxes, plantilles, instantànies i "
+                "diari) amb el títol nou, i es continua treballant a la còpia. L'original no canvia."
+            ).format(copia_de))
+            explicacio.setWordWrap(True)
+            form.addRow(explicacio)
+            self.titol.setText(_("{} (còpia)").format(copia_de))
+            self.titol.selectAll()
         form.addRow(_("&Títol:"), self.titol)
-        form.addRow(_("&Autoria:"), self.autor)
-        form.addRow(_("&Idioma:"), self.idioma)
+        if not self.copia:
+            form.addRow(_("&Autoria:"), self.autor)
+            form.addRow(_("&Idioma:"), self.idioma)
         form.addRow(_("&Dins de:"), fila)
         form.addRow("", self.resultat)
         self.botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.botons.button(QDialogButtonBox.StandardButton.Ok).setText(_("&Crea el projecte"))
+        self.botons.button(QDialogButtonBox.StandardButton.Ok).setText(
+            _("&Desa la còpia") if self.copia else _("&Crea el projecte"))
         self.botons.accepted.connect(self.accept)
         self.botons.rejected.connect(self.reject)
         capsa = QVBoxLayout(self)
@@ -278,7 +294,8 @@ class DialegNouProjecte(QDialog):
         self._actualitza()
 
     def _tria(self) -> None:
-        carpeta = QFileDialog.getExistingDirectory(self, _("On es crea el projecte"), self.carpeta.text())
+        carpeta = QFileDialog.getExistingDirectory(
+            self, _("On va la còpia") if self.copia else _("On es crea el projecte"), self.carpeta.text())
         if carpeta:
             self.carpeta.setText(carpeta)
 

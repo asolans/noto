@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication, QStyleFactory
+from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory
 
 from ..i18n import _
 
@@ -86,14 +86,16 @@ COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
     # La paleta CGA: el text, gris sobre blau; els menús i els panells, grisos amb
     # text negre, com els programes de DOS; la selecció, blanc sobre negre. El
     # text atenuat és un gris blavós: el gris fosc de la CGA no es llegeix sobre el blau.
+    # El gris del text és una mica més clar que el de la CGA (#aaaaaa), per llegir-lo
+    # estona; el ressaltat de l'editor té colors propis (`EDITOR`).
     WORDPERFECT: {
         R.Window: "#aaaaaa", R.WindowText: "#000000",
-        R.Base: "#0000aa", R.AlternateBase: "#00008f", R.Text: "#aaaaaa",
+        R.Base: "#0000aa", R.AlternateBase: "#00009a", R.Text: "#c8c8c8",
         R.Button: "#aaaaaa", R.ButtonText: "#000000", R.BrightText: "#ffffff",
         R.Light: "#ffffff", R.Midlight: "#d4d4d4", R.Mid: "#808080", R.Dark: "#555555", R.Shadow: "#000000",
         R.Highlight: "#000000", R.HighlightedText: "#ffffff",
         R.Link: "#55ffff", R.LinkVisited: "#ff55ff",
-        R.ToolTipBase: "#00aaaa", R.ToolTipText: "#000000", R.PlaceholderText: "#7d7dd0",
+        R.ToolTipBase: "#00aaaa", R.ToolTipText: "#000000", R.PlaceholderText: "#8a8aff",
         R.Accent: "#00aaaa",
     },
 }
@@ -103,7 +105,21 @@ _DESACTIVATS = {
     FOSC_PHILEAS: {R.WindowText: "#5c5a66", R.Text: "#5c5a66", R.ButtonText: "#5c5a66", R.Base: "#1b1826"},
     SEPIA: {R.WindowText: "#a89878", R.Text: "#a89878", R.ButtonText: "#a89878", R.Base: "#efe6d0"},
     FOSFOR: {R.WindowText: "#1f5f2f", R.Text: "#1f5f2f", R.ButtonText: "#1f5f2f", R.Base: "#0d160d"},
-    WORDPERFECT: {R.WindowText: "#555555", R.Text: "#5555aa", R.ButtonText: "#555555", R.Base: "#00008f"},
+    WORDPERFECT: {R.WindowText: "#555555", R.Text: "#7a7acc", R.ButtonText: "#555555", R.Base: "#00008f"},
+}
+
+# Colors propis del ressaltat de l'editor (`editor.Ressaltador`), per als temes on els
+# que es treuen de la paleta (barreges del text i del fons) no es llegeixen prou. Les
+# claus que no hi són es calculen com sempre. A WordPerfect, com al 5.1: la negreta i
+# els títols en blanc brillant, i els colors vius de la CGA per a la resta.
+EDITOR: dict[str, dict[str, str]] = {
+    WORDPERFECT: {
+        "titol": "#ffffff", "negreta": "#ffffff", "cursiva": "#ffff55", "escena": "#55ffff",
+        "signe": "#8a8aff", "yaml": "#9a9aff", "yaml_clau": "#55ffff", "comentari": "#8a8aff",
+        "codi": "#55ff55", "adreca": "#8a8aff", "etiqueta": "#55ffff",
+        "afegit": "#55ff55", "tret": "#ff5555", "ressalt": "#aa5500", "ressalt_text": "#ffffff",
+        "vermell": "#ff5555", "enfocament": "#5a5ac8",
+    },
 }
 
 
@@ -117,6 +133,37 @@ def nom_accio(tema: str) -> str:
     """El nom al menú i a les dreceres, que s'ha d'entendre sol (a la paleta d'ordres)."""
     return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc"),
             FOSC_PHILEAS: _("Tema fosc Phileas"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
+
+
+def colors_editor(tema: str | None = None) -> dict[str, QColor]:
+    """Els colors propis del ressaltat per al tema (l'actual, si no se'n diu cap)."""
+    return {clau: QColor(c) for clau, c in EDITOR.get(tema or actual(), {}).items()}
+
+
+class EstilTema(QProxyStyle):
+    """Fusion, amb les fletxes de plegar dels arbres del color del text de la vista.
+
+    Fusion les pinta amb el color del text de la finestra, que és el mateix que el
+    de la vista en gairebé tots els temes; a WordPerfect, no (text negre sobre gris a
+    la finestra, gris sobre blau a la vista) i les fletxes no es veien.
+    """
+
+    def __init__(self):
+        super().__init__("Fusion")
+
+    def drawPrimitive(self, element, opcio, pintor, giny=None) -> None:
+        if element == QStyle.PrimitiveElement.PE_IndicatorBranch:
+            original = QPalette(opcio.palette)
+            pal = QPalette(original)
+            for grup in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive, QPalette.ColorGroup.Disabled):
+                pal.setColor(grup, R.WindowText, original.color(grup, R.Text))
+            opcio.palette = pal
+            try:
+                super().drawPrimitive(element, opcio, pintor, giny)
+            finally:
+                opcio.palette = original
+            return
+        super().drawPrimitive(element, opcio, pintor, giny)
 
 
 def es_fosc(tema: str) -> bool:
@@ -141,6 +188,7 @@ class _Estat:
     tema = SISTEMA
     estil: str | None = None
     paleta: QPalette | None = None
+    estil_tema: QProxyStyle | None = None
 
 
 def actual() -> str:
@@ -165,7 +213,8 @@ def aplica(tema: str) -> bool:
         hints.unsetColorScheme()
     else:
         # Fusion pinta amb la paleta tal com és, igual a Linux i a Windows (P10).
-        app.setStyle("Fusion")
+        _Estat.estil_tema = EstilTema()  # l'aplicació se'l queda; aquí, perquè Python no l'esborri
+        app.setStyle(_Estat.estil_tema)
         app.setPalette(paleta(tema))
         # La barra de títol i els diàlegs del sistema, si la plataforma ho permet.
         hints.setColorScheme(Qt.ColorScheme.Dark if es_fosc(tema) else Qt.ColorScheme.Light)

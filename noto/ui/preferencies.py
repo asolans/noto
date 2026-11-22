@@ -44,6 +44,7 @@ class Preferencies:
     font_mida: int = 0  # en punts; 0: la per defecte
     columna: int = COLUMNA_CARACTERS
     espai_paragrafs: int = ESPAI_PARAGRAFS  # % d'una línia; 0: cap
+    plega_capcalera: bool = False  # la capçalera YAML, plegada a l'editor (només la vista)
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -66,6 +67,7 @@ class Preferencies:
         "font_mida": "editor/font_mida",
         "columna": "editor/columna",
         "espai_paragrafs": "editor/espai_paragrafs",
+        "plega_capcalera": "editor/plega_capcalera",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "enfocament": "editor/enfocament",
@@ -170,6 +172,11 @@ class DialegPreferencies(QDialog):
         self.espai.setSpecialValueText(_("cap"))
         self.espai.setToolTip(_("Espai que es veu entre dues línies seguides. El fitxer no canvia."))
         f.addRow(_("Espai entre paràgrafs:"), self.espai)
+        self.plega = QCheckBox(_("Plega la capçalera YAML (Ctrl+Shift+Y)"))
+        self.plega.setToolTip(_(
+            "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor "
+            "hi és (un clic a les claus hi entra). El fitxer no canvia."))
+        f.addRow(self.plega)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -278,6 +285,7 @@ class DialegPreferencies(QDialog):
             for senyal in (
                 self.familia.currentFontChanged, self.mida.valueChanged,
                 self.columna.valueChanged, self.espai.valueChanged, self.tema.currentIndexChanged,
+                self.plega.toggled,
             ):
                 senyal.connect(lambda *_: self._vista_previa(self.valors()))
 
@@ -290,6 +298,7 @@ class DialegPreferencies(QDialog):
         self._mida_mostrada = self.mida.value()
         self.columna.setValue(p.columna)
         self.espai.setValue(p.espai_paragrafs)
+        self.plega.setChecked(p.plega_capcalera)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.enfocament.setChecked(p.enfocament)
@@ -355,6 +364,7 @@ class DialegPreferencies(QDialog):
             font_mida=self._mostrades.font_mida if mida == self._mida_mostrada else mida,
             columna=self.columna.value(),
             espai_paragrafs=self.espai.value(),
+            plega_capcalera=self.plega.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             enfocament=self.enfocament.isChecked(),

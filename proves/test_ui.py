@@ -1449,7 +1449,8 @@ class Temes(BaseFinestra):
         self.assertTrue(self.f.accions["tema_sistema"].isChecked())
         self.f.accions["tema_fosc"].trigger()
         self.assertEqual(self.fons(), "#1f1f1f")
-        self.assertEqual(QApplication.style().name().lower(), "fusion")
+        estil = QApplication.style()
+        self.assertEqual(getattr(estil, "baseStyle", lambda: estil)().name().lower(), "fusion")
         self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
         self.assertTrue(self.f.accions["tema_fosc"].isChecked())
         self.assertFalse(self.f.accions["tema_clar"].isChecked())
@@ -1469,7 +1470,33 @@ class Temes(BaseFinestra):
             self.assertEqual(self.fons(), fons)
             self.assertEqual(temes.es_fosc(codi), fosc)
             self.assertTrue(self.f.accions[f"tema_{codi}"].isChecked())
-        self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
+            if codi == "fosfor":
+                self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
+        # WordPerfect té colors propis per a l'editor: la negreta i els títols, blanc brillant.
+        r = self.f.editor.ressaltador
+        self.assertEqual(r.f_afegit.foreground().color().name(), "#55ff55")
+        self.assertEqual(r.f_titol.foreground().color().name(), "#ffffff")
+        self.assertEqual(r.f_yaml_clau.foreground().color().name(), "#55ffff")
+        self.f.accions["tema_fosc"].trigger()  # i els altres temes tornen als de la paleta
+        self.assertEqual(r.f_titol.foreground().style(), Qt.BrushStyle.NoBrush)
+
+    def test_fletxes_de_l_arbre_amb_el_color_del_text(self):
+        from PySide6.QtGui import QImage, QPainter, QPalette
+        from PySide6.QtWidgets import QStyle, QStyleOption
+        self.f.accions["tema_wordperfect"].trigger()
+        imatge = QImage(16, 16, QImage.Format.Format_ARGB32)
+        imatge.fill(0)
+        opcio = QStyleOption()
+        opcio.rect = imatge.rect()
+        opcio.palette = QApplication.palette()
+        opcio.state = QStyle.StateFlag.State_Children | QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_Item
+        pintor = QPainter(imatge)
+        QApplication.style().drawPrimitive(QStyle.PrimitiveElement.PE_IndicatorBranch, opcio, pintor)
+        pintor.end()
+        colors = [imatge.pixelColor(x, y) for x in range(16) for y in range(16) if imatge.pixelColor(x, y).alpha() > 0]
+        self.assertTrue(colors)
+        # El gris clar del text (#c8c8c8), no el negre del text de la finestra, que sobre el blau no es veu.
+        self.assertTrue(all(c.lightness() > 180 for c in colors), [c.name() for c in colors])
 
     def test_es_recorda(self):
         from noto.ui.preferencies import Preferencies
@@ -2341,3 +2368,226 @@ class MenuOutliner(OutlinerUI):
             QTest.qWait(50)  # el focus hi torna quan l'editor de la cel·la ja s'ha tancat
             self.assertIs(QApplication.focusWidget(), v)
             self.assertEqual(self.cel("30-consectetur.md", self.o.COL_SINOPSI).data(), text)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class TancaIDesaCom(BaseFinestra):
+    def test_tanca_el_projecte(self):
+        from noto.ui.config import config
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.escriu_al_final(" tancant")
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertIn(b" tancant", c.cami.read_bytes())  # s'ha desat
+        self.assertIsNone(self.f.projecte)
+        self.assertIsNone(self.f.element)
+        self.assertEqual(self.f.arbre.topLevelItemCount(), 0)
+        self.assertEqual(self.f.editor.text_cru(), "")
+        self.assertTrue(self.f.editor.isReadOnly())
+        for id_ in ("tanca_projecte", "desa_projecte_com", "nou_capitol", "outliner", "cerca_projecte", "preferit"):
+            self.assertFalse(self.f.accions[id_].isEnabled(), id_)
+        for id_ in ("nou_projecte", "projectes", "obre_projecte"):
+            self.assertTrue(self.f.accions[id_].isEnabled(), id_)
+        self.assertIsNone(config().value("projecte/darrer"))
+        self.assertEqual(self.f.windowTitle(), "Noto")
+        self.assertTrue(self.f.tanca_projecte())  # sense projecte, no fa res
+        self.assertTrue(self.f.obre_projecte(self.projecte))  # i es pot tornar a obrir
+        self.assertTrue(self.f.accions["tanca_projecte"].isEnabled())
+        self.assertFalse(self.f.editor.isReadOnly() and not self.f._es_tancat())
+
+    def test_tanca_amb_l_outliner_obert(self):
+        self.f.a_outliner.trigger()
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertFalse(self.f.outliner_visible())
+        self.assertEqual(self.f.outliner.model.rowCount(), 0)
+
+    def test_desat_manual_i_cancel_la_no_tanca(self):
+        self.f.prefs.autodesat = False
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.escriu_al_final(" x")
+        self.f.pregunta_canvis = lambda: None
+        self.assertFalse(self.f.tanca_projecte())
+        self.assertIsNotNone(self.f.projecte)
+
+    def test_desa_el_projecte_com(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.escriu_al_final(" a la còpia")
+        cursor = self.f.editor.textCursor().position()
+        pare = self.tmp / "copies"
+        self.f.demana_copia_projecte = lambda: (pare, "Lorem ipsum, segona")
+        self.assertTrue(self.f.desa_projecte_com())
+        arrel = pare / "lorem-ipsum-segona"
+        self.assertEqual(self.f.projecte.arrel, arrel)
+        self.assertEqual(self.f.projecte.titol, "Lorem ipsum, segona")
+        self.assertIn(b" a la c", c.cami.read_bytes())  # desat a l'original abans de copiar
+        self.assertIn(b" a la c", (arrel / "manuscrit" / "10-lorem-ipsum.md").read_bytes())
+        self.assertEqual(Path(self.f.projectes.recents[0]), arrel)
+        # Es continua al mateix document de la còpia, al mateix lloc.
+        self.assertEqual(self.f.element.cami, arrel / "manuscrit" / "10-lorem-ipsum.md")
+        self.assertEqual(self.f.editor.textCursor().position(), cursor)
+        self.assertIn("Lorem ipsum, segona", self.f.windowTitle())
+
+    def test_desa_com_cancel_lat_o_dins_del_projecte(self):
+        self.f.demana_copia_projecte = lambda: None
+        self.assertFalse(self.f.desa_projecte_com())
+        self.f.demana_copia_projecte = lambda: (self.projecte / "dins", "Còpia")
+        self.assertFalse(self.f.desa_projecte_com())
+        self.assertEqual(self.missatges, ["No s'ha pogut copiar el projecte"])
+        self.assertEqual(self.f.projecte.arrel, self.projecte)
+
+    def test_dialeg_de_la_copia(self):
+        from noto.ui.projectes import DialegNouProjecte
+        d = DialegNouProjecte(self.tmp, "ca", self.f, copia_de="Lorem ipsum")
+        self.assertEqual(d.windowTitle(), "Desa el projecte com")
+        self.assertEqual(d.titol.text(), "Lorem ipsum (còpia)")
+        self.assertIn(str(self.tmp / "lorem-ipsum-copia"), d.resultat.text())
+        self.assertEqual(d.valors()[:2], (self.tmp, "Lorem ipsum (còpia)"))
+        d.close()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class Plegar(BaseFinestra):
+    def items(self, item=None):
+        arrel = self.f.arbre.invisibleRootItem() if item is None else item
+        for i in range(arrel.childCount()):
+            fill = arrel.child(i)
+            yield fill
+            yield from self.items(fill)
+
+    def test_arbre(self):
+        amb_fills = [i for i in self.items() if i.childCount()]
+        self.assertTrue(any(i.parent() is not None for i in amb_fills))  # capítols amb escenes
+        self.f.accions["plega_tot"].trigger()
+        self.assertFalse(any(i.isExpanded() for i in amb_fills))
+        self.f.accions["desplega_tot"].trigger()
+        self.assertTrue(all(i.isExpanded() for i in amb_fills))
+
+    def test_outliner(self):
+        self.f.a_outliner.trigger()
+        o = self.f.outliner
+        files = [o.filtre.index(i, 0) for i in range(o.filtre.rowCount()) if o.filtre.rowCount(o.filtre.index(i, 0))]
+        self.assertTrue(files)
+        self.f.accions["plega_tot"].trigger()
+        self.assertFalse(any(o.vista.isExpanded(i) for i in files))
+        self.assertTrue(self.f.arbre.manuscrit().isExpanded())  # l'arbre no es toca
+        self.f.accions["desplega_tot"].trigger()
+        self.assertTrue(all(o.vista.isExpanded(i) for i in files))
+        self.assertIsNotNone(self.f.menu_outliner())
+
+    def test_capcalera_yaml(self):
+        from noto.ui.preferencies import Preferencies
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        ed = self.f.editor
+        text = ed.text_cru()
+        rang = ed.rang_capcalera()
+        self.assertIsNotNone(rang)
+        blocs = lambda: [ed.document().findBlockByNumber(i).isVisible() for i in range(rang[1] + 2)]
+        self.assertTrue(all(blocs()))
+        self.f.accions["plega_capcalera"].trigger()
+        self.assertTrue(Preferencies.llegeix().plega_capcalera)
+        self.assertTrue(ed.capcalera_plegada())
+        self.assertEqual(blocs(), [True] + [False] * rang[1] + [True])
+        self.assertEqual(ed.text_cru(), text)  # només és la vista
+        self.assertFalse(ed.document().isModified())
+        self.assertIn("titol", ed._resum_plegat)
+        # El cursor hi entra (una cerca, un clic): es desplega; en surt: es torna a plegar.
+        cursor = ed.textCursor()
+        cursor.setPosition(ed.document().findBlockByNumber(2).position())
+        ed.setTextCursor(cursor)
+        self.assertFalse(ed.capcalera_plegada())
+        self.assertTrue(all(blocs()))
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        ed.setTextCursor(cursor)
+        self.assertTrue(ed.capcalera_plegada())
+        # En obrir un altre document, també plegada.
+        self.f.obre_element(self.capitol("30-consectetur.md"))
+        self.assertTrue(ed.capcalera_plegada())
+        # Un canvi a la capçalera des del panell (una línia nova) la manté plegada.
+        cursor = ed.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        ed.setTextCursor(cursor)
+        self.assertTrue(self.f.aplica_metadada(CAPITOL, "pov", "Anna"))
+        self.app.processEvents()
+        rang = ed.rang_capcalera()
+        self.assertIn("pov: Anna", ed.text_cru())
+        self.assertEqual(blocs(), [True] + [False] * rang[1] + [True])
+        self.assertIn("pov", ed._resum_plegat)
+        self.f.accions["plega_capcalera"].trigger()
+        self.assertFalse(ed.capcalera_plegada())
+        self.assertTrue(all(blocs()))
+
+    def test_sense_capcalera_no_es_plega(self):
+        self.f.accions["plega_capcalera"].trigger()
+        try:
+            self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+            self.assertIsNone(self.f.editor.rang_capcalera())
+            self.assertFalse(self.f.editor.capcalera_plegada())
+        finally:
+            self.f.accions["plega_capcalera"].trigger()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class PosicioDelCursor(BaseFinestra):
+    def posa_cursor(self, posicio):
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(posicio)
+        self.f.editor.setTextCursor(cursor)
+
+    def test_cada_fitxer_recorda_el_seu(self):
+        a, b = self.capitol("10-lorem-ipsum.md"), self.capitol("30-consectetur.md")
+        self.f.obre_element(a)
+        self.posa_cursor(120)
+        self.f.obre_element(b)
+        self.assertEqual(self.f.editor.textCursor().position(), 0)  # encara no s'hi havia estat
+        self.posa_cursor(80)
+        self.f.obre_element(a)
+        self.assertEqual(self.f.editor.textCursor().position(), 120)
+        self.f.obre_element(b)
+        self.assertEqual(self.f.editor.textCursor().position(), 80)
+
+    def test_en_tornar_a_obrir_el_projecte(self):
+        b = self.capitol("30-consectetur.md")
+        self.f.obre_element(b)
+        self.posa_cursor(95)
+        self.f.close()
+        g = FinestraPrincipal(obre_darrer=False)
+        try:
+            self.assertTrue(g.obre_projecte(self.projecte))
+            self.assertEqual(g.element.relatiu, b.relatiu)
+            self.assertEqual(g.editor.textCursor().position(), 95)
+        finally:
+            g.close()
+
+    def test_un_fitxer_mes_curt_o_que_ja_no_hi_es(self):
+        b = self.capitol("30-consectetur.md")
+        self.f.obre_element(b)
+        self.posa_cursor(len(self.f.editor.text_cru()))
+        self.f.tanca_projecte()
+        b.cami.write_text("---\nid: bf6a7b8c\n---\nCurt.\n", encoding="utf-8")
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertEqual(self.f.element.relatiu, b.relatiu)
+        self.assertEqual(self.f.editor.textCursor().position(), len(self.f.editor.text_cru()))
+        self.f.tanca_projecte()
+        b.cami.unlink()
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertEqual(self.f.element, self.f.projecte.capitols[0])
+
+    def test_fitxer_de_posicions(self):
+        from noto.ui.posicions import MAX_FITXERS, Posicions
+        cami = self.tmp / "posicions.json"
+        p = Posicions(cami)
+        self.assertIsNone(p.darrer("/a"))
+        p.recorda("/a", "manuscrit/x.md", 10)
+        p.recorda("/a", "notes/y.md", 3)
+        q = Posicions(cami)
+        self.assertEqual((q.darrer("/a"), q.cursor("/a", "manuscrit/x.md")), ("notes/y.md", 10))
+        q.copia("/a", "/b")
+        self.assertEqual(Posicions(cami).cursor("/b", "notes/y.md"), 3)
+        for i in range(MAX_FITXERS + 5):
+            q.recorda("/a", f"f{i}.md", i)
+        self.assertIsNone(Posicions(cami).cursor("/a", "f0.md"))
+        self.assertEqual(Posicions(cami).cursor("/a", f"f{MAX_FITXERS + 4}.md"), MAX_FITXERS + 4)
+        cami.write_text("no és json", encoding="utf-8")
+        self.assertIsNone(Posicions(cami).darrer("/a"))

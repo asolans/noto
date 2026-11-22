@@ -70,6 +70,7 @@ from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
+from .posicions import Posicions
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
@@ -279,6 +280,7 @@ class FinestraPrincipal(QMainWindow):
             )
 
         self.projectes = LlistaProjectes(config())
+        self.posicions = Posicions(carpeta_dades() / "posicions.json")
         self._accions()
         self.prefs = Preferencies.llegeix()
         self.aplica_preferencies()
@@ -357,6 +359,10 @@ class FinestraPrincipal(QMainWindow):
             "preferit", _("Projecte pr&eferit"), [], self._commuta_preferit, fitxer, checkable=True
         )
         self.a_preferit.setEnabled(False)
+        self.a_desa_com = accio("desa_projecte_com", _("Desa el projecte &com…"), [S.SaveAs, "Ctrl+Shift+S"],
+                                self.desa_projecte_com, fitxer)
+        self.a_tanca_projecte = accio("tanca_projecte", _("&Tanca el projecte"), ["Ctrl+Shift+W"],
+                                      self.tanca_projecte, fitxer)
         fitxer.addSection(_("Document"))
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
         fitxer.addSection(_("Instantànies"))
@@ -455,7 +461,7 @@ class FinestraPrincipal(QMainWindow):
         self.m_plantilles = projecte.addMenu(_("&Edita la plantilla"))
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
-        self.accions_projecte.append(self.a_compila)
+        self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte]
         for a in self.accions_projecte:
             a.setEnabled(False)
 
@@ -469,6 +475,13 @@ class FinestraPrincipal(QMainWindow):
         self.a_concentracio = accio(
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
         )
+        self.a_plega_capcalera = accio(
+            "plega_capcalera", _("Plega la capçalera &YAML"), ["Ctrl+Shift+Y"],
+            lambda v: self._canvia_preferencia("plega_capcalera", v), vista, checkable=True,
+        )
+        # A l'outliner, si es veu; si no, a l'arbre del projecte.
+        accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
+        accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
         vista.addSection(_("Panells"))
         self.a_barra = accio(
             "barra_eines", _("&Barra d'eines"), [], self._mostra_barra, vista, checkable=True
@@ -748,6 +761,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure)
         self.editor.posa_enfocament(p.enfocament)
+        self.editor.posa_plega_capcalera(p.plega_capcalera)
+        self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
             # es torna a posar (el fons, palette(base)) i es refan els colors.
@@ -760,6 +775,7 @@ class FinestraPrincipal(QMainWindow):
             (self.a_corrector, p.corrector),
             (self.a_maquina, p.maquina_escriure),
             (self.a_enfocament, p.enfocament),
+            (self.a_plega_capcalera, p.plega_capcalera),
         ):
             accio_.blockSignals(True)
             accio_.setChecked(valor)
@@ -1214,7 +1230,11 @@ class FinestraPrincipal(QMainWindow):
             )
         self._avisa_conflictes()
         QTimer.singleShot(0, self.ofereix_recuperacio)  # quan la finestra ja es veu
-        primer = projecte.capitols[0] if projecte.capitols else (projecte.fitxes or [None])[0]
+        # El document on s'havia deixat d'escriure o, si no n'hi ha (o ja no hi és), el primer.
+        darrer = self.posicions.darrer(projecte.arrel)
+        primer = next((e for e in projecte.elements() if darrer is not None and e.relatiu == darrer), None)
+        if primer is None:
+            primer = projecte.capitols[0] if projecte.capitols else (projecte.fitxes or [None])[0]
         if primer is not None:
             self.obre_element(primer)
         else:
@@ -1405,6 +1425,88 @@ class FinestraPrincipal(QMainWindow):
         if not self.obre_projecte(arrel):
             return False
         self.statusBar().showMessage(_("S'ha creat el projecte a {}").format(arrel), 8000)
+        return True
+
+    def demana_copia_projecte(self) -> tuple[Path, str] | None:
+        """El diàleg de *Desa el projecte com…*: (carpeta on va la còpia, títol nou), o None."""
+        dialeg = DialegNouProjecte(self.projecte.arrel.parent, self.prefs.idioma, self, copia_de=self.projecte.titol)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        pare, titol, _autor, _idioma = dialeg.valors()
+        return pare, titol
+
+    def desa_projecte_com(self) -> bool:
+        """Fitxer → Desa el projecte com…: copia tot el projecte amb un títol nou i l'obre.
+
+        Abans es desa el document obert (o es pregunta, sense el desat automàtic), perquè la
+        còpia tingui el que hi ha a l'editor. Es continua a la còpia, al mateix document i lloc.
+        """
+        if self.projecte is None:
+            return False
+        valors = self.demana_copia_projecte()
+        if valors is None or not self.deixa_document():
+            return False
+        pare, titol = valors
+        origen = self.projecte.arrel
+        try:
+            arrel = gestio.copia_projecte(origen, pare, titol)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, _("No s'ha pogut copiar el projecte"), str(e))
+            return False
+        self.posicions.copia(origen, arrel)
+        if not self.obre_projecte(arrel):
+            return False
+        self.statusBar().showMessage(_("S'ha desat una còpia del projecte a {}").format(arrel), 8000)
+        return True
+
+    def tanca_projecte(self) -> bool:
+        """Fitxer → Tanca el projecte: desa (o pregunta) i deixa la finestra sense cap projecte."""
+        if self.projecte is None:
+            return True
+        if not self.deixa_document():
+            return False
+        self.apunta_diari()
+        for t in (self._t_recompte, self._t_autodesat, self._t_recuperacio, self._t_panell, self._t_navega,
+                  self._t_marques, self._t_extern):
+            t.stop()
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        if self.barra_cerca.oberta:
+            self.barra_cerca.amaga()
+        self.esquerra.setCurrentWidget(self.arbre)
+        self.projecte = None
+        self.element = None
+        self._permet_tancat = False
+        self._avisat_conflicte = False
+        self._diccionaris.clear()
+        self._paraules_projecte = set()
+        if vigilats := self._vigilant.files() + self._vigilant.directories():
+            self._vigilant.removePaths(vigilats)
+        self.arbre.clear()
+        self._items.clear()
+        self.outliner.omple(None)
+        self.cerca_projecte.oblida()
+        self.marques.oblida()
+        self.consulta.buida()
+        self.consulta.hide()
+        if self.a_consulta.isChecked():
+            self.a_consulta.setChecked(False)
+        self.editor.blockSignals(True)
+        self.editor.posa_text("")
+        self.editor.blockSignals(False)
+        self.editor.setReadOnly(True)  # sense document, no s'hi pot escriure res que es perdria
+        for a in (*self.accions_projecte, self.a_outliner, self.a_consulta, self.a_consulta_document,
+                  self.a_cerca_projecte, self.a_llista_marques, self.a_preferit, self.a_tancat, self.a_retira_conflicte):
+            a.setEnabled(False)
+        self.a_preferit.setChecked(False)
+        self.m_plantilles.setEnabled(False)
+        self.l_paraules.clear()
+        self.l_estat.clear()
+        config().remove("projecte/darrer")  # en tornar a obrir Noto, la llista de projectes
+        self.setWindowModified(False)
+        self._actualitza_titol()
+        self.panell.mostra(None, None, None, editable=False)
+        self.statusBar().showMessage(_("S'ha tancat el projecte. Ctrl+Shift+O obre la llista de projectes."), 8000)
         return True
 
     # ------------------------------------------------------------ compilació
@@ -1945,6 +2047,9 @@ class FinestraPrincipal(QMainWindow):
         elif isinstance(element, CopiaEnConflicte):
             menu.addSeparator()
             menu.addAction(self.a_retira_conflicte)
+        menu.addSeparator()
+        menu.addAction(self.accions["plega_tot"])
+        menu.addAction(self.accions["desplega_tot"])
         menu.exec(posicio)
 
     def _omple_capitol(
@@ -2032,7 +2137,8 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ document
 
     def obre_element(self, element: Element) -> bool:
-        if element is not self.element:
+        un_altre = element is not self.element
+        if un_altre:
             if not self.deixa_document():
                 return False
         elif not self._cal_preguntar() and not self.desa():  # el mateix: sense autodesat, es queda com és
@@ -2050,6 +2156,8 @@ class FinestraPrincipal(QMainWindow):
         self._busca_conflictes_nous(element)
         self.editor.ressaltador.corrector = self._corrector()  # abans del text: un sol ressaltat
         self._mostra_text()
+        if un_altre:
+            self._restaura_posicio()
         item = self._items.get(id(element))
         if item is not None:
             self.arbre.setCurrentItem(item)
@@ -2057,6 +2165,29 @@ class FinestraPrincipal(QMainWindow):
         self._actualitza_titol()
         self.actualitza_panell()
         return True
+
+    def _recorda_posicio(self) -> None:
+        """Apunta on és el cursor del document obert, per tornar-hi en obrir-lo (també en un altre moment)."""
+        if self.projecte is not None and self.element is not None:
+            self.posicions.recorda(self.projecte.arrel, self.element.relatiu, self.editor.textCursor().position())
+
+    def _restaura_posicio(self) -> None:
+        """Torna el cursor on era quan es va deixar el document, al mig de la pantalla."""
+        posicio = self.posicions.cursor(self.projecte.arrel, self.element.relatiu)
+        if not posicio:
+            return
+        cursor = self.editor.textCursor()
+        cursor.setPosition(min(posicio, self.editor.document().characterCount() - 1))
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+
+    def plega_tot(self, plega: bool) -> None:
+        """Visualitza → Plega-ho tot / Desplega-ho tot: a l'outliner, si es veu; si no, a l'arbre."""
+        vista = self.outliner.vista if self.outliner_visible() else self.arbre
+        if plega:
+            vista.collapseAll()
+        else:
+            vista.expandAll()
 
     def _mostra_text(self, conserva_posicio: bool = False) -> None:
         """Posa a l'editor el text de l'element obert."""
@@ -2473,6 +2604,9 @@ class FinestraPrincipal(QMainWindow):
             menu.addSeparator()
             for id_ in ("canvia_titol", "mou_amunt", "mou_avall", "retira"):
                 menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
+        menu.addSeparator()
+        menu.addAction(self.accions["plega_tot"])
+        menu.addAction(self.accions["desplega_tot"])
         return menu
 
     def _canvi_outliner(self, capitol: Capitol, escena: int | None, camp: str, valor) -> None:
@@ -2759,6 +2893,7 @@ class FinestraPrincipal(QMainWindow):
         Amb el desat automàtic, es desa; sense, es pregunta. Torna False si no es pot
         deixar (no s'ha pogut desar, o l'usuari s'hi fa enrere).
         """
+        self._recorda_posicio()
         if not self._cal_preguntar():
             return self.desa()
         tria = self.pregunta_canvis()
@@ -2807,7 +2942,7 @@ class FinestraPrincipal(QMainWindow):
     DRECERES_AJUDA = (
         "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
         "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "outliner", "concentracio", "arbre", "metadades",
-        "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
+        "plega_capcalera", "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
     )
 
     def mostra_ajuda(self) -> DialegAjuda:
@@ -2848,6 +2983,7 @@ class FinestraPrincipal(QMainWindow):
             self.l_estat.setText(_("sense desar") if modificat else _("desat"))
 
     def closeEvent(self, event) -> None:
+        self._recorda_posicio()
         tria = DESA
         if self._cal_preguntar():
             tria = self.pregunta_canvis()

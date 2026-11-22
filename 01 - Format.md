@@ -172,6 +172,8 @@ Es fa en dues fases, perquè dos capítols es poden intercanviar el nom: primer 
 
 **Retirar**. El capítol o la fitxa van a la paperera (§9). Els altres no es renumeren.
 
+**Desar el projecte com** (`gestio.copia_projecte`). Es copia tota la carpeta del projecte tal com és al disc, també el que comença amb punt (`.versions/`, `.paperera/`, `.fabula/`, `.noto/`), a `<carpeta>/<slug del títol nou>/` (com un projecte nou: si ja existeix, `-2`, `-3`…; mai no dins del mateix projecte). A la còpia només es canvia el `titol:` de `projecte.md`, amb les regles de §3 bis (i, per tant, amb una instantània abans). Els `id:` no canvien. Si la còpia falla a mitges, la carpeta nova s'esborra. L'original no es toca.
+
 **Projectes recents i preferits**. No són del projecte, sinó de l'usuari: `[projectes]` de `noto.ini` (`recents`, com a molt 15, el darrer obert primer; `preferits`, en l'ordre en què s'hi han afegit; `carpeta_nous`, on es va crear l'últim projecte). Només hi ha camins: el títol es llegeix de `projecte.md` cada vegada.
 
 ## 12. Metadades del capítol i de l'escena

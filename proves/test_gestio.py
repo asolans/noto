@@ -65,6 +65,48 @@ class ProjecteNou(unittest.TestCase):
             gestio.crea_projecte(self.tmp, "  ")
 
 
+class CopiaDelProjecte(AmbCopia):
+    def bytes_(self, arrel):
+        return {q.relative_to(arrel): q.read_bytes() for q in arrel.rglob("*") if q.is_file()}
+
+    def test_copia_tot_i_canvia_nomes_el_titol(self):
+        abans = self.bytes_(self.projecte)
+        arrel = gestio.copia_projecte(self.projecte, self.tmp / "llibres", "La segona versió")
+        self.assertEqual(arrel, self.tmp / "llibres" / "la-segona-versio")
+        self.assertEqual(self.bytes_(self.projecte), abans)  # l'original no es toca
+        copia = self.bytes_(arrel)
+        projecte_md = Path("projecte.md")
+        # Tot hi és (també .versions/, .paperera/ i .fabula/), igual, llevat del títol
+        # i de la instantània de projecte.md que se'n fa abans de canviar-lo (P4).
+        self.assertTrue(set(abans) <= set(copia))
+        self.assertTrue(all(copia[k] == v for k, v in abans.items() if k != projecte_md))
+        self.assertTrue(any(k.parts[0] == ".versions" for k in set(copia) - set(abans)))
+        self.assertTrue(any(k.parts[0] == ".fabula" for k in abans))
+        self.assertEqual(Projecte.obre(arrel).titol, "La segona versió")
+        self.assertEqual(
+            copia[projecte_md].decode().replace("titol: La segona versió", "titol: Lorem ipsum"),
+            abans[projecte_md].decode(),
+        )
+
+    def test_mai_dins_d_una_carpeta_que_ja_hi_era_ni_del_projecte(self):
+        primera = gestio.copia_projecte(self.projecte, self.tmp, "Lorem ipsum")
+        segona = gestio.copia_projecte(self.projecte, self.tmp, "Lorem ipsum")
+        self.assertEqual((primera.name, segona.name), ("lorem-ipsum", "lorem-ipsum-2"))
+        with self.assertRaises(ValueError):
+            gestio.copia_projecte(self.projecte, self.projecte / "copies", "Còpia")
+        self.assertFalse((self.projecte / "copies").exists())
+        with self.assertRaises(ValueError):
+            gestio.copia_projecte(self.projecte, self.tmp, "  ")
+        with self.assertRaises(ValueError):
+            gestio.copia_projecte(self.tmp / "no-hi-es", self.tmp, "Còpia")
+
+    def test_si_falla_a_mitges_no_en_queda_res(self):
+        with mock.patch("noto.nucli.dades_projecte.aplica", side_effect=OSError("disc ple")):
+            with self.assertRaises(OSError):
+                gestio.copia_projecte(self.projecte, self.tmp / "llibres", "Còpia")
+        self.assertEqual(list((self.tmp / "llibres").iterdir()), [])
+
+
 class Capitols(AmbCopia):
     def setUp(self):
         super().setUp()
