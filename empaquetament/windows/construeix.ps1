@@ -10,7 +10,7 @@
 # vegada, es comprova i va dins del paquet, a dist\noto\pandoc\.
 
 $ErrorActionPreference = "Stop"
-# La mateixa versió que el Flatpak (empaquetament/flatpak/cat.noto.Noto.yml). Per
+# La mateixa versió que el Flatpak (empaquetament/flatpak/io.github.asolans.Noto.yml). Per
 # canviar-la cal canviar també el SHA-256, que GitHub publica a la pàgina de la versió.
 $PandocVersio = "3.13"
 $PandocSha256 = "23e1f2e978a3df80db8bf65c9c59534f41a23140480cfb4f783a882ab7dc6a4e"

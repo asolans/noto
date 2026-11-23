@@ -4,14 +4,14 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 
 | Sistema | Paquet | Estat (2026-11-20) |
 |---|---|---|
-| Linux | Flatpak (`cat.noto.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
+| Linux | Flatpak (`io.github.asolans.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic, instal·lació, corrector (català i castellà) i compilació amb pandoc. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
 ## Publicar una versió
 
-Les versions es publiquen com a *releases* del repositori privat [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`, i cada versió surt alhora per a Linux i per a Windows (decidit el 2026-11-23). La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/cat.noto.Noto.metainfo.xml`.
+Les versions es publiquen com a *releases* del repositori privat [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`, i cada versió surt alhora per a Linux i per a Windows (decidit el 2026-11-23). La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/io.github.asolans.Noto.metainfo.xml`.
 
 Passos:
 1. Les proves passen a Linux i a Windows (a la màquina virtual, `proves.ps1`; vegeu *Provar a Windows*).
@@ -24,8 +24,8 @@ Paquets de Linux (x86_64):
 ```bash
 tar -C dist -czf dist/noto-X.Y.Z-linux-x86_64.tar.gz noto
 flatpak run org.flatpak.Builder --user --force-clean --repo=build/flatpak-repo \
-    --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/cat.noto.Noto.yml
-flatpak build-bundle build/flatpak-repo dist/noto-X.Y.Z-x86_64.flatpak cat.noto.Noto \
+    --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/io.github.asolans.Noto.yml
+flatpak build-bundle build/flatpak-repo dist/noto-X.Y.Z-x86_64.flatpak io.github.asolans.Noto \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
@@ -37,27 +37,28 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 | 0.2.0 | 2026-11-21 | Alfa, només Linux. Escriure i organitzar complets i amb proves: marques, notes al peu, panell de consulta, temes, dades del projecte i estats (iguals que a Fàbula). |
 | 0.3.0 | 2026-11-22 | Alfa, només Linux. Cerca a tot el projecte, llista de marques (acceptar, rebutjar, tancar), estadístiques (diari i manuscrit) i instantànies intercanviables amb Fàbula (provades amb el seu codi); paperera i `id:` com els de Fàbula. |
 | 0.3.1 | 2026-11-22 | Alfa, només Linux. Tancar el projecte i desar-lo com (una còpia sencera amb un títol nou), plegar i desplegar tot l'arbre i l'outliner, capçalera YAML plegable, el cursor i el darrer document es recorden, i tema WordPerfect més llegible. |
+| 0.4.0 | 2026-11-23 | Alfa, la primera per a **Linux i Windows** (instal·lador provat a Windows 11). Llicència GPL-3.0-or-later, identificador `io.github.asolans.Noto`, corrector de català i castellà dins de Noto (i Hunspell al paquet de Windows), pandoc al paquet de Windows, proves a GitHub (Ubuntu i Windows) i regles del format contrastades amb Fàbula. |
 
 **Per passar a beta** (decidit el 2026-11-21), la beta ha de fer tot el que diuen els principis i només li ha de faltar polir errors:
 
-- la vista de Recerca lligada a Obsidian (P7, pregunta oberta 5);
+- la vista de Recerca lligada a Obsidian (P7, pregunta oberta 5): va a la **0.5** (decidit el 2026-11-23), que serà la primera beta;
 - ~~la cerca a tot el projecte~~ (feta el 2026-11-22, a memòria; FTS5 queda per al vault, amb la vista de Recerca);
 - ~~el paquet de Windows provat en un Windows de debò, amb el corrector (P10)~~ (fet el 2026-11-23: Windows 11, amb el corrector i pandoc);
-- ~~la llicència~~ (GPL-3.0-or-later, decidida el 2026-11-23) i l'identificador definitius (canviar l'identificador després faria que el Flatpak s'instal·lés com una aplicació nova);
-- les regles **(provisional)** de `01 - Format.md` contrastades amb Fàbula, ara que se'n pot llegir el codi (Phileas, `fabula/`).
+- ~~la llicència i l'identificador definitius~~ (decidits el 2026-11-23: GPL-3.0-or-later i `io.github.asolans.Noto`);
+- ~~les regles **(provisional)** de `01 - Format.md` contrastades amb Fàbula~~ (fet el 2026-11-23, amb el codi de Fàbula: totes són compatibles).
 
 ## Identitat
 
-- **Identificador**: `cat.noto.Noto` **(provisional)**. L'han de fer servir el Flatpak, el fitxer `.desktop` i la finestra a Wayland (`setDesktopFileName`). Ha de ser un domini que controlem; s'ha de decidir abans de publicar res.
+- **Identificador**: `io.github.asolans.Noto` (decidit el 2026-11-23; abans, `cat.noto.Noto`, provisional). El fan servir el Flatpak, el fitxer `.desktop`, les metadades AppStream i la finestra a Wayland (`setDesktopFileName`, `noto.APP_ID`). És el de l'usuari de GitHub, que Flathub accepta sense un domini propi. Un Flatpak instal·lat amb l'identificador antic és una altra aplicació: s'ha de desinstal·lar (`flatpak uninstall --user cat.noto.Noto`).
 - **Icona**: `noto/dades/noto.svg`. `empaquetament/pyinstaller/icona.py` en fa el `.ico` de Windows amb Qt.
-- **Llicència**: GPL-3.0-or-later (decidida el 2026-11-23; principis, §3 i §7). El text és a `LICENSE`, a l'arrel; va dins de cada paquet (`/app/share/licenses/cat.noto.Noto/` al Flatpak, al costat de l'executable a PyInstaller) i el declaren `pyproject.toml` i el fitxer de metadades AppStream. pandoc, que va dins dels paquets com un programa a part, és GPL-2.0-or-later: compatible.
+- **Llicència**: GPL-3.0-or-later (decidida el 2026-11-23; principis, §3 i §7). El text és a `LICENSE`, a l'arrel; va dins de cada paquet (`/app/share/licenses/io.github.asolans.Noto/` al Flatpak, al costat de l'executable a PyInstaller) i el declaren `pyproject.toml` i el fitxer de metadades AppStream. pandoc, que va dins dels paquets com un programa a part, és GPL-2.0-or-later: compatible.
 
 ## Linux: Flatpak
 
 ```bash
 flatpak run org.flatpak.Builder --user --force-clean --install \
-    --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/cat.noto.Noto.yml
-flatpak run cat.noto.Noto --prova-arrencada
+    --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/io.github.asolans.Noto.yml
+flatpak run io.github.asolans.Noto --prova-arrencada
 ```
 
 - Runtime `org.freedesktop.Platform` 26.08, no el de KDE: les rodes oficials de PySide6 ja porten Qt, i així no depenem del ritme del runtime de KDE.

@@ -1,11 +1,11 @@
 # Flatpak de Noto. Runtime de Freedesktop amb les rodes (wheels) oficials de PySide6.
 #
 #   flatpak run org.flatpak.Builder --user --force-clean --install \
-#       build/flatpak empaquetament/flatpak/cat.noto.Noto.yml
-#   flatpak run cat.noto.Noto
+#       build/flatpak empaquetament/flatpak/io.github.asolans.Noto.yml
+#   flatpak run io.github.asolans.Noto
 #
 # Les rodes de PySide6 són de x86_64. Per a aarch64 calen les altres rodes.
-id: cat.noto.Noto
+id: io.github.asolans.Noto
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -58,10 +58,10 @@ modules:
     buildsystem: simple
     build-commands:
       - pip3 install --no-index --no-deps --no-build-isolation --prefix=/app .
-      - install -Dm644 empaquetament/linux/cat.noto.Noto.desktop /app/share/applications/cat.noto.Noto.desktop
-      - install -Dm644 noto/dades/noto.svg /app/share/icons/hicolor/scalable/apps/cat.noto.Noto.svg
-      - install -Dm644 empaquetament/linux/cat.noto.Noto.metainfo.xml /app/share/metainfo/cat.noto.Noto.metainfo.xml
-      - install -Dm644 LICENSE /app/share/licenses/cat.noto.Noto/LICENSE
+      - install -Dm644 empaquetament/linux/io.github.asolans.Noto.desktop /app/share/applications/io.github.asolans.Noto.desktop
+      - install -Dm644 noto/dades/noto.svg /app/share/icons/hicolor/scalable/apps/io.github.asolans.Noto.svg
+      - install -Dm644 empaquetament/linux/io.github.asolans.Noto.metainfo.xml /app/share/metainfo/io.github.asolans.Noto.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/io.github.asolans.Noto/LICENSE
     sources:
       - type: dir
         path: ../..

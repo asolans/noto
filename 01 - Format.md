@@ -2,7 +2,7 @@
 
 Aquest document concreta l'annex A dels principis fins al nivell que cal per programar-lo i provar-lo. Cada regla té una prova a `proves/` i un exemple al projecte de prova `proves/dades/fabula-lorem/`.
 
-Les regles marcades amb **(provisional)** no surten de l'annex: són decisions de Noto que s'han de contrastar amb un projecte real de Fàbula. Si Fàbula fa una altra cosa, es canvia aquest document primer i el codi després (P5).
+Les regles marcades amb **(provisional)** no surten de l'annex: són decisions de Noto que s'han de contrastar amb Fàbula. Si Fàbula fa una altra cosa, es canvia aquest document primer i el codi després (P5). El 2026-11-23 es van contrastar totes amb el codi de Fàbula (Phileas, `fabula/`): ara no n'hi ha cap, i on Fàbula fa una altra cosa compatible s'explica a la mateixa regla.
 
 ## 1. Fitxer
 
@@ -30,7 +30,7 @@ Les regles marcades amb **(provisional)** no surten de l'annex: són decisions d
 
 **Què no s'interpreta**. Una clau seguida de línies sagnades que no són `- …` (estructura niada) o amb `|`, `>`: es marca com a *no interpretada*, es pot llegir el text en brut, i Noto no la canvia mai.
 
-Els valors són sempre text o llistes de text. La conversió (nombres, dates, `si`/`no`) la fa el model, no el lector. Quan el model espera una llista i troba un text (`personatges: Anna, Neus`), el separa per comes **(provisional)**.
+Els valors són sempre text o llistes de text. La conversió (nombres, dates, `si`/`no`) la fa el model, no el lector. Quan el model espera una llista i troba un text (`personatges: Anna, Neus`), el separa per comes. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula escriu `personatges` com a text separat per comes i llegeix tant les llistes com el text.
 
 Dins d'una llista en línia, una cometa només obre un text entre cometes si és al principi de l'element: `[l'Anna, Neus]` són dos elements.
 
@@ -52,7 +52,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 
 ## 3 bis. Dades del projecte
 
-`noto/nucli/dades_projecte.py` i *Projecte → Dades del projecte…*. Els camps són claus de la capçalera de `projecte.md`: `titol`, `subtitol`, `autor`, `idioma`, `objectiu`, `data-limit`, `sinopsi` i `estats`. `subtitol` i `sinopsi` no són a l'annex A: són de Noto **(provisional)**.
+`noto/nucli/dades_projecte.py` i *Projecte → Dades del projecte…*. Els camps són claus de la capçalera de `projecte.md`: `titol`, `subtitol`, `autor`, `idioma`, `objectiu`, `data-limit`, `sinopsi` i `estats`. `subtitol` i `sinopsi` no són a l'annex A, però Fàbula també els té (`project_set_field`). *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*.
 
 Fàbula (Phileas, `fabula/project.c`, tecla `D`) fa la mateixa operació amb les mateixes regles, perquè els dos programes deixin els fitxers iguals. *Contrastat amb el codi de Fàbula el 2026-11-21.*
 
@@ -75,14 +75,14 @@ Fàbula (Phileas, `fabula/project.c`, tecla `D`) fa la mateixa operació amb les
 
 Noto mostra cada línia del fitxer com un paràgraf: entre dues línies seguides s'hi veu un espai (per defecte, mitja línia; es tria a Preferències → Editor, del 0 al 200 %), però al fitxer només hi ha un salt de línia (P2, P3). Els fitxers que ja separen els paràgrafs amb una línia buida es veuen igual que abans.
 
-**Conseqüència per a l'exportació**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. Per això la compilació (§13) posa una línia buida entre dues línies de text seguides quan el capítol és de l'estil de Noto, i no ho fa quan el capítol ja talla els paràgrafs en diverses línies. Cal comprovar què fa Fàbula en compilar **(provisional)**.
+**Conseqüència per a l'exportació**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. Per això la compilació (§13) posa una línia buida entre dues línies de text seguides quan el capítol és de l'estil de Noto, i no ho fa quan el capítol ja talla els paràgrafs en diverses línies. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula no hi afegeix cap línia buida (deixa les línies tal com són i pandoc les ajunta). Noto ho fa diferent a propòsit, perquè el text de l'estil de Noto no quedi en un sol paràgraf.
 
 ## 5. Escenes
 
 - Cada títol `###` (exactament tres `#` i un espai) fora d'un bloc de codi obre una escena, que dura fins al `###` següent o fins al final.
 - El text abans de la primera escena és el **preàmbul** del capítol. El títol del capítol (`#`/`##`) no en forma part com a prosa.
 - **Metadades d'escena**: la línia immediatament sota el títol, si és un comentari complet `<!-- … -->` d'una línia i **tots** els trossos separats per `;` són `clau: valor`. Si un tros no ho és, el comentari no són metadades i es respecta com a text. *Verificat amb Fàbula el 2026-11-20: el comentari de l'escena «Ut enim» es mostra com a text de l'escena.*
-- Camps: `pov`, `lloc`, `data`, `personatges`, `sinopsi`, `estat`. `personatges` és una llista separada per comes **(provisional)**. Les claus desconegudes es conserven.
+- Camps: `pov`, `lloc`, `data`, `personatges`, `sinopsi`, `estat`. `personatges` és una llista separada per comes (vegeu §2; contrastat amb Fàbula el 2026-11-23). Les claus desconegudes es conserven.
 - `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Una altra forma es conserva com a text i es marca com a no vàlida.
 - **Herència**: una escena pren del capítol els camps que no diu.
 
@@ -118,7 +118,7 @@ Es treuen tots els comentaris HTML, siguin metadades d'escena o no i siguin on s
 
 ## 9. Diari i instantànies
 
-**Diari** (`.fabula/diari.csv`): una línia `AAAA-MM-DD,inici,final` per dia. `inici` és el total de paraules del projecte quan comença el dia (el `final` del dia anterior) i `final`, el total actual; les paraules del dia són la diferència. *Observat a Fàbula el 2026-11-20.* Noto hi escriu així: si la darrera línia és d'avui, en canvia només el `final`; si no, afegeix `avui,<final del darrer dia>,<total>` (o, si el diari és buit, el total en obrir el projecte com a inici). Un dia sense canvis al total no s'hi apunta. Es conserva el salt de línia del fitxer, i també la manca de salt al final; les línies que no entén es deixen tal com són. Si hi ha una línia d'un dia posterior (un rellotge desajustat), no s'hi escriu res. Si el fitxer canvia mentre s'hi escriu, es torna a llegir. **(provisional)**: si el projecte no té `.fabula/`, Noto la crea només amb `diari.csv`; cal comprovar que Fàbula ho accepta.
+**Diari** (`.fabula/diari.csv`): una línia `AAAA-MM-DD,inici,final` per dia. `inici` és el total de paraules del projecte quan comença el dia (el `final` del dia anterior) i `final`, el total actual; les paraules del dia són la diferència. *Observat a Fàbula el 2026-11-20.* Noto hi escriu així: si la darrera línia és d'avui, en canvia només el `final`; si no, afegeix `avui,<final del darrer dia>,<total>` (o, si el diari és buit, el total en obrir el projecte com a inici). Un dia sense canvis al total no s'hi apunta. Es conserva el salt de línia del fitxer, i també la manca de salt al final; les línies que no entén es deixen tal com són. Si hi ha una línia d'un dia posterior (un rellotge desajustat), no s'hi escriu res. Si el fitxer canvia mentre s'hi escriu, es torna a llegir. Si el projecte no té `.fabula/`, Noto la crea només amb `diari.csv`. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula fa el mateix (`diary.c`).
 
 **Instantànies** (`.versions/<grup>/`): `<nom del fitxer sense .md>.<AAAAMMDD-HHMMSS>.md` (hora local), amb el contingut exacte del fitxer (`.versions/manuscrit/10-lorem-ipsum.20261120-135948.md`). *Contrastat amb el codi de Fàbula el 2026-11-22* (`fabula/project.c`, `project_snapshot`, `project_versions`, `project_restore`); les dues aplicacions fan i llegeixen les mateixes:
 
@@ -156,15 +156,15 @@ El corrector no revisa la capçalera, els blocs de codi, el codi en línia, els 
 
 Operacions de `noto/nucli/gestio.py`. Totes respecten l'`id:` (no se'n canvia ni se n'esborra cap) i, abans de tocar el text d'un fitxer, en desen una instantània (§9).
 
-**Projecte nou**. Es crea `<carpeta>/<slug del títol>/` (si ja existeix, `-2`, `-3`…: mai no s'escriu dins d'una carpeta que ja hi era), amb `projecte.md` (`titol`, `autor` si n'hi ha, `idioma`, `estats: [esborrany, revisat, final]`), les carpetes `manuscrit/`, `personatges/`, `llocs/`, `recerca/` i `notes/`, i un primer capítol, `10-capitol-1.md`. **(provisional)**: cal comprovar què crea Fàbula en un projecte nou.
+**Projecte nou**. Es crea `<carpeta>/<slug del títol>/` (si ja existeix, `-2`, `-3`…: mai no s'escriu dins d'una carpeta que ja hi era), amb `projecte.md` (`titol`, `autor` si n'hi ha, `idioma`, `estats: [esborrany, revisat, final]`), les carpetes `manuscrit/`, `personatges/`, `llocs/`, `recerca/` i `notes/`, i un primer capítol, `10-capitol-1.md`. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula crea les mateixes cinc carpetes i un `projecte.md` amb `titol`, `autor` (buit), `idioma: ca`, `objectiu: 0` i `data-limit` (buit) amb un comentari cadascun, `estats` i el text «Tauler del projecte…»; no hi crea cap capítol, i si la carpeta ja existeix i és buida la fa servir (si no és buida, s'atura). Les diferències no afecten la compatibilitat.
 
-**Capítol nou**. Es pot posar a qualsevol lloc del manuscrit. El prefix és un número lliure entre els dos veïns, rodó si pot ser (entre `10-` i `20-`, `15-`; al final, la desena següent; abans de `5-`, `2-`). Si no n'hi ha cap de lliure, o si algun capítol no té prefix, primer es renumera tot el manuscrit de 10 en 10. El nom és `<prefix>-<slug del títol>.md`, sense sobreescriure mai (§8). **(provisional)**: cal veure com numera Fàbula un capítol inserit.
+**Capítol nou**. Es pot posar a qualsevol lloc del manuscrit. El prefix és un número lliure entre els dos veïns, rodó si pot ser (entre `10-` i `20-`, `15-`; al final, la desena següent; abans de `5-`, `2-`). Si no n'hi ha cap de lliure, o si algun capítol no té prefix, primer es renumera tot el manuscrit de 10 en 10. El nom és `<prefix>-<slug del títol>.md`, sense sobreescriure mai (§8). *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula només afegeix capítols al final, amb la desena següent a la més alta (`%02ld`, com Noto); no n'insereix al mig.
 
-**Text d'un fitxer nou**. Si hi ha plantilla, es fa servir: `plantilles/capitol.md` per al manuscrit i, per als grups, `personatge.md`, `lloc.md`, `recerca.md` i `nota.md` (per a un grup que no és cap d'aquests, el nom sense la «s» final: `objectes/` → `objecte.md`). Si el projecte no en té, per a `personatges/`, `llocs/` i `notes/` es fa servir la de fàbrica de Noto (`noto/dades/plantilles/`), sense copiar-la al projecte. *Edita la plantilla* sí que la copia a `plantilles/` (si no hi era; mai no se sobreescriu) i, des d'aleshores, mana la del projecte. Per al manuscrit i per a un grup sense plantilla de fàbrica, s'hi escriu la que Noto faria servir sense plantilla (`titol: {{titol}}` i el primer estat; `tipus:` i `# {{titol}}`). `{{titol}}` i `{{data}}` (`AAAA-MM-DD`) se substitueixen; a la capçalera, el títol va entre cometes si cal (§2). Si la plantilla no té `id:`, s'hi afegeix com a primera clau; si no té capçalera, se'n crea una; si no dona cap títol (ni `titol:` ni `#`), s'hi afegeix `titol:`. Sense cap plantilla, un capítol és `id`, `titol` i el primer estat de la llista; una fitxa, `id`, `tipus` (el nom del grup en singular) i un títol `#` al cos, com les de Fàbula. **(provisional)**.
+**Text d'un fitxer nou**. Si hi ha plantilla, es fa servir: `plantilles/capitol.md` per al manuscrit i, per als grups, `personatge.md`, `lloc.md`, `recerca.md` i `nota.md` (per a un grup que no és cap d'aquests, el nom sense la «s» final: `objectes/` → `objecte.md`). Si el projecte no en té, per a `personatges/`, `llocs/` i `notes/` es fa servir la de fàbrica de Noto (`noto/dades/plantilles/`), sense copiar-la al projecte. *Edita la plantilla* sí que la copia a `plantilles/` (si no hi era; mai no se sobreescriu) i, des d'aleshores, mana la del projecte. Per al manuscrit i per a un grup sense plantilla de fàbrica, s'hi escriu la que Noto faria servir sense plantilla (`titol: {{titol}}` i el primer estat; `tipus:` i `# {{titol}}`). `{{titol}}` i `{{data}}` (`AAAA-MM-DD`) se substitueixen; a la capçalera, el títol va entre cometes si cal (§2). Si la plantilla no té `id:`, s'hi afegeix com a primera clau; si no té capçalera, se'n crea una; si no dona cap títol (ni `titol:` ni `#`), s'hi afegeix `titol:`. Sense cap plantilla, un capítol és `id`, `titol` i el primer estat de la llista; una fitxa, `id`, `tipus` (el nom del grup en singular) i un títol `#` al cos, com les de Fàbula. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula fa servir les mateixes plantilles del projecte, però per a un grup que no és cap dels quatre fa servir `nota.md` (Noto, el nom del grup en singular); sempre hi posa un `id:` nou; i les seves plantilles de fàbrica són unes altres (el capítol porta `## {titol}` i `### Escena 1`, i les fitxes, `sinopsi:` i altres apartats). Un projecte fet amb qualsevol de les dues s'obre bé amb l'altra.
 
 **Fitxa nova en un grup nou**. Es crea la carpeta. El nom no pot començar amb punt ni contenir `/`, i no pot ser `manuscrit` ni `plantilles`.
 
-**Canviar el títol**. Es canvia on és: a `titol:` si n'hi ha; si el títol surt del primer `#` del cos, en aquella línia; si no, s'afegeix `titol:`. El nom del fitxer no canvia, perquè els enllaços pel nom i la sincronització de Fàbula continuïn reconeixent-lo **(provisional)**. En un capítol tancat cal confirmar-ho.
+**Canviar el títol**. Es canvia on és: a `titol:` si n'hi ha; si el títol surt del primer `#` del cos, en aquella línia; si no, s'afegeix `titol:`. El nom del fitxer no canvia, perquè els enllaços pel nom continuïn funcionant. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula sí que el canvia (el nou títol com a nom, amb el mateix prefix) i sempre escriu `titol:`; la sincronització reconeix el fitxer per l'`id:`, i per tant tots dos camins són compatibles. En un capítol tancat cal confirmar-ho.
 
 **Reordenar**. Els capítols es renumeren de 10 en 10 segons l'ordre nou i només es reanomenen els que canvien de prefix. El contingut no es toca, ni tan sols el dels capítols tancats: canviar el nom no és escriure-hi, i Fàbula els reconeix per l'`id:`. Un enllaç que fes servir el nom del fitxer amb el prefix (`[[10-lorem-ipsum]]`) deixaria d'anar; els que van pel títol o per l'àlies, no.
 
@@ -186,7 +186,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - `personatges` és una llista: s'escriu en línia o en bloc segons com ja hi fos (en línia si és nova). Al panell, separats per comes.
 - Tots els valors són d'una sola línia (P2): els espais i els salts de línia de la sinopsi es redueixen a un espai.
 - `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. `objectiu`: un nombre de paraules més gran que zero. Un valor que no ho compleix no s'escriu.
-- `tancat`: tancar-lo escriu `tancat: si`; obrir-lo **treu la clau** **(provisional)**: cal veure si Fàbula hi escriu `no`. Obrir-lo des del panell demana confirmació, com escriure-hi.
+- `tancat`: tancar-lo escriu `tancat: si`; obrir-lo **treu la clau**. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula hi escriu `tancat: no`; tots dos ho llegeixen igual (només `si`, `sí`, `yes`, `true` i `1` tanquen). Obrir-lo des del panell demana confirmació, com escriure-hi.
 - Una clau que Noto no interpreta (amb una estructura niada, §2) no es canvia: s'avisa i no s'escriu res.
 
 **Escena**: `pov`, `lloc`, `data`, `personatges`, `sinopsi` i `estat`, al comentari d'una línia just sota el `###` (annex A).
@@ -206,7 +206,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 - **Capçalera**: un bloc YAML per a pandoc amb `title`, `subtitle`, `author` i `lang`, de `projecte.md`. La capçalera de cada capítol no hi va.
 - **Capítols**: cada un comença amb `# <títol>`, el títol del model (§4); el `#` del cos, si n'hi havia, es treu perquè no surti dues vegades. Es pot demanar sense títols.
-- **Escenes**: la línia `###` i la de metadades se substitueixen, segons l'opció, per una ratlla (`* * *`, que pandoc converteix en un separador), pel títol de l'escena com a `##` o per res. La ratlla no es posa si abans no hi ha text (la primera escena sense preàmbul, o una escena buida). **(provisional)**: cal veure què fa Fàbula amb les escenes.
+- **Escenes**: la línia `###` i la de metadades se substitueixen, segons l'opció, per una ratlla (`* * *`, que pandoc converteix en un separador), pel títol de l'escena com a `##` o per res. La ratlla no es posa si abans no hi ha text (la primera escena sense preàmbul, o una escena buida). *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula té dues opcions, la ratlla `* * *` (també a la primera escena) o deixar el títol pujant-lo un nivell; no té la de no posar res.
 - **Es treuen**: els comentaris HTML (les metadades d'escena incloses) i les notes `%% %%`; si ocupaven tota la línia, la línia sencera. Els adjunts `![[…]]` es treuen i se n'avisa.
 - **Enllaços**: el text que es veu (`[[Anna Puig|l'Anna]]` → `l'Anna`, `[[el pou#Fons]]` → `el pou`).
 - **Marques de revisió** acceptades: `{++a++}` → `a`, `{--a--}` → res, `{~~a~>b~~}` → `b`, `{==a==}` → `a`, `{>>a<<}` → res. Una marca que passa d'un paràgraf a un altre no és una marca i es deixa tal com és.
