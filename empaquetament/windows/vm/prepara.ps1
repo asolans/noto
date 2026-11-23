@@ -42,9 +42,10 @@ if ($AmbInstallador) {
 Write-Host "== Codi de Noto"
 $zip = Join-Path $env:TEMP "noto.zip"
 Invoke-WebRequest "$Amfitrio/noto.zip" -OutFile $zip -UseBasicParsing
-# Es conserva l'entorn virtual (.venv-windows) per no tornar a baixar PySide6.
+# Es conserven l'entorn virtual (.venv-windows) i build\ (pandoc baixat), perquè no
+# calgui tornar a baixar PySide6 ni pandoc.
 if (Test-Path $desti) {
-    Get-ChildItem $desti -Force | Where-Object { $_.Name -ne ".venv-windows" } |
+    Get-ChildItem $desti -Force | Where-Object { $_.Name -notin ".venv-windows", "build" } |
         Remove-Item -Recurse -Force
 }
 Expand-Archive $zip -DestinationPath $env:USERPROFILE -Force

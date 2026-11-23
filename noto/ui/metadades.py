@@ -100,7 +100,8 @@ class PanellMetadades(QScrollArea):
             "tancat": self._tancat(),
         }
         for camp, etiqueta in self._etiquetes():
-            f.addRow(etiqueta, self._amb_tria(CAPITOL, camp, self.c[camp]))
+            f.addRow(etiqueta, fila := self._amb_tria(CAPITOL, camp, self.c[camp]))
+            f.labelForField(fila).setBuddy(self.c[camp])  # els personatges van dins d'un contenidor
         self.c_progres = QLabel()
         f.addRow(self.c_progres)
         f.addRow(self.c["tancat"])
@@ -122,7 +123,8 @@ class PanellMetadades(QScrollArea):
         }
         for camp, etiqueta in self._etiquetes():
             if camp in self.e:
-                f.addRow(etiqueta, self._amb_tria("escena", camp, self.e[camp]))
+                f.addRow(etiqueta, fila := self._amb_tria("escena", camp, self.e[camp]))
+                f.labelForField(fila).setBuddy(self.e[camp])
         self.e_herencia = QLabel(_("En gris, el que l'escena hereta del capítol."), wordWrap=True)
         self.e_herencia.setEnabled(False)
         f.addRow(self.e_herencia)

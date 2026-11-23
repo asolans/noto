@@ -1,5 +1,7 @@
 import contextlib
 import io
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -191,6 +193,35 @@ class Projecte_(AmbProjecte):
             self.assertEqual(cli.main(["compila", str(self.tmp / "no")]), 2)
         self.assertIn("# c1\n\nU TODO.", desti.read_text(encoding="utf-8"))
         self.assertIn("manuscrit/10-c1.md:1: TODO: U TODO.", err.getvalue())
+
+
+class PandocDelPaquet(unittest.TestCase):
+    """El paquet de Windows porta pandoc a `pandoc/`, al costat de l'executable."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self._originals = (getattr(sys, "frozen", None), sys.executable)
+
+    def tearDown(self):
+        frozen, sys.executable = self._originals
+        if frozen is None:
+            del sys.frozen
+        else:
+            sys.frozen = frozen
+        self._tmp.cleanup()
+
+    def test_el_del_paquet_te_prioritat(self):
+        propi = self.dir / "pandoc" / ("pandoc.exe" if os.name == "nt" else "pandoc")
+        propi.parent.mkdir()
+        propi.write_bytes(b"")
+        sys.frozen, sys.executable = True, str(self.dir / "noto.exe")
+        self.assertEqual(comp.pandoc(), str(propi))
+
+    def test_sense_el_del_paquet_el_del_sistema(self):
+        sys.frozen, sys.executable = True, str(self.dir / "noto.exe")
+        import shutil
+        self.assertEqual(comp.pandoc(), shutil.which("pandoc"))
 
 
 if __name__ == "__main__":

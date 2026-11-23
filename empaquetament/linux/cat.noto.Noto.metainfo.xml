@@ -5,7 +5,7 @@
   <summary>Write, organise books and do research in one application</summary>
   <summary xml:lang="ca">Escriure, organitzar llibres i fer recerca, en una sola aplicació</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <description>
     <p>Noto is a Markdown editor for long texts that reads and writes Fàbula projects and Obsidian vaults. Your files stay plain Markdown with YAML front matter.</p>
     <p xml:lang="ca">Noto és un editor de Markdown per a textos llargs que llegeix i escriu projectes Fàbula i vaults d'Obsidian. Els teus fitxers continuen sent Markdown pla amb capçalera YAML.</p>

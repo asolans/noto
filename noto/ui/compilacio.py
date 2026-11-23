@@ -81,6 +81,7 @@ class DialegCompila(QDialog):
         form.addRow(_("&Paràgrafs:"), self.c_paragrafs)
         form.addRow("", self.x_titols)
         form.addRow(_("&Desa a:"), w_desti)
+        form.labelForField(w_desti).setBuddy(self.e_desti)  # Alt+D va al camp, no al contenidor
 
         capa = QVBoxLayout(self)
         capa.addLayout(form)

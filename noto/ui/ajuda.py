@@ -54,7 +54,7 @@ class DialegQuantA(QDialog):
             f"<h2>Noto {html.escape(__version__)}</h2>"
             f"<p>{html.escape(_('Escriure, organitzar llibres i fer recerca, en una sola aplicació.'))}</p>"
             f"<p>{html.escape(_('Els projectes són carpetes de Markdown, compatibles amb Fàbula i Obsidian.'))}</p>"
-            f"<p><b>{html.escape(_('Llicència:'))}</b> {html.escape(_('Encara per decidir. Mentre no es decideixi, tots els drets reservats.'))}</p>"
+            f"<p><b>{html.escape(_('Llicència:'))}</b> {html.escape(_('GNU GPL, versió 3 o posterior (GPL-3.0-or-later). És programari lliure: el pots fer servir, estudiar, canviar i redistribuir amb les condicions de la llicència. No té cap garantia.'))}</p>"
             f'<p><a href="{REPOSITORI}">{REPOSITORI}</a></p>'
         )
         self.text.setTextFormat(Qt.TextFormat.RichText)

@@ -23,7 +23,8 @@ EXCLOSOS = [
 a = Analysis(
     [str(ARREL / "empaquetament" / "pyinstaller" / "noto_gui.py")],
     pathex=[str(ARREL)],
-    datas=[(str(ARREL / "noto" / "dades"), "noto/dades")],
+    # LICENSE: la GPL demana que el text de la llicència vagi amb el programa.
+    datas=[(str(ARREL / "noto" / "dades"), "noto/dades"), (str(ARREL / "LICENSE"), ".")],
     hiddenimports=["PySide6.QtSvg"],
     excludes=EXCLOSOS,
     noarchive=False,

@@ -5,15 +5,29 @@
 #
 # Necessita Python 3.11 o posterior (python.org o el llançador `py`).
 # Inno Setup 6 és opcional: https://jrsoftware.org/isinfo.php
+# Hunspell (el corrector) es baixa de MSYS2 la primera vegada (hunspell.py).
+# pandoc (per compilar a .docx, .odt, .epub…) es baixa de GitHub la primera
+# vegada, es comprova i va dins del paquet, a dist\noto\pandoc\.
 
 $ErrorActionPreference = "Stop"
+# La mateixa versió que el Flatpak (empaquetament/flatpak/cat.noto.Noto.yml). Per
+# canviar-la cal canviar també el SHA-256, que GitHub publica a la pàgina de la versió.
+$PandocVersio = "3.13"
+$PandocSha256 = "23e1f2e978a3df80db8bf65c9c59534f41a23140480cfb4f783a882ab7dc6a4e"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 
 Write-Host "== Entorn virtual"
 if (-not (Test-Path .venv-windows)) { py -3 -m venv .venv-windows }
 $py = ".venv-windows\Scripts\python.exe"
 & $py -m pip install --upgrade pip
-& $py -m pip install -e ".[gui]" "pyinstaller==6.22.3"
+& $py -m pip install -e ".[gui]" "pyinstaller==6.22.3" zstandard
+
+Write-Host "== Hunspell (corrector)"
+# Les DLL de MSYS2 (empaquetament\windows\hunspell.py): a build\hunspell per a les
+# proves i, més avall, dins del paquet.
+& $py empaquetament\windows\hunspell.py build\hunspell
+if ($LASTEXITCODE -ne 0) { throw "No s'ha pogut preparar Hunspell" }
+$env:NOTO_HUNSPELL = (Resolve-Path build\hunspell\libhunspell-1.7-0.dll).Path
 
 Write-Host "== Proves"
 & $py -m unittest discover -s proves -t .
@@ -23,6 +37,33 @@ Write-Host "== Icona i executable"
 & $py empaquetament\pyinstaller\icona.py build\icona
 & $py -m PyInstaller --noconfirm --distpath dist --workpath build\pyinstaller empaquetament\pyinstaller\noto.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller ha fallat" }
+
+# Hunspell va al costat de les biblioteques de Python (_internal), on el busca el corrector.
+& $py empaquetament\windows\hunspell.py dist\noto\_internal
+if ($LASTEXITCODE -ne 0) { throw "No s'ha pogut posar Hunspell al paquet" }
+
+Write-Host "== pandoc $PandocVersio"
+$zipPandoc = "build\pandoc-$PandocVersio-windows-x86_64.zip"
+if (-not (Test-Path $zipPandoc)) {
+    New-Item -ItemType Directory -Force build | Out-Null
+    Invoke-WebRequest "https://github.com/jgm/pandoc/releases/download/$PandocVersio/pandoc-$PandocVersio-windows-x86_64.zip" -OutFile $zipPandoc -UseBasicParsing
+}
+if ((Get-FileHash $zipPandoc -Algorithm SHA256).Hash -ne $PandocSha256) {
+    Remove-Item $zipPandoc
+    throw "El zip de pandoc no és el que s'esperava (SHA-256)"
+}
+$tmpPandoc = "build\pandoc-zip"
+if (Test-Path $tmpPandoc) { Remove-Item -Recurse -Force $tmpPandoc }
+Expand-Archive $zipPandoc -DestinationPath $tmpPandoc -Force
+$exe = Get-ChildItem $tmpPandoc -Recurse -Filter pandoc.exe | Select-Object -First 1
+if (-not $exe) { throw "El zip de pandoc no porta pandoc.exe" }
+New-Item -ItemType Directory -Force dist\noto\pandoc | Out-Null
+# pandoc és GPL-2.0-or-later: el text de la llicència va amb el binari.
+Copy-Item $exe.FullName dist\noto\pandoc\
+Get-ChildItem $exe.DirectoryName -File | Where-Object { $_.Name -match "^(COPYING|COPYRIGHT)" } |
+    Copy-Item -Destination dist\noto\pandoc\
+& dist\noto\pandoc\pandoc.exe --version | Select-Object -First 1
+if ($LASTEXITCODE -ne 0) { throw "pandoc no funciona" }
 
 Write-Host "== Prova d'arrencada"
 $p = Start-Process -FilePath "dist\noto\noto.exe" -ArgumentList "--prova-arrencada" -Wait -PassThru

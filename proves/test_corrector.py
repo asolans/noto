@@ -35,6 +35,26 @@ class Personal(unittest.TestCase):
             self.assertEqual(p.paraules(), ["Neus", "Roig"])
 
 
+class DiccionarisPropis(unittest.TestCase):
+    """Noto porta el català i el castellà (Windows, o el Flatpak sense l'idioma)."""
+
+    def test_hi_son(self):
+        for nom in ("ca", "es_ES"):
+            for ext in (".aff", ".dic"):
+                self.assertTrue((corrector.DICCIONARIS_PROPIS / f"{nom}{ext}").is_file(), nom + ext)
+
+    def test_els_del_sistema_tenen_prioritat(self):
+        self.assertEqual(corrector.carpetes_diccionaris()[-1], corrector.DICCIONARIS_PROPIS)
+
+    @unittest.skipIf(corrector.biblioteca() is None, "no hi ha Hunspell")
+    def test_es_poden_carregar(self):
+        for nom, bona, dolenta in (("ca", "col·lecció", "colleccio"), ("es_ES", "acción", "accion")):
+            d = corrector.Diccionari(corrector.DICCIONARIS_PROPIS / f"{nom}.aff",
+                                     corrector.DICCIONARIS_PROPIS / f"{nom}.dic")
+            self.assertTrue(d.es_correcta(bona), nom)
+            self.assertFalse(d.es_correcta(dolenta), nom)
+
+
 @unittest.skipIf(CATALA is None, "no hi ha Hunspell o el diccionari català")
 class Catala(unittest.TestCase):
     @classmethod

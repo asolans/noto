@@ -140,7 +140,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | Corrector | **Decidit (2026-11-20)**: Hunspell cridat amb `ctypes` (`noto/nucli/corrector.py`), sense cap dependència de Python | 0,7 µs per paraula en català i 80 ms per carregar el diccionari. `pyenchant` afegia una capa i `spylls` era lent. |
 | Distribució | Flatpak (Linux), instal·lador amb PyInstaller o Briefcase (Windows) i un paquet de PyPI | S'ha de provar aviat, en un esquelet, no al final. |
 | Versió de Python | 3.11 o posterior | La que porta Debian 13 i les versions actuals de Windows. |
-| Llicència | Per decidir | |
+| Llicència | **Decidit (2026-11-23)**: GPL-3.0-or-later | Vegeu la secció 7. |
 
 ## 4. Fora de l'abast, de moment
 
@@ -224,6 +224,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-11-22 | **Plegar** (P7, P8). *Visualitza → Plega-ho tot / Desplega-ho tot* (i el menú del botó dret) actuen sobre l'outliner, si es veu, o sobre l'arbre. *Visualitza → Plega la capçalera YAML* (Ctrl+Maj+Y, també a Preferències → Editor) deixa veure només el primer `---` i, al costat, les claus. És una excepció acceptada a «el text de la pantalla és exactament el del fitxer»: el text no canvia, només s'amaga, i es desplega sol mentre el cursor hi és (una cerca, un clic a les claus, un canvi des del panell), per no escriure mai a cegues. |
 | 2026-11-22 | **Tornar on s'havia deixat** (P8, `noto/ui/posicions.py`). Noto recorda el darrer document de cada projecte i la posició del cursor a cada fitxer, i hi torna en obrir-los. És de l'usuari i no del projecte (com els recents): va a `posicions.json` de la carpeta de dades, no es sincronitza i Fàbula no el veu (P3). Com a molt 50 projectes i 500 fitxers per projecte. |
 | 2026-11-22 | **Tema WordPerfect més llegible**. El text passa de `#aaaaaa` a `#c8c8c8`, i l'editor té colors propis per al tema (`temes.EDITOR`): títols i negreta en blanc brillant, cursiva groga, escenes, claus YAML i etiquetes en cian, i revisió amb els colors vius de la CGA. Les fletxes de plegar dels arbres es pinten amb el color del text de la vista (`temes.EstilTema`), no amb el de la finestra, que a WordPerfect és negre sobre blau. |
+| 2026-11-23 | **Llicència GPL-3.0-or-later** (§3). Noto és programari lliure: es pot fer servir, estudiar, canviar i redistribuir, i qui en distribueixi una versió canviada l'ha de distribuir amb la mateixa llicència i el codi. El text és a `LICENSE` i va dins de cada paquet; ho diuen `pyproject.toml`, les metadades AppStream i *Quant a Noto*. És compatible amb el que porten els paquets o hi pot anar: PySide6 i Qt (LGPL-3.0), pandoc (GPL-2.0-or-later) i Hunspell i els diccionaris de català i castellà (GPL, LGPL o MPL), que així ja es poden empaquetar. |
 | 2026-11-23 | **Tema Fosc pur** (`noto/ui/temes.py`): el fons del text en negre pur (`#000000`) i la finestra gairebé negra (`#0a0a0a`), perquè els panells es distingeixin de l'editor. El text, la selecció, els enllaços i l'accent són els del *Fosc Phileas*; els grisos dels marcs i dels botons, neutres, sense el to blavós. |
 
 ---

@@ -2,7 +2,8 @@
 
 - La biblioteca és la del sistema (Linux, Flatpak) o la que porta el paquet
   (Windows, al costat de l'executable).
-- Els diccionaris es busquen a les carpetes habituals i a `noto/dades/diccionaris`.
+- Els diccionaris es busquen a les carpetes habituals i, si no n'hi ha, a
+  `noto/dades/diccionaris` (català i castellà, dins de Noto).
 - El diccionari personal del projecte és `diccionari.txt` a l'arrel: una
   paraula per línia, les línies que comencen amb `#` són comentaris.
 """
@@ -26,6 +27,7 @@ NOMS_BIBLIOTECA = [
     "hunspell.dll",
 ]
 DICCIONARI_PERSONAL = "diccionari.txt"
+DICCIONARIS_PROPIS = Path(__file__).resolve().parents[1] / "dades" / "diccionaris"
 _ALTERNATIVES = {"ca": ["ca", "ca_ES"], "es": ["es_ES", "es"]}
 
 # Una paraula: lletres, amb apòstrofs, guionets i punts volats al mig.
@@ -82,7 +84,6 @@ def carpetes_diccionaris() -> list[Path]:
     carpetes = []
     if os.environ.get("NOTO_DICCIONARIS"):
         carpetes += [Path(p) for p in os.environ["NOTO_DICCIONARIS"].split(os.pathsep)]
-    carpetes.append(Path(__file__).resolve().parents[1] / "dades" / "diccionaris")
     carpetes += [
         Path("/app/share/hunspell"),
         Path("/usr/share/hunspell"),
@@ -90,6 +91,9 @@ def carpetes_diccionaris() -> list[Path]:
         Path("/usr/share/myspell"),
         Path.home() / ".local" / "share" / "hunspell",
     ]
+    # Els que porta Noto (català i castellà), si el sistema no en té: Windows, o el
+    # Flatpak sense l'idioma instal·lat (els fitxers hi són, però són enllaços trencats).
+    carpetes.append(DICCIONARIS_PROPIS)
     return [c for c in carpetes if c.is_dir()]
 
 

@@ -2492,6 +2492,32 @@ class TancaIDesaCom(BaseFinestra):
         self.assertEqual(d.valors()[:2], (self.tmp, "Lorem ipsum (còpia)"))
         d.close()
 
+    def test_les_dreceres_de_les_etiquetes_van_a_un_camp(self):
+        """Una etiqueta amb «&» sense camp lligat mostra el «&» (va passar a «Dins de:»)."""
+        from PySide6.QtWidgets import QLabel
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        from noto.ui.dades_projecte import DialegDadesProjecte
+        from noto.ui.projectes import DialegNouProjecte
+        ginys = [
+            DialegNouProjecte(self.tmp, "ca", self.f),
+            DialegNouProjecte(self.tmp, "ca", self.f, copia_de="Lorem ipsum"),
+            DialegCompila("Lorem ipsum", self.tmp, config(), self.f),
+            DialegDadesProjecte(self.f.projecte, self.f),
+            self.f.panell,
+        ]
+        for giny in ginys:
+            for etiqueta in giny.findChildren(QLabel):
+                text = etiqueta.text().replace("&&", "")
+                if "&" not in text or etiqueta.textFormat() == Qt.TextFormat.RichText:
+                    continue
+                with self.subTest(giny=type(giny).__name__, etiqueta=text):
+                    camp = etiqueta.buddy()
+                    self.assertIsNotNone(camp)
+                    self.assertNotEqual(camp.focusPolicy(), Qt.FocusPolicy.NoFocus)
+        for giny in ginys[:4]:
+            giny.close()
+
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class Plegar(BaseFinestra):

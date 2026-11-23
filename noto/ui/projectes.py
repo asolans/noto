@@ -280,6 +280,8 @@ class DialegNouProjecte(QDialog):
             form.addRow(_("&Autoria:"), self.autor)
             form.addRow(_("&Idioma:"), self.idioma)
         form.addRow(_("&Dins de:"), fila)
+        # Amb una capsa (no un giny), QFormLayout no lliga l'etiqueta a res i el «&» es veuria.
+        form.labelForField(fila).setBuddy(self.carpeta)
         form.addRow("", self.resultat)
         self.botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.botons.button(QDialogButtonBox.StandardButton.Ok).setText(

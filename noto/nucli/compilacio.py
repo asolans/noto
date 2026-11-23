@@ -12,9 +12,11 @@ No es toca cap fitxer del projecte (P3).
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -338,7 +340,16 @@ class ErrorExportacio(Exception):
 
 
 def pandoc() -> str | None:
-    """El camí de pandoc, si n'hi ha."""
+    """El camí de pandoc, si n'hi ha.
+
+    El paquet de Windows (PyInstaller) el porta a la carpeta `pandoc/` del
+    costat de l'executable, i té prioritat sobre el del sistema: és la versió
+    amb què s'ha provat. Si no, el del PATH (Linux, Flatpak, `.venv`).
+    """
+    if getattr(sys, "frozen", False):
+        propi = Path(sys.executable).parent / "pandoc" / ("pandoc.exe" if os.name == "nt" else "pandoc")
+        if propi.is_file():
+            return str(propi)
     return shutil.which("pandoc")
 
 
@@ -365,7 +376,11 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
         raise ErrorExportacio(f"ja existeix: {desti}")
     ordre = [cami_pandoc, "--from", "markdown-smart", "--standalone", "--output", str(desti)]
     try:
-        r = subprocess.run(ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300)
+        r = subprocess.run(
+            ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
+            # A Windows, sense això s'obriria una finestra de consola mentre pandoc treballa.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ErrorExportacio(str(e)) from e
     if r.returncode != 0:

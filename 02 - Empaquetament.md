@@ -6,7 +6,7 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 |---|---|---|
 | Linux | Flatpak (`cat.noto.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
-| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic i instal·lació. |
+| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic, instal·lació, corrector (català i castellà) i compilació amb pandoc. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
 ## Publicar una versió
@@ -42,15 +42,15 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 
 - la vista de Recerca lligada a Obsidian (P7, pregunta oberta 5);
 - ~~la cerca a tot el projecte~~ (feta el 2026-11-22, a memòria; FTS5 queda per al vault, amb la vista de Recerca);
-- el paquet de Windows provat en un Windows de debò, amb el corrector (P10);
-- la llicència i l'identificador definitius (canviar l'identificador després faria que el Flatpak s'instal·lés com una aplicació nova);
+- ~~el paquet de Windows provat en un Windows de debò, amb el corrector (P10)~~ (fet el 2026-11-23: Windows 11, amb el corrector i pandoc);
+- ~~la llicència~~ (GPL-3.0-or-later, decidida el 2026-11-23) i l'identificador definitius (canviar l'identificador després faria que el Flatpak s'instal·lés com una aplicació nova);
 - les regles **(provisional)** de `01 - Format.md` contrastades amb Fàbula, ara que se'n pot llegir el codi (Phileas, `fabula/`).
 
 ## Identitat
 
 - **Identificador**: `cat.noto.Noto` **(provisional)**. L'han de fer servir el Flatpak, el fitxer `.desktop` i la finestra a Wayland (`setDesktopFileName`). Ha de ser un domini que controlem; s'ha de decidir abans de publicar res.
 - **Icona**: `noto/dades/noto.svg`. `empaquetament/pyinstaller/icona.py` en fa el `.ico` de Windows amb Qt.
-- **Llicència**: per decidir (principis, §3). El fitxer de metadades AppStream diu `LicenseRef-proprietary` mentre no es decideixi.
+- **Llicència**: GPL-3.0-or-later (decidida el 2026-11-23; principis, §3 i §7). El text és a `LICENSE`, a l'arrel; va dins de cada paquet (`/app/share/licenses/cat.noto.Noto/` al Flatpak, al costat de l'executable a PyInstaller) i el declaren `pyproject.toml` i el fitxer de metadades AppStream. pandoc, que va dins dels paquets com un programa a part, és GPL-2.0-or-later: compatible.
 
 ## Linux: Flatpak
 
@@ -68,15 +68,17 @@ flatpak run cat.noto.Noto --prova-arrencada
 
 ## Corrector
 
-Cada paquet ha de portar, o trobar, la biblioteca de Hunspell i els diccionaris de català i castellà.
+Cada paquet ha de portar, o trobar, la biblioteca de Hunspell i els diccionaris de català i castellà. Des del 2026-11-23, Noto porta els diccionaris a `noto/dades/diccionaris/` (els de Debian 13, sense canvis; origen, versió i llicència a `LLEGEIX.md` de la mateixa carpeta): van dins de tots els paquets i se'n fan servir quan el sistema no en té. Els del sistema tenen prioritat.
 
 | Paquet | Biblioteca | Diccionaris |
 |---|---|---|
-| Debian i altres distribucions (`.venv`, PyInstaller) | `libhunspell-1.7` del sistema | `/usr/share/hunspell` (paquets `hunspell-ca`, `hunspell-es`) |
-| Flatpak | La del runtime | Els de l'extensió d'idioma del runtime (`org.freedesktop.Platform.Locale`), **només dels idiomes configurats a la instal·lació on hi ha el runtime**. Si un idioma no hi és, els fitxers `/usr/share/hunspell/es_ES.*` existeixen però són enllaços trencats. El castellà s'activa amb `sudo flatpak config --system --set extra-languages es` i `sudo flatpak update`. *Verificat el 2026-11-20 amb ca i es.* |
-| Windows | **Pendent**: cal posar una DLL de Hunspell al costat de `noto.exe` | **Pendent**: cal posar-los a `noto/dades/diccionaris/` |
+| Debian i altres distribucions (`.venv`, PyInstaller) | `libhunspell-1.7` del sistema | `/usr/share/hunspell` (paquets `hunspell-ca`, `hunspell-es`) i, si no hi són, els de Noto |
+| Flatpak | La del runtime | Els de l'extensió d'idioma del runtime (`org.freedesktop.Platform.Locale`), que només porta els idiomes configurats a la instal·lació (els altres hi són com a enllaços trencats); per als que hi falten, els de Noto. |
+| Windows | Les DLL de MSYS2 (UCRT64), a `dist\noto\_internal\`: `libhunspell-1.7-0.dll` i les tres que necessita (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`), amb les llicències a `llicencies-hunspell\`. Les posa `empaquetament/windows/hunspell.py`, que baixa els paquets de MSYS2 i en comprova el SHA-256. | Els de Noto |
 
-Empaquetar els diccionaris dins de Noto resoldria el Flatpak i Windows alhora, però depèn de la llicència. El diccionari català de Softcatalà és GPL o LGPL i el castellà de RLA-ES és GPL, LGPL o MPL, i per tant cal decidir primer la llicència de Noto.
+Llicències: el diccionari català (Softcatalà) és GPL-2.0-or-later i LGPL-2.1-or-later; el castellà (RLA-ES), GPL-3.0-or-later, LGPL-3.0-or-later o MPL-1.1-or-later; Hunspell, MPL, GPL o LGPL; libgcc i libstdc++, GPL-3.0 amb l'excepció de la biblioteca d'execució de GCC. Tot és compatible amb la GPL-3.0-or-later de Noto.
+
+El CI de Windows també fa servir les DLL de `hunspell.py` (`NOTO_HUNSPELL`), i per tant les proves del corrector s'hi passen.
 
 ## Linux i Windows: PyInstaller
 
@@ -102,8 +104,11 @@ El guió:
 1. crea `.venv-windows`;
 2. passa les proves;
 3. fa l'executable;
-4. comprova que arrenca;
-5. si hi ha Inno Setup 6, fa `dist\instal-lador\noto-<versió>-windows-x64.exe`.
+4. hi posa Hunspell (vegeu *Corrector*) i pandoc (vegeu sota);
+5. comprova que arrenca;
+6. si hi ha Inno Setup 6, fa `dist\instal-lador\noto-<versió>-windows-x64.exe`.
+
+**pandoc** va dins del paquet, a `dist\noto\pandoc\`, amb els fitxers de la seva llicència: el zip oficial de Windows, de la mateixa versió que el Flatpak (3.13). El guió el baixa de GitHub la primera vegada (`build\`), en comprova el SHA-256 i n'executa `--version`. Per canviar-ne la versió cal canviar `$PandocVersio` i `$PandocSha256` al guió. Noto (`compilacio.pandoc`) fa servir el del paquet abans que el del sistema, i el crida sense obrir cap finestra de consola.
 
 L'instal·lador s'instal·la per a l'usuari, sense permisos d'administrador, i té els textos en català, castellà i anglès (*provat el 2026-11-23*).
 

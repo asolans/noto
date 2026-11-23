@@ -61,6 +61,7 @@ modules:
       - install -Dm644 empaquetament/linux/cat.noto.Noto.desktop /app/share/applications/cat.noto.Noto.desktop
       - install -Dm644 noto/dades/noto.svg /app/share/icons/hicolor/scalable/apps/cat.noto.Noto.svg
       - install -Dm644 empaquetament/linux/cat.noto.Noto.metainfo.xml /app/share/metainfo/cat.noto.Noto.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/cat.noto.Noto/LICENSE
     sources:
       - type: dir
         path: ../..
