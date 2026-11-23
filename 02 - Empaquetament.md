@@ -6,12 +6,20 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 |---|---|---|
 | Linux | Flatpak (`cat.noto.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
-| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Recepta escrita, **sense provar**. |
+| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable construït i provat a Windows 11 (2026-11-23): proves, arrencada i ús bàsic. L'instal·lador, **sense provar**. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
 ## Publicar una versió
 
-Les versions es publiquen com a *releases* del repositori privat [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`. La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/cat.noto.Noto.metainfo.xml`. Paquets que s'hi adjunten (Linux, x86_64):
+Les versions es publiquen com a *releases* del repositori privat [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`, i cada versió surt alhora per a Linux i per a Windows (decidit el 2026-11-23). La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/cat.noto.Noto.metainfo.xml`.
+
+Passos:
+1. Les proves passen a Linux i a Windows (a la màquina virtual, `proves.ps1`; vegeu *Provar a Windows*).
+2. Paquets de Linux: la carpeta de PyInstaller i el Flatpak (ordres de sota), comprovats amb `--prova-arrencada`.
+3. Paquet de Windows: a la màquina virtual, `prepara.ps1 -AmbInstallador`, que fa l'executable, en comprova l'arrencada i fa l'instal·lador amb Inno Setup. Es prova d'instal·lar-lo, obrir-lo i desinstal·lar-lo.
+4. Es commit i etiqueta la versió, i s'adjunten a la *release* tots els paquets: `noto-X.Y.Z-linux-x86_64.tar.gz`, `noto-X.Y.Z-x86_64.flatpak` i `noto-X.Y.Z-windows-x64.exe` (de `dist\instal-lador\` de la màquina virtual).
+
+Paquets de Linux (x86_64):
 
 ```bash
 tar -C dist -czf dist/noto-X.Y.Z-linux-x86_64.tar.gz noto
@@ -101,8 +109,46 @@ L'instal·lador s'instal·la per a l'usuari, sense permisos d'administrador, i t
 
 Els fitxers d'aquesta carpeta porten BOM i salts CRLF, perquè Windows PowerShell 5.1 i Inno Setup llegeixin bé els accents.
 
+Les proves passen a Windows 11 amb Python 3.13 (*verificat el 2026-11-23*, en una màquina virtual; se'n salten les del corrector, pandoc, els enllaços simbòlics i els permisos POSIX). Coses de Windows que van sortir i que cal recordar:
+- Qt no fa cas de `XDG_CONFIG_HOME` ni `XDG_DATA_HOME`: per apartar la configuració i les dades de l'usuari hi ha `NOTO_CARPETA_CONFIG` i `NOTO_CARPETA_DADES` (`noto/ui/config.py`).
+- `read_text` i `write_text` sense `encoding` fan servir cp1252, i `write_text` sense `newline` escriu `\r\n`: a les proves s'han de posar sempre.
+- Reemplaçar o moure un fitxer que un altre programa té obert un moment (antivirus, indexador) dona `PermissionError`: es fa amb `fitxer.reintenta`.
+
+L'executable arrenca i s'hi pot obrir un projecte, escriure i desar (*verificat el 2026-11-23*).
+
 **Pendent de verificar a Windows**:
-- que les proves passen;
-- que l'executable arrenca;
 - que la configuració va a `%LOCALAPPDATA%\noto\noto.ini` i no al registre;
 - que el desat atòmic funciona amb un projecte sincronitzat (OneDrive, Syncthing).
+- que l'instal·lador s'instal·la, obre Noto i es desinstal·la sense deixar res (fora de la configuració).
+
+## Provar a Windows
+
+Una màquina virtual de libvirt amb Windows 11 (`win11`, a la xarxa `default`: l'amfitrió és 192.168.122.1) i els scripts d'`empaquetament/windows/vm/`. No cal cap carpeta compartida: la màquina virtual es baixa el codi de l'amfitrió per HTTP.
+
+A l'amfitrió, una sola vegada, s'obre el port a la xarxa de les màquines virtuals (ufw ho bloqueja):
+
+```bash
+sudo ufw allow in on virbr0 to any port 8765 proto tcp
+```
+
+Cada sessió de proves, a l'amfitrió:
+
+```bash
+python3 empaquetament/windows/vm/serveix.py
+```
+
+Serveix el codi tal com és a la carpeta (també el que no té commit) i els dos scripts de la màquina virtual, i desa el que s'hi envia a `build/vm-windows/`. A la màquina virtual, des de PowerShell, la primera vegada es baixen els scripts:
+
+```powershell
+cd $env:USERPROFILE; iwr http://192.168.122.1:8765/prepara.ps1 -OutFile prepara.ps1; iwr http://192.168.122.1:8765/proves.ps1 -OutFile proves.ps1
+```
+
+I després:
+
+| Ordre (a `%USERPROFILE%`) | Què fa |
+|---|---|
+| `powershell -ExecutionPolicy Bypass -File proves.ps1` | Codi nou i proves; la sortida va a l'amfitrió, `build/vm-windows/proves.txt`. Amb noms de proves al final (`proves.test_ui`), només aquestes. |
+| `powershell -ExecutionPolicy Bypass -File prepara.ps1` | Codi nou, proves, executable (`noto\dist\noto\noto.exe`) i prova d'arrencada. La primera vegada instal·la Python 3.13 amb winget. |
+| `… prepara.ps1 -AmbInstallador` | El mateix, i l'instal·lador (instal·la Inno Setup amb winget si no hi és). |
+
+El codi va a `%USERPROFILE%\noto` i es reemplaça cada vegada, fora de l'entorn virtual (`.venv-windows`), que es conserva perquè no calgui tornar a baixar PySide6. Des de l'amfitrió es pot veure la pantalla de la màquina virtual amb `virsh -c qemu:///system screenshot win11 captura.png`.

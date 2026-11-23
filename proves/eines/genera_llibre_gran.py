@@ -132,10 +132,10 @@ def genera(
     (arrel / "manuscrit").mkdir(parents=True, exist_ok=True)
     (arrel / "projecte.md").write_text(
         "---\ntitol: Llibre gran\nidioma: ca\nobjectiu: %d\n---\n" % paraules, encoding="utf-8"
-    )
+    , newline="\n")
     if un_fitxer:
         linies, total = _capitol(r, 1, paraules, realista)
-        (arrel / "manuscrit" / "10-llibre.md").write_text("\n".join(linies), encoding="utf-8")
+        (arrel / "manuscrit" / "10-llibre.md").write_text("\n".join(linies), encoding="utf-8", newline="\n")
         return total
     total, capitol = 0, 0
     llarg = realista  # un capítol molt llarg, el segon
@@ -148,13 +148,13 @@ def genera(
         linies, fet = _capitol(r, capitol, mida, realista)
         total += fet
         nom = arrel / "manuscrit" / f"{capitol * 10}-capitol-{capitol}.md"
-        nom.write_text("\n".join(linies), encoding="utf-8")
+        nom.write_text("\n".join(linies), encoding="utf-8", newline="\n")
     if realista:
         for grup, noms in (("personatges", PERSONATGES), ("llocs", LLOCS)):
             (arrel / grup).mkdir(exist_ok=True)
             for nom in noms:
                 fitxa = f"---\nid: {r.getrandbits(32):08x}\ntipus: {grup[:-1]}\n---\n\n{paragraf_realista(r)}\n"
-                (arrel / grup / (nom.lower().replace(" ", "-") + ".md")).write_text(fitxa, encoding="utf-8")
+                (arrel / grup / (nom.lower().replace(" ", "-") + ".md")).write_text(fitxa, encoding="utf-8", newline="\n")
     return total
 
 

@@ -21,8 +21,8 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 _config = tempfile.TemporaryDirectory()
-os.environ["XDG_CONFIG_HOME"] = _config.name  # no toca la configuració de l'usuari
-os.environ["XDG_DATA_HOME"] = _config.name  # ni la seva carpeta de recuperació
+os.environ["NOTO_CARPETA_CONFIG"] = os.path.join(_config.name, "config")  # no toca la de l'usuari
+os.environ["NOTO_CARPETA_DADES"] = os.path.join(_config.name, "dades")  # ni la seva recuperació
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 

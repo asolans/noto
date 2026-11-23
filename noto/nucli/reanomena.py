@@ -63,7 +63,7 @@ def reanomena(arrel: Path, parells: list[tuple[str, str]]) -> None:
 
     _desa_registre(arrel, 1, parells)
     for o, _ in parells:
-        os.rename(arrel / o, arrel / (o + SUFIX_TEMPORAL))
+        fitxer.reintenta(os.rename, arrel / o, arrel / (o + SUFIX_TEMPORAL))
     _desa_registre(arrel, 2, parells)
     for o, d in parells:
         _al_desti(arrel, o, d)
@@ -74,7 +74,7 @@ def _al_desti(arrel: Path, o: str, d: str) -> None:
     desti = arrel / d
     if desti.exists():
         raise FileExistsError(desti)
-    os.rename(arrel / (o + SUFIX_TEMPORAL), desti)
+    fitxer.reintenta(os.rename, arrel / (o + SUFIX_TEMPORAL), desti)
 
 
 def completa(arrel: Path) -> list[str]:
@@ -95,7 +95,7 @@ def completa(arrel: Path) -> list[str]:
         # Encara no s'havia mogut res al nom final: els orígens que queden són els de debò.
         for o, _ in parells:
             if (arrel / o).is_file() and not (arrel / (o + SUFIX_TEMPORAL)).exists():
-                os.rename(arrel / o, arrel / (o + SUFIX_TEMPORAL))
+                fitxer.reintenta(os.rename, arrel / o, arrel / (o + SUFIX_TEMPORAL))
         _desa_registre(arrel, 2, parells)
     problemes = []
     for o, d in parells:

@@ -1,2 +1,3 @@
 proves/dades/** -text
 empaquetament/windows/** text eol=crlf
+empaquetament/windows/vm/*.py text eol=lf

@@ -34,10 +34,10 @@ class Camps(unittest.TestCase):
 class Desa(AmbCopia):
     def test_canvia_nomes_les_linies_dels_camps(self):
         p = Projecte.obre(self.projecte)
-        abans = (self.projecte / "projecte.md").read_text()
+        abans = (self.projecte / "projecte.md").read_text(encoding="utf-8")
         self.assertEqual(dp.aplica(p, {"titol": "La casa del pou", "autor": "", "subtitol": "Novel·la: primera part",
                                        "idioma": "ca"}), [])
-        ara = (self.projecte / "projecte.md").read_text()
+        ara = (self.projecte / "projecte.md").read_text(encoding="utf-8")
         self.assertEqual(
             ara,
             abans.replace("titol: Lorem ipsum\n", "titol: La casa del pou\n")
@@ -86,12 +86,12 @@ class Estats(AmbCopia):
 
     def test_canvi_de_nom_es_propaga(self):
         cami = self.projecte / "manuscrit" / "10-lorem-ipsum.md"
-        abans = cami.read_text()
+        abans = cami.read_text(encoding="utf-8")
         instantanies = len(versions.llista(self.projecte, "manuscrit/10-lorem-ipsum.md"))
         canviats = dp.aplica(self.p, estats=["esborrany", "corregit", "final"], noms={"revisat": "corregit"},
                              permet_tancat=True)
         self.assertEqual([c.cami.name for c in canviats], ["10-lorem-ipsum.md", "20-dolor-sit.md"])
-        self.assertEqual(cami.read_text(), abans.replace("estat: revisat\n", "estat: corregit\n"))
+        self.assertEqual(cami.read_text(encoding="utf-8"), abans.replace("estat: revisat\n", "estat: corregit\n"))
         dolor = (self.projecte / "manuscrit" / "20-dolor-sit.md").read_bytes()
         self.assertIn(b"<!-- estat: corregit -->\r\n", dolor)
         self.assertIn(b"estat: final\r\n", dolor)
@@ -101,11 +101,11 @@ class Estats(AmbCopia):
 
     def test_intercanvi(self):
         cami = self.projecte / "manuscrit" / "10-lorem-ipsum.md"
-        abans = cami.read_text()
+        abans = cami.read_text(encoding="utf-8")
         dp.aplica(self.p, estats=["revisat", "esborrany", "final"],
                   noms={"revisat": "esborrany", "esborrany": "revisat"}, permet_tancat=True)
         self.assertEqual(
-            cami.read_text(),
+            cami.read_text(encoding="utf-8"),
             abans.replace("estat: revisat\n", "estat: esborrany\n").replace("estat: esborrany -->", "estat: revisat -->"),
         )
 

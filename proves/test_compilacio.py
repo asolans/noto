@@ -20,7 +20,7 @@ class AmbProjecte(unittest.TestCase):
         self.arrel = self.tmp / "llibre"
         (self.arrel / "manuscrit").mkdir(parents=True)
         (self.arrel / "projecte.md").write_text(
-            '---\ntitol: "El llibre: primera part"\nautor: Anna\nidioma: ca\n---\n', encoding="utf-8")
+            '---\ntitol: "El llibre: primera part"\nautor: Anna\nidioma: ca\n---\n', encoding="utf-8", newline="\n")
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -137,7 +137,7 @@ class Projecte_(AmbProjecte):
         self.assertEqual(r.capitols, 2)
 
     def test_subtitol(self):
-        (self.arrel / "projecte.md").write_text("---\ntitol: El llibre\nsubtitol: Novel·la\n---\n", encoding="utf-8")
+        (self.arrel / "projecte.md").write_text("---\ntitol: El llibre\nsubtitol: Novel·la\n---\n", encoding="utf-8", newline="\n")
         r = comp.compila(self.capitols("U.\n"))
         self.assertTrue(r.text.startswith('---\ntitle: "El llibre"\nsubtitle: "Novel·la"\n---\n'))
 

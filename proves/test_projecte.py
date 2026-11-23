@@ -134,7 +134,7 @@ class Escriptura(AmbCopia):
     def test_conflicte_extern(self):
         p = Projecte.obre(self.projecte)
         c = p.capitols[0]
-        c.cami.write_text("Un altre programa hi ha escrit.\n", encoding="utf-8")
+        c.cami.write_text("Un altre programa hi ha escrit.\n", encoding="utf-8", newline="\n")
         c.capcalera.posa("estat", "revisat")
         with self.assertRaises(fitxer.ConflicteExtern):
             c.desa()

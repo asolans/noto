@@ -27,7 +27,7 @@ class ProjecteNou(unittest.TestCase):
         arrel = gestio.crea_projecte(self.tmp, "La casa del pou", "Anna", "ca", primer_capitol="Capítol 1")
         self.assertEqual(arrel, self.tmp / "la-casa-del-pou")
         self.assertEqual(
-            (arrel / "projecte.md").read_text(),
+            (arrel / "projecte.md").read_text(encoding="utf-8"),
             "---\ntitol: La casa del pou\nautor: Anna\nidioma: ca\nestats: [esborrany, revisat, final]\n---\n",
         )
         p = Projecte.obre(arrel)
@@ -42,10 +42,10 @@ class ProjecteNou(unittest.TestCase):
 
     def test_mai_dins_d_una_carpeta_que_ja_hi_era(self):
         (self.tmp / "pou").mkdir()
-        (self.tmp / "pou" / "meu.txt").write_text("no es toca")
+        (self.tmp / "pou" / "meu.txt").write_text("no es toca", encoding="utf-8", newline="\n")
         arrel = gestio.crea_projecte(self.tmp, "Pou", idioma=None)
         self.assertEqual(arrel.name, "pou-2")
-        self.assertEqual((arrel / "projecte.md").read_text(), "---\ntitol: Pou\nestats: [esborrany, revisat, final]\n---\n")
+        self.assertEqual((arrel / "projecte.md").read_text(encoding="utf-8"), "---\ntitol: Pou\nestats: [esborrany, revisat, final]\n---\n")
         self.assertEqual(os.listdir(self.tmp / "pou"), ["meu.txt"])
 
     def test_linia_d_ordres(self):
@@ -57,7 +57,7 @@ class ProjecteNou(unittest.TestCase):
         with redirect_stdout(sortida):
             self.assertEqual(cli.main(["nou", str(self.tmp), "Pou", "--idioma", "es"]), 0)
         self.assertEqual(sortida.getvalue().strip(), str(self.tmp / "pou"))
-        self.assertIn("idioma: es", (self.tmp / "pou" / "projecte.md").read_text())
+        self.assertIn("idioma: es", (self.tmp / "pou" / "projecte.md").read_text(encoding="utf-8"))
         self.assertTrue((self.tmp / "pou" / "manuscrit" / "10-capitol-1.md").is_file())
 
     def test_titol_buit(self):
@@ -123,7 +123,7 @@ class Capitols(AmbCopia):
         c = gestio.nou_capitol(self.p, "L'arribada: «primer» dia")
         self.assertEqual(c.cami.name, "50-l-arribada-primer-dia.md")
         self.assertIs(self.p.capitols[-1], c)
-        text = c.cami.read_text()
+        text = c.cami.read_text(encoding="utf-8")
         self.assertTrue(text.startswith(f"---\nid: {c.id}\ntitol: \"L'arribada: «primer» dia\"\nestat: esborrany\n---\n"))
         self.assertEqual(c.titol, "L'arribada: «primer» dia")
         self.assertNotIn(c.id, {x.id for x in self.p.capitols if x is not c})
@@ -178,17 +178,17 @@ class Capitols(AmbCopia):
     def test_intercanvi_amb_el_mateix_nom(self):
         with tempfile.TemporaryDirectory() as tmp:
             arrel = gestio.crea_projecte(Path(tmp), "Prova")
-            (arrel / "manuscrit" / "10-igual.md").write_text("primer\n")
-            (arrel / "manuscrit" / "20-igual.md").write_text("segon\n")
+            (arrel / "manuscrit" / "10-igual.md").write_text("primer\n", encoding="utf-8", newline="\n")
+            (arrel / "manuscrit" / "20-igual.md").write_text("segon\n", encoding="utf-8", newline="\n")
             p = Projecte.obre(arrel)
             gestio.mou_capitol(p, p.capitols[1], 0)
             self.assertEqual(noms(p), ["10-igual.md", "20-igual.md"])
-            self.assertEqual((arrel / "manuscrit" / "10-igual.md").read_text(), "segon\n")
-            self.assertEqual((arrel / "manuscrit" / "20-igual.md").read_text(), "primer\n")
+            self.assertEqual((arrel / "manuscrit" / "10-igual.md").read_text(encoding="utf-8"), "segon\n")
+            self.assertEqual((arrel / "manuscrit" / "20-igual.md").read_text(encoding="utf-8"), "primer\n")
             self.assertEqual([c.document.text() for c in p.capitols], ["segon\n", "primer\n"])
 
     def test_un_temporal_que_ja_hi_era_no_canvia_res(self):
-        (self.projecte / "manuscrit" / ("5-proleg.md" + reanomena.SUFIX_TEMPORAL)).write_text("x")
+        (self.projecte / "manuscrit" / ("5-proleg.md" + reanomena.SUFIX_TEMPORAL)).write_text("x", encoding="utf-8", newline="\n")
         abans = self.bytes_()
         with self.assertRaises(FileExistsError):
             gestio.mou_capitol(self.p, self.capitol("40-sense-capcalera.md"), 0)
@@ -218,7 +218,7 @@ class Capitols(AmbCopia):
         with mock.patch("noto.nucli.reanomena.os.rename", side_effect=falla_a_la_segona_fase):
             with self.assertRaises(OSError):
                 gestio.mou_capitol(self.p, ultim, 0)
-        registre = json.loads((self.projecte / reanomena.REGISTRE).read_text())
+        registre = json.loads((self.projecte / reanomena.REGISTRE).read_text(encoding="utf-8"))
         self.assertEqual(registre["fase"], 2)
         p = Projecte.obre(self.projecte)  # l'acaba
         self.assertEqual(p.errors, [])
@@ -268,14 +268,14 @@ class Capitols(AmbCopia):
     def test_canvia_titol_del_cos(self):
         f = self.p.grups["personatges"][0]
         gestio.canvia_titol(self.p, f, "Anna Puig i Roig")
-        text = f.cami.read_text()
+        text = f.cami.read_text(encoding="utf-8")
         self.assertIn("\n# Anna Puig i Roig\n", text)
         self.assertNotIn("titol:", text)
 
     def test_canvia_titol_sense_titol(self):
         c = self.capitol("40-sense-capcalera.md")
         gestio.canvia_titol(self.p, c, "Ara sí")
-        self.assertTrue(c.cami.read_text().startswith("---\ntitol: Ara sí\n---\n"))
+        self.assertTrue(c.cami.read_text(encoding="utf-8").startswith("---\ntitol: Ara sí\n---\n"))
 
     def test_canvia_titol_tancat(self):
         c = self.capitol("20-dolor-sit.md")
@@ -312,7 +312,7 @@ class Fitxes(AmbCopia):
     def test_nova_amb_la_plantilla_de_fabrica(self):
         f = gestio.nova_fitxa(self.p, "personatges", "Àngel Roca")
         self.assertEqual(f.cami.name, "angel-roca.md")
-        text = f.cami.read_text()
+        text = f.cami.read_text(encoding="utf-8")
         self.assertTrue(text.startswith(f"---\nid: {f.id}\ntipus: personatge\nalies: []\n"), text)
         self.assertIn("\n# Àngel Roca\n\n## Aparença\n", text)
         self.assertEqual(f.titol, "Àngel Roca")
@@ -323,45 +323,45 @@ class Fitxes(AmbCopia):
 
     def test_nota_de_fabrica_amb_data(self):
         f = gestio.nova_fitxa(self.p, "notes", "Idea solta")
-        self.assertRegex(f.cami.read_text(), rf"^---\nid: {f.id}\ntipus: nota\ndata: \d{{4}}-\d\d-\d\d\n")
+        self.assertRegex(f.cami.read_text(encoding="utf-8"), rf"^---\nid: {f.id}\ntipus: nota\ndata: \d{{4}}-\d\d-\d\d\n")
 
     def test_nova_sense_plantilla(self):
         f = gestio.nova_fitxa(self.p, "recerca", "Pous de glaç")
-        self.assertEqual(f.cami.read_text(), f"---\nid: {f.id}\ntipus: recerca\n---\n\n# Pous de glaç\n\n")
+        self.assertEqual(f.cami.read_text(encoding="utf-8"), f"---\nid: {f.id}\ntipus: recerca\n---\n\n# Pous de glaç\n\n")
 
     def test_prepara_plantilla(self):
         cami = gestio.prepara_plantilla(self.p, "llocs")
         self.assertEqual(cami, self.projecte / "plantilles" / "lloc.md")
-        self.assertEqual(cami.read_text(), gestio.plantilla_de_fabrica("llocs"))
-        cami.write_text("---\ntipus: lloc\n---\n\n# {{titol}}\n\nUna altra.\n")
+        self.assertEqual(cami.read_text(encoding="utf-8"), gestio.plantilla_de_fabrica("llocs"))
+        cami.write_text("---\ntipus: lloc\n---\n\n# {{titol}}\n\nUna altra.\n", encoding="utf-8", newline="\n")
         self.assertEqual(gestio.prepara_plantilla(self.p, "llocs"), cami)  # no se sobreescriu
         f = gestio.nova_fitxa(self.p, "llocs", "La font")
-        self.assertTrue(f.cami.read_text().endswith("# La font\n\nUna altra.\n"))
+        self.assertTrue(f.cami.read_text(encoding="utf-8").endswith("# La font\n\nUna altra.\n"))
         capitol = self.projecte / "plantilles" / "capitol.md"
         abans = capitol.read_bytes()
         self.assertEqual(gestio.prepara_plantilla(self.p, "manuscrit"), capitol)
         self.assertEqual(capitol.read_bytes(), abans)
         recerca = gestio.prepara_plantilla(self.p, "recerca")
-        self.assertEqual(recerca.read_text(), "---\ntipus: recerca\n---\n\n# {{titol}}\n\n")
+        self.assertEqual(recerca.read_text(encoding="utf-8"), "---\ntipus: recerca\n---\n\n# {{titol}}\n\n")
 
     def test_nom_ocupat(self):
         f = gestio.nova_fitxa(self.p, "personatges", "Anna Puig")
         self.assertEqual(f.cami.name, "anna-puig-2.md")
 
     def test_amb_plantilla(self):
-        (self.projecte / "plantilles" / "lloc.md").write_text("---\ntipus: lloc\ncreat: {{data}}\n---\n\n# {{titol}}\n")
+        (self.projecte / "plantilles" / "lloc.md").write_text("---\ntipus: lloc\ncreat: {{data}}\n---\n\n# {{titol}}\n", encoding="utf-8", newline="\n")
         f = gestio.nova_fitxa(self.p, "llocs", "La font")
-        self.assertRegex(f.cami.read_text(), rf"^---\nid: {f.id}\ntipus: lloc\ncreat: \d{{4}}-\d\d-\d\d\n---\n\n# La font\n$")
+        self.assertRegex(f.cami.read_text(encoding="utf-8"), rf"^---\nid: {f.id}\ntipus: lloc\ncreat: \d{{4}}-\d\d-\d\d\n---\n\n# La font\n$")
 
     def test_plantilla_sense_capcalera(self):
-        (self.projecte / "plantilles" / "nota.md").write_text("Nota sobre {{titol}}.\n")
+        (self.projecte / "plantilles" / "nota.md").write_text("Nota sobre {{titol}}.\n", encoding="utf-8", newline="\n")
         f = gestio.nova_fitxa(self.p, "notes", "El pou")
-        self.assertEqual(f.cami.read_text(), f"---\nid: {f.id}\ntitol: El pou\n---\n\nNota sobre El pou.\n")
+        self.assertEqual(f.cami.read_text(encoding="utf-8"), f"---\nid: {f.id}\ntitol: El pou\n---\n\nNota sobre El pou.\n")
 
     def test_grup_nou(self):
         f = gestio.nova_fitxa(self.p, "objectes", "La clau")
         self.assertEqual(f.relatiu, "objectes/la-clau.md")
-        self.assertIn("tipus: objecte", f.cami.read_text())
+        self.assertIn("tipus: objecte", f.cami.read_text(encoding="utf-8"))
         self.assertEqual(list(self.p.grups), ["personatges", "llocs", "notes", "recerca", "objectes"])
         for dolent in (".ocult", "manuscrit", "plantilles", "a/b", ""):
             with self.assertRaises(ValueError):

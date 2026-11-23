@@ -10,7 +10,9 @@ try:
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QTextCursor
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication, QMessageBox, QToolButton
+    from PySide6.QtWidgets import (
+        QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QToolButton,
+    )
 
     from noto.nucli import corrector
     from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA
@@ -26,8 +28,8 @@ class BaseFinestra(AmbCopia):
     @classmethod
     def setUpClass(cls):
         cls._config = tempfile.TemporaryDirectory()
-        os.environ["XDG_CONFIG_HOME"] = cls._config.name
-        os.environ["XDG_DATA_HOME"] = os.path.join(cls._config.name, "dades")  # la recuperació
+        os.environ["NOTO_CARPETA_CONFIG"] = os.path.join(cls._config.name, "config")
+        os.environ["NOTO_CARPETA_DADES"] = os.path.join(cls._config.name, "dades")  # la recuperació
         cls.app = QApplication.instance() or QApplication([])
 
     @classmethod
@@ -46,6 +48,7 @@ class BaseFinestra(AmbCopia):
             lambda *a, **k: self.missatges.append(a[1]) or QMessageBox.StandardButton.Yes
         )
         QMessageBox.warning = staticmethod(lambda *a, **k: self.missatges.append(a[1]))
+        self._bloqueja_dialegs()
         self.f = FinestraPrincipal()
         self.assertTrue(self.f.obre_projecte(self.projecte))
 
@@ -54,7 +57,46 @@ class BaseFinestra(AmbCopia):
         self.f.editor.document().setModified(False)
         self.f.close()
         QMessageBox.question, QMessageBox.warning = self._originals
+        for classe, nom, original in self._dialegs_originals:
+            if original is None:
+                delattr(classe, nom)  # el feia servir de la classe base
+            else:
+                setattr(classe, nom, original)
         super().tearDown()
+        if self.dialegs_inesperats:
+            self.fail("S'ha obert un diàleg que la prova no esperava: "
+                      + " | ".join(self.dialegs_inesperats))
+
+    def _bloqueja_dialegs(self):
+        """Sense pantalla, un diàleg modal que la prova no esperava la deixaria
+        penjada per sempre: es tanca de seguida i la prova falla dient quin era."""
+        self.dialegs_inesperats = []
+        inesperats = self.dialegs_inesperats
+
+        def exec_(dialeg, *a, **k):
+            text = dialeg.text() if isinstance(dialeg, QMessageBox) else ""
+            inesperats.append(f"{dialeg.windowTitle()}: {text}".strip(": "))
+            return QDialog.DialogCode.Rejected.value
+
+        def estatic(nom, resposta):
+            def f(*a, **k):
+                inesperats.append(f"{nom}: " + " · ".join(str(x) for x in a[1:3]))
+                return resposta
+            return staticmethod(f)
+
+        canvis = [
+            (QDialog, "exec", exec_),
+            (QMessageBox, "exec", exec_),
+            (QMessageBox, "critical", estatic("critical", QMessageBox.StandardButton.Ok)),
+            (QMessageBox, "information", estatic("information", QMessageBox.StandardButton.Ok)),
+            (QInputDialog, "getText", estatic("getText", ("", False))),
+            (QInputDialog, "getItem", estatic("getItem", ("", False))),
+            (QFileDialog, "getExistingDirectory", estatic("getExistingDirectory", "")),
+            (QFileDialog, "getSaveFileName", estatic("getSaveFileName", ("", ""))),
+        ]
+        self._dialegs_originals = [(c, n, c.__dict__.get(n)) for c, n, _ in canvis]
+        for classe, nom, valor in canvis:
+            setattr(classe, nom, valor)
 
     def capitol(self, nom):
         return next(c for c in self.f.projecte.capitols if c.cami.name == nom)
@@ -193,7 +235,7 @@ class Finestra(BaseFinestra):
         c = self.capitol("10-lorem-ipsum.md")
         self.f.obre_element(c)
         self.escriu_al_final("zzz")
-        c.cami.write_text("Un altre programa.\n", encoding="utf-8")
+        c.cami.write_text("Un altre programa.\n", encoding="utf-8", newline="\n")
         self.versions_abans = set(versions.llista(self.projecte, c.relatiu))
         return c
 
@@ -250,7 +292,7 @@ class Finestra(BaseFinestra):
         cursor.setPosition(40)
         self.f.editor.setTextCursor(cursor)
         nou = c.cami.read_text(encoding="utf-8") + "Una línia nova.\n"
-        c.cami.write_text(nou, encoding="utf-8")
+        c.cami.write_text(nou, encoding="utf-8", newline="\n")
         self.f.comprova_canvis_externs()
         self.assertEqual(self.f.editor.text_cru(), nou)
         self.assertEqual(self.f.editor.textCursor().position(), 40)
@@ -262,7 +304,7 @@ class Finestra(BaseFinestra):
         self.f.obre_element(c)
         # Com ho fan els editors i les eines de sincronització: un temporal i un rename.
         temporal = c.cami.with_name(".temporal")
-        temporal.write_text("Des de fora.\n", encoding="utf-8")
+        temporal.write_text("Des de fora.\n", encoding="utf-8", newline="\n")
         temporal.replace(c.cami)
         for _ in range(40):
             QTest.qWait(50)
@@ -389,7 +431,7 @@ class Finestra(BaseFinestra):
         self.assertEqual(e.font().pointSize(), inicial + 2)
         cfg = config()
         cfg.sync()
-        self.assertIn(f"font_mida={inicial + 2}\n", Path(cfg.fileName()).read_text())  # sense decimals
+        self.assertIn(f"font_mida={inicial + 2}\n", Path(cfg.fileName()).read_text(encoding="utf-8"))  # sense decimals
         self.assertEqual(self.f.prefs.font_mida, inicial + 2)
         e.canvia_mida(-200)
         self.assertEqual(e.font().pointSize(), 6)  # mínim
@@ -795,7 +837,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIs(self.f.arbre.currentItem(), self.f._items[id(c)])
         self.escriu_al_final("Hola")
         self.assertTrue(self.f.desa())
-        self.assertTrue(c.cami.read_text().endswith("Hola"))
+        self.assertTrue(c.cami.read_text(encoding="utf-8").endswith("Hola"))
 
     def test_capitol_nou_cancel_lat(self):
         abans = self.bytes_()
@@ -808,7 +850,7 @@ class GestioDelProjecte(BaseFinestra):
         self.escriu_al_final("Afegit")
         self.titols = ["Títol nou"]
         self.assertTrue(self.f.canvia_titol())
-        text = c.cami.read_text()
+        text = c.cami.read_text(encoding="utf-8")
         self.assertIn("titol: Títol nou", text)
         self.assertTrue(text.endswith("Afegit"))  # primer s'ha desat el que s'escrivia
         self.assertIn("titol: Títol nou", self.f.editor.text_cru())
@@ -837,7 +879,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn(str(obert.cami), self.f._vigilant.files())
         self.escriu_al_final("x")
         self.assertTrue(self.f.desa())
-        self.assertTrue((self.projecte / "manuscrit" / "30-lorem-ipsum.md").read_text().endswith("x"))
+        self.assertTrue((self.projecte / "manuscrit" / "30-lorem-ipsum.md").read_text(encoding="utf-8").endswith("x"))
         self.assertFalse((self.projecte / "manuscrit" / "10-lorem-ipsum.md").exists())
         self.selecciona(obert)
         self.assertTrue(self.f.mou_capitol_pas(-1))
@@ -927,7 +969,7 @@ class GestioDelProjecte(BaseFinestra):
         self.f.demana_grup = lambda grups, actual: "personatges"
         self.f.arbre.setCurrentItem(None)
         f = self.f.nova_fitxa()
-        self.assertTrue(f.cami.read_text().endswith("## Notes\n"))
+        self.assertTrue(f.cami.read_text(encoding="utf-8").endswith("## Notes\n"))
 
     def test_barra_eines(self):
         ids = list(self.f.botons_barra)
@@ -1096,7 +1138,7 @@ class PanellDeMetadades(BaseFinestra):
     def test_canvi_al_capitol_es_desa_i_es_pot_desfer(self):
         abans = self.c.cami.read_bytes()
         self.escriu_camp(self.p.c["pov"], "Neus")
-        text = self.c.cami.read_text()
+        text = self.c.cami.read_text(encoding="utf-8")
         self.assertIn("pov: Neus\n", text)
         self.assertEqual(len(text.splitlines()), len(abans.decode().splitlines()))
         self.assertIn("pov: Neus", self.f.editor.text_cru())
@@ -1118,7 +1160,7 @@ class PanellDeMetadades(BaseFinestra):
         self.cursor_a("Duis aute")
         self.escriu_camp(self.p.e["pov"], "Neus")
         self.assertIn("<!-- personatges: Anna, Neus; sinopsi: Una escena sense pov propi; pov: Neus -->",
-                      self.c.cami.read_text())
+                      self.c.cami.read_text(encoding="utf-8"))
         self.assertEqual(self.p.escena, 1)
         self.assertEqual(self.p.e["pov"].currentText(), "Neus")
 
@@ -1127,7 +1169,7 @@ class PanellDeMetadades(BaseFinestra):
         self.assertEqual([w.itemText(i) for i in range(w.count())], ["", "esborrany", "revisat", "final"])
         w.setCurrentIndex(3)
         w.activated.emit(3)
-        self.assertIn("estat: final\n", self.c.cami.read_text())
+        self.assertIn("estat: final\n", self.c.cami.read_text(encoding="utf-8"))
         self.assertIn("estat final", self.f._items[id(self.c)].toolTip(0).replace(":", ""))
 
     def test_valor_no_valid(self):
@@ -1139,7 +1181,7 @@ class PanellDeMetadades(BaseFinestra):
 
     def test_buidar_treu_la_clau(self):
         self.escriu_camp(self.p.c["lloc"], "")
-        self.assertNotIn("\nlloc:", self.c.cami.read_text())  # la de la capçalera; la de l'escena es queda
+        self.assertNotIn("\nlloc:", self.c.cami.read_text(encoding="utf-8"))  # la de la capçalera; la de l'escena es queda
 
     def test_sinopsi_en_sortir(self):
         w = self.p.c["sinopsi"]
@@ -1149,17 +1191,17 @@ class PanellDeMetadades(BaseFinestra):
         from PySide6.QtCore import QEvent
         from PySide6.QtGui import QFocusEvent
         QApplication.sendEvent(w, QFocusEvent(QEvent.Type.FocusOut))  # sense pantalla, el focus no surt sol
-        self.assertIn("sinopsi: Una sinopsi nova\n", self.c.cami.read_text())
+        self.assertIn("sinopsi: Una sinopsi nova\n", self.c.cami.read_text(encoding="utf-8"))
 
     def test_tancar_i_obrir(self):
         self.p.c["tancat"].setChecked(True)
-        self.assertIn("tancat: si\n", self.c.cami.read_text())
+        self.assertIn("tancat: si\n", self.c.cami.read_text(encoding="utf-8"))
         self.assertTrue(self.f.editor.isReadOnly())
         self.assertFalse(self.p.c["pov"].isEnabled())
         self.assertTrue(self.f._items[id(self.c)].text(0).endswith("🔒"))
         self.p.c["tancat"].setChecked(False)  # demana confirmació (la prova diu que sí)
         self.assertEqual(self.missatges, ["Capítol tancat"])
-        self.assertNotIn("tancat", self.c.cami.read_text())
+        self.assertNotIn("tancat", self.c.cami.read_text(encoding="utf-8"))
         self.assertFalse(self.f.editor.isReadOnly())
         self.assertTrue(self.p.c["pov"].isEnabled())
 
@@ -1180,15 +1222,15 @@ class PanellDeMetadades(BaseFinestra):
         self.assertEqual([w.itemText(i) for i in range(w.count())], ["", "Anna Puig", "Neus Roig"])
         w.setCurrentIndex(2)
         w.activated.emit(2)
-        self.assertIn("pov: Neus Roig\n", self.c.cami.read_text())
+        self.assertIn("pov: Neus Roig\n", self.c.cami.read_text(encoding="utf-8"))
         llocs = self.p.c["lloc"]
         self.assertIn("El pou", [llocs.itemText(i) for i in range(llocs.count())])
 
     def test_tria_de_personatges(self):
         self.p._tria_personatge(CAPITOL, self.p.c["personatges"], "Anna", False)
-        self.assertIn("personatges: [Neus]\n", self.c.cami.read_text())
+        self.assertIn("personatges: [Neus]\n", self.c.cami.read_text(encoding="utf-8"))
         self.p._tria_personatge(CAPITOL, self.p.c["personatges"], "Anna Puig", True)
-        self.assertIn("personatges: [Neus, Anna Puig]\n", self.c.cami.read_text())
+        self.assertIn("personatges: [Neus, Anna Puig]\n", self.c.cami.read_text(encoding="utf-8"))
 
     def test_fitxa_i_panell_amagat(self):
         self.f.obre_element(self.f.projecte.grups["personatges"][0])
@@ -1326,7 +1368,7 @@ class NavegacioArbre(BaseFinestra):
         self.escriu_al_final("Afegit")
         self.f.ves_a_arbre()
         self.prem(Qt.Key.Key_Down)
-        self.assertTrue(self.capitol("5-proleg.md").cami.read_text().endswith("Afegit"))
+        self.assertTrue(self.capitol("5-proleg.md").cami.read_text(encoding="utf-8").endswith("Afegit"))
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -1463,7 +1505,7 @@ class Temes(BaseFinestra):
 
     def test_temes_de_phileas(self):
         from noto.ui import temes
-        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True),
+        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("fosc_pur", "#000000", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True),
                                  ("wordperfect", "#0000aa", True)):
             self.f.accions[f"tema_{codi}"].trigger()
             self.assertEqual(temes.actual(), codi)
@@ -1568,15 +1610,15 @@ class OutlinerUI(BaseFinestra):
         c = self.capitol("30-consectetur.md")
         self.assertIsNot(c, self.f.element)
         self.ol.edita(self.cel("30-consectetur.md", self.o.COL_POV), "Neus")
-        self.assertIn("pov: Neus\n", c.cami.read_text())
+        self.assertIn("pov: Neus\n", c.cami.read_text(encoding="utf-8"))
         self.assertEqual(self.cel("30-consectetur.md", self.o.COL_POV).data(), "Neus")
         self.ol.edita(self.cel("30-consectetur.md", self.o.COL_LLOC, escena=0), "El pou")
-        self.assertIn("### Ut enim\n<!-- lloc: El pou -->\n", c.cami.read_text())
+        self.assertIn("### Ut enim\n<!-- lloc: El pou -->\n", c.cami.read_text(encoding="utf-8"))
 
     def test_edita_el_capitol_obert_passa_per_l_editor(self):
         c = self.f.element
         self.ol.edita(self.cel(c.cami.name, self.o.COL_ESTAT), "revisat")
-        self.assertIn("estat: revisat\n", c.cami.read_text())
+        self.assertIn("estat: revisat\n", c.cami.read_text(encoding="utf-8"))
         self.assertIn("estat: revisat", self.f.editor.text_cru())
         self.f.editor.undo()
         self.assertIn("estat: final", self.f.editor.text_cru())
@@ -1590,7 +1632,7 @@ class OutlinerUI(BaseFinestra):
         self.assertEqual(editor.currentText(), "")  # no l'heretat
         editor.setCurrentText("Neus")
         delegat.setModelData(editor, self.ol.filtre, index)
-        self.assertIn("pov: Neus -->", self.capitol("10-lorem-ipsum.md").cami.read_text())
+        self.assertIn("pov: Neus -->", self.capitol("10-lorem-ipsum.md").cami.read_text(encoding="utf-8"))
         self.assertIsInstance(editor, QComboBox)
 
     def test_valor_no_valid(self):
@@ -1738,7 +1780,7 @@ class DadesDelProjecte(BaseFinestra):
             {"titol": "La casa del pou"}, ["esborrany", "corregit", "final"], {"revisat": "corregit"})
         self.assertTrue(self.f.dades_projecte())
         self.assertEqual(self.missatges, ["Canvi de nom d'estats"])  # i un dels capítols és tancat
-        text = c.cami.read_text()
+        text = c.cami.read_text(encoding="utf-8")
         self.assertIn("estat: corregit\n", text)
         self.assertTrue(text.endswith("Afegit"))  # primer s'ha desat el que s'escrivia
         self.assertIn("estat: corregit", self.f.editor.text_cru())
@@ -2282,12 +2324,12 @@ class MenuOutliner(OutlinerUI):
         self.assertEqual(noms[4], "corregint (no és a la llista)")  # el que té ara, marcat
         self.assertTrue(estat.actions()[4].isChecked())
         self.accio(estat, "revisat").trigger()
-        self.assertIn("estat: revisat\n", c.cami.read_text())
+        self.assertIn("estat: revisat\n", c.cami.read_text(encoding="utf-8"))
         self.assertEqual(self.cel("30-consectetur.md", self.o.COL_ESTAT).data(), "revisat")
         # Una escena pot tornar a fer servir el del capítol.
         m = self.menu("10-lorem-ipsum.md", escena=0)
         self.accio(m, "El del capítol").trigger()
-        self.assertNotIn("estat: esborrany -->", self.capitol("10-lorem-ipsum.md").cami.read_text())
+        self.assertNotIn("estat: esborrany -->", self.capitol("10-lorem-ipsum.md").cami.read_text(encoding="utf-8"))
 
     def test_edita_un_camp_des_del_menu(self):
         from PySide6.QtWidgets import QComboBox
@@ -2333,7 +2375,7 @@ class MenuOutliner(OutlinerUI):
         index = self.cel("30-consectetur.md", self.o.COL_LLOC)
         lloc.setCurrentText("Mas Roig")
         delegat.setModelData(lloc, self.ol.filtre, index)
-        self.assertIn("lloc: Mas Roig\n", self.capitol("30-consectetur.md").cami.read_text())
+        self.assertIn("lloc: Mas Roig\n", self.capitol("30-consectetur.md").cami.read_text(encoding="utf-8"))
 
         # Els personatges: el que es tria del desplegable s'afegeix a la llista.
         pers = delegat.createEditor(self.ol.vista, None, self.cel("30-consectetur.md", self.o.COL_PERSONATGES))
@@ -2565,7 +2607,7 @@ class PosicioDelCursor(BaseFinestra):
         self.f.obre_element(b)
         self.posa_cursor(len(self.f.editor.text_cru()))
         self.f.tanca_projecte()
-        b.cami.write_text("---\nid: bf6a7b8c\n---\nCurt.\n", encoding="utf-8")
+        b.cami.write_text("---\nid: bf6a7b8c\n---\nCurt.\n", encoding="utf-8", newline="\n")
         self.assertTrue(self.f.obre_projecte(self.projecte))
         self.assertEqual(self.f.element.relatiu, b.relatiu)
         self.assertEqual(self.f.editor.textCursor().position(), len(self.f.editor.text_cru()))
@@ -2589,5 +2631,5 @@ class PosicioDelCursor(BaseFinestra):
             q.recorda("/a", f"f{i}.md", i)
         self.assertIsNone(Posicions(cami).cursor("/a", "f0.md"))
         self.assertEqual(Posicions(cami).cursor("/a", f"f{MAX_FITXERS + 4}.md"), MAX_FITXERS + 4)
-        cami.write_text("no és json", encoding="utf-8")
+        cami.write_text("no és json", encoding="utf-8", newline="\n")
         self.assertIsNone(Posicions(cami).darrer("/a"))

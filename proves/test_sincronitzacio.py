@@ -70,8 +70,8 @@ class AlProjecte(AmbCopia):
             c.desa()
 
     def test_copia_de_projecte_md(self):
-        (self.projecte / "projecte (conflicted copy 2026-11-20 135948).md").write_text("---\n---\n")
-        (self.projecte / "altres (conflicted copy 2026-11-20 135948).md").write_text("x\n")
+        (self.projecte / "projecte (conflicted copy 2026-11-20 135948).md").write_text("---\n---\n", encoding="utf-8", newline="\n")
+        (self.projecte / "altres (conflicted copy 2026-11-20 135948).md").write_text("x\n", encoding="utf-8", newline="\n")
         p = Projecte.obre(self.projecte)
         self.assertEqual(
             sorted(c.relatiu for c in p.conflictes),
@@ -90,15 +90,15 @@ class AlProjecte(AmbCopia):
 
     def test_paperera_no_sobreescriu(self):
         moment = datetime(2026, 11, 20, 12, 0, 0)
-        (self.projecte / "notes" / "a.md").write_text("u")
+        (self.projecte / "notes" / "a.md").write_text("u", encoding="utf-8", newline="\n")
         a = paperera.retira(self.projecte, "notes/a.md", moment)
-        (self.projecte / "notes" / "a.md").write_text("dos")
+        (self.projecte / "notes" / "a.md").write_text("dos", encoding="utf-8", newline="\n")
         b = paperera.retira(self.projecte, "notes/a.md", moment)
         self.assertEqual((a.name, b.name), ("20261120-120000-a.md", "20261120-120000-1-a.md"))
-        self.assertEqual((a.read_text(), b.read_text()), ("u", "dos"))
+        self.assertEqual((a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8")), ("u", "dos"))
 
     def test_marques_de_git_al_projecte(self):
         nota = self.projecte / "notes" / "idees.md"
-        nota.write_text(nota.read_text(encoding="utf-8") + "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n", encoding="utf-8")
+        nota.write_text(nota.read_text(encoding="utf-8") + "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n", encoding="utf-8", newline="\n")
         p = Projecte.obre(self.projecte)
         self.assertEqual([e.relatiu for e in p.amb_marques_de_git()], ["notes/idees.md"])

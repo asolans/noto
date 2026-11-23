@@ -81,7 +81,7 @@ class Instantanies(AmbCopia):
     def test_conflicte_no_fa_instantania(self):
         p = Projecte.obre(self.projecte)
         c = p.capitols[0]
-        c.cami.write_text("extern\n", encoding="utf-8")
+        c.cami.write_text("extern\n", encoding="utf-8", newline="\n")
         c.capcalera.posa("estat", "revisat")
         abans = versions.llista(self.projecte, c.relatiu)
         with self.assertRaises(fitxer.ConflicteExtern):
@@ -141,8 +141,8 @@ class Recuperacio(AmbCopia):
         r = R(self.tmp / "recuperacio")
         r.desa(self.projecte, "manuscrit/10-x.md", "Hola\r\n«món»\n", "abc", datetime(2026, 11, 20, 10, 0))
         r.desa(self.tmp / "un-altre", "manuscrit/10-x.md", "no és d'aquest projecte", None)
-        (r.carpeta / "trencat.json").write_text("{a mitges", encoding="utf-8")
-        (r.carpeta / "vell.json").write_text('{"versio": 0}', encoding="utf-8")
+        (r.carpeta / "trencat.json").write_text("{a mitges", encoding="utf-8", newline="\n")
+        (r.carpeta / "vell.json").write_text('{"versio": 0}', encoding="utf-8", newline="\n")
         [p] = r.pendents(self.projecte)
         self.assertEqual((p.relatiu, p.text, p.resum_disc), ("manuscrit/10-x.md", "Hola\r\n«món»\n", "abc"))
         r.esborra(self.projecte, "manuscrit/10-x.md")

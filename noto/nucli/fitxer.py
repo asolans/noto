@@ -2,6 +2,9 @@
 
 - Es llegeix en bytes; el BOM es recorda i es torna a escriure.
 - El desat és atòmic: temporal a la mateixa carpeta, `fsync`, `os.replace`.
+- A Windows, moure o reemplaçar un fitxer falla (`PermissionError`) mentre un
+  altre programa el té obert un moment (l'antivirus, l'indexador, OneDrive):
+  `reintenta` ho torna a provar durant un segon abans de rendir-se.
 - Abans de desar es comprova que el fitxer no ha canviat al disc.
 """
 
@@ -12,6 +15,7 @@ import hashlib
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -118,13 +122,30 @@ def desa(
             shutil.copymode(cami, temporal)
         else:
             os.chmod(temporal, 0o666 & ~_umask())
-        os.replace(temporal, cami)
+        reintenta(os.replace, temporal, cami)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(temporal)
         raise
     _sincronitza_carpeta(carpeta)
     return Empremta.de(dades, os.stat(cami).st_mtime_ns)
+
+
+WINDOWS = os.name == "nt"
+# Esperes entre intents a Windows: fins a 1 s en total.
+ESPERES_WINDOWS = (0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.32)
+
+
+def reintenta(operacio, *args):
+    """Fa `operacio(*args)` (un `os.replace` o `os.rename`). A Windows, si un
+    altre programa té el fitxer obert un moment, ho torna a provar."""
+    esperes = ESPERES_WINDOWS if WINDOWS else ()
+    for espera in esperes:
+        try:
+            return operacio(*args)
+        except PermissionError:
+            time.sleep(espera)
+    return operacio(*args)
 
 
 def _umask() -> int:

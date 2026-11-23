@@ -19,6 +19,8 @@ import json
 import os
 from pathlib import Path
 
+from ..nucli import fitxer
+
 MAX_PROJECTES = 50
 MAX_FITXERS = 500
 
@@ -82,6 +84,6 @@ class Posicions:
             self.cami.parent.mkdir(parents=True, exist_ok=True)
             temporal = self.cami.with_name(self.cami.name + ".tmp")
             temporal.write_text(json.dumps(self._dades, ensure_ascii=False, indent=1), encoding="utf-8")
-            os.replace(temporal, self.cami)
+            fitxer.reintenta(os.replace, temporal, self.cami)
         except OSError:
             pass

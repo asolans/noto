@@ -35,3 +35,14 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - Posició del cursor i darrer document de cada projecte: `noto/ui/posicions.py` (`posicions.json` a la carpeta de dades, no dins del projecte). Es recorda a `deixa_document` i a `closeEvent`, i es restaura a `obre_element`.
 - Plegar: `FinestraPrincipal.plega_tot` (outliner o arbre) i la capçalera YAML plegada a l'editor (`Editor.posa_plega_capcalera`, preferència `plega_capcalera`): els blocs s'amaguen amb `setVisible`, i `MaquetacioProsa` no ha de donar alçada a un bloc amagat.
 - Colors propis de l'editor per a un tema (quan les barreges de la paleta no es llegeixen): `temes.EDITOR`. `temes.EstilTema` (Fusion) pinta les fletxes dels arbres amb el color del text de la vista.
+
+## Windows
+
+Noto ha de funcionar igual a Linux i a Windows (proves i paquet verificats a Windows 11 el 2026-11-23). Per no trencar Windows des de Linux:
+
+- Tota lectura i escriptura de text porta `encoding="utf-8"`; les escriptures, també `newline=` (a Windows, `\n` es tornaria `\r\n`). També a les proves.
+- Moure o reemplaçar fitxers de l'usuari passa per `fitxer.reintenta` (un antivirus o un indexador els pot tenir oberts un moment) i el desat, per `fitxer.desa`.
+- Carpetes de l'usuari amb `noto/ui/config.py` (`QStandardPaths`, o `NOTO_CARPETA_CONFIG` i `NOTO_CARPETA_DADES` per apartar-les a les proves). Mai `~/.config` ni les variables `XDG_*`, que Qt no mira a Windows.
+- Res que només sigui POSIX (permisos, `umask`, enllaços simbòlics, obrir carpetes) sense la branca de Windows; les proves que en depenen se salten amb un motiu.
+- Cap diàleg modal es crida directament des d'una acció: passa per un mètode `demana_…` o `pregunta_…` que les proves puguin substituir. Si a les proves s'obre un diàleg no previst, `BaseFinestra` (`proves/test_ui.py`) el tanca i la prova falla dient quin era.
+- Per provar-ho a la màquina virtual Windows: `empaquetament/windows/vm/` (`02 - Empaquetament.md`, *Provar a Windows*).

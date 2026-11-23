@@ -11,6 +11,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+from . import fitxer
+
 CARPETA = ".paperera"
 
 
@@ -26,7 +28,7 @@ def mou(arrel: Path, origen: Path, nom: str, moment: datetime | None = None) -> 
     while desti.exists():
         desti, k = carpeta / f"{marca}-{k}-{nom}", k + 1
     # Mateix disc: un rename. A Windows, os.rename no sobreescriu (i ja s'ha comprovat).
-    os.rename(origen, desti)
+    fitxer.reintenta(os.rename, origen, desti)
     return desti
 
 

@@ -182,8 +182,8 @@ class AlDisc(AmbCopia):
         with self.assertRaises(CalDesar):
             md.aplica(self.projecte, c, None, "pov", "Neus")
         c.document = Document.de_text(c.original)
-        c.cami.write_text(c.cami.read_text().replace("Mas Roig", "Can Roig"))  # un altre programa
+        c.cami.write_text(c.cami.read_text(encoding="utf-8").replace("Mas Roig", "Can Roig"), encoding="utf-8", newline="\n")  # un altre programa
         md.aplica(self.projecte, c, None, "pov", "Neus")
-        text = c.cami.read_text()
+        text = c.cami.read_text(encoding="utf-8")
         self.assertIn("lloc: Can Roig\n", text)  # no es perd el canvi extern
         self.assertIn("pov: Neus\n", text)
