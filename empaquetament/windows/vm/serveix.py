@@ -5,8 +5,8 @@
 - `GET /noto.zip`: el codi tal com és ara a la carpeta (també els canvis i els
   fitxers nous sense commit), fet de nou a cada petició amb `git archive`.
 - `GET /prepara.ps1`, `GET /proves.ps1`: els scripts de la màquina virtual.
-- `PUT /<nom>`: la màquina virtual hi envia la sortida de les proves, que es
-  desa a `build/vm-windows/<nom>`.
+- `PUT /<nom>`: la màquina virtual hi envia la sortida de les proves o
+  l'instal·lador, que es desen a `build/vm-windows/<nom>`.
 
 Només escolta a la xarxa interna de libvirt. Amb ufw actiu cal obrir-hi el port:
 `sudo ufw allow in on virbr0 to any port 8765 proto tcp`.
@@ -26,7 +26,7 @@ AQUI = Path(__file__).resolve().parent
 ARREL = AQUI.parents[2]
 RESULTATS = ARREL / "build" / "vm-windows"
 SCRIPTS = {"prepara.ps1", "proves.ps1"}
-MIDA_MAXIMA = 50_000_000
+MIDA_MAXIMA = 1_000_000_000  # l'instal·lador de Windows en fa uns 100 MB
 
 
 def fes_zip() -> bytes:
@@ -69,7 +69,20 @@ class Gestor(http.server.BaseHTTPRequestHandler):
             return
         RESULTATS.mkdir(parents=True, exist_ok=True)
         desti = RESULTATS / nom
-        desti.write_bytes(self.rfile.read(mida))
+        temporal = desti.with_name(desti.name + ".part")
+        with open(temporal, "wb") as f:
+            queden = mida
+            while queden:
+                tros = self.rfile.read(min(queden, 1 << 20))
+                if not tros:
+                    break
+                f.write(tros)
+                queden -= len(tros)
+        if queden:
+            temporal.unlink()
+            self.send_error(400, "pujada incompleta")
+            return
+        temporal.replace(desti)
         self.send_response(201)
         self.end_headers()
         print(f"Rebut: {desti}", flush=True)

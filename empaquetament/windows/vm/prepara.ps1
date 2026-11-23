@@ -1,6 +1,7 @@
 ﻿# Prepara la màquina virtual Windows per provar Noto: instal·la Python (i, si
 # es demana, Inno Setup), es baixa el codi de l'amfitrió i el construeix amb
-# empaquetament\windows\construeix.ps1. A l'amfitrió ha d'estar en marxa
+# empaquetament\windows\construeix.ps1 (amb -AmbInstallador, també l'instal·lador, que
+# s'envia a l'amfitrió). A l'amfitrió ha d'estar en marxa
 # empaquetament/windows/vm/serveix.py (vegeu 02 - Empaquetament.md).
 #
 #   powershell -ExecutionPolicy Bypass -File prepara.ps1 [-AmbInstallador] [-NomesCodi] [-Amfitrio http://...]
@@ -54,4 +55,12 @@ Write-Host "Codi a $desti"
 if (-not $NomesCodi) {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $desti "empaquetament\windows\construeix.ps1")
     if ($LASTEXITCODE -ne 0) { throw "construeix.ps1 ha fallat" }
+    # L'instal·lador va a l'amfitrió (build/vm-windows/), per adjuntar-lo a la versió.
+    $installador = Get-ChildItem (Join-Path $desti "dist\instal-lador") -Filter *.exe -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($AmbInstallador -and $installador) {
+        Write-Host "== Envia $($installador.Name) a l'amfitrio"
+        Invoke-WebRequest "$Amfitrio/$($installador.Name)" -Method Put -InFile $installador.FullName -UseBasicParsing | Out-Null
+        Write-Host "Enviat."
+    }
 }
