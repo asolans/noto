@@ -6,7 +6,7 @@ manera que canviar el tema és canviar la paleta de l'aplicació.
 
 Hi ha el del sistema (el que dona l'escriptori, sense tocar res), un de clar i
 un de fosc, genèrics, i els de Phileas: el seu fosc (colors suaus sobre gris
-molt fosc), Sèpia (tinta
+molt fosc), Fosc pur (els mateixos colors sobre negre pur), Sèpia (tinta
 marró sobre paper crema), Fòsfor (la pantalla verda d'un ordinador antic) i
 WordPerfect (el 5.1 per a DOS: text gris sobre blau, menús grisos). Més
 endavant, un tema propi serà una taula més (per exemple, llegida d'un fitxer de
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory
 from ..i18n import _
 
 SISTEMA, CLAR, FOSC = "sistema", "clar", "fosc"
-FOSC_PHILEAS, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "sepia", "fosfor", "wordperfect"
+FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "fosc_pur", "sepia", "fosfor", "wordperfect"
 
 R = QPalette.ColorRole
 
@@ -59,6 +59,20 @@ COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
         R.Highlight: "#34506a", R.HighlightedText: "#eaeaea",
         R.Link: "#81a2be", R.LinkVisited: "#b294bb",
         R.ToolTipBase: "#262336", R.ToolTipText: "#c5c8c6", R.PlaceholderText: "#7a7c7a",
+        R.Accent: "#8abeb7",
+    },
+    # El fosc de Phileas sobre negre pur (per a pantalles OLED o per escriure a les
+    # fosques): el text, la selecció i els accents són els seus; els grisos dels marcs,
+    # neutres, sense el to blavós. La finestra és gairebé negra, perquè els panells i
+    # les barres es distingeixin una mica de l'editor.
+    FOSC_PUR: {
+        R.Window: "#0a0a0a", R.WindowText: "#c5c8c6",
+        R.Base: "#000000", R.AlternateBase: "#0c0c0c", R.Text: "#c5c8c6",
+        R.Button: "#161616", R.ButtonText: "#c5c8c6", R.BrightText: "#eaeaea",
+        R.Light: "#2e2e2e", R.Midlight: "#222222", R.Mid: "#1e1e1e", R.Dark: "#000000", R.Shadow: "#000000",
+        R.Highlight: "#34506a", R.HighlightedText: "#eaeaea",
+        R.Link: "#81a2be", R.LinkVisited: "#b294bb",
+        R.ToolTipBase: "#161616", R.ToolTipText: "#c5c8c6", R.PlaceholderText: "#7a7c7a",
         R.Accent: "#8abeb7",
     },
     # Tinta marró sobre paper crema; la selecció, d'un to més torrat del mateix paper.
@@ -103,6 +117,7 @@ _DESACTIVATS = {
     CLAR: {R.WindowText: "#9a9a9a", R.Text: "#9a9a9a", R.ButtonText: "#9a9a9a", R.Base: "#f4f4f4"},
     FOSC: {R.WindowText: "#6e6e6e", R.Text: "#6e6e6e", R.ButtonText: "#6e6e6e", R.Base: "#262626"},
     FOSC_PHILEAS: {R.WindowText: "#5c5a66", R.Text: "#5c5a66", R.ButtonText: "#5c5a66", R.Base: "#1b1826"},
+    FOSC_PUR: {R.WindowText: "#5a5a5a", R.Text: "#5a5a5a", R.ButtonText: "#5a5a5a", R.Base: "#0a0a0a"},
     SEPIA: {R.WindowText: "#a89878", R.Text: "#a89878", R.ButtonText: "#a89878", R.Base: "#efe6d0"},
     FOSFOR: {R.WindowText: "#1f5f2f", R.Text: "#1f5f2f", R.ButtonText: "#1f5f2f", R.Base: "#0d160d"},
     WORDPERFECT: {R.WindowText: "#555555", R.Text: "#7a7acc", R.ButtonText: "#555555", R.Base: "#00008f"},
@@ -126,13 +141,13 @@ EDITOR: dict[str, dict[str, str]] = {
 def noms() -> list[tuple[str, str]]:
     """(identificador, nom per mostrar), en l'ordre dels menús."""
     return [(SISTEMA, _("Del sistema")), (CLAR, _("Clar")), (FOSC, _("Fosc")),
-            (FOSC_PHILEAS, _("Fosc Phileas")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
+            (FOSC_PHILEAS, _("Fosc Phileas")), (FOSC_PUR, _("Fosc pur")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
 
 
 def nom_accio(tema: str) -> str:
     """El nom al menú i a les dreceres, que s'ha d'entendre sol (a la paleta d'ordres)."""
     return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc"),
-            FOSC_PHILEAS: _("Tema fosc Phileas"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
+            FOSC_PHILEAS: _("Tema fosc Phileas"), FOSC_PUR: _("Tema fosc pur"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
 
 
 def colors_editor(tema: str | None = None) -> dict[str, QColor]:

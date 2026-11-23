@@ -2639,11 +2639,19 @@ class FinestraPrincipal(QMainWindow):
                 e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
             self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
         finally:
+            vista = self.outliner.vista
+            editor = QApplication.focusWidget()
+            if editor is not None and not vista.isAncestorOf(editor):
+                editor = None
             self.outliner.omple(self.projecte)
             if self.outliner_visible():
                 # Refer el model tanca l'editor de la cel·la, i el focus se n'anava al panell de
                 # metadades: F2 o escriure ja no editaven res. Torna a la llista, a la mateixa cel·la.
-                QTimer.singleShot(0, self.outliner.vista.setFocus)
+                # Qt mou el focus quan l'editor es destrueix de debò, que pot ser després del
+                # temporitzador: per això també es torna a posar llavors.
+                QTimer.singleShot(0, vista.setFocus)
+                if editor is not None:
+                    editor.destroyed.connect(lambda *_: vista.setFocus())
 
     def _obre_tancat(self) -> None:
         """Desmarcar «tancat» al panell: com escriure-hi, cal confirmar-ho."""

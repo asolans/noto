@@ -2407,7 +2407,12 @@ class MenuOutliner(OutlinerUI):
             editor.selectAll()
             QTest.keyClicks(editor, text)
             QTest.keyClick(editor, Qt.Key.Key_Return)
-            QTest.qWait(50)  # el focus hi torna quan l'editor de la cel·la ja s'ha tancat
+            # El focus hi torna quan l'editor de la cel·la ja s'ha tancat (en una màquina
+            # lenta, com les de GitHub, pot tardar més).
+            for _ in range(20):
+                QTest.qWait(50)
+                if QApplication.focusWidget() is v:
+                    break
             self.assertIs(QApplication.focusWidget(), v)
             self.assertEqual(self.cel("30-consectetur.md", self.o.COL_SINOPSI).data(), text)
 
