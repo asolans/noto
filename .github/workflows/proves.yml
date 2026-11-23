@@ -1,0 +1,55 @@
+# Passa les proves a Linux i a Windows a cada push (i quan es demana a mà, a
+# la pestanya Actions de GitHub). Vegeu 02 - Empaquetament.md, «Proves a GitHub».
+name: Proves
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Si es puja un altre commit a la mateixa branca, s'atura l'execució anterior.
+concurrency:
+  group: proves-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proves:
+    name: Proves (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false  # que un sistema que falla no aturi l'altre
+      matrix:
+        sistema: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    steps:
+      # Windows convertiria els salts de línia a CRLF en treure el codi, i les
+      # proves comparen bytes (plantilles, dades de prova).
+      - name: Sense conversió de salts de línia
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # Qt sense pantalla necessita aquestes biblioteques; Hunspell, els
+      # diccionaris i pandoc fan que no se saltin les proves del corrector i de la
+      # compilació.
+      - name: Paquets del sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 \
+            libhunspell-1.7-0 hunspell-ca hunspell-es pandoc
+
+      - name: Noto i PySide6
+        run: python -m pip install -e ".[gui]"
+
+      - name: Proves
+        run: python -m unittest discover -v -s proves -t .
+        env:
+          PYTHONIOENCODING: utf-8

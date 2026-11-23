@@ -6,7 +6,7 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 |---|---|---|
 | Linux | Flatpak (`cat.noto.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
-| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable construït i provat a Windows 11 (2026-11-23): proves, arrencada i ús bàsic. L'instal·lador, **sense provar**. |
+| Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic i instal·lació. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
 ## Publicar una versió
@@ -105,7 +105,7 @@ El guió:
 4. comprova que arrenca;
 5. si hi ha Inno Setup 6, fa `dist\instal-lador\noto-<versió>-windows-x64.exe`.
 
-L'instal·lador s'instal·la per a l'usuari, sense permisos d'administrador, i té els textos en català, castellà i anglès.
+L'instal·lador s'instal·la per a l'usuari, sense permisos d'administrador, i té els textos en català, castellà i anglès (*provat el 2026-11-23*).
 
 Els fitxers d'aquesta carpeta porten BOM i salts CRLF, perquè Windows PowerShell 5.1 i Inno Setup llegeixin bé els accents.
 
@@ -119,7 +119,12 @@ L'executable arrenca i s'hi pot obrir un projecte, escriure i desar (*verificat 
 **Pendent de verificar a Windows**:
 - que la configuració va a `%LOCALAPPDATA%\noto\noto.ini` i no al registre;
 - que el desat atòmic funciona amb un projecte sincronitzat (OneDrive, Syncthing).
-- que l'instal·lador s'instal·la, obre Noto i es desinstal·la sense deixar res (fora de la configuració).
+
+## Proves a GitHub
+
+`.github/workflows/proves.yml` passa les proves a Ubuntu i a Windows (Python 3.13) cada vegada que es puja un commit a GitHub. A Ubuntu també hi ha Hunspell, els diccionaris i pandoc, i per tant no se'n salten les proves del corrector ni de la compilació. El resultat es veu a la pestanya **Actions** del repositori i al costat de cada commit (✓ o ✗); si falla, GitHub envia un correu. També es pot llançar a mà: Actions → Proves → *Run workflow*.
+
+No substitueix la màquina virtual: no prova la interfície a mà, ni el paquet, ni l'instal·lador. En un repositori privat, els minuts de Windows compten el doble dels 2.000 gratuïts al mes.
 
 ## Provar a Windows
 
