@@ -139,6 +139,7 @@ CONSELLS_BARRA = {
     "concentracio": _("Pantalla completa, només amb el text"),
     "maquina_escriure": _("La línia on s'escriu es queda al mig de la pantalla"),
     "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
+    "centra_finestra": _("La columna de text es queda al mig de la finestra, encara que hi hagi panells als costats"),
 }
 
 CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
@@ -508,6 +509,10 @@ class FinestraPrincipal(QMainWindow):
             "enfocament", _("Mode &enfocament"), ["Ctrl+Shift+E"],
             lambda v: self._canvia_preferencia("enfocament", v), vista, checkable=True,
         )
+        self.a_centra_finestra = accio(
+            "centra_finestra", _("&Text centrat a la finestra"), ["Ctrl+Alt+C"],
+            lambda v: self._canvia_preferencia("centra_finestra", v), vista, checkable=True,
+        )
         vista.addSection(_("Lletra i colors"))
         # Ctrl++ (teclat català: la tecla «+»), Ctrl+= (teclats on «+» va amb majúscules)
         # i la del sistema.
@@ -761,6 +766,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure)
         self.editor.posa_enfocament(p.enfocament)
+        self.editor.posa_centra_finestra(p.centra_finestra)
         self.editor.posa_plega_capcalera(p.plega_capcalera)
         self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
         if temes.aplica(p.tema):
@@ -775,6 +781,7 @@ class FinestraPrincipal(QMainWindow):
             (self.a_corrector, p.corrector),
             (self.a_maquina, p.maquina_escriure),
             (self.a_enfocament, p.enfocament),
+            (self.a_centra_finestra, p.centra_finestra),
             (self.a_plega_capcalera, p.plega_capcalera),
         ):
             accio_.blockSignals(True)
@@ -2950,7 +2957,7 @@ class FinestraPrincipal(QMainWindow):
     DRECERES_AJUDA = (
         "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
         "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "outliner", "concentracio", "arbre", "metadades",
-        "plega_capcalera", "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
+        "plega_capcalera", "maquina_escriure", "enfocament", "centra_finestra", "corrector", "compila", "preferencies", "ajuda",
     )
 
     def mostra_ajuda(self) -> DialegAjuda:

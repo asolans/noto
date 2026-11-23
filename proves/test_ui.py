@@ -7,7 +7,7 @@ import unittest
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QPoint, Qt
     from PySide6.QtGui import QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
@@ -635,6 +635,35 @@ class Finestra(BaseFinestra):
             self.assertLessEqual(mes_ampla, e.viewport().width(), columna)
             self.assertGreater(layout.lineCount(), 1)
         self.assertFalse(e.horizontalScrollBar().isVisible())
+        e.posa_columna(72)
+
+    def test_text_centrat_a_la_finestra(self):
+        """Amb laterals de mida diferent, la columna va al mig de la finestra i no de l'editor."""
+        e = self.f.editor
+        self.f.resize(1600, 600)
+        self.f.show()
+        self.f.divisor.setSizes([500, 900, 200])
+        e.posa_columna(40)
+
+        def centre_columna():
+            self.app.processEvents()
+            m = e.viewportMargins()
+            return e.mapTo(self.f, QPoint(m.left() + (e.width() - m.left() - m.right()) // 2, 0)).x()
+
+        self.assertGreater(abs(centre_columna() - self.f.width() // 2), 50)  # al mig de l'editor
+        self.f.a_centra_finestra.trigger()
+        self.assertTrue(self.f.prefs.centra_finestra)
+        self.assertLessEqual(abs(centre_columna() - self.f.width() // 2), 2)
+        # Moure un lateral la manté al mig.
+        self.f.divisor.setSizes([300, 1000, 300])
+        self.assertLessEqual(abs(centre_columna() - self.f.width() // 2), 2)
+        # Si el mig de la finestra és massa a prop de la vora de l'editor, es centra a l'editor.
+        self.f.divisor.setSizes([780, 600, 220])
+        self.app.processEvents()
+        m = e.viewportMargins()
+        self.assertLessEqual(abs(m.left() - m.right()), 1)
+        self.f.a_centra_finestra.trigger()
+        self.assertFalse(self.f.prefs.centra_finestra)
         e.posa_columna(72)
 
     def test_enfocament_per_linia_mentre_s_escriu(self):

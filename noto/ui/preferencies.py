@@ -49,6 +49,7 @@ class Preferencies:
     tipografia: bool = True
     maquina_escriure: bool = False
     enfocament: bool = False
+    centra_finestra: bool = False
     # Corrector
     corrector: bool = True
     idioma: str = "ca"  # quan ni el document ni el projecte no en diuen
@@ -71,6 +72,7 @@ class Preferencies:
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "enfocament": "editor/enfocament",
+        "centra_finestra": "editor/centra_finestra",
         "corrector": "editor/corrector",
         "idioma": "corrector/idioma",
         "autodesat": "desat/autodesat",
@@ -186,7 +188,8 @@ class DialegPreferencies(QDialog):
         self.tipografia = QCheckBox(_("Tipografia automàtica: « » — … ’"))
         self.maquina = QCheckBox(_("Mode màquina d'escriure (Ctrl+Shift+M)"))
         self.enfocament = QCheckBox(_("Mode enfocament (Ctrl+Shift+E)"))
-        for w in (self.tipografia, self.maquina, self.enfocament):
+        self.centra_finestra = QCheckBox(_("Text centrat a la finestra, no a l'editor (Ctrl+Alt+C)"))
+        for w in (self.tipografia, self.maquina, self.enfocament, self.centra_finestra):
             f.addRow(w)
         pestanyes.addTab(escriptura, _("Escriptura"))
 
@@ -302,6 +305,7 @@ class DialegPreferencies(QDialog):
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.enfocament.setChecked(p.enfocament)
+        self.centra_finestra.setChecked(p.centra_finestra)
         self.corrector.setChecked(p.corrector)
         i = self.idioma.findData(p.idioma)
         self.idioma.setCurrentIndex(i if i >= 0 else 0)
@@ -368,6 +372,7 @@ class DialegPreferencies(QDialog):
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             enfocament=self.enfocament.isChecked(),
+            centra_finestra=self.centra_finestra.isChecked(),
             corrector=self.corrector.isChecked(),
             idioma=self.idioma.currentData(),
             autodesat=self.autodesat_actiu.isChecked(),
