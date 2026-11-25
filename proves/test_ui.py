@@ -2770,11 +2770,71 @@ class VaultDeRecerca(BaseFinestra):
         self.assertEqual(self.oberts, [])
         self.f._item_activat(pdf, activat=True)
         self.assertEqual(self.oberts, [self.vault / "Fonts/Article.pdf"])
+        self.assertIs(self.f.element, element)  # l'editor no canvia
         nota = self.fill(fonts, "Llibre")
         self.f._item_activat(nota)
-        self.assertEqual(self.f.consulta.element.cami, self.vault / "Fonts/Llibre.md")
-        self.assertIn("Text de la nota.", self.f.consulta.editor.text_cru())
-        self.assertIs(self.f.element, element)  # l'editor no canvia
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")
+        self.assertIn("Text de la nota.", self.f.editor.text_cru())
+        self.assertEqual(self.f.element.titol, "Llibre")  # el nom del fitxer, com a Obsidian
+        self.assertIn("Llibre", self.f.windowTitle())
+        self.f._item_activat(nota)
+        self.assertIs(self.f.element, self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))  # el mateix objecte
+
+    def obre_nota(self, relatiu="Idea.md"):
+        self.tria()
+        nota = self.f.nota_del_vault(self.vault / relatiu)
+        self.assertTrue(self.f.obre_element(nota))
+        return nota
+
+    def test_editar_i_desar_una_nota(self):
+        nota = self.obre_nota()
+        cursor = self.f.editor.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        self.f.editor.setTextCursor(cursor)
+        QTest.keyClicks(self.f.editor, "Afegit.")
+        self.assertTrue(self.f.desa())
+        self.assertTrue((self.vault / "Idea.md").read_text(encoding="utf-8").endswith("Afegit."))
+        # Abans del primer canvi, una instantània al .versions/ del vault (P4), no al projecte.
+        instantanies = list((self.vault / ".versions").rglob("Idea.*.md"))
+        self.assertEqual(len(instantanies), 1)
+        self.assertEqual(instantanies[0].read_text(encoding="utf-8"), "# Llibre\n\nText de la nota.\n")
+        self.assertFalse(list((self.projecte / ".versions").rglob("Idea.*.md")) if (self.projecte / ".versions").exists() else [])
+        # Es pot llegir com a instantània des de Noto.
+        self.assertIsNotNone(self.f.desa_instantania())
+        self.assertIs(self.f.element, nota)
+
+    def test_la_nota_no_compta_al_manuscrit(self):
+        total = self.f.projecte.paraules
+        self.obre_nota()
+        QTest.keyClicks(self.f.editor, "una dues tres ")
+        self.f._recompta()
+        self.assertTrue(self.f.desa())
+        self.assertEqual(self.f.projecte.paraules, total)
+
+    def test_es_torna_a_la_posicio_de_la_nota(self):
+        self.obre_nota()
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(5)
+        self.f.editor.setTextCursor(cursor)
+        self.assertTrue(self.f.obre_element(self.f.projecte.capitols[0]))
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md")))
+        self.assertEqual(self.f.editor.textCursor().position(), 5)
+
+    def test_recuperacio_d_una_nota(self):
+        self.obre_nota()
+        QTest.keyClicks(self.f.editor, "Sense desar. ")
+        self.f.guarda_recuperacio()
+        text = self.f.editor.text_cru()
+        # Com si Noto s'hagués tancat malament: una altra finestra, amb la còpia encara a dins.
+        self.f.editor.document().setModified(False)
+        self.f.close()
+        self.f = FinestraPrincipal()
+        self.f.obre_fora = lambda cami: True
+        self.f.pregunta_recuperacio = lambda pendent, element: True
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.f.ofereix_recuperacio()
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
+        self.assertEqual(self.f.editor.text_cru(), text)
 
     def test_supr_no_retira_res_del_vault(self):
         self.tria()

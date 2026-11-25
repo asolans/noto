@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .noms import ordre_natural
+from .projecte import Element
 
 NOTA = "nota"
 PDF = "pdf"
@@ -68,3 +69,17 @@ def llista(carpeta: Path) -> list[Entrada]:
         return []
     clau = lambda e: ordre_natural(e.cami.name)  # noqa: E731
     return sorted(carpetes, key=clau) + sorted(fitxers, key=clau)
+
+
+class NotaVault(Element):
+    """Una nota del vault oberta a l'editor (§19). No és del projecte: no compta, no surt
+    a la cerca del projecte i les seves instantànies van al `.versions/` del vault."""
+
+    @property
+    def nom(self) -> str:
+        return self.cami.stem
+
+    @property
+    def titol(self) -> str:
+        """Com a Obsidian: el nom del fitxer."""
+        return self.cami.stem

@@ -288,9 +288,14 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Sense vault**, el grup Recerca és la carpeta `recerca/` del projecte, com els altres grups. **Amb vault**, el grup mostra el vault, i les fitxes de `recerca/` del projecte no surten a l'arbre però es continuen resolent (§6) i trobant (Ctrl+P, §16).
 - **Què es mostra**: les carpetes i els fitxers de formats coneguts, primer les carpetes i després els fitxers, cadascun en ordre natural sense distingir majúscules. Res que comenci per punt (`.obsidian/`, `.trash/`, `.noto/`…). Les carpetes es llegeixen en desplegar-les.
 - **Formats coneguts**, per l'extensió sense distingir majúscules:
-  - Notes: `.md`. S'obren a Noto (a la fase 1, al panell de consulta).
+  - Notes: `.md`. S'obren a l'editor de Noto (vegeu *Notes del vault*, a sota).
   - PDF: `.pdf`.
   - Documents d'office: `.odt`, `.ods`, `.odp`, `.odg`, `.doc`, `.docx`, `.rtf`, `.xls`, `.xlsx`, `.ppt`, `.pptx`.
   - Imatges: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.bmp`, `.tif`, `.tiff`, `.avif`, `.heic`.
   - Els PDF, els documents i les imatges s'obren amb el programa del sistema, només quan s'activen (doble clic o Retorn), no en passar-hi amb les fletxes.
 - Si el vault no hi és (un disc desconnectat), el grup ho diu i no s'hi pot obrir res; l'associació es conserva.
+- **Notes del vault** (`vault.NotaVault`): un clic (o passar-hi amb les fletxes) l'obre a l'editor, com un capítol; el menú contextual també la pot posar al panell de consulta.
+  - El **títol** és el nom del fitxer sense `.md`, com a Obsidian; no es mira `titol:` ni el primer `#`.
+  - No és del projecte: **no compta** al manuscrit ni al diari, no surt a la cerca a tot el projecte ni a la llista de marques, i no té metadades de capítol.
+  - Es desa com un capítol (desat automàtic o Ctrl+S, conflictes amb canvis externs, P3). Les **instantànies** (P4: la de la primera edició de la sessió, Ctrl+Alt+S, Ctrl+Alt+V, el que es descarta) van al `.versions/` **del vault**, amb el camí relatiu al vault i les regles de §9. Obsidian no mostra les carpetes que comencen per punt.
+  - La **còpia de recuperació** i la **posició del cursor** es guarden com les del projecte, amb el vault com a arrel; en obrir el projecte, també s'ofereix recuperar les notes del vault.

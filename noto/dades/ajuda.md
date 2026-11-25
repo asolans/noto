@@ -73,8 +73,10 @@ refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i Esc torna a l'editor.
 A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'ordinador,
 normalment un vault d'Obsidian. Llavors el grup *Recerca* de l'arbre mostra aquest vault
 en lloc de la carpeta `recerca/` del projecte: les carpetes i els fitxers que Noto sap
-obrir. Les notes (`.md`) es consulten al panell de consulta; els PDF, els documents
-d'office i les imatges s'obren amb el programa del sistema amb un doble clic o Retorn.
+obrir. Les notes (`.md`) s'obren a l'editor, com un capítol, però no compten al
+manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els PDF, els
+documents d'office i les imatges s'obren amb el programa del sistema amb un doble clic o
+Retorn.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 
 ## Enllaços

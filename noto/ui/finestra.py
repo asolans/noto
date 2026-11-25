@@ -170,6 +170,7 @@ class FinestraPrincipal(QMainWindow):
         self._tancada = False
         self._items: dict[int, QTreeWidgetItem] = {}
         self.vault: Path | None = None  # el vault de recerca del projecte obert (§19)
+        self._notes_vault: dict[Path, vlt.NotaVault] = {}  # les que s'han obert a l'editor
 
         self.arbre = ArbreProjecte()
         self.arbre.setHeaderLabels([_("Projecte"), _("Paraules")])
@@ -1219,6 +1220,7 @@ class FinestraPrincipal(QMainWindow):
         self.projecte = projecte
         self.element = None
         self.vault = self.vaults.de(arrel)
+        self._notes_vault.clear()
         self._total_en_obrir = projecte.paraules
         self._diccionaris.clear()
         noms = [e.titol for e in projecte.elements()] + [a for e in projecte.elements() for a in e.alies]
@@ -1364,21 +1366,40 @@ class FinestraPrincipal(QMainWindow):
         return entrada if isinstance(entrada, vlt.Entrada) else None
 
     def _obre_del_vault(self, entrada: "vlt.Entrada", activat: bool) -> bool:
-        """Una nota es consulta al panell; un PDF, un document o una imatge s'obren amb el
-        programa del sistema, però només si s'activen (no en passar-hi amb les fletxes)."""
+        """Una nota s'obre a l'editor; un PDF, un document o una imatge, amb el programa del
+        sistema, però només si s'activen (no en passar-hi amb les fletxes)."""
         if entrada.carpeta:
             return False
         if entrada.tipus == vlt.NOTA:
-            try:
-                nota = Element.llegeix(entrada.cami, self.vault or entrada.cami.parent, "")
-            except (OSError, UnicodeDecodeError) as e:
-                QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{entrada.cami}: {e}")
+            nota = self.nota_del_vault(entrada.cami)
+            if nota is None:
                 return False
-            nota.nomes_lectura = True
-            return self.consulta_element(nota)
+            if self.outliner_visible():
+                self.a_outliner.setChecked(False)
+                self.mostra_outliner(False)
+            return nota is self.element or self.obre_element(nota)
         if not activat:
             return False
         return self.obre_fora(entrada.cami)
+
+    def _consulta_del_vault(self, entrada: "vlt.Entrada") -> bool:
+        nota = self.nota_del_vault(entrada.cami)
+        return nota is not None and self.consulta_element(nota)
+
+    def nota_del_vault(self, cami: Path) -> "vlt.NotaVault | None":
+        """La nota del vault, sempre el mateix objecte per a un mateix fitxer (com els elements
+        del projecte): així es conserva què s'ha desat i la instantània de la sessió."""
+        nota = self._notes_vault.get(cami)
+        if nota is not None and (nota.cami.exists() or nota is self.element):
+            return nota
+        try:
+            nota = vlt.NotaVault.llegeix(cami, self.vault if self.vault and cami.is_relative_to(self.vault)
+                                         else cami.parent, "")
+        except (OSError, UnicodeDecodeError) as e:
+            QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{cami}: {e}")
+            return None
+        self._notes_vault[cami] = nota
+        return nota
 
     def obre_fora(self, cami: Path) -> bool:
         """Obre un fitxer amb el programa que hi té associat el sistema."""
@@ -1633,6 +1654,7 @@ class FinestraPrincipal(QMainWindow):
         self.projecte = None
         self.element = None
         self.vault = None
+        self._notes_vault.clear()
         self._permet_tancat = False
         self._avisat_conflicte = False
         self._diccionaris.clear()
@@ -1883,9 +1905,9 @@ class FinestraPrincipal(QMainWindow):
 
     def _te_versions(self) -> bool:
         """Com Fàbula: les instantànies són de capítols i fitxes."""
-        if isinstance(self.element, (Capitol, Fitxa)) and not isinstance(self.element, CopiaEnConflicte):
-            return True
-        self.statusBar().showMessage(_("Les instantànies són de capítols i fitxes."), 4000)
+        if isinstance(self.element, (Capitol, Fitxa, vlt.NotaVault)) and not isinstance(self.element, CopiaEnConflicte):
+            return True  # les d'una nota del vault, al .versions/ del vault (§19)
+        self.statusBar().showMessage(_("Les instantànies són de capítols, fitxes i notes del vault."), 4000)
         return False
 
     def desa_instantania(self) -> Path | None:
@@ -1893,9 +1915,9 @@ class FinestraPrincipal(QMainWindow):
         if not self._te_versions() or not self.desa():
             return None
         e = self.element
-        abans = versions.llista(self.projecte.arrel, e.relatiu)
+        abans = versions.llista(e.arrel, e.relatiu)
         try:
-            cami = versions.desa(self.projecte.arrel, e.relatiu, e.cami.read_bytes())
+            cami = versions.desa(e.arrel, e.relatiu, e.cami.read_bytes())
         except OSError as err:
             QMessageBox.warning(self, _("No s'ha pogut desar la instantània"), str(err))
             return None
@@ -1914,7 +1936,7 @@ class FinestraPrincipal(QMainWindow):
         if not self._te_versions():
             return False
         e = self.element
-        llista = versions.versions(self.projecte.arrel, e.relatiu)
+        llista = versions.versions(e.arrel, e.relatiu)
         if self.editor.document().isModified():
             self._sincronitza_model()
         dialeg = DialegVersions(e.titol, llista, e.paraules, self.editor.font(), self)
@@ -1934,7 +1956,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         e = self.element
         try:
-            versions.desa(self.projecte.arrel, e.relatiu, e.cami.read_bytes())
+            versions.desa(e.arrel, e.relatiu, e.cami.read_bytes())
             text = fitxer.llegeix(versio.cami).text.replace("\r\n", "\n")
         except (OSError, UnicodeDecodeError) as err:
             QMessageBox.warning(self, _("No s'ha pogut recuperar la versió"), str(err))
@@ -2222,7 +2244,8 @@ class FinestraPrincipal(QMainWindow):
     def _menu_vault(self, menu: QMenu, entrada: "vlt.Entrada | None") -> None:
         if entrada is not None and not entrada.carpeta:
             if entrada.tipus == vlt.NOTA:
-                menu.addAction(_("Consulta al panell"), lambda: self._obre_del_vault(entrada, activat=True))
+                menu.addAction(_("Obre"), lambda: self._obre_del_vault(entrada, activat=True))
+                menu.addAction(_("Consulta al panell"), lambda: self._consulta_del_vault(entrada))
             else:
                 menu.addAction(_("Obre"), lambda: self.obre_fora(entrada.cami))
             menu.addSeparator()
@@ -2290,7 +2313,8 @@ class FinestraPrincipal(QMainWindow):
 
     def _item_activat(self, item: QTreeWidgetItem, activat: bool = False) -> None:
         if (entrada := self._entrada_vault(item)) is not None:
-            self._obre_del_vault(entrada, activat)
+            if self._obre_del_vault(entrada, activat) and entrada.tipus == vlt.NOTA:
+                self.editor.setFocus()
             return
         element = item.data(0, ROL_ELEMENT)
         if element is None:
@@ -2355,11 +2379,11 @@ class FinestraPrincipal(QMainWindow):
     def _recorda_posicio(self) -> None:
         """Apunta on és el cursor del document obert, per tornar-hi en obrir-lo (també en un altre moment)."""
         if self.projecte is not None and self.element is not None:
-            self.posicions.recorda(self.projecte.arrel, self.element.relatiu, self.editor.textCursor().position())
+            self.posicions.recorda(self.element.arrel, self.element.relatiu, self.editor.textCursor().position())
 
     def _restaura_posicio(self) -> None:
         """Torna el cursor on era quan es va deixar el document, al mig de la pantalla."""
-        posicio = self.posicions.cursor(self.projecte.arrel, self.element.relatiu)
+        posicio = self.posicions.cursor(self.element.arrel, self.element.relatiu)
         if not posicio:
             return
         cursor = self.editor.textCursor()
@@ -2438,7 +2462,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self._avisat_conflicte = False
         self._t_recuperacio.stop()
-        self.recuperacio.esborra(self.projecte.arrel, self.element.relatiu)
+        self.recuperacio.esborra(self.element.arrel, self.element.relatiu)
         self._mostra_text(conserva_posicio=True)
         self._recompta()
         self._actualitza_titol()
@@ -2965,7 +2989,7 @@ class FinestraPrincipal(QMainWindow):
         if e.document.salt == "\r\n":
             text = text.replace("\n", "\r\n")
         try:
-            self.recuperacio.desa(self.projecte.arrel, e.relatiu, text, e.empremta.resum)
+            self.recuperacio.desa(e.arrel, e.relatiu, text, e.empremta.resum)
         except (OSError, ConflicteExtern) as err:
             self.statusBar().showMessage(_("No s'ha pogut guardar la còpia de recuperació: {}").format(err), 8000)
 
@@ -2973,22 +2997,29 @@ class FinestraPrincipal(QMainWindow):
         """Si l'última sessió no es va tancar bé, ofereix recuperar els canvis que no es van desar."""
         if self.projecte is None:
             return
-        for pendent in self.recuperacio.pendents(self.projecte.arrel):
-            element = next((x for x in self.projecte.elements() if x.relatiu == pendent.relatiu), None)
+        pendents = [(self.projecte.arrel, p) for p in self.recuperacio.pendents(self.projecte.arrel)]
+        if self.vault is not None and self.vault.is_dir():
+            pendents += [(self.vault, p) for p in self.recuperacio.pendents(self.vault)]
+        for arrel, pendent in pendents:
+            if arrel == self.projecte.arrel:
+                element = next((x for x in self.projecte.elements() if x.relatiu == pendent.relatiu), None)
+            else:  # una nota del vault (§19)
+                cami = arrel / pendent.relatiu
+                element = self.nota_del_vault(cami) if cami.is_file() else None
             if element is not None and element.document.text() == pendent.text:
                 self.recuperacio.descarta(pendent)  # ja era al disc
                 continue
             if element is None or self.pregunta_recuperacio(pendent, element) is False:
                 # P4: el que es descarta, o el que ja no té fitxer, va a .versions/.
                 try:
-                    guardat = versions.desa(self.projecte.arrel, pendent.relatiu, pendent.text.encode("utf-8"))
+                    guardat = versions.desa(arrel, pendent.relatiu, pendent.text.encode("utf-8"))
                 except OSError as err:
                     self.statusBar().showMessage(str(err), 8000)
                     continue
                 self.recuperacio.descarta(pendent)
                 self.statusBar().showMessage(
                     _("Els canvis no desats de {} són a {}").format(
-                        pendent.relatiu, guardat.relative_to(self.projecte.arrel).as_posix()
+                        pendent.relatiu, guardat.relative_to(arrel).as_posix()
                     ), 10000,
                 )
                 continue
@@ -3068,7 +3099,7 @@ class FinestraPrincipal(QMainWindow):
             self._vigila(self.element)
         self.editor.document().setModified(False)
         self._t_recuperacio.stop()
-        self.recuperacio.esborra(self.projecte.arrel, self.element.relatiu)
+        self.recuperacio.esborra(self.element.arrel, self.element.relatiu)
         self.projecte.invalida_index()
         if isinstance(self.element, Capitol) and not self._t_diari.isActive():
             self._t_diari.start()
@@ -3108,7 +3139,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.document().setModified(False)
         self._t_autodesat.stop()
         self._t_recuperacio.stop()
-        self.recuperacio.esborra(self.projecte.arrel, self.element.relatiu)
+        self.recuperacio.esborra(self.element.arrel, self.element.relatiu)
         self._mostra_text(conserva_posicio=True)
         self._recompta()
         if guardats is not None:
@@ -3200,9 +3231,9 @@ class FinestraPrincipal(QMainWindow):
             if tria == DESCARTA:
                 self._sincronitza_model()
             try:
-                versions.desa(self.projecte.arrel, self.element.relatiu,
+                versions.desa(self.element.arrel, self.element.relatiu,
                               fitxer_codifica(self.element.document.text(), self.element.bom))
-                self.recuperacio.esborra(self.projecte.arrel, self.element.relatiu)
+                self.recuperacio.esborra(self.element.arrel, self.element.relatiu)
             except OSError:
                 pass  # es queda la còpia de recuperació
         self._t_recuperacio.stop()
