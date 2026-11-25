@@ -4,7 +4,8 @@ Es cerca al text que ja és a memòria (el model del projecte), no en un índex:
 amb un llibre de 160.000 paraules triga uns 18 ms, i 2 ms si el text no ha
 canviat. Així els resultats són exactes, inclouen el que encara no s'ha desat i
 no hi ha res per mantenir al dia. L'índex FTS5 a `.noto/` queda per al vault
-d'Obsidian, que no és a memòria (`00 - Principis.md`, §7).
+d'Obsidian, que no és a memòria (`00 - Principis.md`, §7). Al final, el vault també es
+cerca a memòria, amb les mateixes regles (`vault.Textos`, `01 - Format.md`, §19).
 
 Les regles de comparació són les de la cerca al document (`cerca.py`): sense
 majúscules ni accents si no es demana i amb la tipografia unificada.
@@ -19,8 +20,8 @@ from typing import Iterable
 from .cerca import Cercador, Opcions
 from .projecte import Element, Projecte
 
-# On es cerca.
-TOT, MANUSCRIT, FITXES = "tot", "manuscrit", "fitxes"
+# On es cerca. El vault de recerca es cerca a part (`vault.Textos`, §19).
+TOT, MANUSCRIT, FITXES, VAULT = "tot", "manuscrit", "fitxes", "vault"
 
 # Quant context es mostra a cada costat de la coincidència (en caràcters).
 CONTEXT = 40

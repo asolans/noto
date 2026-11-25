@@ -32,6 +32,8 @@ from PySide6.QtWidgets import (
 from ..i18n import _, ngettext
 from ..nucli import cerca_projecte as cp
 from ..nucli.cerca import Opcions
+from pathlib import Path
+
 from ..nucli.projecte import Capitol
 from .arbre import nom_visible
 
@@ -99,6 +101,7 @@ class PanellCercaProjecte(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.font_textos: Font | None = None
+        self.vault: Path | None = None
         self._cerca = cp.CercaProjecte()
         self.resultat: cp.Resultat | None = None
 
@@ -164,6 +167,16 @@ class PanellCercaProjecte(QWidget):
     def opcions(self) -> Opcions:
         return Opcions(self.majuscules.isChecked(), self.accents.isChecked(), self.paraula.isChecked())
 
+    def posa_vault(self, vault: Path | None) -> None:
+        """L'àmbit «Al vault de recerca», només si el projecte en té un."""
+        self.vault = vault
+        hi_es = vault is not None
+        index = self.ambit.findData(cp.VAULT)
+        if hi_es and index < 0:
+            self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
+        elif not hi_es and index >= 0:
+            self.ambit.removeItem(index)  # si era el triat, es torna a cercar al que queda
+
     def oblida(self) -> None:
         """S'ha obert un altre projecte: fora resultats i memòria cau."""
         self._cerca.oblida()
@@ -203,9 +216,14 @@ class PanellCercaProjecte(QWidget):
         self.resum.setText(resum)
         for doc in r.documents:
             e = doc.clau
-            grup = _("Manuscrit") if isinstance(e, Capitol) else nom_visible(e.grup)
-            pare = QTreeWidgetItem([f"{e.titol}  ({doc.total})"])
-            pare.setToolTip(0, f"{grup} · {e.relatiu}")
+            if isinstance(e, Path):  # una nota del vault: el camí (el vault, el posa la finestra)
+                relatiu = e.relative_to(self.vault).as_posix() if self.vault and e.is_relative_to(self.vault) else str(e)
+                titol, consell = e.stem, f"{nom_visible('recerca')} · {relatiu}"
+            else:
+                grup = _("Manuscrit") if isinstance(e, Capitol) else nom_visible(e.grup)
+                titol, consell = e.titol, f"{grup} · {e.relatiu}"
+            pare = QTreeWidgetItem([f"{titol}  ({doc.total})"])
+            pare.setToolTip(0, consell)
             pare.setData(0, ROL_ELEMENT, e)
             f = pare.font(0)
             f.setBold(True)

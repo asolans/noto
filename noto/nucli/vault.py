@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import posixpath
 from dataclasses import dataclass
 from pathlib import Path
 
-from .noms import ordre_natural
+from . import fitxer
+from .noms import nom_lliure, ordre_natural
 from .projecte import Element
 
 NOTA = "nota"
@@ -154,6 +156,73 @@ class Index:
             return n
 
         return min(candidats, key=lambda r: (-comu(r), r.count("/"), ordre_natural(r)))
+
+
+class Textos:
+    """El text de les notes del vault per cercar-hi (§19), a memòria com el del projecte.
+
+    Cada nota es llegeix la primera vegada i es torna a llegir només si li canvia la mida o
+    la data; una nota que no és UTF-8 no es cerca. Els salts de línia són sempre `\n`."""
+
+    def __init__(self, arrel: Path):
+        self.arrel = Path(arrel)
+        self._cau: dict[str, tuple[int, int, str | None]] = {}
+
+    def textos(self) -> list[tuple[Path, str]]:
+        """(camí, text) de cada nota, en ordre natural pel camí."""
+        resultat, vius = [], set()
+        for relatiu in sorted(fitxers(self.arrel), key=ordre_natural):
+            if tipus_de(relatiu) != NOTA:
+                continue
+            cami = self.arrel / relatiu
+            try:
+                st = os.stat(cami)
+            except OSError:
+                continue
+            vius.add(relatiu)
+            desat = self._cau.get(relatiu)
+            if desat is None or desat[0] != st.st_size or desat[1] != st.st_mtime_ns:
+                try:
+                    text = cami.read_bytes().decode("utf-8").removeprefix("\ufeff").replace("\r\n", "\n")
+                except (OSError, UnicodeDecodeError):
+                    text = None
+                desat = (st.st_size, st.st_mtime_ns, text)
+                self._cau[relatiu] = desat
+            if desat[2] is not None:
+                resultat.append((cami, desat[2]))
+        self._cau = {k: v for k, v in self._cau.items() if k in vius}
+        return resultat
+
+
+PAPERERA_SISTEMA = "system"
+PAPERERA_LOCAL = "local"
+TRASH = ".trash"
+
+
+def config_obsidian(arrel: Path) -> dict:
+    """`.obsidian/app.json` del vault, només per llegir (P6); buit si no n'hi ha."""
+    try:
+        dades = json.loads((Path(arrel) / ".obsidian" / "app.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dades if isinstance(dades, dict) else {}
+
+
+def paperera(arrel: Path) -> str:
+    """On van els fitxers retirats, com a Obsidian (*Deleted files*): a la paperera del sistema
+    (el normal) o a `.trash/` del vault. Si Obsidian els esborra del tot (`none`), Noto no:
+    van a `.trash/` (P4)."""
+    return PAPERERA_SISTEMA if config_obsidian(arrel).get("trashOption", "system") == "system" else PAPERERA_LOCAL
+
+
+def a_trash(arrel: Path, cami: Path) -> Path:
+    """Mou el fitxer o la carpeta a `.trash/` del vault, com Obsidian (pel nom, i amb un número
+    si ja n'hi ha un d'igual). Torna on ha anat a parar."""
+    carpeta = Path(arrel) / TRASH
+    carpeta.mkdir(exist_ok=True)
+    desti = nom_lliure(carpeta, cami.stem if cami.is_file() else cami.name, cami.suffix if cami.is_file() else "")
+    fitxer.reintenta(os.replace, cami, desti)
+    return desti
 
 
 class NotaVault(Element):

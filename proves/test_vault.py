@@ -111,3 +111,50 @@ class EnllacALaColumna(unittest.TestCase):
         self.assertIsNone(a_la_columna(linia, 19, fins_al_final=False))
         self.assertTrue(a_la_columna(linia, 24).adjunt)
         self.assertIsNone(a_la_columna(linia, 2))
+
+
+class Seccions(unittest.TestCase):
+    TEXT = (
+        "---\ntitol: x\n# no és una capçalera\n---\n"
+        "# Fonts\n\nIntro.\n\n## Arxius: municipals\n\nText llarg\namb dues línies ^bloc-1\n\n"
+        "```\n# Codi\n```\n\n# Altres\n\n## Arxius municipals\n\n- a\n- b\n\n^llista\n"
+    )
+
+    def posicio(self, seccio):
+        from noto.nucli import seccions
+        return seccions.posicio(self.TEXT, seccio)
+
+    def test_capcaleres(self):
+        t = self.TEXT
+        self.assertEqual(self.posicio("Fonts"), t.index("# Fonts"))
+        self.assertEqual(self.posicio("arxius MUNICIPALS"), t.index("## Arxius:"))  # sense : ni majúscules
+        self.assertEqual(self.posicio("Altres#Arxius municipals"), t.index("## Arxius municipals"))
+        self.assertEqual(self.posicio("No hi és#Altres"), t.index("# Altres"))  # com a mínim, la darrera
+        self.assertIsNone(self.posicio("Codi"))
+        self.assertIsNone(self.posicio("no és una capçalera"))
+        self.assertIsNone(self.posicio("Res"))
+
+    def test_blocs(self):
+        t = self.TEXT
+        self.assertEqual(self.posicio("^bloc-1"), t.index("Text llarg"))
+        self.assertEqual(self.posicio("^llista"), t.index("- a"))  # l'id sol: el bloc d'abans
+        self.assertIsNone(self.posicio("^cap"))
+
+
+class TextosDelVault(unittest.TestCase):
+    def test_es_llegeixen_un_cop_i_quan_canvien(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            arrel = Path(tmp)
+            (arrel / "a").mkdir()
+            (arrel / "a/Una.md").write_text("u", encoding="utf-8", newline="\n")
+            (arrel / "Dues.md").write_bytes(b"\xef\xbb\xbfd\r\nd")
+            (arrel / "Mala.md").write_bytes(b"\xff\xfe")
+            (arrel / "foto.png").write_bytes(b"x")
+            textos = vault.Textos(arrel)
+            self.assertEqual([(c.name, t) for c, t in textos.textos()], [("Una.md", "u"), ("Dues.md", "d\nd")])  # pel camí: a/Una abans de Dues
+            (arrel / "a/Una.md").write_text("canviada", encoding="utf-8", newline="\n")
+            os.utime(arrel / "a/Una.md", ns=(1, 1))
+            self.assertEqual(dict((c.name, t) for c, t in textos.textos())["Una.md"], "canviada")
+            (arrel / "Dues.md").unlink()
+            self.assertEqual([c.name for c, _t in textos.textos()], ["Una.md"])

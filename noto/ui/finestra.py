@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import html
+import json
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction, QActionGroup, QDesktopServices, QFont, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
@@ -44,6 +45,7 @@ from ..nucli import cerca_projecte as cp
 from ..nucli import notes_peu
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
+from ..nucli import seccions
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -177,6 +179,7 @@ class FinestraPrincipal(QMainWindow):
         self.vault: Path | None = None  # el vault de recerca del projecte obert (§19)
         self._notes_vault: dict[Path, vlt.NotaVault] = {}  # les que s'han obert a l'editor
         self._index_vault: vlt.Index | None = None  # per resoldre els enllaços (es fa quan cal)
+        self._textos_vault: vlt.Textos | None = None  # per cercar-hi (es llegeix quan cal)
         # Ves → Enrere / Endavant: (document, cursor) dels documents d'on s'ha sortit.
         self._enrere: list[tuple[Element, int]] = []
         self._endavant: list[tuple[Element, int]] = []
@@ -254,7 +257,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.nomes_lectura.connect(lambda: self.statusBar().showMessage(
             _("El panell de consulta és només per llegir: s'escriu a l'editor."), 4000))
         self.consulta.editor.enllac_seguit.connect(
-            lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta))
+            lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta, des_del_panell=True))
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
@@ -480,7 +483,7 @@ class FinestraPrincipal(QMainWindow):
         projecte.addSection(_("Crea"))
         self.accions_projecte += [
             accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol, projecte),
-            accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], self.nova_fitxa, projecte),
+            accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], lambda: self.nova_fitxa(), projecte),
         ]
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
@@ -1027,7 +1030,20 @@ class FinestraPrincipal(QMainWindow):
         if self.projecte is None:
             return []
         obert = self.editor.text_cru() if self.element is not None else None
+        if ambit == cp.VAULT:
+            return self._textos_del_vault(obert)
         return cp.textos(self.projecte, ambit, self.element, obert)
+
+    def _textos_del_vault(self, obert: str | None) -> list:
+        """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19)."""
+        if self.vault is None or not self.vault.is_dir():
+            return []
+        if self._textos_vault is None or self._textos_vault.arrel != self.vault:
+            self._textos_vault = vlt.Textos(self.vault)
+        textos = self._textos_vault.textos()
+        if isinstance(self.element, vlt.NotaVault) and obert is not None:
+            textos = [(c, obert if c == self.element.cami else t) for c, t in textos]
+        return textos
 
     def _obre_coincidencia(self, element: Element, consulta: str, opcions: OpcionsCerca,
                            ordinal: int, ves: bool) -> bool:
@@ -1035,6 +1051,10 @@ class FinestraPrincipal(QMainWindow):
         queda oberta amb la mateixa consulta, perquè F3 continuï pel document)."""
         if self.outliner_visible():
             self.mostra_outliner(False)
+        if isinstance(element, Path):  # una nota del vault
+            element = self.nota_del_vault(element)
+            if element is None:
+                return False
         if element is not self.element and not self.obre_element(element):
             return False
         text = self.editor.text_cru()
@@ -1308,6 +1328,7 @@ class FinestraPrincipal(QMainWindow):
         self.element = None
         self.vault = self.vaults.de(arrel)
         self._notes_vault.clear()
+        self._textos_vault = None
         self._index_vault = None
         self._enrere.clear()
         self._endavant.clear()
@@ -1333,6 +1354,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_cerca_projecte.setEnabled(True)
         self.a_llista_marques.setEnabled(True)
         self.cerca_projecte.oblida()
+        self.cerca_projecte.posa_vault(self.vault)
         self.marques.oblida()
         self.consulta.buida()  # era d'un altre projecte
         self.consulta.hide()
@@ -1509,6 +1531,58 @@ class FinestraPrincipal(QMainWindow):
         self._notes_vault[cami] = nota
         return nota
 
+    def paperera_del_sistema(self, cami: Path) -> bool:
+        """Mou el fitxer a la paperera del sistema (a part, perquè les proves no hi toquin)."""
+        resultat = QFile.moveToTrash(str(cami))
+        return bool(resultat[0] if isinstance(resultat, tuple) else resultat)
+
+    def retira_del_vault(self, entrada: "vlt.Entrada") -> bool:
+        """Botó dret → Retira a la paperera (o Supr): un fitxer o una carpeta del vault van a la
+        paperera del sistema o a `.trash/`, com ho faria Obsidian (§19). No s'esborra res."""
+        if self.vault is None or entrada.cami == self.vault or not entrada.cami.exists():
+            return False
+        relatiu = entrada.cami.relative_to(self.vault).as_posix()
+        local = vlt.paperera(self.vault) == vlt.PAPERERA_LOCAL
+        on = _(".trash/ del vault") if local else _("la paperera del sistema")
+        que = _("la carpeta «{}» i tot el que hi ha a dins").format(relatiu) if entrada.carpeta else f"«{relatiu}»"
+        if QMessageBox.question(self, _("Retira a la paperera"),
+                                _("Es mourà {} a {}. No s'esborra: s'hi pot recuperar.").format(que, on)
+                                ) != QMessageBox.StandardButton.Yes:
+            return False
+        dins = lambda c: c == entrada.cami or c.is_relative_to(entrada.cami)  # noqa: E731
+        obert = self.element is not None and dins(self.element.cami)
+        if obert and not self.deixa_document():
+            return False
+        try:
+            if local or not self.paperera_del_sistema(entrada.cami):
+                desti = vlt.a_trash(self.vault, entrada.cami)
+                on = desti.relative_to(self.vault).as_posix()
+        except OSError as e:
+            QMessageBox.warning(self, _("No s'ha pogut retirar"), str(e))
+            return False
+        if self.consulta.element is not None and dins(self.consulta.element.cami):
+            self.consulta.buida()
+            if self.a_consulta.isChecked():
+                self.a_consulta.trigger()
+        for cami in [c for c in self._notes_vault if dins(c)]:
+            del self._notes_vault[cami]
+        if obert:
+            self.recuperacio.esborra(self.element.arrel, self.element.relatiu)
+            self._t_recuperacio.stop()
+            self.element = None
+        if self._index_vault is not None:
+            self._index_vault.invalida()
+        self._refresca_arbre()
+        if obert and not self.enrere():  # el document d'abans o, si no n'hi ha, el primer
+            primer = (self.projecte.capitols or self.projecte.fitxes or [None])[0]
+            if primer is not None:
+                self.obre_element(primer)
+            else:
+                self.editor.posa_text("")
+                self._actualitza_titol()
+        self.statusBar().showMessage(_("{} s'ha mogut a {}.").format(relatiu, on), 8000)
+        return True
+
     def obre_fora(self, cami: Path) -> bool:
         """Obre un fitxer amb el programa que hi té associat el sistema."""
         if not cami.exists():
@@ -1535,6 +1609,8 @@ class FinestraPrincipal(QMainWindow):
         self.vaults.posa(self.projecte.arrel, vault)
         self.vault = vault
         self._index_vault = None
+        self._textos_vault = None
+        self.cerca_projecte.posa_vault(vault)
         self._refresca_arbre()
         self._mostra_grup_vault()
         self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)
@@ -1547,6 +1623,8 @@ class FinestraPrincipal(QMainWindow):
         self.vaults.posa(self.projecte.arrel, None)
         self.vault = None
         self._index_vault = None
+        self._textos_vault = None
+        self.cerca_projecte.posa_vault(None)
         self._refresca_arbre()
         return True
 
@@ -1766,6 +1844,8 @@ class FinestraPrincipal(QMainWindow):
         self.vault = None
         self._notes_vault.clear()
         self._index_vault = None
+        self._textos_vault = None
+        self.cerca_projecte.posa_vault(None)
         self._enrere.clear()
         self._endavant.clear()
         self._actualitza_historial()
@@ -1959,11 +2039,15 @@ class FinestraPrincipal(QMainWindow):
         self._cursor_al_final()
         return capitol
 
-    def nova_fitxa(self) -> Fitxa | None:
-        """Ctrl+Maj+N: una fitxa al grup seleccionat (o el que es triï)."""
+    def nova_fitxa(self, titol: str | None = None) -> Fitxa | None:
+        """Ctrl+Maj+N: una fitxa al grup seleccionat (o el que es triï). Amb `titol` (la d'un
+        enllaç que no porta enlloc), el grup sempre es tria i el títol ja hi és."""
+        if titol is None and not self.outliner_visible() and (
+                entrada := self._entrada_vault(self._item_seleccionat())) is not None:
+            return self.nova_nota_vault(entrada.cami if entrada.carpeta else entrada.cami.parent)
         if not self._prepara_operacio():
             return None
-        item = self._item_seleccionat()
+        item = self._item_seleccionat() if titol is None else None
         actual = None
         while item is not None:
             if item.data(0, ROL_GRUP) and item.data(0, ROL_GRUP) != GRUP_MANUSCRIT:
@@ -1975,7 +2059,8 @@ class FinestraPrincipal(QMainWindow):
         grup = actual or self.demana_grup(grups, None)
         if grup is None:
             return None
-        titol = self.demana_titol(_("Fitxa nova"), _("Títol de la fitxa ({}):").format(nom_visible(grup)))
+        if titol is None:
+            titol = self.demana_titol(_("Fitxa nova"), _("Títol de la fitxa ({}):").format(nom_visible(grup)))
         if titol is None:
             return None
         try:
@@ -2210,7 +2295,10 @@ class FinestraPrincipal(QMainWindow):
         return self.mou_capitol(capitol, nova)
 
     def retira_element(self) -> bool:
-        """Mou el capítol o la fitxa seleccionats a .paperera/ (P4)."""
+        """Mou el capítol o la fitxa seleccionats a .paperera/ (P4). Un fitxer del vault va a la
+        paperera que diu Obsidian."""
+        if (entrada := self._entrada_vault(self._item_seleccionat())) is not None and not self.outliner_visible():
+            return self.retira_del_vault(entrada)
         element = self._element_seleccionat()
         if element is None or isinstance(element, CopiaEnConflicte):
             if isinstance(element, CopiaEnConflicte) and element is self.element:
@@ -2366,6 +2454,12 @@ class FinestraPrincipal(QMainWindow):
             else:
                 menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
             menu.addSeparator()
+        if self.vault is not None and self.vault.is_dir():
+            carpeta = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
+            menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(carpeta))
+        if entrada is not None and entrada.cami != self.vault:
+            menu.addAction(_("&Retira a la paperera…"), lambda: self.retira_del_vault(entrada))
+        menu.addSeparator()
         menu.addAction(self.accions["vault_recerca"])
         if self.vault is not None:
             menu.addAction(self.accions["treu_vault"])
@@ -2537,23 +2631,38 @@ class FinestraPrincipal(QMainWindow):
                 return trobat
         return None
 
-    def segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False) -> bool:
-        """Ctrl+clic o Alt+Retorn: obre on porta l'enllaç. Una nota o un capítol, a l'editor
-        (Alt+← hi torna) o, amb `consulta` (Ctrl+Maj+clic), al panell de consulta; un PDF, un
-        document o una imatge, amb el programa del sistema."""
+    def segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False,
+                       des_del_panell: bool = False) -> bool:
+        """Ctrl+clic o Alt+Retorn: obre on porta l'enllaç, a la secció o al bloc si en diu un.
+        Una nota o un capítol, a l'editor (Alt+← hi torna) o, amb `consulta` (Ctrl+Maj+clic), al
+        panell de consulta; un PDF, un document o una imatge, amb el programa del sistema. Si no
+        es troba, s'ofereix crear la nota. `des_del_panell`: l'enllaç és al panell de consulta."""
         if enllac is None:
             enllac = self.editor.enllac_al_cursor()
             if enllac is None:
                 self.statusBar().showMessage(_("El cursor no és en cap enllaç [[…]]."), 4000)
                 return False
         origen = origen or self.element
-        if not enllac.desti:
-            self.statusBar().showMessage(_("Els enllaços dins del mateix document encara no se segueixen."), 4000)
-            return False
+        if not enllac.desti:  # [[#secció]]: al mateix document, on es veu
+            if not enllac.seccio or origen is None:
+                return False
+            if des_del_panell or (consulta and origen is self.consulta.element):
+                return self._ves_a_seccio(self.consulta.editor, enllac.seccio)
+            if consulta:
+                return self.consulta_element(origen) and self._ves_a_seccio(self.consulta.editor, enllac.seccio)
+            d_on = (self.element, self.editor.textCursor().position())
+            if not self._ves_a_seccio(self.editor, enllac.seccio):
+                return False
+            self._enrere.append(d_on)  # Alt+← torna d'on s'ha saltat
+            del self._enrere[:-MAX_HISTORIAL]
+            self._endavant.clear()
+            self._actualitza_historial()
+            return True
         desti = self.destinacio(enllac.desti, origen)
         if desti is None:
-            self.statusBar().showMessage(_("No es troba «{}», ni al projecte ni al vault.").format(enllac.desti), 6000)
-            return False
+            desti = self.crea_nota_enllacada(enllac.desti, origen)
+            if desti is None:
+                return False
         if isinstance(desti, Path):
             if vlt.tipus_de(desti) != vlt.NOTA:
                 return self.obre_fora(desti)
@@ -2561,14 +2670,144 @@ class FinestraPrincipal(QMainWindow):
             if desti is None:
                 return False
         if consulta:
-            return self.consulta_element(desti)
+            if not self.consulta_element(desti):
+                return False
+            if enllac.seccio:
+                self._ves_a_seccio(self.consulta.editor, enllac.seccio)
+            return True
         if self.outliner_visible():
             self.a_outliner.setChecked(False)
             self.mostra_outliner(False)
         if desti is not self.element and not self.obre_element(desti):
             return False
+        if enllac.seccio:
+            self._ves_a_seccio(self.editor, enllac.seccio)
         self.editor.setFocus()
         return True
+
+    def _ves_a_seccio(self, editor: Editor, seccio: str) -> bool:
+        """Posa el cursor de l'editor (o del panell de consulta) a la secció o al bloc, a dalt."""
+        text = editor.text_cru()
+        posicio = seccions.posicio(text, seccio)
+        if posicio is None:
+            que = _("el bloc") if seccio.startswith("^") else _("la secció")
+            self.statusBar().showMessage(_("No es troba {} «{}».").format(que, seccio), 5000)
+            return False
+        (posicio, _fi), = a_utf16(text, [(posicio, posicio)])
+        cursor = editor.textCursor()
+        cursor.setPosition(posicio)
+        editor.setTextCursor(cursor)
+        editor.mostra_cursor_a_dalt()
+        return True
+
+    # Caràcters que no pot tenir el nom d'un fitxer (a Windows) ni, per tant, una nota nova.
+    _NO_VALEN_AL_NOM = set('*"\\<>:|?')
+
+    def _parts_del_nom(self, nom: str) -> list[str] | None:
+        """Els trams d'un nom de nota (`carpeta/nota`), o None (i ho diu) si no pot ser un fitxer."""
+        parts = nom.replace("\\", "/").strip().strip("/").split("/")
+        if any(not p.strip() or p.startswith(".") or self._NO_VALEN_AL_NOM & set(p) for p in parts):
+            self.statusBar().showMessage(_("«{}» no pot ser el nom d'un fitxer.").format(nom), 6000)
+            return None
+        return [p.strip() for p in parts]
+
+    def nova_nota_vault(self, carpeta: Path | None = None) -> "vlt.NotaVault | None":
+        """Botó dret → Nota nova… (o Ctrl+Maj+N dins del vault): una nota buida a la carpeta del
+        vault seleccionada, que s'obre a l'editor. El nom no porta `.md`: s'hi afegeix (§19)."""
+        if self.vault is None or not self.vault.is_dir():
+            return None
+        carpeta = carpeta or self.vault
+        nom = self.demana_titol(_("Nota nova"), _("Nom de la nota (a {}):").format(
+            carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")))
+        if nom is None:
+            return None
+        parts = self._parts_del_nom(nom)
+        if parts is None:
+            return None
+        if vlt.tipus_de(parts[-1]) != vlt.NOTA:
+            parts[-1] += ".md"
+        cami = carpeta.joinpath(*parts)
+        if not cami.resolve().is_relative_to(self.vault.resolve()):
+            return None
+        if cami.exists() or any(p.name.casefold() == cami.name.casefold() for p in
+                                (cami.parent.iterdir() if cami.parent.is_dir() else [])):
+            QMessageBox.warning(self, _("Nota nova"), _("Ja hi ha un fitxer amb aquest nom: {}").format(
+                cami.relative_to(self.vault).as_posix()))
+            return None
+        if not self._prepara_operacio():
+            return None
+        try:
+            cami.parent.mkdir(parents=True, exist_ok=True)
+            fitxer.desa(cami, "", empremta=None)
+        except (OSError, ConflicteExtern) as e:
+            QMessageBox.warning(self, _("No s'ha pogut crear la nota"), str(e))
+            return None
+        if self._index_vault is not None:
+            self._index_vault.invalida()
+        self._refresca_arbre()
+        nota = self.nota_del_vault(cami)
+        if nota is not None and self.obre_element(nota):
+            self.editor.setFocus()
+        return nota
+
+    def carpeta_notes_noves(self, origen: Element | None) -> Path:
+        """On crea Obsidian les notes noves (`.obsidian/app.json`, *Default location for new
+        notes*): a l'arrel del vault (el normal), a la carpeta de la nota d'on es ve o en una
+        carpeta triada."""
+        try:
+            config_ = json.loads((self.vault / ".obsidian" / "app.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            config_ = {}
+        lloc = config_.get("newFileLocation") if isinstance(config_, dict) else None
+        if lloc == "current" and isinstance(origen, vlt.NotaVault) and origen.cami.is_relative_to(self.vault):
+            return origen.cami.parent
+        if lloc == "folder" and isinstance(carpeta := config_.get("newFileFolderPath"), str) and carpeta.strip("/"):
+            desti = (self.vault / carpeta.strip("/")).resolve()
+            if desti.is_relative_to(self.vault.resolve()):
+                return desti
+        return self.vault
+
+    def pregunta_crea_nota(self, nom: str, on: str) -> bool:
+        resposta = QMessageBox.question(
+            self, _("Nota nova"), _("No hi ha cap «{}». Vols crear-la a {}?").format(nom, on))
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def crea_nota_enllacada(self, desti: str, origen: Element | None) -> "Path | Element | None":
+        """Un enllaç que no porta enlloc: s'ofereix crear la nota, al vault (on ho faria Obsidian)
+        o, si el projecte no en té, com una fitxa del projecte."""
+        nom = desti.strip()
+        tipus = vlt.tipus_de(nom)
+        if tipus not in (None, vlt.NOTA):  # un PDF o una imatge no es creen
+            self.statusBar().showMessage(_("No es troba «{}», ni al projecte ni al vault.").format(nom), 6000)
+            return None
+        parts = self._parts_del_nom(nom)
+        if parts is None:
+            return None
+        if self.vault is None or not self.vault.is_dir():
+            if self.projecte is None or not self.pregunta_crea_nota(nom, _("una fitxa del projecte")):
+                return None
+            return self.nova_fitxa(titol=parts[-1])
+        base = self.vault if len(parts) > 1 else self.carpeta_notes_noves(origen)
+        if tipus is None:
+            parts[-1] += ".md"
+        cami = base.joinpath(*parts)
+        if not cami.resolve().is_relative_to(self.vault.resolve()):
+            return None
+        relatiu = cami.relative_to(self.vault).as_posix()
+        if not cami.exists():
+            if not self.pregunta_crea_nota(cami.stem, _("{} (al vault)").format(relatiu)):
+                return None
+            try:
+                cami.parent.mkdir(parents=True, exist_ok=True)
+                fitxer.desa(cami, "", empremta=None)
+            except (OSError, ConflicteExtern) as e:
+                QMessageBox.warning(self, _("No s'ha pogut crear la nota"), str(e))
+                return None
+            self.statusBar().showMessage(_("Nota nova: {}").format(relatiu), 5000)
+        if self._index_vault is not None:
+            self._index_vault.invalida()
+        self._refresca_arbre()
+        return cami
 
     def enrere(self) -> bool:
         """Alt+←: el document d'on s'ha vingut, al mateix lloc."""

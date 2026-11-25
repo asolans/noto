@@ -50,7 +50,8 @@ poden canviar al panell de metadades (F9).
 *Edita → Cerca a tot el projecte…* (Ctrl+Maj+I) cerca a tots els capítols i fitxes, també
 el que encara no s'ha desat. Ocupa el lloc de l'arbre, amb els resultats agrupats per
 document. Com a la cerca del document, no distingeix majúscules ni accents si no ho
-demanes, i `l'Anna` troba `l’Anna`. Es pot cercar només al manuscrit o només a les fitxes.
+demanes, i `l'Anna` troba `l’Anna`. Es pot cercar només al manuscrit, només a les fitxes
+o, si el projecte en té, al vault de recerca (totes les notes del vault).
 Amb la fletxa avall passes als resultats, i moure-t'hi obre cada lloc a l'editor sense
 sortir de la llista; Retorn hi va. La barra de cerca de l'editor es queda amb la mateixa
 cerca, perquè F3 continuï pel document. Esc torna a l'arbre.
@@ -82,6 +83,9 @@ manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els 
 documents d'office i les imatges s'obren amb el programa del sistema amb un doble clic o
 Retorn. Amb el botó dret, una nota també es pot obrir al panell de consulta, per llegir-la
 al costat del capítol; *Ves → Consulta un document…* també troba les notes del vault.
+Amb el botó dret també es crea una *Nota nova* a la carpeta seleccionada (només el nom: el
+`.md` s'hi posa sol; Ctrl+Maj+N fa el mateix dins del vault) i es retira un fitxer o una
+carpeta a la paperera (Supr), la del sistema o la `.trash/` del vault, com ho tingui Obsidian.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 
 ## Enllaços
@@ -94,6 +98,10 @@ al costat del capítol; *Ves → Consulta un document…* també troba les notes
   una imatge, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.
 - Un enllaç d'un capítol o d'una fitxa es busca primer al projecte i després al vault; un
   de les notes del vault, al revés.
+- `[[nota#Secció]]` i `[[nota#^bloc]]` porten a aquell lloc de la nota; `[[#Secció]]`, a una
+  secció del mateix document.
+- Si un enllaç no porta enlloc, Noto pregunta si vols crear la nota: al vault, a la carpeta
+  on la crearia Obsidian, o, si el projecte no té vault, com una fitxa.
 - *Ves → Enrere* i *Endavant* (Alt+← i Alt+→, o els botons `<` i `>` de la barra) tornen als
   documents on eres, al mateix lloc. Mantenint premut un botó, o amb el botó dret, surt la
   llista dels documents per anar a qualsevol d'ells.

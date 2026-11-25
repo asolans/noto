@@ -50,6 +50,8 @@ class BaseFinestra(AmbCopia):
         QMessageBox.warning = staticmethod(lambda *a, **k: self.missatges.append(a[1]))
         self._bloqueja_dialegs()
         self.f = FinestraPrincipal()
+        # Mai la paperera de debò de l'usuari: sense, va a .trash/ del vault.
+        self.f.paperera_del_sistema = lambda cami: False
         self.assertTrue(self.f.obre_projecte(self.projecte))
 
     def tearDown(self):
@@ -167,6 +169,7 @@ class Finestra(BaseFinestra):
         self.f._tancada = True
         self.f._t_recuperacio.stop()
         self.f = FinestraPrincipal()
+        self.f.paperera_del_sistema = lambda cami: False  # mai la de debò
         self.f.pregunta_recuperacio = lambda pendent, element: True
         self.assertTrue(self.f.obre_projecte(self.projecte))
         self.f.ofereix_recuperacio()
@@ -1302,6 +1305,7 @@ class Laterals(BaseFinestra):
         self.f.a_arbre.trigger()
         self.f.close()
         self.f = FinestraPrincipal()
+        self.f.paperera_del_sistema = lambda cami: False  # mai la de debò
         self.f.show()
         self.assertFalse(self.f.a_arbre.isChecked())
         self.assertFalse(self.f.arbre.isVisible())
@@ -2829,6 +2833,7 @@ class VaultDeRecerca(BaseFinestra):
         self.f.editor.document().setModified(False)
         self.f.close()
         self.f = FinestraPrincipal()
+        self.f.paperera_del_sistema = lambda cami: False  # mai la de debò
         self.f.obre_fora = lambda cami: True
         self.f.pregunta_recuperacio = lambda pendent, element: True
         self.assertTrue(self.f.obre_projecte(self.projecte))
@@ -2836,13 +2841,17 @@ class VaultDeRecerca(BaseFinestra):
         self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
         self.assertEqual(self.f.editor.text_cru(), text)
 
-    def test_supr_no_retira_res_del_vault(self):
+    def test_supr_al_vault_no_retira_el_document_obert(self):
         self.tria()
+        obert = self.f.element
         idea = self.fill(self.grup_recerca(), "Idea")
         self.f.arbre.setCurrentItem(idea)
-        self.assertIsNone(self.f._element_seleccionat())
-        self.assertFalse(self.f.retira_element())
-        self.assertTrue((self.vault / "Idea.md").exists())
+        self.assertIsNone(self.f._element_seleccionat())  # F2 i la resta no hi fan res
+        self.assertTrue(self.f.retira_element())  # Supr: la nota, no el capítol obert
+        self.assertFalse((self.vault / "Idea.md").exists())
+        self.assertTrue((self.vault / ".trash/Idea.md").exists())
+        self.assertTrue(obert.cami.exists())
+        self.assertIs(self.f.element, obert)
 
     def test_es_conserva_el_que_era_desplegat(self):
         self.tria()
@@ -2926,6 +2935,7 @@ class SeguirEnllacos(BaseFinestra):
     def test_enllac_trencat_o_sense_enllac(self):
         self.f.obre_element(self.capitol("30-consectetur.md"))
         element = self.f.element
+        self.f.pregunta_crea_nota = lambda nom, on: False
         self.cursor_a("[[Inexistent")
         self.assertFalse(self.f.segueix_enllac())
         cursor = self.f.editor.textCursor()
@@ -3055,3 +3065,230 @@ class SeguirEnllacos(BaseFinestra):
         QTest.keyClick(self.f.arbre, Qt.Key.Key_Space)
         self.assertFalse(fonts.isExpanded())
         self.assertIs(self.f.element, element)  # no obre res
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class SeccionsINotesNoves(BaseFinestra):
+    """Fase 4: `[[nota#secció]]`, `[[#secció]]`, `[[nota#^bloc]]` i crear la nota que falta (§19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.vault = self.tmp / "vault"
+        (self.vault / "Fonts").mkdir(parents=True)
+        (self.vault / "Fonts/Llibre.md").write_text(
+            "# Llibre\n\nVeure [[#Notes]], [[Idea#Detall]], [[Idea#^clau]] i [[Nova]].\n\n"
+            "## Notes\n\nAquí.\n", encoding="utf-8", newline="\n")
+        (self.vault / "Idea.md").write_text(
+            "Inici.\n\n## Detall\n\nUn paràgraf\nimportant ^clau\n", encoding="utf-8", newline="\n")
+        self.f.obre_fora = lambda cami: True
+        self.f.demana_vault = lambda: self.vault
+        self.assertTrue(self.f.tria_vault())
+        self.llibre = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.f.obre_element(self.llibre)
+        self.preguntes = []
+        self.f.pregunta_crea_nota = lambda nom, on: self.preguntes.append((nom, on)) or True
+
+    def cursor_a(self, text, editor=None):
+        editor = editor or self.f.editor
+        cursor = editor.textCursor()
+        cursor.setPosition(editor.text_cru().index(text) + 2)
+        editor.setTextCursor(cursor)
+
+    def linia_del_cursor(self, editor=None):
+        return (editor or self.f.editor).textCursor().block().text()
+
+    def test_seccio_d_una_altra_nota(self):
+        self.cursor_a("[[Idea#Detall")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.f.element.cami.name, "Idea.md")
+        self.assertEqual(self.linia_del_cursor(), "## Detall")
+
+    def test_bloc(self):
+        self.cursor_a("[[Idea#^clau")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.linia_del_cursor(), "Un paràgraf")
+
+    def test_seccio_del_mateix_document_i_enrere(self):
+        self.cursor_a("[[#Notes")
+        posicio = self.f.editor.textCursor().position()
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertIs(self.f.element, self.llibre)
+        self.assertEqual(self.linia_del_cursor(), "## Notes")
+        self.assertTrue(self.f.enrere())  # torna d'on s'ha saltat
+        self.assertEqual(self.f.editor.textCursor().position(), posicio)
+
+    def test_al_panell_de_consulta(self):
+        self.cursor_a("[[Idea#Detall")
+        enllac = self.f.editor.enllac_al_cursor()
+        self.assertTrue(self.f.segueix_enllac(enllac, consulta=True))
+        self.assertEqual(self.f.consulta.element.cami.name, "Idea.md")
+        self.assertEqual(self.linia_del_cursor(self.f.consulta.editor), "## Detall")
+        self.assertIs(self.f.element, self.llibre)
+        # Un [[#secció]] del panell es queda al panell.
+        self.f.consulta_element(self.llibre)
+        self.cursor_a("[[#Notes", self.f.consulta.editor)
+        enllac = self.f.consulta.editor.enllac_al_cursor()
+        self.assertTrue(self.f.segueix_enllac(enllac, self.f.consulta.element, des_del_panell=True))
+        self.assertEqual(self.linia_del_cursor(self.f.consulta.editor), "## Notes")
+
+    def test_seccio_que_no_hi_es(self):
+        self.f.editor.insertPlainText("[[Idea#No hi és]]")
+        self.assertTrue(self.f.segueix_enllac())  # s'obre la nota igualment
+        self.assertEqual(self.f.element.cami.name, "Idea.md")
+
+    def test_crea_la_nota_que_falta_a_l_arrel(self):
+        self.cursor_a("[[Nova")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.preguntes, [("Nova", "Nova.md (al vault)")])
+        self.assertTrue((self.vault / "Nova.md").is_file())
+        self.assertEqual(self.f.element.cami, self.vault / "Nova.md")
+        from noto.ui.arbre import ROL_VAULT
+        self.assertEqual(self.f.arbre.currentItem().data(0, ROL_VAULT).cami, self.vault / "Nova.md")
+
+    def test_crea_on_diu_obsidian(self):
+        (self.vault / ".obsidian").mkdir()
+        (self.vault / ".obsidian/app.json").write_text('{"newFileLocation": "current"}', encoding="utf-8", newline="\n")
+        self.cursor_a("[[Nova")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertTrue((self.vault / "Fonts/Nova.md").is_file())  # a la carpeta de la nota
+        (self.vault / ".obsidian/app.json").write_text(
+            '{"newFileLocation": "folder", "newFileFolderPath": "Entrada"}', encoding="utf-8", newline="\n")
+        self.f.obre_element(self.llibre)
+        self.f.editor.insertPlainText("[[Una altra]]")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertTrue((self.vault / "Entrada/Una altra.md").is_file())
+        self.f.editor.insertPlainText("[[sub/Tercera]]")  # amb camí: des de l'arrel
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertTrue((self.vault / "sub/Tercera.md").is_file())
+
+    def test_no_es_crea(self):
+        self.f.pregunta_crea_nota = lambda nom, on: False
+        self.cursor_a("[[Nova")
+        self.assertFalse(self.f.segueix_enllac())
+        self.assertFalse((self.vault / "Nova.md").exists())
+        self.f.pregunta_crea_nota = lambda nom, on: self.fail("no s'ha de preguntar")
+        for dolent in ("[[a:b]]", "[[foto.png]]", "[[.amagada]]"):
+            self.f.editor.insertPlainText(dolent)
+            self.assertFalse(self.f.segueix_enllac(), dolent)
+
+    def test_sense_vault_una_fitxa_del_projecte(self):
+        self.f.obre_element(self.f.projecte.capitols[1])
+        self.assertTrue(self.f.treu_vault())
+        self.f.demana_grup = lambda grups, actual: "notes"
+        self.f.editor.insertPlainText("[[Fitxa enllaçada]]")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.preguntes[-1], ("Fitxa enllaçada", "una fitxa del projecte"))
+        self.assertEqual(self.f.element.titol, "Fitxa enllaçada")
+        self.assertEqual(self.f.element.grup, "notes")
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class GestioDelVault(BaseFinestra):
+    """Crear notes i retirar fitxers del vault des de l'arbre (§19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.vault = self.tmp / "vault"
+        (self.vault / "Fonts").mkdir(parents=True)
+        for relatiu in ("Fonts/Llibre.md", "Fonts/Article.pdf", "Idea.md"):
+            (self.vault / relatiu).write_text("Text.\n", encoding="utf-8", newline="\n")
+        self.f.obre_fora = lambda cami: True
+        self.a_la_paperera = []
+        self.f.paperera_del_sistema = self.paperera
+        self.f.demana_vault = lambda: self.vault
+        self.assertTrue(self.f.tria_vault())
+
+    def paperera(self, cami):
+        import shutil
+        self.a_la_paperera.append(cami)
+        shutil.rmtree(cami) if cami.is_dir() else cami.unlink()
+        return True
+
+    def item(self, relatiu):
+        return self.f._item_del_vault(self.vault / relatiu)
+
+    def accio_del_menu(self, relatiu, text):
+        self.f.arbre.setCurrentItem(self.item(relatiu) if relatiu else self.grup())
+        menu = self.f.menu_arbre()
+        return next(a for a in menu.actions() if a.text() == text)
+
+    def grup(self):
+        from noto.ui.arbre import ROL_GRUP
+        return next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
+                    if self.f.arbre.topLevelItem(i).data(0, ROL_GRUP) == "recerca")
+
+    def test_retira_a_la_paperera_del_sistema(self):
+        self.accio_del_menu("Fonts/Article.pdf", "&Retira a la paperera…").trigger()
+        self.assertEqual(self.a_la_paperera, [self.vault / "Fonts/Article.pdf"])
+        self.assertIsNone(self.item("Fonts/Article.pdf"))
+        self.assertIsNotNone(self.item("Fonts/Llibre.md"))
+
+    def test_retira_a_trash_si_ho_diu_obsidian(self):
+        (self.vault / ".obsidian").mkdir()
+        (self.vault / ".obsidian/app.json").write_text('{"trashOption": "local"}', encoding="utf-8", newline="\n")
+        (self.vault / ".trash").mkdir()
+        (self.vault / ".trash/Idea.md").write_text("vella", encoding="utf-8", newline="\n")
+        self.f.arbre.setCurrentItem(self.item("Idea.md"))
+        self.assertTrue(self.f.retira_element())  # Supr
+        self.assertEqual(self.a_la_paperera, [])
+        self.assertFalse((self.vault / "Idea.md").exists())
+        self.assertEqual((self.vault / ".trash/Idea-2.md").read_text(encoding="utf-8"), "Text.\n")
+
+    def test_retira_la_nota_oberta(self):
+        capitol = self.f.element
+        nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.f.obre_element(nota)
+        self.f.consulta_element(nota)
+        QTest.keyClicks(self.f.editor, "Canvi. ")
+        self.f.arbre.setCurrentItem(self.item("Fonts"))  # tota la carpeta
+        self.assertTrue(self.f.retira_del_vault(self.f._entrada_vault(self.item("Fonts"))))
+        self.assertEqual(self.a_la_paperera, [self.vault / "Fonts"])
+        self.assertIs(self.f.element, capitol)  # torna al document d'abans
+        self.assertIsNone(self.f.consulta.element)
+
+    def test_no_es_retira_si_es_diu_que_no(self):
+        QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.No)
+        self.assertFalse(self.f.retira_del_vault(self.f._entrada_vault(self.item("Idea.md"))))
+        self.assertTrue((self.vault / "Idea.md").exists())
+
+    def test_nota_nova_a_la_carpeta(self):
+        self.f.demana_titol = lambda *a, **k: "Apunts"
+        self.accio_del_menu("Fonts/Article.pdf", "&Nota nova…").trigger()  # la carpeta del fitxer
+        self.assertTrue((self.vault / "Fonts/Apunts.md").is_file())
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Apunts.md")
+        self.assertEqual(self.f._entrada_vault(self.f.arbre.currentItem()).cami, self.vault / "Fonts/Apunts.md")
+        self.f.demana_titol = lambda *a, **k: "Arrel.md"
+        self.accio_del_menu(None, "&Nota nova…").trigger()  # el grup: a l'arrel; amb .md no se'n posa un altre
+        self.assertTrue((self.vault / "Arrel.md").is_file())
+
+    def test_ctrl_maj_n_dins_del_vault(self):
+        self.f.demana_titol = lambda *a, **k: "Des de la drecera"
+        self.f.arbre.setCurrentItem(self.item("Fonts"))
+        self.f.accions["nova_fitxa"].trigger()
+        self.assertTrue((self.vault / "Fonts/Des de la drecera.md").is_file())
+
+    def test_nota_nova_amb_un_nom_que_no_val(self):
+        for nom in ("idea", "a:b", ".amagada"):  # «idea» ja hi és (Idea.md)
+            self.f.demana_titol = lambda *a, nom=nom, **k: nom
+            self.assertIsNone(self.f.nova_nota_vault(self.vault), nom)
+        self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["Fonts", "Idea.md"])
+
+    def test_cerca_al_vault(self):
+        from noto.nucli import cerca_projecte as cp
+        p = self.f.cerca_projecte
+        self.assertGreaterEqual(p.ambit.findData(cp.VAULT), 0)
+        nota = self.f.nota_del_vault(self.vault / "Idea.md")
+        self.f.obre_element(nota)
+        self.f.editor.insertPlainText("Paraulaúnica ")  # sense desar: també es troba
+        p.ambit.setCurrentIndex(p.ambit.findData(cp.VAULT))
+        p.comenca("paraulaunica")
+        self.assertEqual([d.clau for d in p.resultat.documents], [self.vault / "Idea.md"])
+        p.comenca("text")
+        self.assertEqual(sorted(d.clau.name for d in p.resultat.documents), ["Idea.md", "Llibre.md"])
+        self.f.obre_element(self.f.projecte.capitols[0])
+        llibre = next(d for d in p.resultat.documents if d.clau.name == "Llibre.md")
+        self.assertTrue(self.f._obre_coincidencia(llibre.clau, "text", p.opcions(), 0, True))
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")
+        self.assertEqual(self.f.editor.textCursor().selectedText().casefold(), "text")
+        self.assertTrue(self.f.treu_vault())
+        self.assertLess(p.ambit.findData(cp.VAULT), 0)
