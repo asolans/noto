@@ -5,6 +5,7 @@
 #
 # Resultat: dist/noto/ amb l'executable `noto` (o `noto.exe`) i les biblioteques.
 
+import re
 import sys
 from pathlib import Path
 
@@ -30,6 +31,38 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
+
+
+def dades_de_versio():
+    """A Windows, les dades de versió de noto.exe (Propietats → Detalls): un executable sense
+    autor ni producte sembla més sospitós als antivirus. La versió és la de noto/__init__.py."""
+    if sys.platform != "win32":
+        return None
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
+    )
+    text = (ARREL / "noto" / "__init__.py").read_text(encoding="utf-8")
+    versio = re.search(r'__version__ = "([^"]+)"', text).group(1)
+    xifres = tuple(int(x) for x in re.findall(r"\d+", versio)[:3]) + (0,)
+    camps = {
+        "CompanyName": "asolans",
+        "FileDescription": "Noto: escriure, organitzar llibres i fer recerca",
+        "FileVersion": versio,
+        "InternalName": "noto",
+        "LegalCopyright": "GPL-3.0-or-later",
+        "OriginalFilename": "noto.exe",
+        "ProductName": "Noto",
+        "ProductVersion": versio,
+    }
+    return VSVersionInfo(
+        ffi=FixedFileInfo(filevers=xifres, prodvers=xifres),
+        kids=[
+            StringFileInfo([StringTable("040304B0", [StringStruct(k, v) for k, v in camps.items()])]),
+            VarFileInfo([VarStruct("Translation", [0x0403, 1200])]),
+        ],
+    )
+
+
 exe = EXE(
     pyz,
     a.scripts,
@@ -37,6 +70,8 @@ exe = EXE(
     exclude_binaries=True,
     name="noto",
     console=False,
+    upx=False,  # comprimit amb UPX, els antivirus el marquen més sovint
+    version=dades_de_versio(),
     icon=str(ICONA) if sys.platform == "win32" and ICONA.exists() else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="noto")

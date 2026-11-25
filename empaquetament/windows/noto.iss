@@ -2,13 +2,21 @@
 ; S'instal·la per a l'usuari, sense permisos d'administrador.
 
 #define Nom "Noto"
-#define Versio "0.4.0"
+#define Versio "0.5.0"
 
 [Setup]
 AppId={{6E0B3B52-7C1A-4E7E-9D2F-5A0C1B8F3D41}
 AppName={#Nom}
 AppVersion={#Versio}
-AppPublisher={#Nom}
+AppPublisher=asolans
+AppPublisherURL=https://github.com/asolans/noto
+; Les dades de versió de l'instal·lador (Propietats → Detalls): sense, els antivirus en desconfien més.
+VersionInfoVersion={#Versio}
+VersionInfoCompany=asolans
+VersionInfoDescription=Instal·lador de Noto
+VersionInfoProductName={#Nom}
+VersionInfoProductVersion={#Versio}
+VersionInfoCopyright=GPL-3.0-or-later
 DefaultDirName={autopf}\{#Nom}
 DefaultGroupName={#Nom}
 DisableProgramGroupPage=yes

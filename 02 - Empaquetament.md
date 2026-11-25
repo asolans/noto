@@ -37,15 +37,26 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 | 0.2.0 | 2026-11-21 | Alfa, només Linux. Escriure i organitzar complets i amb proves: marques, notes al peu, panell de consulta, temes, dades del projecte i estats (iguals que a Fàbula). |
 | 0.3.0 | 2026-11-22 | Alfa, només Linux. Cerca a tot el projecte, llista de marques (acceptar, rebutjar, tancar), estadístiques (diari i manuscrit) i instantànies intercanviables amb Fàbula (provades amb el seu codi); paperera i `id:` com els de Fàbula. |
 | 0.3.1 | 2026-11-22 | Alfa, només Linux. Tancar el projecte i desar-lo com (una còpia sencera amb un títol nou), plegar i desplegar tot l'arbre i l'outliner, capçalera YAML plegable, el cursor i el darrer document es recorden, i tema WordPerfect més llegible. |
+| 0.5.0 | 2026-11-25 | **Beta**, la primera. Vista de **Recerca** lligada a un vault d'Obsidian: el vault a l'arbre, les notes a l'editor i al panell de consulta, els altres fitxers amb el programa del sistema, seguir els `[[enllaços]]` (també a seccions i blocs), Enrere i Endavant (botons `<` `>`), crear notes i retirar-les a la paperera com Obsidian, i cerca al vault. El Flatpak arriba a tot el disc. Dades de versió a l'executable i a l'instal·lador de Windows. Queden per a després: navegar per les etiquetes, el calaix d'idees i citar des d'una fitxa al capítol. |
 | 0.4.0 | 2026-11-23 | Alfa, la primera per a **Linux i Windows** (instal·lador provat a Windows 11). Llicència GPL-3.0-or-later, identificador `io.github.asolans.Noto`, corrector de català i castellà dins de Noto (i Hunspell al paquet de Windows), pandoc al paquet de Windows, proves a GitHub (Ubuntu i Windows) i regles del format contrastades amb Fàbula. |
 
 **Per passar a beta** (decidit el 2026-11-21), la beta ha de fer tot el que diuen els principis i només li ha de faltar polir errors:
 
-- la vista de Recerca lligada a Obsidian (P7, pregunta oberta 5): va a la **0.5** (decidit el 2026-11-23), que serà la primera beta;
-- ~~la cerca a tot el projecte~~ (feta el 2026-11-22, a memòria; FTS5 queda per al vault, amb la vista de Recerca);
+- ~~la vista de Recerca lligada a Obsidian (P7, pregunta oberta 5)~~ (feta a la **0.5**, la primera beta, el 2026-11-25);
+- ~~la cerca a tot el projecte~~ (feta el 2026-11-22, a memòria; el vault també es cerca a memòria des de la 0.5, sense FTS5);
 - ~~el paquet de Windows provat en un Windows de debò, amb el corrector (P10)~~ (fet el 2026-11-23: Windows 11, amb el corrector i pandoc);
 - ~~la llicència i l'identificador definitius~~ (decidits el 2026-11-23: GPL-3.0-or-later i `io.github.asolans.Noto`);
 - ~~les regles **(provisional)** de `01 - Format.md` contrastades amb Fàbula~~ (fet el 2026-11-23, amb el codi de Fàbula: totes són compatibles).
+
+## Antivirus a Windows
+
+L'executable i l'instal·lador no estan signats (Authenticode). En alguns equips, SmartScreen avisa abans d'executar l'instal·lador (*Més informació → Executa igualment*) o, si l'administrador ho imposa, no el deixa executar; i Defender pot prendre per maliciós un executable de PyInstaller (un fals positiu conegut). El que es fa (des de la 0.5):
+
+- Dades de versió a `noto.exe` (`dades_de_versio` a `noto.spec`) i a l'instal·lador (`VersionInfo…` a `noto.iss`): autor, producte, descripció i versió.
+- Sense UPX (`upx=False`).
+- Cada instal·lador nou es pot enviar a Microsoft com a fals positiu (microsoft.com/wdsi/filesubmission), perquè Defender el deixi passar a tots els equips.
+
+Signar-lo és l'única solució completa. Azure Artifact Signing no accepta particulars de fora dels EUA i el Canadà (2026); SignPath Foundation signa gratis projectes de codi obert, però demana el repositori públic i la compilació automàtica; un certificat OV costa uns quants centenars d'euros l'any. Sense decidir.
 
 ## Identitat
 
@@ -62,7 +73,7 @@ flatpak run io.github.asolans.Noto --prova-arrencada
 ```
 
 - Runtime `org.freedesktop.Platform` 26.08, no el de KDE: les rodes oficials de PySide6 ja porten Qt, i així no depenem del ritme del runtime de KDE.
-- Permisos: Wayland amb X11 de reserva, GPU i **tota la carpeta personal**. Els projectes i els vaults poden ser a qualsevol lloc, i Noto els ha de llegir sencers; amb el portal de fitxers només veuria el que s'obre un per un. No té xarxa (P11).
+- Permisos: Wayland amb X11 de reserva, GPU i **tot el sistema de fitxers** (`--filesystem=host`, des de la 0.5; abans, la carpeta personal). Els projectes i els vaults poden ser a qualsevol lloc, també en un disc extern, i Noto els ha de llegir sencers; amb el portal de fitxers només veuria el que s'obre un per un. No té xarxa (P11).
 - **pandoc** va dins del paquet (mòdul `pandoc`, el binari estàtic oficial, 3.13): el runtime no en porta i el del sistema no es veu des del Flatpak, i sense ell la compilació només pot fer `.md`. Per canviar-ne la versió cal canviar l'URL i el `sha256` (el publica GitHub a la pàgina de la versió). pandoc és GPL-2.0-or-later; va com un programa a part que Noto crida, però s'ha de tenir en compte quan es decideixi la llicència. *Verificat el 2026-11-22: compila a docx, odt, epub i html.*
 - Ocupa uns 416 MB instal·lat: 247 MB sense pandoc, perquè PySide6-Essentials porta mòduls que no fem servir (QML, Quick), i la resta és pandoc. Es pot reduir més endavant amb més `cleanup`.
 - Només x86_64. Per a aarch64 cal afegir les rodes d'aquesta arquitectura.
