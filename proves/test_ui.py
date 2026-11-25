@@ -2693,3 +2693,115 @@ class PosicioDelCursor(BaseFinestra):
         self.assertEqual(Posicions(cami).cursor("/a", f"f{MAX_FITXERS + 4}.md"), MAX_FITXERS + 4)
         cami.write_text("no és json", encoding="utf-8", newline="\n")
         self.assertIsNone(Posicions(cami).darrer("/a"))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class VaultDeRecerca(BaseFinestra):
+    """El grup Recerca mostra el vault d'Obsidian del projecte (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.vault = self.tmp / "vault"
+        for relatiu in ("Fonts/Article.pdf", "Fonts/Llibre.md", "Fonts/sub/foto.png", "Idea.md", "dades.xyz",
+                        ".obsidian/app.json"):
+            cami = self.vault / relatiu
+            cami.parent.mkdir(parents=True, exist_ok=True)
+            cami.write_text("# Llibre\n\nText de la nota.\n" if cami.suffix == ".md" else "x",
+                            encoding="utf-8", newline="\n")
+        self.oberts = []
+        self.f.obre_fora = lambda cami: self.oberts.append(cami) or True
+
+    def grup_recerca(self):
+        from noto.ui.arbre import ROL_GRUP
+        for i in range(self.f.arbre.topLevelItemCount()):
+            g = self.f.arbre.topLevelItem(i)
+            if g.data(0, ROL_GRUP) == "recerca":
+                return g
+        return None
+
+    def fill(self, item, text):
+        for i in range(item.childCount()):
+            if item.child(i).text(0) == text:
+                return item.child(i)
+        self.fail(f"{text} no és a {item.text(0)}: {[item.child(i).text(0) for i in range(item.childCount())]}")
+
+    def tria(self):
+        self.f.demana_vault = lambda: self.vault
+        self.assertTrue(self.f.tria_vault())
+
+    def test_sense_vault_es_la_carpeta_del_projecte(self):
+        g = self.grup_recerca()
+        self.assertIsNotNone(g)
+        self.assertEqual(g.childCount(), len(self.f.projecte.grups["recerca"]))
+        self.assertIsNone(self.f.vault)
+
+    def test_amb_vault_mostra_el_vault(self):
+        self.tria()
+        g = self.grup_recerca()
+        self.assertTrue(g.isExpanded())
+        self.assertEqual([g.child(i).text(0) for i in range(g.childCount())], ["Fonts", "Idea"])
+        fonts = self.fill(g, "Fonts")
+        fonts.setExpanded(True)
+        self.assertEqual([fonts.child(i).text(0) for i in range(fonts.childCount())], ["sub", "Article.pdf", "Llibre"])
+        # Les fitxes de recerca/ del projecte es continuen resolent.
+        fitxa = self.f.projecte.grups["recerca"][0]
+        self.assertIs(self.f.projecte.resol(fitxa.titol), fitxa)
+
+    def test_es_recorda_i_es_copia(self):
+        self.tria()
+        self.f.tanca_projecte()
+        self.assertIsNone(self.f.vault)
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertEqual(self.f.vault, self.vault)
+        self.f.vaults.copia(self.projecte, self.tmp / "copia")
+        self.assertEqual(self.f.vaults.de(self.tmp / "copia"), self.vault)
+        self.assertTrue(self.f.treu_vault())
+        self.assertIsNone(self.f.vaults.de(self.projecte))
+        self.assertEqual(self.grup_recerca().childCount(), len(self.f.projecte.grups["recerca"]))
+
+    def test_obrir_fitxers(self):
+        self.tria()
+        g = self.grup_recerca()
+        fonts = self.fill(g, "Fonts")
+        fonts.setExpanded(True)
+        pdf = self.fill(fonts, "Article.pdf")
+        element = self.f.element
+        self.f._item_activat(pdf)  # un clic: no s'obre cap programa
+        self.assertEqual(self.oberts, [])
+        self.f._item_activat(pdf, activat=True)
+        self.assertEqual(self.oberts, [self.vault / "Fonts/Article.pdf"])
+        nota = self.fill(fonts, "Llibre")
+        self.f._item_activat(nota)
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Fonts/Llibre.md")
+        self.assertIn("Text de la nota.", self.f.consulta.editor.text_cru())
+        self.assertIs(self.f.element, element)  # l'editor no canvia
+
+    def test_supr_no_retira_res_del_vault(self):
+        self.tria()
+        idea = self.fill(self.grup_recerca(), "Idea")
+        self.f.arbre.setCurrentItem(idea)
+        self.assertIsNone(self.f._element_seleccionat())
+        self.assertFalse(self.f.retira_element())
+        self.assertTrue((self.vault / "Idea.md").exists())
+
+    def test_es_conserva_el_que_era_desplegat(self):
+        self.tria()
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        fonts.setExpanded(True)
+        self.fill(fonts, "sub").setExpanded(True)
+        self.f._refresca_arbre()
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        self.assertTrue(fonts.isExpanded())
+        self.assertTrue(self.fill(fonts, "sub").isExpanded())
+        self.fill(self.fill(fonts, "sub"), "foto.png")
+
+    def test_vault_que_no_hi_es(self):
+        self.tria()
+        self.f.tanca_projecte()
+        import shutil
+        shutil.rmtree(self.vault)
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        g = self.grup_recerca()
+        self.assertIn("no es troba", g.text(0))
+        self.assertEqual(g.childCount(), 0)
+        self.assertEqual(self.f.vault, self.vault)  # l'associació es conserva

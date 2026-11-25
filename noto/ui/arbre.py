@@ -9,6 +9,7 @@ ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
 ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
 ROL_GRUP = Qt.ItemDataRole.UserRole + 3  # el nom del grup a l'element de capçalera
+ROL_VAULT = Qt.ItemDataRole.UserRole + 4  # l'entrada del vault de recerca (`vault.Entrada`)
 GRUP_MANUSCRIT = "\0manuscrit"
 
 

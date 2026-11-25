@@ -6,8 +6,10 @@ import html
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence, QPalette, QShortcut, QTextCursor
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer, QUrl
+from PySide6.QtGui import (
+    QAction, QActionGroup, QDesktopServices, QFont, QKeySequence, QPalette, QShortcut, QTextCursor,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -41,6 +43,7 @@ from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
 from ..nucli import notes_peu
 from ..nucli import revisio as rv
+from ..nucli import vault as vlt
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -60,7 +63,9 @@ from ..nucli.projecte import (
     clau_de_grup,
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
-from .arbre import GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ArbreProjecte, nom_visible
+from .arbre import (
+    GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
+)
 from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
 from .revisio import PanellMarques
@@ -71,6 +76,7 @@ from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
 from .posicions import Posicions
+from .vaults import Vaults
 from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
@@ -99,6 +105,9 @@ ESPERA_RECUPERACIO_MS = 5000
 
 # El panell de metadades segueix el cursor (l'escena on és), però no a cada tecla.
 ESPERA_PANELL_MS = 150
+
+# El grup de l'arbre que mostra el vault de recerca, si el projecte en té (§19).
+VAULT_GRUP = "recerca"
 
 # Amb les fletxes a l'arbre, s'obre el que queda seleccionat quan la tecla s'atura
 # (mantenir-la premuda no obre tots els capítols del camí).
@@ -160,14 +169,16 @@ class FinestraPrincipal(QMainWindow):
         self._resolent = False
         self._tancada = False
         self._items: dict[int, QTreeWidgetItem] = {}
+        self.vault: Path | None = None  # el vault de recerca del projecte obert (§19)
 
         self.arbre = ArbreProjecte()
         self.arbre.setHeaderLabels([_("Projecte"), _("Paraules")])
         self.arbre.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.arbre.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.arbre.header().setStretchLastSection(False)
-        self.arbre.itemActivated.connect(self._item_activat)
-        self.arbre.itemClicked.connect(self._item_activat)
+        self.arbre.itemActivated.connect(lambda item, _col: self._item_activat(item, activat=True))
+        self.arbre.itemClicked.connect(lambda item, _col: self._item_activat(item))
+        self.arbre.itemExpanded.connect(self._desplega_vault)
         self.arbre.capitol_mogut.connect(self.mou_capitol)
         self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
         self._t_navega.timeout.connect(self.obre_seleccionat)
@@ -282,6 +293,7 @@ class FinestraPrincipal(QMainWindow):
 
         self.projectes = LlistaProjectes(config())
         self.posicions = Posicions(carpeta_dades() / "posicions.json")
+        self.vaults = Vaults(carpeta_dades() / "vaults.json")
         self._accions()
         self.prefs = Preferencies.llegeix()
         self.aplica_preferencies()
@@ -445,6 +457,11 @@ class FinestraPrincipal(QMainWindow):
         self.accions_projecte = [
             accio("dades_projecte", _("&Dades del projecte…"), [], self.dades_projecte, projecte),
             accio("estadistiques", _("&Estadístiques…"), [], lambda: self.mostra_estadistiques(), projecte),
+        ]
+        projecte.addSection(_("Recerca"))
+        self.accions_projecte += [
+            accio("vault_recerca", _("&Vault de recerca…"), [], self.tria_vault, projecte),
+            accio("treu_vault", _("Deixa de fer servir el va&ult"), [], self.treu_vault, projecte),
         ]
         projecte.addSection(_("Crea"))
         self.accions_projecte += [
@@ -1201,6 +1218,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self.projecte = projecte
         self.element = None
+        self.vault = self.vaults.de(arrel)
         self._total_en_obrir = projecte.paraules
         self._diccionaris.clear()
         noms = [e.titol for e in projecte.elements()] + [a for e in projecte.elements() for a in e.alies]
@@ -1263,13 +1281,19 @@ class FinestraPrincipal(QMainWindow):
             self._items[id(c)] = item
             self._omple_capitol(item, c)
         manuscrit.setExpanded(True)
-        for grup, fitxes in p.grups.items():
+        grups = list(p.grups)
+        if self.vault is not None and VAULT_GRUP not in grups:
+            grups = sorted([*grups, VAULT_GRUP], key=clau_de_grup)
+        for grup in grups:
             g = QTreeWidgetItem([nom_visible(grup), ""])
             g.setToolTip(0, grup + "/")
             ArbreProjecte.marca_fix(g)
             g.setData(0, ROL_GRUP, grup)
             self.arbre.addTopLevelItem(g)
-            for f in fitxes:
+            if grup == VAULT_GRUP and self.vault is not None:
+                self._omple_grup_vault(g)
+                continue
+            for f in p.grups[grup]:
                 item = QTreeWidgetItem(g, [f.titol, ""])
                 ArbreProjecte.marca_fix(item)
                 item.setData(0, ROL_ELEMENT, f)
@@ -1277,6 +1301,130 @@ class FinestraPrincipal(QMainWindow):
                 self._items[id(f)] = item
 
         self._omple_conflictes()
+
+    # ------------------------------------------------------------ vault de recerca (§19)
+
+    def _omple_grup_vault(self, g: QTreeWidgetItem) -> None:
+        """El grup Recerca, quan el projecte té un vault: el vault, que es llegeix en desplegar-lo."""
+        if not self.vault.is_dir():
+            g.setText(0, _("{} (no es troba el vault)").format(nom_visible(VAULT_GRUP)))
+            g.setToolTip(0, _("No es troba el vault de recerca: {}").format(self.vault))
+            return
+        g.setToolTip(0, _("Vault de recerca: {}").format(self.vault))
+        g.setData(0, ROL_VAULT, vlt.Entrada(self.vault, None))
+        QTreeWidgetItem(g, ["…", ""])  # perquè es pugui desplegar: s'omple en fer-ho
+
+    def _desplega_vault(self, item: QTreeWidgetItem) -> None:
+        """Una carpeta del vault es llegeix la primera vegada que es desplega."""
+        entrada = item.data(0, ROL_VAULT)
+        if not isinstance(entrada, vlt.Entrada) or not entrada.carpeta:
+            return
+        if item.childCount() != 1 or item.child(0).data(0, ROL_VAULT) is not None:
+            return  # ja s'havia llegit
+        item.takeChildren()
+        for e in vlt.llista(entrada.cami):
+            fill = QTreeWidgetItem(item, [e.nom, ""])
+            ArbreProjecte.marca_fix(fill)
+            fill.setData(0, ROL_VAULT, e)
+            fill.setToolTip(0, e.cami.relative_to(self.vault).as_posix() if self.vault else str(e.cami))
+            if e.carpeta:
+                QTreeWidgetItem(fill, ["…", ""])
+        if item.childCount() == 0:
+            buit = QTreeWidgetItem(item, [_("(buit)"), ""])
+            buit.setFlags(Qt.ItemFlag.NoItemFlags)
+            buit.setData(0, ROL_VAULT, False)  # no és el marcador: no s'ha de tornar a llegir
+
+    def _carpetes_desplegades_vault(self) -> list[Path]:
+        """Les carpetes del vault desplegades a l'arbre, de les de fora cap endins."""
+        desplegades = []
+        pila = [self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())]
+        while pila:
+            item = pila.pop()
+            entrada = item.data(0, ROL_VAULT)
+            if isinstance(entrada, vlt.Entrada) and entrada.carpeta and item.isExpanded():
+                desplegades.append(entrada.cami)
+            pila.extend(item.child(i) for i in range(item.childCount()))
+        return sorted(desplegades, key=lambda c: len(c.parts))
+
+    def _desplega_carpetes_vault(self, carpetes: list[Path]) -> None:
+        voldria = set(carpetes)
+        pila = [self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())]
+        while pila:
+            item = pila.pop(0)
+            entrada = item.data(0, ROL_VAULT)
+            if isinstance(entrada, vlt.Entrada) and entrada.carpeta and entrada.cami in voldria:
+                item.setExpanded(True)  # la llegeix
+                pila.extend(item.child(i) for i in range(item.childCount()))
+            elif item.parent() is None:
+                pila.extend(item.child(i) for i in range(item.childCount()))
+
+    @staticmethod
+    def _entrada_vault(item: QTreeWidgetItem | None) -> "vlt.Entrada | None":
+        entrada = item.data(0, ROL_VAULT) if item is not None else None
+        return entrada if isinstance(entrada, vlt.Entrada) else None
+
+    def _obre_del_vault(self, entrada: "vlt.Entrada", activat: bool) -> bool:
+        """Una nota es consulta al panell; un PDF, un document o una imatge s'obren amb el
+        programa del sistema, però només si s'activen (no en passar-hi amb les fletxes)."""
+        if entrada.carpeta:
+            return False
+        if entrada.tipus == vlt.NOTA:
+            try:
+                nota = Element.llegeix(entrada.cami, self.vault or entrada.cami.parent, "")
+            except (OSError, UnicodeDecodeError) as e:
+                QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{entrada.cami}: {e}")
+                return False
+            nota.nomes_lectura = True
+            return self.consulta_element(nota)
+        if not activat:
+            return False
+        return self.obre_fora(entrada.cami)
+
+    def obre_fora(self, cami: Path) -> bool:
+        """Obre un fitxer amb el programa que hi té associat el sistema."""
+        if not cami.exists():
+            QMessageBox.warning(self, _("No s'ha pogut obrir"), _("{} ja no hi és.").format(cami))
+            return False
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(cami))):
+            QMessageBox.warning(self, _("No s'ha pogut obrir"),
+                                _("El sistema no té cap programa per obrir {}.").format(cami.name))
+            return False
+        return True
+
+    def demana_vault(self) -> Path | None:
+        inici = str(self.vault) if self.vault is not None else str(Path.home())
+        carpeta = QFileDialog.getExistingDirectory(self, _("Vault de recerca"), inici)
+        return Path(carpeta) if carpeta else None
+
+    def tria_vault(self) -> bool:
+        """Projecte → Vault de recerca…: el vault que mostra el grup Recerca (§19)."""
+        if self.projecte is None:
+            return False
+        vault = self.demana_vault()
+        if vault is None:
+            return False
+        self.vaults.posa(self.projecte.arrel, vault)
+        self.vault = vault
+        self._refresca_arbre()
+        self._mostra_grup_vault()
+        self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)
+        return True
+
+    def treu_vault(self) -> bool:
+        """Projecte → Deixa de fer servir el vault: el grup Recerca torna a ser la carpeta del projecte."""
+        if self.projecte is None or self.vault is None:
+            return False
+        self.vaults.posa(self.projecte.arrel, None)
+        self.vault = None
+        self._refresca_arbre()
+        return True
+
+    def _mostra_grup_vault(self) -> None:
+        for i in range(self.arbre.topLevelItemCount()):
+            g = self.arbre.topLevelItem(i)
+            if g.data(0, ROL_GRUP) == VAULT_GRUP:
+                g.setExpanded(True)
+                self.arbre.scrollToItem(g)
 
     def _omple_conflictes(self) -> None:
         """El grup de les còpies en conflicte, al final de l'arbre i només si n'hi ha."""
@@ -1461,6 +1609,7 @@ class FinestraPrincipal(QMainWindow):
             QMessageBox.warning(self, _("No s'ha pogut copiar el projecte"), str(e))
             return False
         self.posicions.copia(origen, arrel)
+        self.vaults.copia(origen, arrel)
         if not self.obre_projecte(arrel):
             return False
         self.statusBar().showMessage(_("S'ha desat una còpia del projecte a {}").format(arrel), 8000)
@@ -1483,6 +1632,7 @@ class FinestraPrincipal(QMainWindow):
         self.esquerra.setCurrentWidget(self.arbre)
         self.projecte = None
         self.element = None
+        self.vault = None
         self._permet_tancat = False
         self._avisat_conflicte = False
         self._diccionaris.clear()
@@ -1593,6 +1743,8 @@ class FinestraPrincipal(QMainWindow):
         if self.outliner_visible() and (actual := self.outliner.actual()) is not None:
             return actual[0]
         item = self._item_seleccionat()
+        if self._entrada_vault(item) is not None:
+            return None  # el vault no és del projecte: Supr, F2… no hi fan res
         element = item.data(0, ROL_ELEMENT) if item is not None else None
         return element if element is not None else self.element
 
@@ -1607,11 +1759,13 @@ class FinestraPrincipal(QMainWindow):
             e.cami for e, item in ((it.data(0, ROL_ELEMENT), it) for it in self._items.values())
             if isinstance(e, Capitol) and item.isExpanded()
         }
+        carpetes_vault = self._carpetes_desplegades_vault()
         self._omple_arbre()
         for i in range(self.arbre.topLevelItemCount()):
             g = self.arbre.topLevelItem(i)
             if g.data(0, ROL_GRUP) in plegats:
                 g.setExpanded(False)
+        self._desplega_carpetes_vault(carpetes_vault)
         for c in self.projecte.capitols:
             if c.cami in desplegats and id(c) in self._items:
                 self._items[id(c)].setExpanded(True)
@@ -2029,6 +2183,12 @@ class FinestraPrincipal(QMainWindow):
     def _menu_arbre(self, posicio) -> None:
         menu = QMenu(self)
         item = self._item_seleccionat()
+        if (entrada := self._entrada_vault(item)) is not None or (
+            item is not None and item.parent() is None and item.data(0, ROL_GRUP) == VAULT_GRUP
+        ):
+            self._menu_vault(menu, entrada)
+            menu.exec(posicio)
+            return
         element = self._element_seleccionat() if item is not None else None
         menu.addAction(self.accions["nou_capitol"])
         menu.addAction(self.accions["nova_fitxa"])
@@ -2058,6 +2218,20 @@ class FinestraPrincipal(QMainWindow):
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
         menu.exec(posicio)
+
+    def _menu_vault(self, menu: QMenu, entrada: "vlt.Entrada | None") -> None:
+        if entrada is not None and not entrada.carpeta:
+            if entrada.tipus == vlt.NOTA:
+                menu.addAction(_("Consulta al panell"), lambda: self._obre_del_vault(entrada, activat=True))
+            else:
+                menu.addAction(_("Obre"), lambda: self.obre_fora(entrada.cami))
+            menu.addSeparator()
+        menu.addAction(self.accions["vault_recerca"])
+        if self.vault is not None:
+            menu.addAction(self.accions["treu_vault"])
+        menu.addSeparator()
+        menu.addAction(self.accions["plega_tot"])
+        menu.addAction(self.accions["desplega_tot"])
 
     def _omple_capitol(
         self, item: QTreeWidgetItem, c: Capitol, recompte: tuple[int, list[int]] | None = None
@@ -2096,6 +2270,8 @@ class FinestraPrincipal(QMainWindow):
         Amb l'outliner visible, un capítol o una escena s'hi seleccionen en lloc d'obrir-se."""
         self._t_navega.stop()
         item = self.arbre.currentItem()
+        if (entrada := self._entrada_vault(item)) is not None:
+            return entrada.tipus == vlt.NOTA and self._obre_del_vault(entrada, activat=False)
         element = item.data(0, ROL_ELEMENT) if item is not None else None
         if element is None:
             return False
@@ -2112,7 +2288,10 @@ class FinestraPrincipal(QMainWindow):
                 self.arbre.setCurrentItem(pare.child(escena))
         return True
 
-    def _item_activat(self, item: QTreeWidgetItem) -> None:
+    def _item_activat(self, item: QTreeWidgetItem, activat: bool = False) -> None:
+        if (entrada := self._entrada_vault(item)) is not None:
+            self._obre_del_vault(entrada, activat)
+            return
         element = item.data(0, ROL_ELEMENT)
         if element is None:
             return

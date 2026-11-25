@@ -279,3 +279,18 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - Abans d'obrir el diàleg, s'apunta el dia d'avui (si el manuscrit desat ha canviat), perquè hi surti.
 - **Per estat**: primer els estats de la llista del projecte, en el seu ordre (també els que no fa servir cap capítol); després els estats que no hi són i, al final, els capítols sense estat. El percentatge és sobre les paraules del manuscrit.
 - **Per capítol**: les paraules (§7) i, si en té, l'objectiu del capítol (`objectiu:`, §12) amb el percentatge.
+
+## 19. Recerca: el vault
+
+`noto/nucli/vault.py` i, a la interfície, el grup Recerca de l'arbre (Projecte → *Vault de recerca…*).
+
+- **Quin**: una carpeta qualsevol de l'ordinador, triada per a cada projecte. No cal que tingui `.obsidian/`. L'associació és de l'usuari, no del projecte: `vaults.json` a la carpeta de dades de Noto (`{"projectes": {"/camí/del/projecte": "/camí/del/vault"}}`). *Desa el projecte com…* la copia al projecte nou.
+- **Sense vault**, el grup Recerca és la carpeta `recerca/` del projecte, com els altres grups. **Amb vault**, el grup mostra el vault, i les fitxes de `recerca/` del projecte no surten a l'arbre però es continuen resolent (§6) i trobant (Ctrl+P, §16).
+- **Què es mostra**: les carpetes i els fitxers de formats coneguts, primer les carpetes i després els fitxers, cadascun en ordre natural sense distingir majúscules. Res que comenci per punt (`.obsidian/`, `.trash/`, `.noto/`…). Les carpetes es llegeixen en desplegar-les.
+- **Formats coneguts**, per l'extensió sense distingir majúscules:
+  - Notes: `.md`. S'obren a Noto (a la fase 1, al panell de consulta).
+  - PDF: `.pdf`.
+  - Documents d'office: `.odt`, `.ods`, `.odp`, `.odg`, `.doc`, `.docx`, `.rtf`, `.xls`, `.xlsx`, `.ppt`, `.pptx`.
+  - Imatges: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.bmp`, `.tif`, `.tiff`, `.avif`, `.heic`.
+  - Els PDF, els documents i les imatges s'obren amb el programa del sistema, només quan s'activen (doble clic o Retorn), no en passar-hi amb les fletxes.
+- Si el vault no hi és (un disc desconnectat), el grup ho diu i no s'hi pot obrir res; l'associació es conserva.

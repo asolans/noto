@@ -16,9 +16,10 @@ finish-args:
   - --socket=fallback-x11
   - --device=dri
   # Els projectes Fàbula i els vaults d'Obsidian són carpetes normals en
-  # qualsevol lloc de la carpeta personal, i Noto les ha de poder llegir
-  # senceres (P1, P6). Sense xarxa (P11).
-  - --filesystem=home
+  # qualsevol lloc de l'ordinador (també discos externs, a /media o /mnt), i
+  # Noto les ha de poder llegir senceres (P1, P6, `01 - Format.md`, §19).
+  # Sense xarxa (P11).
+  - --filesystem=host
   - --env=QT_QPA_PLATFORM=wayland;xcb
 modules:
   - name: pyside6

@@ -68,6 +68,15 @@ l'editor (o a sota, amb *Visualitza → Panell de consulta a sota*) i és només
 el document que s'edita continua sent el de l'editor. Si el fitxer canvia, el panell es
 refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i Esc torna a l'editor.
 
+## Recerca: el vault d'Obsidian
+
+A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'ordinador,
+normalment un vault d'Obsidian. Llavors el grup *Recerca* de l'arbre mostra aquest vault
+en lloc de la carpeta `recerca/` del projecte: les carpetes i els fitxers que Noto sap
+obrir. Les notes (`.md`) es consulten al panell de consulta; els PDF, els documents
+d'office i les imatges s'obren amb el programa del sistema amb un doble clic o Retorn.
+*Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
+
 ## Enllaços
 
 - `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.
