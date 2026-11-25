@@ -44,3 +44,17 @@ def troba(cos: str, zones: Zones | None = None) -> list[Enllac]:
             Enllac(desti, seccio, text, bool(m.group("adjunt")), m.start(), m.end())
         )
     return resultat
+
+
+def a_la_columna(linia: str, columna: int, fins_al_final: bool = True) -> Enllac | None:
+    """L'enllaç d'una línia que conté la columna `columna` (amb `fins_al_final`, també si
+    és just després del `]]`, on queda el cursor en acabar d'escriure'l), o None.
+
+    No mira les zones (codi, capçalera…): és per al que ja es veu com un enllaç a l'editor,
+    que el ressalta de la mateixa manera.
+    """
+    for m in _RE_ENLLAC.finditer(linia):
+        if m.start() <= columna < m.end() + fins_al_final:
+            desti, seccio, text = parteix(m.group("interior"))
+            return Enllac(desti, seccio, text, bool(m.group("adjunt")), m.start(), m.end())
+    return None

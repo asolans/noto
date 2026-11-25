@@ -44,6 +44,12 @@ class ArbreProjecte(QTreeWidget):
         self.customContextMenuRequested.connect(lambda pos: self.menu_demanat.emit(self.viewport().mapToGlobal(pos)))
 
     def keyPressEvent(self, event) -> None:
+        actual = self.currentItem()
+        if (event.key() == Qt.Key.Key_Space and not event.modifiers()
+                and actual is not None and actual.childCount()):
+            actual.setExpanded(not actual.isExpanded())  # la barra espaiadora obre o tanca el node
+            event.accept()
+            return
         abans = self.currentItem()
         super().keyPressEvent(event)
         actual = self.currentItem()

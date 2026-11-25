@@ -106,6 +106,9 @@ ESPERA_RECUPERACIO_MS = 5000
 # El panell de metadades segueix el cursor (l'escena on és), però no a cada tecla.
 ESPERA_PANELL_MS = 150
 
+# Quants documents recorda Ves → Enrere.
+MAX_HISTORIAL = 100
+
 # El grup de l'arbre que mostra el vault de recerca, si el projecte en té (§19).
 VAULT_GRUP = "recerca"
 
@@ -122,13 +125,13 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "|",
+    "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
-    "arbre": _("Lateral esquerre"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
+    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
     "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
 }
@@ -139,6 +142,8 @@ ESTIL_GRUP_BARRA = (
 CONSELLS_BARRA = {
     "arbre": _("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
     "metadades": _("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
+    "enrere": _("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
+    "endavant": _("Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
     "nou_capitol": _("Crea un capítol després del seleccionat"),
     "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
     "cerca": _("Cerca i substitueix al document obert"),
@@ -171,6 +176,11 @@ class FinestraPrincipal(QMainWindow):
         self._items: dict[int, QTreeWidgetItem] = {}
         self.vault: Path | None = None  # el vault de recerca del projecte obert (§19)
         self._notes_vault: dict[Path, vlt.NotaVault] = {}  # les que s'han obert a l'editor
+        self._index_vault: vlt.Index | None = None  # per resoldre els enllaços (es fa quan cal)
+        # Ves → Enrere / Endavant: (document, cursor) dels documents d'on s'ha sortit.
+        self._enrere: list[tuple[Element, int]] = []
+        self._endavant: list[tuple[Element, int]] = []
+        self._per_historial = False  # obrint un document de l'historial: no s'hi apunta
 
         self.arbre = ArbreProjecte()
         self.arbre.setHeaderLabels([_("Projecte"), _("Paraules")])
@@ -194,6 +204,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.textChanged.connect(self._text_canviat)
         self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
         self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
+        self.editor.enllac_seguit.connect(lambda e, consulta: self.segueix_enllac(e, consulta=consulta))
 
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
@@ -242,6 +253,8 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.tanca.connect(lambda: self.a_consulta.isChecked() and self.a_consulta.trigger())
         self.consulta.nomes_lectura.connect(lambda: self.statusBar().showMessage(
             _("El panell de consulta és només per llegir: s'escriu a l'editor."), 4000))
+        self.consulta.editor.enllac_seguit.connect(
+            lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta))
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
@@ -560,6 +573,10 @@ class FinestraPrincipal(QMainWindow):
         )
         self.a_consulta_document.setEnabled(False)
         accio("ves_a_consulta", _("Ves al panell de c&onsulta"), ["Ctrl+2"], self.ves_a_consulta, ves)
+        ves.addSection(_("Enllaços"))
+        accio("segueix_enllac", _("&Segueix l'enllaç"), ["Alt+Return"], lambda: self.segueix_enllac(), ves)
+        accio("enrere", _("&Enrere"), [S.Back], self.enrere, ves)
+        accio("endavant", _("En&davant"), [S.Forward], self.endavant, ves)
 
         # -- Ajuda (l'últim de la barra)
         ajuda = self.menuBar().addMenu(_("&Ajuda"))
@@ -642,7 +659,53 @@ class FinestraPrincipal(QMainWindow):
                 self.botons_barra[id_] = boto
             self.barra.addWidget(marc)
             self._grups_barra.append(marc)
+        for id_, pila in (("enrere", self._enrere), ("endavant", self._endavant)):
+            if (boto := self.botons_barra.get(id_)) is not None:
+                self._menu_historial(boto, pila, id_ == "enrere")
+        self._actualitza_historial()
         self._pinta_icones()
+
+    def _menu_historial(self, boto: QToolButton, pila: list, enrere: bool) -> None:
+        """Mantenir premut el botó (o el botó dret) mostra els documents de l'historial, el més
+        recent a dalt; triar-ne un hi va directament, com a Obsidian."""
+        menu = QMenu(boto)
+
+        def omple() -> None:
+            menu.clear()
+            for n, (element, _pos) in enumerate(reversed(pila), start=1):
+                accio_ = menu.addAction(element.titol.replace("&", "&&"), lambda n=n: self._salta_historial(n, enrere))
+                accio_.setToolTip(element.relatiu)
+                accio_.setEnabled(element.cami.exists())
+
+        menu.aboutToShow.connect(omple)
+        boto.setMenu(menu)
+        boto.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
+        boto.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        boto.customContextMenuRequested.connect(lambda pos: pila and menu.exec(boto.mapToGlobal(pos)))
+
+    def _salta_historial(self, passos: int, enrere: bool = True) -> bool:
+        """Va `passos` documents enrere (o endavant) d'un sol cop: els del mig passen a l'altra pila."""
+        de, cap_a = (self._enrere, self._endavant) if enrere else (self._endavant, self._enrere)
+        passos = min(passos, len(de))
+        if passos <= 1:
+            return self._navega_historial(de, cap_a)
+        # Com si es fes un pas cada vegada: a l'altra pila, primer el d'ara i després els del mig.
+        abans = (list(de), list(cap_a))
+        if self.element is not None:
+            cap_a.append((self.element, self.editor.textCursor().position()))
+        for _ in range(passos - 1):
+            cap_a.append(de.pop())
+        if self._navega_historial(de, cap_a, apunta_actual=False):
+            return True
+        de[:], cap_a[:] = abans
+        self._actualitza_historial()
+        return False
+
+    def _actualitza_historial(self) -> None:
+        """Enrere i Endavant, actius només si hi ha on anar."""
+        if "enrere" in self.accions:
+            self.accions["enrere"].setEnabled(bool(self._enrere))
+            self.accions["endavant"].setEnabled(bool(self._endavant))
 
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
@@ -740,6 +803,30 @@ class FinestraPrincipal(QMainWindow):
         for grup, fitxes in self.projecte.grups.items():
             for f in fitxes:
                 entrades.append(Entrada(f.titol, nom_visible(grup), lambda f=f: ves(f), [f.cami.stem, *f.alies]))
+        entrades += self._entrades_vault(consulta)
+        return entrades
+
+    def _entrades_vault(self, consulta: bool) -> list[Entrada]:
+        """Les notes del vault de recerca, amb la carpeta on són (§19)."""
+        if self.vault is None or not self.vault.is_dir():
+            return []
+        if self._index_vault is None:
+            self._index_vault = vlt.Index(self.vault)
+        self._index_vault.invalida()  # la llista d'ara: també els fitxers nous
+
+        def fes(cami: Path) -> None:
+            nota = self.nota_del_vault(cami)
+            if nota is not None:
+                self.consulta_element(nota) if consulta else self._ves_a(nota)
+
+        entrades = []
+        for relatiu in self._index_vault.camins():
+            if vlt.tipus_de(relatiu) != vlt.NOTA:
+                continue
+            carpeta = relatiu.rpartition("/")[0]
+            detall = nom_visible(VAULT_GRUP) + (f" · {carpeta}" if carpeta else "")
+            cami = self.vault / relatiu
+            entrades.append(Entrada(cami.stem, detall, lambda c=cami: fes(c)))
         return entrades
 
     def _ves_a(self, element: Element, escena: int | None = None) -> None:
@@ -1221,6 +1308,10 @@ class FinestraPrincipal(QMainWindow):
         self.element = None
         self.vault = self.vaults.de(arrel)
         self._notes_vault.clear()
+        self._index_vault = None
+        self._enrere.clear()
+        self._endavant.clear()
+        self._actualitza_historial()
         self._total_en_obrir = projecte.paraules
         self._diccionaris.clear()
         noms = [e.titol for e in projecte.elements()] + [a for e in projecte.elements() for a in e.alies]
@@ -1360,6 +1451,23 @@ class FinestraPrincipal(QMainWindow):
             elif item.parent() is None:
                 pila.extend(item.child(i) for i in range(item.childCount()))
 
+    def _item_del_vault(self, cami: Path) -> QTreeWidgetItem | None:
+        """L'element de l'arbre d'un fitxer del vault: es despleguen les carpetes on és."""
+        if self.vault is None or not cami.is_relative_to(self.vault):
+            return None
+        item = next((self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())
+                     if self._entrada_vault(self.arbre.topLevelItem(i)) is not None), None)
+        parts = cami.relative_to(self.vault).parts
+        actual = self.vault
+        for part in parts:
+            if item is None:
+                return None
+            item.setExpanded(True)  # la llegeix, si encara no s'havia llegit
+            actual = actual / part
+            item = next((item.child(i) for i in range(item.childCount())
+                         if (e := self._entrada_vault(item.child(i))) is not None and e.cami == actual), None)
+        return item
+
     @staticmethod
     def _entrada_vault(item: QTreeWidgetItem | None) -> "vlt.Entrada | None":
         entrada = item.data(0, ROL_VAULT) if item is not None else None
@@ -1426,6 +1534,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self.vaults.posa(self.projecte.arrel, vault)
         self.vault = vault
+        self._index_vault = None
         self._refresca_arbre()
         self._mostra_grup_vault()
         self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)
@@ -1437,6 +1546,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self.vaults.posa(self.projecte.arrel, None)
         self.vault = None
+        self._index_vault = None
         self._refresca_arbre()
         return True
 
@@ -1655,6 +1765,10 @@ class FinestraPrincipal(QMainWindow):
         self.element = None
         self.vault = None
         self._notes_vault.clear()
+        self._index_vault = None
+        self._enrere.clear()
+        self._endavant.clear()
+        self._actualitza_historial()
         self._permet_tancat = False
         self._avisat_conflicte = False
         self._diccionaris.clear()
@@ -2203,14 +2317,17 @@ class FinestraPrincipal(QMainWindow):
         return plantilla
 
     def _menu_arbre(self, posicio) -> None:
+        self.menu_arbre().exec(posicio)
+
+    def menu_arbre(self) -> QMenu:
+        """El menú contextual de l'element seleccionat a l'arbre (a part, per a les proves)."""
         menu = QMenu(self)
         item = self._item_seleccionat()
         if (entrada := self._entrada_vault(item)) is not None or (
             item is not None and item.parent() is None and item.data(0, ROL_GRUP) == VAULT_GRUP
         ):
             self._menu_vault(menu, entrada)
-            menu.exec(posicio)
-            return
+            return menu
         element = self._element_seleccionat() if item is not None else None
         menu.addAction(self.accions["nou_capitol"])
         menu.addAction(self.accions["nova_fitxa"])
@@ -2239,15 +2356,15 @@ class FinestraPrincipal(QMainWindow):
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
-        menu.exec(posicio)
+        return menu
 
     def _menu_vault(self, menu: QMenu, entrada: "vlt.Entrada | None") -> None:
         if entrada is not None and not entrada.carpeta:
             if entrada.tipus == vlt.NOTA:
-                menu.addAction(_("Obre"), lambda: self._obre_del_vault(entrada, activat=True))
-                menu.addAction(_("Consulta al panell"), lambda: self._consulta_del_vault(entrada))
+                menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
+                menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
             else:
-                menu.addAction(_("Obre"), lambda: self.obre_fora(entrada.cami))
+                menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
             menu.addSeparator()
         menu.addAction(self.accions["vault_recerca"])
         if self.vault is not None:
@@ -2312,8 +2429,10 @@ class FinestraPrincipal(QMainWindow):
         return True
 
     def _item_activat(self, item: QTreeWidgetItem, activat: bool = False) -> None:
+        """Un clic obre el document i el focus es queda a l'arbre, perquè ↑ ↓ continuïn per
+        l'arbre; activar-lo (doble clic o Retorn) hi entra a escriure."""
         if (entrada := self._entrada_vault(item)) is not None:
-            if self._obre_del_vault(entrada, activat) and entrada.tipus == vlt.NOTA:
+            if self._obre_del_vault(entrada, activat) and entrada.tipus == vlt.NOTA and activat:
                 self.editor.setFocus()
             return
         element = item.data(0, ROL_ELEMENT)
@@ -2330,7 +2449,12 @@ class FinestraPrincipal(QMainWindow):
         escena = item.data(0, ROL_ESCENA)
         if escena is not None:
             self._ves_a_escena(escena)
-        self.editor.setFocus()
+            # En obrir el capítol, les escenes de l'arbre es refan: es torna a seleccionar la mateixa.
+            pare = self._items.get(id(element))
+            if pare is not None and escena < pare.childCount():
+                self.arbre.setCurrentItem(pare.child(escena))
+        if activat:
+            self.editor.setFocus()
 
     def _ves_a_escena(self, index: int) -> None:
         text = self.editor.text_cru()
@@ -2348,6 +2472,7 @@ class FinestraPrincipal(QMainWindow):
 
     def obre_element(self, element: Element) -> bool:
         un_altre = element is not self.element
+        d_on = (self.element, self.editor.textCursor().position()) if un_altre and self.element else None
         if un_altre:
             if not self.deixa_document():
                 return False
@@ -2369,12 +2494,120 @@ class FinestraPrincipal(QMainWindow):
         if un_altre:
             self._restaura_posicio()
         item = self._items.get(id(element))
-        if item is not None:
+        if item is None and isinstance(element, vlt.NotaVault):
+            item = self._item_del_vault(element.cami)
+        if item is not None and self.arbre.currentItem() is not item and (
+            self.arbre.currentItem() is None or self.arbre.currentItem().data(0, ROL_ELEMENT) is not element
+        ):  # una escena del mateix capítol ja és seleccionada: es deixa
             self.arbre.setCurrentItem(item)
+            self.arbre.scrollToItem(item)
         self._recompta()
         self._actualitza_titol()
         self.actualitza_panell()
+        if d_on is not None and not self._per_historial:
+            self._enrere.append(d_on)
+            del self._enrere[:-MAX_HISTORIAL]
+            self._endavant.clear()
+            self._actualitza_historial()
         return True
+
+    # ------------------------------------------------------------ enllaços i historial (§19)
+
+    def destinacio(self, desti: str, origen: Element | None) -> "Element | Path | None":
+        """On porta `[[desti]]` escrit a `origen`: un element del projecte o un fitxer del vault.
+
+        Des del projecte, primer el projecte (§6) i després el vault; des d'una nota del vault,
+        al revés, i dins del vault com a Obsidian."""
+        if not desti.strip():
+            return None
+        del_vault = isinstance(origen, vlt.NotaVault)
+
+        def al_projecte():
+            return self.projecte.resol(desti) if self.projecte is not None else None
+
+        def al_vault():
+            if self.vault is None or not self.vault.is_dir():
+                return None
+            if self._index_vault is None:
+                self._index_vault = vlt.Index(self.vault)
+            return self._index_vault.resol(desti, origen.cami if del_vault else None)
+
+        for busca in ((al_vault, al_projecte) if del_vault else (al_projecte, al_vault)):
+            if (trobat := busca()) is not None:
+                return trobat
+        return None
+
+    def segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False) -> bool:
+        """Ctrl+clic o Alt+Retorn: obre on porta l'enllaç. Una nota o un capítol, a l'editor
+        (Alt+← hi torna) o, amb `consulta` (Ctrl+Maj+clic), al panell de consulta; un PDF, un
+        document o una imatge, amb el programa del sistema."""
+        if enllac is None:
+            enllac = self.editor.enllac_al_cursor()
+            if enllac is None:
+                self.statusBar().showMessage(_("El cursor no és en cap enllaç [[…]]."), 4000)
+                return False
+        origen = origen or self.element
+        if not enllac.desti:
+            self.statusBar().showMessage(_("Els enllaços dins del mateix document encara no se segueixen."), 4000)
+            return False
+        desti = self.destinacio(enllac.desti, origen)
+        if desti is None:
+            self.statusBar().showMessage(_("No es troba «{}», ni al projecte ni al vault.").format(enllac.desti), 6000)
+            return False
+        if isinstance(desti, Path):
+            if vlt.tipus_de(desti) != vlt.NOTA:
+                return self.obre_fora(desti)
+            desti = self.nota_del_vault(desti)
+            if desti is None:
+                return False
+        if consulta:
+            return self.consulta_element(desti)
+        if self.outliner_visible():
+            self.a_outliner.setChecked(False)
+            self.mostra_outliner(False)
+        if desti is not self.element and not self.obre_element(desti):
+            return False
+        self.editor.setFocus()
+        return True
+
+    def enrere(self) -> bool:
+        """Alt+←: el document d'on s'ha vingut, al mateix lloc."""
+        return self._navega_historial(self._enrere, self._endavant)
+
+    def endavant(self) -> bool:
+        """Alt+→: desfà l'últim Enrere."""
+        return self._navega_historial(self._endavant, self._enrere)
+
+    def _navega_historial(self, de: list, cap_a: list, apunta_actual: bool = True) -> bool:
+        try:
+            return self._navega_historial_(de, cap_a, apunta_actual)
+        finally:
+            self._actualitza_historial()
+
+    def _navega_historial_(self, de: list, cap_a: list, apunta_actual: bool) -> bool:
+        while de:
+            element, posicio = de.pop()
+            if not element.cami.exists():  # retirat o esborrat des d'aleshores
+                continue
+            actual = (self.element, self.editor.textCursor().position()) if self.element else None
+            self._per_historial = True
+            try:
+                obert = element is self.element or self.obre_element(element)
+            finally:
+                self._per_historial = False
+            if not obert:
+                de.append((element, posicio))
+                return False
+            if apunta_actual and actual is not None and actual[0] is not element:
+                cap_a.append(actual)
+            cursor = self.editor.textCursor()
+            cursor.setPosition(min(posicio, self.editor.document().characterCount() - 1))
+            self.editor.setTextCursor(cursor)
+            self.editor.centerCursor()
+            self.editor.setFocus()
+            return True
+        self.statusBar().showMessage(_("No hi ha cap document on tornar."), 3000)
+        return False
 
     def _recorda_posicio(self) -> None:
         """Apunta on és el cursor del document obert, per tornar-hi en obrir-lo (també en un altre moment)."""
@@ -3166,7 +3399,7 @@ class FinestraPrincipal(QMainWindow):
 
     DRECERES_AJUDA = (
         "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
-        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "outliner", "concentracio", "arbre", "metadades",
+        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "segueix_enllac", "enrere", "endavant", "outliner", "concentracio", "arbre", "metadades",
         "plega_capcalera", "maquina_escriure", "enfocament", "centra_finestra", "corrector", "compila", "preferencies", "ajuda",
     )
 

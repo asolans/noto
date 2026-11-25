@@ -1004,7 +1004,7 @@ class GestioDelProjecte(BaseFinestra):
         ids = list(self.f.botons_barra)
         self.assertEqual(ids[0], "arbre")  # els laterals, a cada extrem
         self.assertEqual(ids[-1], "metadades")
-        self.assertEqual(ids[1:3], ["nou_capitol", "nova_fitxa"])
+        self.assertEqual(ids[1:5], ["enrere", "endavant", "nou_capitol", "nova_fitxa"])
         for id_ in ids:
             a = self.f.accions[id_]
             self.assertFalse(a.icon().isNull(), id_)
@@ -1016,9 +1016,9 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("Crea un capítol", self.f.accions["nou_capitol"].toolTip())
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
-        self.assertEqual(grups, [["arbre"], ["nou_capitol", "nova_fitxa"], ["cerca", "cerca_projecte", "paleta"],
+        self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa"], ["cerca", "cerca_projecte", "paleta"],
                                  ["outliner", "concentracio"], ["maquina_escriure", "enfocament"], ["metadades"]])
-        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:5], ["Crea", "Troba", "Vista", "Escriptura"])
+        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:6], ["Navega", "Crea", "Troba", "Vista", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())
         self.f.accions["concentracio"].trigger()
@@ -2865,3 +2865,193 @@ class VaultDeRecerca(BaseFinestra):
         self.assertIn("no es troba", g.text(0))
         self.assertEqual(g.childCount(), 0)
         self.assertEqual(self.f.vault, self.vault)  # l'associació es conserva
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class SeguirEnllacos(BaseFinestra):
+    """Ctrl+clic, Alt+Retorn i Enrere/Endavant (§19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.vault = self.tmp / "vault"
+        notes = {
+            "Fonts/Llibre.md": "# Llibre\n\nVeure [[Idea]] i [[Article.pdf]].\n",
+            "Idea.md": "Una idea, de [[Neus Roig]].\n",
+            "Fonts/Article.pdf": "x",
+        }
+        for relatiu, text in notes.items():
+            cami = self.vault / relatiu
+            cami.parent.mkdir(parents=True, exist_ok=True)
+            cami.write_text(text, encoding="utf-8", newline="\n")
+        self.oberts = []
+        self.f.obre_fora = lambda cami: self.oberts.append(cami) or True
+        self.f.demana_vault = lambda: self.vault
+        self.assertTrue(self.f.tria_vault())
+
+    def capitol(self, nom):
+        return next(c for c in self.f.projecte.capitols if c.cami.name == nom)
+
+    def cursor_a(self, text):
+        posicio = self.f.editor.text_cru().index(text)
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(posicio + 2)
+        self.f.editor.setTextCursor(cursor)
+        return posicio + 2
+
+    def test_del_capitol_al_projecte_i_al_vault(self):
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.cursor_a("[[Neus Roig|")
+        self.assertTrue(self.f.segueix_enllac())  # al projecte
+        self.assertEqual(self.f.element.titol, "Neus Roig")
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        cursor = self.f.editor.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        self.f.editor.setTextCursor(cursor)
+        self.f.editor.insertPlainText("\n[[Llibre]]")
+        self.assertTrue(self.f.segueix_enllac())  # no és al projecte: al vault, pel nom
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")
+
+    def test_de_la_nota_del_vault(self):
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))
+        self.cursor_a("[[Article.pdf")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.oberts, [self.vault / "Fonts/Article.pdf"])
+        self.cursor_a("[[Idea")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
+        self.cursor_a("[[Neus Roig")
+        self.assertTrue(self.f.segueix_enllac())  # no és al vault: al projecte
+        self.assertEqual(self.f.element.titol, "Neus Roig")
+
+    def test_enllac_trencat_o_sense_enllac(self):
+        self.f.obre_element(self.capitol("30-consectetur.md"))
+        element = self.f.element
+        self.cursor_a("[[Inexistent")
+        self.assertFalse(self.f.segueix_enllac())
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(0)
+        self.f.editor.setTextCursor(cursor)
+        self.assertFalse(self.f.segueix_enllac())
+        self.assertIs(self.f.element, element)
+
+    def test_ctrl_clic_i_ctrl_maj_clic(self):
+        self.f.resize(1000, 700)
+        self.f.show()
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))
+        posicio = self.cursor_a("[[Idea")
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(posicio)
+        punt = self.f.editor.cursorRect(cursor).center()
+        ctrl, maj = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier
+        QTest.mouseClick(self.f.editor.viewport(), Qt.MouseButton.LeftButton, ctrl | maj, punt)
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Idea.md")  # al panell
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")  # l'editor no canvia
+        QTest.mouseClick(self.f.editor.viewport(), Qt.MouseButton.LeftButton, ctrl, punt)
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
+
+    def test_enrere_i_endavant(self):
+        llibre = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.f.obre_element(llibre)
+        posicio = self.cursor_a("[[Idea")
+        self.assertTrue(self.f.segueix_enllac())
+        idea = self.f.element
+        self.assertTrue(self.f.enrere())
+        self.assertIs(self.f.element, llibre)
+        self.assertEqual(self.f.editor.textCursor().position(), posicio)  # al mateix lloc
+        self.assertTrue(self.f.endavant())
+        self.assertIs(self.f.element, idea)
+        self.assertFalse(self.f.endavant())
+        # Un document retirat se salta.
+        self.assertTrue(self.f.enrere())
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.assertFalse(self.f._endavant)  # obrir-ne un altre buida l'endavant
+        self.f.obre_element(self.capitol("20-dolor-sit.md"))
+        (self.vault / "Fonts/Llibre.md").unlink()
+        self.assertTrue(self.f.enrere())
+        self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
+        self.assertTrue(self.f.enrere())
+        self.assertEqual(self.f.element.cami.name, "5-proleg.md")  # el primer, en obrir
+        self.assertFalse(self.f.enrere())
+
+    def test_la_paleta_troba_les_notes_del_vault(self):
+        entrades = {e.titol: e for e in self.f._entrades_documents(consulta=True)}
+        self.assertEqual(entrades["Llibre"].detall, "Recerca · Fonts")
+        entrades["Llibre"].fes()
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Fonts/Llibre.md")
+        self.assertNotIn("Article.pdf", entrades)
+
+    def test_menu_obre_al_panell_de_consulta(self):
+        from noto.ui.arbre import ROL_GRUP
+        g = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
+                 if self.f.arbre.topLevelItem(i).data(0, ROL_GRUP) == "recerca")
+        idea = next(g.child(i) for i in range(g.childCount()) if g.child(i).text(0) == "Idea")
+        self.f.arbre.setCurrentItem(idea)
+        menu = self.f.menu_arbre()
+        accio = next(a for a in menu.actions() if a.text() == "Obre al panell de &consulta")
+        accio.trigger()
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Idea.md")
+
+    def test_l_arbre_segueix_el_document_obert(self):
+        from noto.ui.arbre import ROL_VAULT
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))
+        actual = self.f.arbre.currentItem().data(0, ROL_VAULT)
+        self.assertEqual(actual.cami, self.vault / "Fonts/Llibre.md")  # s'ha desplegat Fonts
+        self.cursor_a("[[Idea")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.f.arbre.currentItem().data(0, ROL_VAULT).cami, self.vault / "Idea.md")
+        self.cursor_a("[[Neus Roig")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertIs(self.f.arbre.currentItem().data(0, ROL_ELEMENT), self.f.element)
+
+    def test_un_clic_a_l_arbre_hi_deixa_el_focus(self):
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)  # sense finestra activa, el focus no és de ningú
+        self.f.ves_a_arbre()
+        item = self.f._items[id(self.capitol("20-dolor-sit.md"))]
+        QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton,
+                         pos=self.f.arbre.visualItemRect(item).center())
+        self.assertEqual(self.f.element.cami.name, "20-dolor-sit.md")
+        self.assertTrue(self.f.arbre.hasFocus())
+        QTest.keyClick(self.f.arbre, Qt.Key.Key_Down)  # ↓ continua per l'arbre
+        self.f.obre_seleccionat()
+        self.assertIsNot(self.f.arbre.currentItem(), item)
+        self.f._item_activat(self.f.arbre.currentItem(), activat=True)  # Retorn: a escriure
+        self.assertTrue(self.f.editor.hasFocus())
+
+    def test_botons_enrere_i_endavant(self):
+        enrere, endavant = self.f.accions["enrere"], self.f.accions["endavant"]
+        self.assertFalse(enrere.isEnabled())  # encara no s'ha anat enlloc
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.f.obre_element(self.capitol("20-dolor-sit.md"))
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
+        self.assertTrue(enrere.isEnabled())
+        self.assertFalse(endavant.isEnabled())
+        menu = self.f.botons_barra["enrere"].menu()
+        menu.aboutToShow.emit()
+        self.assertEqual([a.text() for a in menu.actions()][:3], ["Dolor: sit amet", "Lorem ipsum", "Pròleg"])
+        menu.actions()[2].trigger()  # tres passos d'un cop
+        self.assertEqual(self.f.element.cami.name, "5-proleg.md")
+        self.assertFalse(enrere.isEnabled())
+        self.assertTrue(endavant.isEnabled())
+        self.assertEqual([e.titol for e, _p in reversed(self.f._endavant)], ["Lorem ipsum", "Dolor: sit amet", "Idea"])
+        endavant.trigger()
+        self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
+
+    def test_la_barra_espaiadora_obre_i_tanca_un_node(self):
+        from noto.ui.arbre import ROL_GRUP
+        g = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
+                 if self.f.arbre.topLevelItem(i).data(0, ROL_GRUP) == "recerca")
+        g.setExpanded(False)
+        self.f.arbre.setCurrentItem(g)
+        element = self.f.element
+        QTest.keyClick(self.f.arbre, Qt.Key.Key_Space)
+        self.assertTrue(g.isExpanded())
+        fonts = next(g.child(i) for i in range(g.childCount()) if g.child(i).text(0) == "Fonts")
+        self.f.arbre.setCurrentItem(fonts)
+        QTest.keyClick(self.f.arbre, Qt.Key.Key_Space)
+        self.assertTrue(fonts.isExpanded())  # una carpeta del vault: es llegeix
+        self.assertIn("Llibre", [fonts.child(i).text(0) for i in range(fonts.childCount())])
+        QTest.keyClick(self.f.arbre, Qt.Key.Key_Space)
+        self.assertFalse(fonts.isExpanded())
+        self.assertIs(self.f.element, element)  # no obre res

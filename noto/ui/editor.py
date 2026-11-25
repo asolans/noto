@@ -28,6 +28,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPl
 
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
+from ..nucli.enllacos import Enllac, a_la_columna
 from ..nucli.tipografia import substitucio
 from . import temes
 
@@ -306,6 +307,7 @@ class Editor(QPlainTextEdit):
     escriptura_bloquejada = Signal()
     afegeix_al_diccionari = Signal(str)
     font_canviada = Signal()  # per desar la preferència
+    enllac_seguit = Signal(object, bool)  # l'`Enllac` del Ctrl+clic; True amb Maj (al panell de consulta)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -464,7 +466,34 @@ class Editor(QPlainTextEdit):
         pintor.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
         pintor.end()
 
+    def enllac_a(self, cursor: QTextCursor, fins_al_final: bool = True) -> Enllac | None:
+        """L'enllaç `[[…]]` on és `cursor`, o None."""
+        bloc = cursor.block()
+        text = bloc.text()
+        # Qt compta en UTF-16 (un emoji en val dues); Python, en caràcters.
+        columna = len(text.encode("utf-16-le")[: 2 * cursor.positionInBlock()].decode("utf-16-le", "ignore"))
+        return a_la_columna(text, columna, fins_al_final)
+
+    def enllac_al_cursor(self) -> Enllac | None:
+        return self.enllac_a(self.textCursor())
+
+    def _enllac_al_punt(self, punt: QPoint) -> Enllac | None:
+        return self.enllac_a(self.cursorForPosition(punt), fins_al_final=False)
+
+    def mouseMoveEvent(self, event) -> None:
+        super().mouseMoveEvent(event)
+        sobre = (event.modifiers() & Qt.KeyboardModifier.ControlModifier
+                 and not event.buttons() and self._enllac_al_punt(event.position().toPoint()) is not None)
+        forma = Qt.CursorShape.PointingHandCursor if sobre else Qt.CursorShape.IBeamCursor
+        if self.viewport().cursor().shape() != forma:
+            self.viewport().setCursor(forma)
+
     def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            enllac = self._enllac_al_punt(event.position().toPoint())
+            if enllac is not None:  # Ctrl+clic: es segueix l'enllaç, el cursor no es mou
+                self.enllac_seguit.emit(enllac, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+                return
         rect = self._rect_resum_plegat()
         if rect is not None and event.button() == Qt.MouseButton.LeftButton and rect.contains(event.position().toPoint()):
             # Un clic al resum hi entra: el cursor a la primera clau, i es desplega.

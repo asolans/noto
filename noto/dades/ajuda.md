@@ -5,6 +5,10 @@ les fitxes (personatges, llocs, notes, recerca) als altres grups de l'arbre. Tot
 escrius es queda en aquests fitxers, que es poden obrir amb Fàbula, amb Obsidian o amb
 qualsevol editor de text.
 
+Un clic a l'arbre obre el document i et deixa a l'arbre, per continuar amb ↑ ↓; el doble
+clic o Retorn hi entren a escriure. L'arbre sempre marca el document obert. La barra
+espaiadora obre o tanca el node seleccionat (un grup, un capítol amb escenes, una carpeta).
+
 ## Dreceres principals
 
 {{dreceres}}
@@ -76,7 +80,8 @@ en lloc de la carpeta `recerca/` del projecte: les carpetes i els fitxers que No
 obrir. Les notes (`.md`) s'obren a l'editor, com un capítol, però no compten al
 manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els PDF, els
 documents d'office i les imatges s'obren amb el programa del sistema amb un doble clic o
-Retorn.
+Retorn. Amb el botó dret, una nota també es pot obrir al panell de consulta, per llegir-la
+al costat del capítol; *Ves → Consulta un document…* també troba les notes del vault.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 
 ## Enllaços
@@ -84,6 +89,14 @@ Retorn.
 - `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.
 - `[[Anna Puig|l'Anna]]` mostra un altre text; `[[el pou#Fons]]` va a una secció.
 - `![[mapa.png]]` és un adjunt. En compilar, els enllaços es queden amb el text que es veu.
+- **Ctrl+clic** sobre un enllaç (o *Ves → Segueix l'enllaç* amb el cursor a sobre) obre
+  on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF, un document o
+  una imatge, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.
+- Un enllaç d'un capítol o d'una fitxa es busca primer al projecte i després al vault; un
+  de les notes del vault, al revés.
+- *Ves → Enrere* i *Endavant* (Alt+← i Alt+→, o els botons `<` i `>` de la barra) tornen als
+  documents on eres, al mateix lloc. Mantenint premut un botó, o amb el botó dret, surt la
+  llista dels documents per anar a qualsevol d'ells.
 
 ## Notes i pendents
 
