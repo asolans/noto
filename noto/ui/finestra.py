@@ -7,7 +7,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction, QActionGroup, QDesktopServices, QFont, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
@@ -127,13 +127,13 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "|",
+    "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
-    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
+    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "tanca_document": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
     "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
 }
@@ -146,6 +146,7 @@ CONSELLS_BARRA = {
     "metadades": _("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
     "enrere": _("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
     "endavant": _("Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
+    "tanca_document": _("Desa i tanca el document obert; el projecte es queda obert (Alt+← el torna a obrir)"),
     "nou_capitol": _("Crea un capítol després del seleccionat"),
     "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
     "cerca": _("Cerca i substitueix al document obert"),
@@ -240,6 +241,11 @@ class FinestraPrincipal(QMainWindow):
         self.esquerra.addWidget(self.arbre)
         self.esquerra.addWidget(self.cerca_projecte)
         self.esquerra.addWidget(self.marques)
+        # La pila agafa l'amplada mínima de la pàgina més ampla, encara que no es vegi: les
+        # amagades no compten (Ignored), i l'arbre es pot estrènyer fins on ell mateix permet.
+        self._politiques_esquerra = {id(p): p.sizePolicy() for p in (self.arbre, self.cerca_projecte, self.marques)}
+        self.esquerra.currentChanged.connect(self._ajusta_mida_esquerra)
+        self._ajusta_mida_esquerra()
 
         self.divisor = QSplitter()
         self.divisor.addWidget(self.esquerra)
@@ -395,6 +401,8 @@ class FinestraPrincipal(QMainWindow):
                                       self.tanca_projecte, fitxer)
         fitxer.addSection(_("Document"))
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
+        self.a_tanca_document = accio("tanca_document", _("Tanca el &document"), [S.Close, "Ctrl+W"],
+                                      lambda: self.tanca_document(), fitxer)
         fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
                                    lambda: self.desa_instantania(), fitxer)
@@ -496,7 +504,7 @@ class FinestraPrincipal(QMainWindow):
         self.m_plantilles = projecte.addMenu(_("&Edita la plantilla"))
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
-        self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte]
+        self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte, self.a_tanca_document]
         for a in self.accions_projecte:
             a.setEnabled(False)
 
@@ -965,6 +973,17 @@ class FinestraPrincipal(QMainWindow):
             self.barra_cerca.amaga()
         elif self.a_concentracio.isChecked():
             self.a_concentracio.trigger()
+
+    def _ajusta_mida_esquerra(self, *_a) -> None:
+        """Només la pàgina visible del lateral esquerre en fixa la mida mínima."""
+        actual = self.esquerra.currentWidget()
+        for i in range(self.esquerra.count()):
+            pagina = self.esquerra.widget(i)
+            if pagina is actual:
+                pagina.setSizePolicy(self._politiques_esquerra[id(pagina)])
+            else:
+                pagina.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.esquerra.updateGeometry()
 
     def _laterals(self):
         """(acció, clau de configuració, giny) de cada lateral, d'esquerra a dreta."""
@@ -1822,6 +1841,43 @@ class FinestraPrincipal(QMainWindow):
         if not self.obre_projecte(arrel):
             return False
         self.statusBar().showMessage(_("S'ha desat una còpia del projecte a {}").format(arrel), 8000)
+        return True
+
+    def tanca_document(self) -> bool:
+        """Fitxer → Tanca el document: desa (o pregunta) i deixa l'editor buit, amb el projecte obert.
+        Alt+← el torna a obrir on era."""
+        if self.projecte is None or self.element is None:
+            return False
+        tancat = (self.element, self.editor.textCursor().position())
+        if not self.deixa_document():
+            return False
+        for t in (self._t_recompte, self._t_autodesat, self._t_recuperacio, self._t_panell, self._t_navega):
+            t.stop()
+        if vigilats := self._vigilant.files() + self._vigilant.directories():
+            self._vigilant.removePaths(vigilats)
+        self.element = None
+        self._permet_tancat = False
+        self._avisat_conflicte = False
+        self.editor.blockSignals(True)
+        self.editor.posa_text("")
+        self.editor.blockSignals(False)
+        self.editor.document().setModified(False)
+        self.editor.setReadOnly(True)  # sense document, no s'hi pot escriure res que es perdria
+        self.a_tancat.setEnabled(False)
+        self.a_retira_conflicte.setEnabled(False)
+        self.arbre.clearSelection()
+        self.arbre.setCurrentIndex(QModelIndex())
+        self._enrere.append(tancat)
+        del self._enrere[:-MAX_HISTORIAL]
+        self._endavant.clear()
+        self._actualitza_historial()
+        self.l_paraules.clear()
+        self.setWindowModified(False)
+        self._actualitza_titol()
+        self.panell.mostra(self.projecte, None, None, editable=False)
+        if self._marques_visibles():
+            self.marques.refes()
+        self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
 
     def tanca_projecte(self) -> bool:

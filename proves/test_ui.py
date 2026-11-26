@@ -1007,7 +1007,7 @@ class GestioDelProjecte(BaseFinestra):
         ids = list(self.f.botons_barra)
         self.assertEqual(ids[0], "arbre")  # els laterals, a cada extrem
         self.assertEqual(ids[-1], "metadades")
-        self.assertEqual(ids[1:5], ["enrere", "endavant", "nou_capitol", "nova_fitxa"])
+        self.assertEqual(ids[1:5], ["enrere", "endavant", "tanca_document", "nou_capitol"])
         for id_ in ids:
             a = self.f.accions[id_]
             self.assertFalse(a.icon().isNull(), id_)
@@ -1019,7 +1019,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("Crea un capítol", self.f.accions["nou_capitol"].toolTip())
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
-        self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa"], ["cerca", "cerca_projecte", "paleta"],
+        self.assertEqual(grups, [["arbre"], ["enrere", "endavant", "tanca_document"], ["nou_capitol", "nova_fitxa"], ["cerca", "cerca_projecte", "paleta"],
                                  ["outliner", "concentracio"], ["maquina_escriure", "enfocament"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:6], ["Navega", "Crea", "Troba", "Vista", "Escriptura"])
         self.f.accions["concentracio"].trigger()
@@ -2474,6 +2474,40 @@ class TancaIDesaCom(BaseFinestra):
         self.assertTrue(self.f.obre_projecte(self.projecte))  # i es pot tornar a obrir
         self.assertTrue(self.f.accions["tanca_projecte"].isEnabled())
         self.assertFalse(self.f.editor.isReadOnly() and not self.f._es_tancat())
+
+    def test_tanca_el_document(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.escriu_al_final(" tancant")
+        self.assertTrue(self.f.accions["tanca_document"].isEnabled())
+        self.f.accions["tanca_document"].trigger()
+        self.assertIn(b" tancant", c.cami.read_bytes())  # s'ha desat
+        self.assertIsNone(self.f.element)
+        self.assertIsNotNone(self.f.projecte)  # el projecte es queda obert
+        self.assertEqual(self.f.editor.text_cru(), "")
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertIsNone(self.f.arbre.currentItem())
+        self.assertEqual(self.f.windowTitle(), f"{self.f.projecte.titol} — Noto")
+        self.assertFalse(self.f.tanca_document())  # sense document, no fa res
+        self.assertTrue(self.f.enrere())  # Alt+← el torna a obrir
+        self.assertIs(self.f.element, c)
+        self.assertFalse(self.f.editor.isReadOnly())
+
+    def test_tancar_el_document_amb_cancel_la_no_tanca(self):
+        self.f.prefs.autodesat = False
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.escriu_al_final(" x")
+        self.f.pregunta_canvis = lambda: None
+        self.assertFalse(self.f.tanca_document())
+        self.assertIs(self.f.element, c)
+
+    def test_el_lateral_nomes_fa_cas_de_la_pagina_visible(self):
+        # Els panells de cerca i de marques, amagats, no impedeixen estrènyer l'arbre.
+        self.assertLessEqual(self.f.esquerra.minimumSizeHint().width(), self.f.arbre.minimumSizeHint().width())
+        self.f.esquerra.setCurrentWidget(self.f.cerca_projecte)
+        self.assertGreaterEqual(self.f.esquerra.minimumSizeHint().width(),
+                                self.f.cerca_projecte.minimumSizeHint().width())
 
     def test_tanca_amb_l_outliner_obert(self):
         self.f.a_outliner.trigger()
