@@ -43,6 +43,7 @@ from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
 from ..nucli import notes_peu
+from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
 from ..nucli import seccions
@@ -154,7 +155,7 @@ CONSELLS_BARRA = {
     "paleta": _("Troba qualsevol ordre o document escrivint-ne una part"),
     "outliner": _("Tot el manuscrit en una taula: capítols, escenes i metadades"),
     "concentracio": _("Pantalla completa, només amb el text"),
-    "maquina_escriure": _("La línia on s'escriu es queda al mig de la pantalla"),
+    "maquina_escriure": _("La línia on s'escriu no arriba mai a baix de la pantalla"),
     "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
     "centra_finestra": _("La columna de text es queda al mig de la finestra, encara que hi hagi panells als costats"),
 }
@@ -284,6 +285,10 @@ class FinestraPrincipal(QMainWindow):
         self.l_paraules.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.l_estat = QLabel()
         self.l_idioma = QLabel()
+        # El desplaçament de la màquina d'escriure, com a Phileas; un clic el canvia.
+        self.b_maquina = QToolButton(autoRaise=True, focusPolicy=Qt.FocusPolicy.NoFocus)
+        self.b_maquina.clicked.connect(self.canvia_maquina_mode)
+        self.statusBar().addPermanentWidget(self.b_maquina)
         self.statusBar().addPermanentWidget(self.l_idioma)
         self.statusBar().addPermanentWidget(self.l_estat)
         self.statusBar().addPermanentWidget(self.l_paraules)
@@ -482,6 +487,8 @@ class FinestraPrincipal(QMainWindow):
         self.accions_projecte = [
             accio("dades_projecte", _("&Dades del projecte…"), [], self.dades_projecte, projecte),
             accio("estadistiques", _("&Estadístiques…"), [], lambda: self.mostra_estadistiques(), projecte),
+            accio("separa_paragrafs", _("&Separa els paràgrafs amb una línia buida…"), [],
+                  lambda: self.separa_paragrafs(), projecte),
         ]
         projecte.addSection(_("Recerca"))
         self.accions_projecte += [
@@ -546,6 +553,9 @@ class FinestraPrincipal(QMainWindow):
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
             lambda v: self._canvia_preferencia("maquina_escriure", v), vista, checkable=True,
+        )
+        self.a_maquina_mode = accio(
+            "maquina_mode", _("Canvia el despla&çament: salt, fixa, clàssic"), ["F10"], self.canvia_maquina_mode, vista,
         )
         self.a_enfocament = accio(
             "enfocament", _("Mode &enfocament"), ["Ctrl+Shift+E"],
@@ -880,7 +890,14 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_columna(p.columna)
         self.consulta.editor.posa_espai_paragrafs(p.espai_paragrafs)
         self.editor.tipografia = p.tipografia
-        self.editor.posa_maquina_escriure(p.maquina_escriure)
+        self.editor.posa_maquina_escriure(p.maquina_escriure, p.maquina_mode)
+        mode = p.maquina_mode if p.maquina_escriure else "classic"
+        self.b_maquina.setText({"salt": _("salt"), "fixa": _("fixa"), "classic": _("clàssic")}[mode])
+        self.b_maquina.setToolTip({
+            "salt": _("Màquina d'escriure: el text puja d'un cop quan s'arriba a baix."),
+            "fixa": _("Màquina d'escriure: s'escriu sempre al mig de la pantalla."),
+            "classic": _("Sense màquina d'escriure: s'escriu fins a baix de tot."),
+        }[mode] + " " + _("Un clic (o F10) passa al mode següent."))
         self.editor.posa_enfocament(p.enfocament)
         self.editor.posa_centra_finestra(p.centra_finestra)
         self.editor.posa_plega_capcalera(p.plega_capcalera)
@@ -912,6 +929,17 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_corrector(self._corrector())
         self._pinta_icones()
         self._actualitza_consells()
+
+    def canvia_maquina_mode(self) -> None:
+        """Clàssic → salt → fixa → clàssic, com l'ordre `maquina-escriure` de Phileas."""
+        p = self.prefs
+        if not p.maquina_escriure:
+            p.maquina_escriure, p.maquina_mode = True, editor_mod.SALT
+        elif p.maquina_mode == editor_mod.SALT:
+            p.maquina_mode = editor_mod.FIXA
+        else:
+            p.maquina_escriure = False
+        self._canvia_preferencia("maquina_escriure", p.maquina_escriure)
 
     def _canvia_preferencia(self, nom: str, valor) -> None:
         setattr(self.prefs, nom, valor)
@@ -2299,6 +2327,64 @@ class FinestraPrincipal(QMainWindow):
             self.outliner.omple(self.projecte)
         self.actualitza_panell()
         return True
+
+    def separa_paragrafs(self) -> bool:
+        """Projecte → Separa els paràgrafs: la línia buida de Phileas als capítols d'una línia per paràgraf."""
+        if not self._prepara_operacio():
+            return False
+        pla = paragrafs.planifica(self.projecte)
+        if not pla.canvien:
+            text = _("Tots els capítols i les fitxes ja separen els paràgrafs amb una línia buida.")
+            if pla.tallats:
+                text += "\n\n" + self._llista_tallats(pla.tallats)
+            self.informa(_("Separa els paràgrafs"), text)
+            return False
+        if not self.pregunta_separa_paragrafs(pla):
+            return False
+        if not self._prepara_operacio():
+            return False
+        try:
+            canviats = paragrafs.aplica(self.projecte, permet_tancat=True)
+        except (OSError, CapitolTancat, ConflicteExtern, gestio.CalDesar) as e:
+            self._error_operacio(_("No s'han pogut separar els paràgrafs"), e)
+            self._refresca_arbre()
+            return False
+        if self.element in canviats:
+            self._mostra_text(conserva_posicio=True)
+            self.editor.document().setModified(False)
+        self._refresca_arbre()
+        self.statusBar().showMessage(ngettext(
+            "S'han separat els paràgrafs d'{} fitxer (n'hi ha una instantània a .versions/).",
+            "S'han separat els paràgrafs de {} fitxers (n'hi ha una instantània a .versions/).",
+            len(canviats)).format(len(canviats)), 8000)
+        return True
+
+    def informa(self, titol: str, text: str) -> None:
+        QMessageBox.information(self, titol, text)
+
+    def _llista_tallats(self, tallats: list) -> str:
+        return _("No es toquen els que tallen els paràgrafs en diverses línies (Markdown estricte): {}.").format(
+            ", ".join(f"«{e.titol}»" for e in tallats))
+
+    def pregunta_separa_paragrafs(self, pla: paragrafs.Pla) -> bool:
+        text = ngettext(
+            "{} capítol o fitxa té els paràgrafs en línies seguides, sense una línia buida entremig. "
+            "Phileas i Obsidian els llegeixen com un sol paràgraf.",
+            "{} capítols o fitxes tenen els paràgrafs en línies seguides, sense una línia buida entremig. "
+            "Phileas i Obsidian els llegeixen com un sol paràgraf.",
+            len(pla.canvien)).format(len(pla.canvien))
+        text += "\n\n" + "\n".join(f"• {e.titol}" for e in pla.canvien[:15])
+        if len(pla.canvien) > 15:
+            text += "\n" + _("… i {} més").format(len(pla.canvien) - 15)
+        if pla.tancats:
+            text += "\n\n" + ngettext("N'hi ha {} de tancat (tancat: si).", "N'hi ha {} de tancats (tancat: si).",
+                                        len(pla.tancats)).format(len(pla.tancats))
+        if pla.tallats:
+            text += "\n\n" + self._llista_tallats(pla.tallats)
+        text += "\n\n" + _("A Noto es veuran igual. Abans de canviar-los se'n desa una instantània a .versions/. "
+                             "Vols afegir-hi la línia buida?")
+        resposta = QMessageBox.question(self, _("Separa els paràgrafs"), text)
+        return resposta == QMessageBox.StandardButton.Yes
 
     def demana_dades_projecte(self) -> tuple[dict[str, str], list[str], dict[str, str]] | None:
         """El diàleg: (camps que canvien, llista d'estats, canvis de nom), o None."""

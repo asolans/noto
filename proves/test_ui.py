@@ -8,7 +8,7 @@ import unittest
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint, Qt
-    from PySide6.QtGui import QTextCursor
+    from PySide6.QtGui import QFontMetricsF, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
         QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QToolButton,
@@ -559,16 +559,17 @@ class Finestra(BaseFinestra):
         def alcada(n):
             return maqueta.blockBoundingRect(doc.findBlockByNumber(n)).height()
 
-        linia = alcada(2)  # la línia buida: una línia normal
+        linia = QFontMetricsF(doc.defaultFont()).lineSpacing()
         self.assertAlmostEqual(alcada(0), 2 * linia, delta=1)  # 100 %: com dos Retorns
-        self.assertAlmostEqual(alcada(1), linia, delta=1)  # ja té una línia buida a sota
+        self.assertAlmostEqual(alcada(1), 2 * linia, delta=1)  # l'espai de la separació
+        self.assertEqual(alcada(2), 0)  # la separació (la línia buida) no es veu
         self.assertEqual(self.f.editor.text_cru(), "Primer.\nSegon.\n\nTercer.")  # el text no canvia
-        # escriure a la línia buida canvia la separació de l'anterior
+        # escriure a la línia buida la torna a fer visible
         cursor = self.f.editor.textCursor()
         cursor.setPosition(len("Primer.\nSegon.\n"))
         cursor.insertText("x")
         self.app.processEvents()
-        self.assertAlmostEqual(alcada(1), 2 * linia, delta=1)
+        self.assertAlmostEqual(alcada(2), 2 * linia, delta=1)
         for percentatge, esperat in ((50, 1.5), (0, 1.0)):
             self.f._canvia_preferencia("espai_paragrafs", percentatge)
             self.app.processEvents()
@@ -576,7 +577,7 @@ class Finestra(BaseFinestra):
         self.f.editor.document().setModified(False)
 
     def test_espai_en_premer_retorn(self):
-        """L'espai entre paràgrafs hi és des del Retorn: no salta en escriure la primera lletra."""
+        """Retorn escriu la separació (dos salts) i l'espai hi és des del Retorn."""
         e = self.f.editor
         c = self.capitol("40-sense-capcalera.md")
         self.f.obre_element(c)
@@ -590,28 +591,102 @@ class Finestra(BaseFinestra):
             self.app.processEvents()
             return maqueta.blockBoundingRect(doc.findBlockByNumber(n)).height()
 
-        linia = alcada(1)
+        def visibles():
+            self.app.processEvents()
+            b, v = doc.firstBlock(), []
+            while b.isValid():
+                v.append(b.isVisible())
+                b = b.next()
+            return v
+
+        linia = QFontMetricsF(doc.defaultFont()).lineSpacing()
         # Retorn al final del primer paràgraf
         cursor = e.textCursor()
         cursor.setPosition(len("Primer."))
         e.setTextCursor(cursor)
         QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(e.text_cru(), "Primer.\n\n\n\nTercer.")
+        self.assertEqual(visibles(), [True, False, True, False, True])  # una separació a cada costat
         self.assertAlmostEqual(alcada(0), 2 * linia, delta=1)  # ja hi ha l'espai
         QTest.keyClicks(e, "S")
         self.assertAlmostEqual(alcada(0), 2 * linia, delta=1)  # i no canvia
-        # Un segon Retorn deixa una línia buida de debò, i en sortir-ne continua buida.
+        self.assertEqual(e.text_cru(), "Primer.\n\nS\n\nTercer.")
+        # Un segon Retorn en una línia buida deixa una línia buida de debò; en sortir-ne,
+        # sobra la separació de sota.
         QTest.keyClick(e, Qt.Key.Key_Return)
         QTest.keyClick(e, Qt.Key.Key_Return)
-        self.assertAlmostEqual(alcada(2), linia, delta=1)  # la buida del mig
-        self.assertAlmostEqual(alcada(1), linia, delta=1)  # «S» té una línia buida a sota
         e.moveCursor(e.textCursor().MoveOperation.End)
-        self.assertAlmostEqual(alcada(3), linia, delta=1)  # la que s'havia creat, ja sense cursor
-        # Passar per una línia buida existent no canvia res.
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), "Primer.\n\nS\n\n\n\nTercer.")
+        self.assertEqual(visibles(), [True, False, True, False, True, True, True])
+        # tot el Retorn es desfà d'un cop, també la neteja
+        e.document().undo()
+        e.document().undo()
+        self.assertEqual(e.text_cru(), "Primer.\n\nS\n\nTercer.")
+        e.document().setModified(False)
+
+    def test_retorn_com_phileas(self):
+        """Retorn, Retrocés i Supr amb la separació (01 - Format.md, §4 bis)."""
+        e = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+
+        def prova(text, on, tecles, esperat, desplacament=0):
+            e.selectAll()
+            e.insertPlainText(text)
+            e.document().clearUndoRedoStacks()
+            cursor = e.textCursor()
+            cursor.setPosition(text.index(on) + desplacament)
+            e.setTextCursor(cursor)
+            for t in tecles:
+                QTest.keyClicks(e, t) if isinstance(t, str) else QTest.keyClick(e, t)
+            self.app.processEvents()
+            self.assertEqual(e.text_cru(), esperat, (text, on, tecles))
+
+        R, B, D, U = Qt.Key.Key_Return, Qt.Key.Key_Backspace, Qt.Key.Key_Delete, Qt.Key.Key_Up
+        prova("Un.\n\nDos.", "Un", [R], "Un\n\n.\n\nDos.", 2)  # partir un paràgraf
+        prova("Un.\n\nDos.", "Un", [R], "\nUn.\n\nDos.")  # a l'inici: una línia buida
+        prova("- a\n- b\n\nText.", "- b", [R, "- c"], "- a\n- b\n- c\n\nText.", 3)  # llista
+        prova("> a", "> a", [R, "> b"], "> a\n> b", 3)  # cita
+        prova("Vers  \nb", "Vers", [R], "Vers  \n\nb", 6)  # salt dur
+        prova("Un.\n\nDos.", "Dos", [B], "Un.Dos.")  # Retrocés ajunta, separació inclosa
+        prova("Un.\n\nDos.", "Un.", [D], "Un.Dos.", 3)
+        prova("Un.\n\nDos.", "Un.", [R, B], "Un.\n\nDos.", 3)
+        prova("Un.\nDos.", "Dos.", [R, U], "Un.\nDos.", 4)  # al final, sense escriure: com abans
+        prova("```\nx", "x", [R, "y"], "```\nx\ny", 1)  # codi
+
+    def test_separa_paragrafs_del_projecte(self):
+        """Projecte → Separa els paràgrafs: el capítol obert es torna a mostrar i es pot desfer amb .versions/."""
+        f = self.f
+        cap = self.capitol("20-dolor-sit.md")
+        f.obre_element(cap)
+        preguntes = []
+        f.pregunta_separa_paragrafs = lambda pla: preguntes.append([e.relatiu for e in pla.canvien]) or True
+        self.assertTrue(f.separa_paragrafs())
+        self.assertEqual(preguntes, [["manuscrit/20-dolor-sit.md"]])
+        self.assertIn("voluptatem.\n\n[[Mas Roig#Història]]", f.editor.text_cru())
+        self.assertFalse(f.editor.document().isModified())
+        self.assertIn("voluptatem.\n\n[[Mas Roig#Història]]", cap.cami.read_text(encoding="utf-8"))
+        # la segona vegada no hi ha res a fer, i ho diu
+        avisos = []
+        f.informa = lambda titol, text: avisos.append(text)
+        self.assertFalse(f.separa_paragrafs())
+        self.assertEqual(len(preguntes), 1)
+        self.assertIn("ja separen", avisos[0])
+
+    def test_cursor_salta_la_separacio(self):
+        e = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        e.selectAll()
+        e.insertPlainText("Un.\n\nDos.")
         cursor = e.textCursor()
-        cursor.setPosition(doc.findBlockByNumber(2).position())
+        cursor.setPosition(len("Un.\n\n"))
         e.setTextCursor(cursor)
-        self.assertAlmostEqual(alcada(1), linia, delta=1)
-        self.assertEqual(e.text_cru(), "Primer.\nS\n\n\n\nTercer.")
+        QTest.keyClick(e, Qt.Key.Key_Left)
+        self.assertEqual(e.textCursor().position(), 3)  # al final d'«Un.»
+        QTest.keyClick(e, Qt.Key.Key_Right)
+        self.assertEqual(e.textCursor().position(), 5)  # a l'inici de «Dos.»
+        QTest.keyClick(e, Qt.Key.Key_Left, Qt.KeyboardModifier.ShiftModifier)
+        self.assertEqual((e.textCursor().anchor(), e.textCursor().position()), (5, 3))
         e.document().setModified(False)
 
     def test_vista_previa_i_cancel_la(self):
@@ -668,6 +743,70 @@ class Finestra(BaseFinestra):
         self.f.a_centra_finestra.trigger()
         self.assertFalse(self.f.prefs.centra_finestra)
         e.posa_columna(72)
+
+    def test_maquina_escriure_salt_i_fixa(self):
+        """Salt: s'escriu baixant i, passat el 80 %, el text puja i el cursor torna al mig."""
+        from noto.ui.editor import FIXA, LIMIT_SALT, SALT
+
+        e = self.f.editor
+        self.f.show()
+        self.f.resize(900, 600)
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        e.selectAll()
+        e.insertPlainText("")
+        e.posa_maquina_escriure(True, SALT)
+        self.app.processEvents()
+        alcada = e.viewport().height()
+        posicions = []
+        for i in range(80):
+            QTest.keyClicks(e, f"Linia {i}")
+            QTest.keyClick(e, Qt.Key.Key_Return)
+            posicions.append(e.cursorRect().center().y())
+        # mai per sota del límit, i comença a dalt (no al mig)
+        self.assertLess(posicions[0], alcada * 0.25)
+        self.assertTrue(all(y <= alcada * LIMIT_SALT + e.cursorRect().height() for y in posicions))
+        # hi ha hagut salts: el cursor ha tornat cap al mig més d'una vegada
+        salts = [b for a, b in zip(posicions, posicions[1:]) if b < a]
+        self.assertGreaterEqual(len(salts), 2)
+        for y in salts:
+            self.assertLess(abs(y - alcada / 2), e.cursorRect().height() * 1.5)
+        self.assertLess(len(salts), 40)
+        # línia fixa: sempre al mig
+        e.posa_maquina_escriure(True, FIXA)
+        QTest.keyClicks(e, "Mes")
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertLess(abs(e.cursorRect().center().y() - alcada / 2), e.cursorRect().height())
+        e.posa_maquina_escriure(False)
+        e.document().setModified(False)
+
+    def test_maquina_escriure_cicle_i_barra(self):
+        """F10 (o un clic a la barra d'estat): clàssic → salt → fixa → clàssic."""
+        from noto.ui.config import config
+        from noto.ui.preferencies import Preferencies
+
+        f = self.f
+        f.prefs.maquina_escriure = False
+        f.aplica_preferencies()
+        self.assertEqual(f.b_maquina.text(), "clàssic")
+        vistos = []
+        for _i in range(3):
+            f.a_maquina_mode.trigger()
+            vistos.append((f.prefs.maquina_escriure, f.prefs.maquina_mode, f.b_maquina.text(),
+                           f.a_maquina.isChecked(), f.editor.maquina_escriure, f.editor.maquina_mode))
+        self.assertEqual(vistos, [
+            (True, "salt", "salt", True, True, "salt"),
+            (True, "fixa", "fixa", True, True, "fixa"),
+            (False, "fixa", "clàssic", False, False, "fixa"),
+        ])
+        f.b_maquina.click()
+        self.assertEqual((f.prefs.maquina_escriure, f.prefs.maquina_mode), (True, "salt"))
+        self.assertEqual(Preferencies.llegeix().maquina_mode, "salt")
+        # un valor desconegut al fitxer torna al per defecte
+        config().setValue("editor/maquina_mode", "boja")
+        self.assertEqual(Preferencies.llegeix().maquina_mode, "salt")
+        f.prefs.maquina_escriure = False
+        f.prefs.desa()
+        f.aplica_preferencies()
 
     def test_enfocament_per_linia_mentre_s_escriu(self):
         e = self.f.editor
@@ -2623,12 +2762,13 @@ class Plegar(BaseFinestra):
         text = ed.text_cru()
         rang = ed.rang_capcalera()
         self.assertIsNotNone(rang)
-        blocs = lambda: [ed.document().findBlockByNumber(i).isVisible() for i in range(rang[1] + 2)]
+        # Fins al `---` de tancament; la línia buida de sota és la separació, que no es veu.
+        blocs = lambda: [ed.document().findBlockByNumber(i).isVisible() for i in range(rang[1] + 1)]
         self.assertTrue(all(blocs()))
         self.f.accions["plega_capcalera"].trigger()
         self.assertTrue(Preferencies.llegeix().plega_capcalera)
         self.assertTrue(ed.capcalera_plegada())
-        self.assertEqual(blocs(), [True] + [False] * rang[1] + [True])
+        self.assertEqual(blocs(), [True] + [False] * rang[1])
         self.assertEqual(ed.text_cru(), text)  # només és la vista
         self.assertFalse(ed.document().isModified())
         self.assertIn("titol", ed._resum_plegat)
@@ -2652,7 +2792,7 @@ class Plegar(BaseFinestra):
         self.app.processEvents()
         rang = ed.rang_capcalera()
         self.assertIn("pov: Anna", ed.text_cru())
-        self.assertEqual(blocs(), [True] + [False] * rang[1] + [True])
+        self.assertEqual(blocs(), [True] + [False] * rang[1])
         self.assertIn("pov", ed._resum_plegat)
         self.f.accions["plega_capcalera"].trigger()
         self.assertFalse(ed.capcalera_plegada())

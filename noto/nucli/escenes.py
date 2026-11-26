@@ -63,6 +63,12 @@ def data_valida(valor: str) -> bool:
     return bool(_RE_DATA.fullmatch(valor.strip()))
 
 
+def _fi_de_linia(cos: str, inici: int) -> int:
+    """Posició just després del salt de línia de la línia que comença a `inici`."""
+    fi = cos.find("\n", inici)
+    return len(cos) if fi < 0 else fi + 1
+
+
 def analitza(cos: str, zones: Zones | None = None) -> Estructura:
     zones = zones if zones is not None else calcula_zones(cos)
     titol: str | None = None
@@ -82,8 +88,11 @@ def analitza(cos: str, zones: Zones | None = None) -> Estructura:
         escena = Escena(m.group("titol"), inici, len(cos))
         seguent = m.end()
         if seguent < len(cos):  # m.end() és just després del salt de línia
-            fi_linia = cos.find("\n", seguent)
-            fi_linia = len(cos) if fi_linia < 0 else fi_linia + 1
+            fi_linia = _fi_de_linia(cos, seguent)
+            if not cos[seguent:fi_linia].strip() and fi_linia < len(cos):
+                # Una sola línia buida entremig és la separació de paràgrafs (com la llegeix
+                # Fàbula, amb el buffer de Phileas, que la desa així).
+                seguent, fi_linia = fi_linia, _fi_de_linia(cos, fi_linia)
             meta = llegeix_metadades(cos[seguent:fi_linia])
             if meta is not None:
                 escena.metadades = meta

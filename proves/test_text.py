@@ -17,16 +17,19 @@ class Escenes(unittest.TestCase):
             "```\n### no\n```\n"
             "#### tampoc\n"
             "### Dues\n<!-- això no -->\n"
-            "### Tres\n\n<!-- pov: lluny del títol -->\n"
+            "### Tres\n\n<!-- pov: separat del títol -->\n"
+            "### Quatre\n\n\n<!-- pov: lluny del títol -->\n"
         )
         e = escenes.analitza(cos)
         self.assertEqual(e.titol, "Capítol")
         self.assertIsNone(escenes.analitza("## Segon nivell\n\nText.\n").titol)
         self.assertEqual(escenes.analitza("```\n# codi\n```\n# Bo\n").titol, "Bo")
-        self.assertEqual([x.titol for x in e.escenes], ["Una", "Dues", "Tres"])
+        self.assertEqual([x.titol for x in e.escenes], ["Una", "Dues", "Tres", "Quatre"])
         self.assertEqual(e.escenes[0].metadades, {"pov": "Anna", "data": "1936"})
         self.assertIsNone(e.escenes[1].metadades)
-        self.assertIsNone(e.escenes[2].metadades)
+        # Una línia buida entremig és la separació: Fàbula les hi llegeix i Phileas les desa així.
+        self.assertEqual(e.escenes[2].metadades, {"pov": "separat del títol"})
+        self.assertIsNone(e.escenes[3].metadades)
         self.assertEqual(cos[: e.preambul_fi], "# Capítol\n\nPreàmbul.\n\n")
         self.assertEqual(e.escenes[0].fi, e.escenes[1].inici)
         self.assertEqual(e.escenes[-1].fi, len(cos))

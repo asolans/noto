@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 from ..i18n import _
 from . import temes
 from .config import config
-from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, MIDA_MAXIMA, MIDA_MINIMA
+from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, FIXA, MIDA_MAXIMA, MIDA_MINIMA, MODES_MAQUINA, SALT
 
 IDIOMES = [("ca", "Català"), ("es", "Castellano")]
 
@@ -48,6 +48,7 @@ class Preferencies:
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
+    maquina_mode: str = SALT  # SALT o FIXA, quan la màquina d'escriure és activa
     enfocament: bool = False
     centra_finestra: bool = False
     # Corrector
@@ -71,6 +72,7 @@ class Preferencies:
         "plega_capcalera": "editor/plega_capcalera",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
+        "maquina_mode": "editor/maquina_mode",
         "enfocament": "editor/enfocament",
         "centra_finestra": "editor/centra_finestra",
         "corrector": "editor/corrector",
@@ -120,6 +122,8 @@ class Preferencies:
             setattr(p, f.name, valor)
         if p.idioma not in dict(IDIOMES):
             p.idioma = cls.idioma
+        if p.maquina_mode not in MODES_MAQUINA:
+            p.maquina_mode = cls.maquina_mode
         if p.tema not in dict(temes.noms()):
             p.tema = cls.tema
         return p
@@ -187,9 +191,16 @@ class DialegPreferencies(QDialog):
         f = QFormLayout(escriptura)
         self.tipografia = QCheckBox(_("Tipografia automàtica: « » — … ’"))
         self.maquina = QCheckBox(_("Mode màquina d'escriure (Ctrl+Shift+M)"))
+        self.maquina_mode = QComboBox()
+        self.maquina_mode.addItem(_("Salt: el text puja d'un cop quan s'arriba a baix"), SALT)
+        self.maquina_mode.addItem(_("Línia fixa: s'escriu sempre al mig"), FIXA)
+        self.maquina.toggled.connect(self.maquina_mode.setEnabled)
         self.enfocament = QCheckBox(_("Mode enfocament (Ctrl+Shift+E)"))
         self.centra_finestra = QCheckBox(_("Text centrat a la finestra, no a l'editor (Ctrl+Alt+C)"))
-        for w in (self.tipografia, self.maquina, self.enfocament, self.centra_finestra):
+        f.addRow(self.tipografia)
+        f.addRow(self.maquina)
+        f.addRow(_("&Desplaçament (F10):"), self.maquina_mode)
+        for w in (self.enfocament, self.centra_finestra):
             f.addRow(w)
         pestanyes.addTab(escriptura, _("Escriptura"))
 
@@ -304,6 +315,8 @@ class DialegPreferencies(QDialog):
         self.plega.setChecked(p.plega_capcalera)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
+        self.maquina_mode.setCurrentIndex(max(0, self.maquina_mode.findData(p.maquina_mode)))
+        self.maquina_mode.setEnabled(p.maquina_escriure)
         self.enfocament.setChecked(p.enfocament)
         self.centra_finestra.setChecked(p.centra_finestra)
         self.corrector.setChecked(p.corrector)
@@ -371,6 +384,7 @@ class DialegPreferencies(QDialog):
             plega_capcalera=self.plega.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
+            maquina_mode=self.maquina_mode.currentData(),
             enfocament=self.enfocament.isChecked(),
             centra_finestra=self.centra_finestra.isChecked(),
             corrector=self.corrector.isChecked(),

@@ -28,6 +28,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPl
 
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
+from ..nucli import paragrafs as pg
 from ..nucli.enllacos import Enllac, a_la_columna
 from ..nucli.tipografia import substitucio
 from . import temes
@@ -37,6 +38,11 @@ COLUMNA_CARACTERS = 72
 MINIM_CENTRAT = 30
 ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
 MIDA_MINIMA, MIDA_MAXIMA = 6, 48  # punts sencers, com a qualsevol aplicació
+
+# Modes de la màquina d'escriure (com els de Phileas; el «clàssic» és tenir-la apagada).
+SALT, FIXA = "salt", "fixa"
+MODES_MAQUINA = (SALT, FIXA)
+LIMIT_SALT = 0.8  # fracció de l'alçada: si el cursor la passa, el text puja i el cursor torna al mig
 
 # Estats de bloc del ressaltador
 NORMAL, YAML, COMENTARI, CODI, NOTA = range(5)
@@ -66,6 +72,7 @@ def _barreja(a: QColor, b: QColor, t: float) -> QColor:
 class Ressaltador(QSyntaxHighlighter):
     def __init__(self, document):
         super().__init__(document)
+        self.tocats: int | None = None
         self.corrector: Diccionari | None = None
         self.actualitza_colors()
 
@@ -127,6 +134,19 @@ class Ressaltador(QSyntaxHighlighter):
     # -- ressaltat per línia
 
     def highlightBlock(self, text: str) -> None:
+        # El darrer bloc que s'ha tornat a ressaltar (l'editor revisa les separacions del voltant;
+        # el ressaltador va endavant, i el primer és el del canvi).
+        self.tocats = self.currentBlock().blockNumber()
+        self._ressalta(text)
+        if not text.strip() and self.currentBlockState() != YAML:  # la capçalera plegada la governa l'editor
+            # La separació s'amaga aquí, abans que Qt maqueti la línia: obrir un llibre
+            # no s'ha de maquetar dues vegades. Les línies del voltant, a l'editor.
+            bloc = self.currentBlock()
+            visible = not es_separacio(bloc, self.document().documentLayout().bloc_nou, self.currentBlockState())
+            if bloc.isVisible() != visible:
+                bloc.setVisible(visible)
+
+    def _ressalta(self, text: str) -> None:
         anterior = self.previousBlockState()
         bloc = self.currentBlock().blockNumber()
 
@@ -248,14 +268,62 @@ class Ressaltador(QSyntaxHighlighter):
 _RE_LLISTA_O_TAULA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s|^\s*\|")
 
 
+def _tipus_bloc(bloc) -> int:
+    """El tipus de Phileas (`paragrafs.tipus`) d'una línia de l'editor, amb l'estat del ressaltador."""
+    estat = bloc.userState()
+    if estat == YAML:
+        return pg.META
+    t = pg.tipus(bloc.text(), pg.Estat(comencat=True))
+    if pg.base(t) == pg.OBRE_CODI:
+        return pg.OBRE_CODI if estat == CODI else pg.TANCA_CODI
+    return pg.CODI if estat == CODI else t
+
+
+def _buit(bloc, nou: int) -> bool:
+    """Una línia buida; la que s'acaba de crear amb Retorn (`nou`) compta com a text."""
+    return not bloc.text().strip() and bloc.blockNumber() != nou
+
+
+def es_separacio(bloc, nou: int = -1, estat: int | None = None) -> bool:
+    """Si la línia és la separació entre dos paràgrafs (`01 - Format.md`, §4 bis).
+
+    És la primera línia buida després d'un bloc amb text, si després de les línies
+    buides en ve un altre amb què no va unit. L'editor no la mostra. Les altres
+    línies buides d'una tirada són línies buides de debò, i es veuen.
+    """
+    if not _buit(bloc, nou) or (bloc.userState() if estat is None else estat) in (YAML, CODI):
+        return False
+    anterior = bloc.previous()
+    if not anterior.isValid() or _buit(anterior, nou):
+        return False
+    seguent = bloc.next()
+    while seguent.isValid() and _buit(seguent, nou):
+        seguent = seguent.next()
+    if not seguent.isValid():
+        return False  # només hi ha línies buides fins al final
+    if _prosa(anterior) and _prosa(seguent) and not anterior.text().endswith(("  ", "\\")):
+        return True  # el cas de cada dia: dos paràgrafs, sense classificar-los
+    return not pg.unides(_tipus_bloc(anterior), _tipus_bloc(seguent))
+
+
+_NO_PROSA = frozenset("-*+0123456789>|<`~=\t")
+
+
+def _prosa(bloc) -> bool:
+    """Una línia que segur que no va unida a cap altra (ni llista, ni cita, ni taula, ni codi…)."""
+    text = bloc.text()
+    return bool(text) and text[0] not in _NO_PROSA and not text.startswith("    ") \
+        and text.lstrip(" ")[:1] not in _NO_PROSA and bloc.userState() not in (YAML, CODI)
+
+
 class MaquetacioProsa(QPlainTextDocumentLayout):
     """Separa visualment els paràgrafs sense tocar el text.
 
-    Entre dues línies de text seguides s'afegeix un espai: `proporcio` de
-    l'alçada d'una línia (1,0 = com si hi hagués dos Retorns; 0 = res). No s'afegeix res si ja hi ha
-    una línia buida (els fitxers escrits amb doble Retorn es veuen igual), ni a
-    la capçalera YAML, ni als blocs de codi, ni entre elements de llista o files
-    de taula.
+    Sota un paràgraf seguit de la separació (la línia buida que l'editor amaga,
+    `es_separacio`) s'afegeix un espai: `proporcio` de l'alçada d'una línia
+    (1,0 = com si es veiés la línia buida; 0 = res). També entre dues línies de
+    text seguides (els fitxers d'una línia per paràgraf), menys a la capçalera
+    YAML, als blocs de codi i entre elements de llista o files de taula.
 
     La línia buida que s'acaba de crear amb Retorn (`bloc_nou`) compta com un
     paràgraf mentre el cursor hi sigui: l'espai hi és des del Retorn i el text no
@@ -282,6 +350,8 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
         nou = self.bloc_nou
         if not text.strip() and bloc.blockNumber() != nou:
             return False
+        if not seguent.isVisible() and not text_seguent.strip():
+            return True  # la separació amagada: l'espai és el seu
         if not text_seguent.strip():
             if seguent.blockNumber() != nou:
                 return False
@@ -292,7 +362,9 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
             return False
         if bloc.blockNumber() == 0 and text.rstrip() == "---":
             return False
-        return not (_RE_LLISTA_O_TAULA.match(text) and _RE_LLISTA_O_TAULA.match(text_seguent))
+        if _prosa(bloc) and _prosa(seguent) and not text.endswith(("  ", "\\")):
+            return True
+        return not pg.unides(_tipus_bloc(bloc), _tipus_bloc(seguent))  # llistes, cites, taules…
 
     def blockBoundingRect(self, bloc):
         r = super().blockBoundingRect(bloc)
@@ -339,8 +411,15 @@ class Editor(QPlainTextEdit):
         self.setStyleSheet("QPlainTextEdit { background: palette(base); }")
         self.document().setDocumentMargin(24)
         self.ressaltador = Ressaltador(self.document())
+        # Després del ressaltador, que ja haurà posat l'estat (codi, YAML) de les línies canviades.
+        document.contentsChange.connect(self._canvi_separacions)
+        self._pos_anterior = 0
+        self._t_neteja = QTimer(self, singleShot=True, interval=0)
+        self._t_neteja.timeout.connect(self._neteja_bloc_nou)
+        self._bloc_deixat = -1
         self.tipografia = True
         self.maquina_escriure = False
+        self.maquina_mode = SALT
         self.enfocament = False
         self._sel_enfocament: list[QTextEdit.ExtraSelection] = []
         self._sel_cerca: list[QTextEdit.ExtraSelection] = []
@@ -383,7 +462,7 @@ class Editor(QPlainTextEdit):
     def posa_text(self, text: str) -> None:
         self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
         self._plegat = None  # els blocs nous es veuen tots
-        self.setPlainText(text)
+        self.setPlainText(text)  # les separacions s'amaguen en el canvi (_canvi_separacions)
         self.document().setModified(False)
         self._t_plegat.stop()
         self._actualitza_plegat()
@@ -600,6 +679,10 @@ class Editor(QPlainTextEdit):
         for n in (anterior, numero):
             if n >= 0:
                 self._refa_blocs(n)
+                self._actualitza_separacions(n - 1, n + 1)
+        if anterior >= 0 and numero < 0:
+            self._bloc_deixat = anterior
+            self._t_neteja.start()
 
     def _refa_bloc_anterior(self, posicio: int, _trets: int, _afegits: int) -> None:
         """Si una línia passa a ser buida o deixa de ser-ho, la separació de
@@ -614,13 +697,188 @@ class Editor(QPlainTextEdit):
             finally:
                 self._refent = False
 
+    # -- separació de paràgrafs (01 - Format.md, §4 bis)
+
+    def _actualitza_separacions(self, desde: int, fins: int) -> None:
+        """Amaga les separacions entre els blocs `desde` i `fins` (números) i mostra la resta."""
+        doc = self.document()
+        nou = self.maquetacio.bloc_nou
+        bloc = doc.findBlockByNumber(max(0, desde))
+        if not bloc.isValid():
+            return
+        primer = darrer = None
+        while bloc.isValid() and bloc.blockNumber() <= fins:
+            # La capçalera plegada la governa _actualitza_plegat.
+            plegat = self._plegat is not None and self._plegat[0] <= bloc.blockNumber() <= self._plegat[1]
+            if not plegat:
+                visible = not es_separacio(bloc, nou)
+                if bloc.isVisible() != visible:
+                    bloc.setVisible(visible)
+                    if primer is None:
+                        primer = bloc.previous() if bloc.previous().isValid() else bloc
+                    darrer = bloc
+            bloc = bloc.next()
+        if primer is not None:
+            self._refent = True
+            try:
+                doc.markContentsDirty(primer.position(), darrer.position() + darrer.length() - primer.position())
+            finally:
+                self._refent = False
+            self.viewport().update()
+
+    def _canvi_separacions(self, posicio: int, _trets: int, afegits: int) -> None:
+        """Després d'un canvi, les separacions de les línies buides just abans i just després.
+
+        Les del tros canviat ja les ha posat el ressaltador; les del voltant depenen
+        de les línies del costat, que potser no s'han tornat a ressaltar.
+        """
+        if self._refent:
+            return
+        doc = self.document()
+        inici = doc.findBlock(posicio)
+        fi = doc.findBlock(posicio + afegits)
+        if not fi.isValid():
+            fi = doc.lastBlock()
+        desde = inici
+        while desde.previous().isValid() and not desde.previous().text().strip():
+            desde = desde.previous()
+        fins = fi
+        while fins.next().isValid() and not fins.next().text().strip():
+            fins = fins.next()
+        tocats = self.ressaltador.tocats
+        self.ressaltador.tocats = None
+        if tocats is not None and tocats > fi.blockNumber():
+            # El ressaltador ha continuat (un ``` obre un bloc de codi): la tirada de després d'on ha acabat.
+            fins = doc.findBlockByNumber(tocats)
+            while fins.next().isValid() and not fins.next().text().strip():
+                fins = fins.next()
+            self._actualitza_separacions(tocats, fins.blockNumber())
+            fins = fi
+            while fins.next().isValid() and not fins.next().text().strip():
+                fins = fins.next()
+        self._actualitza_separacions(desde.blockNumber(), inici.blockNumber())
+        self._actualitza_separacions(fi.blockNumber(), fins.blockNumber())
+
+    def _neteja_bloc_nou(self) -> None:
+        """Si se surt de la línia nova d'un Retorn sense escriure-hi res, en queda una línia buida.
+
+        Retorn al final d'un paràgraf que en té un altre a sota deixa la separació a
+        cada costat de la línia nova. Si s'hi escriu, és un paràgraf; si no, en queda
+        una sola línia buida, com a Phileas. Al final del document, tot torna a ser com
+        abans del Retorn. Va en el mateix pas de desfer que el Retorn.
+        """
+        numero, self._bloc_deixat = self._bloc_deixat, -1
+        doc = self.document()
+        bloc = doc.findBlockByNumber(numero)
+        if not bloc.isValid() or bloc.text().strip() or self.maquetacio.bloc_nou >= 0 or bloc.position() == 0:
+            return
+        seguent = bloc.next()
+        while seguent.isValid() and not seguent.text().strip():
+            seguent = seguent.next()
+        anterior = bloc.previous()
+        if seguent.isValid():
+            if bloc.next().text().strip():
+                return  # a sota hi ha text sense separació (l'estil d'una línia per paràgraf)
+            treu = 1  # la separació de sota sobra
+        elif not anterior.text() and es_separacio(anterior, numero):
+            treu = 2  # el Retorn al final del darrer paràgraf
+        else:
+            return
+        if bloc.position() - treu < 0:
+            return
+        cursor = QTextCursor(doc)
+        cursor.joinPreviousEditBlock()
+        cursor.setPosition(bloc.position() - treu)
+        cursor.setPosition(bloc.position(), QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+        cursor.endEditBlock()
+
+    def _retorn(self, event: QKeyEvent) -> bool:
+        """Retorn entre paràgrafs escriu la separació (dos salts de línia). Torna si l'ha fet."""
+        if event.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier
+                                | Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.MetaModifier):
+            return False
+        cursor = self.textCursor()
+        cursor.beginEditBlock()
+        cursor.removeSelectedText()
+        bloc = cursor.block()
+        abans = bloc.text()[: cursor.positionInBlock()]
+        tipus = _tipus_bloc(bloc)
+        units = pg.base(tipus) in (pg.META, pg.CODI, pg.OBRE_CODI, pg.LLISTA, pg.CITA, pg.TAULA, pg.SAGNAT) \
+            or tipus & pg.SALT_DUR and cursor.atBlockEnd()
+        salt = "\n" if units or not abans.strip() else "\n\n"
+        if not bloc.text()[cursor.positionInBlock():].strip():
+            # La línia nova quedarà buida: compta com a text des d'ara, perquè no es prengui per la separació.
+            self._posa_bloc_nou(bloc.blockNumber() + len(salt))
+        cursor.insertText(salt)
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)
+        self.ensureCursorVisible()
+        return True
+
+    def _esborra_separacio(self, event: QKeyEvent) -> bool:
+        """Retrocés a l'inici d'un paràgraf (o Supr al final) l'ajunta amb l'altre, separació inclosa."""
+        cursor = self.textCursor()
+        if cursor.hasSelection():
+            return False
+        bloc = cursor.block()
+        if event.key() == Qt.Key.Key_Backspace and cursor.atBlockStart():
+            sep = bloc.previous()
+        elif event.key() == Qt.Key.Key_Delete and cursor.atBlockEnd():
+            sep = bloc.next()
+        else:
+            return False
+        if not sep.isValid() or sep.isVisible() or sep.text():
+            return False
+        cursor.setPosition(sep.position() - 1)
+        cursor.setPosition(sep.position() + 1, QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+        self.setTextCursor(cursor)
+        return True
+
+    def _surt_de_la_separacio(self) -> bool:
+        """El cursor no es queda mai a la separació amagada: hi passa per sobre."""
+        cursor = self.textCursor()
+        bloc = cursor.block()
+        if bloc.isVisible() or bloc.text() or not bloc.isValid():
+            return False
+        endavant = cursor.position() >= self._pos_anterior
+        desti = bloc.next() if endavant else bloc.previous()
+        if not desti.isValid():
+            desti = bloc.previous() if endavant else bloc.next()
+        if not desti.isValid():
+            return False
+        posicio = desti.position() if desti.blockNumber() > bloc.blockNumber() \
+            else desti.position() + desti.length() - 1
+        mode = QTextCursor.MoveMode.KeepAnchor if cursor.hasSelection() else QTextCursor.MoveMode.MoveAnchor
+        cursor.setPosition(posicio, mode)
+        self.setTextCursor(cursor)
+        return True
+
     # -- màquina d'escriure i enfocament (P8)
 
-    def posa_maquina_escriure(self, actiu: bool) -> None:
-        """La línia del cursor es queda al mig de la finestra."""
+    def posa_maquina_escriure(self, actiu: bool, mode: str | None = None) -> None:
+        """La línia on s'escriu no baixa mai fins a baix de la finestra (com a Phileas).
+
+        Amb `SALT`, s'escriu baixant i, quan el cursor passa el `LIMIT_SALT` de
+        l'alçada, el text puja d'un cop i el cursor torna al mig. Amb `FIXA`, el
+        cursor sempre és al mig. En tots dos casos es pot desplaçar més enllà del
+        final, perquè sota el cursor hi hagi espai en blanc.
+        """
         self.maquina_escriure = actiu
+        if mode in MODES_MAQUINA:
+            self.maquina_mode = mode
         self.setCenterOnScroll(actiu)
         if actiu:
+            self._recol_loca_maquina()
+
+    def _recol_loca_maquina(self) -> None:
+        if self.maquina_mode == FIXA:
+            self.centerCursor()
+            return
+        alcada = self.viewport().height()
+        rect = self.cursorRect()
+        if rect.top() < 0 or rect.bottom() > alcada * LIMIT_SALT:
             self.centerCursor()
 
     def posa_enfocament(self, actiu: bool) -> None:
@@ -629,12 +887,15 @@ class Editor(QPlainTextEdit):
         self._actualitza_enfocament()
 
     def _cursor_mogut(self) -> None:
+        if self._surt_de_la_separacio():
+            return  # setTextCursor torna a cridar aquest mètode
+        self._pos_anterior = self.textCursor().position()
         if self.plega_capcalera or self._plegat is not None:
             self._actualitza_plegat()
         if self.maquetacio.bloc_nou >= 0 and self.textCursor().blockNumber() != self.maquetacio.bloc_nou:
             self._posa_bloc_nou(-1)
         if self.maquina_escriure:
-            self.centerCursor()
+            self._recol_loca_maquina()
         if self.enfocament:
             self._actualitza_enfocament()
 
@@ -833,6 +1094,8 @@ class Editor(QPlainTextEdit):
         super().resizeEvent(event)
         if self._coincidencies:
             self._t_visibles.start()
+        if self.maquina_escriure:
+            self._recol_loca_maquina()
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
@@ -853,7 +1116,17 @@ class Editor(QPlainTextEdit):
         ) and not event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
             self.escriptura_bloquejada.emit()
             return
-        super().keyPressEvent(event)
+        if not self.isReadOnly():
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._retorn(event):
+                event.accept()
+            elif event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete) \
+                    and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier and self._esborra_separacio(event):
+                event.accept()
+                return
+            else:
+                super().keyPressEvent(event)
+        else:
+            super().keyPressEvent(event)
         if (
             event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
             and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier  # Maj+Retorn no fa bloc nou
