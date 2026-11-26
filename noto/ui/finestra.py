@@ -2904,8 +2904,10 @@ class FinestraPrincipal(QMainWindow):
         if lloc == "current" and isinstance(origen, vlt.NotaVault) and origen.cami.is_relative_to(self.vault):
             return origen.cami.parent
         if lloc == "folder" and isinstance(carpeta := config_.get("newFileFolderPath"), str) and carpeta.strip("/"):
-            desti = (self.vault / carpeta.strip("/")).resolve()
-            if desti.is_relative_to(self.vault.resolve()):
+            desti = self.vault / carpeta.strip("/")
+            # Es comprova resolt, però es torna dins de self.vault tal com és: el camí del vault
+            # pot passar per un enllaç simbòlic o, a Windows, tenir noms curts (RUNNER~1).
+            if desti.resolve().is_relative_to(self.vault.resolve()):
                 return desti
         return self.vault
 

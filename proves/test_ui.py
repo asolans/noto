@@ -3193,8 +3193,14 @@ class SeguirEnllacos(BaseFinestra):
         QTest.qWaitForWindowActive(self.f)  # sense finestra activa, el focus no és de ningú
         self.f.ves_a_arbre()
         item = self.f._items[id(self.capitol("20-dolor-sit.md"))]
-        QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton,
-                         pos=self.f.arbre.visualItemRect(item).center())
+        # A Windows la finestra s'activa i es maqueta més tard: el rectangle de la fila
+        # s'ha de calcular quan l'arbre ja és al seu lloc i la fila es veu.
+        self.app.processEvents()
+        self.f.arbre.scrollToItem(item)
+        self.app.processEvents()
+        on = self.f.arbre.visualItemRect(item).center()
+        self.assertIs(self.f.arbre.itemAt(on), item)
+        QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton, pos=on)
         self.assertEqual(self.f.element.cami.name, "20-dolor-sit.md")
         self.assertTrue(self.f.arbre.hasFocus())
         QTest.keyClick(self.f.arbre, Qt.Key.Key_Down)  # ↓ continua per l'arbre
@@ -3334,6 +3340,22 @@ class SeccionsINotesNoves(BaseFinestra):
         self.f.editor.insertPlainText("[[sub/Tercera]]")  # amb camí: des de l'arrel
         self.assertTrue(self.f.segueix_enllac())
         self.assertTrue((self.vault / "sub/Tercera.md").is_file())
+
+    @unittest.skipIf(os.name == "nt", "els enllaços simbòlics a Windows demanen permisos")
+    def test_crea_en_un_vault_per_enllac_simbolic(self):
+        """El camí del vault no és el resolt (com els noms curts de Windows, RUNNER~1)."""
+        enllac = self.tmp / "enllac-al-vault"
+        enllac.symlink_to(self.vault, target_is_directory=True)
+        self.f.demana_vault = lambda: enllac
+        self.assertTrue(self.f.tria_vault())
+        (self.vault / ".obsidian").mkdir()
+        (self.vault / ".obsidian/app.json").write_text(
+            '{"newFileLocation": "folder", "newFileFolderPath": "Entrada"}', encoding="utf-8", newline="\n")
+        self.f.obre_element(self.f.nota_del_vault(enllac / "Fonts/Llibre.md"))
+        self.f.editor.insertPlainText("[[Una altra]]")
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertTrue((self.vault / "Entrada/Una altra.md").is_file())
+        self.assertEqual(self.preguntes[-1], ("Una altra", "Entrada/Una altra.md (al vault)"))
 
     def test_no_es_crea(self):
         self.f.pregunta_crea_nota = lambda nom, on: False
