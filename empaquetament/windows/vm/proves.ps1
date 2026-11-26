@@ -3,6 +3,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File proves.ps1 [-NoBaixis] [-Amfitrio http://...] [proves.test_ui ...]
 
+# Sense PositionalBinding, el primer nom de prova aniria a -Amfitrio.
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$NoBaixis,
     [string]$Amfitrio = "http://192.168.122.1:8765",

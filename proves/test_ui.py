@@ -3193,12 +3193,13 @@ class SeguirEnllacos(BaseFinestra):
         QTest.qWaitForWindowActive(self.f)  # sense finestra activa, el focus no és de ningú
         self.f.ves_a_arbre()
         item = self.f._items[id(self.capitol("20-dolor-sit.md"))]
-        # A Windows la finestra s'activa i es maqueta més tard: el rectangle de la fila
-        # s'ha de calcular quan l'arbre ja és al seu lloc i la fila es veu.
         self.app.processEvents()
         self.f.arbre.scrollToItem(item)
-        self.app.processEvents()
-        on = self.f.arbre.visualItemRect(item).center()
+        rect = self.f.arbre.visualItemRect(item)
+        # Dins de la part visible de la fila: a Windows el lateral pot ser més estret que la
+        # fila (68 px de visor per 160 de fila) i un clic al centre cauria fora de l'arbre.
+        on = QPoint((rect.left() + min(rect.right(), self.f.arbre.viewport().width() - 1)) // 2, rect.center().y())
+        self.assertTrue(self.f.arbre.viewport().rect().contains(on))
         self.assertIs(self.f.arbre.itemAt(on), item)
         QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton, pos=on)
         self.assertEqual(self.f.element.cami.name, "20-dolor-sit.md")
