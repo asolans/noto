@@ -174,3 +174,11 @@ I després:
 | `… prepara.ps1 -AmbInstallador` | El mateix, i l'instal·lador (instal·la Inno Setup amb winget si no hi és). |
 
 El codi va a `%USERPROFILE%\noto` i es reemplaça cada vegada, fora de l'entorn virtual (`.venv-windows`), que es conserva perquè no calgui tornar a baixar PySide6. Des de l'amfitrió es pot veure la pantalla de la màquina virtual amb `virsh -c qemu:///system screenshot win11 captura.png`.
+
+## Opcions a valorar
+
+- **Paquet `.deb` per a Debian i derivades** (proposat el 2026-11-23, sense decidir). Dues maneres de fer-lo:
+  1. **Amb el PySide6 de Debian** (la preferida): Debian 13 porta PySide6 6.8.2 (`python3-pyside6.qtwidgets`, `.qtgui`…), que compleix el `PySide6-Essentials>=6.8` de `pyproject.toml`. Paquet `Architecture: all` de menys d'1 MB: el codi a `/usr/lib/python3/dist-packages/noto`, les ordres `noto` i `noto-gui`, el `.desktop`, el metainfo, la icona i la llicència. `Depends`: els mòduls `python3-pyside6.*` que faci servir Noto (cal revisar-los) i `libhunspell-1.7-0`; `Recommends`: `hunspell-ca`, `hunspell-es` i `pandoc`. Es construiria amb `dpkg-deb --build` des d'un guió a `empaquetament/deb/`. Només serveix on la distribució porti PySide6 ≥ 6.8 (Debian 13 sí; Ubuntu i derivades, per comprovar).
+  2. **Embolicant la carpeta de PyInstaller**: `dist/noto/` a `/opt/noto`, amb un enllaç a `/usr/bin` i el `.desktop`. Funciona a gairebé qualsevol derivada x86_64, però és `amd64`, fa uns 150 MB i porta el seu propi Qt, sense les actualitzacions de seguretat de Debian.
+
+  Si s'accepta, s'ha d'afegir a la taula de paquets i als passos de publicació (`noto-X.Y.Z_all.deb` adjunt a la *release*), i comprovar-lo instal·lat amb `--prova-arrencada`.
