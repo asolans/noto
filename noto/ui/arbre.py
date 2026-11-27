@@ -1,9 +1,14 @@
-"""L'arbre del projecte: capítols, escenes i fitxes. Els capítols es reordenen arrossegant-los (P9)."""
+"""L'arbre del projecte: capítols, escenes i fitxes. Els capítols es reordenen arrossegant-los (P9),
+i els fitxers i les carpetes del vault de recerca es mouen a una altra carpeta (§19)."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QAbstractItemView, QTreeWidget, QTreeWidgetItem
+
+from ..nucli.vault import Entrada
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
@@ -26,6 +31,8 @@ _BASE = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
 class ArbreProjecte(QTreeWidget):
     # el capítol arrossegat i la posició on ha de quedar, comptada sense ell
     capitol_mogut = Signal(object, int)
+    # l'entrada del vault arrossegada (`vault.Entrada`) i la carpeta (`Path`) on s'ha deixat
+    vault_mogut = Signal(object, object)
     menu_demanat = Signal(object)  # la posició global
     navegat = Signal(object)  # l'element nou, quan es canvia amb el teclat (↑ ↓ Re Pàg Av Pàg Inici Fi ← →)
 
@@ -71,6 +78,12 @@ class ArbreProjecte(QTreeWidget):
     def marca_fix(item: QTreeWidgetItem) -> None:
         item.setFlags(_BASE)
 
+    @staticmethod
+    def marca_vault(item: QTreeWidgetItem, carpeta: bool, arrel: bool = False) -> None:
+        """Una entrada del vault: s'arrossega (si no és l'arrel) i, si és una carpeta, s'hi deixa."""
+        flags = _BASE | (Qt.ItemFlag.ItemIsDropEnabled if carpeta else Qt.ItemFlag.NoItemFlags)
+        item.setFlags(flags if arrel else flags | Qt.ItemFlag.ItemIsDragEnabled)
+
     # -- arrossegar
 
     def manuscrit(self) -> QTreeWidgetItem | None:
@@ -100,14 +113,61 @@ class ArbreProjecte(QTreeWidget):
         origen = manuscrit.indexOfChild(arrossegat)
         return index - 1 if origen < index else index
 
+    @staticmethod
+    def _entrada(item: QTreeWidgetItem | None):
+        entrada = item.data(0, ROL_VAULT) if item is not None else None
+        return entrada if isinstance(entrada, Entrada) else None
+
+    def carpeta_per_deixar(
+        self, arrossegat: QTreeWidgetItem, desti: QTreeWidgetItem | None, indicador: QAbstractItemView.DropIndicatorPosition
+    ) -> Path | None:
+        """La carpeta del vault on va a parar l'entrada arrossegada, o `None` si no es pot deixar
+        allà: fora del vault, a la carpeta on ja és, o una carpeta dins d'ella mateixa. Si ja hi
+        ha un fitxer amb el mateix nom, ho mira qui la mou."""
+        entrada = self._entrada(arrossegat)
+        if entrada is None or arrossegat.parent() is None or desti is None:
+            return None  # l'arrel del vault (el grup) no es mou
+        P = QAbstractItemView.DropIndicatorPosition
+        lloc = self._entrada(desti)
+        if lloc is not None and lloc.carpeta and indicador == P.OnItem:
+            carpeta = lloc.cami
+        else:
+            # Entre dues files, sobre un fitxer o sobre «(buit)»: la carpeta que els conté.
+            pare = self._entrada(desti.parent())
+            if pare is None:  # entre els grups, o dins d'un grup que no és el vault
+                return None
+            carpeta = pare.cami
+        if carpeta == entrada.cami.parent:
+            return None
+        if entrada.carpeta and (carpeta == entrada.cami or carpeta.is_relative_to(entrada.cami)):
+            return None
+        return carpeta
+
+    def _carpeta_del_drop(self, event) -> Path | None:
+        arrossegat = self.currentItem()
+        if arrossegat is None or event.source() is not self or self._entrada(arrossegat) is None:
+            return None
+        desti = self.itemAt(event.position().toPoint())
+        return self.carpeta_per_deixar(arrossegat, desti, self.dropIndicatorPosition())
+
+    def dragMoveEvent(self, event) -> None:
+        super().dragMoveEvent(event)
+        if self._entrada(self.currentItem()) is not None and self._carpeta_del_drop(event) is None:
+            event.ignore()  # no s'hi pot deixar: el cursor ho diu
+
     def dropEvent(self, event) -> None:
         arrossegat = self.currentItem()
-        posicio = None
+        posicio = carpeta = None
         if arrossegat is not None and event.source() is self:
-            desti = self.itemAt(event.position().toPoint())
-            posicio = self.posicio_per_deixar(arrossegat, desti, self.dropIndicatorPosition())
+            if self._entrada(arrossegat) is not None:
+                carpeta = self._carpeta_del_drop(event)
+            else:
+                desti = self.itemAt(event.position().toPoint())
+                posicio = self.posicio_per_deixar(arrossegat, desti, self.dropIndicatorPosition())
         # L'arbre no es toca aquí: el model mou el fitxer i l'arbre es torna a omplir.
         event.setDropAction(Qt.DropAction.IgnoreAction)
         event.accept()
         if posicio is not None:
             self.capitol_mogut.emit(arrossegat.data(0, ROL_ELEMENT), posicio)
+        elif carpeta is not None:
+            self.vault_mogut.emit(self._entrada(arrossegat), carpeta)

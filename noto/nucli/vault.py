@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 import os
 import posixpath
+import re
+from urllib.parse import unquote
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fitxer
+from . import enllacos, fitxer
+from .marques import zones as calcula_zones
 from .noms import nom_lliure, ordre_natural
 from .projecte import Element
 
@@ -193,6 +196,16 @@ class Textos:
         self._cau = {k: v for k, v in self._cau.items() if k in vius}
         return resultat
 
+    def mou(self, vell: str, nou: str) -> None:
+        """`vell` (un fitxer o una carpeta, relatiu i amb `/`) ara és `nou`: el que ja s'havia
+        llegit es conserva (moure no canvia la mida ni la data)."""
+        cau = {}
+        for k, v in self._cau.items():
+            if k == vell or k.startswith(vell + "/"):
+                k = nou + k[len(vell):]
+            cau[k] = v
+        self._cau = cau
+
 
 PAPERERA_SISTEMA = "system"
 PAPERERA_LOCAL = "local"
@@ -223,6 +236,138 @@ def a_trash(arrel: Path, cami: Path) -> Path:
     desti = nom_lliure(carpeta, cami.stem if cami.is_file() else cami.name, cami.suffix if cami.is_file() else "")
     fitxer.reintenta(os.replace, cami, desti)
     return desti
+
+
+class NoEsPotMoure(ValueError):
+    """Moure al vault (§19): el destí no val (la mateixa carpeta, dins d'ella mateixa…)."""
+
+
+class JaHiEs(NoEsPotMoure):
+    """Al destí ja hi ha un fitxer o una carpeta amb el mateix nom (sense distingir majúscules)."""
+
+    def __init__(self, cami: Path):
+        super().__init__(str(cami))
+        self.cami = cami
+
+
+def desti_de(arrel: Path, cami: Path, carpeta: Path) -> Path:
+    """On aniria a parar `cami` si es mou a `carpeta`, o `NoEsPotMoure` si no es pot."""
+    arrel, cami, carpeta = Path(arrel), Path(cami), Path(carpeta)
+    if cami == arrel or not cami.is_relative_to(arrel) or not carpeta.is_relative_to(arrel):
+        raise NoEsPotMoure("fora del vault")
+    if any(p.startswith(".") for p in carpeta.relative_to(arrel).parts):
+        raise NoEsPotMoure("una carpeta amagada")
+    if carpeta == cami.parent:
+        raise NoEsPotMoure("ja és en aquesta carpeta")
+    if carpeta == cami or carpeta.is_relative_to(cami):
+        raise NoEsPotMoure("una carpeta no pot anar dins d'ella mateixa")
+    if not carpeta.is_dir():
+        raise NoEsPotMoure("la carpeta no hi és")
+    if not cami.exists():
+        raise NoEsPotMoure("ja no hi és")
+    nom = cami.name.casefold()
+    try:
+        with os.scandir(carpeta) as it:
+            igual = next((Path(e.path) for e in it if e.name.casefold() == nom), None)
+    except OSError as e:
+        raise NoEsPotMoure(str(e)) from e
+    if igual is not None:
+        raise JaHiEs(igual)
+    return carpeta / cami.name
+
+
+def mou(arrel: Path, cami: Path, carpeta: Path) -> Path:
+    """Mou un fitxer o una carpeta del vault a `carpeta` (o a l'arrel), amb el mateix nom, i
+    torna on ha anat a parar. No es reescriu cap enllaç (§19)."""
+    desti = desti_de(arrel, cami, carpeta)
+    fitxer.reintenta(os.rename, cami, desti)
+    return desti
+
+
+_RE_MARKDOWN = re.compile(r"!?\[[^\]\n]*\]\((?P<desti><[^>\n]+>|[^)\s]+)(?:\s+\"[^\"\n]*\")?\)")
+_RE_ESQUEMA = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+
+@dataclass(frozen=True)
+class EnllacAfectat:
+    """Un enllaç que pot deixar de portar on portava si es mou un fitxer (§19)."""
+
+    nota: Path  # on és l'enllaç
+    text: str  # tal com és escrit, `[[…]]` o `[…](…)`
+    desti: Path  # on porta ara
+
+
+def _relatiu_md(desti: str) -> str | None:
+    """El camí d'un enllaç Markdown, si és a un fitxer (no una adreça ni `#secció`)."""
+    d = desti.strip()
+    if d.startswith("<") and d.endswith(">"):
+        d = d[1:-1]
+    d = unquote(d.split("#", 1)[0]).replace("\\", "/")
+    if not d or _RE_ESQUEMA.match(d) or d.startswith("//"):
+        return None
+    return d
+
+
+def _index_de(arrel: Path, camins: list[str]) -> Index:
+    """Un índex amb aquests camins, sense mirar el disc (per veure com quedaria)."""
+    index = Index(arrel)
+    index._camins = {r.casefold(): r for r in camins}
+    return index
+
+
+def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, carpeta: Path) -> list[EnllacAfectat]:
+    """Els enllaços que portarien a un altre lloc (o enlloc) si `cami` (un fitxer o una
+    carpeta) es mogués a `carpeta`: es resol cada enllaç com ara i com quedaria, amb les
+    regles d'`Index`, i es comparen.
+
+    Hi surten els `[[carpeta/nom]]` i els enllaços Markdown `[…](camí)` que hi porten (o que
+    surten d'una nota moguda), i els `[[nom]]` d'un nom repetit, on guanya el més proper. Un
+    `[[nom]]` d'un nom únic es continua resolent igual. `textos` són les notes del vault, com
+    les dona `Textos.textos`."""
+    arrel, cami = Path(arrel), Path(cami)
+    vell = cami.relative_to(arrel).as_posix()
+    nou = (Path(carpeta) / cami.name).relative_to(arrel).as_posix()
+
+    def trasllada(r: str) -> str:
+        return nou + r[len(vell):] if r == vell or r.startswith(vell + "/") else r
+
+    abans = Index(arrel)
+    camins = abans.camins()
+    despres = _index_de(arrel, [trasllada(r) for r in camins])
+    existents_abans = {r.casefold(): r for r in camins}
+    existents_despres = {trasllada(r).casefold(): trasllada(r) for r in camins}
+    resultat = []
+    for nota, text in textos:
+        relatiu = nota.relative_to(arrel).as_posix()
+        nota_despres = arrel / trasllada(relatiu)
+        zones = calcula_zones(text)
+        for e in enllacos.troba(text, zones):
+            if not e.desti:
+                continue
+            ara = abans._resol(e.desti, nota)
+            if ara is None:
+                continue
+            if despres._resol(e.desti, nota_despres) != trasllada(ara):
+                resultat.append(EnllacAfectat(nota, text[e.inici:e.fi], arrel / ara))
+        for m in _RE_MARKDOWN.finditer(text):
+            if zones.a(m.start()) is not None or (desti := _relatiu_md(m.group("desti"))) is None:
+                continue
+            ara = _resol_md(posixpath.dirname(relatiu), desti, existents_abans)
+            if ara is None:
+                continue
+            if _resol_md(posixpath.dirname(trasllada(relatiu)), desti, existents_despres) != trasllada(ara):
+                resultat.append(EnllacAfectat(nota, m.group(0), arrel / ara))
+    return resultat
+
+
+def _resol_md(carpeta: str, desti: str, existents: dict[str, str]) -> str | None:
+    """On porta un enllaç Markdown: relatiu a la carpeta de la nota i, si no, des de l'arrel
+    del vault, sense distingir majúscules. `existents`: en minúscules → el camí relatiu."""
+    for base in (carpeta, ""):
+        r = posixpath.normpath(posixpath.join(base, desti.lstrip("/")))
+        if r != ".." and not r.startswith("../") and r.casefold() in existents:
+            return existents[r.casefold()]
+    return None
 
 
 class NotaVault(Element):

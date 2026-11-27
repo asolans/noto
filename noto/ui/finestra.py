@@ -199,6 +199,7 @@ class FinestraPrincipal(QMainWindow):
         self.arbre.itemClicked.connect(lambda item, _col: self._item_activat(item))
         self.arbre.itemExpanded.connect(self._desplega_vault)
         self.arbre.capitol_mogut.connect(self.mou_capitol)
+        self.arbre.vault_mogut.connect(self.mou_al_vault)
         self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
         self._t_navega.timeout.connect(self.obre_seleccionat)
         self.arbre.navegat.connect(lambda _item: self._t_navega.start())
@@ -1560,6 +1561,7 @@ class FinestraPrincipal(QMainWindow):
             return
         g.setToolTip(0, _("Vault de recerca: {}").format(self.vault))
         g.setData(0, ROL_VAULT, vlt.Entrada(self.vault, None))
+        ArbreProjecte.marca_vault(g, carpeta=True, arrel=True)  # s'hi pot deixar el que s'arrossega
         QTreeWidgetItem(g, ["…", ""])  # perquè es pugui desplegar: s'omple en fer-ho
 
     def _desplega_vault(self, item: QTreeWidgetItem) -> None:
@@ -1572,7 +1574,7 @@ class FinestraPrincipal(QMainWindow):
         item.takeChildren()
         for e in vlt.llista(entrada.cami):
             fill = QTreeWidgetItem(item, [e.nom, ""])
-            ArbreProjecte.marca_fix(fill)
+            ArbreProjecte.marca_vault(fill, e.carpeta)
             fill.setData(0, ROL_VAULT, e)
             fill.setToolTip(0, e.cami.relative_to(self.vault).as_posix() if self.vault else str(e.cami))
             if e.carpeta:
@@ -1718,6 +1720,126 @@ class FinestraPrincipal(QMainWindow):
                 self._actualitza_titol()
         self.statusBar().showMessage(_("{} s'ha mogut a {}.").format(relatiu, on), 8000)
         return True
+
+    def _nom_de_carpeta_vault(self, carpeta: Path) -> str:
+        return carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")
+
+    def avisa_no_es_pot_moure(self, text: str) -> None:
+        QMessageBox.warning(self, _("No s'ha pogut moure"), text)
+
+    def pregunta_mou_amb_enllacos(self, relatiu: str, afectats: list) -> bool:
+        """Abans de moure: els enllaços que portarien a un altre lloc (o enlloc), que Noto encara
+        no reescriu (§19). Torna True si es vol moure igualment."""
+        mostrats = afectats[:12]
+        linies = "\n".join(f"• {e.nota.relative_to(self.vault).as_posix()}: {e.text}" for e in mostrats)
+        if len(afectats) > len(mostrats):
+            linies += "\n" + _("… i {} més").format(len(afectats) - len(mostrats))
+        return QMessageBox.question(
+            self, _("Mou"),
+            _("Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc, i Noto encara no "
+              "els reescriu:\n\n{}\n\nEs mou igualment?").format(relatiu, linies),
+        ) == QMessageBox.StandardButton.Yes
+
+    def mou_al_vault(self, entrada: "vlt.Entrada", carpeta: Path) -> bool:
+        """Arrossegar a l'arbre: un fitxer o una carpeta del vault a una altra carpeta del vault
+        (o a l'arrel), amb el mateix nom (§19). Els enllaços no es reescriuen: si n'hi ha que
+        canviarien de destí, es pregunta abans."""
+        if self.vault is None or not self.vault.is_dir() or not entrada.cami.is_relative_to(self.vault):
+            return False
+        relatiu = entrada.cami.relative_to(self.vault).as_posix()
+        try:
+            vlt.desti_de(self.vault, entrada.cami, carpeta)
+        except vlt.JaHiEs as e:
+            self.avisa_no_es_pot_moure(_("A {} ja hi ha «{}».").format(self._nom_de_carpeta_vault(carpeta), e.cami.name))
+            return False
+        except vlt.NoEsPotMoure:
+            return False  # la mateixa carpeta, dins d'ella mateixa…: l'arbre ja no ho deixa fer
+        obert_text = self.editor.text_cru() if isinstance(self.element, vlt.NotaVault) else None
+        afectats = vlt.enllacos_afectats(self.vault, self._textos_del_vault(obert_text), entrada.cami, carpeta)
+        if afectats and not self.pregunta_mou_amb_enllacos(relatiu, afectats):
+            return False
+        dins = lambda c: c == entrada.cami or c.is_relative_to(entrada.cami)  # noqa: E731
+        if self.element is not None and dins(self.element.cami) and not self.deixa_document():
+            return False
+        desplegades = self._carpetes_desplegades_vault()
+        try:
+            desti = vlt.mou(self.vault, entrada.cami, carpeta)
+        except vlt.JaHiEs as e:
+            self.avisa_no_es_pot_moure(_("A {} ja hi ha «{}».").format(self._nom_de_carpeta_vault(carpeta), e.cami.name))
+            return False
+        except (OSError, vlt.NoEsPotMoure) as e:
+            self.avisa_no_es_pot_moure(f"{relatiu}: {e}")
+            return False
+        self._segueix_al_vault(entrada.cami, desti)
+        trasllada = lambda c: desti / c.relative_to(entrada.cami) if dins(c) else c  # noqa: E731
+        self._reomple_carpeta_vault(entrada.cami.parent)
+        self._reomple_carpeta_vault(carpeta)
+        # El que era desplegat, on és ara, i la carpeta de destí, perquè s'hi vegi el que s'hi ha deixat.
+        cadena = [carpeta, *(p for p in carpeta.parents if p.is_relative_to(self.vault))]
+        self._desplega_carpetes_vault([trasllada(c) for c in desplegades] + cadena)
+        item = self._item_del_vault(desti)
+        if item is not None:
+            self.arbre.setCurrentItem(item)
+            self.arbre.scrollToItem(item)
+        self.statusBar().showMessage(
+            _("{} s'ha mogut a {}.").format(relatiu, self._nom_de_carpeta_vault(carpeta)), 8000)
+        return True
+
+    def _segueix_al_vault(self, vell: Path, nou: Path) -> None:
+        """`vell` s'ha mogut a `nou`: el document obert, el panell de consulta, les notes que es
+        coneixen, l'historial, les posicions, la recuperació i el que es vigila hi passen.
+        Les instantànies antigues es queden al `.versions/` on eren (§19)."""
+        dins = lambda c: c == vell or c.is_relative_to(vell)  # noqa: E731
+        trasllada = lambda c: nou / c.relative_to(vell)  # noqa: E731
+        vell_rel, nou_rel = vell.relative_to(self.vault).as_posix(), nou.relative_to(self.vault).as_posix()
+        moguts: set[int] = set()
+        obert = self.element is not None and dins(self.element.cami)
+        if obert:
+            self._t_recuperacio.stop()
+            self.recuperacio.esborra(self.element.arrel, self.element.relatiu)
+
+        def reubica(element) -> None:
+            if isinstance(element, vlt.NotaVault) and id(element) not in moguts and dins(element.cami):
+                element.reubica(trasllada(element.cami))
+                moguts.add(id(element))
+
+        notes = {}
+        for cami, nota in self._notes_vault.items():
+            reubica(nota)
+            notes[nota.cami if dins(cami) else cami] = nota
+        self._notes_vault = notes
+        for element, _pos in self._enrere + self._endavant:
+            reubica(element)
+        reubica(self.element)
+        consultat = self.consulta.element
+        if consultat is not None and dins(consultat.cami):
+            if isinstance(consultat, FitxerConsultat):
+                consultat.cami = trasllada(consultat.cami)
+            else:
+                reubica(consultat)
+            self.consulta.refresca()  # el títol i el que vigila
+        self.posicions.mou(self.vault, vell_rel, nou_rel)
+        if self._index_vault is not None:
+            self._index_vault.invalida()
+        if self._textos_vault is not None:
+            self._textos_vault.mou(vell_rel, nou_rel)
+        if obert:
+            self._vigila(self.element)
+            if self.editor.document().isModified():  # s'hi ha descartat el desat
+                self.guarda_recuperacio()
+            self._actualitza_titol()
+
+    def _reomple_carpeta_vault(self, carpeta: Path) -> None:
+        """Torna a llegir una carpeta del vault a l'arbre, si ja s'havia llegit. Les carpetes de
+        dins queden plegades: les torna a desplegar `_desplega_carpetes_vault`."""
+        item = self._item_del_vault(carpeta)
+        if item is None or (item.childCount() == 1 and item.child(0).data(0, ROL_VAULT) is None):
+            return  # no s'havia llegit: es llegirà en desplegar-la
+        desplegada = item.isExpanded()
+        item.takeChildren()
+        QTreeWidgetItem(item, ["…", ""])
+        if desplegada:
+            self._desplega_vault(item)
 
     def obre_fora(self, cami: Path) -> bool:
         """Obre un fitxer amb el programa que hi té associat el sistema."""
