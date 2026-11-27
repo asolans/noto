@@ -3159,7 +3159,15 @@ class MoureAlVault(BaseVault):
         fonts = self.fill(self.grup_recerca(), "Fonts")
         self.assertEqual(self.noms(fonts), ["sub", "Article.pdf", "Idea", "Llibre"])
         self.assertTrue(self.fill(fonts, "sub").isExpanded())  # el que era desplegat, ho continua sent
-        self.assertIs(self.f.arbre.currentItem(), self.fill(fonts, "Idea"))
+        from noto.ui.arbre import ROL_ELEMENT
+        self.fill(fonts, "Idea")  # es veu, però l'arbre continua seleccionant el document obert
+        self.assertIs(self.f.arbre.currentItem().data(0, ROL_ELEMENT), self.f.element)
+        # Si el document obert és una nota del vault, també.
+        llibre = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.assertTrue(self.f.obre_element(llibre))
+        self.assertTrue(self.deixa("Fonts/Idea.md", "Arxiu"))
+        self.assertIs(self.f.arbre.currentItem(), self.item("Fonts/Llibre.md"))
+        self.assertTrue(self.deixa("Arxiu/Idea.md", "Fonts"))
         # Deixar-la entre dues files de l'arrel (o sobre un fitxer) la porta a la carpeta d'aquelles files.
         from PySide6.QtWidgets import QAbstractItemView
         self.assertTrue(self.deixa("Fonts/Idea.md", "Arxiu", QAbstractItemView.DropIndicatorPosition.BelowItem))
