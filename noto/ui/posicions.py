@@ -72,6 +72,24 @@ class Posicions:
             del projectes[next(iter(projectes))]
         self._desa()
 
+    def mou(self, arrel, vell: str, nou: str) -> None:
+        """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
+        fitxers que s'hi han mogut els segueixen, en el mateix ordre."""
+        p = self._projecte(arrel)
+        if not p:
+            return
+        trasllada = lambda r: nou + r[len(vell):] if r == vell or r.startswith(vell + "/") else r  # noqa: E731
+        cursors = p.get("cursors")
+        canviat = False
+        if isinstance(cursors, dict):
+            nous = {trasllada(r): c for r, c in cursors.items()}
+            canviat = list(nous) != list(cursors)
+            p["cursors"] = nous
+        if isinstance(p.get("darrer"), str) and trasllada(p["darrer"]) != p["darrer"]:
+            p["darrer"], canviat = trasllada(p["darrer"]), True
+        if canviat:
+            self._desa()
+
     def copia(self, origen, desti) -> None:
         """El projecte `desti` és una còpia d'`origen`: comença amb les mateixes posicions."""
         p = self._projecte(origen)

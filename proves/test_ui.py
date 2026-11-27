@@ -2942,6 +2942,12 @@ class PosicioDelCursor(BaseFinestra):
         self.assertEqual((q.darrer("/a"), q.cursor("/a", "manuscrit/x.md")), ("notes/y.md", 10))
         q.copia("/a", "/b")
         self.assertEqual(Posicions(cami).cursor("/b", "notes/y.md"), 3)
+        # Un fitxer o una carpeta moguts (el vault, §19): les posicions els segueixen.
+        q.mou("/b", "notes", "arxiu/notes")
+        self.assertEqual((Posicions(cami).darrer("/b"), Posicions(cami).cursor("/b", "arxiu/notes/y.md")),
+                         ("arxiu/notes/y.md", 3))
+        self.assertEqual(Posicions(cami).cursor("/b", "manuscrit/x.md"), 10)
+        self.assertIsNone(Posicions(cami).cursor("/b", "notes/y.md"))
         for i in range(MAX_FITXERS + 5):
             q.recorda("/a", f"f{i}.md", i)
         self.assertIsNone(Posicions(cami).cursor("/a", "f0.md"))
@@ -2951,8 +2957,8 @@ class PosicioDelCursor(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
-class VaultDeRecerca(BaseFinestra):
-    """El grup Recerca mostra el vault d'Obsidian del projecte (`01 - Format.md`, §19)."""
+class BaseVault(BaseFinestra):
+    """Un projecte amb un vault de recerca al costat (encara sense triar)."""
 
     def setUp(self):
         super().setUp()
@@ -2983,6 +2989,11 @@ class VaultDeRecerca(BaseFinestra):
     def tria(self):
         self.f.demana_vault = lambda: self.vault
         self.assertTrue(self.f.tria_vault())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class VaultDeRecerca(BaseVault):
+    """El grup Recerca mostra el vault d'Obsidian del projecte (`01 - Format.md`, §19)."""
 
     def test_sense_vault_es_la_carpeta_del_projecte(self):
         g = self.grup_recerca()
@@ -3125,6 +3136,207 @@ class VaultDeRecerca(BaseFinestra):
         self.assertIn("no es troba", g.text(0))
         self.assertEqual(g.childCount(), 0)
         self.assertEqual(self.f.vault, self.vault)  # l'associació es conserva
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class MoureAlVault(BaseVault):
+    """Arrossegar fitxers i carpetes del vault a una altra carpeta (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Arxiu").mkdir()
+        self.avisos = []
+        self.f.avisa_no_es_pot_moure = self.avisos.append
+        self.preguntes = []
+        self.f.pregunta_mou_amb_enllacos = lambda relatiu, afectats: self.preguntes.append(
+            [e.text for e in afectats]) or True
+        self.tria()
+
+    def item(self, relatiu):
+        item = self.f._item_del_vault(self.vault / relatiu)
+        self.assertIsNotNone(item, relatiu)
+        return item
+
+    def deixa(self, relatiu, sobre, indicador=None):
+        """Com l'arbre en deixar-hi una fila: la carpeta on va i, si n'hi ha, la mou."""
+        from PySide6.QtWidgets import QAbstractItemView
+        P = QAbstractItemView.DropIndicatorPosition
+        arrossegat = self.item(relatiu)
+        desti = self.grup_recerca() if sobre == "" else self.item(sobre)
+        carpeta = self.f.arbre.carpeta_per_deixar(arrossegat, desti, indicador or P.OnItem)
+        if carpeta is None:
+            return False
+        rebut = []
+        self.f.arbre.vault_mogut.connect(lambda e, c: rebut.append((e.cami, c)))
+        entrada = self.f._entrada_vault(arrossegat)
+        self.f.arbre.vault_mogut.emit(entrada, carpeta)  # com dropEvent: connectat a mou_al_vault
+        self.assertEqual(rebut, [(entrada.cami, carpeta)])
+        return not entrada.cami.exists()
+
+    def noms(self, item):
+        return [item.child(i).text(0) for i in range(item.childCount())]
+
+    def test_una_nota_a_una_carpeta_i_a_l_arrel(self):
+        self.item("Fonts/sub").setExpanded(True)
+        self.assertTrue(self.deixa("Idea.md", "Fonts"))
+        self.assertTrue((self.vault / "Fonts/Idea.md").is_file())
+        self.assertNotIn("Idea", self.noms(self.grup_recerca()))
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        self.assertEqual(self.noms(fonts), ["sub", "Article.pdf", "Idea", "Llibre"])
+        self.assertTrue(self.fill(fonts, "sub").isExpanded())  # el que era desplegat, ho continua sent
+        from noto.ui.arbre import ROL_ELEMENT
+        self.fill(fonts, "Idea")  # es veu, però l'arbre continua seleccionant el document obert
+        self.assertIs(self.f.arbre.currentItem().data(0, ROL_ELEMENT), self.f.element)
+        # Si el document obert és una nota del vault, també.
+        llibre = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.assertTrue(self.f.obre_element(llibre))
+        self.assertTrue(self.deixa("Fonts/Idea.md", "Arxiu"))
+        self.assertIs(self.f.arbre.currentItem(), self.item("Fonts/Llibre.md"))
+        self.assertTrue(self.deixa("Arxiu/Idea.md", "Fonts"))
+        # Deixar-la entre dues files de l'arrel (o sobre un fitxer) la porta a la carpeta d'aquelles files.
+        from PySide6.QtWidgets import QAbstractItemView
+        self.assertTrue(self.deixa("Fonts/Idea.md", "Arxiu", QAbstractItemView.DropIndicatorPosition.BelowItem))
+        self.assertTrue((self.vault / "Idea.md").is_file())
+        self.assertTrue(self.deixa("Fonts/Article.pdf", ""))  # sobre el grup: l'arrel
+        self.assertTrue((self.vault / "Article.pdf").is_file())
+
+    def test_una_carpeta(self):
+        self.item("Fonts/sub").setExpanded(True)
+        self.assertTrue(self.deixa("Fonts", "Arxiu"))
+        self.assertTrue((self.vault / "Arxiu/Fonts/sub/foto.png").is_file())
+        arxiu = self.fill(self.grup_recerca(), "Arxiu")
+        fonts = self.fill(arxiu, "Fonts")
+        self.assertTrue(fonts.isExpanded())
+        self.assertTrue(self.fill(fonts, "sub").isExpanded())
+        self.assertEqual(self.noms(self.grup_recerca()), ["Arxiu", "Idea"])
+
+    def test_on_no_es_pot_deixar(self):
+        self.item("Fonts/sub")
+        self.assertFalse(self.deixa("Fonts/Llibre.md", "Fonts"))  # ja hi és
+        self.assertFalse(self.deixa("Fonts", "Fonts"))  # dins d'ella mateixa
+        self.assertFalse(self.deixa("Fonts", "Fonts/sub"))  # dins d'una descendent
+        self.assertFalse(self.deixa("Idea.md", ""))  # ja és a l'arrel
+        # Fora del vault: al Manuscrit o entre els grups.
+        arrossegat, manuscrit = self.item("Idea.md"), self.f.arbre.manuscrit()
+        from PySide6.QtWidgets import QAbstractItemView
+        P = QAbstractItemView.DropIndicatorPosition
+        self.assertIsNone(self.f.arbre.carpeta_per_deixar(arrossegat, manuscrit, P.OnItem))
+        self.assertIsNone(self.f.arbre.carpeta_per_deixar(arrossegat, manuscrit.child(0), P.BelowItem))
+        self.assertIsNone(self.f.arbre.carpeta_per_deixar(arrossegat, self.grup_recerca(), P.AboveItem))
+        # Un capítol no va al vault.
+        self.assertIsNone(self.f.arbre.carpeta_per_deixar(manuscrit.child(0), self.item("Fonts"), P.OnItem))
+        self.assertIsNone(self.f.arbre.posicio_per_deixar(arrossegat, manuscrit, P.OnItem))
+        self.assertTrue((self.vault / "Idea.md").is_file())
+        self.assertEqual(self.avisos, [])
+
+    def test_un_nom_que_ja_hi_es(self):
+        (self.vault / "Fonts/IDEA.md").write_text("altra", encoding="utf-8", newline="\n")
+        self.assertFalse(self.deixa("Idea.md", "Fonts"))
+        self.assertEqual(len(self.avisos), 1)
+        self.assertIn("IDEA.md", self.avisos[0])
+        self.assertEqual((self.vault / "Fonts/IDEA.md").read_text(encoding="utf-8"), "altra")
+        self.assertTrue((self.vault / "Idea.md").is_file())
+
+    def respon(self, resposta):
+        """La resposta a la pregunta dels enllaços: True actualitza, False no, None no es mou."""
+        self.f.pregunta_mou_amb_enllacos = lambda relatiu, afectats: self.preguntes.append(
+            [(e.text, e.nou) for e in afectats]) or resposta
+
+    def test_pregunta_pels_enllacos(self):
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_text("Vegeu [[Fonts/Llibre]] i [[Idea]].", encoding="utf-8", newline="\n")
+        self.respon(None)
+        self.assertFalse(self.deixa("Fonts/Llibre.md", "Arxiu"))  # s'hi fa enrere: no es mou
+        self.assertEqual(self.preguntes, [[("[[Fonts/Llibre]]", "[[Llibre]]")]])  # [[Idea]], pel nom
+        self.assertTrue((self.vault / "Fonts/Llibre.md").is_file())
+        self.assertTrue(self.deixa("Idea.md", "Fonts"))  # cap enllaç canvia: sense preguntar
+        self.assertEqual(len(self.preguntes), 1)
+        self.respon(False)  # es mou sense tocar-los
+        self.assertTrue(self.deixa("Fonts/Llibre.md", "Arxiu"))
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "Vegeu [[Fonts/Llibre]] i [[Idea]].")
+        self.assertIn("no s'han actualitzat", self.f.statusBar().currentMessage())
+
+    def test_actualitza_els_enllacos(self):
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_bytes("Vegeu [[Fonts/Llibre#Cap|el llibre]]\r\ni [foto](../Fonts/sub/foto.png).\r\n".encode())
+        self.respon(True)
+        self.assertTrue(self.deixa("Fonts", "Arxiu"))
+        # [[Fonts/Llibre]] es continua trobant pel final del camí; el Markdown relatiu, no.
+        self.assertEqual(self.preguntes, [[("[foto](../Fonts/sub/foto.png)", "[foto](Fonts/sub/foto.png)")]])
+        self.assertTrue(self.deixa("Arxiu/Fonts/Llibre.md", ""))
+        self.assertEqual(fitxa.read_bytes().decode(),
+                         "Vegeu [[Llibre#Cap|el llibre]]\r\ni [foto](Fonts/sub/foto.png).\r\n")
+        self.assertIn("S'ha actualitzat 1 enllaç.", self.f.statusBar().currentMessage())
+        # Abans de tocar-la, la nota es va desar a .versions/ del vault (P4).
+        versions = sorted((self.vault / ".versions").rglob("Fitxa.*.md"))
+        self.assertEqual(len(versions), 2)
+        self.assertTrue(any(b"[[Fonts/Llibre#Cap|el llibre]]" in v.read_bytes() for v in versions))
+
+    def test_obsidian_actualitza_sempre(self):
+        (self.vault / ".obsidian/app.json").write_text(
+            '{"alwaysUpdateLinks": true, "newLinkFormat": "absolute"}', encoding="utf-8", newline="\n")
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_text("[[Fonts/Llibre]]", encoding="utf-8", newline="\n")
+        self.respon(None)
+        self.assertTrue(self.deixa("Fonts/Llibre.md", ""))
+        self.assertEqual(self.preguntes, [])  # sense preguntar
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "[[Llibre]]")  # des de l'arrel
+
+    def test_la_nota_oberta_es_canvia_a_l_editor(self):
+        llibre = self.vault / "Fonts/Llibre.md"
+        llibre.write_text("Vegeu [foto](sub/foto.png).", encoding="utf-8", newline="\n")
+        nota = self.f.nota_del_vault(llibre)
+        self.assertTrue(self.f.obre_element(nota))
+        self.respon(True)
+        self.assertTrue(self.deixa("Fonts/Llibre.md", "Arxiu"))
+        self.assertEqual(self.f.editor.text_cru(), "Vegeu [foto](../Fonts/sub/foto.png).")
+        self.assertEqual((self.vault / "Arxiu/Llibre.md").read_text(encoding="utf-8"),
+                         "Vegeu [foto](../Fonts/sub/foto.png).")
+        self.assertFalse(self.f.editor.document().isModified())
+        self.f.editor.undo()  # un sol pas de desfer
+        self.assertEqual(self.f.editor.text_cru(), "Vegeu [foto](sub/foto.png).")
+
+    def test_la_nota_oberta_la_segueix(self):
+        nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.assertTrue(self.f.obre_element(nota))
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(4)
+        self.f.editor.setTextCursor(cursor)
+        self.escriu_al_final("Sense desar.")
+        self.assertTrue(self.deixa("Fonts", "Arxiu"))
+        nou = self.vault / "Arxiu/Fonts/Llibre.md"
+        self.assertIs(self.f.element, nota)
+        self.assertEqual(nota.cami, nou)
+        self.assertEqual(nota.relatiu, "Arxiu/Fonts/Llibre.md")
+        self.assertTrue(nou.read_text(encoding="utf-8").endswith("Sense desar."))  # desada abans
+        self.assertIs(self.f.nota_del_vault(nou), nota)
+        self.assertIn(str(nou), self.f._vigilant.files())
+        self.assertEqual(self.f.posicions.darrer(self.vault), "Arxiu/Fonts/Llibre.md")
+        self.assertEqual(self.f.recuperacio.pendents(self.vault), [])
+        # Es continua escrivint i desant al lloc nou.
+        self.escriu_al_final(" Més.")
+        self.assertTrue(self.f.desa())
+        self.assertTrue(nou.read_text(encoding="utf-8").endswith("Més."))
+        self.assertFalse((self.vault / "Fonts").exists())
+        # El cursor es recorda al lloc nou.
+        self.assertTrue(self.f.obre_element(self.f.projecte.capitols[0]))
+        self.assertIsNotNone(self.f.posicions.cursor(self.vault, "Arxiu/Fonts/Llibre.md"))
+        self.assertTrue(self.f.enrere())
+        self.assertIs(self.f.element, nota)
+
+    def test_l_historial_i_el_panell_de_consulta(self):
+        nota = self.f.nota_del_vault(self.vault / "Idea.md")
+        self.assertTrue(self.f.obre_element(nota))
+        self.assertTrue(self.f.obre_element(self.f.projecte.capitols[0]))
+        llibre = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.assertTrue(self.f.consulta_element(llibre))
+        self.assertTrue(self.deixa("Idea.md", "Arxiu"))
+        self.assertTrue(self.deixa("Fonts", "Arxiu"))
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Arxiu/Fonts/Llibre.md")
+        self.assertNotIn("ja no és al disc", self.f.consulta.titol.text())
+        self.assertTrue(self.f.enrere())  # l'historial porta a la nota, on és ara
+        self.assertIs(self.f.element, nota)
+        self.assertEqual(nota.cami, self.vault / "Arxiu/Idea.md")
 
 
 def escriu_pdf(cami, pagines, amplada=300, alcada=400):

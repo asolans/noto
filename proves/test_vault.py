@@ -158,3 +158,139 @@ class TextosDelVault(unittest.TestCase):
             self.assertEqual(dict((c.name, t) for c, t in textos.textos())["Una.md"], "canviada")
             (arrel / "Dues.md").unlink()
             self.assertEqual([c.name for c, _t in textos.textos()], ["Una.md"])
+
+
+class MoureAlVault(unittest.TestCase):
+    """Arrossegar a l'arbre: moure un fitxer o una carpeta a una altra carpeta del vault (§19)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.arrel = Path(self._tmp.name)
+        for relatiu, text in (("Fonts/Llibre.md", "[[Idea]] i [[Fonts/sub/foto.png]]"),
+                              ("Fonts/sub/foto.png", "x"), ("Idea.md", "[[Llibre]]"),
+                              ("Arxiu/vell.md", ""), ("Arxiu/IDEA.md", "")):
+            cami = self.arrel / relatiu
+            cami.parent.mkdir(parents=True, exist_ok=True)
+            cami.write_text(text, encoding="utf-8", newline="\n")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_mou_un_fitxer_i_una_carpeta(self):
+        desti = vault.mou(self.arrel, self.arrel / "Fonts/Llibre.md", self.arrel / "Arxiu")
+        self.assertEqual(desti, self.arrel / "Arxiu/Llibre.md")
+        self.assertFalse((self.arrel / "Fonts/Llibre.md").exists())
+        self.assertEqual(desti.read_text(encoding="utf-8"), "[[Idea]] i [[Fonts/sub/foto.png]]")
+        desti = vault.mou(self.arrel, self.arrel / "Fonts/sub", self.arrel)  # a l'arrel
+        self.assertTrue((self.arrel / "sub/foto.png").is_file())
+        self.assertFalse((self.arrel / "Fonts/sub").exists())
+
+    def test_el_que_no_es_pot(self):
+        A = self.arrel
+        casos = [
+            (A / "Fonts/Llibre.md", A / "Fonts"),  # la mateixa carpeta
+            (A / "Fonts", A / "Fonts"),  # dins d'ella mateixa
+            (A / "Fonts", A / "Fonts/sub"),  # dins d'una descendent
+            (A, A / "Arxiu"),  # l'arrel
+            (A / "Idea.md", A / "no-hi-es"),
+            (A / "Idea.md", A.parent),  # fora del vault
+        ]
+        for cami, carpeta in casos:
+            with self.subTest(cami=cami, carpeta=carpeta):
+                with self.assertRaises(vault.NoEsPotMoure):
+                    vault.mou(A, cami, carpeta)
+        # Ja n'hi ha un amb el mateix nom (sense distingir majúscules): no es toca res.
+        with self.assertRaises(vault.JaHiEs) as e:
+            vault.mou(A, A / "Idea.md", A / "Arxiu")
+        self.assertEqual(e.exception.cami, A / "Arxiu/IDEA.md")
+        self.assertEqual((A / "Idea.md").read_text(encoding="utf-8"), "[[Llibre]]")
+        self.assertEqual((A / "Arxiu/IDEA.md").read_text(encoding="utf-8"), "")
+
+    def afectats(self, cami, carpeta):
+        textos = vault.Textos(self.arrel).textos()
+        return [(e.nota.relative_to(self.arrel).as_posix(), e.text)
+                for e in vault.enllacos_afectats(self.arrel, textos, self.arrel / cami, self.arrel / carpeta)]
+
+    def test_enllacos_que_canvien_de_desti(self):
+        # [[Llibre]] és únic: es continua resolent pel nom, i [[Fonts/sub/foto.png]], des de l'arrel.
+        self.assertEqual(self.afectats("Fonts/Llibre.md", "Fonts/sub"), [])
+        # A Arxiu, el [[Idea]] de la nota moguda trobaria abans Arxiu/IDEA.md, que és al costat.
+        self.assertEqual(self.afectats("Fonts/Llibre.md", "Arxiu"), [("Fonts/Llibre.md", "[[Idea]]")])
+        # [[Fonts/sub/foto.png]] porta a la carpeta moguda.
+        self.assertEqual(self.afectats("Fonts/sub", ""), [("Fonts/Llibre.md", "[[Fonts/sub/foto.png]]")])
+        # Moure tota la carpeta Fonts conserva el final del camí: es continua trobant.
+        self.assertEqual(self.afectats("Fonts", "Arxiu"), [])
+        # Un nom repetit: el [[Idea]] de Fonts/Llibre.md ara és la de l'arrel (el camí més curt);
+        # a Zeta/, guanyaria Arxiu/IDEA.md per l'ordre. El d'Arxiu/ ja era Arxiu/IDEA.md.
+        (self.arrel / "Zeta").mkdir()
+        (self.arrel / "Arxiu/Llibre2.md").write_text("[[Idea]]", encoding="utf-8", newline="\n")
+        self.assertEqual(self.afectats("Idea.md", "Zeta"), [("Fonts/Llibre.md", "[[Idea]]")])
+
+    def test_enllacos_markdown_relatius(self):
+        (self.arrel / "Fonts/Md.md").write_text(
+            "[foto](sub/foto.png) [web](https://ex.cat/a.md) `[codi](sub/foto.png)` [idea](../Idea.md)",
+            encoding="utf-8", newline="\n")
+        # La nota es mou: els seus enllaços relatius ja no porten enlloc (l'adreça i el codi, no).
+        self.assertEqual(self.afectats("Fonts/Md.md", "Arxiu"),
+                         [("Fonts/Md.md", "[foto](sub/foto.png)")])
+        # El destí es mou: també.
+        self.assertEqual(self.afectats("Idea.md", "Fonts/sub"), [("Fonts/Md.md", "[idea](../Idea.md)")])
+
+    def test_la_memoria_dels_textos_segueix_el_fitxer(self):
+        textos = vault.Textos(self.arrel)
+        textos.textos()
+        vault.mou(self.arrel, self.arrel / "Fonts", self.arrel / "Arxiu")
+        textos.mou("Fonts", "Arxiu/Fonts")
+        self.assertIn("Arxiu/Fonts/Llibre.md", textos._cau)
+        self.assertNotIn("Fonts/Llibre.md", textos._cau)
+        self.assertIn(self.arrel / "Arxiu/Fonts/Llibre.md", dict(textos.textos()))
+
+    def nous(self, cami, carpeta, format_="shortest"):
+        textos = vault.Textos(self.arrel).textos()
+        return [(e.text, e.nou) for e in vault.enllacos_afectats(
+            self.arrel, textos, self.arrel / cami, self.arrel / carpeta, format_)]
+
+    def test_com_es_reescriuen_els_enllacos(self):
+        (self.arrel / "Arxiu/Fitxa.md").write_text(
+            "[[Fonts/Llibre#Cap. 1|el llibre]] ![[Fonts/sub/foto.png]] [[Fonts/Llibre.md]] "
+            "[l](../Fonts/Llibre.md#sec \"t\") [m](<../Fonts/Llibre.md>) [[Fonts/Llibre\\|taula]]",
+            encoding="utf-8", newline="\n")
+        (self.arrel / "Zeta").mkdir()
+        nous = dict(self.nous("Fonts/Llibre.md", "Zeta"))
+        self.assertEqual(nous, {
+            "[[Fonts/Llibre#Cap. 1|el llibre]]": "[[Llibre#Cap. 1|el llibre]]",
+            "[[Fonts/Llibre.md]]": "[[Llibre.md]]",
+            "[[Fonts/Llibre\\|taula]]": "[[Llibre\\|taula]]",
+            # Markdown: no es busca pel nom, i el més curt és el camí relatiu a la nota.
+            "[l](../Fonts/Llibre.md#sec \"t\")": "[l](../Zeta/Llibre.md#sec \"t\")",
+            "[m](<../Fonts/Llibre.md>)": "[m](<../Zeta/Llibre.md>)",
+        })
+        relatius = dict(self.nous("Fonts/Llibre.md", "Zeta", "relative"))
+        self.assertEqual(relatius["[[Fonts/Llibre.md]]"], "[[../Zeta/Llibre.md]]")
+        self.assertEqual(relatius["[l](../Fonts/Llibre.md#sec \"t\")"], "[l](../Zeta/Llibre.md#sec \"t\")")
+        absoluts = dict(self.nous("Fonts/Llibre.md", "Zeta", "absolute"))
+        self.assertEqual(absoluts["[[Fonts/Llibre#Cap. 1|el llibre]]"], "[[Zeta/Llibre#Cap. 1|el llibre]]")
+        self.assertEqual(absoluts["[m](<../Fonts/Llibre.md>)"], "[m](<Zeta/Llibre.md>)")
+        # Un espai al camí: %20, com Obsidian.
+        (self.arrel / "Arxiu/Espai.md").write_text("[e](../Fonts/sub/foto.png)", encoding="utf-8", newline="\n")
+        (self.arrel / "Nova carpeta").mkdir()
+        self.assertIn(("[e](../Fonts/sub/foto.png)", "[e](../Nova%20carpeta/sub/foto.png)"),
+                      self.nous("Fonts/sub", "Nova carpeta"))
+
+    def test_el_que_no_es_pot_reescriure(self):
+        # Des d'Arxiu/, [[Idea]] i [[Idea.md]] serien Arxiu/IDEA.md: no hi ha manera d'arribar
+        # a la de l'arrel (Obsidian tampoc no en té), i es deixa com és.
+        self.assertEqual(self.nous("Fonts/Llibre.md", "Arxiu"), [("[[Idea]]", None)])
+
+    def test_reescriu(self):
+        text = "a [[Fonts/X]] b [[Fonts/X]] c"
+        e1 = vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", 2, 13, "[[X]]")
+        e2 = vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", 16, 27, None)
+        self.assertEqual(vault.reescriu(text, [e1, e2]), "a [[X]] b [[Fonts/X]] c")
+
+    def test_reescriu_amb_salts_de_windows(self):
+        cru = "u\r\nx [[Fonts/X]]\r\ny\n[[Fonts/X]]"  # barrejats: es conserven
+        norm = cru.replace("\r\n", "\n")
+        afectats = [vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", i, i + 11, "[[X]]")
+                    for i in (norm.index("[["), norm.rindex("[["))]
+        self.assertEqual(vault.reescriu_cru(cru, afectats), "u\r\nx [[X]]\r\ny\n[[X]]")
