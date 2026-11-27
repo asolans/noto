@@ -3792,6 +3792,9 @@ class SeguirEnllacos(BaseFinestra):
         QTest.mouseClick(self.f.editor.viewport(), Qt.MouseButton.LeftButton, ctrl | maj, punt)
         self.assertEqual(self.f.consulta.element.cami, self.vault / "Idea.md")  # al panell
         self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")  # l'editor no canvia
+        # El panell s'ha obert: l'editor és més estret i la columna s'ha mogut. On és ara l'enllaç?
+        QApplication.processEvents()
+        punt = self.f.editor.cursorRect(cursor).center()
         QTest.mouseClick(self.f.editor.viewport(), Qt.MouseButton.LeftButton, ctrl, punt)
         self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
 
