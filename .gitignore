@@ -8,3 +8,5 @@ dist/
 /.noto/
 .flatpak-builder/
 .venv-windows/
+# documents interns, que no es pugen mai
+/pendents.md
