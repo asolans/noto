@@ -608,6 +608,7 @@ class FinestraPrincipal(QMainWindow):
         )
         self.a_consulta_document.setEnabled(False)
         accio("ves_a_consulta", _("Ves al panell de c&onsulta"), ["Ctrl+2"], self.ves_a_consulta, ves)
+        accio("ves_a_pagina", _("Ves a la &pàgina del PDF…"), ["Ctrl+Alt+G"], self.ves_a_pagina, ves)
         ves.addSection(_("Enllaços"))
         accio("segueix_enllac", _("&Segueix l'enllaç"), ["Alt+Return"], lambda: self.segueix_enllac(), ves)
         accio("enrere", _("&Enrere"), [S.Back], self.enrere, ves)
@@ -1399,6 +1400,18 @@ class FinestraPrincipal(QMainWindow):
             self.a_consulta.trigger()
         self.consulta.show()
         self.consulta.dona_focus()
+
+    def ves_a_pagina(self) -> bool:
+        """Ctrl+Alt+G: la caixa «pàg.» del PDF que hi ha al panell de consulta (la numeració impresa)."""
+        c = self.consulta
+        if not c.es_fitxer() or c.visor.font is None or c.visor.font.n <= 1:
+            self.statusBar().showMessage(_("Al panell de consulta no hi ha cap PDF."), 4000)
+            return False
+        if not self.a_consulta.isChecked():
+            self.a_consulta.trigger()
+        c.show()
+        c.visor.enfoca_pagina()
+        return True
 
     def _lateral_plegat(self) -> None:
         mides = self.divisor.sizes()
@@ -3860,7 +3873,7 @@ class FinestraPrincipal(QMainWindow):
 
     DRECERES_AJUDA = (
         "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
-        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "segueix_enllac", "enrere", "endavant", "outliner", "concentracio", "arbre", "metadades",
+        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "ves_a_pagina", "segueix_enllac", "enrere", "endavant", "outliner", "concentracio", "arbre", "metadades",
         "plega_capcalera", "maquina_escriure", "enfocament", "centra_finestra", "corrector", "compila", "preferencies", "ajuda",
     )
 

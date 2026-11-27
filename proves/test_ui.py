@@ -3136,6 +3136,25 @@ def escriu_pdf(cami, pagines, amplada=300, alcada=400):
     pdf.close()
 
 
+def escriu_pdf_amb_etiquetes(cami, pagines, etiquetes):
+    """Un PDF fet a mà amb numeració impresa (/PageLabels): `etiquetes` és el que va dins de
+    /Nums, p. ex. «0 << /S /r >> 2 << /S /D /St 47 >>» (i, ii, 47, 48…)."""
+    objectes = [f"<< /Type /Catalog /Pages 2 0 R /PageLabels << /Nums [{etiquetes}] >> >>",
+                "<< /Type /Pages /Kids [{}] /Count {} >>".format(
+                    " ".join(f"{3 + i} 0 R" for i in range(pagines)), pagines)]
+    objectes += ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>"] * pagines
+    dades, posicions = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objectes, 1):
+        posicions.append(len(dades))
+        dades += f"{i} 0 obj\n{o}\nendobj\n".encode("ascii")
+    xref = len(dades)
+    dades += f"xref\n0 {len(objectes) + 1}\n0000000000 65535 f \n".encode("ascii")
+    for pos in posicions:
+        dades += f"{pos:010d} 00000 n \n".encode("ascii")
+    dades += f"trailer\n<< /Size {len(objectes) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii")
+    Path(cami).write_bytes(bytes(dades))
+
+
 def pdf_disponible():
     try:
         import pypdfium2  # noqa: F401
@@ -3221,13 +3240,13 @@ class VisorAlPanell(BaseFinestra):
         QTest.qWait(20)
         self.assertIn(0, v.pagines_pintades())
         self.assertLess(len(v.pagines_pintades()), 10)
-        self.assertEqual(v.e_pagina.text(), "pàg. 1 de 60")
+        self.assertEqual((v.c_pagina.text(), v.e_pagina.text()), ("1", "de 60"))
         barra = v.desplacament.verticalScrollBar()
         barra.setValue(barra.maximum())
         QTest.qWait(20)
         self.assertIn(59, v.pagines_pintades())
         self.assertNotIn(0, v.pagines_pintades())  # la primera, lluny, ja no
-        self.assertEqual(v.e_pagina.text(), "pàg. 60 de 60")
+        self.assertEqual((v.c_pagina.text(), v.e_pagina.text()), ("60", "de 60"))
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_en_obrir_no_es_pinten_totes(self):
@@ -3255,6 +3274,96 @@ class VisorAlPanell(BaseFinestra):
             self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts" / nom))
             QTest.qWait(50)
             self.assertEqual([p.y() for p in v._pagines], v._dalts, nom)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_ves_a_la_pagina_impresa(self):
+        escriu_pdf_amb_etiquetes(self.vault / "Fonts/Llibre.pdf", 6, "0 << /S /r >> 2 << /S /D /St 47 >>")
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.pdf"))
+        v = self.f.consulta.visor
+        self.assertEqual(v.font.etiquetes, ["i", "ii", "47", "48", "49", "50"])
+        QTest.qWait(20)
+        self.assertEqual(v.c_pagina.text(), "i")
+        self.assertEqual(v.e_pagina.text(), "(1 de 6)")
+        self.assertTrue(self.f.ves_a_pagina())  # Ctrl+Alt+G
+        self.assertTrue(v.c_pagina.hasFocus())
+        self.assertEqual(v.c_pagina.selectedText(), "i")
+        QTest.keyClicks(v.c_pagina, "48")
+        QTest.keyClick(v.c_pagina, Qt.Key.Key_Return)  # la impresa
+        self.assertEqual(v.pagina_actual(), 3)
+        self.assertEqual(v.desplacament.verticalScrollBar().value(), v._dalts[3] - 12)
+        self.assertEqual((v.c_pagina.text(), v.e_pagina.text()), ("48", "(4 de 6)"))
+        self.assertIn(3, v.pagines_pintades())
+        self.assertTrue(v.desplacament.hasFocus())  # el teclat torna al document
+        v.enfoca_pagina()
+        QTest.keyClicks(v.c_pagina, "#2")  # la posició
+        QTest.keyClick(v.c_pagina, Qt.Key.Key_Return)
+        self.assertEqual(v.c_pagina.text(), "ii")
+        v.enfoca_pagina()
+        QTest.keyClicks(v.c_pagina, "999")  # no hi és: no es mou
+        QTest.keyClick(v.c_pagina, Qt.Key.Key_Return)
+        self.assertEqual(v.c_pagina.text(), "999")
+        QTest.keyClick(v.c_pagina, Qt.Key.Key_Escape)  # Esc ho deixa com era
+        self.assertEqual(v.c_pagina.text(), "ii")
+        v.desplacament.verticalScrollBar().setValue(v._dalts[5])  # desplaçant-se, la caixa segueix
+        self.assertEqual(v.c_pagina.text(), "50")
+        v.posa_zoom(0.25)  # pàgines baixes: n'hi caben unes quantes al panell
+        QTest.qWait(20)
+        v.ves_a_pagina(2)
+        self.assertEqual(v.pagina_actual(), 2)  # la que s'ha demanat, no la del mig del panell
+        self.assertEqual(v.c_pagina.text(), "47")
+        v.desplacament.verticalScrollBar().setValue(0)
+        self.assertEqual(v.c_pagina.text(), "i")  # la primera, sencera a dalt
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_zoom_amb_el_teclat(self):
+        # Les mateixes tecles que la mida de la lletra: amb el teclat al visor, són del visor.
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        v = self.f.consulta.visor
+        v.desplacament.setFocus()
+        lletra, zoom = self.f.editor.font().pointSizeF(), v.factor()
+        QTest.keyClick(v.desplacament, Qt.Key.Key_Plus, Qt.KeyboardModifier.ControlModifier)
+        self.assertGreater(v.factor(), zoom)
+        QTest.keyClick(v.desplacament, Qt.Key.Key_Minus, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(v.desplacament, Qt.Key.Key_Minus, Qt.KeyboardModifier.ControlModifier)
+        self.assertLess(v.factor(), zoom)
+        QTest.keyClick(v.desplacament, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
+        self.assertIsNone(v.zoom)
+        self.assertEqual(self.f.editor.font().pointSizeF(), lletra)  # la lletra no canvia
+        self.f.editor.setFocus()  # a l'editor, Ctrl++ continua sent la lletra
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Plus, Qt.KeyboardModifier.ControlModifier)
+        self.assertGreater(self.f.editor.font().pointSizeF(), lletra)
+        QTest.keyClick(self.f.editor, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
+
+    def test_troba_pagina(self):
+        from noto.ui.visor import troba_pagina
+        etiquetes = ["Cover", "i", "ii", "1", "2", "3", "XII"]
+        self.assertEqual(troba_pagina("2", etiquetes, 7), 4)  # la impresa, abans que la posició
+        self.assertEqual(troba_pagina("#2", etiquetes, 7), 1)
+        self.assertEqual(troba_pagina(" cover ", etiquetes, 7), 0)
+        self.assertEqual(troba_pagina("xii", etiquetes, 7), 6)
+        self.assertEqual(troba_pagina("6", etiquetes, 7), 5)  # cap etiqueta 6: la posició
+        self.assertIsNone(troba_pagina("8", etiquetes, 7))
+        self.assertIsNone(troba_pagina("", etiquetes, 7))
+        self.assertIsNone(troba_pagina("iv", etiquetes, 7))
+        self.assertEqual(troba_pagina("3", [], 7), 2)  # sense numeració impresa
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_sense_numeracio_impresa(self):
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        v = self.f.consulta.visor
+        self.assertEqual(v.font.etiquetes, [])
+        self.assertEqual((v.c_pagina.text(), v.e_pagina.text()), ("1", "de 3"))
+        v.enfoca_pagina()
+        QTest.keyClicks(v.c_pagina, "3")
+        QTest.keyClick(v.c_pagina, Qt.Key.Key_Return)
+        self.assertEqual(v.c_pagina.text(), "3")
+
+    def test_una_imatge_no_te_caixa(self):
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        self.assertFalse(self.f.consulta.visor.c_pagina.isVisibleTo(self.f.consulta))
+        self.assertFalse(self.f.ves_a_pagina())
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_es_refresca_si_canvia(self):

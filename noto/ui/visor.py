@@ -11,9 +11,10 @@ from bisect import bisect_right
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPalette, QPixmap, QShortcut
+from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPalette, QPixmap
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
+    QApplication,
+    QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..i18n import _
@@ -36,6 +37,26 @@ def pdf_disponible() -> bool:
     return pdfium is not None
 
 
+def troba_pagina(text: str, etiquetes: list[str], n: int) -> int | None:
+    """La pàgina (0, la primera) que vol dir `text` a la caixa «pàg.», o None.
+
+    Primer, la numeració impresa: l'etiqueta de pàgina del PDF (`47`, `xii`, `Cover`), sense
+    distingir majúscules; si n'hi ha més d'una d'igual, la primera. Si cap no hi lliga, un
+    número és la posició dins del fitxer (1, la primera). `#63` és sempre la posició.
+    """
+    t = " ".join(text.split()).casefold()
+    if not t:
+        return None
+    if not t.startswith("#"):
+        for i, e in enumerate(etiquetes):
+            if " ".join(e.split()).casefold() == t:
+                return i
+    t = t.removeprefix("#").strip()
+    if t.isdigit() and 1 <= int(t) <= n:
+        return int(t) - 1
+    return None
+
+
 class NoEsPotMostrar(Exception):
     """El fitxer no s'ha pogut llegir: el motiu, per a l'usuari."""
 
@@ -53,6 +74,7 @@ class FontImatge:
         if self.imatge.isNull():
             raise NoEsPotMostrar(lector.errorString())
         self.n = 1
+        self.etiquetes: list[str] = []
 
     def mida(self, _i: int) -> tuple[float, float]:
         return float(self.imatge.width()), float(self.imatge.height())
@@ -80,6 +102,9 @@ class FontPdf:
             self.pdf = pdfium.PdfDocument(self.dades)
             self.n = len(self.pdf)
             self._mides = [self.pdf.get_page_size(i) for i in range(self.n)]
+            # La numeració impresa (/PageLabels), si el PDF en porta: «Cover», «i», «47»…
+            etiquetes = [self.pdf.get_page_label(i) for i in range(self.n)]
+            self.etiquetes = etiquetes if any(etiquetes) else []
         except (OSError, pdfium.PdfiumError) as e:
             raise NoEsPotMostrar(str(e)) from e
         if self.n == 0:
@@ -130,6 +155,20 @@ class VisorPagines(QWidget):
         self.b_amplada = self._boto(_("Amplada"), _("Ajusta a l'amplada del panell (Ctrl+0)"), self.ajusta)
         self.b_amplada.setCheckable(True)
         self.e_zoom = QLabel()
+        # «pàg. [47] (63 de 799)»: la caixa diu (i s'hi escriu) la pàgina impresa, si n'hi ha.
+        self.t_pagina = QLabel(_("pàg."))
+        self.c_pagina = QLineEdit()
+        self.c_pagina.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.c_pagina.setFixedWidth(self.c_pagina.fontMetrics().horizontalAdvance("0000000") + 12)
+        self.c_pagina.setToolTip(_(
+            "Ves a la pàgina (Ctrl+Alt+G): el número imprès al llibre, si el PDF el porta (també xii, "
+            "Cover…), o la posició dins del fitxer. Amb # davant (#63), sempre la posició."
+        ))
+        self.c_pagina.returnPressed.connect(self._ves_al_text)
+        # En sortir-ne sense anar enlloc, torna a dir on s'és (amb Retorn, ho fa _ves_al_text).
+        self.c_pagina.editingFinished.connect(
+            lambda: self.c_pagina.hasFocus() or self._actualitza_barra(forca=True))
+        self.c_pagina.installEventFilter(self)
         self.e_pagina = QLabel()
         barra = QHBoxLayout()
         barra.setContentsMargins(8, 0, 8, 2)
@@ -137,7 +176,8 @@ class VisorPagines(QWidget):
         for g in (self.b_menys, self.e_zoom, self.b_mes, self.b_amplada):
             barra.addWidget(g)
         barra.addStretch(1)
-        barra.addWidget(self.e_pagina)
+        for g in (self.t_pagina, self.c_pagina, self.e_pagina):
+            barra.addWidget(g)
 
         self.contingut = QWidget()
         self._capsa = QVBoxLayout(self.contingut)
@@ -162,10 +202,10 @@ class VisorPagines(QWidget):
         capsa.addLayout(barra)
         capsa.addWidget(self.desplacament, 1)
 
-        for tecles, fn in ((QKeySequence.StandardKey.ZoomIn, self.amplia), ("Ctrl+=", self.amplia),
-                           (QKeySequence.StandardKey.ZoomOut, self.redueix), ("Ctrl+0", self.ajusta)):
-            d = QShortcut(QKeySequence(tecles), self, fn)
-            d.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        # Ctrl++, Ctrl+− i Ctrl+0 fan zoom quan el visor té el teclat. Són les mateixes tecles que
+        # la mida de la lletra de la finestra: amb un QShortcut, Qt les trobava ambigües i no feia
+        # cap de les dues coses. Per això es reclamen (ShortcutOverride) a `eventFilter`.
+        self.desplacament.installEventFilter(self)
 
         self._t_maqueta = QTimer(self, singleShot=True, interval=ESPERA_MAQUETA_MS)
         self._t_maqueta.timeout.connect(lambda: self.font is not None and self._remaqueta())
@@ -297,19 +337,63 @@ class VisorPagines(QWidget):
         self._actualitza_barra()
 
     def pagina_actual(self) -> int:
-        """La pàgina que ocupa el mig de la vista (0, la primera)."""
-        mig = self.desplacament.verticalScrollBar().value() + self.desplacament.viewport().height() // 2
-        i = bisect_right(self._baixos, mig - ESPAI)
-        return min(i, max(0, len(self._pagines) - 1))
+        """La primera pàgina que es veu almenys en un terç (de la pàgina o del panell, si és
+        més alta). 0, la primera. Així, després d'anar a una pàgina, és la que es diu, encara
+        que sigui baixa i al mig del panell ja hi hagi la següent."""
+        if not self._baixos:
+            return 0
+        dalt = self.desplacament.verticalScrollBar().value()
+        baix = dalt + self.desplacament.viewport().height()
+        i = bisect_right(self._baixos, dalt)
+        while i < len(self._baixos) and self._dalts[i] < baix:
+            visible = min(self._baixos[i], baix) - max(self._dalts[i], dalt)
+            if visible * 3 >= min(self._baixos[i] - self._dalts[i], baix - dalt):
+                return i
+            i += 1
+        return min(bisect_right(self._baixos, dalt), len(self._baixos) - 1)
 
-    def _actualitza_barra(self) -> None:
+    def _actualitza_barra(self, forca: bool = False) -> None:
         actiu = self.font is not None
         for b in (self.b_menys, self.b_mes, self.b_amplada):
             b.setEnabled(actiu)
         self.b_amplada.setChecked(actiu and self.zoom is None)
         self.e_zoom.setText(f"{round(self.factor() * 100)} %" if actiu else "")
         n = len(self._pagines)
-        self.e_pagina.setText(_("pàg. {} de {}").format(self.pagina_actual() + 1, n) if n > 1 else "")
+        for g in (self.t_pagina, self.c_pagina, self.e_pagina):
+            g.setVisible(n > 1)
+        if n <= 1:
+            return
+        i = self.pagina_actual()
+        etiquetes = self.font.etiquetes
+        if etiquetes:
+            self.e_pagina.setText(_("({} de {})").format(i + 1, n))
+        else:
+            self.e_pagina.setText(_("de {}").format(n))
+        if forca or not self.c_pagina.hasFocus():  # no es canvia el que s'està escrivint
+            self.c_pagina.setText(etiquetes[i] if etiquetes and etiquetes[i] else str(i + 1))
+
+    def ves_a_pagina(self, i: int) -> None:
+        """La pàgina `i` (0, la primera), a dalt del panell."""
+        if not 0 <= i < len(self._dalts):
+            return
+        self.desplacament.verticalScrollBar().setValue(self._dalts[i] - MARGE)
+        self._pinta_visibles()
+        self._actualitza_barra(forca=True)
+
+    def enfoca_pagina(self) -> None:
+        """Ctrl+Alt+G: el teclat a la caixa de la pàgina, amb el text seleccionat."""
+        if self.c_pagina.isVisible():
+            self.c_pagina.setFocus()
+            self.c_pagina.selectAll()
+
+    def _ves_al_text(self) -> None:
+        i = troba_pagina(self.c_pagina.text(), self.font.etiquetes if self.font else [], len(self._pagines))
+        if i is None:
+            self.c_pagina.selectAll()  # no hi és: es pot tornar a escriure
+            QApplication.beep()
+            return
+        self.ves_a_pagina(i)
+        self.desplacament.setFocus()  # les fletxes i Re Pàg tornen a moure el document
 
     def _fraccio(self) -> float:
         barra = self.desplacament.verticalScrollBar()
@@ -325,7 +409,32 @@ class VisorPagines(QWidget):
         ves()
         QTimer.singleShot(0, ves)  # el desplaçament encara pot no tenir la mida nova
 
+    def _accio_de_zoom(self, event):
+        """La funció de zoom que vol dir la tecla, o None."""
+        if event.matches(QKeySequence.StandardKey.ZoomIn):
+            return self.amplia
+        if event.matches(QKeySequence.StandardKey.ZoomOut):
+            return self.redueix
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier and not event.modifiers() & Qt.KeyboardModifier.AltModifier:
+            return {Qt.Key.Key_Plus: self.amplia, Qt.Key.Key_Equal: self.amplia,
+                    Qt.Key.Key_Minus: self.redueix, Qt.Key.Key_0: self.ajusta}.get(event.key())
+        return None
+
     def eventFilter(self, obj, event) -> bool:
+        if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
+                and self.font is not None and (fn := self._accio_de_zoom(event)) is not None:
+            if event.type() == QEvent.Type.KeyPress:
+                fn()
+            event.accept()  # la tecla és del visor, no de la drecera de la lletra
+            return True
+        if obj is self.c_pagina and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
+                and event.key() == Qt.Key.Key_Escape:
+            if event.type() == QEvent.Type.ShortcutOverride:
+                event.accept()  # Esc és de la caixa, no de la drecera de la finestra (tornar a l'editor)
+                return True
+            self._actualitza_barra(forca=True)  # deixa el que s'escrivia i torna al document
+            self.desplacament.setFocus()
+            return True
         if obj is self.desplacament.viewport():
             if event.type() == QEvent.Type.Resize and self.zoom is None and self.font is not None:
                 self._t_maqueta.start()

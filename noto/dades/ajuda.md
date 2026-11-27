@@ -81,6 +81,9 @@ deixar.
 També s'hi poden llegir els PDF i les imatges del vault de recerca: pàgines ajustades a
 l'amplada, amb − i + (o Ctrl+roda) per fer zoom. El botó de la capçalera els obre amb el
 programa del sistema, si cal. A *Preferències → Recerca* es pot triar que s'obrin sempre fora.
+Per anar a una pàgina d'un PDF, escriu-la a la caixa *pàg.* (o Ctrl+Alt+G) i prem Retorn. Si el
+PDF porta la numeració del llibre imprès, és aquesta (la que cites: 125, xii); si no, o amb
+`#` davant (#160), és la posició dins del fitxer.
 
 ## Recerca: el vault d'Obsidian
 
