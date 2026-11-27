@@ -46,7 +46,7 @@ from ..nucli import notes_peu
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
-from ..nucli import seccions
+from ..nucli import idees, seccions
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -84,9 +84,10 @@ from .preferencies import DialegPreferencies, Preferencies, tecles
 from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
-from .consulta import PanellConsulta
+from .consulta import FitxerConsultat, PanellConsulta
 from .visor import pdf_disponible
 from .dades_projecte import DialegDadesProjecte
+from .idees import DialegIdea
 from .estadistiques import DialegEstadistiques
 from .versions import DialegVersions
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
@@ -129,13 +130,13 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
+    "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
-    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "tanca_document": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
+    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "tanca_document": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"), "nova_idea": _("Crea"),
     "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"), "consulta": _("Vista"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
 }
@@ -151,6 +152,7 @@ CONSELLS_BARRA = {
     "tanca_document": _("Desa i tanca el document obert; el projecte es queda obert (Alt+← el torna a obrir)"),
     "nou_capitol": _("Crea un capítol després del seleccionat"),
     "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
+    "nova_idea": _("Apunta una idea a la carpeta d'idees, amb el document que llegeixes i el text seleccionat"),
     "cerca": _("Cerca i substitueix al document obert"),
     "cerca_projecte": _("Cerca a tots els capítols i fitxes, també el que no s'ha desat"),
     "paleta": _("Troba qualsevol ordre o document escrivint-ne una part"),
@@ -159,7 +161,6 @@ CONSELLS_BARRA = {
     "consulta": _("Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"),
     "maquina_escriure": _("La línia on s'escriu no arriba mai a baix de la pantalla"),
     "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
-    "centra_finestra": _("La columna de text es queda al mig de la finestra, encara que hi hagi panells als costats"),
 }
 
 CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
@@ -212,6 +213,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
         self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
         self.editor.enllac_seguit.connect(lambda e, consulta: self.segueix_enllac(e, consulta=consulta))
+        self.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=False))
 
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
@@ -268,6 +270,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.enllac_seguit.connect(
             lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta, des_del_panell=True))
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
+        self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
@@ -438,7 +441,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_cerca_projecte = accio("cerca_projecte", _("Cerca a tot el &projecte…"), ["Ctrl+Shift+I"],
                                       lambda: self.mostra_cerca_projecte(), edita)
         self.a_cerca_projecte.setEnabled(False)
-        edita.addSection(_("Escriptura"))
+        seccio_escriptura = edita.addSection(_("Escriptura"))  # «Idea nova…» hi va al davant (es crea a Projecte)
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
             lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,
@@ -503,7 +506,11 @@ class FinestraPrincipal(QMainWindow):
         self.accions_projecte += [
             accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol, projecte),
             accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], lambda: self.nova_fitxa(), projecte),
+            accio("nova_idea", _("&Idea nova…"), ["Ctrl+Alt+I"], lambda: self.nova_idea(), projecte),
         ]
+        self.editor.accio_idea = self.consulta.editor.accio_idea = self.accions["nova_idea"]
+        edita.insertSection(seccio_escriptura, _("Idees"))
+        edita.insertAction(seccio_escriptura, self.accions["nova_idea"])
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
@@ -574,10 +581,6 @@ class FinestraPrincipal(QMainWindow):
         self.a_enfocament = accio(
             "enfocament", _("Mode &enfocament"), ["Ctrl+Shift+E"],
             lambda v: self._canvia_preferencia("enfocament", v), vista, checkable=True,
-        )
-        self.a_centra_finestra = accio(
-            "centra_finestra", _("&Text centrat a la finestra"), ["Ctrl+Alt+C"],
-            lambda v: self._canvia_preferencia("centra_finestra", v), vista, checkable=True,
         )
         vista.addSection(_("Lletra i colors"))
         # Ctrl++ (teclat català: la tecla «+»), Ctrl+= (teclats on «+» va amb majúscules)
@@ -914,7 +917,6 @@ class FinestraPrincipal(QMainWindow):
             "classic": _("Sense màquina d'escriure: s'escriu fins a baix de tot."),
         }[mode] + " " + _("Un clic (o F10) passa al mode següent."))
         self.editor.posa_enfocament(p.enfocament)
-        self.editor.posa_centra_finestra(p.centra_finestra)
         self.editor.posa_plega_capcalera(p.plega_capcalera)
         self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
         if temes.aplica(p.tema):
@@ -929,7 +931,6 @@ class FinestraPrincipal(QMainWindow):
             (self.a_corrector, p.corrector),
             (self.a_maquina, p.maquina_escriure),
             (self.a_enfocament, p.enfocament),
-            (self.a_centra_finestra, p.centra_finestra),
             (self.a_plega_capcalera, p.plega_capcalera),
         ):
             accio_.blockSignals(True)
@@ -2245,6 +2246,55 @@ class FinestraPrincipal(QMainWindow):
         self._refresca_arbre(fitxa)
         self.obre_element(fitxa)
         self._cursor_al_final()
+        return fitxa
+
+    # ------------------------------------------------------------ idees
+
+    def _idea_del_que_es_llegeix(self, consulta: bool | None) -> idees.Idea:
+        """El que ja se sap de la idea: d'on ve (el document del panell de consulta, si s'hi és,
+        o el de l'editor), la secció, la pàgina i el text seleccionat."""
+        if consulta is None:
+            focus = QApplication.focusWidget()
+            consulta = self.consulta.isVisible() and focus is not None and self.consulta.isAncestorOf(focus)
+        element = self.consulta.element if consulta else self.element
+        idea = idees.Idea()
+        if isinstance(element, Capitol):
+            idea.capitol = element.titol
+        if isinstance(element, FitxerConsultat):
+            idea.font = element.cami.name  # Obsidian enllaça els PDF i les imatges amb l'extensió
+            idea.pagina = self.consulta.visor.etiqueta_actual()
+            return idea
+        if element is None:
+            return idea
+        idea.font = element.cami.stem if isinstance(element, vlt.NotaVault) else element.titol
+        editor = self.consulta.editor if consulta else self.editor
+        cursor = editor.textCursor()
+        idea.cita = cursor.selectedText().replace("\u2029", "\n")
+        idea.seccio = idees.seccio_a(editor.toPlainText(), cursor.selectionStart(), element.titol)
+        return idea
+
+    def demana_idea(self, idea: idees.Idea, capitols: list[str]) -> idees.Idea | None:
+        dialeg = DialegIdea(idea, capitols, self)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return dialeg.idea()
+
+    def nova_idea(self, consulta: bool | None = None) -> Fitxa | None:
+        """Ctrl+Alt+I (i el menú contextual amb text seleccionat): una fitxa a `idees/` amb la
+        idea i d'on ve. No s'obre: es continua llegint o escrivint on s'era."""
+        if self.projecte is None:
+            return None
+        idea = self.demana_idea(self._idea_del_que_es_llegeix(consulta),
+                                [c.titol for c in self.projecte.capitols])
+        if idea is None:
+            return None
+        try:
+            fitxa = idees.nova_idea(self.projecte, idea)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut desar la idea"), e)
+            return None
+        self._refresca_arbre()
+        self.statusBar().showMessage(_("Idea desada: {}").format(fitxa.relatiu), 5000)
         return fitxa
 
     def canvia_titol(self) -> bool:
@@ -3872,9 +3922,9 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ ajuda
 
     DRECERES_AJUDA = (
-        "desa", "projectes", "nou_capitol", "nova_fitxa", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
+        "desa", "projectes", "nou_capitol", "nova_fitxa", "nova_idea", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
         "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "ves_a_pagina", "segueix_enllac", "enrere", "endavant", "outliner", "concentracio", "arbre", "metadades",
-        "plega_capcalera", "maquina_escriure", "enfocament", "centra_finestra", "corrector", "compila", "preferencies", "ajuda",
+        "plega_capcalera", "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
     )
 
     def mostra_ajuda(self) -> DialegAjuda:

@@ -9,7 +9,7 @@ from __future__ import annotations
 import bisect
 import re
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QTimer, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -24,7 +24,7 @@ from PySide6.QtGui import (
     QTextFormat,
 )
 from PySide6.QtGui import QFontMetricsF, QResizeEvent, QTextDocument
-from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit
 
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
@@ -34,8 +34,6 @@ from ..nucli.tipografia import substitucio
 from . import temes
 
 COLUMNA_CARACTERS = 72
-# Amb el text centrat a la finestra, la columna més estreta abans de tornar a centrar-la a l'editor.
-MINIM_CENTRAT = 30
 ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
 MIDA_MINIMA, MIDA_MAXIMA = 6, 48  # punts sencers, com a qualsevol aplicació
 
@@ -380,6 +378,7 @@ class Editor(QPlainTextEdit):
     afegeix_al_diccionari = Signal(str)
     font_canviada = Signal()  # per desar la preferència
     enllac_seguit = Signal(object, bool)  # l'`Enllac` del Ctrl+clic; True amb Maj (al panell de consulta)
+    idea_demanada = Signal()  # «Crea una idea…» del menú contextual
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -388,6 +387,8 @@ class Editor(QPlainTextEdit):
         self._plegat: tuple[int, int] | None = None
         self._resum_plegat = ""
         self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
+        # Si és activa, el menú contextual ofereix crear una idea (amb la selecció, si n'hi ha).
+        self.accio_idea: QAction | None = None
         # Un document nou amb la maquetació ja posada: si es canvia la d'un document
         # que ja és a l'editor, l'editor no li passa l'amplada i les línies no s'ajusten.
         document = QTextDocument(self)
@@ -397,9 +398,6 @@ class Editor(QPlainTextEdit):
         document.contentsChange.connect(self._refa_bloc_anterior)
         self._refent = False
         self.columna = COLUMNA_CARACTERS
-        # Centra la columna a la finestra (i, si és maximitzada, al monitor) i no a l'editor.
-        self.centra_finestra = False
-        self._finestra_vigilada: QWidget | None = None
         self._posant_marges = False
         self.font_per_defecte = QFont(self.font())
         # Una mica més gran que la del sistema, per llegir còmodament: 11 pt → 13 pt.
@@ -429,9 +427,6 @@ class Editor(QPlainTextEdit):
         # En desplaçar-se, el ressaltat es refà després, no des de dins del senyal:
         # setExtraSelections pot moure la barra i tornar-hi a entrar (Qt peta).
         self._t_visibles = QTimer(self, singleShot=True, interval=0)
-        # Els marges centrats a la finestra es recalculen quan els panells ja són al seu lloc.
-        self._t_marges = QTimer(self, singleShot=True, interval=0)
-        self._t_marges.timeout.connect(self._ajusta_marges)
         self._t_visibles.timeout.connect(self._ressalta_visibles)
         self.verticalScrollBar().valueChanged.connect(
             lambda: (self._coincidencies or self._sel_cerca) and self._t_visibles.start()
@@ -587,8 +582,13 @@ class Editor(QPlainTextEdit):
             self.ressaltador.rehighlight()
 
     def contextMenuEvent(self, event) -> None:
-        menu = self.createStandardContextMenu(event.pos())
-        incorrecta = self._paraula_incorrecta_a(event.pos())
+        self.menu_contextual(event.pos()).exec(event.globalPos())
+
+    def menu_contextual(self, pos) -> QMenu:
+        """El menú del botó dret a `pos`: el de Qt, amb els suggeriments del corrector, crear
+        una idea (amb la selecció, si n'hi ha) i les marques."""
+        menu = self.createStandardContextMenu(pos)
+        incorrecta = self._paraula_incorrecta_a(pos)
         if incorrecta is not None:
             inici, fi, paraula = incorrecta
             primera = menu.actions()[0] if menu.actions() else None
@@ -613,10 +613,14 @@ class Editor(QPlainTextEdit):
             noves += [afegeix, ignora]
             menu.insertActions(primera, noves)
             menu.insertSeparator(primera)
+        if self.accio_idea is not None and self.accio_idea.isEnabled():
+            menu.addSeparator()
+            text = _("Crea una &idea amb aquest text…") if self.textCursor().hasSelection() else _("Crea una &idea…")
+            menu.addAction(text, self.idea_demanada.emit)
         if self.menu_marques is not None:
             menu.addSeparator()
             menu.addMenu(self.menu_marques)
-        menu.exec(event.globalPos())
+        return menu
 
     def _paraula_incorrecta_a(self, pos) -> tuple[int, int, str] | None:
         if self.ressaltador.corrector is None:
@@ -1015,67 +1019,17 @@ class Editor(QPlainTextEdit):
         self.columna = caracters
         self._ajusta_marges()
 
-    def posa_centra_finestra(self, actiu: bool) -> None:
-        """Centra la columna de text a la finestra en lloc de l'editor.
-
-        Amb els laterals oberts (l'arbre a l'esquerra, les metadades a la dreta), el
-        mig de l'editor no és el de la finestra. Si la finestra és maximitzada o a
-        pantalla completa, el mig de la finestra és el del monitor. (A Wayland una
-        aplicació no sap on és la seva finestra: per això es pren la finestra.)
-        """
-        self.centra_finestra = actiu
-        self._vigila_finestra()
-        self._ajusta_marges()
-
-    def _vigila_finestra(self) -> None:
-        finestra = self.window() if self.centra_finestra else None
-        if finestra is self or finestra is self._finestra_vigilada:
-            return
-        if self._finestra_vigilada is not None:
-            self._finestra_vigilada.removeEventFilter(self)
-        self._finestra_vigilada = finestra
-        if finestra is not None:
-            finestra.installEventFilter(self)
-
-    def eventFilter(self, obj, event) -> bool:
-        # Si la finestra canvia de mida, el seu mig es mou encara que l'editor no canviï.
-        if obj is self._finestra_vigilada and event.type() == QEvent.Type.Resize:
-            self._t_marges.start()
-        return super().eventFilter(obj, event)
-
-    def moveEvent(self, event) -> None:
-        super().moveEvent(event)
-        if self.centra_finestra:
-            self._t_marges.start()
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        if self.centra_finestra:
-            self._vigila_finestra()
-            self._t_marges.start()
-
-    def _marges_per(self, amplada: int) -> tuple[int, int]:
+    def _marges_per(self, amplada: int) -> int:
         columna = self.fontMetrics().averageCharWidth() * self.columna
-        simetric = max(0, (amplada - columna) // 2)
-        finestra = self.window()
-        if not self.centra_finestra or finestra is self:
-            return simetric, simetric
-        # El mig de la finestra, en coordenades de l'editor.
-        mig = self.mapFrom(finestra, QPoint(finestra.width() // 2, 0)).x()
-        # La columna no pot sortir de l'editor: si no hi cap, s'estreny.
-        mitja = min(columna // 2, mig, amplada - mig)
-        if mitja < self.fontMetrics().averageCharWidth() * MINIM_CENTRAT // 2:
-            return simetric, simetric  # el mig de la finestra és massa a prop d'una vora
-        return mig - mitja, amplada - mig - mitja
+        return max(0, (amplada - columna) // 2)
 
-    def _posa_marges(self, marges: tuple[int, int]) -> bool:
+    def _posa_marges(self, marge: int) -> bool:
         """Canvia els marges laterals si cal. Torna cert si han canviat."""
-        actuals = self.viewportMargins()
-        if self._posant_marges or (actuals.left(), actuals.right()) == marges:
+        if self._posant_marges or self.viewportMargins().left() == marge:
             return False
         self._posant_marges = True  # setViewportMargins torna a cridar resizeEvent
         try:
-            self.setViewportMargins(marges[0], 0, marges[1], 0)
+            self.setViewportMargins(marge, 0, marge, 0)
         finally:
             self._posant_marges = False
         return True

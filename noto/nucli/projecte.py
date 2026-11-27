@@ -23,7 +23,7 @@ VALORS_SI = {"si"}  # Fàbula no accepta cap altre valor
 
 # Ordre dels grups a l'arbre i a les llistes: primer els de fàbrica i després la resta,
 # en ordre natural. El nom de la carpeta no canvia (Fàbula els fa en minúscula).
-ORDRE_GRUPS = ("personatges", "llocs", "notes", "recerca")
+ORDRE_GRUPS = ("personatges", "llocs", "notes", "idees", "recerca")
 
 
 def clau_de_grup(nom: str) -> tuple:

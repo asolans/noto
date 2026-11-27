@@ -1,0 +1,90 @@
+"""Idees: fitxes curtes del grup `idees/`, creades mentre es llegeix (`01 - Format.md`, §20).
+
+Una idea és una fitxa com les altres, feta amb la plantilla del grup (`plantilles/idea.md`
+si el projecte en té; si no, la de fàbrica). La capçalera diu d'on ve (`font`, `seccio`,
+`pagina`), on pot anar (`capitol`) i si ja s'ha fet servir (`utilitzada`); el cos porta la
+cita, si se n'ha triat una, i el text de la idea.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from . import gestio, seccions
+from .projecte import Fitxa, Projecte
+
+GRUP = "idees"
+PARAULES_TITOL = 8
+LLARGADA_TITOL = 60
+
+_RE_MARCATGE = re.compile(r"[#>*_`\[\]|]+")
+
+
+@dataclass
+class Idea:
+    titol: str = ""
+    text: str = ""
+    cita: str = ""
+    font: str = ""  # el nom del document, sense claudàtors: s'hi posen en escriure-la
+    seccio: str = ""
+    pagina: str = ""
+    capitol: str = ""  # el títol del capítol
+    etiquetes: list[str] = field(default_factory=list)
+
+
+def enllac(nom: str) -> str:
+    """`[[nom]]`, com un enllaç d'Obsidian a la capçalera. Buit si no hi ha nom."""
+    nom = " ".join(nom.replace("[", "").replace("]", "").replace("|", " ").split())
+    return f"[[{nom}]]" if nom else ""
+
+
+def cita(text: str) -> str:
+    """El text seleccionat com a cita de Markdown: cada línia amb `> `."""
+    linies = text.replace("\r\n", "\n").replace(" ", "\n").strip("\n").split("\n")
+    if not any(l.strip() for l in linies):
+        return ""
+    return "\n".join(f"> {l}".rstrip() for l in linies)
+
+
+def titol_per_defecte(text: str, cita_: str = "") -> str:
+    """Les primeres paraules de la idea (o, si no n'hi ha, de la cita)."""
+    for font in (text, cita_):
+        for linia in font.replace(" ", "\n").splitlines():
+            paraules = _RE_MARCATGE.sub(" ", linia).split()
+            if not paraules:
+                continue
+            titol = " ".join(paraules[:PARAULES_TITOL])
+            if len(titol) > LLARGADA_TITOL:
+                titol = titol[:LLARGADA_TITOL].rsplit(" ", 1)[0] or titol[:LLARGADA_TITOL]
+            return titol.rstrip(".,;:")
+    return ""
+
+
+def seccio_a(text: str, posicio: int, titol: str | None = None) -> str:
+    """El títol de la capçalera (`#`…`######`) sota la qual és `posicio`. Si és la del títol del
+    document, no compta: no diu res que no digui la font."""
+    trobada = ""
+    for inici, nom in seccions.capcaleres(text):
+        if inici > posicio:
+            break
+        trobada = nom
+    if titol is not None and trobada.casefold() == titol.strip().casefold():
+        return ""
+    return trobada
+
+
+def nova_idea(p: Projecte, idea: Idea, avui: str | None = None) -> Fitxa:
+    """Crea la fitxa de la idea a `idees/` (la carpeta, si no hi és) i la torna."""
+    titol = idea.titol.strip() or titol_per_defecte(idea.text, idea.cita)
+    if not titol:
+        raise ValueError("la idea és buida")
+    camps = {
+        "font": enllac(idea.font),
+        "seccio": " ".join(idea.seccio.split()),
+        "pagina": idea.pagina.strip(),
+        "capitol": enllac(idea.capitol),
+        "etiquetes": [e for e in (" ".join(e.split()) for e in idea.etiquetes) if e],
+    }
+    cos = {"cita": cita(idea.cita), "text": idea.text.replace("\r\n", "\n").strip()}
+    return gestio.nova_fitxa(p, GRUP, titol, camps=camps, cos=cos, avui=avui)

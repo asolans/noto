@@ -168,7 +168,7 @@ Operacions de `noto/nucli/gestio.py`. Totes respecten l'`id:` (no se'n canvia ni
 
 **Capítol nou**. Es pot posar a qualsevol lloc del manuscrit. El prefix és un número lliure entre els dos veïns, rodó si pot ser (entre `10-` i `20-`, `15-`; al final, la desena següent; abans de `5-`, `2-`). Si no n'hi ha cap de lliure, o si algun capítol no té prefix, primer es renumera tot el manuscrit de 10 en 10. El nom és `<prefix>-<slug del títol>.md`, sense sobreescriure mai (§8). *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula només afegeix capítols al final, amb la desena següent a la més alta (`%02ld`, com Noto); no n'insereix al mig.
 
-**Text d'un fitxer nou**. Si hi ha plantilla, es fa servir: `plantilles/capitol.md` per al manuscrit i, per als grups, `personatge.md`, `lloc.md`, `recerca.md` i `nota.md` (per a un grup que no és cap d'aquests, el nom sense la «s» final: `objectes/` → `objecte.md`). Si el projecte no en té, per a `personatges/`, `llocs/` i `notes/` es fa servir la de fàbrica de Noto (`noto/dades/plantilles/`), sense copiar-la al projecte. *Edita la plantilla* sí que la copia a `plantilles/` (si no hi era; mai no se sobreescriu) i, des d'aleshores, mana la del projecte. Per al manuscrit i per a un grup sense plantilla de fàbrica, s'hi escriu la que Noto faria servir sense plantilla (`titol: {{titol}}` i el primer estat; `tipus:` i `# {{titol}}`). `{{titol}}` i `{{data}}` (`AAAA-MM-DD`) se substitueixen; a la capçalera, el títol va entre cometes si cal (§2). Si la plantilla no té `id:`, s'hi afegeix com a primera clau; si no té capçalera, se'n crea una; si no dona cap títol (ni `titol:` ni `#`), s'hi afegeix `titol:`. Sense cap plantilla, un capítol és `id`, `titol` i el primer estat de la llista; una fitxa, `id`, `tipus` (el nom del grup en singular) i un títol `#` al cos, com les de Fàbula. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula fa servir les mateixes plantilles del projecte, però per a un grup que no és cap dels quatre fa servir `nota.md` (Noto, el nom del grup en singular); sempre hi posa un `id:` nou; i les seves plantilles de fàbrica són unes altres (el capítol porta `## {titol}` i `### Escena 1`, i les fitxes, `sinopsi:` i altres apartats). Un projecte fet amb qualsevol de les dues s'obre bé amb l'altra.
+**Text d'un fitxer nou**. Si hi ha plantilla, es fa servir: `plantilles/capitol.md` per al manuscrit i, per als grups, `personatge.md`, `lloc.md`, `recerca.md`, `nota.md` i `idea.md` (`idees/`, §20; per a un grup que no és cap d'aquests, el nom sense la «s» final: `objectes/` → `objecte.md`). Si el projecte no en té, per a `personatges/`, `llocs/`, `notes/` i `idees/` es fa servir la de fàbrica de Noto (`noto/dades/plantilles/`), sense copiar-la al projecte. *Edita la plantilla* sí que la copia a `plantilles/` (si no hi era; mai no se sobreescriu) i, des d'aleshores, mana la del projecte. Per al manuscrit i per a un grup sense plantilla de fàbrica, s'hi escriu la que Noto faria servir sense plantilla (`titol: {{titol}}` i el primer estat; `tipus:` i `# {{titol}}`). `{{titol}}` i `{{data}}` (`AAAA-MM-DD`) se substitueixen; a la capçalera, el títol va entre cometes si cal (§2). Si la plantilla no té `id:`, s'hi afegeix com a primera clau; si no té capçalera, se'n crea una; si no dona cap títol (ni `titol:` ni `#`), s'hi afegeix `titol:`. Sense cap plantilla, un capítol és `id`, `titol` i el primer estat de la llista; una fitxa, `id`, `tipus` (el nom del grup en singular) i un títol `#` al cos, com les de Fàbula. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula fa servir les mateixes plantilles del projecte, però per a un grup que no és cap dels quatre fa servir `nota.md` (Noto, el nom del grup en singular); sempre hi posa un `id:` nou; i les seves plantilles de fàbrica són unes altres (el capítol porta `## {titol}` i `### Escena 1`, i les fitxes, `sinopsi:` i altres apartats). Un projecte fet amb qualsevol de les dues s'obre bé amb l'altra.
 
 **Fitxa nova en un grup nou**. Es crea la carpeta. El nom no pot començar amb punt ni contenir `/`, i no pot ser `manuscrit` ni `plantilles`.
 
@@ -329,3 +329,34 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
   - *Retira a la paperera…* (també Supr): un fitxer o una carpeta, després de confirmar-ho, on ho fa Obsidian (`.obsidian/app.json`, `trashOption`): a la paperera del sistema (el normal, `system`) o a `.trash/` del vault (`local`), pel nom i amb `-2`, `-3`… si ja n'hi ha un. Si Obsidian els esborra del tot (`none`), Noto no: van a `.trash/` (P4); i si la paperera del sistema no es pot fer servir, també. Si el document obert hi era, es desa abans i es torna al document d'abans.
   - **L'arbre** selecciona sempre el document obert, també el que s'obre per un enllaç o per l'historial; si és una nota del vault, se'n despleguen les carpetes.
   - **Enrere i endavant** (`enrere`, Alt+←; `endavant`, Alt+→): cada vegada que es canvia de document a l'editor (per un enllaç, l'arbre, la paleta…) s'apunta el document d'on se surt i la posició del cursor, fins a 100. Obrir-ne un altre buida l'endavant. Un document que ja no és al disc se salta. A la barra d'eines, els botons `<` i `>` (al costat del lateral esquerre, com a Obsidian) fan el mateix i estan apagats si no hi ha on anar; mantenir-los premuts o el botó dret mostren la llista, el més recent a dalt, i triar-ne un hi va d'un sol cop (els del mig passen a l'altra llista, com si s'hi hagués anat pas a pas).
+
+## 20. Idees
+
+`noto/nucli/idees.py` i la finestra emergent `noto/ui/idees.py`. *Idea nova…* (`nova_idea`, Ctrl+Alt+I), als menús Edita i Projecte i a la barra, i el menú del botó dret de l'editor i del panell de consulta: *Crea una idea…* o, amb text seleccionat, *Crea una idea amb aquest text…*. **No és de Fàbula** (a Fàbula, l'eina encara no hi és), però el que escriu és una fitxa normal: Fàbula la mostra en un grup més.
+
+- **On va**: una fitxa al grup `idees/` (la carpeta es crea amb la primera idea; un projecte nou no la porta, com els de Fàbula), amb el nom fet del títol (§8). La fitxa no s'obre: es continua on s'era, i la barra d'estat diu on s'ha desat. L'arbre la mostra al grup *Idees*, entre *Notes* i *Recerca*.
+- **La finestra** s'obre amb el que ja se sap: la **font** (el document del panell de consulta, si el focus hi és, o el de l'editor), la **secció** (la capçalera `#`…`######` sota la qual és el principi de la selecció o el cursor, amb les regles de §19; la del títol del document no compta), la **pàgina** (la d'un PDF del panell, amb la numeració impresa si en té, §19), la **cita** (el text seleccionat) i el **capítol** (el del document, si és un capítol). Tot es pot canviar; s'escriu la idea i, si es vol, el títol i les etiquetes (separades per comes). Sense títol, es fan servir les vuit primeres paraules de la idea o, si no n'hi ha, de la cita, sense el marcatge; una idea sense res no es pot desar.
+- **La font i el capítol** van com a enllaços d'Obsidian, entre cometes (§2): `font: "[[…]]"`. El nom és el títol per a un capítol o una fitxa (§6), el nom del fitxer sense `.md` per a una nota del vault, i el nom amb l'extensió per a un PDF o una imatge, com els enllaça Obsidian.
+- **La plantilla** (§11) és `plantilles/idea.md` si el projecte en té (Projecte → *Edita la plantilla* → *Idea* la hi copia) i, si no, la de fàbrica:
+
+  ```
+  ---
+  tipus: idea
+  data: {{data}}
+  font:
+  seccio:
+  pagina:
+  capitol:
+  utilitzada: no
+  etiquetes: []
+  ---
+
+  # {{titol}}
+
+  {{cita}}
+
+  {{text}}
+  ```
+
+- **Com s'omple**: a més de `{{titol}}` i `{{data}}` (§11), els camps de la capçalera `font`, `seccio`, `pagina`, `capitol` i `etiquetes` que **la plantilla té** reben el seu valor (les etiquetes s'afegeixen a les que ja hi posa la plantilla); un camp que la plantilla no té no s'hi afegeix, i un de buit es queda buit, per omplir-lo després. Al cos, `{{cita}}` és la cita amb `> ` a cada línia i `{{text}}`, la idea. Si un d'aquests dos no té valor, la seva línia se'n va (amb la línia buida que la segueix); si la plantilla no el té i hi ha valor, va al final del cos. Una fitxa nova del grup feta amb Ctrl+Maj+N passa per les mateixes regles, sense valors.
+- **`utilitzada`**: es canvia a mà, com qualsevol metadada. Com el `tancat` de Fàbula, només `si` vol dir que sí.

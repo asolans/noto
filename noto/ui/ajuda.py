@@ -69,4 +69,8 @@ class DialegQuantA(QDialog):
         capsa = QVBoxLayout(self)
         capsa.addLayout(fila)
         capsa.addWidget(botons)
-        self.setMinimumWidth(420)
+        # Una etiqueta amb salts de línia no diu prou bé quina alçada necessita (i a Linux el
+        # text quedava tallat): amplada fixa segons la lletra, i l'alçada que li cal per a aquesta.
+        amplada = self.text.fontMetrics().averageCharWidth() * 64
+        self.text.setFixedWidth(amplada)
+        self.text.setMinimumHeight(self.text.heightForWidth(amplada))

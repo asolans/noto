@@ -50,7 +50,6 @@ class Preferencies:
     maquina_escriure: bool = False
     maquina_mode: str = SALT  # SALT o FIXA, quan la màquina d'escriure és activa
     enfocament: bool = False
-    centra_finestra: bool = False
     # Corrector
     corrector: bool = True
     idioma: str = "ca"  # quan ni el document ni el projecte no en diuen
@@ -76,7 +75,6 @@ class Preferencies:
         "maquina_escriure": "editor/maquina_escriure",
         "maquina_mode": "editor/maquina_mode",
         "enfocament": "editor/enfocament",
-        "centra_finestra": "editor/centra_finestra",
         "corrector": "editor/corrector",
         "idioma": "corrector/idioma",
         "autodesat": "desat/autodesat",
@@ -199,11 +197,10 @@ class DialegPreferencies(QDialog):
         self.maquina_mode.addItem(_("Línia fixa: s'escriu sempre al mig"), FIXA)
         self.maquina.toggled.connect(self.maquina_mode.setEnabled)
         self.enfocament = QCheckBox(_("Mode enfocament (Ctrl+Shift+E)"))
-        self.centra_finestra = QCheckBox(_("Text centrat a la finestra, no a l'editor (Ctrl+Alt+C)"))
         f.addRow(self.tipografia)
         f.addRow(self.maquina)
         f.addRow(_("&Desplaçament (F10):"), self.maquina_mode)
-        for w in (self.enfocament, self.centra_finestra):
+        for w in (self.enfocament,):
             f.addRow(w)
         pestanyes.addTab(escriptura, _("Escriptura"))
 
@@ -334,7 +331,6 @@ class DialegPreferencies(QDialog):
         self.maquina_mode.setCurrentIndex(max(0, self.maquina_mode.findData(p.maquina_mode)))
         self.maquina_mode.setEnabled(p.maquina_escriure)
         self.enfocament.setChecked(p.enfocament)
-        self.centra_finestra.setChecked(p.centra_finestra)
         self.corrector.setChecked(p.corrector)
         i = self.idioma.findData(p.idioma)
         self.idioma.setCurrentIndex(i if i >= 0 else 0)
@@ -403,7 +399,6 @@ class DialegPreferencies(QDialog):
             maquina_escriure=self.maquina.isChecked(),
             maquina_mode=self.maquina_mode.currentData(),
             enfocament=self.enfocament.isChecked(),
-            centra_finestra=self.centra_finestra.isChecked(),
             corrector=self.corrector.isChecked(),
             idioma=self.idioma.currentData(),
             autodesat=self.autodesat_actiu.isChecked(),

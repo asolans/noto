@@ -381,6 +381,14 @@ class VisorPagines(QWidget):
         if forca or not self.c_pagina.hasFocus():  # no es canvia el que s'està escrivint
             self.c_pagina.setText(etiquetes[i] if etiquetes and etiquetes[i] else str(i + 1))
 
+    def etiqueta_actual(self) -> str:
+        """La pàgina que es veu, amb la numeració impresa si el PDF en té; buit si només n'hi ha una."""
+        if len(self._pagines) <= 1 or self.font is None:
+            return ""
+        i = self.pagina_actual()
+        etiquetes = self.font.etiquetes
+        return etiquetes[i] if etiquetes and etiquetes[i] else str(i + 1)
+
     def ves_a_pagina(self, i: int) -> None:
         """La pàgina `i` (0, la primera), a dalt del panell; si el document s'acaba abans, tan
         amunt com es pugui. La caixa diu `i` fins que es torna a moure."""
