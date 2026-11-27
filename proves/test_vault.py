@@ -141,6 +141,51 @@ class Seccions(unittest.TestCase):
         self.assertIsNone(self.posicio("^cap"))
 
 
+class EnllacA(unittest.TestCase):
+    """L'enllaç que s'escriu en deixar un fitxer del vault en una nota (§19)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.arrel = Path(self._tmp.name)
+        for relatiu in ("Nota.md", "A/Nota.md", "A/B/Altra.md", "C/Altra.md", "C/Article.pdf",
+                        "Fonts/sub/Llibre.md"):
+            cami = self.arrel / relatiu
+            cami.parent.mkdir(parents=True, exist_ok=True)
+            cami.write_text("", encoding="utf-8", newline="\n")
+        self.index = vault.Index(self.arrel)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def enllac(self, nota, objectiu):
+        return vault.enllac_a(self.index, self.arrel / nota, self.arrel / objectiu)
+
+    def test_el_mes_curt(self):
+        self.assertEqual(self.enllac("Nota.md", "Fonts/sub/Llibre.md"), "[[Llibre]]")  # sense .md
+        self.assertEqual(self.enllac("Fonts/sub/Llibre.md", "C/Article.pdf"), "[[Article.pdf]]")
+        self.assertEqual(self.enllac("Nota.md", "Nota.md"), "[[Nota]]")
+
+    def test_si_el_nom_porta_a_un_altre_el_cami(self):
+        self.assertEqual(self.enllac("Fonts/sub/Llibre.md", "A/Nota.md"), "[[A/Nota]]")  # Nota.md és a l'arrel
+        self.assertEqual(self.enllac("Nota.md", "A/B/Altra.md"), "[[A/B/Altra]]")  # C/Altra és més a prop
+        self.assertEqual(self.enllac("A/Nota.md", "A/B/Altra.md"), "[[Altra]]")  # des d'A, la d'A/B
+
+    def test_amb_el_format_del_vault(self):
+        (self.arrel / ".obsidian").mkdir()
+        app = self.arrel / ".obsidian/app.json"
+        app.write_text('{"newLinkFormat": "relative"}', encoding="utf-8", newline="\n")
+        self.assertEqual(self.enllac("A/B/Altra.md", "C/Article.pdf"), "[[../../C/Article.pdf]]")
+        app.write_text('{"newLinkFormat": "absolute"}', encoding="utf-8", newline="\n")
+        self.assertEqual(self.enllac("A/B/Altra.md", "Fonts/sub/Llibre.md"), "[[Fonts/sub/Llibre]]")
+
+    def test_un_fitxer_nou_i_el_que_no_es_del_vault(self):
+        self.assertEqual(self.enllac("Nota.md", "C/Altra.md"), "[[Altra]]")  # l'índex ja és fet; la menys fonda
+        (self.arrel / "Nou.md").write_text("", encoding="utf-8", newline="\n")
+        self.assertEqual(self.enllac("Nota.md", "Nou.md"), "[[Nou]]")
+        self.assertIsNone(self.enllac("Nota.md", "no-hi-es.md"))
+        self.assertIsNone(vault.enllac_a(self.index, self.arrel / "Nota.md", self.arrel.parent / "fora.md"))
+
+
 class TextosDelVault(unittest.TestCase):
     def test_es_llegeixen_un_cop_i_quan_canvien(self):
         import os

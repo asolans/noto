@@ -3174,6 +3174,73 @@ class VaultDeRecerca(BaseVault):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class EnllacArrossegat(BaseVault):
+    """Deixar un fitxer del grup Recerca en una nota del vault hi escriu l'enllaç (§19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.tria()
+        self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.f._item_del_vault(self.vault / "Fonts/sub/foto.png")  # desplega les carpetes
+
+    def mime(self, relatiu):
+        item = self.f._item_del_vault(self.vault / relatiu)
+        self.assertIsNotNone(item, relatiu)
+        return self.f.arbre.mimeData([item])
+
+    def deixa(self, relatiu, posicio):
+        """Com Qt en arrossegar-hi una fila de l'arbre i deixar-la a `posicio` del text."""
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QDragEnterEvent, QDropEvent, QTextCursor
+        e = self.f.editor
+        self.app.processEvents()
+        cursor = QTextCursor(e.document())
+        cursor.setPosition(posicio)
+        punt = e.cursorRect(cursor).center()
+        mime = self.mime(relatiu)
+        accions = Qt.DropAction.CopyAction | Qt.DropAction.MoveAction
+        entra = QDragEnterEvent(punt, accions, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(e.viewport(), entra)
+        deixa = QDropEvent(QPointF(punt), accions, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(e.viewport(), deixa)
+        return deixa.isAccepted()
+
+    def test_escriu_l_enllac_on_es_deixa(self):
+        idea = self.f.nota_del_vault(self.vault / "Idea.md")
+        self.assertTrue(self.f.obre_element(idea))
+        text = self.f.editor.text_cru()
+        posicio = text.index("de la nota")
+        self.assertTrue(self.deixa("Fonts/Llibre.md", posicio))
+        self.assertEqual(self.f.editor.text_cru(), text[:posicio] + "[[Llibre]]" + text[posicio:])
+        self.assertTrue(self.deixa("Fonts/sub/foto.png", 0))
+        self.assertTrue(self.f.editor.text_cru().startswith("[[foto.png]]# Llibre"))
+        self.f.editor.undo()  # cada enllaç, un pas de desfer
+        self.assertEqual(self.f.editor.text_cru(), text[:posicio] + "[[Llibre]]" + text[posicio:])
+        self.assertEqual(self.mime("Fonts").formats().count("application/x-noto-fitxer-vault"), 0)  # una carpeta, no
+
+    def test_a_una_linia_amagada_va_on_es_veu(self):
+        e = self.f.editor
+        e.posa_text("---\ntitol: x\nestat: y\n---\n# Llibre\n\nText de la nota.\n")
+        e.posa_plega_capcalera(True)
+        self.app.processEvents()
+        doc = e.document()
+        separacio = doc.findBlockByNumber(5)
+        self.assertFalse(separacio.isVisible())
+        cap = doc.findBlockByNumber(4)
+        self.assertEqual(e.posicio_visible(separacio.position()), cap.position() + len("# Llibre"))
+        self.assertFalse(doc.findBlockByNumber(2).isVisible())  # dins de la capçalera plegada
+        self.assertEqual(e.posicio_visible(doc.findBlockByNumber(2).position()), cap.position())
+        self.assertEqual(e.posicio_visible(cap.position() + 2), cap.position() + 2)
+
+    def test_nomes_a_una_nota_del_vault(self):
+        text = self.f.editor.text_cru()  # el capítol obert
+        from noto.nucli.vault import NotaVault
+        self.assertNotIsInstance(self.f.element, NotaVault)
+        self.assertFalse(self.deixa("Fonts/Llibre.md", 0))
+        self.assertEqual(self.f.editor.text_cru(), text)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class MoureAlVault(BaseVault):
     """Arrossegar fitxers i carpetes del vault a una altra carpeta (`01 - Format.md`, §19)."""
 

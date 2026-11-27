@@ -343,6 +343,29 @@ def _candidats(objectiu: str, carpeta_nota: str, format_: str) -> list[str]:
     return list(dict.fromkeys([primer, objectiu]))
 
 
+def enllac_a(index: Index, nota: Path, objectiu: Path) -> str | None:
+    """L'enllaç `[[…]]` que, escrit a `nota`, porta a `objectiu` (tots dos del vault
+    d'`index`): amb el camí que demana `newLinkFormat` si porta on ha de portar, i si no, el
+    camí des de l'arrel; una nota sense `.md`, com Obsidian (§19). None si no és del vault."""
+    try:
+        relatiu = Path(objectiu).relative_to(index.arrel).as_posix()
+        carpeta = posixpath.dirname(Path(nota).relative_to(index.arrel).as_posix())
+    except ValueError:
+        return None
+    if relatiu.casefold() not in index._index():
+        index.invalida()  # un fitxer nou
+        if relatiu.casefold() not in index._index():
+            return None
+    objectiu_cf = relatiu.casefold()
+    for c in _candidats(relatiu, carpeta, format_enllacos(index.arrel)):
+        if tipus_de(c) == NOTA:
+            c = c[:-3]
+        trobat = index._resol(c, Path(nota))
+        if trobat is not None and trobat.casefold() == objectiu_cf:
+            return f"[[{c}]]"
+    return None
+
+
 def _nou_wiki(text: str, objectiu: str, nota_despres: Path, despres: Index, format_: str) -> str | None:
     """`text` (`[[…]]` o `![[…]]`) amb el destí canviat perquè, des de `nota_despres`, porti a
     `objectiu`; la secció, el bloc i el text visible es conserven."""

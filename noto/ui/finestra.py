@@ -67,7 +67,7 @@ from ..nucli.projecte import (
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .arbre import (
-    GRUP_MANUSCRIT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
+    GRUP_MANUSCRIT, MIME_VAULT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
 )
 from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
@@ -261,6 +261,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
         self.editor.enllac_seguit.connect(lambda e, consulta: self.segueix_enllac(e, consulta=consulta))
         self.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=False))
+        self.editor.text_per_deixar = self.enllac_per_deixar
 
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
@@ -1796,6 +1797,21 @@ class FinestraPrincipal(QMainWindow):
         caixa.setDefaultButton(actualitza)
         caixa.exec()
         return True if caixa.clickedButton() is actualitza else False if caixa.clickedButton() is sense else None
+
+    def enllac_per_deixar(self, mime) -> str | None:
+        """L'enllaç `[[…]]` que s'escriu en deixar a l'editor un fitxer arrossegat del grup
+        Recerca (§19), o None si no s'hi pot deixar: només a una nota del mateix vault."""
+        if not mime.hasFormat(MIME_VAULT) or not isinstance(self.element, vlt.NotaVault):
+            return None
+        arrel = self.element.arrel
+        cami = Path(bytes(mime.data(MIME_VAULT)).decode("utf-8"))
+        if self.vault is not None and arrel == self.vault:
+            if self._index_vault is None:
+                self._index_vault = vlt.Index(self.vault)
+            index = self._index_vault
+        else:
+            index = vlt.Index(arrel)
+        return vlt.enllac_a(index, self.element.cami, cami)
 
     def mou_al_vault(self, entrada: "vlt.Entrada", carpeta: Path) -> bool:
         """Arrossegar a l'arbre: un fitxer o una carpeta del vault a una altra carpeta del vault

@@ -1,5 +1,6 @@
 """L'arbre del projecte: capítols, escenes i fitxes. Els capítols es reordenen arrossegant-los (P9),
-i els fitxers i les carpetes del vault de recerca es mouen a una altra carpeta (§19)."""
+i els fitxers i les carpetes del vault de recerca es mouen a una altra carpeta (§19). Un fitxer
+del vault deixat a una nota del vault oberta a l'editor hi escriu l'enllaç (`MIME_VAULT`)."""
 
 from __future__ import annotations
 
@@ -16,6 +17,8 @@ ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
 ROL_GRUP = Qt.ItemDataRole.UserRole + 3  # el nom del grup a l'element de capçalera
 ROL_VAULT = Qt.ItemDataRole.UserRole + 4  # l'entrada del vault de recerca (`vault.Entrada`)
 GRUP_MANUSCRIT = "\0manuscrit"
+# El camí (UTF-8) del fitxer del vault que s'arrossega, perquè l'editor hi pugui escriure l'enllaç.
+MIME_VAULT = "application/x-noto-fitxer-vault"
 
 
 
@@ -142,6 +145,13 @@ class ArbreProjecte(QTreeWidget):
         if entrada.carpeta and (carpeta == entrada.cami or carpeta.is_relative_to(entrada.cami)):
             return None
         return carpeta
+
+    def mimeData(self, items):
+        mime = super().mimeData(items)
+        entrada = self._entrada(items[0]) if len(items) == 1 else None
+        if mime is not None and entrada is not None and not entrada.carpeta:
+            mime.setData(MIME_VAULT, str(entrada.cami).encode("utf-8"))
+        return mime
 
     def _carpeta_del_drop(self, event) -> Path | None:
         arrossegat = self.currentItem()

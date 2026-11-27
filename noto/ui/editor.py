@@ -9,8 +9,9 @@ from __future__ import annotations
 import bisect
 import math
 import re
+from typing import Callable
 
-from PySide6.QtCore import QPoint, QRect, QTimer, Qt, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRect, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -399,6 +400,10 @@ class Editor(QPlainTextEdit):
         self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
         # Si és activa, el menú contextual ofereix crear una idea (amb la selecció, si n'hi ha).
         self.accio_idea: QAction | None = None
+        # El text que s'escriu si s'hi deixa el que s'arrossega (l'enllaç a un fitxer del vault),
+        # o None si no és cosa seva; la finestra el posa. `_deixable` és el de l'arrossegament d'ara.
+        self.text_per_deixar: Callable[[QMimeData], str | None] | None = None
+        self._deixable: str | None = None
         # Un document nou amb la maquetació ja posada: si es canvia la d'un document
         # que ja és a l'editor, l'editor no li passa l'amplada i les línies no s'ajusten.
         document = QTextDocument(self)
@@ -572,6 +577,58 @@ class Editor(QPlainTextEdit):
         forma = Qt.CursorShape.PointingHandCursor if sobre else Qt.CursorShape.IBeamCursor
         if self.viewport().cursor().shape() != forma:
             self.viewport().setCursor(forma)
+
+    # -- deixar-hi un fitxer del vault (l'enllaç, §19)
+
+    def dragEnterEvent(self, event) -> None:
+        self._deixable = None
+        if self.text_per_deixar is not None and not self.isReadOnly():
+            self._deixable = self.text_per_deixar(event.mimeData())
+        super().dragEnterEvent(event)
+
+    def dragLeaveEvent(self, event) -> None:
+        self._deixable = None
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event) -> None:
+        deixable = self._deixable
+        super().dropEvent(event)
+        self._deixable = None
+        if deixable is not None and event.isAccepted():
+            # Una còpia, no un moviment: l'arbre no ha de creure que la fila ha marxat.
+            event.setDropAction(Qt.DropAction.CopyAction)
+
+    def posicio_visible(self, posicio: int) -> int:
+        """On s'escriu el que es deixa a `posicio`: si és en una línia amagada, al final del
+        paràgraf de davant (la separació) o just després de la capçalera plegada."""
+        bloc = self.document().findBlock(posicio)
+        if bloc.isVisible():
+            return posicio
+        plegat = self._plegat
+        if plegat is None or not plegat[0] <= bloc.blockNumber() <= plegat[1]:
+            anterior = bloc.previous()
+            while anterior.isValid() and not anterior.isVisible():
+                anterior = anterior.previous()
+            if anterior.isValid():
+                return anterior.position() + anterior.length() - 1
+        seguent = bloc.next()
+        while seguent.isValid() and not seguent.isVisible():
+            seguent = seguent.next()
+        return seguent.position() if seguent.isValid() else posicio
+
+    def canInsertFromMimeData(self, source) -> bool:
+        return self._deixable is not None or super().canInsertFromMimeData(source)
+
+    def insertFromMimeData(self, source) -> None:
+        if self._deixable is None:
+            super().insertFromMimeData(source)
+            return
+        # QPlainTextEdit ja ha posat el cursor on s'ha deixat, dins d'un sol pas de desfer.
+        cursor = self.textCursor()
+        cursor.setPosition(self.posicio_visible(cursor.position()))
+        cursor.insertText(self._deixable)
+        self.setTextCursor(cursor)
+        self.setFocus()
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
