@@ -1633,7 +1633,7 @@ class PanellDeConsulta(BaseFinestra):
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
                   if b.defaultAction() is not None}
-        self.assertEqual(set(botons), {"consulta_a_sota", "consulta_banda"})
+        self.assertEqual(set(botons), {"consulta_costat", "consulta_dalt_baix"})
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -1643,13 +1643,14 @@ class PanellDeConsulta(BaseFinestra):
         self.f.botons_barra["consulta"].click()
         self.assertFalse(self.f.consulta.isVisible())
 
-    def test_canvia_de_banda(self):
+    def test_canvia_de_costat(self):
         from noto.ui.config import config
         self.f.consulta_element(self.f.element)
         self.f.centre.setSizes([600, 300])
         editor, panell = self.f.centre.sizes()
-        self.f.a_consulta_banda.trigger()
+        self.f.a_consulta_costat.trigger()  # ⇄: a l'esquerra
         self.assertTrue(self.f.consulta_primer())
+        self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Horizontal)
         self.assertIs(self.f.centre.widget(0), self.f.consulta)
         mides = self.f.centre.sizes()  # cadascun amb la seva mida (el divisor es pot moure un poc)
         self.assertEqual(mides[0], panell)
@@ -1657,25 +1658,54 @@ class PanellDeConsulta(BaseFinestra):
         self.assertFalse(self.f.centre.isCollapsible(1))  # l'editor no es plega
         self.assertTrue(self.f.centre.isCollapsible(0))
         self.assertIn(config().value("finestra/consulta_primer"), (True, "true"))
-        self.f.a_consulta_a_sota.trigger()  # a dalt
-        self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Vertical)
-        self.assertIs(self.f.centre.widget(0), self.f.consulta)
-        self.f.a_consulta_a_sota.trigger()
-        self.f.a_consulta.trigger()  # amagat: canviar de banda el torna a mostrar
-        self.f.a_consulta_banda.trigger()
+        self.f.a_consulta.trigger()  # amagat: moure'l el torna a mostrar
+        self.f.a_consulta_costat.trigger()  # ⇄: a la dreta
         self.assertFalse(self.f.consulta_primer())
         self.assertTrue(self.f.consulta.isVisible())
         self.assertIs(self.f.centre.widget(1), self.f.consulta)
         self.assertFalse(self.f.centre.isCollapsible(0))
 
+    def posicio(self):
+        vertical = self.f.centre.orientation() == Qt.Orientation.Vertical
+        self.assertEqual(self.f.a_consulta_a_sota.isChecked(), vertical)  # el menú ho diu igual
+        return {(False, True): "esquerra", (False, False): "dreta", (True, True): "dalt",
+                (True, False): "baix"}[vertical, self.f.consulta_primer()]
+
+    def test_dalt_i_baix(self):
+        self.f.consulta_element(self.f.element)
+        self.assertEqual(self.posicio(), "dreta")
+        self.f.a_consulta_dalt_baix.trigger()  # ⇅: de la dreta, a baix
+        self.assertEqual(self.posicio(), "baix")
+        self.assertGreater(self.f.centre.sizes()[1], 0)
+        self.f.a_consulta_dalt_baix.trigger()  # ⇅: a dalt
+        self.assertEqual(self.posicio(), "dalt")
+        self.f.a_consulta_costat.trigger()  # ⇄: de dalt, a l'esquerra
+        self.assertEqual(self.posicio(), "esquerra")
+        self.f.a_consulta_dalt_baix.trigger()  # ⇅: de l'esquerra, a dalt
+        self.assertEqual(self.posicio(), "dalt")
+        self.f.a_consulta_a_sota.trigger()  # el menú: al costat, a la mateixa banda
+        self.assertEqual(self.posicio(), "esquerra")
+        self.f.a_consulta_costat.trigger()  # que la propera prova comenci igual
+        self.assertEqual(self.posicio(), "dreta")
+
+    def test_a_sota_i_concentracio_amb_els_botons(self):
+        self.f.consulta_element(self.f.element)
+        self.f.a_consulta_dalt_baix.trigger()
+        self.f.a_concentracio.trigger()
+        self.assertFalse(self.f.consulta.isVisible())
+        self.f.a_concentracio.trigger()
+        self.assertTrue(self.f.consulta.isVisible())
+        self.f.a_consulta_costat.trigger()
+        self.assertEqual(self.posicio(), "dreta")
+
     def test_plegat_es_torna_a_obrir_a_l_altra_banda(self):
         self.f.consulta_element(self.f.element)
-        self.f.a_consulta_banda.trigger()
+        self.f.a_consulta_costat.trigger()
         self.f.centre.setSizes([0, 900])  # plegat arrossegant el divisor
         self.f.a_consulta.trigger()
         self.f.a_consulta.trigger()
         self.assertGreater(self.f.centre.sizes()[0], 0)
-        self.f.a_consulta_banda.trigger()  # que la propera prova comenci igual
+        self.f.a_consulta_costat.trigger()  # que la propera prova comenci igual
 
     def test_esc_torna_a_l_editor(self):
         self.f.activateWindow()

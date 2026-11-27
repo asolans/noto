@@ -73,9 +73,10 @@ l'editor i és només per llegir: el document que s'edita continua sent el de l'
 el fitxer canvia, el panell es refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i
 Esc torna a l'editor.
 
-El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, un
-botó el posa a sota de l'editor (o el torna al costat) i un altre el canvia de banda: a
-l'esquerra o a la dreta, a dalt o a baix. Noto recorda on el vas deixar.
+El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, ⇄
+el porta a l'altre costat de l'editor (esquerra o dreta) i ⇅, a dalt o a baix: si era al
+costat, primer el posa a dalt o a sota, i un altre clic el canvia. Noto recorda on el vas
+deixar.
 
 També s'hi poden llegir els PDF i les imatges del vault de recerca: pàgines ajustades a
 l'amplada, amb − i + (o Ctrl+roda) per fer zoom. El botó de la capçalera els obre amb el

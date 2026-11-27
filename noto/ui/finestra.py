@@ -551,12 +551,18 @@ class FinestraPrincipal(QMainWindow):
         )
         self.a_consulta.setEnabled(False)
         self.a_consulta_a_sota = accio(
-            "consulta_a_sota", _("Panell de consulta a &sota"), [], self._consulta_a_sota, vista, checkable=True
+            "consulta_a_sota", _("Panell de consulta a dalt o a &sota"), [], self._consulta_a_sota, vista,
+            checkable=True,
         )
-        self.a_consulta_banda = accio(
-            "consulta_banda", _("Canvia de &banda el panell de consulta"), [], self.canvia_banda_consulta, vista
+        self.a_consulta_costat = accio(
+            "consulta_costat", _("Panell de consulta a l'altre &costat"), [],
+            lambda: self.mou_consulta(vertical=False), vista,
         )
-        self.consulta.posa_accions(self.a_consulta_a_sota, self.a_consulta_banda)
+        self.a_consulta_dalt_baix = accio(
+            "consulta_dalt_baix", _("Panell de consulta a &dalt o a baix"), [],
+            lambda: self.mou_consulta(vertical=True), vista,
+        )
+        self.consulta.posa_accions(self.a_consulta_costat, self.a_consulta_dalt_baix)
         vista.addSection(_("Escriptura"))
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
@@ -1314,11 +1320,18 @@ class FinestraPrincipal(QMainWindow):
         """El panell de consulta és a l'esquerra (o a dalt) de l'editor."""
         return self.centre.indexOf(self.consulta) == 0
 
-    def canvia_banda_consulta(self) -> None:
-        """Visualitza → Canvia de banda: a l'altre costat de l'editor (o a dalt ↔ a sota)."""
-        primer = not self.consulta_primer()
-        config().setValue("finestra/consulta_primer", primer)
-        self._ordena_centre(primer)
+    def mou_consulta(self, vertical: bool) -> None:
+        """Els botons ⇄ (`vertical` fals) i ⇅ de la capçalera del panell. Si ja és en aquesta
+        direcció, passa a l'altra banda de l'editor (esquerra ↔ dreta, dalt ↔ baix); si no, hi
+        gira i es queda a la mateixa banda (l'esquerra és dalt, la dreta és baix)."""
+        primer = self.consulta_primer()
+        if self.a_consulta_a_sota.isChecked() == vertical:
+            primer = not primer
+            config().setValue("finestra/consulta_primer", primer)
+            self._ordena_centre(primer)
+        else:
+            self.a_consulta_a_sota.setChecked(vertical)  # Visualitza → a dalt o a sota
+            self._consulta_a_sota(vertical)
         if self.consulta.element is not None and not self.a_consulta.isChecked():
             self.a_consulta.trigger()  # es vol veure on va
 
