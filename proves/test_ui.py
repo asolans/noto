@@ -357,11 +357,12 @@ class Finestra(BaseFinestra):
         e.undo()
         e.undo()  # un sol pas desfà la marca
         self.assertEqual(e.text_cru(), text)
-        # sense selecció, al cursor; i el menú té les dues seccions
+        # sense selecció, al cursor; i el menú té una entrada per secció, cadascuna amb el seu submenú
         self.f.accions["marca_dubte"].trigger()
         self.assertTrue(e.text_cru().endswith("\nUna paraula [?]."))
-        noms = [a.text() for a in self.f.m_marques.actions() if a.isSeparator()]
+        noms = [a.text().replace("&", "") for a in self.f.m_marques.actions() if a.menu() is not None]
         self.assertEqual(noms, ["Revisió", "Per a mi", "Revisa", "Notes al peu"])
+        self.assertIn(self.f.accions["marca_dubte"], self.f.m_marques.actions()[1].menu().actions())
         # ni a la capçalera ni més enllà d'un paràgraf
         cursor.setPosition(1)
         e.setTextCursor(cursor)
@@ -1783,7 +1784,7 @@ class Temes(BaseFinestra):
 
     def test_a_la_paleta_d_ordres(self):
         entrades = {e.titol: e.detall for e in self.f._entrades_accions()}
-        self.assertEqual(entrades["Tema fosc"], "Visualitza › Tema")
+        self.assertEqual(entrades["Tema fosc"], "Visualitza › Lletra i colors › Tema")
         self.assertIn("Tema del sistema  ✓", entrades)
 
 
@@ -2128,6 +2129,30 @@ class DesatManual(BaseFinestra):
         self.assertEqual(self.c.cami.read_bytes(), self.disc)
         noves = set(versions.llista(self.projecte, self.c.relatiu)) - abans
         self.assertIn(" perdut", noves.pop().read_text(encoding="utf-8"))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class Menus(BaseFinestra):
+    def test_les_seccions_son_submenus_sense_tecles_repetides(self):
+        def revisa(menu, cami):
+            visibles = [a for a in menu.actions() if not a.isSeparator()]  # recents i plantilles: buits fins que s'obren
+            lletres = [t.replace("&&", "").split("&")[1][0].lower()
+                       for t in (a.text() for a in visibles) if "&" in t.replace("&&", "")]
+            self.assertEqual(len(lletres), len(set(lletres)), (cami, [a.text() for a in visibles]))
+            for a in visibles:
+                if a.menu() is not None:
+                    revisa(a.menu(), cami + " › " + a.text())
+
+        for a in self.f.menuBar().actions():
+            revisa(a.menu(), a.text())
+        fitxer = self.f.menuBar().actions()[0].menu()
+        projectes = next(a.menu() for a in fitxer.actions() if a.text().replace("&", "") == "Projectes")
+        self.assertIn(self.f.accions["nou_projecte"], projectes.actions())
+        # Una secció d'una sola opció no fa submenú.
+        self.assertIn(self.f.accions["compila"], fitxer.actions())
+        # La paleta d'ordres diu on és cada acció.
+        entrada = next(e for e in self.f._entrades_accions() if e.titol == "Nou projecte…")
+        self.assertIn("Fitxer › Projectes", entrada.detall)
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
@@ -3965,11 +3990,11 @@ class IdeesUI(BaseFinestra):
 
     def test_al_menu_edita(self):
         edita = next(a.menu() for a in self.f.menuBar().actions() if a.text() == "&Edita")
-        textos = [a.text() for a in edita.actions()]
+        textos = [a.text().replace("&", "") for a in edita.actions() if not a.isSeparator()]
+        # Sola (és l'única de la secció Idees), entre els submenús Cerca i Escriptura.
         self.assertIn(self.f.accions["nova_idea"], edita.actions())
-        # Entre Cerca i Escriptura: Preferències no queda dins de la secció Idees.
-        self.assertEqual(textos[textos.index("&Idea nova…") - 1:textos.index("&Idea nova…") + 2],
-                         ["Idees", "&Idea nova…", "Escriptura"])
+        self.assertEqual(textos[textos.index("Idea nova…") - 1:textos.index("Idea nova…") + 2],
+                         ["Cerca", "Idea nova…", "Escriptura"])
 
     def test_des_del_panell_de_consulta(self):
         anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")

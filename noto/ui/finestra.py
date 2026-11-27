@@ -167,6 +167,52 @@ CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
 DESA, DESCARTA = "desa", "descarta"  # canvis sense desar, amb el desat automàtic apagat
 
 
+def _lletra(text: str) -> str:
+    """La tecla d'accés d'un text de menú («Co&mpila…» → «m»), o buit."""
+    text = text.replace("&&", "")
+    i = text.find("&")
+    return text[i + 1].lower() if 0 <= i < len(text) - 1 else ""
+
+
+def seccions_en_submenus(menu: QMenu) -> None:
+    """Cada secció amb títol de `menu` que té més d'una opció passa a ser un submenú amb el
+    nom de la secció; les d'una sola opció i les que no en tenen es queden al menú, entre
+    separadors. Les accions són les mateixes (dreceres, estat, paleta d'ordres)."""
+    grups: list[tuple[str, list[QAction]]] = [("", [])]
+    for a in menu.actions():
+        if a.isSeparator():
+            grups.append((a.text(), []))
+        else:
+            grups[-1][1].append(a)
+    grups = [(titol, accions) for titol, accions in grups if accions]
+    if not any(titol and len(accions) > 1 for titol, accions in grups):
+        return
+    for a in menu.actions():
+        menu.removeAction(a)
+    usades = {_lletra(a.text()) for titol, accions in grups if not titol or len(accions) == 1 for a in accions}
+    anterior_soltes = False
+    for titol, accions in grups:
+        if titol and len(accions) > 1:
+            if anterior_soltes:
+                menu.addSeparator()
+            # La tecla d'accés: la primera inicial de paraula lliure i, si no n'hi ha, qualsevol lletra.
+            inicials = [j for j, c in enumerate(titol) if j == 0 or titol[j - 1] == " "]
+            lliures = [j for j in inicials + list(range(len(titol)))
+                       if titol[j].isalpha() and titol[j].lower() not in usades]
+            text = titol
+            if lliures:
+                usades.add(titol[lliures[0]].lower())
+                text = titol[:lliures[0]] + "&" + titol[lliures[0]:]
+            sub = menu.addMenu(text)
+            sub.addActions(accions)
+            anterior_soltes = False
+        else:
+            if menu.actions():
+                menu.addSeparator()
+            menu.addActions(accions)
+            anterior_soltes = True
+
+
 class FinestraPrincipal(QMainWindow):
     def __init__(self, obre_darrer: bool = True):
         """Amb `obre_darrer` (el normal), en arrencar s'obre el darrer projecte o, si no n'hi
@@ -413,7 +459,7 @@ class FinestraPrincipal(QMainWindow):
                                       self.tanca_projecte, fitxer)
         fitxer.addSection(_("Document"))
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
-        self.a_tanca_document = accio("tanca_document", _("Tanca el &document"), [S.Close, "Ctrl+W"],
+        self.a_tanca_document = accio("tanca_document", _("&Tanca el document"), [S.Close, "Ctrl+W"],
                                       lambda: self.tanca_document(), fitxer)
         fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
@@ -519,7 +565,7 @@ class FinestraPrincipal(QMainWindow):
             accio("retira", _("&Retira a la paperera…"), [], self.retira_element, projecte),
         ]
         projecte.addSection(_("Plantilles"))
-        self.m_plantilles = projecte.addMenu(_("&Edita la plantilla"))
+        self.m_plantilles = projecte.addMenu(_("Edita la &plantilla"))
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
         self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte, self.a_tanca_document]
@@ -623,6 +669,10 @@ class FinestraPrincipal(QMainWindow):
         ajuda.addSeparator()
         accio("quant_a", _("&Quant a Noto…"), [], self.mostra_quant_a, ajuda)
         accio("quant_a_qt", _("Quant a Q&t…"), [], lambda: QMessageBox.aboutQt(self), ajuda)
+
+        for a in self.menuBar().actions():
+            if a.menu() is not None:
+                seccions_en_submenus(a.menu())
 
         self._crea_barra()
 
