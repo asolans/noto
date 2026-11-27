@@ -7,6 +7,7 @@ el text de la pantalla és exactament el del fitxer.
 from __future__ import annotations
 
 import bisect
+import math
 import re
 
 from PySide6.QtCore import QPoint, QRect, QTimer, Qt, Signal
@@ -24,7 +25,7 @@ from PySide6.QtGui import (
     QTextFormat,
 )
 from PySide6.QtGui import QFontMetricsF, QResizeEvent, QTextDocument
-from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QTextEdit
+from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QStyle, QTextEdit
 
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
@@ -36,6 +37,15 @@ from . import temes
 COLUMNA_CARACTERS = 72
 ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
 MIDA_MINIMA, MIDA_MAXIMA = 6, 48  # punts sencers, com a qualsevol aplicació
+# Prosa per mesurar l'amplada d'un caràcter: la columna es compta en caràcters de
+# text, espais i puntuació inclosos. No es fa servir `averageCharWidth()`, que és
+# el `xAvgCharWidth` que declara la font: algunes (SF Pro Display) el calculen amb
+# tots els glifs, símbols amples inclosos, i dona el triple del que fa el text.
+MOSTRA_PROSA = (
+    "Quan va arribar a la plaça, el mercat ja s'havia desfet: quedaven caixes buides, "
+    "fulles de col i un gos que dormia al sol. Ningú no l'esperava; tampoc no ho volia. "
+    "Va pujar l'escala a poc a poc, amb la bossa a la mà, pensant en què diria."
+)
 
 # Modes de la màquina d'escriure (com els de Phileas; el «clàssic» és tenir-la apagada).
 SALT, FIXA = "salt", "fixa"
@@ -398,6 +408,7 @@ class Editor(QPlainTextEdit):
         document.contentsChange.connect(self._refa_bloc_anterior)
         self._refent = False
         self.columna = COLUMNA_CARACTERS
+        self._amplada_caracter: tuple[str, float] = ("", 0.0)  # (QFont.key(), píxels)
         self._posant_marges = False
         self.font_per_defecte = QFont(self.font())
         # Una mica més gran que la del sistema, per llegir còmodament: 11 pt → 13 pt.
@@ -1019,17 +1030,35 @@ class Editor(QPlainTextEdit):
         self.columna = caracters
         self._ajusta_marges()
 
+    def amplada_caracter(self) -> float:
+        """Amplada mitjana d'un caràcter de prosa amb la lletra de l'editor, en píxels."""
+        clau = self.font().key()
+        if self._amplada_caracter[0] != clau:
+            mides = QFontMetricsF(self.font())
+            self._amplada_caracter = (clau, mides.horizontalAdvance(MOSTRA_PROSA) / len(MOSTRA_PROSA))
+        return self._amplada_caracter[1]
+
     def _marges_per(self, amplada: int) -> int:
-        columna = self.fontMetrics().averageCharWidth() * self.columna
+        # La maquetació parteix les línies a l'amplada del viewport menys els marges
+        # del document i el cursor: s'hi sumen perquè hi càpiguen `columna` caràcters.
+        text = math.ceil(self.amplada_caracter() * self.columna)
+        columna = text + 2 * math.ceil(self.document().documentMargin()) + self.cursorWidth()
         return max(0, (amplada - columna) // 2)
 
     def _posa_marges(self, marge: int) -> bool:
         """Canvia els marges laterals si cal. Torna cert si han canviat."""
-        if self._posant_marges or self.viewportMargins().left() == marge:
+        # La barra de desplaçament va fora dels marges i estreny el viewport: es treu
+        # del marge dret, i la columna queda al mig de l'editor i amb tota l'amplada.
+        barra = self.verticalScrollBar()
+        transitoria = self.style().styleHint(QStyle.StyleHint.SH_ScrollBar_Transient, None, barra)
+        dret = marge - (barra.width() if barra.isVisibleTo(self) and not transitoria else 0)
+        dret = max(0, min(marge, dret))
+        actuals = self.viewportMargins()
+        if self._posant_marges or (actuals.left(), actuals.right()) == (marge, dret):
             return False
         self._posant_marges = True  # setViewportMargins torna a cridar resizeEvent
         try:
-            self.setViewportMargins(marge, 0, marge, 0)
+            self.setViewportMargins(marge, 0, dret, 0)
         finally:
             self._posant_marges = False
         return True

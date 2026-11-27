@@ -716,6 +716,41 @@ class Finestra(BaseFinestra):
         self.assertFalse(e.horizontalScrollBar().isVisible())
         e.posa_columna(72)
 
+    def test_la_columna_fa_els_caracters_demanats_amb_qualsevol_font(self):
+        """Es va escapar: amb SF Pro Display la columna era tres vegades més ampla.
+
+        La font declara una amplada mitjana (`xAvgCharWidth`) que no és la de les
+        seves lletres, i la columna es calculava amb `averageCharWidth()`, que la
+        llegeix tal qual. La font de prova té totes les lletres iguals i en declara
+        el triple.
+        """
+        from PySide6.QtGui import QFont, QFontDatabase
+
+        from proves.eines.font_prova import font
+
+        id_font = QFontDatabase.addApplicationFontFromData(font("Noto Prova Ampla", mitjana=1500))
+        self.assertNotEqual(id_font, -1)
+        self.addCleanup(QFontDatabase.removeApplicationFont, id_font)
+        e = self.f.editor
+        original = QFont(e.font())
+        self.addCleanup(e.posa_font, original)
+        self.addCleanup(e.posa_columna, e.columna)
+        self.f.resize(1400, 600)
+        self.f.show()
+        e.posa_font(QFont("Noto Prova Ampla", 12))
+        self.assertGreater(e.fontMetrics().averageCharWidth(), 2 * e.fontMetrics().horizontalAdvance("n"))
+        e.posa_text("Paraula " * 200)
+        for columna in (40, 72):
+            e.posa_columna(columna)
+            self.app.processEvents()
+            bloc = e.document().firstBlock()
+            linia = bloc.layout().lineAt(0)
+            caracters = len(bloc.text()[linia.textStart() : linia.textStart() + linia.textLength()])
+            # Les línies es parteixen per paraules: la primera, de 8 caràcters amb
+            # l'espai, omple la columna fins a 7 caràcters de la vora.
+            self.assertLessEqual(caracters, columna, columna)
+            self.assertGreater(caracters, columna - 8, columna)
+
     def test_maquina_escriure_salt_i_fixa(self):
         """Salt: s'escriu baixant i, passat el 80 %, el text puja i el cursor torna al mig."""
         from noto.ui.editor import FIXA, LIMIT_SALT, SALT
