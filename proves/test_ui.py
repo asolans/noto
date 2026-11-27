@@ -3313,6 +3313,28 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(v.c_pagina.text(), "47")
         v.desplacament.verticalScrollBar().setValue(0)
         self.assertEqual(v.c_pagina.text(), "i")  # la primera, sencera a dalt
+        v.ves_a_pagina(5)  # la darrera no pot quedar a dalt: la caixa diu igualment la demanada
+        self.assertEqual(v.c_pagina.text(), "50")
+        self.assertEqual(v.pagina_actual(), 5)
+        v.desplacament.verticalScrollBar().setValue(0)  # en moure's, torna a ser la que es veu
+        self.assertEqual(v.c_pagina.text(), "i")
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_ves_a_una_pagina_que_no_pot_quedar_a_dalt(self):
+        # A GitHub el panell és més alt i, amb el zoom petit, tot el document hi cap: no es pot
+        # desplaçar, i la caixa deia la primera pàgina en lloc de la demanada.
+        escriu_pdf(self.vault / "Fonts/Curt.pdf", 3)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Curt.pdf"))
+        v = self.f.consulta.visor
+        v.posa_zoom(0.25)
+        QTest.qWait(20)
+        self.assertEqual(v.desplacament.verticalScrollBar().maximum(), 0)  # hi cap sencer
+        v.ves_a_pagina(2)
+        self.assertEqual((v.c_pagina.text(), v.pagina_actual()), ("3", 2))
+        v.ves_a_pagina(1)
+        self.assertEqual(v.c_pagina.text(), "2")
+        v.posa_zoom(1.0)  # maquetar de nou: torna a ser la que es veu
+        self.assertEqual(v.pagina_actual(), 0)
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_zoom_amb_el_teclat(self):

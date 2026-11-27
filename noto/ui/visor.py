@@ -149,6 +149,9 @@ class VisorPagines(QWidget):
         self._dalts: list[int] = []
         self._baixos: list[int] = []
         self._pintades: set[int] = set()
+        # La pàgina on s'ha anat amb la caixa i on era el desplaçament: mentre no es mou, és la
+        # pàgina actual, encara que no hagi pogut quedar a dalt (les darreres d'un document).
+        self._demanada: tuple[int, int] | None = None
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -288,6 +291,7 @@ class VisorPagines(QWidget):
     def _maqueta(self) -> None:
         """La mida de cada pàgina amb el zoom d'ara; les imatges es tornen a pintar."""
         self._amplades, self._dalts, self._baixos = [], [], []
+        self._demanada = None
         for i in self._pintades:
             self._pagines[i].clear()
         self._pintades.clear()
@@ -343,6 +347,11 @@ class VisorPagines(QWidget):
         if not self._baixos:
             return 0
         dalt = self.desplacament.verticalScrollBar().value()
+        if self._demanada is not None:
+            i, on = self._demanada
+            if on == dalt and i < len(self._baixos):
+                return i
+            self._demanada = None  # s'ha mogut: torna a ser la que es veu
         baix = dalt + self.desplacament.viewport().height()
         i = bisect_right(self._baixos, dalt)
         while i < len(self._baixos) and self._dalts[i] < baix:
@@ -373,10 +382,13 @@ class VisorPagines(QWidget):
             self.c_pagina.setText(etiquetes[i] if etiquetes and etiquetes[i] else str(i + 1))
 
     def ves_a_pagina(self, i: int) -> None:
-        """La pàgina `i` (0, la primera), a dalt del panell."""
+        """La pàgina `i` (0, la primera), a dalt del panell; si el document s'acaba abans, tan
+        amunt com es pugui. La caixa diu `i` fins que es torna a moure."""
         if not 0 <= i < len(self._dalts):
             return
-        self.desplacament.verticalScrollBar().setValue(self._dalts[i] - MARGE)
+        barra = self.desplacament.verticalScrollBar()
+        barra.setValue(self._dalts[i] - MARGE)
+        self._demanada = (i, barra.value())
         self._pinta_visibles()
         self._actualitza_barra(forca=True)
 
