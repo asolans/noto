@@ -244,3 +244,53 @@ class MoureAlVault(unittest.TestCase):
         self.assertIn("Arxiu/Fonts/Llibre.md", textos._cau)
         self.assertNotIn("Fonts/Llibre.md", textos._cau)
         self.assertIn(self.arrel / "Arxiu/Fonts/Llibre.md", dict(textos.textos()))
+
+    def nous(self, cami, carpeta, format_="shortest"):
+        textos = vault.Textos(self.arrel).textos()
+        return [(e.text, e.nou) for e in vault.enllacos_afectats(
+            self.arrel, textos, self.arrel / cami, self.arrel / carpeta, format_)]
+
+    def test_com_es_reescriuen_els_enllacos(self):
+        (self.arrel / "Arxiu/Fitxa.md").write_text(
+            "[[Fonts/Llibre#Cap. 1|el llibre]] ![[Fonts/sub/foto.png]] [[Fonts/Llibre.md]] "
+            "[l](../Fonts/Llibre.md#sec \"t\") [m](<../Fonts/Llibre.md>) [[Fonts/Llibre\\|taula]]",
+            encoding="utf-8", newline="\n")
+        (self.arrel / "Zeta").mkdir()
+        nous = dict(self.nous("Fonts/Llibre.md", "Zeta"))
+        self.assertEqual(nous, {
+            "[[Fonts/Llibre#Cap. 1|el llibre]]": "[[Llibre#Cap. 1|el llibre]]",
+            "[[Fonts/Llibre.md]]": "[[Llibre.md]]",
+            "[[Fonts/Llibre\\|taula]]": "[[Llibre\\|taula]]",
+            # Markdown: no es busca pel nom, i el més curt és el camí relatiu a la nota.
+            "[l](../Fonts/Llibre.md#sec \"t\")": "[l](../Zeta/Llibre.md#sec \"t\")",
+            "[m](<../Fonts/Llibre.md>)": "[m](<../Zeta/Llibre.md>)",
+        })
+        relatius = dict(self.nous("Fonts/Llibre.md", "Zeta", "relative"))
+        self.assertEqual(relatius["[[Fonts/Llibre.md]]"], "[[../Zeta/Llibre.md]]")
+        self.assertEqual(relatius["[l](../Fonts/Llibre.md#sec \"t\")"], "[l](../Zeta/Llibre.md#sec \"t\")")
+        absoluts = dict(self.nous("Fonts/Llibre.md", "Zeta", "absolute"))
+        self.assertEqual(absoluts["[[Fonts/Llibre#Cap. 1|el llibre]]"], "[[Zeta/Llibre#Cap. 1|el llibre]]")
+        self.assertEqual(absoluts["[m](<../Fonts/Llibre.md>)"], "[m](<Zeta/Llibre.md>)")
+        # Un espai al camí: %20, com Obsidian.
+        (self.arrel / "Arxiu/Espai.md").write_text("[e](../Fonts/sub/foto.png)", encoding="utf-8", newline="\n")
+        (self.arrel / "Nova carpeta").mkdir()
+        self.assertIn(("[e](../Fonts/sub/foto.png)", "[e](../Nova%20carpeta/sub/foto.png)"),
+                      self.nous("Fonts/sub", "Nova carpeta"))
+
+    def test_el_que_no_es_pot_reescriure(self):
+        # Des d'Arxiu/, [[Idea]] i [[Idea.md]] serien Arxiu/IDEA.md: no hi ha manera d'arribar
+        # a la de l'arrel (Obsidian tampoc no en té), i es deixa com és.
+        self.assertEqual(self.nous("Fonts/Llibre.md", "Arxiu"), [("[[Idea]]", None)])
+
+    def test_reescriu(self):
+        text = "a [[Fonts/X]] b [[Fonts/X]] c"
+        e1 = vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", 2, 13, "[[X]]")
+        e2 = vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", 16, 27, None)
+        self.assertEqual(vault.reescriu(text, [e1, e2]), "a [[X]] b [[Fonts/X]] c")
+
+    def test_reescriu_amb_salts_de_windows(self):
+        cru = "u\r\nx [[Fonts/X]]\r\ny\n[[Fonts/X]]"  # barrejats: es conserven
+        norm = cru.replace("\r\n", "\n")
+        afectats = [vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", i, i + 11, "[[X]]")
+                    for i in (norm.index("[["), norm.rindex("[["))]
+        self.assertEqual(vault.reescriu_cru(cru, afectats), "u\r\nx [[X]]\r\ny\n[[X]]")

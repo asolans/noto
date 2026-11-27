@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import posixpath
 import re
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -290,11 +291,29 @@ _RE_ESQUEMA = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 @dataclass(frozen=True)
 class EnllacAfectat:
-    """Un enllaç que pot deixar de portar on portava si es mou un fitxer (§19)."""
+    """Un enllaç que portaria a un altre lloc (o enlloc) si es mou un fitxer (§19)."""
 
-    nota: Path  # on és l'enllaç
+    nota: Path  # on és l'enllaç, abans de moure
     text: str  # tal com és escrit, `[[…]]` o `[…](…)`
-    desti: Path  # on porta ara
+    desti: Path  # on porta ara (abans de moure)
+    inici: int = 0  # on és dins del text de la nota (amb salts `\n`)
+    fi: int = 0
+    nou: str | None = None  # com s'ha d'escriure perquè continuï portant-hi, o None si no es pot
+
+
+FORMATS = ("shortest", "relative", "absolute")
+
+
+def format_enllacos(arrel: Path) -> str:
+    """Com escriu els camins dels enllaços el vault (`.obsidian/app.json`, `newLinkFormat`): el
+    més curt (el normal), relatiu a la nota o des de l'arrel."""
+    f = config_obsidian(arrel).get("newLinkFormat", "shortest")
+    return f if f in FORMATS else "shortest"
+
+
+def actualitza_sempre(arrel: Path) -> bool:
+    """Si Obsidian reescriu els enllaços sense preguntar (`alwaysUpdateLinks`)."""
+    return config_obsidian(arrel).get("alwaysUpdateLinks") is True
 
 
 def _relatiu_md(desti: str) -> str | None:
@@ -315,7 +334,59 @@ def _index_de(arrel: Path, camins: list[str]) -> Index:
     return index
 
 
-def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, carpeta: Path) -> list[EnllacAfectat]:
+def _candidats(objectiu: str, carpeta_nota: str, format_: str) -> list[str]:
+    """Les maneres d'escriure el camí a `objectiu` (relatiu al vault), la del format primer;
+    sempre s'acaba amb el camí des de l'arrel."""
+    curt = posixpath.basename(objectiu)
+    relatiu = posixpath.relpath(objectiu, carpeta_nota or ".")
+    primer = {"shortest": curt, "relative": relatiu, "absolute": objectiu}[format_]
+    return list(dict.fromkeys([primer, objectiu]))
+
+
+def _nou_wiki(text: str, objectiu: str, nota_despres: Path, despres: Index, format_: str) -> str | None:
+    """`text` (`[[…]]` o `![[…]]`) amb el destí canviat perquè, des de `nota_despres`, porti a
+    `objectiu`; la secció, el bloc i el text visible es conserven."""
+    obertura = text.index("[[") + 2
+    interior = text[obertura:-2]
+    tros = interior.split("|", 1)[0].split("#", 1)[0]
+    if tros.endswith("\\"):  # `[[nota\|text]]` dins d'una taula
+        tros = tros[:-1]
+    davant = len(tros) - len(tros.lstrip())
+    escrit = tros.strip()
+    amb_md = escrit.casefold().endswith(".md")
+    carpeta = posixpath.dirname(nota_despres.relative_to(despres.arrel).as_posix())
+    for c in _candidats(objectiu, carpeta, format_):
+        if c.casefold().endswith(".md") and not amb_md:
+            c = c[:-3]  # [[nota]], com Obsidian, si no s'hi havia escrit `.md`
+        if despres._resol(c, nota_despres) == objectiu:
+            return text[:obertura] + tros[:davant] + c + interior[davant + len(escrit):] + "]]"
+    return None
+
+
+def _nou_md(text: str, m: re.Match, inici: int, objectiu: str, carpeta_nota: str,
+            existents: dict[str, str], format_: str) -> str | None:
+    """L'enllaç Markdown amb el camí canviat; la `#secció` i el títol es conserven."""
+    escrit = m.group("desti")
+    angles = escrit.startswith("<") and escrit.endswith(">")
+    nu = escrit[1:-1] if angles else escrit
+    _cami, coixinet, seccio = nu.partition("#")
+    # Un enllaç Markdown no es busca pel nom: el «més curt» és el relatiu a la nota.
+    for c in _candidats(objectiu, carpeta_nota, "relative" if format_ == "shortest" else format_):
+        if _resol_md(carpeta_nota, c, existents) != objectiu:
+            continue
+        if angles:
+            c = f"<{c}>"
+        elif "%" in nu:
+            c = quote(c, safe="/")
+        else:
+            c = c.replace(" ", "%20")
+        a, b = m.start("desti") - inici, m.end("desti") - inici
+        return text[:a] + c + (coixinet + seccio) + text[b:]
+    return None
+
+
+def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, carpeta: Path,
+                      format_: str = "shortest") -> list[EnllacAfectat]:
     """Els enllaços que portarien a un altre lloc (o enlloc) si `cami` (un fitxer o una
     carpeta) es mogués a `carpeta`: es resol cada enllaç com ara i com quedaria, amb les
     regles d'`Index`, i es comparen.
@@ -323,7 +394,11 @@ def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, c
     Hi surten els `[[carpeta/nom]]` i els enllaços Markdown `[…](camí)` que hi porten (o que
     surten d'una nota moguda), i els `[[nom]]` d'un nom repetit, on guanya el més proper. Un
     `[[nom]]` d'un nom únic es continua resolent igual. `textos` són les notes del vault, com
-    les dona `Textos.textos`."""
+    les dona `Textos.textos`.
+
+    Cada un porta, a `nou`, com s'hauria d'escriure perquè continuï portant on porta ara, en
+    el format del vault (`format_enllacos`), o el camí des de l'arrel si en aquell format no hi
+    portaria; `None` si no hi ha manera."""
     arrel, cami = Path(arrel), Path(cami)
     vell = cami.relative_to(arrel).as_posix()
     nou = (Path(carpeta) / cami.name).relative_to(arrel).as_posix()
@@ -342,22 +417,56 @@ def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, c
         nota_despres = arrel / trasllada(relatiu)
         zones = calcula_zones(text)
         for e in enllacos.troba(text, zones):
-            if not e.desti:
+            desti = e.desti.removesuffix("\\")  # `[[nota\|text]]` dins d'una taula
+            if not desti:
                 continue
-            ara = abans._resol(e.desti, nota)
+            ara = abans._resol(desti, nota)
             if ara is None:
                 continue
-            if despres._resol(e.desti, nota_despres) != trasllada(ara):
-                resultat.append(EnllacAfectat(nota, text[e.inici:e.fi], arrel / ara))
+            objectiu = trasllada(ara)
+            if despres._resol(desti, nota_despres) != objectiu:
+                escrit = text[e.inici:e.fi]
+                resultat.append(EnllacAfectat(
+                    nota, escrit, arrel / ara, e.inici, e.fi,
+                    _nou_wiki(escrit, objectiu, nota_despres, despres, format_)))
         for m in _RE_MARKDOWN.finditer(text):
             if zones.a(m.start()) is not None or (desti := _relatiu_md(m.group("desti"))) is None:
                 continue
             ara = _resol_md(posixpath.dirname(relatiu), desti, existents_abans)
             if ara is None:
                 continue
-            if _resol_md(posixpath.dirname(trasllada(relatiu)), desti, existents_despres) != trasllada(ara):
-                resultat.append(EnllacAfectat(nota, m.group(0), arrel / ara))
+            objectiu = trasllada(ara)
+            carpeta_despres = posixpath.dirname(trasllada(relatiu))
+            if _resol_md(carpeta_despres, desti, existents_despres) != objectiu:
+                resultat.append(EnllacAfectat(
+                    nota, m.group(0), arrel / ara, m.start(), m.end(),
+                    _nou_md(m.group(0), m, m.start(), objectiu, carpeta_despres, existents_despres, format_)))
     return resultat
+
+
+def reescriu(text: str, afectats: list[EnllacAfectat]) -> str:
+    """El text d'una nota amb els enllaços `afectats` (seus, amb les posicions d'aquest mateix
+    text) escrits de nou. Els que no es poden reescriure (`nou` és None) es deixen com són."""
+    for e in sorted(afectats, key=lambda e: e.inici, reverse=True):
+        if e.nou is not None and text[e.inici:e.fi] == e.text:
+            text = text[:e.inici] + e.nou + text[e.fi:]
+    return text
+
+
+def reescriu_cru(cru: str, afectats: list[EnllacAfectat]) -> str:
+    """Com `reescriu`, però sobre el text tal com és al fitxer: les posicions dels enllaços són
+    del text amb salts `\n` (`Textos`), i els `\r\n` del fitxer es conserven tal com són."""
+    if "\r\n" not in cru:
+        return reescriu(cru, afectats)
+    trets, n = [], 0  # on queda, al text amb `\n`, cada `\r` que s'hi ha tret
+    for m in re.finditer("\r\n", cru):
+        trets.append(m.start() - n)
+        n += 1
+    for e in sorted(afectats, key=lambda e: e.inici, reverse=True):
+        a, b = e.inici + bisect.bisect_right(trets, e.inici), e.fi + bisect.bisect_left(trets, e.fi)
+        if e.nou is not None and cru[a:b] == e.text:
+            cru = cru[:a] + e.nou + cru[b:]
+    return cru
 
 
 def _resol_md(carpeta: str, desti: str, existents: dict[str, str]) -> str | None:

@@ -1727,23 +1727,31 @@ class FinestraPrincipal(QMainWindow):
     def avisa_no_es_pot_moure(self, text: str) -> None:
         QMessageBox.warning(self, _("No s'ha pogut moure"), text)
 
-    def pregunta_mou_amb_enllacos(self, relatiu: str, afectats: list) -> bool:
-        """Abans de moure: els enllaços que portarien a un altre lloc (o enlloc), que Noto encara
-        no reescriu (§19). Torna True si es vol moure igualment."""
+    def pregunta_mou_amb_enllacos(self, relatiu: str, afectats: list) -> bool | None:
+        """Abans de moure: els enllaços que portarien a un altre lloc (o enlloc) i com quedarien
+        (§19), com ho pregunta Obsidian. True: es mou i s'actualitzen; False: es mou sense
+        tocar-los; None: no es mou."""
         mostrats = afectats[:12]
-        linies = "\n".join(f"• {e.nota.relative_to(self.vault).as_posix()}: {e.text}" for e in mostrats)
+        linies = "\n".join(
+            f"• {e.nota.relative_to(self.vault).as_posix()}: {e.text} → "
+            + (e.nou if e.nou is not None else _("(no es pot reescriure)")) for e in mostrats)
         if len(afectats) > len(mostrats):
             linies += "\n" + _("… i {} més").format(len(afectats) - len(mostrats))
-        return QMessageBox.question(
-            self, _("Mou"),
-            _("Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc, i Noto encara no "
-              "els reescriu:\n\n{}\n\nEs mou igualment?").format(relatiu, linies),
-        ) == QMessageBox.StandardButton.Yes
+        caixa = QMessageBox(QMessageBox.Icon.Question, _("Mou"), _(
+            "Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc. Es poden "
+            "actualitzar (abans, cada nota es desa a .versions/):\n\n{}").format(relatiu, linies), parent=self)
+        actualitza = caixa.addButton(_("Mou i &actualitza els enllaços"), QMessageBox.ButtonRole.AcceptRole)
+        sense = caixa.addButton(_("Mou &sense actualitzar-los"), QMessageBox.ButtonRole.DestructiveRole)
+        caixa.addButton(QMessageBox.StandardButton.Cancel)
+        caixa.setDefaultButton(actualitza)
+        caixa.exec()
+        return True if caixa.clickedButton() is actualitza else False if caixa.clickedButton() is sense else None
 
     def mou_al_vault(self, entrada: "vlt.Entrada", carpeta: Path) -> bool:
         """Arrossegar a l'arbre: un fitxer o una carpeta del vault a una altra carpeta del vault
-        (o a l'arrel), amb el mateix nom (§19). Els enllaços no es reescriuen: si n'hi ha que
-        canviarien de destí, es pregunta abans."""
+        (o a l'arrel), amb el mateix nom (§19). Si hi ha enllaços que canviarien de destí, es
+        reescriuen: sense preguntar si el vault té `alwaysUpdateLinks` (i tots es poden
+        reescriure) i, si no, després de preguntar-ho, com Obsidian."""
         if self.vault is None or not self.vault.is_dir() or not entrada.cami.is_relative_to(self.vault):
             return False
         relatiu = entrada.cami.relative_to(self.vault).as_posix()
@@ -1755,9 +1763,16 @@ class FinestraPrincipal(QMainWindow):
         except vlt.NoEsPotMoure:
             return False  # la mateixa carpeta, dins d'ella mateixa…: l'arbre ja no ho deixa fer
         obert_text = self.editor.text_cru() if isinstance(self.element, vlt.NotaVault) else None
-        afectats = vlt.enllacos_afectats(self.vault, self._textos_del_vault(obert_text), entrada.cami, carpeta)
-        if afectats and not self.pregunta_mou_amb_enllacos(relatiu, afectats):
-            return False
+        afectats = vlt.enllacos_afectats(self.vault, self._textos_del_vault(obert_text), entrada.cami, carpeta,
+                                         vlt.format_enllacos(self.vault))
+        actualitza = False
+        if afectats:
+            if vlt.actualitza_sempre(self.vault) and all(e.nou is not None for e in afectats):
+                actualitza = True
+            else:
+                actualitza = self.pregunta_mou_amb_enllacos(relatiu, afectats)
+                if actualitza is None:
+                    return False
         dins = lambda c: c == entrada.cami or c.is_relative_to(entrada.cami)  # noqa: E731
         if self.element is not None and dins(self.element.cami) and not self.deixa_document():
             return False
@@ -1772,6 +1787,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self._segueix_al_vault(entrada.cami, desti)
         trasllada = lambda c: desti / c.relative_to(entrada.cami) if dins(c) else c  # noqa: E731
+        notes, enllacos, fallades = self._reescriu_enllacos(afectats, trasllada) if actualitza else (0, 0, [])
         self._reomple_carpeta_vault(entrada.cami.parent)
         self._reomple_carpeta_vault(carpeta)
         # El que era desplegat, on és ara, i la carpeta de destí, perquè s'hi vegi el que s'hi ha deixat.
@@ -1787,9 +1803,61 @@ class FinestraPrincipal(QMainWindow):
         if item is not None:
             self.arbre.setCurrentItem(item)
             self.arbre.scrollToItem(item)
-        self.statusBar().showMessage(
-            _("{} s'ha mogut a {}.").format(relatiu, self._nom_de_carpeta_vault(carpeta)), 8000)
+        missatge = _("{} s'ha mogut a {}.").format(relatiu, self._nom_de_carpeta_vault(carpeta))
+        if notes:
+            missatge += " " + (_("S'ha actualitzat 1 enllaç.") if enllacos == 1 else
+                               _("S'han actualitzat {} enllaços de 1 nota.").format(enllacos) if notes == 1 else
+                               _("S'han actualitzat {} enllaços de {} notes.").format(enllacos, notes))
+        elif afectats and not actualitza:
+            missatge += " " + _("Els enllaços no s'han actualitzat.")
+        self.statusBar().showMessage(missatge, 10000)
+        if fallades:
+            QMessageBox.warning(self, _("Enllaços sense actualitzar"), "\n".join(fallades))
         return True
+
+    def _reescriu_enllacos(self, afectats: list, trasllada) -> tuple[int, int, list[str]]:
+        """Després de moure: escriu de nou els enllaços `afectats` a cada nota (on és ara). Abans,
+        cada nota es desa a `.versions/` (P4); la nota oberta es canvia a l'editor, en un sol pas
+        de desfer, i es desa. Torna quantes notes i enllaços s'han canviat i el que no s'ha pogut."""
+        per_nota: dict[Path, list] = {}
+        for e in afectats:
+            per_nota.setdefault(e.nota, []).append(e)
+        notes = enllacos = 0
+        fallades = [_("{}: {} (no hi ha manera d'escriure'l perquè hi porti)").format(
+            trasllada(e.nota).relative_to(self.vault).as_posix(), e.text) for e in afectats if e.nou is None]
+        for vella, llista in per_nota.items():
+            cami = trasllada(vella)
+            relatiu = cami.relative_to(self.vault).as_posix()
+            fets = sum(e.nou is not None for e in llista)
+            if not fets:
+                continue
+            if self.element is not None and self.element.cami == cami:
+                text = self.editor.text_cru()
+                nou = vlt.reescriu(text, llista)
+                if nou != text:
+                    cursor = self.editor.textCursor()
+                    cursor.beginEditBlock()
+                    self._substitueix_text(nou)
+                    cursor.endEditBlock()
+                    if self.desa():
+                        notes, enllacos = notes + 1, enllacos + fets
+                    else:
+                        fallades.append(_("{}: no s'ha pogut desar").format(relatiu))
+                continue
+            try:
+                llegit = fitxer.llegeix(cami)
+                nou = vlt.reescriu_cru(llegit.text, llista)
+                if nou == llegit.text:
+                    continue
+                versions.desa(self.vault, relatiu, fitxer.codifica(llegit.text, llegit.bom))
+                fitxer.desa(cami, nou, empremta=llegit.empremta, bom=llegit.bom)
+            except (OSError, UnicodeDecodeError, fitxer.ConflicteExtern) as e:
+                fallades.append(f"{relatiu}: {e}")
+                continue
+            notes, enllacos = notes + 1, enllacos + fets
+        if self.consulta.element is not None:
+            self.consulta.refresca()
+        return notes, enllacos, fallades
 
     def _segueix_al_vault(self, vell: Path, nou: Path) -> None:
         """`vell` s'ha mogut a `nou`: el document obert, el panell de consulta, les notes que es

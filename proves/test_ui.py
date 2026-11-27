@@ -3212,19 +3212,64 @@ class MoureAlVault(BaseVault):
         self.assertEqual((self.vault / "Fonts/IDEA.md").read_text(encoding="utf-8"), "altra")
         self.assertTrue((self.vault / "Idea.md").is_file())
 
-    def test_avisa_dels_enllacos_amb_cami(self):
-        (self.vault / "Arxiu/Fitxa.md").write_text("Vegeu [[Fonts/Llibre]] i [[Idea]].",
-                                                   encoding="utf-8", newline="\n")
+    def respon(self, resposta):
+        """La resposta a la pregunta dels enllaços: True actualitza, False no, None no es mou."""
         self.f.pregunta_mou_amb_enllacos = lambda relatiu, afectats: self.preguntes.append(
-            [e.text for e in afectats]) or False
+            [(e.text, e.nou) for e in afectats]) or resposta
+
+    def test_pregunta_pels_enllacos(self):
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_text("Vegeu [[Fonts/Llibre]] i [[Idea]].", encoding="utf-8", newline="\n")
+        self.respon(None)
         self.assertFalse(self.deixa("Fonts/Llibre.md", "Arxiu"))  # s'hi fa enrere: no es mou
-        self.assertEqual(self.preguntes, [["[[Fonts/Llibre]]"]])  # [[Idea]] es troba pel nom
+        self.assertEqual(self.preguntes, [[("[[Fonts/Llibre]]", "[[Llibre]]")]])  # [[Idea]], pel nom
         self.assertTrue((self.vault / "Fonts/Llibre.md").is_file())
-        self.assertTrue(self.deixa("Idea.md", "Fonts"))  # sense preguntar
+        self.assertTrue(self.deixa("Idea.md", "Fonts"))  # cap enllaç canvia: sense preguntar
         self.assertEqual(len(self.preguntes), 1)
-        # L'enllaç no es reescriu (fase bàsica).
-        self.assertEqual((self.vault / "Arxiu/Fitxa.md").read_text(encoding="utf-8"),
-                         "Vegeu [[Fonts/Llibre]] i [[Idea]].")
+        self.respon(False)  # es mou sense tocar-los
+        self.assertTrue(self.deixa("Fonts/Llibre.md", "Arxiu"))
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "Vegeu [[Fonts/Llibre]] i [[Idea]].")
+        self.assertIn("no s'han actualitzat", self.f.statusBar().currentMessage())
+
+    def test_actualitza_els_enllacos(self):
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_bytes("Vegeu [[Fonts/Llibre#Cap|el llibre]]\r\ni [foto](../Fonts/sub/foto.png).\r\n".encode())
+        self.respon(True)
+        self.assertTrue(self.deixa("Fonts", "Arxiu"))
+        # [[Fonts/Llibre]] es continua trobant pel final del camí; el Markdown relatiu, no.
+        self.assertEqual(self.preguntes, [[("[foto](../Fonts/sub/foto.png)", "[foto](Fonts/sub/foto.png)")]])
+        self.assertTrue(self.deixa("Arxiu/Fonts/Llibre.md", ""))
+        self.assertEqual(fitxa.read_bytes().decode(),
+                         "Vegeu [[Llibre#Cap|el llibre]]\r\ni [foto](Fonts/sub/foto.png).\r\n")
+        self.assertIn("S'ha actualitzat 1 enllaç.", self.f.statusBar().currentMessage())
+        # Abans de tocar-la, la nota es va desar a .versions/ del vault (P4).
+        versions = sorted((self.vault / ".versions").rglob("Fitxa.*.md"))
+        self.assertEqual(len(versions), 2)
+        self.assertTrue(any(b"[[Fonts/Llibre#Cap|el llibre]]" in v.read_bytes() for v in versions))
+
+    def test_obsidian_actualitza_sempre(self):
+        (self.vault / ".obsidian/app.json").write_text(
+            '{"alwaysUpdateLinks": true, "newLinkFormat": "absolute"}', encoding="utf-8", newline="\n")
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_text("[[Fonts/Llibre]]", encoding="utf-8", newline="\n")
+        self.respon(None)
+        self.assertTrue(self.deixa("Fonts/Llibre.md", ""))
+        self.assertEqual(self.preguntes, [])  # sense preguntar
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "[[Llibre]]")  # des de l'arrel
+
+    def test_la_nota_oberta_es_canvia_a_l_editor(self):
+        llibre = self.vault / "Fonts/Llibre.md"
+        llibre.write_text("Vegeu [foto](sub/foto.png).", encoding="utf-8", newline="\n")
+        nota = self.f.nota_del_vault(llibre)
+        self.assertTrue(self.f.obre_element(nota))
+        self.respon(True)
+        self.assertTrue(self.deixa("Fonts/Llibre.md", "Arxiu"))
+        self.assertEqual(self.f.editor.text_cru(), "Vegeu [foto](../Fonts/sub/foto.png).")
+        self.assertEqual((self.vault / "Arxiu/Llibre.md").read_text(encoding="utf-8"),
+                         "Vegeu [foto](../Fonts/sub/foto.png).")
+        self.assertFalse(self.f.editor.document().isModified())
+        self.f.editor.undo()  # un sol pas de desfer
+        self.assertEqual(self.f.editor.text_cru(), "Vegeu [foto](sub/foto.png).")
 
     def test_la_nota_oberta_la_segueix(self):
         nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
