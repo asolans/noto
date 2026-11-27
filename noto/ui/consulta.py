@@ -2,33 +2,67 @@
 
 És només de lectura: el document obert continua sent un de sol, el de l'editor.
 Mostra el fitxer tal com és al disc i es refresca quan canvia (també quan es desa
-el que s'edita), conservant on s'era.
+el que s'edita), conservant on s'era. També hi poden anar un PDF o una imatge del
+vault, que es veuen amb el visor (`visor.py`) en lloc de l'editor.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from dataclasses import dataclass
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QPalette
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import _
 from ..nucli import fitxer
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.projecte import Element
+from . import icones
 from .editor import Editor
+from .visor import NoEsPotMostrar, VisorPagines, obre
 
 # Com en la finestra: qui escriu un fitxer pot fer-ho en diversos passos.
 ESPERA_CANVI_MS = 250
 
 
+def _marca(cami: Path) -> str | None:
+    """Mida i data: per saber si un PDF o una imatge han canviat sense llegir-los sencers."""
+    try:
+        st = cami.stat()
+    except OSError:
+        return None
+    return f"{st.st_size}:{st.st_mtime_ns}"
+
+
+@dataclass(eq=False)
+class FitxerConsultat:
+    """Un PDF o una imatge al panell: té, com un element, `cami`, `titol` i `relatiu`."""
+
+    cami: Path
+    arrel: Path
+
+    @property
+    def titol(self) -> str:
+        return self.cami.name
+
+    @property
+    def relatiu(self) -> str:
+        return self.cami.relative_to(self.arrel).as_posix() if self.cami.is_relative_to(self.arrel) else str(self.cami)
+
+
 class PanellConsulta(QWidget):
     tanca = Signal()
     nomes_lectura = Signal()  # s'hi ha volgut escriure
+    obre_fora = Signal(Path)  # el fitxer, amb el programa del sistema
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.element: Element | None = None
+        self.element: Element | FitxerConsultat | None = None
         self._resum: str | None = None
+        self._icones: dict[QToolButton, str] = {}
 
         self.titol = QLabel()
         self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
@@ -46,6 +80,13 @@ class PanellConsulta(QWidget):
         capcalera.setSpacing(6)
         capcalera.addWidget(QLabel(_("Consulta:")))
         capcalera.addWidget(self.titol, 1)
+        self.b_fora = QToolButton()
+        self.b_fora.setAutoRaise(True)
+        self.b_fora.setToolTip(_("Obre amb el programa del sistema"))
+        self.b_fora.clicked.connect(lambda: self.es_fitxer() and self.obre_fora.emit(self.element.cami))
+        self._icones[self.b_fora] = "obre_fora"
+        capcalera.addWidget(self.b_fora)
+        self._capcalera = capcalera
         capcalera.addWidget(b_tanca)
 
         self.editor = Editor()
@@ -56,8 +97,12 @@ class PanellConsulta(QWidget):
         capsa = QVBoxLayout(self)
         capsa.setContentsMargins(0, 0, 0, 0)
         capsa.setSpacing(0)
+        self.visor = VisorPagines()
+        self.pila = QStackedWidget()
+        self.pila.addWidget(self.editor)
+        self.pila.addWidget(self.visor)
         capsa.addLayout(capcalera)
-        capsa.addWidget(self.editor, 1)
+        capsa.addWidget(self.pila, 1)
 
         self._vigilant = QFileSystemWatcher(self)
         self._vigilant.fileChanged.connect(lambda _c: self._t_canvi.start())
@@ -65,6 +110,39 @@ class PanellConsulta(QWidget):
         self._t_canvi = QTimer(self, singleShot=True, interval=ESPERA_CANVI_MS)
         self._t_canvi.timeout.connect(self.refresca)
         self.buida()
+        self._pinta_icones()
+
+    def posa_accions(self, *accions: QAction) -> None:
+        """Botons d'icona a la capçalera, abans del ✕ (girar el panell, canviar-lo de banda)."""
+        for a in accions:
+            b = QToolButton()
+            b.setDefaultAction(a)
+            b.setAutoRaise(True)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            self._icones[b] = a.objectName()
+            self._capcalera.insertWidget(self._capcalera.count() - 1, b)
+        self._pinta_icones()
+
+    def _pinta_icones(self) -> None:
+        pal = self.palette()
+        color = pal.color(QPalette.ColorRole.WindowText)
+        for b, nom in self._icones.items():
+            icona = icones.icona(nom, color, pal.color(QPalette.ColorRole.ButtonText))
+            if b.defaultAction() is not None:
+                b.defaultAction().setIcon(icona)
+            else:
+                b.setIcon(icona)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
+            self._pinta_icones()
+
+    def dona_focus(self) -> None:
+        (self.visor.desplacament if self.es_fitxer() else self.editor).setFocus()
+
+    def es_fitxer(self) -> bool:
+        return isinstance(self.element, FitxerConsultat)
 
     def buida(self) -> None:
         self.element = None
@@ -73,10 +151,37 @@ class PanellConsulta(QWidget):
         self.titol.setText(_("(cap document)"))
         self.titol.setToolTip("")
         self.editor.posa_text("")
+        self.visor.buida()
+        self.pila.setCurrentWidget(self.editor)
+        self.b_fora.hide()
+
+    def mostra_fitxer(self, cami: Path, arrel: Path) -> bool:
+        """Posa un PDF o una imatge al panell. False si no es pot mostrar (no hi és, no és
+        d'un format que es pugui llegir o està malmès): llavors el panell no canvia."""
+        if self.es_fitxer() and self.element.cami == cami:
+            return self.refresca()
+        try:
+            font = obre(cami)
+        except NoEsPotMostrar:
+            return False
+        self.element = FitxerConsultat(cami, arrel)
+        self._resum = _marca(cami)
+        self._vigila()
+        self.editor.posa_text("")
+        self.visor.posa_font(font)
+        self.pila.setCurrentWidget(self.visor)
+        self.b_fora.show()
+        self.titol.setText(self.element.titol)
+        self.titol.setToolTip(self.element.relatiu)
+        return True
 
     def mostra(self, element: Element, escena: int | None = None) -> bool:
         """Posa `element` al panell; amb `escena`, s'hi va."""
         if element is not self.element:
+            if self.es_fitxer():
+                self.visor.buida()
+            self.pila.setCurrentWidget(self.editor)
+            self.b_fora.hide()
             self.element = element
             self._resum = None
             if not self.refresca():
@@ -95,6 +200,8 @@ class PanellConsulta(QWidget):
         if e is None:
             return False
         self._vigila()
+        if self.es_fitxer():
+            return self._refresca_fitxer()
         llegit = fitxer.llegeix_dades(e.cami)
         if llegit is None:
             self.titol.setText(_("{} (ja no és al disc)").format(e.titol))
@@ -116,6 +223,23 @@ class PanellConsulta(QWidget):
         c.setPosition(min(cursor, len(text)))
         self.editor.setTextCursor(c)
         self.editor.verticalScrollBar().setValue(desplacament)
+        return True
+
+    def _refresca_fitxer(self) -> bool:
+        e = self.element
+        if not e.cami.exists():
+            self.titol.setText(_("{} (ja no és al disc)").format(e.titol))
+            return False
+        resum = _marca(e.cami)
+        if resum == self._resum:
+            return True
+        try:
+            font = obre(e.cami)
+        except NoEsPotMostrar:
+            return False  # a mig escriure, potser: es torna a provar al proper canvi
+        self._resum = resum
+        self.titol.setText(e.titol)
+        self.visor.posa_font(font, conserva_posicio=True)
         return True
 
     def ves_a_escena(self, index: int) -> None:

@@ -69,9 +69,17 @@ suggereixen les fitxes del projecte. Un capítol tancat (🔒) no es pot editar 
 
 Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un document…*
 (Ctrl+Maj+J), o *Consulta al panell* al menú contextual de l'arbre. S'obre al costat de
-l'editor (o a sota, amb *Visualitza → Panell de consulta a sota*) i és només per llegir:
-el document que s'edita continua sent el de l'editor. Si el fitxer canvia, el panell es
-refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i Esc torna a l'editor.
+l'editor i és només per llegir: el document que s'edita continua sent el de l'editor. Si
+el fitxer canvia, el panell es refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i
+Esc torna a l'editor.
+
+El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, un
+botó el posa a sota de l'editor (o el torna al costat) i un altre el canvia de banda: a
+l'esquerra o a la dreta, a dalt o a baix. Noto recorda on el vas deixar.
+
+També s'hi poden llegir els PDF i les imatges del vault de recerca: pàgines ajustades a
+l'amplada, amb − i + (o Ctrl+roda) per fer zoom. El botó de la capçalera els obre amb el
+programa del sistema, si cal. A *Preferències → Recerca* es pot triar que s'obrin sempre fora.
 
 ## Recerca: el vault d'Obsidian
 
@@ -79,9 +87,9 @@ A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'
 normalment un vault d'Obsidian. Llavors el grup *Recerca* de l'arbre mostra aquest vault
 en lloc de la carpeta `recerca/` del projecte: les carpetes i els fitxers que Noto sap
 obrir. Les notes (`.md`) s'obren a l'editor, com un capítol, però no compten al
-manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els PDF, els
-documents d'office i les imatges s'obren amb el programa del sistema amb un doble clic o
-Retorn. Amb el botó dret, una nota també es pot obrir al panell de consulta, per llegir-la
+manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els PDF i les
+imatges s'obren al panell de consulta amb un doble clic o Retorn, i els documents d'office,
+amb el programa del sistema. Amb el botó dret, una nota també es pot obrir al panell de consulta, per llegir-la
 al costat del capítol; *Ves → Consulta un document…* també troba les notes del vault.
 Amb el botó dret també es crea una *Nota nova* a la carpeta seleccionada (només el nom: el
 `.md` s'hi posa sol; Ctrl+Maj+N fa el mateix dins del vault) i es retira un fitxer o una
@@ -94,8 +102,8 @@ carpeta a la paperera (Supr), la del sistema o la `.trash/` del vault, com ho ti
 - `[[Anna Puig|l'Anna]]` mostra un altre text; `[[el pou#Fons]]` va a una secció.
 - `![[mapa.png]]` és un adjunt. En compilar, els enllaços es queden amb el text que es veu.
 - **Ctrl+clic** sobre un enllaç (o *Ves → Segueix l'enllaç* amb el cursor a sobre) obre
-  on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF, un document o
-  una imatge, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.
+  on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF o una imatge, al
+  panell de consulta; un document d'office, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.
 - Un enllaç d'un capítol o d'una fitxa es busca primer al projecte i després al vault; un
   de les notes del vault, al revés.
 - `[[nota#Secció]]` i `[[nota#^bloc]]` porten a aquell lloc de la nota; `[[#Secció]]`, a una

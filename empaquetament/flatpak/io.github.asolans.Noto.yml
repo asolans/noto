@@ -41,6 +41,20 @@ modules:
       - /lib/python*/site-packages/PySide6/glue
       - /bin/pyside6-*
 
+  # Els PDF al panell de consulta (`noto/ui/visor.py`). Llicència BSD-3/Apache-2.0.
+  - name: pypdfium2
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-index --no-deps --no-build-isolation --prefix=/app *.whl
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/c8/e5/2e668bc1bc6fe22f9006694b5571a2dd2c9b874d6a21d16ee839c8f7f6ea/pypdfium2-5.15.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+        sha256: dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37
+        only-arches:
+          - x86_64
+    cleanup:
+      - /bin/pypdfium2
+
   # pandoc per compilar en formats que no són .md (01 - Format, §13). El
   # runtime no en porta i el del sistema no es veu des del Flatpak. És el
   # binari estàtic oficial: no depèn de cap biblioteca del runtime.

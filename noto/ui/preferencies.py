@@ -59,6 +59,8 @@ class Preferencies:
     autodesat_s: int = 3
     # Aparença
     tema: str = temes.SISTEMA
+    # Recerca
+    visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
     # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
     # portable, separades per «; » («Ctrl+Shift+M»). Buit: cap drecera.
     dreceres: dict[str, str] = field(default_factory=dict)
@@ -80,6 +82,7 @@ class Preferencies:
         "autodesat": "desat/autodesat",
         "autodesat_s": "desat/autodesat_s",
         "tema": "aparenca/tema",
+        "visor_intern": "recerca/visor_intern",
         "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
@@ -253,6 +256,19 @@ class DialegPreferencies(QDialog):
         f.addRow(nota)
         pestanyes.addTab(aparenca, _("Aparença"))
 
+        # -- Recerca
+        recerca = QWidget()
+        f = QFormLayout(recerca)
+        self.visor_intern = QCheckBox(_("Obre els PDF i les imatges al panell de consulta"))
+        f.addRow(self.visor_intern)
+        nota = QLabel(_(
+            "Si no, s'obren amb el programa del sistema, com els documents d'office. Des del menú "
+            "contextual del vault sempre es pot triar on obrir-los."
+        ))
+        nota.setWordWrap(True)
+        f.addRow(nota)
+        pestanyes.addTab(recerca, _("Recerca"))
+
         # -- Dreceres
         dreceres = QWidget()
         capsa = QVBoxLayout(dreceres)
@@ -327,6 +343,7 @@ class DialegPreferencies(QDialog):
         self.autodesat.setEnabled(p.autodesat)
         i = self.tema.findData(p.tema)
         self.tema.setCurrentIndex(i if i >= 0 else 0)
+        self.visor_intern.setChecked(p.visor_intern)
         self._dreceres_mostrades = {}
         for id_, _nom, defecte in self._accions:
             text = p.dreceres.get(id_, text_de(defecte))
@@ -392,5 +409,6 @@ class DialegPreferencies(QDialog):
             autodesat=self.autodesat_actiu.isChecked(),
             autodesat_s=self.autodesat.value(),
             tema=self.tema.currentData(),
+            visor_intern=self.visor_intern.isChecked(),
             dreceres=self._dreceres(self._mostrades),
         )

@@ -85,6 +85,7 @@ from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import PanellConsulta
+from .visor import pdf_disponible
 from .dades_projecte import DialegDadesProjecte
 from .estadistiques import DialegEstadistiques
 from .versions import DialegVersions
@@ -128,14 +129,14 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "|",
+    "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
     "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "tanca_document": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"),
-    "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"),
+    "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"), "consulta": _("Vista"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
 }
 ESTIL_GRUP_BARRA = (
@@ -155,6 +156,7 @@ CONSELLS_BARRA = {
     "paleta": _("Troba qualsevol ordre o document escrivint-ne una part"),
     "outliner": _("Tot el manuscrit en una taula: capítols, escenes i metadades"),
     "concentracio": _("Pantalla completa, només amb el text"),
+    "consulta": _("Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"),
     "maquina_escriure": _("La línia on s'escriu no arriba mai a baix de la pantalla"),
     "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
     "centra_finestra": _("La columna de text es queda al mig de la finestra, encara que hi hagi panells als costats"),
@@ -265,11 +267,11 @@ class FinestraPrincipal(QMainWindow):
             _("El panell de consulta és només per llegir: s'escriu a l'editor."), 4000))
         self.consulta.editor.enllac_seguit.connect(
             lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta, des_del_panell=True))
+        self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
-        self.centre.setStretchFactor(0, 1)
-        self.centre.setCollapsible(0, False)
+        self._ordena_centre(False)
         self.consulta.hide()
         self.divisor.addWidget(self.centre)
         self.divisor.addWidget(self.panell)
@@ -339,6 +341,8 @@ class FinestraPrincipal(QMainWindow):
         self.barra.setVisible(self.a_barra.isChecked())
         a_sota = config().value("finestra/consulta_a_sota", False) not in (False, "false")
         self.a_consulta_a_sota.setChecked(a_sota)
+        # Abans de restaurar les mides, que són per l'ordre dels panells.
+        self._ordena_centre(config().value("finestra/consulta_primer", False) not in (False, "false"))
         estat_centre = config().value("finestra/centre")
         if isinstance(estat_centre, QByteArray):
             self.centre.restoreState(estat_centre)
@@ -549,6 +553,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_consulta_a_sota = accio(
             "consulta_a_sota", _("Panell de consulta a &sota"), [], self._consulta_a_sota, vista, checkable=True
         )
+        self.a_consulta_banda = accio(
+            "consulta_banda", _("Canvia de &banda el panell de consulta"), [], self.canvia_banda_consulta, vista
+        )
+        self.consulta.posa_accions(self.a_consulta_a_sota, self.a_consulta_banda)
         vista.addSection(_("Escriptura"))
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
@@ -1286,10 +1294,8 @@ class FinestraPrincipal(QMainWindow):
             self.consulta.mostra(self.element)
         if visible and not self.a_concentracio.isChecked():
             self.consulta.show()
-            mides = self.centre.sizes()
-            if mides[1] == 0:  # plegat arrossegant el divisor
-                total = sum(mides)
-                self.centre.setSizes([total - total // 2, total // 2])
+            if self.centre.sizes()[self.centre.indexOf(self.consulta)] == 0:  # plegat arrossegant el divisor
+                self._centre_a_meitats()
         else:
             if not visible and self.consulta.isAncestorOf(QApplication.focusWidget()):
                 self.editor.setFocus()
@@ -1298,8 +1304,35 @@ class FinestraPrincipal(QMainWindow):
     def _consulta_a_sota(self, a_sota: bool) -> None:
         config().setValue("finestra/consulta_a_sota", a_sota)
         self.centre.setOrientation(Qt.Orientation.Vertical if a_sota else Qt.Orientation.Horizontal)
+        self._centre_a_meitats()
+
+    def _centre_a_meitats(self) -> None:
         total = sum(self.centre.sizes())
         self.centre.setSizes([total - total // 2, total // 2])
+
+    def consulta_primer(self) -> bool:
+        """El panell de consulta és a l'esquerra (o a dalt) de l'editor."""
+        return self.centre.indexOf(self.consulta) == 0
+
+    def canvia_banda_consulta(self) -> None:
+        """Visualitza → Canvia de banda: a l'altre costat de l'editor (o a dalt ↔ a sota)."""
+        primer = not self.consulta_primer()
+        config().setValue("finestra/consulta_primer", primer)
+        self._ordena_centre(primer)
+        if self.consulta.element is not None and not self.a_consulta.isChecked():
+            self.a_consulta.trigger()  # es vol veure on va
+
+    def _ordena_centre(self, consulta_primer: bool) -> None:
+        """El panell de consulta abans o després de l'editor, cadascun amb la mida que tenia.
+        L'editor no es pot plegar arrossegant el divisor, i és el que s'eixampla."""
+        if (self.centre.indexOf(self.consulta) == 0) != consulta_primer:
+            mides = self.centre.sizes()
+            self.centre.insertWidget(0 if consulta_primer else 1, self.consulta)
+            self.centre.setSizes(mides[::-1])
+        i_pila = self.centre.indexOf(self.pila)
+        for i in range(self.centre.count()):
+            self.centre.setCollapsible(i, i != i_pila)
+            self.centre.setStretchFactor(i, 1 if i == i_pila else 0)
 
     def consulta_element(self, element: Element, escena: int | None = None) -> bool:
         """Posa el capítol (o l'escena) o la fitxa al panell de consulta i el mostra."""
@@ -1311,6 +1344,32 @@ class FinestraPrincipal(QMainWindow):
         if self.a_concentracio.isChecked():  # s'ha demanat expressament: també es veu
             self.consulta.show()
         return True
+
+    def consulta_fitxer(self, cami: Path) -> bool:
+        """Un PDF o una imatge, al panell de consulta. Si no s'hi pot mostrar (un format que
+        Qt no llegeix, un PDF malmès o sense pypdfium2), amb el programa del sistema."""
+        arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
+        if not self.consulta.mostra_fitxer(cami, arrel):
+            self.statusBar().showMessage(
+                _("{} no es pot mostrar al panell de consulta: s'obre amb el programa del sistema.").format(cami.name),
+                6000)
+            return self.obre_fora(cami)
+        if not self.a_consulta.isChecked():
+            self.a_consulta.trigger()
+        if self.a_concentracio.isChecked():
+            self.consulta.show()
+        return True
+
+    def es_visible_al_panell(self, cami: Path) -> bool:
+        """Un PDF o una imatge, que (amb la preferència) s'obren al panell de consulta."""
+        if not self.prefs.visor_intern:
+            return False
+        tipus = vlt.tipus_de(cami)
+        return tipus == vlt.IMATGE or (tipus == vlt.PDF and pdf_disponible())
+
+    def _obre_fitxer(self, cami: Path) -> bool:
+        """Un fitxer que no és una nota: al panell de consulta o amb el programa del sistema."""
+        return self.consulta_fitxer(cami) if self.es_visible_al_panell(cami) else self.obre_fora(cami)
 
     def _consulta_seleccionat(self) -> bool:
         item = self._item_seleccionat()
@@ -1326,7 +1385,7 @@ class FinestraPrincipal(QMainWindow):
         if not self.a_consulta.isChecked():
             self.a_consulta.trigger()
         self.consulta.show()
-        self.consulta.editor.setFocus()
+        self.consulta.dona_focus()
 
     def _lateral_plegat(self) -> None:
         mides = self.divisor.sizes()
@@ -1543,8 +1602,9 @@ class FinestraPrincipal(QMainWindow):
         return entrada if isinstance(entrada, vlt.Entrada) else None
 
     def _obre_del_vault(self, entrada: "vlt.Entrada", activat: bool) -> bool:
-        """Una nota s'obre a l'editor; un PDF, un document o una imatge, amb el programa del
-        sistema, però només si s'activen (no en passar-hi amb les fletxes)."""
+        """Una nota s'obre a l'editor; un PDF o una imatge, al panell de consulta (amb la
+        preferència), i un document, amb el programa del sistema; tots tres, només si
+        s'activen (no en passar-hi amb les fletxes)."""
         if entrada.carpeta:
             return False
         if entrada.tipus == vlt.NOTA:
@@ -1557,9 +1617,11 @@ class FinestraPrincipal(QMainWindow):
             return nota is self.element or self.obre_element(nota)
         if not activat:
             return False
-        return self.obre_fora(entrada.cami)
+        return self._obre_fitxer(entrada.cami)
 
     def _consulta_del_vault(self, entrada: "vlt.Entrada") -> bool:
+        if entrada.tipus != vlt.NOTA:
+            return self.consulta_fitxer(entrada.cami)
         nota = self.nota_del_vault(entrada.cami)
         return nota is not None and self.consulta_element(nota)
 
@@ -2594,6 +2656,8 @@ class FinestraPrincipal(QMainWindow):
                 menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
                 menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
             else:
+                if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
+                    menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
                 menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
             menu.addSeparator()
         if self.vault is not None and self.vault.is_dir():
@@ -2777,7 +2841,8 @@ class FinestraPrincipal(QMainWindow):
                        des_del_panell: bool = False) -> bool:
         """Ctrl+clic o Alt+Retorn: obre on porta l'enllaç, a la secció o al bloc si en diu un.
         Una nota o un capítol, a l'editor (Alt+← hi torna) o, amb `consulta` (Ctrl+Maj+clic), al
-        panell de consulta; un PDF, un document o una imatge, amb el programa del sistema. Si no
+        panell de consulta; un PDF o una imatge, al panell de consulta (amb la preferència; si no,
+        com un document, amb el programa del sistema). Si no
         es troba, s'ofereix crear la nota. `des_del_panell`: l'enllaç és al panell de consulta."""
         if enllac is None:
             enllac = self.editor.enllac_al_cursor()
@@ -2807,7 +2872,7 @@ class FinestraPrincipal(QMainWindow):
                 return False
         if isinstance(desti, Path):
             if vlt.tipus_de(desti) != vlt.NOTA:
-                return self.obre_fora(desti)
+                return self._obre_fitxer(desti)
             desti = self.nota_del_vault(desti)
             if desti is None:
                 return False

@@ -12,7 +12,8 @@ license-files = ["LICENSE"]
 dependencies = []
 
 [project.optional-dependencies]
-gui = ["PySide6-Essentials>=6.8"]
+# pypdfium2: els PDF al panell de consulta (sense, s'obren amb el programa del sistema).
+gui = ["PySide6-Essentials>=6.8", "pypdfium2>=4.30"]
 
 [project.scripts]
 noto = "noto.cli:main"

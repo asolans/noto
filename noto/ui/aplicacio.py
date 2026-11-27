@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from .. import APP_ID, __version__
 from .finestra import FinestraPrincipal
+from .visor import pdf_disponible
 
 
 # Idioma de la interfície. Noto encara només és en català (P12); quan hi hagi
@@ -49,7 +50,8 @@ def main(argv: list[str] | None = None) -> int:
             for w in app.topLevelWidgets():  # un avís obert (una carpeta que no hi és) no ho atura
                 if w.isModal() and w.isVisible():
                     w.close()
-            print(f"noto {__version__}: arrencada correcta ({app.platformName()})")
+            pdf = "pdf" if pdf_disponible() else "sense pdf"  # el visor del panell de consulta
+            print(f"noto {__version__}: arrencada correcta ({app.platformName()}, {pdf})")
             app.quit()
             QTimer.singleShot(0, app.quit)  # si encara no s'havia entrat al bucle (hi havia l'avís)
 

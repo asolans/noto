@@ -11,7 +11,7 @@ try:
     from PySide6.QtGui import QFontMetricsF, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
-        QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QToolButton,
+        QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QToolButton,
     )
 
     from noto.nucli import corrector
@@ -1159,7 +1159,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant", "tanca_document"], ["nou_capitol", "nova_fitxa"], ["cerca", "cerca_projecte", "paleta"],
-                                 ["outliner", "concentracio"], ["maquina_escriure", "enfocament"], ["metadades"]])
+                                 ["outliner", "concentracio", "consulta"], ["maquina_escriure", "enfocament"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:6], ["Navega", "Crea", "Troba", "Vista", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())
@@ -1629,6 +1629,53 @@ class PanellDeConsulta(BaseFinestra):
         self.assertTrue(self.f.consulta.isVisible())
         self.f.a_consulta_a_sota.trigger()  # que la propera prova comenci igual
         self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Horizontal)
+
+    def test_botons_de_la_capcalera(self):
+        botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
+                  if b.defaultAction() is not None}
+        self.assertEqual(set(botons), {"consulta_a_sota", "consulta_banda"})
+        for b in botons.values():
+            self.assertFalse(b.icon().isNull())
+        self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
+        self.assertIn("consulta", self.f.botons_barra)
+        self.f.botons_barra["consulta"].click()  # el botó de la barra el mostra i l'amaga
+        self.assertTrue(self.f.consulta.isVisible())
+        self.f.botons_barra["consulta"].click()
+        self.assertFalse(self.f.consulta.isVisible())
+
+    def test_canvia_de_banda(self):
+        from noto.ui.config import config
+        self.f.consulta_element(self.f.element)
+        self.f.centre.setSizes([600, 300])
+        editor, panell = self.f.centre.sizes()
+        self.f.a_consulta_banda.trigger()
+        self.assertTrue(self.f.consulta_primer())
+        self.assertIs(self.f.centre.widget(0), self.f.consulta)
+        mides = self.f.centre.sizes()  # cadascun amb la seva mida (el divisor es pot moure un poc)
+        self.assertEqual(mides[0], panell)
+        self.assertAlmostEqual(mides[1], editor, delta=8)
+        self.assertFalse(self.f.centre.isCollapsible(1))  # l'editor no es plega
+        self.assertTrue(self.f.centre.isCollapsible(0))
+        self.assertIn(config().value("finestra/consulta_primer"), (True, "true"))
+        self.f.a_consulta_a_sota.trigger()  # a dalt
+        self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Vertical)
+        self.assertIs(self.f.centre.widget(0), self.f.consulta)
+        self.f.a_consulta_a_sota.trigger()
+        self.f.a_consulta.trigger()  # amagat: canviar de banda el torna a mostrar
+        self.f.a_consulta_banda.trigger()
+        self.assertFalse(self.f.consulta_primer())
+        self.assertTrue(self.f.consulta.isVisible())
+        self.assertIs(self.f.centre.widget(1), self.f.consulta)
+        self.assertFalse(self.f.centre.isCollapsible(0))
+
+    def test_plegat_es_torna_a_obrir_a_l_altra_banda(self):
+        self.f.consulta_element(self.f.element)
+        self.f.a_consulta_banda.trigger()
+        self.f.centre.setSizes([0, 900])  # plegat arrossegant el divisor
+        self.f.a_consulta.trigger()
+        self.f.a_consulta.trigger()
+        self.assertGreater(self.f.centre.sizes()[0], 0)
+        self.f.a_consulta_banda.trigger()  # que la propera prova comenci igual
 
     def test_esc_torna_a_l_editor(self):
         self.f.activateWindow()
@@ -3048,6 +3095,175 @@ class VaultDeRecerca(BaseFinestra):
         self.assertIn("no es troba", g.text(0))
         self.assertEqual(g.childCount(), 0)
         self.assertEqual(self.f.vault, self.vault)  # l'associació es conserva
+
+
+def escriu_pdf(cami, pagines, amplada=300, alcada=400):
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument.new()
+    for _i in range(pagines):
+        pdf.new_page(amplada, alcada)
+    pdf.save(str(cami))
+    pdf.close()
+
+
+def pdf_disponible():
+    try:
+        import pypdfium2  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class VisorAlPanell(BaseFinestra):
+    """Els PDF i les imatges del vault, al panell de consulta (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        from PySide6.QtGui import QColor, QImage
+        self.vault = self.tmp / "vault"
+        (self.vault / "Fonts").mkdir(parents=True)
+        (self.vault / "Fonts/Malmes.pdf").write_bytes(b"x")
+        imatge = QImage(40, 20, QImage.Format.Format_RGB32)
+        imatge.fill(QColor(200, 10, 10))
+        imatge.save(str(self.vault / "Fonts/foto.png"))
+        (self.vault / "Fonts/Llibre.md").write_text(
+            "# Llibre\n\n[[Real.pdf]] i ![[foto.png]]\n", encoding="utf-8", newline="\n")
+        if pdf_disponible():
+            escriu_pdf(self.vault / "Fonts/Real.pdf", 3)
+        self.oberts = []
+        self.f.obre_fora = lambda cami: self.oberts.append(cami) or True
+        self.f.demana_vault = lambda: self.vault
+        self.assertTrue(self.f.tria_vault())
+        self.f.show()
+
+    def entrada(self, relatiu):
+        from noto.nucli import vault as vlt
+        cami = self.vault / relatiu
+        return vlt.Entrada(cami, vlt.tipus_de(cami))
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_pdf_al_panell(self):
+        element = self.f.element
+        self.assertTrue(self.f._obre_del_vault(self.entrada("Fonts/Real.pdf"), activat=True))
+        self.assertEqual(self.oberts, [])
+        self.assertIs(self.f.element, element)  # l'editor no canvia
+        c = self.f.consulta
+        self.assertTrue(c.isVisible() and c.es_fitxer())
+        self.assertIs(c.pila.currentWidget(), c.visor)
+        self.assertEqual(c.visor.font.n, 3)
+        self.assertEqual(c.titol.text(), "Real.pdf")
+        self.assertEqual(c.titol.toolTip(), "Fonts/Real.pdf")
+        QTest.qWait(20)
+        self.assertIn(0, c.visor.pagines_pintades())
+        self.assertTrue(c.b_fora.isVisible())
+        c.b_fora.click()  # i, si es vol, fora
+        self.assertEqual(self.oberts, [self.vault / "Fonts/Real.pdf"])
+        self.f.consulta_element(element)  # un capítol hi torna a posar l'editor
+        self.assertIs(c.pila.currentWidget(), c.editor)
+        self.assertFalse(c.b_fora.isVisible())
+        self.assertIsNone(c.visor.font)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_zoom(self):
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        v = self.f.consulta.visor
+        self.assertIsNone(v.zoom)  # ajusta a l'amplada
+        self.assertTrue(v.b_amplada.isChecked())
+        ajustat = v.factor()
+        v.amplia()
+        self.assertGreater(v.factor(), ajustat)
+        self.assertFalse(v.b_amplada.isChecked())
+        self.assertIn(f"{round(v.factor() * 100)} %", v.e_zoom.text())
+        v.redueix()
+        v.redueix()
+        self.assertLess(v.factor(), ajustat)
+        amplada = v._pagines[0].width()
+        v.ajusta()
+        self.assertIsNone(v.zoom)
+        self.assertNotEqual(v._pagines[0].width(), amplada)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_un_pdf_llarg_no_es_pinta_sencer(self):
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 60)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llarg.pdf"))
+        v = self.f.consulta.visor
+        QTest.qWait(20)
+        self.assertIn(0, v.pagines_pintades())
+        self.assertLess(len(v.pagines_pintades()), 10)
+        self.assertEqual(v.e_pagina.text(), "pàg. 1 de 60")
+        barra = v.desplacament.verticalScrollBar()
+        barra.setValue(barra.maximum())
+        QTest.qWait(20)
+        self.assertIn(59, v.pagines_pintades())
+        self.assertNotIn(0, v.pagines_pintades())  # la primera, lluny, ja no
+        self.assertEqual(v.e_pagina.text(), "pàg. 60 de 60")
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_es_refresca_si_canvia(self):
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        escriu_pdf(self.vault / "Fonts/Real.pdf", 5)
+        for _ in range(40):
+            QTest.qWait(50)
+            if self.f.consulta.visor.font.n == 5:
+                break
+        self.assertEqual(self.f.consulta.visor.font.n, 5)
+
+    def test_imatge_al_panell(self):
+        self.assertTrue(self.f._obre_del_vault(self.entrada("Fonts/foto.png"), activat=True))
+        v = self.f.consulta.visor
+        self.assertEqual(v.font.n, 1)
+        self.assertLessEqual(v.factor(), 1.0)  # una imatge petita no s'eixampla
+        self.assertEqual(v._pagines[0].width(), 40)
+        self.assertEqual(self.oberts, [])
+
+    def test_un_clic_no_l_obre(self):
+        self.assertFalse(self.f._obre_del_vault(self.entrada("Fonts/foto.png"), activat=False))
+        self.assertIsNone(self.f.consulta.element)
+
+    def test_si_no_es_pot_llegir_s_obre_fora(self):
+        self.assertTrue(self.f._obre_del_vault(self.entrada("Fonts/Malmes.pdf"), activat=True))
+        self.assertEqual(self.oberts, [self.vault / "Fonts/Malmes.pdf"])
+        self.assertIsNone(self.f.consulta.element)
+
+    def test_amb_la_preferencia_apagada_s_obre_fora(self):
+        self.f.prefs.visor_intern = False
+        self.assertTrue(self.f._obre_del_vault(self.entrada("Fonts/foto.png"), activat=True))
+        self.assertEqual(self.oberts, [self.vault / "Fonts/foto.png"])
+        self.assertIsNone(self.f.consulta.element)
+        self.assertTrue(self.f._consulta_del_vault(self.entrada("Fonts/foto.png")))  # el menú, sí
+        self.assertTrue(self.f.consulta.es_fitxer())
+
+    def test_menu_contextual(self):
+        menu = QMenu()
+        self.f._menu_vault(menu, self.entrada("Fonts/foto.png"))
+        textos = [a.text() for a in menu.actions()]
+        self.assertIn("Obre al panell de &consulta", textos)
+        self.assertIn("&Obre amb el programa del sistema", textos)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_enllac_al_pdf(self):
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(self.f.editor.text_cru().index("[[Real") + 3)
+        self.f.editor.setTextCursor(cursor)
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Fonts/Real.pdf")
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")  # l'editor no canvia
+
+    def test_retirar_el_consultat_el_buida(self):
+        self.f.paperera_del_sistema = lambda cami: False
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        self.assertTrue(self.f.retira_del_vault(self.entrada("Fonts/foto.png")))
+        self.assertIsNone(self.f.consulta.element)
+        self.assertIsNone(self.f.consulta.visor.font)
+
+    def test_ves_al_panell_dona_el_focus_al_visor(self):
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        self.f.ves_a_consulta()
+        self.assertTrue(self.f.consulta.visor.desplacament.hasFocus())
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
