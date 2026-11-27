@@ -7,6 +7,7 @@ ompli la memòria ni trigui a obrir-se.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSize, QTimer, Qt, Signal
@@ -117,6 +118,12 @@ class VisorPagines(QWidget):
         self.zoom: float | None = None  # None: ajusta a l'amplada
         self._pagines: list[QLabel] = []
         self._amplades: list[int] = []  # en píxels lògics, la de cada pàgina amb el zoom d'ara
+        # On comença i on acaba cada pàgina dins del contingut. Es calcula en maquetar, i no
+        # es pregunta als ginys: fins que Qt no els col·loca, tots són a dalt de tot, i
+        # semblaria que es veuen totes (un PDF de 800 pàgines es pintava sencer en obrir-lo).
+        self._dalts: list[int] = []
+        self._baixos: list[int] = []
+        self._pintades: set[int] = set()
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -184,8 +191,10 @@ class VisorPagines(QWidget):
         if not conserva_posicio:
             self.zoom = None
         for p in self._pagines:
+            p.setParent(None)  # fora de la capsa ara: les noves no han d'anar darrere de les velles
             p.deleteLater()
         self._pagines = []
+        self._pintades.clear()
         if font is not None:
             for _i in range(font.n):
                 p = QLabel()
@@ -238,15 +247,21 @@ class VisorPagines(QWidget):
 
     def _maqueta(self) -> None:
         """La mida de cada pàgina amb el zoom d'ara; les imatges es tornen a pintar."""
-        self._amplades = []
+        self._amplades, self._dalts, self._baixos = [], [], []
+        for i in self._pintades:
+            self._pagines[i].clear()
+        self._pintades.clear()
         if self.font is not None:
             f = self.factor() * self.font.unitat
+            y = MARGE
             for i, p in enumerate(self._pagines):
                 w, h = self.font.mida(i)
                 mida = QSize(max(1, round(w * f)), max(1, round(h * f)))
                 self._amplades.append(mida.width())
+                self._dalts.append(y)
+                self._baixos.append(y + mida.height())
+                y += mida.height() + ESPAI
                 p.setFixedSize(mida)
-                p.clear()
         self.contingut.adjustSize()
         self._actualitza_barra()
         QTimer.singleShot(0, self._pinta_visibles)  # quan el desplaçament ja té la mida nova
@@ -259,19 +274,23 @@ class VisorPagines(QWidget):
         alcada = vista.height()
         lluny = alcada * PANTALLES_A_LA_MEMORIA
         ratio = self.devicePixelRatioF()
-        for i, p in enumerate(self._pagines):
-            y0, y1 = p.y(), p.y() + p.height()
-            if y1 >= dalt - alcada // 2 and y0 <= dalt + alcada * 3 // 2:  # es veu, o gairebé
-                if p.pixmap().isNull():
-                    imatge = self.font.pinta(i, max(1, round(self._amplades[i] * ratio)))
-                    pixmap = QPixmap.fromImage(imatge)
-                    pixmap.setDevicePixelRatio(ratio)
-                    p.setPixmap(pixmap)
-            elif (y1 < dalt - lluny or y0 > dalt + alcada + lluny) and not p.pixmap().isNull():
-                p.clear()
+        # Les que es veuen, o gairebé (mitja pantalla per dalt i per baix).
+        primera = max(0, bisect_right(self._baixos, dalt - alcada // 2))
+        darrera = bisect_right(self._dalts, dalt + alcada * 3 // 2)
+        for i in range(primera, min(darrera, len(self._pagines))):
+            if i not in self._pintades:
+                imatge = self.font.pinta(i, max(1, round(self._amplades[i] * ratio)))
+                pixmap = QPixmap.fromImage(imatge)
+                pixmap.setDevicePixelRatio(ratio)
+                self._pagines[i].setPixmap(pixmap)
+                self._pintades.add(i)
+        for i in [i for i in self._pintades
+                  if self._baixos[i] < dalt - lluny or self._dalts[i] > dalt + alcada + lluny]:
+            self._pagines[i].clear()
+            self._pintades.discard(i)
 
     def pagines_pintades(self) -> list[int]:
-        return [i for i, p in enumerate(self._pagines) if not p.pixmap().isNull()]
+        return sorted(self._pintades)
 
     def _desplacat(self, _valor: int) -> None:
         self._pinta_visibles()
@@ -280,10 +299,8 @@ class VisorPagines(QWidget):
     def pagina_actual(self) -> int:
         """La pàgina que ocupa el mig de la vista (0, la primera)."""
         mig = self.desplacament.verticalScrollBar().value() + self.desplacament.viewport().height() // 2
-        for i, p in enumerate(self._pagines):
-            if p.y() + p.height() + ESPAI >= mig:
-                return i
-        return max(0, len(self._pagines) - 1)
+        i = bisect_right(self._baixos, mig - ESPAI)
+        return min(i, max(0, len(self._pagines) - 1))
 
     def _actualitza_barra(self) -> None:
         actiu = self.font is not None

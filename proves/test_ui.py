@@ -3230,6 +3230,33 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(v.e_pagina.text(), "pàg. 60 de 60")
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_en_obrir_no_es_pinten_totes(self):
+        # Abans, el primer pintat arribava quan Qt encara no havia col·locat les pàgines: totes
+        # eren a dalt i es pintaven totes (un PDF de 800 pàgines trigava 28 s a obrir-se).
+        from noto.ui import visor
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 200)
+        pintades = []
+        original = visor.FontPdf.pinta
+        visor.FontPdf.pinta = lambda font, i, amplada: pintades.append(i) or original(font, i, amplada)
+        try:
+            self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llarg.pdf"))
+            QTest.qWait(50)
+        finally:
+            visor.FontPdf.pinta = original
+        self.assertIn(0, pintades)
+        self.assertLess(len(set(pintades)), 10)
+        self.assertLess(len(pintades), 30)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_on_comencen_les_pagines(self):
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 40)
+        v = self.f.consulta.visor
+        for nom in ("Llarg.pdf", "Real.pdf", "Llarg.pdf"):  # també després d'un altre PDF
+            self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts" / nom))
+            QTest.qWait(50)
+            self.assertEqual([p.y() for p in v._pagines], v._dalts, nom)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_es_refresca_si_canvia(self):
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
         escriu_pdf(self.vault / "Fonts/Real.pdf", 5)
