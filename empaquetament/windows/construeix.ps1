@@ -62,8 +62,11 @@ New-Item -ItemType Directory -Force dist\noto\pandoc | Out-Null
 Copy-Item $exe.FullName dist\noto\pandoc\
 Get-ChildItem $exe.DirectoryName -File | Where-Object { $_.Name -match "^(COPYING|COPYRIGHT)" } |
     Copy-Item -Destination dist\noto\pandoc\
-& dist\noto\pandoc\pandoc.exe --version | Select-Object -First 1
+# Tota la sortida, i després la primera línia: amb `| Select-Object -First 1` la canonada es
+# tanca mentre pandoc encara escriu, i pandoc acaba amb error encara que funcioni.
+$versioPandoc = & dist\noto\pandoc\pandoc.exe --version
 if ($LASTEXITCODE -ne 0) { throw "pandoc no funciona" }
+$versioPandoc | Select-Object -First 1
 
 Write-Host "== Prova d'arrencada"
 $p = Start-Process -FilePath "dist\noto\noto.exe" -ArgumentList "--prova-arrencada" -Wait -PassThru
