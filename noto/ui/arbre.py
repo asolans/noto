@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QAbstractItemView, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
 
 from ..nucli.vault import Entrada
 
@@ -31,6 +31,18 @@ def nom_visible(grup: str) -> str:
 _BASE = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
 
 
+class DelegatEspaiat(QStyledItemDelegate):
+    """Dona a cada fila un marge vertical proporcional a la lletra, perquè l'arbre no quedi
+    tan atapeït. Amb un delegat i no amb un full d'estil, perquè no trepitgi el tema."""
+
+    MARGE = 0.45  # fracció de l'alçada de la lletra, repartida a dalt i a baix
+
+    def sizeHint(self, option, index):
+        mida = super().sizeHint(option, index)
+        mida.setHeight(mida.height() + round(option.fontMetrics.height() * self.MARGE))
+        return mida
+
+
 class ArbreProjecte(QTreeWidget):
     # el capítol arrossegat i la posició on ha de quedar, comptada sense ell
     capitol_mogut = Signal(object, int)
@@ -46,6 +58,7 @@ class ArbreProjecte(QTreeWidget):
 
     def __init__(self):
         super().__init__()
+        self.setItemDelegate(DelegatEspaiat(self))
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setDropIndicatorShown(True)

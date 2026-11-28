@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, fields
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -35,6 +36,18 @@ from .config import config
 from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, FIXA, MIDA_MAXIMA, MIDA_MINIMA, MODES_MAQUINA, SALT
 
 IDIOMES = [("ca", "Català"), ("es", "Castellano")]
+MIDA_INTERFICIE_MAXIMA = 32  # punts; més enllà, les finestres i els diàlegs no hi caben
+
+_font_interficie_sistema: QFont | None = None
+
+
+def font_interficie_sistema() -> QFont:
+    """La lletra de la interfície que dona el sistema, presa la primera vegada que es demana
+    (abans que Noto la canviï amb la preferència `mida_interficie`)."""
+    global _font_interficie_sistema
+    if _font_interficie_sistema is None:
+        _font_interficie_sistema = QFont(QApplication.font())
+    return QFont(_font_interficie_sistema)
 
 
 @dataclass
@@ -58,6 +71,7 @@ class Preferencies:
     autodesat_s: int = 3
     # Aparença
     tema: str = temes.SISTEMA
+    mida_interficie: int = 0  # en punts, la lletra de menús, arbre i panells; 0: la del sistema
     # Recerca
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
     # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
@@ -80,12 +94,14 @@ class Preferencies:
         "autodesat": "desat/autodesat",
         "autodesat_s": "desat/autodesat_s",
         "tema": "aparenca/tema",
+        "mida_interficie": "aparenca/mida_interficie",
         "visor_intern": "recerca/visor_intern",
         "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
     # Límits dels valors numèrics: el que en surt es retalla.
-    LIMITS = {"espai_paragrafs": (0, 200), "font_mida": (0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60)}
+    LIMITS = {"espai_paragrafs": (0, 200), "font_mida": (0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60),
+              "mida_interficie": (0, MIDA_INTERFICIE_MAXIMA)}
 
     @classmethod
     def llegeix(cls) -> "Preferencies":
@@ -251,6 +267,12 @@ class DialegPreferencies(QDialog):
         ))
         nota.setWordWrap(True)
         f.addRow(nota)
+        self.mida_interficie = QSpinBox(suffix=" pt")
+        self.mida_interficie.setRange(MIDA_MINIMA, MIDA_INTERFICIE_MAXIMA)
+        self.mida_interficie.setToolTip(_(
+            "La lletra dels menús, l'arbre del projecte, els panells i els diàlegs. "
+            "La del text de l'editor es tria a la pestanya Editor."))
+        f.addRow(_("Mida de la lletra de la interfície:"), self.mida_interficie)
         pestanyes.addTab(aparenca, _("Aparença"))
 
         # -- Recerca
@@ -312,7 +334,7 @@ class DialegPreferencies(QDialog):
             for senyal in (
                 self.familia.currentFontChanged, self.mida.valueChanged,
                 self.columna.valueChanged, self.espai.valueChanged, self.tema.currentIndexChanged,
-                self.plega.toggled,
+                self.plega.toggled, self.mida_interficie.valueChanged,
             ):
                 senyal.connect(lambda *_: self._vista_previa(self.valors()))
 
@@ -339,6 +361,9 @@ class DialegPreferencies(QDialog):
         self.autodesat.setEnabled(p.autodesat)
         i = self.tema.findData(p.tema)
         self.tema.setCurrentIndex(i if i >= 0 else 0)
+        # Com la mida de l'editor: es mostra la del sistema i, si no es toca, es conserva el 0.
+        self.mida_interficie.setValue(p.mida_interficie or font_interficie_sistema().pointSize())
+        self._mida_interficie_mostrada = self.mida_interficie.value()
         self.visor_intern.setChecked(p.visor_intern)
         self._dreceres_mostrades = {}
         for id_, _nom, defecte in self._accions:
@@ -404,6 +429,9 @@ class DialegPreferencies(QDialog):
             autodesat=self.autodesat_actiu.isChecked(),
             autodesat_s=self.autodesat.value(),
             tema=self.tema.currentData(),
+            mida_interficie=(self._mostrades.mida_interficie
+                             if self.mida_interficie.value() == self._mida_interficie_mostrada
+                             else self.mida_interficie.value()),
             visor_intern=self.visor_intern.isChecked(),
             dreceres=self._dreceres(self._mostrades),
         )

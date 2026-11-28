@@ -106,7 +106,7 @@ class PanellCercaProjecte(QWidget):
         self.resultat: cp.Resultat | None = None
 
         titol = QLabel(_("Cerca a tot el projecte"))
-        f = titol.font()
+        f = QFont()  # només la negreta: la mida segueix la de la interfície
         f.setBold(True)
         titol.setFont(f)
         b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))

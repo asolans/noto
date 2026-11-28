@@ -450,6 +450,37 @@ class Finestra(BaseFinestra):
         self.assertEqual(nova.editor.font().family(), e.font().family())
         nova.close()
 
+    def test_mida_interficie(self):
+        from noto.ui.preferencies import DialegPreferencies, Preferencies, font_interficie_sistema
+
+        sistema = font_interficie_sistema().pointSize()
+        editor = self.f.editor.font().pointSize()
+        mida = sistema + 4
+        try:
+            # el diàleg mostra la del sistema i, si no es toca, es queda amb el 0
+            d = DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte)
+            self.assertEqual(d.mida_interficie.value(), sistema)
+            self.assertEqual(d.valors().mida_interficie, 0)
+            d.mida_interficie.setValue(mida)
+            self.assertEqual(d.valors().mida_interficie, mida)
+            self.f.prefs = d.valors()
+            self.f.aplica_preferencies()
+            self.assertEqual(QApplication.font().pointSize(), mida)
+            QApplication.processEvents()  # el canvi arriba als widgets amb un esdeveniment
+            self.assertEqual(self.f.arbre.font().pointSize(), mida)
+            self.assertEqual(self.f.consulta.titol.font().pointSize(), mida)  # en negreta, però la mateixa mida
+            self.assertTrue(self.f.consulta.titol.font().bold())
+            self.assertEqual(self.f.editor.font().pointSize(), editor)  # l'editor té la seva
+            self.f.prefs.desa()
+            self.assertEqual(Preferencies.llegeix().mida_interficie, mida)
+            # 0: torna la del sistema
+            self.f.prefs = Preferencies()
+            self.f.aplica_preferencies()
+            self.assertEqual(QApplication.font().pointSize(), sistema)
+        finally:
+            Preferencies().desa()
+            self.f.aplica_mida_interficie(0)
+
     def test_preferencies(self):
         from noto.ui.preferencies import DialegPreferencies, Preferencies
 

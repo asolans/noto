@@ -80,7 +80,7 @@ from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV
 from .paleta import Entrada, Paleta
 from .posicions import Posicions
 from .vaults import Vaults
-from .preferencies import DialegPreferencies, Preferencies, tecles
+from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
 from . import icones, temes
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
@@ -972,6 +972,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_enfocament(p.enfocament)
         self.editor.posa_plega_capcalera(p.plega_capcalera)
         self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
+        self.aplica_mida_interficie(p.mida_interficie)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
             # es torna a posar (el fons, palette(base)) i es refan els colors.
@@ -1014,6 +1015,19 @@ class FinestraPrincipal(QMainWindow):
         setattr(self.prefs, nom, valor)
         self.prefs.desa()
         self.aplica_preferencies()
+
+    @staticmethod
+    def aplica_mida_interficie(mida: int) -> None:
+        """La lletra de tota la interfície (menús, arbre, panells, diàlegs). L'editor i el panell
+        de consulta tenen la seva (`posa_font`) i no canvien."""
+        app = QApplication.instance()
+        if app is None:
+            return
+        font = font_interficie_sistema()
+        if mida:
+            font.setPointSize(mida)
+        if app.font() != font:
+            app.setFont(font)
 
     def _vista_previa(self, prefs: Preferencies) -> None:
         """Mostra a l'editor la lletra i els espais del diàleg, sense desar res."""

@@ -14,6 +14,7 @@ from collections import Counter
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -85,7 +86,7 @@ class PanellMarques(QWidget):
         self._cau: dict[object, tuple[str, list[rv.Marca]]] = {}  # cada capítol, mentre no canviï
 
         titol = QLabel(_("Marques"))
-        f = titol.font()
+        f = QFont()  # només la negreta: la mida segueix la de la interfície
         f.setBold(True)
         titol.setFont(f)
         b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))

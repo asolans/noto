@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QPalette
+from PySide6.QtGui import QAction, QFont, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import _
@@ -67,7 +67,7 @@ class PanellConsulta(QWidget):
 
         self.titol = QLabel()
         self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        f = self.titol.font()
+        f = QFont()  # només la negreta: la mida segueix la de la interfície
         f.setBold(True)
         self.titol.setFont(f)
         self.titol.setMinimumWidth(1)  # un títol llarg no eixampla el panell

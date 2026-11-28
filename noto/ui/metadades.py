@@ -8,6 +8,7 @@ Un camp s'aplica en sortir-ne o amb Retorn, no a cada tecla.
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QLocale, QObject, Qt, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
@@ -85,7 +86,7 @@ class PanellMetadades(QScrollArea):
         self.g_capitol = QGroupBox(_("Capítol"))
         f = self._formulari(self.g_capitol)
         self.c_titol = QLabel(wordWrap=True)
-        font = self.c_titol.font()
+        font = QFont()  # només la negreta: la mida segueix la de la interfície
         font.setBold(True)
         self.c_titol.setFont(font)
         f.addRow(self.c_titol)
