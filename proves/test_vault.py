@@ -339,3 +339,86 @@ class MoureAlVault(unittest.TestCase):
         afectats = [vault.EnllacAfectat(self.arrel / "n.md", "[[Fonts/X]]", self.arrel / "X.md", i, i + 11, "[[X]]")
                     for i in (norm.index("[["), norm.rindex("[["))]
         self.assertEqual(vault.reescriu_cru(cru, afectats), "u\r\nx [[X]]\r\ny\n[[X]]")
+
+
+class CanviarElNom(unittest.TestCase):
+    """Canviar el nom d'un fitxer o d'una carpeta del vault: un cas de moure (§19)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.arrel = Path(self._tmp.name)
+        for relatiu, text in (("Fonts/Llibre.md", "[[Idea]] i ![[Fonts/sub/foto.png|200]]"),
+                              ("Fonts/sub/foto.png", "x"), ("Idea.md", "[[Llibre#Cap|el llibre]] [[Llibre.md]]"),
+                              ("Arxiu/Md.md", "[l](../Fonts/Llibre.md) [i](../Idea.md#a) [[Fonts/sub/foto.png]]"),
+                              ("Altre.md", "")):
+            cami = self.arrel / relatiu
+            cami.parent.mkdir(parents=True, exist_ok=True)
+            cami.write_text(text, encoding="utf-8", newline="\n")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def nous(self, cami, nom, format_="shortest"):
+        cami = self.arrel / cami
+        textos = vault.Textos(self.arrel).textos()
+        return [(e.nota.relative_to(self.arrel).as_posix(), e.text, e.nou) for e in vault.enllacos_afectats(
+            self.arrel, textos, cami, cami.parent, format_, nom)]
+
+    def test_canvia_el_nom(self):
+        desti = vault.canvia_nom(self.arrel, self.arrel / "Fonts/Llibre.md", "Obra.md")
+        self.assertEqual(desti, self.arrel / "Fonts/Obra.md")
+        self.assertFalse((self.arrel / "Fonts/Llibre.md").exists())
+        desti = vault.canvia_nom(self.arrel, self.arrel / "Fonts", "Bibliografia")
+        self.assertTrue((self.arrel / "Bibliografia/sub/foto.png").is_file())
+        # Només les majúscules: no topa amb ell mateix.
+        desti = vault.canvia_nom(self.arrel, self.arrel / "Idea.md", "IDEA.md")
+        self.assertEqual([p.name for p in self.arrel.iterdir() if p.name.casefold() == "idea.md"], ["IDEA.md"])
+
+    def test_el_que_no_es_pot(self):
+        A = self.arrel
+        with self.assertRaises(vault.JaHiEs) as e:
+            vault.canvia_nom(A, A / "Idea.md", "altre.md")
+        self.assertEqual(e.exception.cami, A / "Altre.md")
+        for nom in ("Idea.md", "", ".amagat.md", "a/b.md", "a\\b.md", "què?.md", "a#b.md", "[x].md", "acaba."):
+            with self.subTest(nom=nom):
+                with self.assertRaises(vault.NoEsPotMoure):
+                    vault.canvia_nom(A, A / "Idea.md", nom)
+        with self.assertRaises(vault.NoEsPotMoure):
+            vault.canvia_nom(A, A, "vault")  # l'arrel
+        self.assertEqual((A / "Idea.md").read_text(encoding="utf-8"), "[[Llibre#Cap|el llibre]] [[Llibre.md]]")
+        # Moure un fitxer que ja es diu així (amb #) continua valent: el nom no es mira.
+        (A / "a#b.md").write_text("", encoding="utf-8", newline="\n")
+        self.assertEqual(vault.mou(A, A / "a#b.md", A / "Arxiu"), A / "Arxiu/a#b.md")
+
+    def test_nom_amb_extensio(self):
+        self.assertEqual(vault.nom_amb_extensio(self.arrel / "Idea.md", "Nova"), "Nova.md")
+        self.assertEqual(vault.nom_amb_extensio(self.arrel / "Idea.md", "Nova.MD"), "Nova.MD")
+        self.assertEqual(vault.nom_amb_extensio(self.arrel / "Fonts/sub/foto.png", " retrat "), "retrat.png")
+        self.assertEqual(vault.nom_amb_extensio(self.arrel / "Fonts", "Llibres.v2"), "Llibres.v2")
+
+    def test_els_enllacos_que_hi_porten(self):
+        # Un [[nom]] únic ja no es troba pel nom: també es reescriu (no en moure).
+        self.assertEqual(self.nous("Fonts/Llibre.md", "Obra.md"), [
+            ("Arxiu/Md.md", "[l](../Fonts/Llibre.md)", "[l](../Fonts/Obra.md)"),
+            ("Idea.md", "[[Llibre#Cap|el llibre]]", "[[Obra#Cap|el llibre]]"),
+            ("Idea.md", "[[Llibre.md]]", "[[Obra.md]]"),
+        ])
+        self.assertEqual(self.nous("Idea.md", "Pensament.md"), [
+            ("Arxiu/Md.md", "[i](../Idea.md#a)", "[i](../Pensament.md#a)"),
+            ("Fonts/Llibre.md", "[[Idea]]", "[[Pensament]]"),
+        ])
+        # Un adjunt, amb l'extensió i el que porta darrere.
+        self.assertEqual(self.nous("Fonts/sub/foto.png", "retrat.png"), [
+            ("Arxiu/Md.md", "[[Fonts/sub/foto.png]]", "[[retrat.png]]"),
+            ("Fonts/Llibre.md", "![[Fonts/sub/foto.png|200]]", "![[retrat.png|200]]"),
+        ])
+        absoluts = self.nous("Fonts/sub/foto.png", "retrat.png", "absolute")
+        self.assertIn(("Arxiu/Md.md", "[[Fonts/sub/foto.png]]", "[[Fonts/sub/retrat.png]]"), absoluts)
+        # Una carpeta: els camins que hi passen, i els Markdown relatius.
+        self.assertEqual(self.nous("Fonts", "Obres"), [
+            ("Arxiu/Md.md", "[[Fonts/sub/foto.png]]", "[[foto.png]]"),
+            ("Arxiu/Md.md", "[l](../Fonts/Llibre.md)", "[l](../Obres/Llibre.md)"),
+            ("Fonts/Llibre.md", "![[Fonts/sub/foto.png|200]]", "![[foto.png|200]]"),
+        ])
+        # Només les majúscules: tot es continua trobant.
+        self.assertEqual(self.nous("Idea.md", "IDEA.md"), [])

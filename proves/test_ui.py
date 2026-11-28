@@ -1856,6 +1856,28 @@ class Temes(BaseFinestra):
         # El gris clar del text (#c8c8c8), no el negre del text de la finestra, que sobre el blau no es veu.
         self.assertTrue(all(c.lightness() > 180 for c in colors), [c.name() for c in colors])
 
+    def test_els_separadors_dels_menus_es_veuen(self):
+        from PySide6.QtGui import QImage, QPainter, QPalette
+        from PySide6.QtWidgets import QStyle, QStyleOptionMenuItem
+        from noto.ui import temes
+        # Amb el tema del sistema, si és Fusion (al Flatpak, sempre), també es fa servir EstilTema.
+        if QApplication.style().baseStyle().name().lower() == "fusion":
+            self.assertIsInstance(QApplication.style(), temes.EstilTema)
+        for codi in ("fosc", "fosc_pur", "clar", "wordperfect"):
+            self.f.accions[f"tema_{codi}"].trigger()
+            imatge = QImage(100, 9, QImage.Format.Format_RGB32)
+            fons = QApplication.palette().color(QPalette.ColorRole.Window)
+            imatge.fill(fons)
+            opcio = QStyleOptionMenuItem()
+            opcio.rect = imatge.rect()
+            opcio.palette = QApplication.palette()
+            opcio.menuItemType = QStyleOptionMenuItem.MenuItemType.Separator
+            pintor = QPainter(imatge)
+            QApplication.style().drawControl(QStyle.ControlElement.CE_MenuItem, opcio, pintor)
+            pintor.end()
+            ratlla = imatge.pixelColor(50, 4)
+            self.assertGreater(abs(ratlla.lightness() - fons.lightness()), 40, (codi, ratlla.name(), fons.name()))
+
     def test_es_recorda(self):
         from noto.ui.preferencies import Preferencies
         self.f.accions["tema_fosc"].trigger()
@@ -3235,7 +3257,7 @@ class VaultDeRecerca(BaseVault):
         obert = self.f.element
         idea = self.fill(self.grup_recerca(), "Idea")
         self.f.arbre.setCurrentItem(idea)
-        self.assertIsNone(self.f._element_seleccionat())  # F2 i la resta no hi fan res
+        self.assertIsNone(self.f._element_seleccionat())  # cap element del projecte
         self.assertTrue(self.f.retira_element())  # Supr: la nota, no el capítol obert
         self.assertFalse((self.vault / "Idea.md").exists())
         self.assertTrue((self.vault / ".trash/Idea.md").exists())
@@ -3531,6 +3553,147 @@ class MoureAlVault(BaseVault):
         self.assertTrue(self.f.enrere())  # l'historial porta a la nota, on és ara
         self.assertIs(self.f.element, nota)
         self.assertEqual(nota.cami, self.vault / "Arxiu/Idea.md")
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class CanviarElNomAlVault(BaseVault):
+    """Canviar el nom d'un fitxer o d'una carpeta del vault, amb els enllaços (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.avisos = []
+        self.f.avisa_no_es_pot_moure = self.avisos.append
+        self.preguntes = []
+        self.respon(True)
+        self.noms = []
+        self.nom("Obra")
+        self.tria()
+
+    def respon(self, resposta):
+        self.f.pregunta_canvia_nom_amb_enllacos = lambda relatiu, nom, afectats: self.preguntes.append(
+            (relatiu, nom, [(e.text, e.nou) for e in afectats])) or resposta
+
+    def nom(self, nom):
+        self.f.demana_nom_vault = lambda relatiu, actual: self.noms.append((relatiu, actual)) or nom
+
+    def item(self, relatiu):
+        item = self.f._item_del_vault(self.vault / relatiu)
+        self.assertIsNotNone(item, relatiu)
+        return item
+
+    def accio_del_menu(self, relatiu):
+        self.f.arbre.setCurrentItem(self.item(relatiu))
+        menu = self.f.menu_arbre()
+        return next(a for a in menu.actions() if a.text().startswith("Canvia el &nom…"))
+
+    def test_des_del_menu_amb_els_enllacos(self):
+        fitxa = self.vault / "Fonts/Fitxa.md"
+        fitxa.write_bytes("Vegeu [[Llibre#Cap|el llibre]]\r\ni [l](Llibre.md).\r\n".encode())
+        accio = self.accio_del_menu("Fonts/Llibre.md")
+        self.assertIn("F2", accio.text())  # la drecera de canvia_titol
+        accio.trigger()
+        self.assertEqual(self.noms, [("Fonts/Llibre.md", "Llibre")])  # sense l'extensió
+        self.assertEqual(self.preguntes, [("Fonts/Llibre.md", "Obra.md", [
+            ("[[Llibre#Cap|el llibre]]", "[[Obra#Cap|el llibre]]"), ("[l](Llibre.md)", "[l](Obra.md)")])])
+        self.assertFalse((self.vault / "Fonts/Llibre.md").exists())
+        self.assertTrue((self.vault / "Fonts/Obra.md").is_file())
+        self.assertEqual(fitxa.read_bytes().decode(), "Vegeu [[Obra#Cap|el llibre]]\r\ni [l](Obra.md).\r\n")
+        from noto.ui.arbre import ROL_VAULT
+        self.assertEqual(self.fill(self.item("Fonts"), "Obra").data(0, ROL_VAULT).cami, self.vault / "Fonts/Obra.md")
+        missatge = self.f.statusBar().currentMessage()
+        self.assertIn("Fonts/Llibre.md ara es diu Obra.md.", missatge)
+        self.assertIn("S'han actualitzat 2 enllaços de 1 nota.", missatge)
+        self.assertTrue(any((self.vault / ".versions").rglob("Fitxa.*.md")))  # abans de tocar-la (P4)
+
+    def test_sense_actualitzar_els_enllacos_o_fent_s_hi_enrere(self):
+        idea = self.vault / "Idea.md"
+        idea.write_text("[[Llibre]]", encoding="utf-8", newline="\n")
+        self.respon(None)
+        self.accio_del_menu("Fonts/Llibre.md").trigger()
+        self.assertTrue((self.vault / "Fonts/Llibre.md").is_file())  # no s'hi ha fet res
+        self.respon(False)
+        self.accio_del_menu("Fonts/Llibre.md").trigger()
+        self.assertTrue((self.vault / "Fonts/Obra.md").is_file())
+        self.assertEqual(idea.read_text(encoding="utf-8"), "[[Llibre]]")
+        self.assertIn("no s'han actualitzat", self.f.statusBar().currentMessage())
+
+    def test_f2_a_la_nota_oberta(self):
+        llibre = self.vault / "Fonts/Llibre.md"
+        llibre.write_text("Vegeu [foto](sub/foto.png) i [[Llibre#Cap]].", encoding="utf-8", newline="\n")
+        nota = self.f.nota_del_vault(llibre)
+        self.assertTrue(self.f.obre_element(nota))
+        self.escriu_al_final(" Sense desar.")
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
+        self.assertTrue(self.f.canvia_titol())  # F2 amb la selecció al vault
+        nou = self.vault / "Fonts/Obra.md"
+        self.assertIs(self.f.element, nota)
+        self.assertEqual(nota.cami, nou)
+        self.assertEqual(self.f.editor.text_cru(), "Vegeu [foto](sub/foto.png) i [[Obra#Cap]]. Sense desar.")
+        self.assertEqual(nou.read_text(encoding="utf-8"), self.f.editor.text_cru())
+        self.assertFalse(self.f.editor.document().isModified())
+        self.assertIn(str(nou), self.f._vigilant.files())
+        self.assertEqual(self.f.posicions.darrer(self.vault), "Fonts/Obra.md")
+        self.assertIs(self.f.arbre.currentItem(), self.item("Fonts/Obra.md"))
+        self.f.editor.undo()  # un sol pas de desfer
+        self.assertEqual(self.f.editor.text_cru(), "Vegeu [foto](sub/foto.png) i [[Llibre#Cap]]. Sense desar.")
+
+    def test_una_carpeta_i_un_adjunt(self):
+        fitxa = self.vault / "Idea.md"
+        fitxa.write_text("![[Fonts/sub/foto.png]] [[Fonts/Llibre]]", encoding="utf-8", newline="\n")
+        from PySide6.QtGui import QImage
+        imatge = QImage(4, 4, QImage.Format.Format_RGB32)
+        imatge.fill(0)
+        self.assertTrue(imatge.save(str(self.vault / "Fonts/sub/foto.png"), "PNG"))
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/sub/foto.png"))
+        self.item("Fonts/sub").setExpanded(True)
+        self.nom("Bibliografia")
+        # A Windows, una carpeta vigilada (la de la foto, al panell) no deixa moure les que la
+        # contenen: mentre es mou, no s'hi ha de vigilar res.
+        from noto.nucli import vault as vlt
+        mou, vigilats = vlt.mou, []
+        def mou_i_mira(*a):
+            vigilats.extend(c for w in (self.f._vigilant, self.f.consulta._vigilant)
+                            for c in w.files() + w.directories())
+            return mou(*a)
+        self.assertIn(str(self.vault / "Fonts/sub"), self.f.consulta._vigilant.directories())
+        vlt.mou = mou_i_mira
+        try:
+            self.accio_del_menu("Fonts").trigger()
+        finally:
+            vlt.mou = mou
+        self.assertFalse([c for c in vigilats if Path(c).is_relative_to(self.vault / "Fonts")], vigilats)
+        self.assertIn(str(self.vault / "Bibliografia/sub"), self.f.consulta._vigilant.directories())
+        self.assertEqual(self.noms[-1], ("Fonts", "Fonts"))
+        self.assertTrue((self.vault / "Bibliografia/sub/foto.png").is_file())
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "![[foto.png]] [[Llibre]]")
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Bibliografia/sub/foto.png")
+        self.assertTrue(self.item("Bibliografia/sub").isExpanded())  # el que era desplegat, ho continua sent
+        self.nom("retrat.png")  # amb l'extensió: no es repeteix
+        self.accio_del_menu("Bibliografia/sub/foto.png").trigger()
+        self.assertEqual(self.noms[-1], ("Bibliografia/sub/foto.png", "foto"))
+        self.assertTrue((self.vault / "Bibliografia/sub/retrat.png").is_file())
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "![[retrat.png]] [[Llibre]]")
+
+    def test_el_que_no_es_pot(self):
+        (self.vault / "Fonts/Obra.md").write_text("altra", encoding="utf-8", newline="\n")
+        self.nom("OBRA")
+        self.accio_del_menu("Fonts/Llibre.md").trigger()
+        self.assertEqual(len(self.avisos), 1)
+        self.assertIn("Obra.md", self.avisos[-1])
+        for nom in ("a/b", ".amagat", "què?", "a#b"):
+            self.nom(nom)
+            self.accio_del_menu("Fonts/Llibre.md").trigger()
+            self.assertIn("no pot ser el nom", self.avisos[-1])
+        self.nom(None)  # s'hi fa enrere
+        self.accio_del_menu("Fonts/Llibre.md").trigger()
+        self.nom("Llibre")  # el mateix: no fa res ni avisa
+        self.accio_del_menu("Fonts/Llibre.md").trigger()
+        self.assertEqual(len(self.avisos), 5)
+        self.assertTrue((self.vault / "Fonts/Llibre.md").is_file())
+        self.assertEqual(self.preguntes, [])
+        # El grup Recerca (l'arrel) no en té.
+        self.f.arbre.setCurrentItem(self.grup_recerca())
+        self.assertFalse(any(a.text().startswith("Canvia el &nom") for a in self.f.menu_arbre().actions()))
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -4318,6 +4481,59 @@ class GestioDelVault(BaseFinestra):
         from noto.ui.arbre import ROL_GRUP
         return next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
                     if self.f.arbre.topLevelItem(i).data(0, ROL_GRUP) == "recerca")
+
+    @staticmethod
+    def textos(menu):
+        """Les entrades del menú, amb «—» als separadors."""
+        return ["—" if a.isSeparator() else a.text().split("\t")[0] for a in menu.actions()]
+
+    def test_el_menu_va_per_conceptes(self):
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
+        self.assertEqual(self.textos(self.f.menu_arbre()), [
+            "Obre a l'&editor", "Obre al panell de &consulta", "Obre un &terminal aquí", "—",
+            "&Nota nova…", "Canvia el &nom…", "—",
+            "&Retira a la paperera…", "—",
+            self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
+            self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
+        self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
+        self.assertEqual(self.textos(self.f.menu_arbre())[:4], ["Obre un &terminal aquí", "—", "&Nota nova…", "—"])
+        # Al projecte, el mateix ordre: obrir, crear, canviar, retirar i la vista.
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
+        n = self.f.accions
+        self.assertEqual(self.textos(self.f.menu_arbre()), [
+            "Consulta al panell", "Obre un &terminal aquí", "—",
+            n["nou_capitol"].text(), n["nova_fitxa"].text(), "—",
+            n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
+            n["retira"].text(), "—",
+            n["plega_tot"].text(), n["desplega_tot"].text()])
+
+    def test_obre_un_terminal_aqui(self):
+        oberts = []
+        self.f.obre_terminal = oberts.append
+        for relatiu, carpeta in (("Fonts/Llibre.md", "Fonts"), ("Fonts", "Fonts"), ("", "")):
+            self.accio_del_menu(relatiu, "Obre un &terminal aquí").trigger()
+            self.assertEqual(oberts[-1], self.vault / carpeta)
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))  # un capítol: la seva carpeta
+        next(a for a in self.f.menu_arbre().actions() if a.text() == "Obre un &terminal aquí").trigger()
+        self.assertEqual(oberts[-1], self.f.projecte.capitols[0].cami.parent)
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit())  # el grup: la carpeta manuscrit/
+        next(a for a in self.f.menu_arbre().actions() if a.text() == "Obre un &terminal aquí").trigger()
+        self.assertEqual(oberts[-1], self.f.projecte.arrel / "manuscrit")
+
+    def test_el_terminal_que_no_arrenca(self):
+        from noto.ui import terminal
+        avisos = []
+        from PySide6.QtWidgets import QMessageBox
+        original_obre, original_avis = terminal.obre, QMessageBox.warning
+        terminal.obre = lambda carpeta: False
+        QMessageBox.warning = lambda *a: avisos.append(a[2])
+        try:
+            self.assertFalse(self.f.obre_terminal(self.vault / "Fonts"))
+            self.assertFalse(self.f.obre_terminal(self.vault / "no-hi-es"))
+        finally:
+            terminal.obre, QMessageBox.warning = original_obre, original_avis
+        self.assertEqual(len(avisos), 2)
+        self.assertIn("ja no hi és", avisos[1])
 
     def test_retira_a_la_paperera_del_sistema(self):
         self.accio_del_menu("Fonts/Article.pdf", "&Retira a la paperera…").trigger()

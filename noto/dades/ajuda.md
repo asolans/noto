@@ -98,7 +98,11 @@ al costat del capítol; *Ves → Consulta un document…* també troba les notes
 Amb el botó dret també es crea una *Nota nova* a la carpeta seleccionada (només el nom: el
 `.md` s'hi posa sol; Ctrl+Maj+N fa el mateix dins del vault) i es retira un fitxer o una
 carpeta a la paperera (Supr), la del sistema o la `.trash/` del vault, com ho tingui Obsidian.
+*Canvia el nom* (F2) canvia el d'un fitxer o d'una carpeta (l'extensió es conserva), i
+arrossegar-los a una altra carpeta els hi mou; en tots dos casos, Noto actualitza els enllaços
+que hi portaven, com Obsidian.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
+*Obre un terminal aquí* (botó dret, també als capítols i les fitxes) obre el terminal a la carpeta del document.
 
 ## Enllaços
 

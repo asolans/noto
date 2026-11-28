@@ -20,6 +20,10 @@ finish-args:
   # Noto les ha de poder llegir senceres (P1, P6, `01 - Format.md`, §19).
   # Sense xarxa (P11).
   - --filesystem=host
+  # Botó dret de l'arbre → Obre un terminal aquí: el terminal és el de l'ordinador,
+  # amb `flatpak-spawn --host` (`noto/ui/terminal.py`). Deixa executar programes
+  # fora del paquet; decidit el 2026-11-28 (`02 - Empaquetament.md`).
+  - --talk-name=org.freedesktop.Flatpak
   - --env=QT_QPA_PLATFORM=wayland;xcb
 modules:
   - name: pyside6

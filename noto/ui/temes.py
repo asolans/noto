@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory
+from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory, QStyleOptionMenuItem
 
 from ..i18n import _
 
@@ -155,16 +155,39 @@ def colors_editor(tema: str | None = None) -> dict[str, QColor]:
     return {clau: QColor(c) for clau, c in EDITOR.get(tema or actual(), {}).items()}
 
 
-class EstilTema(QProxyStyle):
-    """Fusion, amb les fletxes de plegar dels arbres del color del text de la vista.
+def color_separador(pal: QPalette, grup: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> QColor:
+    """El de les ratlles que separen els grups d'un menú: entre el fons i el text."""
+    fons, text = pal.color(grup, R.Window), pal.color(grup, R.WindowText)
+    t = 0.35
+    return QColor(round(fons.red() * (1 - t) + text.red() * t), round(fons.green() * (1 - t) + text.green() * t),
+                  round(fons.blue() * (1 - t) + text.blue() * t))
 
-    Fusion les pinta amb el color del text de la finestra, que és el mateix que el
+
+class EstilTema(QProxyStyle):
+    """Fusion, amb les fletxes de plegar dels arbres del color del text de la vista i els
+    separadors dels menús visibles.
+
+    Fusion pinta les fletxes amb el color del text de la finestra, que és el mateix que el
     de la vista en gairebé tots els temes; a WordPerfect, no (text negre sobre gris a
-    la finestra, gris sobre blau a la vista) i les fletxes no es veien.
+    la finestra, gris sobre blau a la vista) i les fletxes no es veien. Els separadors,
+    amb un color tret del fons enfosquit: amb un fons fosc (el tema fosc del sistema, al
+    Flatpak) no es veien.
     """
 
     def __init__(self):
         super().__init__("Fusion")
+
+    def drawControl(self, element, opcio, pintor, giny=None) -> None:
+        if element == QStyle.ControlElement.CE_MenuItem and isinstance(opcio, QStyleOptionMenuItem) \
+                and opcio.menuItemType == QStyleOptionMenuItem.MenuItemType.Separator and not opcio.text:
+            pintor.save()
+            pintor.setPen(color_separador(opcio.palette))
+            r = opcio.rect
+            y = r.center().y()
+            pintor.drawLine(r.left() + 4, y, r.right() - 4, y)
+            pintor.restore()
+            return
+        super().drawControl(element, opcio, pintor, giny)
 
     def drawPrimitive(self, element, opcio, pintor, giny=None) -> None:
         if element == QStyle.PrimitiveElement.PE_IndicatorBranch:
@@ -216,14 +239,24 @@ def aplica(tema: str) -> bool:
     if app is None:
         return False
     tema = tema if tema in COLORS else SISTEMA
-    if tema == actual():
-        return False
-    if _Estat.estil is None:
+    primer = _Estat.estil is None
+    if primer:
         _Estat.estil = app.style().name()
         _Estat.paleta = QPalette(app.palette())
+    if tema == actual():
+        if primer and tema == SISTEMA and _Estat.estil.casefold() == "fusion":
+            # Fusion del sistema (al Flatpak, sempre): el mateix, amb els separadors visibles.
+            # La paleta no es posa: continua seguint la de l'escriptori (fosca o clara).
+            _Estat.estil_tema = EstilTema()
+            app.setStyle(_Estat.estil_tema)
+        return False
     hints = QGuiApplication.styleHints()
     if tema == SISTEMA:
-        app.setStyle(QStyleFactory.create(_Estat.estil) or _Estat.estil)
+        if _Estat.estil.casefold() == "fusion":
+            _Estat.estil_tema = EstilTema()
+            app.setStyle(_Estat.estil_tema)
+        else:
+            app.setStyle(QStyleFactory.create(_Estat.estil) or _Estat.estil)
         app.setPalette(_Estat.paleta)
         hints.unsetColorScheme()
     else:

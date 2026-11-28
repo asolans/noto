@@ -251,38 +251,69 @@ class JaHiEs(NoEsPotMoure):
         self.cami = cami
 
 
-def desti_de(arrel: Path, cami: Path, carpeta: Path) -> Path:
-    """On aniria a parar `cami` si es mou a `carpeta`, o `NoEsPotMoure` si no es pot."""
+NO_VALEN_AL_NOM = frozenset('/\\*"<>:|?#^[]')
+
+
+def nom_valid(nom: str) -> bool:
+    """Si `nom` pot ser el nom d'un fitxer o d'una carpeta en canviar-lo (§19): no buit, sense
+    punt al davant ni al darrere, sense els caràcters que Windows no admet ni els que trenquen
+    un enllaç (`# ^ [ ] |`)."""
+    return bool(nom) and nom == nom.strip() and not nom.startswith(".") and not nom.endswith(".") \
+        and not (NO_VALEN_AL_NOM & set(nom))
+
+
+def nom_amb_extensio(cami: Path, nom: str) -> str:
+    """El nom sencer quan es canvia el de `cami` per `nom`: un fitxer conserva l'extensió (si
+    `nom` ja la porta, no es repeteix); una carpeta, tal com és."""
+    nom = nom.strip()
+    if cami.is_dir() or not cami.suffix or nom.casefold().endswith(cami.suffix.casefold()):
+        return nom
+    return nom + cami.suffix
+
+
+def desti_de(arrel: Path, cami: Path, carpeta: Path, nom: str | None = None) -> Path:
+    """On aniria a parar `cami` si es mou a `carpeta` (amb el nom `nom`, si se li canvia), o
+    `NoEsPotMoure` si no es pot."""
     arrel, cami, carpeta = Path(arrel), Path(cami), Path(carpeta)
+    canvi_de_nom = nom is not None
+    nom = nom if canvi_de_nom else cami.name
     if cami == arrel or not cami.is_relative_to(arrel) or not carpeta.is_relative_to(arrel):
         raise NoEsPotMoure("fora del vault")
     if any(p.startswith(".") for p in carpeta.relative_to(arrel).parts):
         raise NoEsPotMoure("una carpeta amagada")
-    if carpeta == cami.parent:
-        raise NoEsPotMoure("ja és en aquesta carpeta")
+    if canvi_de_nom and not nom_valid(nom):  # els que ja hi són es poden moure tal com són
+        raise NoEsPotMoure("no pot ser el nom d'un fitxer")
+    if carpeta == cami.parent and nom == cami.name:
+        raise NoEsPotMoure("ja té aquest nom" if canvi_de_nom else "ja és en aquesta carpeta")
     if carpeta == cami or carpeta.is_relative_to(cami):
         raise NoEsPotMoure("una carpeta no pot anar dins d'ella mateixa")
     if not carpeta.is_dir():
         raise NoEsPotMoure("la carpeta no hi és")
     if not cami.exists():
         raise NoEsPotMoure("ja no hi és")
-    nom = cami.name.casefold()
+    plegat = nom.casefold()
     try:
         with os.scandir(carpeta) as it:
-            igual = next((Path(e.path) for e in it if e.name.casefold() == nom), None)
+            # Canviar només les majúscules no topa amb ell mateix.
+            igual = next((Path(e.path) for e in it if e.name.casefold() == plegat and Path(e.path) != cami), None)
     except OSError as e:
         raise NoEsPotMoure(str(e)) from e
     if igual is not None:
         raise JaHiEs(igual)
-    return carpeta / cami.name
+    return carpeta / nom
 
 
-def mou(arrel: Path, cami: Path, carpeta: Path) -> Path:
-    """Mou un fitxer o una carpeta del vault a `carpeta` (o a l'arrel), amb el mateix nom, i
-    torna on ha anat a parar. No es reescriu cap enllaç (§19)."""
-    desti = desti_de(arrel, cami, carpeta)
+def mou(arrel: Path, cami: Path, carpeta: Path, nom: str | None = None) -> Path:
+    """Mou un fitxer o una carpeta del vault a `carpeta` (o a l'arrel), amb el mateix nom o amb
+    `nom`, i torna on ha anat a parar. No es reescriu cap enllaç (§19)."""
+    desti = desti_de(arrel, cami, carpeta, nom)
     fitxer.reintenta(os.rename, cami, desti)
     return desti
+
+
+def canvia_nom(arrel: Path, cami: Path, nom: str) -> Path:
+    """Canvia el nom d'un fitxer o d'una carpeta del vault, a la mateixa carpeta (§19)."""
+    return mou(arrel, cami, Path(cami).parent, nom)
 
 
 _RE_MARKDOWN = re.compile(r"!?\[[^\]\n]*\]\((?P<desti><[^>\n]+>|[^)\s]+)(?:\s+\"[^\"\n]*\")?\)")
@@ -409,14 +440,15 @@ def _nou_md(text: str, m: re.Match, inici: int, objectiu: str, carpeta_nota: str
 
 
 def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, carpeta: Path,
-                      format_: str = "shortest") -> list[EnllacAfectat]:
+                      format_: str = "shortest", nom: str | None = None) -> list[EnllacAfectat]:
     """Els enllaços que portarien a un altre lloc (o enlloc) si `cami` (un fitxer o una
-    carpeta) es mogués a `carpeta`: es resol cada enllaç com ara i com quedaria, amb les
+    carpeta) es mogués a `carpeta` (amb el nom `nom`, si se li canvia): es resol cada enllaç com ara i com quedaria, amb les
     regles d'`Index`, i es comparen.
 
     Hi surten els `[[carpeta/nom]]` i els enllaços Markdown `[…](camí)` que hi porten (o que
     surten d'una nota moguda), i els `[[nom]]` d'un nom repetit, on guanya el més proper. Un
-    `[[nom]]` d'un nom únic es continua resolent igual. `textos` són les notes del vault, com
+    `[[nom]]` d'un nom únic es continua resolent igual si només es mou; si se li canvia el nom,
+    també hi surt. `textos` són les notes del vault, com
     les dona `Textos.textos`.
 
     Cada un porta, a `nou`, com s'hauria d'escriure perquè continuï portant on porta ara, en
@@ -424,7 +456,7 @@ def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, c
     portaria; `None` si no hi ha manera."""
     arrel, cami = Path(arrel), Path(cami)
     vell = cami.relative_to(arrel).as_posix()
-    nou = (Path(carpeta) / cami.name).relative_to(arrel).as_posix()
+    nou = (Path(carpeta) / (cami.name if nom is None else nom)).relative_to(arrel).as_posix()
 
     def trasllada(r: str) -> str:
         return nou + r[len(vell):] if r == vell or r.startswith(vell + "/") else r

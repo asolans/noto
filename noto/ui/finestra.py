@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import APP_ID
 from ..i18n import _, ngettext
 from ..nucli import anotacions as an
 from ..nucli import corrector as corr
@@ -81,7 +82,7 @@ from .paleta import Entrada, Paleta
 from .posicions import Posicions
 from .vaults import Vaults
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
-from . import icones, temes
+from . import icones, temes, terminal
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import FitxerConsultat, PanellConsulta
@@ -1836,11 +1837,13 @@ class FinestraPrincipal(QMainWindow):
         obert = self.element is not None and dins(self.element.cami)
         if obert and not self.deixa_document():
             return False
+        trets = self._deixa_de_vigilar(entrada.cami)
         try:
             if local or not self.paperera_del_sistema(entrada.cami):
                 desti = vlt.a_trash(self.vault, entrada.cami)
                 on = desti.relative_to(self.vault).as_posix()
         except OSError as e:
+            self._torna_a_vigilar(trets)
             QMessageBox.warning(self, _("No s'ha pogut retirar"), str(e))
             return False
         if self.consulta.element is not None and dins(self.consulta.element.cami):
@@ -1876,17 +1879,28 @@ class FinestraPrincipal(QMainWindow):
         """Abans de moure: els enllaços que portarien a un altre lloc (o enlloc) i com quedarien
         (§19), com ho pregunta Obsidian. True: es mou i s'actualitzen; False: es mou sense
         tocar-los; None: no es mou."""
+        return self._pregunta_enllacos(
+            _("Mou"), _("Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc.").format(relatiu),
+            _("Mou i &actualitza els enllaços"), _("Mou &sense actualitzar-los"), afectats)
+
+    def pregunta_canvia_nom_amb_enllacos(self, relatiu: str, nom: str, afectats: list) -> bool | None:
+        """Com `pregunta_mou_amb_enllacos`, abans de canviar el nom de `relatiu` per `nom`."""
+        return self._pregunta_enllacos(
+            _("Canvia el nom"),
+            _("Si «{}» passa a dir-se «{}», aquests enllaços portaran a un altre lloc o enlloc.").format(relatiu, nom),
+            _("Canvia el nom i &actualitza els enllaços"), _("Canvia el nom &sense actualitzar-los"), afectats)
+
+    def _pregunta_enllacos(self, titol: str, que: str, si: str, no: str, afectats: list) -> bool | None:
         mostrats = afectats[:12]
         linies = "\n".join(
             f"• {e.nota.relative_to(self.vault).as_posix()}: {e.text} → "
             + (e.nou if e.nou is not None else _("(no es pot reescriure)")) for e in mostrats)
         if len(afectats) > len(mostrats):
             linies += "\n" + _("… i {} més").format(len(afectats) - len(mostrats))
-        caixa = QMessageBox(QMessageBox.Icon.Question, _("Mou"), _(
-            "Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc. Es poden "
-            "actualitzar (abans, cada nota es desa a .versions/):\n\n{}").format(relatiu, linies), parent=self)
-        actualitza = caixa.addButton(_("Mou i &actualitza els enllaços"), QMessageBox.ButtonRole.AcceptRole)
-        sense = caixa.addButton(_("Mou &sense actualitzar-los"), QMessageBox.ButtonRole.DestructiveRole)
+        caixa = QMessageBox(QMessageBox.Icon.Question, titol, que + " " + _(
+            "Es poden actualitzar (abans, cada nota es desa a .versions/):\n\n{}").format(linies), parent=self)
+        actualitza = caixa.addButton(si, QMessageBox.ButtonRole.AcceptRole)
+        sense = caixa.addButton(no, QMessageBox.ButtonRole.DestructiveRole)
         caixa.addButton(QMessageBox.StandardButton.Cancel)
         caixa.setDefaultButton(actualitza)
         caixa.exec()
@@ -1912,44 +1926,84 @@ class FinestraPrincipal(QMainWindow):
         (o a l'arrel), amb el mateix nom (§19). Si hi ha enllaços que canviarien de destí, es
         reescriuen: sense preguntar si el vault té `alwaysUpdateLinks` (i tots es poden
         reescriure) i, si no, després de preguntar-ho, com Obsidian."""
+        return self._trasllada_al_vault(entrada, carpeta)
+
+    def demana_nom_vault(self, relatiu: str, actual: str) -> str | None:
+        """El nom nou d'un fitxer o d'una carpeta del vault (sense l'extensió, si és un fitxer)."""
+        return self.demana_titol(_("Canvia el nom"), _("Nom nou de «{}»:").format(relatiu), actual)
+
+    def canvia_nom_al_vault(self, entrada: "vlt.Entrada") -> bool:
+        """Botó dret → Canvia el nom… (o F2 amb la selecció al vault): un fitxer o una carpeta
+        del vault, a la mateixa carpeta (§19). Un fitxer conserva l'extensió. És un cas de
+        moure: els enllaços que canviarien de destí es reescriuen igual, i el document obert,
+        la consulta, l'historial, les posicions i la recuperació segueixen el fitxer."""
+        if self.vault is None or not self.vault.is_dir() or entrada.cami == self.vault \
+                or not entrada.cami.is_relative_to(self.vault) or not entrada.cami.exists():
+            return False
+        relatiu = entrada.cami.relative_to(self.vault).as_posix()
+        fitxer_ = not entrada.cami.is_dir() and entrada.cami.suffix
+        actual = entrada.cami.stem if fitxer_ else entrada.cami.name
+        escrit = self.demana_nom_vault(relatiu, actual)
+        if escrit is None or escrit.strip() == actual:
+            return False
+        nom = vlt.nom_amb_extensio(entrada.cami, escrit)
+        if not vlt.nom_valid(nom):
+            self.avisa_no_es_pot_moure(_("«{}» no pot ser el nom d'un fitxer: no pot començar ni acabar amb "
+                                         "un punt ni portar cap d'aquests caràcters: {}").format(
+                escrit.strip(), " ".join(sorted(vlt.NO_VALEN_AL_NOM))))
+            return False
+        return self._trasllada_al_vault(entrada, entrada.cami.parent, nom)
+
+    def _trasllada_al_vault(self, entrada: "vlt.Entrada", carpeta: Path, nom: str | None = None) -> bool:
+        """Moure (`nom` None) o canviar el nom: el que tenen en comú `mou_al_vault` i
+        `canvia_nom_al_vault`."""
         if self.vault is None or not self.vault.is_dir() or not entrada.cami.is_relative_to(self.vault):
             return False
         relatiu = entrada.cami.relative_to(self.vault).as_posix()
+        ja_hi_es = lambda e: _("A {} ja hi ha «{}».").format(  # noqa: E731
+            self._nom_de_carpeta_vault(carpeta), e.cami.name)
         try:
-            vlt.desti_de(self.vault, entrada.cami, carpeta)
+            vlt.desti_de(self.vault, entrada.cami, carpeta, nom)
         except vlt.JaHiEs as e:
-            self.avisa_no_es_pot_moure(_("A {} ja hi ha «{}».").format(self._nom_de_carpeta_vault(carpeta), e.cami.name))
+            self.avisa_no_es_pot_moure(ja_hi_es(e))
             return False
-        except vlt.NoEsPotMoure:
-            return False  # la mateixa carpeta, dins d'ella mateixa…: l'arbre ja no ho deixa fer
+        except vlt.NoEsPotMoure as e:
+            if nom is not None:
+                self.avisa_no_es_pot_moure(f"{relatiu}: {e}")
+            return False  # en moure (la mateixa carpeta, dins d'ella mateixa…), l'arbre ja no ho deixa fer
         obert_text = self.editor.text_cru() if isinstance(self.element, vlt.NotaVault) else None
         afectats = vlt.enllacos_afectats(self.vault, self._textos_del_vault(obert_text), entrada.cami, carpeta,
-                                         vlt.format_enllacos(self.vault))
+                                         vlt.format_enllacos(self.vault), nom)
         actualitza = False
         if afectats:
             if vlt.actualitza_sempre(self.vault) and all(e.nou is not None for e in afectats):
                 actualitza = True
             else:
-                actualitza = self.pregunta_mou_amb_enllacos(relatiu, afectats)
+                actualitza = (self.pregunta_mou_amb_enllacos(relatiu, afectats) if nom is None
+                              else self.pregunta_canvia_nom_amb_enllacos(relatiu, nom, afectats))
                 if actualitza is None:
                     return False
         dins = lambda c: c == entrada.cami or c.is_relative_to(entrada.cami)  # noqa: E731
         if self.element is not None and dins(self.element.cami) and not self.deixa_document():
             return False
         desplegades = self._carpetes_desplegades_vault()
+        trets = self._deixa_de_vigilar(entrada.cami)  # el que es mou ho torna a vigilar on és ara
         try:
-            desti = vlt.mou(self.vault, entrada.cami, carpeta)
+            desti = vlt.mou(self.vault, entrada.cami, carpeta, nom)
         except vlt.JaHiEs as e:
-            self.avisa_no_es_pot_moure(_("A {} ja hi ha «{}».").format(self._nom_de_carpeta_vault(carpeta), e.cami.name))
+            self._torna_a_vigilar(trets)
+            self.avisa_no_es_pot_moure(ja_hi_es(e))
             return False
         except (OSError, vlt.NoEsPotMoure) as e:
+            self._torna_a_vigilar(trets)
             self.avisa_no_es_pot_moure(f"{relatiu}: {e}")
             return False
         self._segueix_al_vault(entrada.cami, desti)
         trasllada = lambda c: desti / c.relative_to(entrada.cami) if dins(c) else c  # noqa: E731
         notes, enllacos, fallades = self._reescriu_enllacos(afectats, trasllada) if actualitza else (0, 0, [])
         self._reomple_carpeta_vault(entrada.cami.parent)
-        self._reomple_carpeta_vault(carpeta)
+        if carpeta != entrada.cami.parent:
+            self._reomple_carpeta_vault(carpeta)
         # El que era desplegat, on és ara, i la carpeta de destí, perquè s'hi vegi el que s'hi ha deixat.
         cadena = [carpeta, *(p for p in carpeta.parents if p.is_relative_to(self.vault))]
         self._desplega_carpetes_vault([trasllada(c) for c in desplegades] + cadena)
@@ -1963,7 +2017,8 @@ class FinestraPrincipal(QMainWindow):
         if item is not None:
             self.arbre.setCurrentItem(item)
             self.arbre.scrollToItem(item)
-        missatge = _("{} s'ha mogut a {}.").format(relatiu, self._nom_de_carpeta_vault(carpeta))
+        missatge = (_("{} s'ha mogut a {}.").format(relatiu, self._nom_de_carpeta_vault(carpeta)) if nom is None
+                    else _("{} ara es diu {}.").format(relatiu, nom))
         if notes:
             missatge += " " + (_("S'ha actualitzat 1 enllaç.") if enllacos == 1 else
                                _("S'han actualitzat {} enllaços de 1 nota.").format(enllacos) if notes == 1 else
@@ -2655,7 +2710,10 @@ class FinestraPrincipal(QMainWindow):
         return fitxa
 
     def canvia_titol(self) -> bool:
-        """F2: el títol del capítol o de la fitxa seleccionats. A l'outliner, edita la cel·la actual."""
+        """F2: el títol del capítol o de la fitxa seleccionats. A l'outliner, edita la cel·la actual.
+        Amb la selecció al vault, el nom del fitxer o de la carpeta (`canvia_nom_al_vault`)."""
+        if not self.outliner_visible() and (entrada := self._entrada_vault(self._item_seleccionat())) is not None:
+            return self.canvia_nom_al_vault(entrada)
         if self.outliner_visible() and self.outliner.isAncestorOf(QApplication.focusWidget()):
             if self.outliner.vista.currentIndex().column() != COL_TITOL or self.outliner.actual() is None \
                     or self.outliner.actual()[1] is not None:
@@ -3045,7 +3103,8 @@ class FinestraPrincipal(QMainWindow):
         self.menu_arbre().exec(posicio)
 
     def menu_arbre(self) -> QMenu:
-        """El menú contextual de l'element seleccionat a l'arbre (a part, per a les proves)."""
+        """El menú contextual de l'element seleccionat a l'arbre (a part, per a les proves).
+        Va per conceptes, separats: obrir, crear, canviar, retirar i, al final, la vista."""
         menu = QMenu(self)
         item = self._item_seleccionat()
         if (entrada := self._entrada_vault(item)) is not None or (
@@ -3054,19 +3113,23 @@ class FinestraPrincipal(QMainWindow):
             self._menu_vault(menu, entrada)
             return menu
         element = self._element_seleccionat() if item is not None else None
-        menu.addAction(self.accions["nou_capitol"])
-        menu.addAction(self.accions["nova_fitxa"])
         grup = item.data(0, ROL_GRUP) if item is not None and item.parent() is None else None
-        if grup and self.projecte is not None:
-            grup = MANUSCRIT if grup == GRUP_MANUSCRIT else grup
-            menu.addSeparator()
-            menu.addAction(_("Edita la plantilla ({})…").format(self.nom_plantilla(grup).lower()),
-                           lambda: self.edita_plantilla(grup))
+        grup = MANUSCRIT if grup == GRUP_MANUSCRIT else grup
+        # Obrir
         if element is not None:
-            menu.addSeparator()
             escena = item.data(0, ROL_ESCENA)
             menu.addAction(_("Consulta l'escena al panell") if escena is not None else _("Consulta al panell"),
                            self._consulta_seleccionat)
+        if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
+            menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
+        # Crear
+        menu.addSeparator()
+        menu.addAction(self.accions["nou_capitol"])
+        menu.addAction(self.accions["nova_fitxa"])
+        if grup and self.projecte is not None:
+            menu.addAction(_("Edita la plantilla ({})…").format(self.nom_plantilla(grup).lower()),
+                           lambda: self.edita_plantilla(grup))
+        # Canviar i retirar
         if element is not None and not element.nomes_lectura:
             menu.addSeparator()
             menu.addAction(self.accions["canvia_titol"])
@@ -3078,12 +3141,26 @@ class FinestraPrincipal(QMainWindow):
         elif isinstance(element, CopiaEnConflicte):
             menu.addSeparator()
             menu.addAction(self.a_retira_conflicte)
+        # Vista
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
         return menu
 
+    def _carpeta_del_projecte(self, element: Element | None, grup: str | None) -> Path | None:
+        """On s'obre el terminal des de l'arbre del projecte: la carpeta del document, la del
+        grup o, si no, la del projecte."""
+        if self.projecte is None:
+            return None
+        if element is not None and element.cami.parent.is_dir():
+            return element.cami.parent
+        if grup and (self.projecte.arrel / grup).is_dir():
+            return self.projecte.arrel / grup
+        return self.projecte.arrel if self.projecte.arrel.is_dir() else None
+
     def _menu_vault(self, menu: QMenu, entrada: "vlt.Entrada | None") -> None:
+        te_vault = self.vault is not None and self.vault.is_dir()
+        # Obrir
         if entrada is not None and not entrada.carpeta:
             if entrada.tipus == vlt.NOTA:
                 menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
@@ -3092,19 +3169,51 @@ class FinestraPrincipal(QMainWindow):
                 if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
                 menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
+        if entrada is not None:
+            carpeta = entrada.cami if entrada.carpeta else entrada.cami.parent
+        else:
+            carpeta = self.vault if te_vault else self._carpeta_del_projecte(None, VAULT_GRUP)
+        if carpeta is not None:
+            menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
+        # Crear i canviar
+        if te_vault:
             menu.addSeparator()
-        if self.vault is not None and self.vault.is_dir():
-            carpeta = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
-            menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(carpeta))
+            on = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
+            menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(on))
+            if entrada is not None and entrada.cami != self.vault:
+                drecera = self.accions["canvia_titol"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+                menu.addAction(_("Canvia el &nom…") + (f"\t{drecera}" if drecera else ""),
+                               lambda: self.canvia_nom_al_vault(entrada))
+        # Retirar
         if entrada is not None and entrada.cami != self.vault:
+            menu.addSeparator()
             menu.addAction(_("&Retira a la paperera…"), lambda: self.retira_del_vault(entrada))
+        # El vault del projecte
         menu.addSeparator()
         menu.addAction(self.accions["vault_recerca"])
         if self.vault is not None:
             menu.addAction(self.accions["treu_vault"])
+        # Vista
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
+
+    def obre_terminal(self, carpeta: Path) -> bool:
+        """Botó dret → Obre un terminal aquí: el terminal de l'escriptori, a `carpeta` (les
+        proves el substitueixen)."""
+        if not carpeta.is_dir():
+            QMessageBox.warning(self, _("No s'ha pogut obrir el terminal"), _("{} ja no hi és.").format(carpeta))
+            return False
+        if terminal.obre(carpeta):
+            return True
+        if terminal.a_flatpak() and not terminal.flatpak_pot_sortir():
+            text = _("Aquest paquet de Noto (Flatpak) no té permís per obrir programes de l'ordinador. "
+                     "Es pot donar amb:\n\nflatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+                     ).format(APP_ID)
+        else:
+            text = _("No s'ha trobat cap terminal per obrir {}.").format(carpeta)
+        QMessageBox.warning(self, _("No s'ha pogut obrir el terminal"), text)
+        return False
 
     def _omple_capitol(
         self, item: QTreeWidgetItem, c: Capitol, recompte: tuple[int, list[int]] | None = None
@@ -3542,6 +3651,25 @@ class FinestraPrincipal(QMainWindow):
             self._vigilant.removePaths(vigilats)
         camins = [str(element.cami.parent)] + ([str(element.cami)] if element.cami.exists() else [])
         self._vigilant.addPaths(camins)
+
+    def _deixa_de_vigilar(self, cami: Path) -> list[tuple[QFileSystemWatcher, list[str]]]:
+        """Abans de moure o retirar `cami`: deixa de vigilar-hi res a dins (l'editor i el panell
+        de consulta). A Windows, una carpeta vigilada no deixa moure cap carpeta que la contingui.
+        Torna què s'ha tret, per tornar-ho a posar (`_torna_a_vigilar`) si no es mou."""
+        trets = []
+        for vigilant in (self._vigilant, self.consulta._vigilant):
+            dins = [c for c in vigilant.files() + vigilant.directories()
+                    if Path(c) == cami or Path(c).is_relative_to(cami)]
+            if dins:
+                vigilant.removePaths(dins)
+                trets.append((vigilant, dins))
+        return trets
+
+    @staticmethod
+    def _torna_a_vigilar(trets: list[tuple[QFileSystemWatcher, list[str]]]) -> None:
+        for vigilant, camins in trets:
+            if existents := [c for c in camins if Path(c).exists()]:
+                vigilant.addPaths(existents)
 
     def comprova_canvis_externs(self) -> None:
         """Si el fitxer obert ha canviat al disc, el recarrega o deixa triar (P3)."""
