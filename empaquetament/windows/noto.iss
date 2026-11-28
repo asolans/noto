@@ -2,7 +2,7 @@
 ; S'instal·la per a l'usuari, sense permisos d'administrador.
 
 #define Nom "Noto"
-#define Versio "0.8.0"
+#define Versio "0.9.0"
 
 [Setup]
 AppId={{6E0B3B52-7C1A-4E7E-9D2F-5A0C1B8F3D41}
