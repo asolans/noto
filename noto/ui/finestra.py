@@ -7,7 +7,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction, QActionGroup, QDesktopServices, QFont, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
@@ -318,6 +318,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.enllac_seguit.connect(
             lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta, des_del_panell=True))
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
+        self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
@@ -1416,16 +1417,89 @@ class FinestraPrincipal(QMainWindow):
         """Un PDF o una imatge, al panell de consulta. Si no s'hi pot mostrar (un format que
         Qt no llegeix, un PDF malmès o sense pypdfium2), amb el programa del sistema."""
         arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
+        nou = not (self.consulta.es_fitxer() and self.consulta.element.cami == cami)
         if not self.consulta.mostra_fitxer(cami, arrel):
             self.statusBar().showMessage(
                 _("{} no es pot mostrar al panell de consulta: s'obre amb el programa del sistema.").format(cami.name),
                 6000)
             return self.obre_fora(cami)
+        if nou:
+            self._restaura_fitxer_consultat()
         if not self.a_consulta.isChecked():
             self.a_consulta.trigger()
         if self.a_concentracio.isChecked():
             self.consulta.show()
         return True
+
+    def _recorda_fitxer_consultat(self) -> None:
+        """La pàgina (i el zoom) del PDF o la imatge del panell, per tornar-hi quan es torni a consultar."""
+        c = self.consulta
+        if c.es_fitxer() and c.visor.font is not None:
+            pagina, dins = c.visor.posicio()
+            self.posicions.recorda_pagina(c.element.arrel, c.element.relatiu, pagina, dins, c.visor.zoom)
+
+    def _restaura_fitxer_consultat(self) -> None:
+        c = self.consulta
+        if c.es_fitxer() and (on := self.posicions.pagina(c.element.arrel, c.element.relatiu)) is not None:
+            c.visor.restaura(*on)
+
+    def _recorda_consulta(self) -> None:
+        """En deixar el projecte: què hi ha al panell de consulta, on s'és i si es veu."""
+        if self.projecte is None:
+            return
+        self._recorda_fitxer_consultat()
+        c, dades = self.consulta, None
+        e = c.element
+        if e is not None:
+            del_vault = isinstance(e, (FitxerConsultat, vlt.NotaVault))
+            relatiu = None
+            if not del_vault and e.cami.is_relative_to(self.projecte.arrel):
+                relatiu = e.relatiu
+            elif del_vault and self.vault is not None and e.cami.is_relative_to(self.vault):
+                relatiu = e.cami.relative_to(self.vault).as_posix()
+            if relatiu is not None:
+                dades = {"relatiu": relatiu, "vault": del_vault, "visible": self.a_consulta.isChecked(),
+                         "posicio": None if c.es_fitxer() else c.editor.cursorForPosition(QPoint(0, 0)).position()}
+        self.posicions.recorda_consulta(self.projecte.arrel, dades)
+
+    def _restaura_consulta(self) -> None:
+        """En obrir el projecte: el panell de consulta com es va deixar (`_recorda_consulta`).
+        El que ja no hi és, o no es pot mostrar al panell, no s'obre (tampoc fora)."""
+        d = self.posicions.consulta(self.projecte.arrel)
+        if d is None:
+            return
+        c = self.consulta
+        if d["vault"]:
+            cami = self.vault / d["relatiu"] if self.vault is not None else None
+            if cami is None or not cami.is_file():
+                return
+            if vlt.tipus_de(cami) == vlt.NOTA:
+                nota = self.nota_del_vault(cami)
+                if nota is None or not c.mostra(nota):
+                    c.buida()
+                    return
+            elif not self.es_visible_al_panell(cami) or not c.mostra_fitxer(cami, self.vault):
+                return
+            else:
+                self._restaura_fitxer_consultat()
+        else:
+            element = next((e for e in self.projecte.elements() if e.relatiu == d["relatiu"]), None)
+            if element is None or not c.mostra(element):
+                c.buida()
+                return
+        if d["visible"] and not self.a_consulta.isChecked():
+            self.a_consulta.trigger()
+        if d["posicio"] and not c.es_fitxer():
+            element = c.element
+
+            def ves() -> None:
+                if c.element is element:
+                    cursor = c.editor.textCursor()
+                    cursor.setPosition(min(d["posicio"], c.editor.document().characterCount() - 1))
+                    c.editor.setTextCursor(cursor)
+                    c.editor.mostra_cursor_a_dalt()
+            ves()
+            QTimer.singleShot(0, ves)  # quan el panell ja té la mida
 
     def es_visible_al_panell(self, cami: Path) -> bool:
         """Un PDF o una imatge, que (amb la preferència) s'obren al panell de consulta."""
@@ -1497,6 +1571,7 @@ class FinestraPrincipal(QMainWindow):
     def obre_projecte(self, arrel: Path) -> bool:
         if not self.deixa_document():
             return False
+        self._recorda_consulta()
         self.apunta_diari()
         if not arrel.is_dir():
             QMessageBox.warning(self, _("Obre un projecte"), _("La carpeta {} no existeix.").format(arrel))
@@ -1558,6 +1633,10 @@ class FinestraPrincipal(QMainWindow):
         # El document on s'havia deixat d'escriure o, si no n'hi ha (o ja no hi és), el primer.
         darrer = self.posicions.darrer(projecte.arrel)
         primer = next((e for e in projecte.elements() if darrer is not None and e.relatiu == darrer), None)
+        darrer_vault = self.posicions.darrer_vault(projecte.arrel)  # o una nota de recerca, si va ser l'última
+        if darrer_vault is not None and self.vault is not None and (self.vault / darrer_vault).is_file() \
+                and vlt.tipus_de(self.vault / darrer_vault) == vlt.NOTA:
+            primer = self.nota_del_vault(self.vault / darrer_vault) or primer
         if primer is None:
             primer = projecte.capitols[0] if projecte.capitols else (projecte.fitxes or [None])[0]
         if primer is not None:
@@ -1565,6 +1644,7 @@ class FinestraPrincipal(QMainWindow):
         else:
             self.editor.posa_text("")
             self._actualitza_titol()
+        self._restaura_consulta()
         return True
 
     def _omple_arbre(self) -> None:
@@ -1958,7 +2038,7 @@ class FinestraPrincipal(QMainWindow):
             else:
                 reubica(consultat)
             self.consulta.refresca()  # el títol i el que vigila
-        self.posicions.mou(self.vault, vell_rel, nou_rel)
+        self.posicions.mou(self.vault, vell_rel, nou_rel, projecte=self.projecte.arrel)
         if self._index_vault is not None:
             self._index_vault.invalida()
         if self._textos_vault is not None:
@@ -2265,6 +2345,7 @@ class FinestraPrincipal(QMainWindow):
             return True
         if not self.deixa_document():
             return False
+        self._recorda_consulta()
         self.apunta_diari()
         for t in (self._t_recompte, self._t_autodesat, self._t_recuperacio, self._t_panell, self._t_navega,
                   self._t_marques, self._t_extern):
@@ -3398,7 +3479,10 @@ class FinestraPrincipal(QMainWindow):
     def _recorda_posicio(self) -> None:
         """Apunta on és el cursor del document obert, per tornar-hi en obrir-lo (també en un altre moment)."""
         if self.projecte is not None and self.element is not None:
-            self.posicions.recorda(self.element.arrel, self.element.relatiu, self.editor.textCursor().position())
+            arrel = self.element.arrel
+            # El projecte apunta si el darrer document era seu o del vault; d'una altra nota, res.
+            projecte = self.projecte.arrel if arrel in (self.projecte.arrel, self.vault) else None
+            self.posicions.recorda(arrel, self.element.relatiu, self.editor.textCursor().position(), projecte)
 
     def _restaura_posicio(self) -> None:
         """Torna el cursor on era quan es va deixar el document, al mig de la pantalla."""
@@ -4228,6 +4312,7 @@ class FinestraPrincipal(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self._recorda_posicio()
+        self._recorda_consulta()
         tria = DESA
         if self._cal_preguntar():
             tria = self.pregunta_canvis()

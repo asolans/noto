@@ -152,6 +152,9 @@ class VisorPagines(QWidget):
         # La pàgina on s'ha anat amb la caixa i on era el desplaçament: mentre no es mou, és la
         # pàgina actual, encara que no hagi pogut quedar a dalt (les darreres d'un document).
         self._demanada: tuple[int, int] | None = None
+        # On s'ha de tornar (pàgina, fracció dins de la pàgina) quan el visor es vegi i tingui
+        # la mida bona: amagat, el desplaçament no hi arriba (`restaura`).
+        self._pendent: tuple[int, float] | None = None
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -228,6 +231,7 @@ class VisorPagines(QWidget):
     def posa_font(self, font, conserva_posicio: bool = False) -> None:
         """Mostra `font` (FontPdf, FontImatge o None). Amb `conserva_posicio`, on s'era."""
         fraccio = self._fraccio() if conserva_posicio else 0.0
+        self._pendent = None
         if self.font is not None:
             self.font.tanca()
         self.font = font
@@ -273,7 +277,10 @@ class VisorPagines(QWidget):
     def _remaqueta(self) -> None:
         fraccio = self._fraccio()
         self._maqueta()
-        self._ves_a_fraccio(fraccio)
+        if self._pendent is not None:
+            self._aplica_pendent()
+        else:
+            self._ves_a_fraccio(fraccio)
 
     def amplia(self) -> None:
         f = self.factor()
@@ -414,6 +421,48 @@ class VisorPagines(QWidget):
             return
         self.ves_a_pagina(i)
         self.desplacament.setFocus()  # les fletxes i Re Pàg tornen a moure el document
+
+    def posicio(self) -> tuple[int, float]:
+        """On s'és: la pàgina de dalt del panell (0, la primera) i quina part se n'ha passat
+        (fracció de la seva alçada). No depèn del zoom ni de l'amplada, com el `_fraccio`."""
+        if self._pendent is not None:
+            return self._pendent  # encara no s'hi ha pogut anar
+        if not self._dalts:
+            return 0, 0.0
+        dalt = self.desplacament.verticalScrollBar().value()
+        i = max(0, bisect_right(self._dalts, dalt) - 1)
+        alcada = max(1, self._baixos[i] - self._dalts[i])
+        return i, max(-1.0, min(1.0, (dalt - self._dalts[i]) / alcada))
+
+    def restaura(self, pagina: int, dins: float, zoom: float | None) -> None:
+        """Torna a on es va deixar el document (`posicio` i el zoom): ara, si es veu, i si no,
+        quan es vegi."""
+        if self.font is None:
+            return
+        self.zoom = None if zoom is None else max(ZOOMS[0], min(ZOOMS[-1], zoom))
+        self._pendent = (min(max(0, pagina), self.font.n - 1), dins)
+        self._maqueta()
+        self._aplica_pendent()
+        QTimer.singleShot(0, self._aplica_pendent)  # el desplaçament encara pot no tenir la mida nova
+        self.zoom_canviat.emit()
+
+    def _aplica_pendent(self) -> None:
+        if self._pendent is None or self.font is None or not self._dalts:
+            return
+        i, dins = self._pendent
+        self.contingut.adjustSize()
+        barra = self.desplacament.verticalScrollBar()
+        valor = round(self._dalts[i] + dins * (self._baixos[i] - self._dalts[i]))
+        barra.setValue(valor)
+        if self.desplacament.isVisible() and (barra.value() == valor or barra.maximum() > 0):
+            self._pendent = None  # s'hi ha arribat (o tan avall com es pot)
+        self._pinta_visibles()
+        self._actualitza_barra()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._pendent is not None:
+            QTimer.singleShot(0, self._aplica_pendent)
 
     def _fraccio(self) -> float:
         barra = self.desplacament.verticalScrollBar()

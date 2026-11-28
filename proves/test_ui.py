@@ -1,6 +1,7 @@
 """Proves de la interfície sense pantalla (`offscreen`). Se salten sense PySide6."""
 
 import os
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -1724,10 +1725,38 @@ class PanellDeConsulta(BaseFinestra):
         self.assertTrue(self.f.editor.hasFocus())
 
     def test_un_altre_projecte_el_buida(self):
+        altre = self.tmp / "altre"
+        shutil.copytree(self.projecte, altre)
         self.f.consulta_element(self.f.element)
-        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertTrue(self.f.obre_projecte(altre))
         self.assertIsNone(self.f.consulta.element)
         self.assertFalse(self.f.consulta.isVisible())
+
+    def test_es_recorda_en_tornar_a_obrir(self):
+        anna = self.fitxa("anna-puig.md")
+        self.assertTrue(self.f.consulta_element(anna))
+        self.f.close()
+        g = FinestraPrincipal(obre_darrer=False)
+        try:
+            g.show()
+            self.assertTrue(g.obre_projecte(self.projecte))
+            self.assertEqual(g.consulta.element.relatiu, anna.relatiu)
+            self.assertTrue(g.a_consulta.isChecked() and g.consulta.isVisible())
+            g.a_consulta.trigger()  # tancat: es recorda què hi havia, però no es mostra
+        finally:
+            g.close()
+        g = FinestraPrincipal(obre_darrer=False)
+        try:
+            self.assertTrue(g.obre_projecte(self.projecte))
+            self.assertEqual(g.consulta.element.relatiu, anna.relatiu)
+            self.assertFalse(g.a_consulta.isChecked())
+            anna.cami.unlink()  # ja no hi és: el panell es queda buit
+            g.close()
+            g = FinestraPrincipal(obre_darrer=False)
+            self.assertTrue(g.obre_projecte(self.projecte))
+            self.assertIsNone(g.consulta.element)
+        finally:
+            g.close()
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -2990,6 +3019,38 @@ class PosicioDelCursor(BaseFinestra):
         cami.write_text("no és json", encoding="utf-8", newline="\n")
         self.assertIsNone(Posicions(cami).darrer("/a"))
 
+    def test_fitxer_de_posicions_amb_recerca(self):
+        from noto.ui.posicions import Posicions
+        cami = self.tmp / "posicions.json"
+        p = Posicions(cami)
+        # Una nota del vault: el cursor, amb la clau del vault; el projecte apunta que era l'última.
+        p.recorda("/p", "manuscrit/x.md", 5, projecte="/p")
+        p.recorda("/v", "Fonts/n.md", 7, projecte="/p")
+        q = Posicions(cami)
+        self.assertEqual((q.darrer("/p"), q.darrer_vault("/p"), q.cursor("/v", "Fonts/n.md")),
+                         ("manuscrit/x.md", "Fonts/n.md", 7))
+        q.recorda("/p", "manuscrit/x.md", 6, projecte="/p")  # torna a ser del projecte
+        self.assertIsNone(Posicions(cami).darrer_vault("/p"))
+        # La pàgina de cada PDF i el panell de consulta.
+        q.recorda_pagina("/v", "Fonts/a.pdf", 4, 0.25, None)
+        q.recorda_pagina("/v", "Fonts/b.pdf", 1, -0.01, 1.5)
+        q.recorda_consulta("/p", {"relatiu": "Fonts/a.pdf", "vault": True, "visible": True, "posicio": None})
+        q.recorda("/v", "Fonts/n.md", 7, projecte="/p")
+        r = Posicions(cami)
+        self.assertEqual(r.pagina("/v", "Fonts/a.pdf"), (4, 0.25, None))
+        self.assertEqual(r.pagina("/v", "Fonts/b.pdf"), (1, -0.01, 1.5))
+        self.assertIsNone(r.pagina("/v", "Fonts/c.pdf"))
+        self.assertEqual(r.consulta("/p"), {"relatiu": "Fonts/a.pdf", "vault": True, "visible": True,
+                                            "posicio": None})
+        # Es mou la carpeta del vault: tot el que hi apunta la segueix.
+        r.mou("/v", "Fonts", "Arxiu/Fonts", projecte="/p")
+        s = Posicions(cami)
+        self.assertEqual(s.pagina("/v", "Arxiu/Fonts/a.pdf"), (4, 0.25, None))
+        self.assertEqual(s.consulta("/p")["relatiu"], "Arxiu/Fonts/a.pdf")
+        self.assertEqual(s.darrer_vault("/p"), "Arxiu/Fonts/n.md")
+        s.recorda_consulta("/p", None)
+        self.assertIsNone(Posicions(cami).consulta("/p"))
+
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class BaseVault(BaseFinestra):
@@ -3441,6 +3502,55 @@ class MoureAlVault(BaseVault):
         self.assertEqual(nota.cami, self.vault / "Arxiu/Idea.md")
 
 
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class RecercaEnTornarAObrir(BaseVault):
+    """Com es va deixar la recerca: la nota que s'escrivia i el que hi havia al panell."""
+
+    def setUp(self):
+        super().setUp()
+        self.tria()
+        self.llarga = self.vault / "Fonts/Llarga.md"
+        self.llarga.write_text("# Llarga\n\n" + "\n\n".join(f"Paràgraf {i} de la nota." for i in range(300)) + "\n",
+                               encoding="utf-8", newline="\n")
+        self.f.show()
+
+    def reobre(self):
+        self.f.close()
+        g = FinestraPrincipal(obre_darrer=False)
+        self.addCleanup(g.close)
+        g.obre_fora = lambda cami: self.oberts.append(cami) or True
+        g.show()
+        self.assertTrue(g.obre_projecte(self.projecte))
+        QTest.qWait(20)
+        return g
+
+    def test_la_nota_on_s_escrivia(self):
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.llarga)))
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(3000)
+        self.f.editor.setTextCursor(cursor)
+        g = self.reobre()
+        self.assertEqual(g.element.cami, self.llarga)
+        self.assertEqual(g.editor.textCursor().position(), 3000)
+        self.assertTrue(g.obre_element(g.projecte.capitols[1]))  # torna a escriure al projecte
+        self.f = g
+        h = self.reobre()
+        self.assertEqual(h.element.relatiu, g.projecte.capitols[1].relatiu)
+
+    def test_la_nota_del_panell_i_on_es_llegia(self):
+        self.assertTrue(self.f.consulta_element(self.f.nota_del_vault(self.llarga)))
+        QTest.qWait(20)
+        editor = self.f.consulta.editor
+        editor.verticalScrollBar().setValue(editor.verticalScrollBar().maximum() // 2)
+        bloc = editor.cursorForPosition(QPoint(0, 0)).blockNumber()
+        self.assertGreater(bloc, 10)
+        g = self.reobre()
+        self.assertEqual(g.consulta.element.cami, self.llarga)
+        self.assertTrue(g.consulta.isVisible())
+        self.assertEqual(g.consulta.editor.cursorForPosition(QPoint(0, 0)).blockNumber(), bloc)
+        self.assertEqual(self.oberts, [])
+
+
 def escriu_pdf(cami, pagines, amplada=300, alcada=400):
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument.new()
@@ -3537,6 +3647,38 @@ class VisorAlPanell(BaseFinestra):
         self.f.consulta.dona_focus()
         self.f.nova_idea()
         self.assertEqual((proposades[0].font, proposades[0].pagina, proposades[0].cita), ("Real.pdf", "2", ""))
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_cada_pdf_recorda_la_pagina_i_el_zoom(self):
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 12)
+        llarg, real = self.vault / "Fonts/Llarg.pdf", self.vault / "Fonts/Real.pdf"
+        v = self.f.consulta.visor
+        self.assertTrue(self.f.consulta_fitxer(llarg))
+        QTest.qWait(20)
+        v.posa_zoom(1.5)
+        QTest.qWait(20)
+        v.ves_a_pagina(6)
+        self.assertEqual(v.pagina_actual(), 6)
+        self.assertTrue(self.f.consulta_fitxer(real))  # un altre: comença pel principi
+        QTest.qWait(20)
+        self.assertEqual((v.pagina_actual(), v.zoom), (0, None))
+        self.assertTrue(self.f.consulta_fitxer(llarg))  # i el primer, on era
+        QTest.qWait(20)
+        self.assertEqual((v.pagina_actual(), v.zoom), (6, 1.5))
+        # En tornar a obrir el projecte, el panell hi és amb el PDF a la mateixa pàgina.
+        self.f.close()
+        g = FinestraPrincipal(obre_darrer=False)
+        try:
+            g.show()
+            self.assertTrue(g.obre_projecte(self.projecte))
+            QTest.qWait(50)
+            c = g.consulta
+            self.assertTrue(c.isVisible() and c.es_fitxer())
+            self.assertEqual(c.element.cami, llarg)
+            self.assertEqual((c.visor.pagina_actual(), c.visor.zoom), (6, 1.5))
+        finally:
+            g.close()
+        self.assertEqual(self.oberts, [])
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_zoom(self):

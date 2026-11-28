@@ -57,6 +57,7 @@ class PanellConsulta(QWidget):
     tanca = Signal()
     nomes_lectura = Signal()  # s'hi ha volgut escriure
     obre_fora = Signal(Path)  # el fitxer, amb el programa del sistema
+    deixa = Signal()  # just abans de canviar de document o de buidar-lo: on s'era, per recordar-ho
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -145,6 +146,8 @@ class PanellConsulta(QWidget):
         return isinstance(self.element, FitxerConsultat)
 
     def buida(self) -> None:
+        if self.element is not None:
+            self.deixa.emit()
         self.element = None
         self._resum = None
         self._vigila()
@@ -164,6 +167,8 @@ class PanellConsulta(QWidget):
             font = obre(cami)
         except NoEsPotMostrar:
             return False
+        if self.element is not None:
+            self.deixa.emit()
         self.element = FitxerConsultat(cami, arrel)
         self._resum = _marca(cami)
         self._vigila()
@@ -178,6 +183,8 @@ class PanellConsulta(QWidget):
     def mostra(self, element: Element, escena: int | None = None) -> bool:
         """Posa `element` al panell; amb `escena`, s'hi va."""
         if element is not self.element:
+            if self.element is not None:
+                self.deixa.emit()
             if self.es_fitxer():
                 self.visor.buida()
             self.pila.setCurrentWidget(self.editor)

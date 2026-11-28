@@ -6,11 +6,26 @@ no se sincronitzi entre màquines ni toqui res que llegeixi Fàbula (P3). Si el
 fitxer no es pot llegir o escriure, no passa res: s'obre com abans, al principi.
 
     {"projectes": {"/camí/del/projecte": {"darrer": "manuscrit/10-x.md",
-                                          "cursors": {"manuscrit/10-x.md": 1234}}}}
+                                          "cursors": {"manuscrit/10-x.md": 1234},
+                                          "darrer_vault": "Fonts/Llibre.md",
+                                          "consulta": {"relatiu": "Fonts/Article.pdf", "vault": true,
+                                                       "visible": true, "posicio": 0}},
+                   "/camí/del/vault": {"darrer": "Fonts/Llibre.md",
+                                       "cursors": {"Fonts/Llibre.md": 87},
+                                       "pagines": {"Fonts/Article.pdf":
+                                                   {"pagina": 12, "dins": 0.4, "zoom": null}}}}}
 
-El cursor és la posició en caràcters del text de l'editor. Es guarden com a molt
-`MAX_PROJECTES` projectes i `MAX_FITXERS` fitxers per projecte; els que fa més
-temps que no s'han fet servir surten primer.
+El cursor és la posició en caràcters del text de l'editor. Les notes del vault es
+guarden amb la clau del vault (`element.arrel`); el projecte només apunta, amb
+`darrer_vault`, que el darrer document que s'hi va escriure era una nota del vault.
+`consulta` és el que hi havia al panell de consulta: un element del projecte o, amb
+`vault`, un fitxer del vault, i per a un text, `posicio`, el primer caràcter que es
+veia. De cada PDF o imatge es recorda la pàgina (0, la primera), on era dins de la
+pàgina (fracció de l'alçada) i el zoom (null: ajusta a l'amplada).
+
+Es guarden com a molt `MAX_PROJECTES` projectes i `MAX_FITXERS` fitxers (cursors i
+pàgines, cadascun) per projecte; els que fa més temps que no s'han fet servir surten
+primer.
 """
 
 from __future__ import annotations
@@ -55,38 +70,108 @@ class Posicions:
         valor = cursors.get(relatiu) if isinstance(cursors, dict) else None
         return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0 else None
 
-    def recorda(self, arrel, relatiu: str, cursor: int) -> None:
-        """Apunta que `relatiu` és el darrer document del projecte, amb el cursor a `cursor`."""
+    def darrer_vault(self, projecte) -> str | None:
+        """La nota del vault (relativa al vault) si va ser el darrer document del projecte."""
+        darrer = self._projecte(projecte).get("darrer_vault")
+        return darrer if isinstance(darrer, str) else None
+
+    def _per_escriure(self, arrel) -> dict:
+        """L'entrada d'`arrel`, al final (és la més recent), i les més velles fora."""
         projectes = self._projectes()
         p = projectes.pop(str(arrel), None)
         if not isinstance(p, dict):
             p = {}
-        cursors = p.get("cursors") if isinstance(p.get("cursors"), dict) else {}
-        cursors.pop(relatiu, None)  # al final: és el més recent
-        cursors[relatiu] = max(0, int(cursor))
-        while len(cursors) > MAX_FITXERS:
-            del cursors[next(iter(cursors))]
-        p["darrer"], p["cursors"] = relatiu, cursors
         projectes[str(arrel)] = p
         while len(projectes) > MAX_PROJECTES:
             del projectes[next(iter(projectes))]
+        return p
+
+    @staticmethod
+    def _apunta(p: dict, clau: str, relatiu: str, valor) -> None:
+        taula = p.get(clau) if isinstance(p.get(clau), dict) else {}
+        taula.pop(relatiu, None)  # al final: és el més recent
+        taula[relatiu] = valor
+        while len(taula) > MAX_FITXERS:
+            del taula[next(iter(taula))]
+        p[clau] = taula
+
+    def recorda(self, arrel, relatiu: str, cursor: int, projecte=None) -> None:
+        """Apunta que `relatiu` és el darrer document d'`arrel`, amb el cursor a `cursor`.
+        Amb `projecte` (el projecte obert), també s'hi apunta si era una nota del vault
+        (`arrel` és el vault) o no."""
+        p = self._per_escriure(arrel)
+        self._apunta(p, "cursors", relatiu, max(0, int(cursor)))
+        p["darrer"] = relatiu
+        if projecte is not None:
+            q = p if str(projecte) == str(arrel) else self._per_escriure(projecte)
+            if q is p:
+                q.pop("darrer_vault", None)
+            else:
+                q["darrer_vault"] = relatiu
         self._desa()
 
-    def mou(self, arrel, vell: str, nou: str) -> None:
-        """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
-        fitxers que s'hi han mogut els segueixen, en el mateix ordre."""
-        p = self._projecte(arrel)
-        if not p:
+    def pagina(self, arrel, relatiu: str) -> tuple[int, float, float | None] | None:
+        """On era el PDF o la imatge: (pàgina, fracció dins de la pàgina, zoom o None)."""
+        pagines = self._projecte(arrel).get("pagines")
+        d = pagines.get(relatiu) if isinstance(pagines, dict) else None
+        if not isinstance(d, dict):
+            return None
+        pagina, dins, zoom = d.get("pagina"), d.get("dins"), d.get("zoom")
+        if not isinstance(pagina, int) or isinstance(pagina, bool) or pagina < 0:
+            return None
+        dins = float(dins) if isinstance(dins, (int, float)) and not isinstance(dins, bool) else 0.0
+        zoom = float(zoom) if isinstance(zoom, (int, float)) and not isinstance(zoom, bool) and zoom > 0 else None
+        return pagina, max(-1.0, min(1.0, dins)), zoom
+
+    def recorda_pagina(self, arrel, relatiu: str, pagina: int, dins: float, zoom: float | None) -> None:
+        p = self._per_escriure(arrel)
+        self._apunta(p, "pagines", relatiu, {"pagina": max(0, int(pagina)), "dins": round(float(dins), 4),
+                                             "zoom": None if zoom is None else round(float(zoom), 4)})
+        self._desa()
+
+    def consulta(self, projecte) -> dict | None:
+        """El que hi havia al panell de consulta: {"relatiu", "vault", "visible", "posicio"}."""
+        d = self._projecte(projecte).get("consulta")
+        if not isinstance(d, dict) or not isinstance(d.get("relatiu"), str):
+            return None
+        posicio = d.get("posicio")
+        return {"relatiu": d["relatiu"], "vault": d.get("vault") is True, "visible": d.get("visible") is True,
+                "posicio": posicio if isinstance(posicio, int) and not isinstance(posicio, bool)
+                and posicio >= 0 else None}
+
+    def recorda_consulta(self, projecte, dades: dict | None) -> None:
+        """`dades` com les torna `consulta`; None, el panell era buit."""
+        if dades is None and "consulta" not in self._projecte(projecte):
             return
+        p = self._per_escriure(projecte)
+        if dades is None:
+            p.pop("consulta", None)
+        else:
+            p["consulta"] = {k: v for k, v in dades.items() if v is not None}
+        self._desa()
+
+    def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:
+        """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
+        fitxers que s'hi han mogut els segueixen, en el mateix ordre. Amb `projecte` (`arrel`
+        és el seu vault), també el que el projecte n'apunta (darrer document i consulta)."""
         trasllada = lambda r: nou + r[len(vell):] if r == vell or r.startswith(vell + "/") else r  # noqa: E731
-        cursors = p.get("cursors")
         canviat = False
-        if isinstance(cursors, dict):
-            nous = {trasllada(r): c for r, c in cursors.items()}
-            canviat = list(nous) != list(cursors)
-            p["cursors"] = nous
+        p = self._projecte(arrel)
+        for clau in ("cursors", "pagines"):
+            taula = p.get(clau)
+            if isinstance(taula, dict):
+                nous = {trasllada(r): c for r, c in taula.items()}
+                canviat |= list(nous) != list(taula)
+                p[clau] = nous
         if isinstance(p.get("darrer"), str) and trasllada(p["darrer"]) != p["darrer"]:
             p["darrer"], canviat = trasllada(p["darrer"]), True
+        q = self._projecte(projecte) if projecte is not None and str(projecte) != str(arrel) else {}
+        if isinstance(q.get("darrer_vault"), str) and trasllada(q["darrer_vault"]) != q["darrer_vault"]:
+            q["darrer_vault"], canviat = trasllada(q["darrer_vault"]), True
+        c = q.get("consulta")
+        if isinstance(c, dict) and c.get("vault") is True and isinstance(c.get("relatiu"), str) \
+                and trasllada(c["relatiu"]) != c["relatiu"]:
+            c["relatiu"], canviat = trasllada(c["relatiu"]), True
         if canviat:
             self._desa()
 
