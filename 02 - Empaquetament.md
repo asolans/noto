@@ -43,6 +43,7 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 | 0.7.0 | 2026-11-27 | Beta. **Panell de consulta**: un botó a la barra el mostra i l'amaga, i ⇄ i ⇅ a la seva capçalera el porten a qualsevol banda de l'editor. **Els PDF i les imatges del vault s'hi llegeixen** en lloc d'obrir-se fora (pypdfium2, dependència nova): zoom, només es pinten les pàgines que es veuen (un PDF de 800 pàgines s'obre en mig segon) i caixa per anar a la pàgina amb la numeració impresa del llibre (Ctrl+Alt+G). Obrir-los fora, amb un botó, el menú contextual o la preferència *Recerca*. Els documents d'office continuen anant fora. |
 | 0.8.0 | 2026-11-27 | Beta. **Moure al vault**: arrossegar notes, fitxers i carpetes a una altra carpeta del vault; el document obert, l'historial i les posicions els segueixen, i els enllaços que canviarien de destí es reescriuen com Obsidian (`alwaysUpdateLinks`, `newLinkFormat`), amb instantània de cada nota. **Idees** (Ctrl+Alt+I): una fitxa a `idees/` des de qualsevol lloc, amb d'on ve, sense deixar el que es llegeix. **Menús** amb submenús per seccions. La columna de text fa l'amplada demanada amb qualsevol lletra (SF Pro Display la feia tres vegades més ampla). |
 | 0.9.0 | 2026-11-28 | Beta. Deixar un fitxer del vault (arrossegat des de l'arbre) a una nota del vault hi escriu l'`[[enllaç]]`. En tornar a obrir el projecte, la nota del vault i el panell de consulta (amb la pàgina i el zoom de cada PDF o imatge) queden com eren. **Mida de la lletra de la interfície** a Preferències → Aparença (l'editor conserva la seva), i més espai entre les files de l'arbre. |
+| 0.10.0 | 2026-11-29 | Beta. **Seleccionar i copiar el text dels PDF** del panell de consulta (arrossegant, doble i triple clic, Ctrl+A i Ctrl+C). **Composició**: desar i restaurar el document, el panell de consulta, on s'és a cadascun i les mides dels panells (Visualitza, Ctrl+Alt+K i Ctrl+Alt+J, i dos botons a la barra). A l'arbre, *Mostra al gestor de fitxers* (amb el document seleccionat) i *Obre un terminal aquí*; al vault, *Canvia el nom…* (F2, amb els enllaços actualitzats) i *Carpeta nova…*. |
 
 **Per passar a beta** (decidit el 2026-11-21), la beta ha de fer tot el que diuen els principis i només li ha de faltar polir errors:
 
@@ -108,7 +109,7 @@ La mateixa recepta (`empaquetament/pyinstaller/noto.spec`) serveix per als dos s
 dist/noto/noto --prova-arrencada
 ```
 
-A Linux fa una carpeta de 148 MB: 83 MB són Qt, i 31 MB d'aquests són les dades d'ICU.
+A Linux fa una carpeta de 162 MB (des de la 0.10, amb QtDBus per a *Mostra al gestor de fitxers*): 83 MB són Qt, i 31 MB d'aquests són les dades d'ICU.
 
 ## Windows
 
