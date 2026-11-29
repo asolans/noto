@@ -110,7 +110,7 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
   1. La natural (un píxel de la imatge, un de la pantalla) o la demanada com a Obsidian: `![[foto.png|200]]` (amplada) o `|200x100` (la imatge més gran que hi cap). Una mida demanada pot ampliar-la. Un text que no és una mida no en demana cap.
   2. Mai més ampla que la columna de text (l'amplada de la línia, sense els marges): s'hi redueix.
   3. Mai més alta que el 60 % de l'alçada de l'editor, perquè es vegi sencera: s'hi redueix. Canvia amb la finestra.
-- **Desplaçament** **(provisional)**: `QPlainTextEdit` es desplaça per línies de text, i l'espai d'una imatge no ho és: la imatge passa d'un cop, amb la línia que la conté.
+- **Desplaçament**: `QPlainTextEdit` es desplaça per línies de text, i l'espai d'una imatge no ho és: la imatge passa d'un cop, amb la línia que la conté. *Acceptat el 2026-11-29*: el límit d'alçada fita el salt; ni línies de debò ni U+FFFC (canviarien el text, P8), ni `QTextEdit`. Si calgués, es podria animar el desplaçament.
 
 ## 7. Recompte de paraules
 
