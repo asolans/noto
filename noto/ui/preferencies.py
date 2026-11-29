@@ -58,6 +58,7 @@ class Preferencies:
     columna: int = COLUMNA_CARACTERS
     espai_paragrafs: int = ESPAI_PARAGRAFS  # % d'una línia; 0: cap
     plega_capcalera: bool = False  # la capçalera YAML, plegada a l'editor (només la vista)
+    mostra_imatges: bool = True  # les imatges ![[…]], sota la línia (només la vista)
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -85,6 +86,7 @@ class Preferencies:
         "columna": "editor/columna",
         "espai_paragrafs": "editor/espai_paragrafs",
         "plega_capcalera": "editor/plega_capcalera",
+        "mostra_imatges": "editor/mostra_imatges",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "maquina_mode": "editor/maquina_mode",
@@ -200,6 +202,9 @@ class DialegPreferencies(QDialog):
             "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor "
             "hi és (un clic a les claus hi entra). El fitxer no canvia."))
         f.addRow(self.plega)
+        self.imatges = QCheckBox(_("Mostra les imatges ![[…]] sota la línia"))
+        self.imatges.setToolTip(_("El text no canvia: la imatge es veu sota la línia, dins dels marges."))
+        f.addRow(self.imatges)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -348,6 +353,7 @@ class DialegPreferencies(QDialog):
         self.columna.setValue(p.columna)
         self.espai.setValue(p.espai_paragrafs)
         self.plega.setChecked(p.plega_capcalera)
+        self.imatges.setChecked(p.mostra_imatges)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.maquina_mode.setCurrentIndex(max(0, self.maquina_mode.findData(p.maquina_mode)))
@@ -420,6 +426,7 @@ class DialegPreferencies(QDialog):
             columna=self.columna.value(),
             espai_paragrafs=self.espai.value(),
             plega_capcalera=self.plega.isChecked(),
+            mostra_imatges=self.imatges.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             maquina_mode=self.maquina_mode.currentData(),

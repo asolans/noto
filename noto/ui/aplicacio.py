@@ -31,12 +31,14 @@ def carrega_traduccions_qt(app: QApplication, idioma: str = IDIOMA_INTERFICIE) -
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    # Abans de crear l'aplicació: Qt s'hi registra al portal de l'escriptori (Wayland) amb
+    # aquest nom, i canviar-lo després el torna a registrar («Connection already associated»).
+    QApplication.setDesktopFileName(APP_ID)  # lliga la finestra amb el seu .desktop
     app = QApplication(argv)
     app.setApplicationName("Noto")
     app.setApplicationDisplayName("Noto")
     app.setApplicationVersion(__version__)
     carrega_traduccions_qt(app)
-    app.setDesktopFileName(APP_ID)  # Wayland: lliga la finestra amb el seu .desktop
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent.parent / "dades" / "noto.svg")))
 
     carpetes = [a for a in app.arguments()[1:] if not a.startswith("-")]

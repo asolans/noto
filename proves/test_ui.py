@@ -3369,6 +3369,77 @@ class EnllacArrossegat(BaseVault):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class ImatgesAlEditor(BaseVault):
+    """Les imatges `![[…]]` es veuen sota la línia, dins dels marges (`01 - Format.md`, §6 bis)."""
+
+    TEXT = "# Nota\n\nAbans.\n\n![[ampla.png]]\n\nI ![[petita.png|300]] i ![[Llibre]] i ![[no-hi-es.png]].\n"
+
+    def setUp(self):
+        super().setUp()
+        from PySide6.QtGui import QColor, QImage
+        for nom, w, h in (("ampla.png", 4000, 1000), ("petita.png", 120, 80)):
+            im = QImage(w, h, QImage.Format.Format_RGB32)
+            im.fill(QColor("#88c"))
+            self.assertTrue(im.save(str(self.vault / "Fonts" / nom)))
+        (self.vault / "Nota.md").write_text(self.TEXT, encoding="utf-8", newline="\n")
+        self.tria()
+        self.f._canvia_preferencia("mostra_imatges", True)  # les preferències es desen entre proves
+        self.f.resize(1100, 800)
+        self.f.show()
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Nota.md")))
+        self.app.processEvents()
+
+    def bloc(self, n):
+        return self.f.editor.document().findBlockByNumber(n)
+
+    def test_dins_dels_marges(self):
+        ed = self.f.editor
+        bloc = self.bloc(4)
+        amplada = bloc.layout().lineAt(0).width()
+        mides = ed.mides_imatges(bloc, amplada)
+        self.assertEqual(len(mides), 1)
+        w, h = mides[0]
+        self.assertLessEqual(w, amplada)
+        self.assertEqual(round(w / h), 4)  # la proporció de l'original
+        self.assertGreater(ed.blockBoundingRect(bloc).height(), h)
+
+    def test_nomes_imatges_que_es_troben(self):
+        ed = self.f.editor
+        bloc = self.bloc(6)
+        self.assertEqual(ed.mides_imatges(bloc, 470), [(300, 200)])  # ni la nota ni la que falta
+
+    def test_facultatiu_i_sense_tocar_el_text(self):
+        ed = self.f.editor
+        amb = ed.blockBoundingRect(self.bloc(4)).height()
+        self.f.a_mostra_imatges.trigger()
+        self.assertFalse(self.f.prefs.mostra_imatges)
+        sense = ed.blockBoundingRect(self.bloc(4)).height()
+        self.assertLess(sense, amb)
+        self.assertFalse(ed.document().isModified())
+        self.assertEqual(ed.text_cru(), self.TEXT)
+        self.f.a_mostra_imatges.trigger()
+        self.assertEqual(ed.blockBoundingRect(self.bloc(4)).height(), amb)
+
+    def test_es_pinta(self):
+        imatge = self.f.editor.viewport().grab().toImage()
+        colors = {imatge.pixelColor(x, y).name() for x in range(0, imatge.width(), 7)
+                  for y in range(0, imatge.height(), 7)}
+        self.assertIn("#8888cc", colors)
+
+    def test_barra_amb_el_nom(self):
+        self.assertEqual(self.f.barra_document.titol.text(), "Nota")
+        boto = self.f.barra_document.boto(self.f.a_mostra_imatges)
+        self.assertIsNotNone(boto)
+        # El mode s'ha de veure: el nom al costat de la icona, premut, i el consell ho diu.
+        self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.assertTrue(boto.isChecked())
+        self.assertIn("Clic: amaga-les", self.f.a_mostra_imatges.toolTip())
+        boto.click()
+        self.assertFalse(boto.isChecked())
+        self.assertIn("Clic: mostra-les", self.f.a_mostra_imatges.toolTip())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class MoureAlVault(BaseVault):
     """Arrossegar fitxers i carpetes del vault a una altra carpeta (`01 - Format.md`, §19)."""
 

@@ -9,17 +9,22 @@ from __future__ import annotations
 import bisect
 import math
 import re
+from collections import OrderedDict
+from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, QTimer, Qt, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRect, QRectF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
     QFont,
     QFontDatabase,
+    QImageReader,
+    QImageIOHandler,
     QKeyEvent,
     QPainter,
     QPalette,
+    QPixmap,
     QSyntaxHighlighter,
     QTextCharFormat,
     QTextCursor,
@@ -31,7 +36,9 @@ from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPl
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
 from ..nucli import paragrafs as pg
-from ..nucli.enllacos import Enllac, a_la_columna
+from ..nucli.enllacos import Enllac, a_la_columna, de_la_linia
+from ..nucli import imatges as img
+from ..nucli.vault import IMATGE, tipus_de
 from ..nucli.tipografia import substitucio
 from . import temes
 
@@ -62,6 +69,12 @@ _RE_TITOL = re.compile(r"^(#{1,6})([ \t].*|)$")
 _RE_CLAU_YAML = re.compile(r"^([^\s#:][^:]*:)")
 _RE_ADRECA = re.compile(r"\b[a-z][a-z0-9+.\-]*://\S+", re.I)
 _RE_PER_FER = re.compile(r"\bTODO\b|\[\?\]")  # els que avisa la compilació (§13)
+
+# Imatges `![[…]]` sota la línia (`01 - Format.md`, §6 bis): com a molt, aquesta part de
+# l'alçada de l'editor (sempre es veuen senceres), i un espai d'una quarta part de línia damunt.
+FRACCIO_ALCADA_IMATGE = 0.6
+ESPAI_IMATGE = 0.25
+MAX_IMATGES_EN_MEMORIA = 48
 
 # Una capçalera més llarga que això no es plega (seria un fitxer sense tancar el `---`).
 MAX_LINIES_CAPCALERA = 500
@@ -325,6 +338,18 @@ def _prosa(bloc) -> bool:
         and text.lstrip(" ")[:1] not in _NO_PROSA and bloc.userState() not in (YAML, CODI)
 
 
+def _mida_natural(cami: Path) -> tuple[int, int] | None:
+    """La mida d'una imatge tal com es veu (girada si la foto ho diu), sense llegir-la sencera."""
+    lector = QImageReader(str(cami))
+    lector.setAutoTransform(True)
+    mida = lector.size()
+    if not mida.isValid() or mida.isEmpty():
+        return None
+    if lector.transformation() & QImageIOHandler.Transformation.TransformationRotate90:
+        mida.transpose()
+    return mida.width(), mida.height()
+
+
 class MaquetacioProsa(QPlainTextDocumentLayout):
     """Separa visualment els paràgrafs sense tocar el text.
 
@@ -345,6 +370,9 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
         self.proporcio = ESPAI_PARAGRAFS / 100
         self.extra = 0.0
         self.bloc_nou = -1  # número del bloc, o -1
+        # Les mides de les imatges d'un bloc, per a una amplada de text, o None si no se'n
+        # mostren (l'editor la posa: `Editor.mides_imatges`).
+        self.imatges: Callable[[object, float], list[tuple[int, int]]] | None = None
         self.actualitza()
 
     def actualitza(self) -> None:
@@ -375,10 +403,27 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
             return True
         return not pg.unides(_tipus_bloc(bloc), _tipus_bloc(seguent))  # llistes, cites, taules…
 
+    def alcada_imatges(self, bloc) -> float:
+        """L'alçada que ocupen les imatges del bloc, sota el text (0 si no n'hi ha o no es mostren)."""
+        if self.imatges is None or "![[" not in bloc.text():
+            return 0.0
+        layout = bloc.layout()
+        if layout is None or layout.lineCount() == 0:
+            return 0.0
+        mides = self.imatges(bloc, layout.lineAt(0).width())
+        if not mides:
+            return 0.0
+        espai = QFontMetricsF(self.document().defaultFont()).lineSpacing() * ESPAI_IMATGE
+        return sum(h + espai for _w, h in mides)
+
     def blockBoundingRect(self, bloc):
-        r = super().blockBoundingRect(bloc)
-        if bloc.isVisible() and self.separa(bloc):  # un bloc amagat (la capçalera plegada) no fa alçada
-            r.setHeight(r.height() + self.extra)
+        r = super().blockBoundingRect(bloc)  # maqueta el bloc si cal: les línies ja hi són
+        if bloc.isVisible():  # un bloc amagat (la capçalera plegada) no fa alçada
+            extra = self.alcada_imatges(bloc)
+            if self.separa(bloc):
+                extra += self.extra
+            if extra:
+                r.setHeight(r.height() + extra)
         return r
 
 
@@ -404,6 +449,15 @@ class Editor(QPlainTextEdit):
         # o None si no és cosa seva; la finestra el posa. `_deixable` és el de l'arrossegament d'ara.
         self.text_per_deixar: Callable[[QMimeData], str | None] | None = None
         self._deixable: str | None = None
+        # Imatges `![[…]]` sota la línia (§6 bis): el fitxer d'un destí (la finestra el posa;
+        # el resol com un Ctrl+clic), o None si no és una imatge o no es troba.
+        self.resol_imatge: Callable[[str], Path | None] | None = None
+        self.mostra_imatges = False
+        self._imatges_resoltes: dict[str, Path | None] = {}
+        self._mides_naturals: dict[Path, tuple[int, int] | None] = {}
+        self._pixmaps: OrderedDict[tuple, QPixmap | None] = OrderedDict()
+        self._te_imatges = False  # el document en té alguna de visible (per refer-les si cal)
+        self._alcada_imatges = 0
         # Un document nou amb la maquetació ja posada: si es canvia la d'un document
         # que ja és a l'editor, l'editor no li passa l'amplada i les línies no s'ajusten.
         document = QTextDocument(self)
@@ -473,6 +527,7 @@ class Editor(QPlainTextEdit):
     def posa_text(self, text: str) -> None:
         self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
         self._plegat = None  # els blocs nous es veuen tots
+        self._oblida_imatges()  # un altre document: els destins es tornen a resoldre
         self.setPlainText(text)  # les separacions s'amaguen en el canvi (_canvi_separacions)
         self.document().setModified(False)
         self._t_plegat.stop()
@@ -544,8 +599,136 @@ class Editor(QPlainTextEdit):
         amplada = min(mides.horizontalAdvance(self._resum_plegat) + 8, max(0, self.viewport().width() - r.right() - 16))
         return QRect(r.right() + mides.horizontalAdvance("  "), r.top(), amplada, r.height())
 
+    # -- imatges `![[…]]` sota la línia (§6 bis)
+
+    def posa_mostra_imatges(self, actiu: bool) -> None:
+        """Mostra (o deixa de mostrar) les imatges `![[…]]` sota la línia on són. El text no
+        canvia: només la vista."""
+        if actiu == self.mostra_imatges:
+            return
+        self.mostra_imatges = actiu
+        self.maquetacio.imatges = self.mides_imatges if actiu else None
+        self._alcada_imatges = self._alcada_maxima_imatge()
+        self._refa_imatges(tots=True)
+
+    def refresca_imatges(self) -> None:
+        """Torna a buscar i llegir les imatges (un fitxer nou, mogut o canviat)."""
+        self._oblida_imatges()
+        self._refa_imatges(tots=True)
+
+    def _oblida_imatges(self) -> None:
+        self._imatges_resoltes.clear()
+        self._mides_naturals.clear()
+        self._pixmaps.clear()
+        self._te_imatges = False
+
+    def _refa_imatges(self, tots: bool = False) -> None:
+        """Torna a maquetar els blocs amb un `![[`: les imatges hi han de fer més o menys alçada."""
+        if not tots and not self._te_imatges:
+            return
+        doc = self.document()
+        bloc = doc.firstBlock()
+        while bloc.isValid():
+            if "![[" in bloc.text():
+                doc.markContentsDirty(bloc.position(), bloc.length())
+            bloc = bloc.next()
+        self.viewport().update()
+
+    def _alcada_maxima_imatge(self) -> int:
+        linia = QFontMetricsF(self.font()).lineSpacing()
+        return int(max(self.viewport().height() * FRACCIO_ALCADA_IMATGE, 4 * linia))
+
+    def _imatges_del_bloc(self, bloc) -> list[tuple[Path, tuple[int, int], tuple[int | None, int | None]]]:
+        """Les imatges que es mostren d'un bloc: (fitxer, mida natural, mida demanada)."""
+        if self.resol_imatge is None or bloc.userState() in (YAML, CODI):
+            return []
+        resultat = []
+        for e in de_la_linia(bloc.text()):
+            if not e.adjunt or e.seccio is not None or tipus_de(e.desti) != IMATGE:
+                continue
+            if e.desti not in self._imatges_resoltes:
+                cami = self.resol_imatge(e.desti)
+                self._imatges_resoltes[e.desti] = cami if cami is not None and cami.is_file() else None
+            cami = self._imatges_resoltes[e.desti]
+            if cami is None:
+                continue
+            if cami not in self._mides_naturals:
+                self._mides_naturals[cami] = _mida_natural(cami)
+            natural = self._mides_naturals[cami]
+            if natural is not None:
+                resultat.append((cami, natural, img.mida_demanada(e.text)))
+        return resultat
+
+    def _imatges_amb_mida(self, bloc, amplada: float) -> list[tuple[Path, int, int]]:
+        """Les imatges d'un bloc amb la mida amb què es pinten dins d'una columna de text `amplada`."""
+        resultat = []
+        for cami, natural, demanada in self._imatges_del_bloc(bloc):
+            if (m := img.encaixa(natural, demanada, amplada, self._alcada_imatges)) is not None:
+                resultat.append((cami, *m))
+        if resultat:
+            self._te_imatges = True
+        return resultat
+
+    def mides_imatges(self, bloc, amplada: float) -> list[tuple[int, int]]:
+        """Per a la maquetació: només les mides."""
+        return [(w, h) for _c, w, h in self._imatges_amb_mida(bloc, amplada)]
+
+    def _pixmap(self, cami: Path, w: int, h: int) -> QPixmap | None:
+        dpr = self.devicePixelRatioF()
+        clau = (cami, w, h, dpr)
+        if clau in self._pixmaps:
+            self._pixmaps.move_to_end(clau)
+            return self._pixmaps[clau]
+        lector = QImageReader(str(cami))
+        lector.setAutoTransform(True)
+        fisica = QSize(max(1, round(w * dpr)), max(1, round(h * dpr)))
+        if lector.transformation() & QImageIOHandler.Transformation.TransformationRotate90:
+            fisica.transpose()  # la mida s'aplica abans de girar-la
+        lector.setScaledSize(fisica)
+        imatge = lector.read()
+        pixmap = None
+        if not imatge.isNull():
+            pixmap = QPixmap.fromImage(imatge)
+            pixmap.setDevicePixelRatio(dpr)
+        self._pixmaps[clau] = pixmap
+        while len(self._pixmaps) > MAX_IMATGES_EN_MEMORIA:
+            self._pixmaps.popitem(last=False)
+        return pixmap
+
+    def _pinta_imatges(self, rect: QRect) -> None:
+        pintor = None
+        espai = QFontMetricsF(self.document().defaultFont()).lineSpacing() * ESPAI_IMATGE
+        vora = self.palette().color(QPalette.ColorRole.Mid)
+        desplacament = self.contentOffset()
+        bloc = self.firstVisibleBlock()
+        while bloc.isValid():
+            geometria = self.blockBoundingGeometry(bloc).translated(desplacament)
+            if geometria.top() > rect.bottom():
+                break
+            if bloc.isVisible() and "![[" in bloc.text() and geometria.bottom() >= rect.top():
+                layout = bloc.layout()
+                if layout is not None and layout.lineCount():
+                    primera, darrera = layout.lineAt(0), layout.lineAt(layout.lineCount() - 1)
+                    x = geometria.left() + primera.x()
+                    y = geometria.top() + darrera.y() + darrera.height()
+                    for cami, w, h in self._imatges_amb_mida(bloc, primera.width()):
+                        y += espai
+                        destinacio = QRectF(x, y, w, h)
+                        if destinacio.intersects(QRectF(rect)) and (pixmap := self._pixmap(cami, w, h)):
+                            if pintor is None:
+                                pintor = QPainter(self.viewport())
+                            pintor.drawPixmap(destinacio.topLeft(), pixmap)
+                            pintor.setPen(vora)
+                            pintor.drawRect(destinacio.adjusted(-0.5, -0.5, 0.5, 0.5))
+                        y += h
+            bloc = bloc.next()
+        if pintor is not None:
+            pintor.end()
+
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
+        if self.mostra_imatges and self._te_imatges:
+            self._pinta_imatges(event.rect())
         rect = self._rect_resum_plegat()
         if rect is None or not rect.intersects(event.rect()):
             return
@@ -1132,6 +1315,10 @@ class Editor(QPlainTextEdit):
         # del viewport, que és més estret que l'editor.
         self._posa_marges(self._marges_per(self.width()))
         super().resizeEvent(event)
+        if self.mostra_imatges and (alcada := self._alcada_maxima_imatge()) != self._alcada_imatges:
+            self._alcada_imatges = alcada  # les imatges limitades per l'alçada canvien de mida
+            if self._te_imatges:
+                QTimer.singleShot(0, self._refa_imatges)
         if self._coincidencies:
             self._t_visibles.start()
         if self.maquina_escriure:

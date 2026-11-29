@@ -100,6 +100,18 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
 - No compten dins de la capçalera, de les metadades d'escena, dels blocs de codi, del codi en línia, dels comentaris HTML ni de les notes `%% %%` **(provisional per a les dues darreres)**.
 - **Resolució** (al projecte; per al vault, vegeu §19): es compara el destí, sense distingir majúscules ni accents, amb el nom del fitxer, el títol, `alies` i `aliases` de cada capítol i fitxa. Si en coincideix més d'un, guanya el primer per aquest ordre: nom de fitxer, títol, àlies; i dins de cada tipus, l'ordre del projecte. Les ambigüitats es poden consultar.
 
+## 6 bis. Imatges a l'editor
+
+`noto/nucli/imatges.py` (la mida) i `noto/ui/editor.py` (on es pinten). Visualitza → *Mostra les imatges*, el botó de la barra del document o la preferència `editor/mostra_imatges` (per defecte, sí).
+
+- **Què**: només els adjunts `![[destí]]` d'un fitxer d'imatge (§19, *Formats coneguts*), resolts com un Ctrl+clic (§6 i §19). Ni PDF ni notes. Un adjunt amb secció, dins de la capçalera o d'un bloc de codi, o que no es troba, no es mostra.
+- **On**: sota la línia de l'editor que el conté (el paràgraf sencer, si n'ocupa diverses), arran del marge esquerre del text, amb un espai d'una quarta part de línia damunt. Si n'hi ha diversos, un sota l'altre, en l'ordre del text. **El text no canvia ni s'amaga** (P8): és només la vista. També al panell de consulta.
+- **Mida**, sempre amb les proporcions de l'original:
+  1. La natural (un píxel de la imatge, un de la pantalla) o la demanada com a Obsidian: `![[foto.png|200]]` (amplada) o `|200x100` (la imatge més gran que hi cap). Una mida demanada pot ampliar-la. Un text que no és una mida no en demana cap.
+  2. Mai més ampla que la columna de text (l'amplada de la línia, sense els marges): s'hi redueix.
+  3. Mai més alta que el 60 % de l'alçada de l'editor, perquè es vegi sencera: s'hi redueix. Canvia amb la finestra.
+- **Desplaçament** **(provisional)**: `QPlainTextEdit` es desplaça per línies de text, i l'espai d'una imatge no ho és: la imatge passa d'un cop, amb la línia que la conté.
+
 ## 7. Recompte de paraules
 
 S'aplica igual a tot arreu (barra d'estat, arbre, diari). És la regla de Fàbula, *verificada el 2026-11-20* amb els nou recomptes del projecte de prova. Ha de ser idèntica perquè el diari (`.fabula/diari.csv`) és compartit.

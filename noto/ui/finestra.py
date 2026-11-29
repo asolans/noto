@@ -67,6 +67,7 @@ from ..nucli.projecte import (
     clau_de_grup,
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
+from .barra_document import BarraDocument
 from .arbre import (
     GRUP_MANUSCRIT, MIME_VAULT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
 )
@@ -269,6 +270,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.enllac_seguit.connect(lambda e, consulta: self.segueix_enllac(e, consulta=consulta))
         self.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=False))
         self.editor.text_per_deixar = self.enllac_per_deixar
+        self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
 
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
@@ -276,6 +278,9 @@ class FinestraPrincipal(QMainWindow):
         capsa = QVBoxLayout(zona_editor)
         capsa.setContentsMargins(0, 0, 0, 0)
         capsa.setSpacing(0)
+        # Sobre l'editor, el nom del document i botons de la vista (com al panell de consulta).
+        self.barra_document = BarraDocument()
+        capsa.addWidget(self.barra_document)
         capsa.addWidget(self.editor, 1)
         capsa.addWidget(self.barra_cerca)
 
@@ -327,6 +332,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
+        self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
@@ -596,6 +602,13 @@ class FinestraPrincipal(QMainWindow):
             "plega_capcalera", _("Plega la capçalera &YAML"), ["Ctrl+Shift+Y"],
             lambda v: self._canvia_preferencia("plega_capcalera", v), vista, checkable=True,
         )
+        self.a_mostra_imatges = accio(
+            "mostra_imatges", _("Mostra les &imatges"), [],
+            lambda v: self._canvia_preferencia("mostra_imatges", v), vista, checkable=True,
+        )
+        self.a_mostra_imatges.setIconText(_("Imatges"))
+        self.a_mostra_imatges.toggled.connect(self._consell_imatges)
+        self.barra_document.posa_accions(self.a_mostra_imatges)
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
@@ -982,6 +995,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_enfocament(p.enfocament)
         self.editor.posa_plega_capcalera(p.plega_capcalera)
         self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
+        self.editor.posa_mostra_imatges(p.mostra_imatges)
+        self.consulta.editor.posa_mostra_imatges(p.mostra_imatges)
         self.aplica_mida_interficie(p.mida_interficie)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
@@ -996,10 +1011,12 @@ class FinestraPrincipal(QMainWindow):
             (self.a_maquina, p.maquina_escriure),
             (self.a_enfocament, p.enfocament),
             (self.a_plega_capcalera, p.plega_capcalera),
+            (self.a_mostra_imatges, p.mostra_imatges),
         ):
             accio_.blockSignals(True)
             accio_.setChecked(valor)
             accio_.blockSignals(False)
+        self._consell_imatges(p.mostra_imatges)
         self._t_autodesat.setInterval(p.autodesat_s * 1000)
         if not p.autodesat:
             self._t_autodesat.stop()
@@ -1690,6 +1707,7 @@ class FinestraPrincipal(QMainWindow):
                 self._desplega(giny)
         self.statusBar().setVisible(not actiu)
         self.menuBar().setVisible(not actiu)
+        self.barra_document.setVisible(not actiu)
         self.barra.setVisible(not actiu and self.a_barra.isChecked())
         if actiu:
             self.showFullScreen()
@@ -2273,6 +2291,7 @@ class FinestraPrincipal(QMainWindow):
         self.vault = vault
         self._index_vault = None
         self._textos_vault = None
+        self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(vault)
         self._refresca_arbre()
         self._mostra_grup_vault()
@@ -2287,6 +2306,7 @@ class FinestraPrincipal(QMainWindow):
         self.vault = None
         self._index_vault = None
         self._textos_vault = None
+        self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(None)
         self._refresca_arbre()
         return True
@@ -3514,6 +3534,19 @@ class FinestraPrincipal(QMainWindow):
                 return trobat
         return None
 
+    def _consell_imatges(self, actiu: bool) -> None:
+        self.a_mostra_imatges.setToolTip(
+            _("Es mostren les imatges ![[…]] sota la línia. Clic: amaga-les.") if actiu
+            else _("Les imatges ![[…]] no es mostren. Clic: mostra-les.")
+        )
+
+    def imatge_de(self, desti: str, origen) -> Path | None:
+        """El fitxer d'imatge on porta `![[desti]]` escrit a `origen` (§6 bis), o None."""
+        if origen is None or isinstance(origen, FitxerConsultat):
+            return None
+        trobat = self.destinacio(desti, origen)
+        return trobat if isinstance(trobat, Path) and vlt.tipus_de(trobat) == vlt.IMATGE else None
+
     def segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False,
                        des_del_panell: bool = False) -> bool:
         """Ctrl+clic o Alt+Retorn: obre on porta l'enllaç, a la secció o al bloc si en diu un.
@@ -4608,6 +4641,12 @@ class FinestraPrincipal(QMainWindow):
         elif self.element is not None:
             parts.insert(0, self.element.titol + "[*]")
         self.setWindowTitle(" — ".join(parts))
+        if self.element is None:
+            self.barra_document.posa_titol("")
+        elif self.element.grup == PLANTILLES:
+            self.barra_document.posa_titol(_("Plantilla {}").format(self.element.relatiu), self.element.relatiu)
+        else:
+            self.barra_document.posa_titol(self.element.titol, self.element.relatiu)
         modificat = self.element is not None and self.editor.document().isModified()
         if self.element is not None:
             self.setWindowModified(modificat)

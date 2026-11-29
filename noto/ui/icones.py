@@ -22,16 +22,20 @@ def existeix(nom: str) -> bool:
 
 
 def icona(nom: str, color: QColor, premuda: QColor | None = None) -> QIcon:
-    """La icona `nom`, pintada amb `color` i, si és un botó premut, amb `premuda`. Buida si no n'hi ha."""
+    """La icona `nom`, pintada amb `color` i, si és un botó premut, amb `premuda`. Buida si no n'hi ha.
+
+    Si hi ha `<nom>_off.svg`, és la del botó sense prémer (un estat que s'ha de veure d'una
+    ullada: la imatge ratllada quan les imatges no es mostren)."""
     try:
         svg = (CARPETA / f"{nom}.svg").read_text(encoding="utf-8")
+        svg_off = (CARPETA / f"{nom}_off.svg").read_text(encoding="utf-8") if existeix(f"{nom}_off") else svg
     except OSError:
         return QIcon()
     resultat = QIcon()
-    estats = [(color, QIcon.State.Off)]
-    if premuda is not None and premuda != color:
-        estats.append((premuda, QIcon.State.On))
-    for c, estat in estats:
+    estats = [(color, QIcon.State.Off, svg_off)]
+    if premuda is not None and (premuda != color or svg_off is not svg):
+        estats.append((premuda, QIcon.State.On, svg))
+    for c, estat, svg in estats:
         renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", c.name()).encode("utf-8")))
         if not renderer.isValid():
             return QIcon()

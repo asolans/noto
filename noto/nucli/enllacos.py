@@ -58,3 +58,12 @@ def a_la_columna(linia: str, columna: int, fins_al_final: bool = True) -> Enllac
             desti, seccio, text = parteix(m.group("interior"))
             return Enllac(desti, seccio, text, bool(m.group("adjunt")), m.start(), m.end())
     return None
+
+
+def de_la_linia(linia: str) -> list[Enllac]:
+    """Tots els enllaços d'una línia, sense mirar les zones (com `a_la_columna`)."""
+    resultat = []
+    for m in _RE_ENLLAC.finditer(linia):
+        desti, seccio, text = parteix(m.group("interior"))
+        resultat.append(Enllac(desti, seccio, text, bool(m.group("adjunt")), m.start(), m.end()))
+    return resultat
