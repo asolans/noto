@@ -24,6 +24,9 @@ finish-args:
   # amb `flatpak-spawn --host` (`noto/ui/terminal.py`). Deixa executar programes
   # fora del paquet; decidit el 2026-11-28 (`02 - Empaquetament.md`).
   - --talk-name=org.freedesktop.Flatpak
+  # Botó dret de l'arbre → Mostra al gestor de fitxers: el gestor de l'ordinador,
+  # amb el fitxer seleccionat (`noto/ui/gestor_fitxers.py`). Sense, només s'obre la carpeta.
+  - --talk-name=org.freedesktop.FileManager1
   - --env=QT_QPA_PLATFORM=wayland;xcb
 modules:
   - name: pyside6

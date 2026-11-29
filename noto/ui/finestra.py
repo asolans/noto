@@ -82,7 +82,7 @@ from .paleta import Entrada, Paleta
 from .posicions import Posicions
 from .vaults import Vaults
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
-from . import icones, temes, terminal
+from . import gestor_fitxers, icones, temes, terminal
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import FitxerConsultat, PanellConsulta
@@ -132,6 +132,7 @@ AMPLADA_PANELL = 300
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
+    "desa_composicio", "restaura_composicio", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
@@ -139,6 +140,7 @@ BARRA_PER_DEFECTE = (
 TEMES_BARRA = {
     "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "tanca_document": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"), "nova_idea": _("Crea"),
     "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"), "consulta": _("Vista"),
+    "desa_composicio": _("Composició"), "restaura_composicio": _("Composició"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
 }
 ESTIL_GRUP_BARRA = (
@@ -146,6 +148,10 @@ ESTIL_GRUP_BARRA = (
 )
 # El consell de cada botó: què fa (el títol és el text del menú, i la drecera s'hi afegeix).
 CONSELLS_BARRA = {
+    "desa_composicio": _("Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i "
+                         "les mides dels panells"),
+    "restaura_composicio": _("Torna a la composició desada: el document i el panell de consulta, on eres, i les "
+                             "mides dels panells"),
     "arbre": _("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
     "metadades": _("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
     "enrere": _("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
@@ -620,6 +626,9 @@ class FinestraPrincipal(QMainWindow):
             lambda: self.mou_consulta(vertical=True), vista,
         )
         self.consulta.posa_accions(self.a_consulta_costat, self.a_consulta_dalt_baix)
+        vista.addSection(_("Composició"))
+        accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
+        accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio, vista)
         vista.addSection(_("Escriptura"))
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
@@ -1458,53 +1467,74 @@ class FinestraPrincipal(QMainWindow):
         if c.es_fitxer() and (on := self.posicions.pagina(c.element.arrel, c.element.relatiu)) is not None:
             c.visor.restaura(*on)
 
+    def _referencia(self, e) -> dict | None:
+        """Com es desa un document (del projecte o del vault) a `posicions.json`: {"relatiu",
+        "vault"}, o None si no és de cap dels dos."""
+        if e is None or self.projecte is None:
+            return None
+        del_vault = isinstance(e, (FitxerConsultat, vlt.NotaVault))
+        if not del_vault and e.cami.is_relative_to(self.projecte.arrel):
+            return {"relatiu": e.relatiu, "vault": False}
+        if del_vault and self.vault is not None and e.cami.is_relative_to(self.vault):
+            return {"relatiu": e.cami.relative_to(self.vault).as_posix(), "vault": True}
+        return None
+
+    def _de_referencia(self, d: dict | None) -> Element | Path | None:
+        """El que diu `_referencia`: l'element del projecte o la nota del vault, o el camí d'un
+        altre fitxer del vault. None si ja no hi és."""
+        if not isinstance(d, dict) or not isinstance(d.get("relatiu"), str):
+            return None
+        if d.get("vault") is True:
+            cami = self.vault / d["relatiu"] if self.vault is not None else None
+            if cami is None or not cami.is_file() or not cami.resolve().is_relative_to(self.vault.resolve()):
+                return None
+            return self.nota_del_vault(cami) if vlt.tipus_de(cami) == vlt.NOTA else cami
+        return next((e for e in self.projecte.elements() if e.relatiu == d["relatiu"]), None)
+
+    def _estat_consulta(self) -> dict | None:
+        """Què hi ha al panell de consulta, on s'és i si es veu."""
+        c = self.consulta
+        dades = self._referencia(c.element)
+        if dades is not None:
+            dades["visible"] = self.a_consulta.isChecked()
+            dades["posicio"] = None if c.es_fitxer() else c.editor.cursorForPosition(QPoint(0, 0)).position()
+        return dades
+
     def _recorda_consulta(self) -> None:
         """En deixar el projecte: què hi ha al panell de consulta, on s'és i si es veu."""
         if self.projecte is None:
             return
         self._recorda_fitxer_consultat()
-        c, dades = self.consulta, None
-        e = c.element
-        if e is not None:
-            del_vault = isinstance(e, (FitxerConsultat, vlt.NotaVault))
-            relatiu = None
-            if not del_vault and e.cami.is_relative_to(self.projecte.arrel):
-                relatiu = e.relatiu
-            elif del_vault and self.vault is not None and e.cami.is_relative_to(self.vault):
-                relatiu = e.cami.relative_to(self.vault).as_posix()
-            if relatiu is not None:
-                dades = {"relatiu": relatiu, "vault": del_vault, "visible": self.a_consulta.isChecked(),
-                         "posicio": None if c.es_fitxer() else c.editor.cursorForPosition(QPoint(0, 0)).position()}
-        self.posicions.recorda_consulta(self.projecte.arrel, dades)
+        self.posicions.recorda_consulta(self.projecte.arrel, self._estat_consulta())
 
     def _restaura_consulta(self) -> None:
         """En obrir el projecte: el panell de consulta com es va deixar (`_recorda_consulta`).
         El que ja no hi és, o no es pot mostrar al panell, no s'obre (tampoc fora)."""
         d = self.posicions.consulta(self.projecte.arrel)
-        if d is None:
-            return
+        if d is not None:
+            self._posa_consulta(d)
+
+    def _posa_consulta(self, d: dict) -> bool:
+        """Posa al panell el que diu `d` (`_estat_consulta`; si és un PDF o una imatge i porta
+        `pagina`, s'hi va) i el mostra si `visible`. False si no s'hi ha pogut posar."""
         c = self.consulta
-        if d["vault"]:
-            cami = self.vault / d["relatiu"] if self.vault is not None else None
-            if cami is None or not cami.is_file():
-                return
-            if vlt.tipus_de(cami) == vlt.NOTA:
-                nota = self.nota_del_vault(cami)
-                if nota is None or not c.mostra(nota):
-                    c.buida()
-                    return
-            elif not self.es_visible_al_panell(cami) or not c.mostra_fitxer(cami, self.vault):
-                return
+        que = self._de_referencia(d)
+        if isinstance(que, Path):
+            if not self.es_visible_al_panell(que) or not c.mostra_fitxer(que, self.vault):
+                return False
+            if isinstance(d.get("pagina"), int):
+                zoom = d.get("zoom")
+                c.visor.restaura(d["pagina"], float(d.get("dins") or 0.0),
+                                 float(zoom) if isinstance(zoom, (int, float)) and zoom > 0 else None)
             else:
                 self._restaura_fitxer_consultat()
-        else:
-            element = next((e for e in self.projecte.elements() if e.relatiu == d["relatiu"]), None)
-            if element is None or not c.mostra(element):
+        elif que is None or not c.mostra(que):
+            if que is not None:
                 c.buida()
-                return
-        if d["visible"] and not self.a_consulta.isChecked():
+            return False
+        if d.get("visible") and not self.a_consulta.isChecked():
             self.a_consulta.trigger()
-        if d["posicio"] and not c.es_fitxer():
+        if isinstance(d.get("posicio"), int) and d["posicio"] > 0 and not c.es_fitxer():
             element = c.element
 
             def ves() -> None:
@@ -1515,6 +1545,92 @@ class FinestraPrincipal(QMainWindow):
                     c.editor.mostra_cursor_a_dalt()
             ves()
             QTimer.singleShot(0, ves)  # quan el panell ja té la mida
+        return True
+
+    # ------------------------------------------------------------ composició
+
+    def desa_composicio(self) -> dict | None:
+        """Visualitza → Desa la composició: el document obert, el panell de consulta (amb on
+        s'és a cadascun) i les mides dels panells, per tornar-hi amb `restaura_composicio`
+        després d'anar per altres documents. Una per projecte, a `posicions.json`."""
+        if self.projecte is None:
+            return None
+        document = self._referencia(self.element)
+        if document is not None:
+            document["cursor"] = self.editor.textCursor().position()
+            document["dalt"] = self.editor.cursorForPosition(QPoint(0, 0)).position()
+        consulta = self._estat_consulta()
+        if consulta is not None and self.consulta.es_fitxer() and self.consulta.visor.font is not None:
+            consulta["pagina"], consulta["dins"] = self.consulta.visor.posicio()
+            consulta["zoom"] = self.consulta.visor.zoom
+        dades = {"document": document, "consulta": consulta, "divisor": self.divisor.sizes(),
+                 "centre": self.centre.sizes(), "consulta_a_sota": self.a_consulta_a_sota.isChecked(),
+                 "consulta_primer": self.consulta_primer()}
+        self.posicions.recorda_composicio(self.projecte.arrel, dades)
+        self.statusBar().showMessage(_("S'ha desat la composició: la recupera Visualitza → Restaura la composició."),
+                                     6000)
+        return dades
+
+    def restaura_composicio(self) -> bool:
+        """Visualitza → Restaura la composició: torna a la que es va desar (`desa_composicio`).
+        El que ja no hi és es deixa com està."""
+        if self.projecte is None:
+            return False
+        d = self.posicions.composicio(self.projecte.arrel)
+        if d is None:
+            self.statusBar().showMessage(_("Encara no s'ha desat cap composició en aquest projecte."), 6000)
+            return False
+        # On és el panell, abans de les mides.
+        if isinstance(d.get("consulta_a_sota"), bool) and d["consulta_a_sota"] != self.a_consulta_a_sota.isChecked():
+            self.a_consulta_a_sota.setChecked(d["consulta_a_sota"])
+            self._consulta_a_sota(d["consulta_a_sota"])
+        if isinstance(d.get("consulta_primer"), bool) and d["consulta_primer"] != self.consulta_primer():
+            config().setValue("finestra/consulta_primer", d["consulta_primer"])
+            self._ordena_centre(d["consulta_primer"])
+        falten = []
+        document = d.get("document")
+        element = self._de_referencia(document)
+        if isinstance(element, Element):
+            if element is not self.element and not self.obre_element(element):
+                return False
+            self._posa_cursor(self.editor, document.get("dalt"), document.get("cursor"))
+        elif isinstance(document, dict):
+            falten.append(document.get("relatiu", ""))
+        consulta = d.get("consulta")
+        if isinstance(consulta, dict):
+            if not self._posa_consulta(consulta):
+                falten.append(str(consulta.get("relatiu", "")))
+            if not consulta.get("visible") and self.a_consulta.isChecked():
+                self.a_consulta.trigger()
+        elif self.a_consulta.isChecked():
+            self.a_consulta.trigger()  # no n'hi havia
+        mides = lambda m, n: isinstance(m, list) and len(m) == n and all(  # noqa: E731
+            isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in m)
+        for divisor, clau in ((self.divisor, "divisor"), (self.centre, "centre")):
+            if mides(d.get(clau), divisor.count()):
+                divisor.setSizes(d[clau])
+                QTimer.singleShot(0, lambda divisor=divisor, m=d[clau]: divisor.setSizes(m))
+        if falten:
+            self.statusBar().showMessage(_("Ja no hi és: {}").format(", ".join(falten)), 8000)
+        return True
+
+    def _posa_cursor(self, editor, dalt, cursor) -> None:
+        """`dalt` (el primer caràcter que es veia) a dalt de tot i el cursor a `cursor`; també
+        quan l'editor ja té la mida bona."""
+        es_posicio = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0  # noqa: E731
+
+        def ves() -> None:
+            darrer = editor.document().characterCount() - 1
+            c = editor.textCursor()
+            if es_posicio(dalt):
+                c.setPosition(min(dalt, darrer))
+                editor.setTextCursor(c)
+                editor.mostra_cursor_a_dalt()
+            if es_posicio(cursor):
+                c.setPosition(min(cursor, darrer))
+                editor.setTextCursor(c)  # si es veu, no es desplaça
+        ves()
+        QTimer.singleShot(0, ves)
 
     def es_visible_al_panell(self, cami: Path) -> bool:
         """Un PDF o una imatge, que (amb la preferència) s'obren al panell de consulta."""
@@ -3121,6 +3237,9 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(_("Consulta l'escena al panell") if escena is not None else _("Consulta al panell"),
                            self._consulta_seleccionat)
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
+            # El document seleccionat o, des d'un grup, la seva carpeta.
+            lloc = element.cami if element is not None and not grup and element.cami.exists() else carpeta
+            menu.addAction(_("Mostra al &gestor de fitxers"), lambda: self.mostra_al_gestor(lloc))
             menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
         # Crear
         menu.addSeparator()
@@ -3174,12 +3293,15 @@ class FinestraPrincipal(QMainWindow):
         else:
             carpeta = self.vault if te_vault else self._carpeta_del_projecte(None, VAULT_GRUP)
         if carpeta is not None:
+            lloc = entrada.cami if entrada is not None else carpeta
+            menu.addAction(_("Mostra al &gestor de fitxers"), lambda: self.mostra_al_gestor(lloc))
             menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
         # Crear i canviar
         if te_vault:
             menu.addSeparator()
             on = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
             menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(on))
+            menu.addAction(_("&Carpeta nova…"), lambda: self.nova_carpeta_vault(on))
             if entrada is not None and entrada.cami != self.vault:
                 drecera = self.accions["canvia_titol"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
                 menu.addAction(_("Canvia el &nom…") + (f"\t{drecera}" if drecera else ""),
@@ -3197,6 +3319,19 @@ class FinestraPrincipal(QMainWindow):
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
+
+    def mostra_al_gestor(self, cami: Path) -> bool:
+        """Botó dret → Mostra al gestor de fitxers: el gestor de fitxers de l'escriptori a la
+        carpeta de `cami`, amb `cami` seleccionat si ho sap fer (les proves el substitueixen)."""
+        if not cami.exists():
+            QMessageBox.warning(self, _("No s'ha pogut obrir el gestor de fitxers"),
+                                _("{} ja no hi és.").format(cami))
+            return False
+        if gestor_fitxers.mostra(cami):
+            return True
+        QMessageBox.warning(self, _("No s'ha pogut obrir el gestor de fitxers"),
+                            _("El sistema no té cap programa per obrir {}.").format(cami.parent))
+        return False
 
     def obre_terminal(self, carpeta: Path) -> bool:
         """Botó dret → Obre un terminal aquí: el terminal de l'escriptori, a `carpeta` (les
@@ -3498,6 +3633,37 @@ class FinestraPrincipal(QMainWindow):
         if nota is not None and self.obre_element(nota):
             self.editor.setFocus()
         return nota
+
+    def nova_carpeta_vault(self, carpeta: Path | None = None) -> Path | None:
+        """Botó dret → Carpeta nova…: una carpeta buida dins de la carpeta del vault
+        seleccionada (o a l'arrel), que queda seleccionada a l'arbre (§19). El nom pot portar
+        subcarpetes (`a/b`). Per esborrar-la, *Retira a la paperera…*."""
+        if self.vault is None or not self.vault.is_dir():
+            return None
+        carpeta = carpeta or self.vault
+        nom = self.demana_titol(_("Carpeta nova"), _("Nom de la carpeta (a {}):").format(
+            self._nom_de_carpeta_vault(carpeta)))
+        if nom is None or not nom.strip():
+            return None
+        try:
+            nova = vlt.crea_carpeta(self.vault, carpeta, nom)
+        except vlt.JaHiEs as e:
+            QMessageBox.warning(self, _("Carpeta nova"), _("Ja hi ha «{}».").format(
+                e.cami.relative_to(self.vault).as_posix()))
+            return None
+        except vlt.NoEsPotMoure:
+            QMessageBox.warning(self, _("Carpeta nova"), _(
+                "«{}» no pot ser el nom d'una carpeta: no pot començar ni acabar amb un punt ni portar "
+                "cap d'aquests caràcters: {}").format(nom.strip(), " ".join(sorted(vlt.NO_VALEN_AL_NOM - {"/"}))))
+            return None
+        except OSError as e:
+            QMessageBox.warning(self, _("No s'ha pogut crear la carpeta"), str(e))
+            return None
+        self._refresca_arbre()
+        if (item := self._item_del_vault(nova)) is not None:
+            self.arbre.setCurrentItem(item)
+        self.statusBar().showMessage(_("S'ha creat {}.").format(self._nom_de_carpeta_vault(nova)), 6000)
+        return nova
 
     def carpeta_notes_noves(self, origen: Element | None) -> Path:
         """On crea Obsidian les notes noves (`.obsidian/app.json`, *Default location for new

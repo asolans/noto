@@ -3,26 +3,34 @@
 Un PDF es pinta amb pypdfium2 (si hi és); una imatge, amb el que porta Qt. Les pàgines
 es pinten quan es veuen i es deixen anar quan queden lluny, perquè un PDF llarg no
 ompli la memòria ni trigui a obrir-se.
+
+El text d'un PDF es pot seleccionar (arrossegant, amb doble clic una paraula i amb triple
+clic la línia) i copiar (Ctrl+C). Les posicions són entre caràcters, com el cursor d'un
+editor: una selecció va d'una posició a una altra, també d'una pàgina a una altra.
 """
 
 from __future__ import annotations
 
+import ctypes
+import time
 from bisect import bisect_right
+from collections import OrderedDict
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPalette, QPixmap
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QTimer, Qt, Signal
+from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..i18n import _
 
 try:
     import pypdfium2 as pdfium
+    import pypdfium2.raw as pdfium_c
 except Exception:  # sense pypdfium2, o sense la seva biblioteca (un paquet mal fet): els PDF, fora
-    pdfium = None
+    pdfium = pdfium_c = None
 
 # Els factors de zoom per on passen −, + i Ctrl+roda.
 ZOOMS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0)
@@ -31,6 +39,15 @@ ESPAI = 10  # entre pàgines
 ESPERA_MAQUETA_MS = 60  # en canviar la mida del panell, es torna a maquetar quan s'atura
 # Les pàgines més lluny que això (en pantalles) es deixen anar.
 PANTALLES_A_LA_MEMORIA = 3
+TEXTOS_A_LA_MEMORIA = 8  # pàgines amb el text llegit (per seleccionar)
+# Els caràcters que van amb una paraula en fer-hi doble clic (a més de les lletres i les xifres).
+DINS_DE_PARAULA = frozenset("'’-·_")
+
+
+def text_net(text: str) -> str:
+    """El text que dona pdfium, per copiar-lo: salts de línia `\n` i sense el guionet de final de
+    línia (pdfium ja ajunta la paraula partida i hi deixa U+FFFE o U+0002)."""
+    return text.replace("\r\n", "\n").replace("\r", "\n").replace("\ufffe", "").replace("\x02", "").replace("\x00", "")
 
 
 def pdf_disponible() -> bool:
@@ -66,6 +83,7 @@ class FontImatge:
 
     unitat = 1.0  # píxels per unitat al 100 %
     amplia = False  # «ajusta a l'amplada» no la fa més gran que la mida real
+    te_text = False
 
     def __init__(self, cami: Path):
         lector = QImageReader(str(cami))
@@ -93,6 +111,7 @@ class FontPdf:
 
     unitat = 96 / 72  # un punt del PDF, al 100 %, com a la pantalla
     amplia = True
+    te_text = True
 
     def __init__(self, cami: Path):
         if pdfium is None:
@@ -109,6 +128,7 @@ class FontPdf:
             raise NoEsPotMostrar(str(e)) from e
         if self.n == 0:
             raise NoEsPotMostrar(_("no té cap pàgina"))
+        self._textos: OrderedDict[int, _TextPagina] = OrderedDict()
 
     def mida(self, i: int) -> tuple[float, float]:
         return self._mides[i]
@@ -123,13 +143,190 @@ class FontPdf:
         finally:
             pagina.close()
 
+    # ---------------------------------------------------- el text (per seleccionar-lo)
+
+    def _text(self, i: int) -> "_TextPagina":
+        t = self._textos.get(i)
+        if t is None:
+            t = self._textos[i] = _TextPagina(self.pdf[i])
+            while len(self._textos) > TEXTOS_A_LA_MEMORIA:
+                self._textos.popitem(last=False)[1].tanca()
+        else:
+            self._textos.move_to_end(i)
+        return t
+
+    def caracters(self, i: int) -> int:
+        return len(self._text(i).text)
+
+    def posicio_a(self, i: int, x: float, y: float, amplada: int, alcada: int) -> int:
+        """La posició (entre caràcters, 0..n) més propera al punt (x, y) de la pàgina `i`
+        pintada a `amplada` × `alcada` píxels."""
+        t = self._text(i)
+        return t.posicio_a(*t.a_pagina(x, y, amplada, alcada))
+
+    def tram_de(self, i: int, x: float, y: float, amplada: int, alcada: int, linia: bool) -> tuple[int, int]:
+        """La paraula (o, amb `linia`, la línia) que hi ha al punt: (inici, fi), entre caràcters."""
+        t = self._text(i)
+        k = t.caracter_a(*t.a_pagina(x, y, amplada, alcada))
+        if k is None:
+            return 0, 0
+        text, n = t.text, len(t.text)
+        if linia:
+            inici, fi = k, k
+            while inici > 0 and text[inici - 1] not in "\r\n":
+                inici -= 1
+            while fi < n and text[fi] not in "\r\n":
+                fi += 1
+            return inici, fi
+        es_de_paraula = lambda c: c.isalnum() or c in DINS_DE_PARAULA  # noqa: E731
+        if not es_de_paraula(text[k]):
+            return k, k + 1
+        inici, fi = k, k + 1
+        while inici > 0 and es_de_paraula(text[inici - 1]):
+            inici -= 1
+        while fi < n and es_de_paraula(text[fi]):
+            fi += 1
+        return inici, fi
+
+    def text_entre(self, i: int, inici: int, fi: int) -> str:
+        if fi <= inici:
+            return ""
+        return self._text(i).text[inici:fi]
+
+    def rectangles(self, i: int, inici: int, fi: int, amplada: int, alcada: int) -> list[QRectF]:
+        """El ressaltat del text entre `inici` i `fi`, en píxels de la pàgina pintada."""
+        if fi <= inici:
+            return []
+        return self._text(i).rectangles(inici, fi, amplada, alcada)
+
     def tanca(self) -> None:
+        for t in self._textos.values():
+            t.tanca()
+        self._textos.clear()
         self.pdf.close()
+
+
+class _TextPagina:
+    """El text d'una pàgina d'un PDF i on és cada caràcter. Els caràcters que pdfium afegeix
+    (salts de línia, l'espai entre paraules que no hi és) no tenen caixa."""
+
+    def __init__(self, pagina):
+        self.pagina = pagina
+        self.textpage = pagina.get_textpage()
+        n = self.textpage.count_chars()
+        self.text = self.textpage.get_text_range(0, n) if n > 0 else ""
+        self._caixes: list[tuple[float, float, float, float] | None] | None = None
+
+    def caixes(self) -> list[tuple[float, float, float, float] | None]:
+        if self._caixes is None:
+            caixes = []
+            for k in range(len(self.text)):
+                if self.text[k] in "\r\n":
+                    caixes.append(None)
+                    continue
+                try:
+                    e, b, d, a = self.textpage.get_charbox(k, loose=True)
+                except Exception:
+                    caixes.append(None)
+                    continue
+                caixes.append((e, b, d, a) if d > e or a > b else None)
+            self._caixes = caixes
+        return self._caixes
+
+    def a_pagina(self, x: float, y: float, amplada: int, alcada: int) -> tuple[float, float]:
+        """De píxels de la pàgina pintada a punts del PDF (amb la rotació i l'origen que tingui)."""
+        px, py = ctypes.c_double(), ctypes.c_double()
+        pdfium_c.FPDF_DeviceToPage(self.pagina.raw, 0, 0, amplada, alcada, 0, round(x), round(y), px, py)
+        return px.value, py.value
+
+    def a_pantalla(self, x: float, y: float, amplada: int, alcada: int) -> QPointF:
+        dx, dy = ctypes.c_int(), ctypes.c_int()
+        pdfium_c.FPDF_PageToDevice(self.pagina.raw, 0, 0, amplada, alcada, 0, x, y, dx, dy)
+        return QPointF(dx.value, dy.value)
+
+    def caracter_a(self, x: float, y: float) -> int | None:
+        """El caràcter que hi ha al punt (en punts del PDF) o, si no n'hi ha cap, el més proper:
+        a la mateixa línia, si n'hi ha una a aquesta alçada."""
+        if not self.text:
+            return None
+        k = self.textpage.get_index(x, y, 1, 1)
+        if k is not None and 0 <= k < len(self.text):
+            return k
+        caixes = [(k, c) for k, c in enumerate(self.caixes()) if c is not None]
+        if not caixes:
+            return None
+        a_la_linia = [(k, c) for k, c in caixes if c[1] <= y <= c[3]]
+        if a_la_linia:
+            return min(a_la_linia, key=lambda kc: abs((kc[1][0] + kc[1][2]) / 2 - x))[0]
+        dy = lambda c: 0 if c[1] <= y <= c[3] else min(abs(y - c[1]), abs(y - c[3]))  # noqa: E731
+        dx = lambda c: 0 if c[0] <= x <= c[2] else min(abs(x - c[0]), abs(x - c[2]))  # noqa: E731
+        return min(caixes, key=lambda kc: (dy(kc[1]), dx(kc[1])))[0]
+
+    def posicio_a(self, x: float, y: float) -> int:
+        """Davant o darrere del caràcter del punt, segons la meitat on cau."""
+        k = self.caracter_a(x, y)
+        if k is None:
+            return 0
+        caixa = self.caixes()[k]
+        if caixa is not None and x > (caixa[0] + caixa[2]) / 2:
+            return k + 1
+        return k
+
+    def rectangles(self, inici: int, fi: int, amplada: int, alcada: int) -> list[QRectF]:
+        resultat = []
+        for r in range(self.textpage.count_rects(inici, fi - inici)):
+            e, b, d, a = self.textpage.get_rect(r)
+            resultat.append(QRectF(self.a_pantalla(e, a, amplada, alcada),
+                                   self.a_pantalla(d, b, amplada, alcada)).normalized())
+        return resultat
+
+    def tanca(self) -> None:
+        self.textpage.close()
+        self.pagina.close()
 
 
 def obre(cami: Path) -> FontImatge | FontPdf:
     """La font per mostrar `cami`, o NoEsPotMostrar."""
     return FontPdf(cami) if cami.suffix.lower() == ".pdf" else FontImatge(cami)
+
+
+class _Pagina(QLabel):
+    """Una pàgina: la imatge i, a sobre, el ressaltat del text seleccionat. El ratolí el porta
+    el visor."""
+
+    def __init__(self, visor: "VisorPagines", i: int):
+        super().__init__()
+        self.visor, self.i = visor, i
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        rects = self.visor._ressalt(self.i)
+        if rects:
+            color = self.palette().color(QPalette.ColorRole.Highlight)
+            color.setAlpha(100)
+            p = QPainter(self)
+            for r in rects:
+                p.fillRect(r, color)
+            p.end()
+
+    def mousePressEvent(self, event) -> None:
+        if not self.visor._premut(self, event):
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if not self.visor._arrossegat(self, event):
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self.visor._amollat()
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if not self.visor._doble_clic(self, event):
+            super().mouseDoubleClickEvent(event)
+
+    def contextMenuEvent(self, event) -> None:
+        self.visor.menu(event.globalPos())
 
 
 class VisorPagines(QWidget):
@@ -141,7 +338,7 @@ class VisorPagines(QWidget):
         super().__init__(parent)
         self.font = None
         self.zoom: float | None = None  # None: ajusta a l'amplada
-        self._pagines: list[QLabel] = []
+        self._pagines: list[_Pagina] = []
         self._amplades: list[int] = []  # en píxels lògics, la de cada pàgina amb el zoom d'ara
         # On comença i on acaba cada pàgina dins del contingut. Es calcula en maquetar, i no
         # es pregunta als ginys: fins que Qt no els col·loca, tots són a dalt de tot, i
@@ -155,6 +352,12 @@ class VisorPagines(QWidget):
         # On s'ha de tornar (pàgina, fracció dins de la pàgina) quan el visor es vegi i tingui
         # la mida bona: amagat, el desplaçament no hi arriba (`restaura`).
         self._pendent: tuple[int, float] | None = None
+        # La selecció de text: d'on s'ha començat a on s'és, (pàgina, posició) cadascun.
+        self._ancora: tuple[int, int] | None = None
+        self._cap: tuple[int, int] | None = None
+        self._arrossega = False
+        self._darrer_doble: tuple[float, QPoint] | None = None  # per al triple clic
+        self._ressalts: dict[int, list[QRectF]] = {}
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -242,9 +445,13 @@ class VisorPagines(QWidget):
             p.deleteLater()
         self._pagines = []
         self._pintades.clear()
+        self._ancora = self._cap = None
+        self._ressalts.clear()
         if font is not None:
-            for _i in range(font.n):
-                p = QLabel()
+            for i in range(font.n):
+                p = _Pagina(self, i)
+                if font.te_text:
+                    p.setCursor(Qt.CursorShape.IBeamCursor)
                 p.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 p.setBackgroundRole(QPalette.ColorRole.Base)
                 p.setAutoFillBackground(True)  # abans de pintar-la, la pàgina ja hi és
@@ -299,6 +506,7 @@ class VisorPagines(QWidget):
         """La mida de cada pàgina amb el zoom d'ara; les imatges es tornen a pintar."""
         self._amplades, self._dalts, self._baixos = [], [], []
         self._demanada = None
+        self._ressalts.clear()  # amb el zoom d'abans
         for i in self._pintades:
             self._pagines[i].clear()
         self._pintades.clear()
@@ -478,6 +686,146 @@ class VisorPagines(QWidget):
         ves()
         QTimer.singleShot(0, ves)  # el desplaçament encara pot no tenir la mida nova
 
+    # ------------------------------------------------------------ seleccionar el text
+
+    def te_seleccio(self) -> bool:
+        return self._ancora is not None and self._cap is not None and self._ancora != self._cap
+
+    def _trams(self) -> list[tuple[int, int, int]]:
+        """La selecció, pàgina per pàgina: (pàgina, inici, fi)."""
+        if not self.te_seleccio() or self.font is None:
+            return []
+        (p0, k0), (p1, k1) = sorted([self._ancora, self._cap])
+        trams = []
+        for i in range(p0, p1 + 1):
+            inici = k0 if i == p0 else 0
+            fi = k1 if i == p1 else self.font.caracters(i)
+            if fi > inici:
+                trams.append((i, inici, fi))
+        return trams
+
+    def text_seleccionat(self) -> str:
+        """El text seleccionat, net per enganxar-lo (`text_net`); les pàgines, separades per un
+        salt de línia."""
+        return "\n".join(text_net(self.font.text_entre(i, a, b)).strip("\n") for i, a, b in self._trams())
+
+    def copia(self) -> bool:
+        text = self.text_seleccionat()
+        if not text:
+            return False
+        QApplication.clipboard().setText(text)
+        return True
+
+    def selecciona(self, ancora: tuple[int, int] | None, cap: tuple[int, int] | None) -> None:
+        """Posa la selecció (pàgina, posició) i torna a pintar les pàgines que hi canvien."""
+        abans = {i for i, _a, _b in self._trams()}
+        self._ancora, self._cap = ancora, cap
+        self._ressalts.clear()
+        for i in abans | {i for i, _a, _b in self._trams()}:
+            self._pagines[i].update()
+
+    def selecciona_la_pagina(self) -> None:
+        if self.font is None or not self.font.te_text:
+            return
+        i = self.pagina_actual()
+        self.selecciona((i, 0), (i, self.font.caracters(i)))
+
+    def _ressalt(self, i: int) -> list[QRectF]:
+        if not self.te_seleccio():
+            return []
+        if i not in self._ressalts:
+            tram = next(((a, b) for j, a, b in self._trams() if j == i), None)
+            p = self._pagines[i]
+            self._ressalts[i] = self.font.rectangles(i, *tram, p.width(), p.height()) if tram else []
+        return self._ressalts[i]
+
+    def _pagina_i_punt(self, pagina: _Pagina, pos: QPointF) -> tuple[int, QPointF]:
+        """La pàgina que hi ha sota `pos` (relativa a `pagina`, que té el ratolí agafat) i on hi
+        cau. Per damunt o per sota de totes, la primera o la darrera."""
+        a_contingut = QPointF(pagina.mapTo(self.contingut, pos.toPoint()))
+        i = max(0, min(len(self._pagines) - 1, bisect_right(self._dalts, a_contingut.y() + ESPAI / 2) - 1))
+        desti = self._pagines[i]
+        return i, a_contingut - QPointF(desti.pos())
+
+    def _posicio(self, i: int, punt: QPointF) -> int:
+        p = self._pagines[i]
+        return self.font.posicio_a(i, punt.x(), punt.y(), p.width(), p.height())
+
+    def _premut(self, pagina: _Pagina, event) -> bool:
+        if self.font is None or not self.font.te_text or event.button() != Qt.MouseButton.LeftButton:
+            return False
+        self.desplacament.setFocus()
+        punt = event.position()
+        if self._darrer_doble is not None:  # triple clic: la línia
+            quan, on = self._darrer_doble
+            self._darrer_doble = None
+            if time.monotonic() - quan < QApplication.styleHints().mouseDoubleClickInterval() / 1000 \
+                    and (on - punt.toPoint()).manhattanLength() < QApplication.styleHints().startDragDistance():
+                inici, fi = self.font.tram_de(pagina.i, punt.x(), punt.y(), pagina.width(), pagina.height(),
+                                              linia=True)
+                self.selecciona((pagina.i, inici), (pagina.i, fi))
+                self._arrossega = False
+                return True
+        posicio = (pagina.i, self._posicio(pagina.i, punt))
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier and self._ancora is not None:
+            self.selecciona(self._ancora, posicio)
+        else:
+            self.selecciona(posicio, posicio)
+        self._arrossega = True
+        return True
+
+    def _arrossegat(self, pagina: _Pagina, event) -> bool:
+        if not self._arrossega or not event.buttons() & Qt.MouseButton.LeftButton:
+            return False
+        # Si el ratolí surt per dalt o per baix, el document s'hi mou.
+        vista = self.desplacament.viewport()
+        y = vista.mapFromGlobal(event.globalPosition().toPoint()).y()
+        barra = self.desplacament.verticalScrollBar()
+        if y < 0:
+            barra.setValue(barra.value() + y)
+        elif y > vista.height():
+            barra.setValue(barra.value() + y - vista.height())
+        i, punt = self._pagina_i_punt(pagina, event.position())
+        self.selecciona(self._ancora, (i, self._posicio(i, punt)))
+        return True
+
+    def _amollat(self) -> None:
+        self._arrossega = False
+
+    def _doble_clic(self, pagina: _Pagina, event) -> bool:
+        if self.font is None or not self.font.te_text or event.button() != Qt.MouseButton.LeftButton:
+            return False
+        punt = event.position()
+        inici, fi = self.font.tram_de(pagina.i, punt.x(), punt.y(), pagina.width(), pagina.height(), linia=False)
+        self.selecciona((pagina.i, inici), (pagina.i, fi))
+        self._arrossega = False
+        self._darrer_doble = (time.monotonic(), punt.toPoint())
+        return True
+
+    def menu(self, on: QPoint | None = None) -> QMenu:
+        """El menú del botó dret d'una pàgina (a part, per a les proves: sense `on`, no s'obre)."""
+        menu = QMenu(self)
+        copia = menu.addAction(_("&Copia") + "\t" + QKeySequence(QKeySequence.StandardKey.Copy).toString(
+            QKeySequence.SequenceFormat.NativeText), self.copia)
+        copia.setEnabled(self.te_seleccio())
+        tot = menu.addAction(_("Selecciona la &pàgina") + "\t" + QKeySequence(
+            QKeySequence.StandardKey.SelectAll).toString(QKeySequence.SequenceFormat.NativeText),
+            self.selecciona_la_pagina)
+        tot.setEnabled(self.font is not None and self.font.te_text)
+        if on is not None:
+            menu.exec(on)
+        return menu
+
+    def _accio_de_text(self, event):
+        """Ctrl+C i Ctrl+A, quan el visor té el teclat i el document té text."""
+        if self.font is None or not self.font.te_text:
+            return None
+        if event.matches(QKeySequence.StandardKey.Copy) and self.te_seleccio():
+            return self.copia
+        if event.matches(QKeySequence.StandardKey.SelectAll):
+            return self.selecciona_la_pagina
+        return None
+
     def _accio_de_zoom(self, event):
         """La funció de zoom que vol dir la tecla, o None."""
         if event.matches(QKeySequence.StandardKey.ZoomIn):
@@ -495,6 +843,12 @@ class VisorPagines(QWidget):
             if event.type() == QEvent.Type.KeyPress:
                 fn()
             event.accept()  # la tecla és del visor, no de la drecera de la lletra
+            return True
+        if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
+                and (fn := self._accio_de_text(event)) is not None:
+            if event.type() == QEvent.Type.KeyPress:
+                fn()
+            event.accept()  # Ctrl+C és del visor, no de l'editor
             return True
         if obj is self.c_pagina and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
                 and event.key() == Qt.Key.Key_Escape:

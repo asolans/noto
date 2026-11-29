@@ -316,6 +316,35 @@ def canvia_nom(arrel: Path, cami: Path, nom: str) -> Path:
     return mou(arrel, cami, Path(cami).parent, nom)
 
 
+def crea_carpeta(arrel: Path, carpeta: Path, nom: str) -> Path:
+    """Crea la carpeta `nom` dins de `carpeta` (o a l'arrel) i la torna (§19). `nom` pot portar
+    subcarpetes (`a/b`): les que ja hi són es fan servir (amb les majúscules que tinguin) i
+    les altres es creen. `JaHiEs` si l'última ja hi és (sense distingir majúscules), i
+    `NoEsPotMoure` si un tram no pot ser un nom o el camí no és dins del vault."""
+    arrel, carpeta = Path(arrel), Path(carpeta)
+    parts = [t.strip() for t in nom.replace("\\", "/").strip().strip("/").split("/")]
+    if not carpeta.is_relative_to(arrel) or not carpeta.is_dir():
+        raise NoEsPotMoure("la carpeta no hi és")
+    if any(t.startswith(".") for t in carpeta.relative_to(arrel).parts):
+        raise NoEsPotMoure("una carpeta amagada")
+    if not all(nom_valid(t) for t in parts):
+        raise NoEsPotMoure("no pot ser el nom d'una carpeta")
+    actual = carpeta
+    for i, tram in enumerate(parts):
+        igual = None
+        if actual.is_dir():
+            try:
+                with os.scandir(actual) as it:
+                    igual = next((Path(e.path) for e in it if e.name.casefold() == tram.casefold()), None)
+            except OSError as e:
+                raise NoEsPotMoure(str(e)) from e
+        if igual is not None and (i == len(parts) - 1 or not igual.is_dir()):
+            raise JaHiEs(igual)
+        actual = igual or actual / tram
+    actual.mkdir(parents=True)
+    return actual
+
+
 _RE_MARKDOWN = re.compile(r"!?\[[^\]\n]*\]\((?P<desti><[^>\n]+>|[^)\s]+)(?:\s+\"[^\"\n]*\")?\)")
 _RE_ESQUEMA = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 

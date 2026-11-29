@@ -23,6 +23,12 @@ guarden amb la clau del vault (`element.arrel`); el projecte només apunta, amb
 veia. De cada PDF o imatge es recorda la pàgina (0, la primera), on era dins de la
 pàgina (fracció de l'alçada) i el zoom (null: ajusta a l'amplada).
 
+`composicio` és la que l'usuari ha desat (Visualitza → *Desa la composició*) per tornar-hi:
+el document obert (`document`, amb `relatiu` i `vault`, i `cursor` i `dalt`, el primer
+caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pagina`, `dins` i
+`zoom` si és un PDF o una imatge), les mides dels divisors (`divisor`, `centre`) i on és el
+panell (`consulta_a_sota`, `consulta_primer`). Noto només hi comprova els tipus que fa servir.
+
 Es guarden com a molt `MAX_PROJECTES` projectes i `MAX_FITXERS` fitxers (cursors i
 pàgines, cadascun) per projecte; els que fa més temps que no s'han fet servir surten
 primer.
@@ -150,6 +156,14 @@ class Posicions:
             p["consulta"] = {k: v for k, v in dades.items() if v is not None}
         self._desa()
 
+    def composicio(self, projecte) -> dict | None:
+        d = self._projecte(projecte).get("composicio")
+        return d if isinstance(d, dict) else None
+
+    def recorda_composicio(self, projecte, dades: dict) -> None:
+        self._per_escriure(projecte)["composicio"] = dades
+        self._desa()
+
     def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:
         """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
         fitxers que s'hi han mogut els segueixen, en el mateix ordre. Amb `projecte` (`arrel`
@@ -168,10 +182,11 @@ class Posicions:
         q = self._projecte(projecte) if projecte is not None and str(projecte) != str(arrel) else {}
         if isinstance(q.get("darrer_vault"), str) and trasllada(q["darrer_vault"]) != q["darrer_vault"]:
             q["darrer_vault"], canviat = trasllada(q["darrer_vault"]), True
-        c = q.get("consulta")
-        if isinstance(c, dict) and c.get("vault") is True and isinstance(c.get("relatiu"), str) \
-                and trasllada(c["relatiu"]) != c["relatiu"]:
-            c["relatiu"], canviat = trasllada(c["relatiu"]), True
+        composicio = q.get("composicio") if isinstance(q.get("composicio"), dict) else {}
+        for c in (q.get("consulta"), composicio.get("document"), composicio.get("consulta")):
+            if isinstance(c, dict) and c.get("vault") is True and isinstance(c.get("relatiu"), str) \
+                    and trasllada(c["relatiu"]) != c["relatiu"]:
+                c["relatiu"], canviat = trasllada(c["relatiu"]), True
         if canviat:
             self._desa()
 

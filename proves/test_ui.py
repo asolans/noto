@@ -516,7 +516,7 @@ class Finestra(BaseFinestra):
 
         d = self.dialeg_amb_dreceres()
         self.assertEqual(d.valors().dreceres, {})  # sense tocar res, cap canvi (tampoc Ctrl++ i les seves)
-        d._editors_tecles["maquina_escriure"].setKeySequence(QKeySequence("Ctrl+Alt+J"))
+        d._editors_tecles["maquina_escriure"].setKeySequence(QKeySequence("Ctrl+Alt+Shift+J"))
         d._editors_tecles["tipografia"].setKeySequence(QKeySequence("Ctrl+,"))  # la de Preferències
         self.assertEqual(len(d.repetides()), 1)
         d.accept()
@@ -525,12 +525,12 @@ class Finestra(BaseFinestra):
         d._editors_tecles["desa"].clear()
         self.assertEqual(d.repetides(), [])
         nova = d.valors()
-        self.assertEqual(nova.dreceres, {"maquina_escriure": "Ctrl+Alt+J", "tipografia": "Ctrl+Alt+,", "desa": ""})
+        self.assertEqual(nova.dreceres, {"maquina_escriure": "Ctrl+Alt+Shift+J", "tipografia": "Ctrl+Alt+,", "desa": ""})
         nova.desa()
         self.assertEqual(Preferencies.llegeix().dreceres, nova.dreceres)
         self.f.prefs = Preferencies.llegeix()
         self.f.aplica_preferencies()
-        self.assertEqual(self.f.a_maquina.shortcuts(), [QKeySequence("Ctrl+Alt+J")])
+        self.assertEqual(self.f.a_maquina.shortcuts(), [QKeySequence("Ctrl+Alt+Shift+J")])
         self.assertEqual(self.f.accions["desa"].shortcuts(), [])
         self.assertEqual(len(self.f.accions["amplia_lletra"].shortcuts()), len(self.f.dreceres_defecte["amplia_lletra"]))
         # Una altra vegada al diàleg: es veuen les noves i, sense tocar-les, es conserven.
@@ -1198,8 +1198,9 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant", "tanca_document"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
-                                 ["outliner", "concentracio", "consulta"], ["maquina_escriure", "enfocament"], ["metadades"]])
-        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:6], ["Navega", "Crea", "Troba", "Vista", "Escriptura"])
+                                 ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
+                             ["maquina_escriure", "enfocament"], ["metadades"]])
+        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())
         self.f.accions["concentracio"].trigger()
@@ -3072,6 +3073,19 @@ class PosicioDelCursor(BaseFinestra):
         cami.write_text("no és json", encoding="utf-8", newline="\n")
         self.assertIsNone(Posicions(cami).darrer("/a"))
 
+    def test_la_composicio_segueix_el_que_es_mou_al_vault(self):
+        from noto.ui.posicions import Posicions
+        cami = self.tmp / "posicions.json"
+        p = Posicions(cami)
+        self.assertIsNone(p.composicio("/p"))
+        p.recorda_composicio("/p", {"document": {"relatiu": "Fonts/a.md", "vault": True},
+                                    "consulta": {"relatiu": "Fonts/b.pdf", "vault": True, "pagina": 3},
+                                    "divisor": [1, 2, 3]})
+        p.mou("/v", "Fonts", "Arxiu/Fonts", projecte="/p")
+        d = Posicions(cami).composicio("/p")
+        self.assertEqual((d["document"]["relatiu"], d["consulta"]["relatiu"], d["consulta"]["pagina"]),
+                         ("Arxiu/Fonts/a.md", "Arxiu/Fonts/b.pdf", 3))
+
     def test_fitxer_de_posicions_amb_recerca(self):
         from noto.ui.posicions import Posicions
         cami = self.tmp / "posicions.json"
@@ -3773,6 +3787,30 @@ def escriu_pdf_amb_etiquetes(cami, pagines, etiquetes):
     Path(cami).write_bytes(bytes(dades))
 
 
+def escriu_pdf_amb_text(cami, linies_per_pagina, amplada=300, alcada=400):
+    """Un PDF fet a mà amb text (Helvetica, cos 12, interlineat 14, començant a (40, 360)):
+    una llista de línies per pàgina."""
+    n = len(linies_per_pagina)
+    objectes = ["<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [{}] /Count {} >>".format(" ".join(f"{4 + 2 * i} 0 R" for i in range(n)), n),
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for i, linies in enumerate(linies_per_pagina):
+        cos = "BT /F1 12 Tf 14 TL 40 360 Td " + " ".join(f"({l}) Tj T*" for l in linies) + " ET"
+        objectes.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {amplada} {alcada}] "
+                        f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>")
+        objectes.append(f"<< /Length {len(cos)} >>\nstream\n{cos}\nendstream")
+    dades, posicions = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objectes, 1):
+        posicions.append(len(dades))
+        dades += f"{i} 0 obj\n{o}\nendobj\n".encode("latin-1")
+    xref = len(dades)
+    dades += f"xref\n0 {len(objectes) + 1}\n0000000000 65535 f \n".encode("ascii")
+    for pos in posicions:
+        dades += f"{pos:010d} 00000 n \n".encode("ascii")
+    dades += f"trailer\n<< /Size {len(objectes) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii")
+    Path(cami).write_bytes(bytes(dades))
+
+
 def pdf_disponible():
     try:
         import pypdfium2  # noqa: F401
@@ -3873,6 +3911,126 @@ class VisorAlPanell(BaseFinestra):
         finally:
             g.close()
         self.assertEqual(self.oberts, [])
+
+    def obre_pdf_amb_text(self):
+        escriu_pdf_amb_text(self.vault / "Fonts/Text.pdf",
+                            [["Primera linia de text", "segona amb para-", "ula partida"], ["Altra pagina"]])
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Text.pdf"))
+        QTest.qWait(20)
+        return self.f.consulta.visor
+
+    @staticmethod
+    def punt(v, i, x, y):
+        """El punt (x, y), en punts del PDF (origen a baix), sobre la pàgina `i` pintada."""
+        from PySide6.QtCore import QPoint
+        p = v._pagines[i]
+        f = p.width() / 300
+        return QPoint(round(x * f), round((400 - y) * f))
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_selecciona_i_copia_el_text_d_un_pdf(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        v = self.obre_pdf_amb_text()
+        self.assertFalse(v.te_seleccio())
+        pagina = v._pagines[0]
+        self.assertEqual(pagina.cursor().shape(), Qt.CursorShape.IBeamCursor)
+        # Arrossegant: de davant de «Primera» fins al mig de «linia» (Helvetica: «Primera », 46 punts).
+        QTest.mousePress(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 39, 362))
+        QTest.mouseMove(pagina, self.punt(v, 0, 100, 362))
+        QTest.mouseRelease(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 100, 362))
+        self.assertTrue(v.text_seleccionat().startswith("Primera l"), v.text_seleccionat())
+        self.assertTrue(v._ressalt(0))
+        # Ctrl+C, amb el teclat al visor (no a l'editor).
+        QApplication.clipboard().clear()
+        v.desplacament.setFocus()
+        QTest.keyClick(v.desplacament, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(QApplication.clipboard().text(), v.text_seleccionat())
+        # Doble clic: la paraula; la paraula partida a final de línia, sencera i sense guionet.
+        QTest.mouseDClick(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 50, 362))
+        self.assertEqual(v.text_seleccionat(), "Primera")
+        v.selecciona_la_pagina()
+        self.assertEqual(v.text_seleccionat(), "Primera linia de text\nsegona amb paraula partida")
+        # D'una pàgina a l'altra, amb Maj+clic.
+        QTest.mouseClick(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 40, 348))
+        QTest.mouseClick(v._pagines[1], Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
+                         self.punt(v, 1, 66, 362))
+        self.assertEqual(v.text_seleccionat(), "segona amb paraula partida\nAltra")
+        menu = v.menu()
+        self.assertTrue(menu.actions()[0].isEnabled())  # Copia
+        # Un clic sense arrossegar no selecciona res.
+        QTest.mouseClick(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 60, 362))
+        self.assertFalse(v.te_seleccio())
+        self.assertFalse(v.menu().actions()[0].isEnabled())
+        self.assertFalse(v._ressalt(0))
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_un_altre_document_o_zoom_no_deixen_ressaltat_vell(self):
+        v = self.obre_pdf_amb_text()
+        v.selecciona_la_pagina()
+        abans = v._ressalt(0)
+        v.posa_zoom(2.0)
+        self.assertNotEqual(v._ressalt(0), abans)  # tornat a calcular amb el zoom nou
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        self.assertFalse(v.te_seleccio())
+        self.assertEqual(v.text_seleccionat(), "")
+
+    def test_a_una_imatge_no_hi_ha_text(self):
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        v = self.f.consulta.visor
+        v.selecciona_la_pagina()
+        self.assertFalse(v.te_seleccio())
+        self.assertFalse(any(a.isEnabled() for a in v.menu().actions()))
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_desa_i_restaura_la_composicio(self):
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 12)
+        f = self.f
+        self.assertFalse(f.restaura_composicio())  # encara no n'hi ha cap
+        capitol = f.projecte.capitols[1]
+        self.assertTrue(f.obre_element(capitol))
+        cursor = f.editor.textCursor()
+        cursor.setPosition(40)
+        f.editor.setTextCursor(cursor)
+        self.assertTrue(f.consulta_fitxer(self.vault / "Fonts/Llarg.pdf"))
+        QTest.qWait(20)
+        f.consulta.visor.posa_zoom(1.5)
+        f.consulta.visor.ves_a_pagina(5)
+        mides = f.centre.sizes()
+        desada = f.desa_composicio()
+        self.assertEqual(desada["document"]["relatiu"], capitol.relatiu)
+        self.assertEqual(desada["consulta"]["zoom"], 1.5)
+        # Es navega: un altre document, un altre fitxer al panell, el panell a sota i amagat.
+        f.obre_element(f.projecte.capitols[0])
+        f.consulta_fitxer(self.vault / "Fonts/Real.pdf")
+        f.mou_consulta(vertical=True)
+        f.a_consulta.trigger()
+        self.assertFalse(f.a_consulta.isChecked())
+        self.assertTrue(f.restaura_composicio())
+        QTest.qWait(50)
+        self.assertIs(f.element, capitol)
+        self.assertEqual(f.editor.textCursor().position(), 40)
+        self.assertTrue(f.a_consulta.isChecked() and f.consulta.isVisible())
+        self.assertFalse(f.a_consulta_a_sota.isChecked())
+        self.assertEqual(f.consulta.element.cami, self.vault / "Fonts/Llarg.pdf")
+        self.assertEqual((f.consulta.visor.pagina_actual(), f.consulta.visor.zoom), (5, 1.5))
+        for ara, abans in zip(f.centre.sizes(), mides):  # la maquetació hi pot moure algun píxel
+            self.assertAlmostEqual(ara, abans, delta=8)
+        # Es guarda amb les posicions: també en tornar a obrir Noto.
+        self.assertEqual(f.posicions.composicio(self.projecte)["document"]["relatiu"], capitol.relatiu)
+        self.assertEqual(self.oberts, [])
+
+    def test_la_composicio_amb_el_que_ja_no_hi_es(self):
+        f = self.f
+        nota = f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.assertTrue(f.obre_element(nota))
+        self.assertTrue(f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        f.desa_composicio()
+        f.obre_element(f.projecte.capitols[0])
+        (self.vault / "Fonts/foto.png").unlink()
+        self.assertTrue(f.restaura_composicio())
+        self.assertIs(f.element, nota)  # el que hi és, s'hi torna
+        self.assertIn("foto.png", f.statusBar().currentMessage())
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_zoom(self):
@@ -4490,18 +4648,20 @@ class GestioDelVault(BaseFinestra):
     def test_el_menu_va_per_conceptes(self):
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Obre a l'&editor", "Obre al panell de &consulta", "Obre un &terminal aquí", "—",
-            "&Nota nova…", "Canvia el &nom…", "—",
+            "Obre a l'&editor", "Obre al panell de &consulta", "Mostra al &gestor de fitxers",
+            "Obre un &terminal aquí", "—",
+            "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
             "&Retira a la paperera…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
         self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
-        self.assertEqual(self.textos(self.f.menu_arbre())[:4], ["Obre un &terminal aquí", "—", "&Nota nova…", "—"])
+        self.assertEqual(self.textos(self.f.menu_arbre())[:6], [
+            "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—", "&Nota nova…", "&Carpeta nova…", "—"])
         # Al projecte, el mateix ordre: obrir, crear, canviar, retirar i la vista.
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Consulta al panell", "Obre un &terminal aquí", "—",
+            "Consulta al panell", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
             n["nou_capitol"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
@@ -4519,6 +4679,61 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit())  # el grup: la carpeta manuscrit/
         next(a for a in self.f.menu_arbre().actions() if a.text() == "Obre un &terminal aquí").trigger()
         self.assertEqual(oberts[-1], self.f.projecte.arrel / "manuscrit")
+
+    def test_mostra_al_gestor_de_fitxers(self):
+        mostrats = []
+        self.f.mostra_al_gestor = mostrats.append
+        for relatiu in ("Fonts/Llibre.md", "Fonts", ""):  # el fitxer o la carpeta mateixos; el grup, el vault
+            self.accio_del_menu(relatiu, "Mostra al &gestor de fitxers").trigger()
+            self.assertEqual(mostrats[-1], self.vault / relatiu)
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))  # un capítol: el seu fitxer
+        next(a for a in self.f.menu_arbre().actions() if a.text() == "Mostra al &gestor de fitxers").trigger()
+        self.assertEqual(mostrats[-1], self.f.projecte.capitols[0].cami)
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit())  # el grup: la carpeta manuscrit/
+        next(a for a in self.f.menu_arbre().actions() if a.text() == "Mostra al &gestor de fitxers").trigger()
+        self.assertEqual(mostrats[-1], self.f.projecte.arrel / "manuscrit")
+
+    def test_el_gestor_de_fitxers_que_no_s_obre(self):
+        from noto.ui import gestor_fitxers
+        avisos = []
+        from PySide6.QtWidgets import QMessageBox
+        original_mostra, original_avis = gestor_fitxers.mostra, QMessageBox.warning
+        gestor_fitxers.mostra = lambda cami: False
+        QMessageBox.warning = lambda *a: avisos.append(a[2])
+        try:
+            self.assertFalse(self.f.mostra_al_gestor(self.vault / "Fonts/Llibre.md"))
+            self.assertFalse(self.f.mostra_al_gestor(self.vault / "no-hi-es.md"))
+        finally:
+            gestor_fitxers.mostra, QMessageBox.warning = original_mostra, original_avis
+        self.assertEqual(len(avisos), 2)
+        self.assertIn("ja no hi és", avisos[1])
+
+    def test_carpeta_nova(self):
+        self.f.demana_titol = lambda *a, **k: "Lectures"
+        self.accio_del_menu("Fonts/Article.pdf", "&Carpeta nova…").trigger()  # la carpeta del fitxer
+        self.assertTrue((self.vault / "Fonts/Lectures").is_dir())
+        self.assertEqual(self.f._entrada_vault(self.f.arbre.currentItem()).cami, self.vault / "Fonts/Lectures")
+        self.f.demana_titol = lambda *a, **k: "Temes/Història"
+        self.accio_del_menu(None, "&Carpeta nova…").trigger()  # el grup: a l'arrel, amb subcarpetes
+        self.assertTrue((self.vault / "Temes/Història").is_dir())
+        self.assertEqual(self.f._entrada_vault(self.f.arbre.currentItem()).cami, self.vault / "Temes/Història")
+        # I es retira com qualsevol carpeta.
+        self.accio_del_menu("Temes", "&Retira a la paperera…").trigger()
+        self.assertEqual(self.a_la_paperera, [self.vault / "Temes"])
+        self.assertIsNone(self.item("Temes"))
+
+    def test_carpeta_nova_amb_un_nom_que_no_val(self):
+        from PySide6.QtWidgets import QMessageBox
+        avisos, original = [], QMessageBox.warning
+        QMessageBox.warning = lambda *a: avisos.append(a[2])
+        try:
+            for nom in ("fonts", "a:b", ".amagada", "Idea.md"):  # «fonts» i «Idea.md» ja hi són
+                self.f.demana_titol = lambda *a, nom=nom, **k: nom
+                self.assertIsNone(self.f.nova_carpeta_vault(self.vault), nom)
+        finally:
+            QMessageBox.warning = original
+        self.assertEqual(len(avisos), 4)
+        self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["Fonts", "Idea.md"])
 
     def test_el_terminal_que_no_arrenca(self):
         from noto.ui import terminal

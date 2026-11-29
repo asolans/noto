@@ -50,6 +50,42 @@ class Vault(unittest.TestCase):
         self.assertEqual(vault.llista(self.arrel / "no-hi-és"), [])
 
 
+class ProvaCreaCarpeta(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.arrel = Path(self._tmp.name)
+        (self.arrel / "Fonts").mkdir()
+        (self.arrel / "Idea.md").write_text("", encoding="utf-8", newline="")
+        (self.arrel / ".obsidian").mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_crea_la_carpeta_i_les_subcarpetes(self):
+        self.assertEqual(vault.crea_carpeta(self.arrel, self.arrel, "Lectures"), self.arrel / "Lectures")
+        self.assertTrue((self.arrel / "Lectures").is_dir())
+        # Les que ja hi són es fan servir amb les majúscules que tenen.
+        self.assertEqual(vault.crea_carpeta(self.arrel, self.arrel, " fonts/Articles/ "),
+                         self.arrel / "Fonts" / "Articles")
+        self.assertEqual(vault.crea_carpeta(self.arrel, self.arrel / "Fonts", "a\\b"),
+                         self.arrel / "Fonts" / "a" / "b")
+
+    def test_la_que_ja_hi_es(self):
+        for nom in ("Fonts", "FONTS", "idea.md", "Idea.md/x"):
+            with self.assertRaises(vault.JaHiEs, msg=nom):
+                vault.crea_carpeta(self.arrel, self.arrel, nom)
+
+    def test_els_noms_que_no_valen(self):
+        for nom in ("", "a:b", ".amagada", "acaba.", "a/#b", "a//b"):
+            with self.assertRaises(vault.NoEsPotMoure, msg=nom):
+                vault.crea_carpeta(self.arrel, self.arrel, nom)
+        with self.assertRaises(vault.NoEsPotMoure):
+            vault.crea_carpeta(self.arrel, self.arrel / ".obsidian", "x")
+        with self.assertRaises(vault.NoEsPotMoure):
+            vault.crea_carpeta(self.arrel, self.arrel.parent, "x")
+        self.assertEqual(sorted(p.name for p in self.arrel.iterdir()), [".obsidian", "Fonts", "Idea.md"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
