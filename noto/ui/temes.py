@@ -5,8 +5,9 @@ ressaltat del Markdown, l'enfocament i els panells en treuen tots els colors, de
 manera que canviar el tema és canviar la paleta de l'aplicació.
 
 Hi ha el del sistema (el que dona l'escriptori, sense tocar res), un de clar i
-un de fosc, genèrics, i els de Phileas: el seu fosc (colors suaus sobre gris
-molt fosc), Fosc pur (els mateixos colors sobre negre pur), Sèpia (tinta
+un de fosc, genèrics, un de contrast alt (blanc pur sobre negre pur) i els de
+Phileas: el seu fosc (colors suaus sobre gris molt fosc), Fosc pur (els
+mateixos colors sobre negre pur), Sèpia (tinta
 marró sobre paper crema), Fòsfor (la pantalla verda d'un ordinador antic) i
 WordPerfect (el 5.1 per a DOS: text gris sobre blau, menús grisos). Més
 endavant, un tema propi serà una taula més (per exemple, llegida d'un fitxer de
@@ -21,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory, 
 
 from ..i18n import _
 
-SISTEMA, CLAR, FOSC = "sistema", "clar", "fosc"
+SISTEMA, CLAR, FOSC, CONTRAST_ALT = "sistema", "clar", "fosc", "contrast_alt"
 FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "fosc_pur", "sepia", "fosfor", "wordperfect"
 
 R = QPalette.ColorRole
@@ -41,15 +42,29 @@ COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
         R.ToolTipBase: "#ffffdc", R.ToolTipText: "#1e1e1e", R.PlaceholderText: "#8a8a8a",
         R.Accent: "#3074c9",
     },
+    # Text #eeeeee sobre #191919 (contrast ≈ 15:1): clar, sense arribar al blanc pur.
     FOSC: {
-        R.Window: "#2b2b2b", R.WindowText: "#e3e3e3",
-        R.Base: "#1f1f1f", R.AlternateBase: "#262626", R.Text: "#e3e3e3",
-        R.Button: "#353535", R.ButtonText: "#e3e3e3", R.BrightText: "#ffffff",
-        R.Light: "#4a4a4a", R.Midlight: "#3e3e3e", R.Mid: "#2f2f2f", R.Dark: "#181818", R.Shadow: "#0d0d0d",
+        R.Window: "#2b2b2b", R.WindowText: "#eeeeee",
+        R.Base: "#191919", R.AlternateBase: "#212121", R.Text: "#eeeeee",
+        R.Button: "#353535", R.ButtonText: "#eeeeee", R.BrightText: "#ffffff",
+        R.Light: "#4a4a4a", R.Midlight: "#3e3e3e", R.Mid: "#2f2f2f", R.Dark: "#121212", R.Shadow: "#0d0d0d",
         R.Highlight: "#3d7fd1", R.HighlightedText: "#ffffff",
         R.Link: "#7fb2f0", R.LinkVisited: "#b99cf0",
-        R.ToolTipBase: "#3a3a3a", R.ToolTipText: "#e3e3e3", R.PlaceholderText: "#8c8c8c",
+        R.ToolTipBase: "#3a3a3a", R.ToolTipText: "#eeeeee", R.PlaceholderText: "#8c8c8c",
         R.Accent: "#3d7fd1",
+    },
+    # El màxim contrast: blanc pur sobre negre pur (21:1), també als panells i als
+    # menús. La finestra és gairebé negra perquè els panells es distingeixin de
+    # l'editor; el text atenuat i els marcs, més clars que als altres foscos.
+    CONTRAST_ALT: {
+        R.Window: "#0a0a0a", R.WindowText: "#ffffff",
+        R.Base: "#000000", R.AlternateBase: "#0f0f0f", R.Text: "#ffffff",
+        R.Button: "#1a1a1a", R.ButtonText: "#ffffff", R.BrightText: "#ffffff",
+        R.Light: "#5a5a5a", R.Midlight: "#3a3a3a", R.Mid: "#2a2a2a", R.Dark: "#000000", R.Shadow: "#000000",
+        R.Highlight: "#1f5fbf", R.HighlightedText: "#ffffff",
+        R.Link: "#8cc4ff", R.LinkVisited: "#d0b0ff",
+        R.ToolTipBase: "#1a1a1a", R.ToolTipText: "#ffffff", R.PlaceholderText: "#a0a0a0",
+        R.Accent: "#4d9fff",
     },
     # El fosc de Phileas: colors suaus sobre un negre blavós (el fons del terminal on
     # s'hi fa servir, no el #1d1f21 de la seva paleta de consola), la selecció en blau
@@ -118,7 +133,8 @@ COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
 }
 _DESACTIVATS = {
     CLAR: {R.WindowText: "#9a9a9a", R.Text: "#9a9a9a", R.ButtonText: "#9a9a9a", R.Base: "#f4f4f4"},
-    FOSC: {R.WindowText: "#6e6e6e", R.Text: "#6e6e6e", R.ButtonText: "#6e6e6e", R.Base: "#262626"},
+    FOSC: {R.WindowText: "#6e6e6e", R.Text: "#6e6e6e", R.ButtonText: "#6e6e6e", R.Base: "#212121"},
+    CONTRAST_ALT: {R.WindowText: "#8a8a8a", R.Text: "#8a8a8a", R.ButtonText: "#8a8a8a", R.Base: "#0a0a0a"},
     FOSC_PHILEAS: {R.WindowText: "#5c5a66", R.Text: "#5c5a66", R.ButtonText: "#5c5a66", R.Base: "#1b1826"},
     FOSC_PUR: {R.WindowText: "#5a5a5a", R.Text: "#5a5a5a", R.ButtonText: "#5a5a5a", R.Base: "#0a0a0a"},
     SEPIA: {R.WindowText: "#a89878", R.Text: "#a89878", R.ButtonText: "#a89878", R.Base: "#efe6d0"},
@@ -144,13 +160,13 @@ EDITOR: dict[str, dict[str, str]] = {
 def noms() -> list[tuple[str, str]]:
     """(identificador, nom per mostrar), en l'ordre dels menús."""
     return [(SISTEMA, _("Del sistema")), (CLAR, _("Clar")), (FOSC, _("Fosc")),
-            (FOSC_PHILEAS, _("Fosc Phileas")), (FOSC_PUR, _("Fosc pur")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
+            (FOSC_PHILEAS, _("Fosc Phileas")), (FOSC_PUR, _("Fosc pur")), (CONTRAST_ALT, _("Contrast alt")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
 
 
 def nom_accio(tema: str) -> str:
     """El nom al menú i a les dreceres, que s'ha d'entendre sol (a la paleta d'ordres)."""
     return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc"),
-            FOSC_PHILEAS: _("Tema fosc Phileas"), FOSC_PUR: _("Tema fosc pur"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
+            FOSC_PHILEAS: _("Tema fosc Phileas"), FOSC_PUR: _("Tema fosc pur"), CONTRAST_ALT: _("Tema de contrast alt"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
 
 
 def colors_editor(tema: str | None = None) -> dict[str, QColor]:

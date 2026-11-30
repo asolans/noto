@@ -1822,7 +1822,7 @@ class Temes(BaseFinestra):
         self.assertEqual(self.f.prefs.tema, "sistema")
         self.assertTrue(self.f.accions["tema_sistema"].isChecked())
         self.f.accions["tema_fosc"].trigger()
-        self.assertEqual(self.fons(), "#1f1f1f")
+        self.assertEqual(self.fons(), "#191919")
         estil = QApplication.style()
         self.assertEqual(getattr(estil, "baseStyle", lambda: estil)().name().lower(), "fusion")
         self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
@@ -1837,7 +1837,7 @@ class Temes(BaseFinestra):
 
     def test_temes_de_phileas(self):
         from noto.ui import temes
-        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("fosc_pur", "#000000", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True),
+        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("fosc_pur", "#000000", True), ("contrast_alt", "#000000", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True),
                                  ("wordperfect", "#0000aa", True)):
             self.f.accions[f"tema_{codi}"].trigger()
             self.assertEqual(temes.actual(), codi)
@@ -1879,7 +1879,7 @@ class Temes(BaseFinestra):
         # Amb el tema del sistema, si és Fusion (al Flatpak, sempre), també es fa servir EstilTema.
         if QApplication.style().baseStyle().name().lower() == "fusion":
             self.assertIsInstance(QApplication.style(), temes.EstilTema)
-        for codi in ("fosc", "fosc_pur", "clar", "wordperfect"):
+        for codi in ("fosc", "fosc_pur", "contrast_alt", "clar", "wordperfect"):
             self.f.accions[f"tema_{codi}"].trigger()
             imatge = QImage(100, 9, QImage.Format.Format_RGB32)
             fons = QApplication.palette().color(QPalette.ColorRole.Window)
@@ -1909,10 +1909,10 @@ class Temes(BaseFinestra):
                                lambda p: (vistes.append(p.tema), self.f._vista_previa(p)))
         d.tema.setCurrentIndex(d.tema.findData("fosc"))
         self.assertEqual(vistes[-1], "fosc")
-        self.assertEqual(self.fons(), "#1f1f1f")  # es veu de seguida
+        self.assertEqual(self.fons(), "#191919")  # es veu de seguida
         d.reject()
         self.f.aplica_preferencies()  # el que fa la finestra en cancel·lar
-        self.assertNotEqual(self.fons(), "#1f1f1f")
+        self.assertNotEqual(self.fons(), "#191919")
         self.assertEqual(d.valors().tema, "fosc")
 
     def test_a_la_paleta_d_ordres(self):
