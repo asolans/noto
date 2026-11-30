@@ -136,7 +136,7 @@ def _compila(args: argparse.Namespace) -> int:
         print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
         return 2
     opcions = compilacio.Opcions(escenes=args.escenes, paragrafs=args.paragrafs,
-                                 titols_capitol=not args.sense_titols)
+                                 titols_capitol=not args.sense_titols, salt_de_pagina=args.salt_de_pagina)
     capitols = None
     if args.capitols:
         try:
@@ -209,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--paragrafs", choices=[compilacio.PARAGRAFS_AUTO, compilacio.PARAGRAFS_LINIA, compilacio.PARAGRAFS_MARKDOWN],
                    default=compilacio.PARAGRAFS_AUTO, help=_("què és un paràgraf (per defecte, %(default)s)"))
     k.add_argument("--sense-titols", action="store_true", help=_("no posa el títol de cada capítol"))
+    k.add_argument("--salt-de-pagina", action="store_true", help=_("cada capítol comença en una pàgina nova"))
     k.add_argument("--capitols", metavar="1-3,5", help=_("només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"))
     k.set_defaults(fn=_compila)
 

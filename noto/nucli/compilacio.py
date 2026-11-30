@@ -17,6 +17,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,6 +38,20 @@ PARAGRAFS_MARKDOWN = "markdown"  # una línia buida, com a Markdown estricte
 PARAGRAFS_AUTO = "auto"  # markdown si el capítol talla els paràgrafs en línies
 
 SEPARADOR = "* * *"
+
+# El salt de pàgina entre capítols: un bloc de text cru per a cada escriptor de pandoc (els
+# altres el deixen córrer). L'ODT necessita l'estil `Pagebreak`, que `exporta` afegeix a la
+# plantilla de referència.
+SALT_DE_PAGINA = "\n\n".join([
+    "```{=openxml}\n<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>\n```",
+    "```{=opendocument}\n<text:p text:style-name=\"Pagebreak\"/>\n```",
+    "```{=latex}\n\\newpage\n```",
+    "```{=html}\n<div style=\"break-before: page; page-break-before: always;\"></div>\n```",
+])
+_ESTIL_SALT_ODT = (
+    '<style:style style:name="Pagebreak" style:family="paragraph" style:parent-style-name="Standard">'
+    '<style:paragraph-properties fo:break-after="page"/></style:style>'
+)
 
 # Formats de sortida, per l'extensió. `md` no necessita pandoc.
 FORMATS = {
@@ -78,6 +94,7 @@ class Opcions:
     escenes: str = ESCENES_SEPARADOR
     paragrafs: str = PARAGRAFS_AUTO
     titols_capitol: bool = True  # cada capítol comença amb `# títol`
+    salt_de_pagina: bool = False  # cada capítol (menys el primer) comença en una pàgina nova
 
 
 @dataclass
@@ -93,6 +110,7 @@ class Resultat:
     text: str
     capitols: int
     avisos: list[Avis] = field(default_factory=list)
+    salts_de_pagina: bool = False  # el text porta `SALT_DE_PAGINA` (per a l'ODT, cal l'estil)
 
     def compte(self, tipus: str) -> int:
         return sum(1 for a in self.avisos if a.tipus == tipus)
@@ -106,11 +124,15 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
     avisos: list[Avis] = []
     trossos = [_capcalera_pandoc(projecte)]
     notes = [0]  # les notes al peu, numerades per a tot el llibre
+    salts = False
     for c in capitols:
         cos = compila_capitol(c, opcions, avisos, notes)
         if cos:
+            if opcions.salt_de_pagina and len(trossos) > 1:
+                trossos.append(SALT_DE_PAGINA)
+                salts = True
             trossos.append(cos)
-    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos)
+    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos, salts)
 
 
 def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
@@ -377,6 +399,34 @@ def pandoc() -> str | None:
     return shutil.which("pandoc")
 
 
+# A Windows, sense això s'obriria una finestra de consola mentre pandoc treballa.
+_SENSE_FINESTRA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _referencia_odt(cami_pandoc: str, carpeta: Path) -> Path:
+    """La plantilla ODT de pandoc amb l'estil `Pagebreak` (un paràgraf buit que salta de
+    pàgina), que la de fàbrica no té: el que fa servir `SALT_DE_PAGINA`."""
+    try:
+        r = subprocess.run([cami_pandoc, "--print-default-data-file", "reference.odt"],
+                           capture_output=True, timeout=60, creationflags=_SENSE_FINESTRA)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ErrorExportacio(str(e)) from e
+    if r.returncode != 0:
+        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or "pandoc no dona la plantilla ODT")
+    original, desti = carpeta / "original.odt", carpeta / "referencia.odt"
+    original.write_bytes(r.stdout)
+    with zipfile.ZipFile(original) as zin, zipfile.ZipFile(desti, "w") as zout:
+        for info in zin.infolist():  # `mimetype`, el primer i sense comprimir, com era
+            dades = zin.read(info)
+            if info.filename == "styles.xml":
+                text = dades.decode("utf-8")
+                if 'style:name="Pagebreak"' not in text:
+                    text = text.replace("</office:styles>", _ESTIL_SALT_ODT + "</office:styles>", 1)
+                dades = text.encode("utf-8")
+            zout.writestr(info, dades)
+    return desti
+
+
 def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> Path:
     """Desa el text compilat a `desti`; el format és el de l'extensió.
 
@@ -399,14 +449,16 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
     if desti.exists() and not sobreescriu:
         raise ErrorExportacio(f"ja existeix: {desti}")
     ordre = [cami_pandoc, "--from", "markdown-smart", "--standalone", "--output", str(desti)]
-    try:
-        r = subprocess.run(
-            ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
-            # A Windows, sense això s'obriria una finestra de consola mentre pandoc treballa.
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise ErrorExportacio(str(e)) from e
+    with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
+        if format_ == "odt" and resultat.salts_de_pagina:
+            ordre += ["--reference-doc", str(_referencia_odt(cami_pandoc, Path(temporal)))]
+        try:
+            r = subprocess.run(
+                ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
+                creationflags=_SENSE_FINESTRA,
+            )
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise ErrorExportacio(str(e)) from e
     if r.returncode != 0:
         raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or f"pandoc ha acabat amb {r.returncode}")
     return desti

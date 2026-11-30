@@ -70,6 +70,11 @@ class DialegCompila(QDialog):
             "Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."
         ))
         self.x_titols = QCheckBox(_("Cada capítol comença amb el seu títol"))
+        self.x_salt = QCheckBox(_("Cada capítol comença en una pàgina &nova"))
+        self.x_salt.setToolTip(_(
+            "Un salt de pàgina abans de cada capítol (menys el primer): Word, OpenDocument, PDF, "
+            "HTML i EPUB. En Markdown hi queden uns blocs que pandoc entén."
+        ))
 
         self.e_desti = QLineEdit()
         self.e_desti.setMinimumWidth(360)  # que el camí es llegeixi sencer
@@ -87,6 +92,7 @@ class DialegCompila(QDialog):
         form.addRow(_("&Escenes:"), self.c_escenes)
         form.addRow(_("&Paràgrafs:"), self.c_paragrafs)
         form.addRow("", self.x_titols)
+        form.addRow("", self.x_salt)
         form.addRow(_("&Desa a:"), w_desti)
         form.labelForField(w_desti).setBuddy(self.e_desti)  # Alt+D va al camp, no al contenidor
 
@@ -98,7 +104,7 @@ class DialegCompila(QDialog):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if triat else Qt.CheckState.Unchecked)
             self.l_capitols.addItem(item)
-        self.l_capitols.itemChanged.connect(lambda _i: self._actualitza_compila())
+        self.l_capitols.itemChanged.connect(self._actualitza_compila)
         self.e_capitols = QLabel()
         b_tots = QPushButton(_("Tots"))
         b_tots.clicked.connect(lambda: self.marca(True))
@@ -140,13 +146,14 @@ class DialegCompila(QDialog):
         self._tria_dades(self.c_escenes, cfg.value("compilacio/escenes", comp.ESCENES_SEPARADOR))
         self._tria_dades(self.c_paragrafs, cfg.value("compilacio/paragrafs", comp.PARAGRAFS_AUTO))
         self.x_titols.setChecked(cfg.value("compilacio/titols", True) not in (False, "false"))
+        self.x_salt.setChecked(cfg.value("compilacio/salt_de_pagina", False) in (True, "true"))
         format_ = cfg.value("compilacio/format", "md")
         if format_ != "md" and not self.te_pandoc:
             format_ = "md"
         self._tria_dades(self.c_format, format_)
         self.e_desti.setText(str(carpeta / f"{slug(titol_projecte)}.{self.format()}"))
         self.c_format.currentIndexChanged.connect(self._canvia_extensio)
-        self.e_desti.textChanged.connect(lambda _t: self._actualitza_compila())
+        self.e_desti.textChanged.connect(self._actualitza_compila)
         self._actualitza_compila()
 
     def triats(self) -> list[int]:
@@ -172,7 +179,7 @@ class DialegCompila(QDialog):
             menu.addAction(e, lambda e=e: self.marca(True, {e}))
         menu.exec(self._b_estat.mapToGlobal(self._b_estat.rect().bottomLeft()))
 
-    def _actualitza_compila(self) -> None:
+    def _actualitza_compila(self, *_args) -> None:
         n, total = len(self.triats()), self.l_capitols.count()
         self.e_capitols.setText(_("{} de {}").format(n, total))
         self.b_compila.setEnabled(bool(self.e_desti.text().strip()) and (total == 0 or n > 0))
@@ -206,6 +213,7 @@ class DialegCompila(QDialog):
             escenes=self.c_escenes.currentData(),
             paragrafs=self.c_paragrafs.currentData(),
             titols_capitol=self.x_titols.isChecked(),
+            salt_de_pagina=self.x_salt.isChecked(),
         )
 
     def desti(self) -> Path:
@@ -219,6 +227,7 @@ class DialegCompila(QDialog):
         self.cfg.setValue("compilacio/escenes", self.c_escenes.currentData())
         self.cfg.setValue("compilacio/paragrafs", self.c_paragrafs.currentData())
         self.cfg.setValue("compilacio/titols", self.x_titols.isChecked())
+        self.cfg.setValue("compilacio/salt_de_pagina", self.x_salt.isChecked())
         self.cfg.setValue("compilacio/carpeta", str(self.desti().parent))
 
     def valors(self) -> tuple[comp.Opcions, Path]:

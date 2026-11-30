@@ -2117,10 +2117,13 @@ class CompilacioUI(BaseFinestra):
         if d.te_pandoc:
             self.assertEqual(d.desti(), self.tmp / "la-casa-del-pou.docx")
         d.c_escenes.setCurrentIndex(d.c_escenes.findData("titols"))
+        self.assertFalse(d.x_salt.isChecked())
+        d.x_salt.setChecked(True)
         opcions, _desti = d.valors()
-        self.assertEqual(opcions.escenes, "titols")
+        self.assertEqual((opcions.escenes, opcions.salt_de_pagina), ("titols", True))
         d2 = DialegCompila("La casa del pou", self.tmp, config())
         self.assertEqual(d2.opcions().escenes, "titols")  # es recorda
+        self.assertTrue(d2.opcions().salt_de_pagina)
         d.close()
         d2.close()
 

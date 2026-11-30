@@ -213,7 +213,39 @@ class Projecte_(AmbProjecte):
         with contextlib.redirect_stderr(err):
             self.assertEqual(cli.main(["compila", str(self.arrel), "-o", str(desti), "--capitols", "2"]), 0)
             self.assertEqual(cli.main(["compila", str(self.arrel), "--capitols", "9"]), 2)
+            self.assertEqual(cli.main(["compila", str(self.arrel), "-o", str(self.tmp / "salt.md"),
+                                       "--salt-de-pagina"]), 0)
+        self.assertEqual((self.tmp / "salt.md").read_text(encoding="utf-8").count(comp.SALT_DE_PAGINA), 3)
         self.assertNotIn("Tres.", desti.read_text(encoding="utf-8"))
+
+    def test_salt_de_pagina_entre_capitols(self):
+        p = self.capitols("U.\n", "Dos.\n", "Tres.\n")
+        r = comp.compila(p, comp.Opcions(salt_de_pagina=True))
+        self.assertTrue(r.salts_de_pagina)
+        self.assertEqual(r.text.count(comp.SALT_DE_PAGINA), 2)  # entre capítols, no abans del primer
+        self.assertLess(r.text.index("U."), r.text.index(comp.SALT_DE_PAGINA))
+        self.assertFalse(comp.compila(p).salts_de_pagina)
+        self.assertNotIn("openxml", comp.compila(p).text)
+        un = comp.compila(p, comp.Opcions(salt_de_pagina=True), p.capitols[:1])
+        self.assertFalse(un.salts_de_pagina)  # un sol capítol: cap salt
+
+    @unittest.skipIf(comp.pandoc() is None, "pandoc no hi és")
+    def test_salt_de_pagina_amb_pandoc(self):
+        import zipfile
+        r = comp.compila(self.capitols("U.\n", "Dos.\n"), comp.Opcions(salt_de_pagina=True))
+        docx = comp.exporta(r, self.tmp / "s.docx")
+        with zipfile.ZipFile(docx) as z:
+            self.assertEqual(z.read("word/document.xml").decode("utf-8").count('w:type="page"'), 1)
+        odt = comp.exporta(r, self.tmp / "s.odt")
+        with zipfile.ZipFile(odt) as z:
+            self.assertEqual(z.namelist()[0], "mimetype")
+            self.assertIn('text:style-name="Pagebreak"', z.read("content.xml").decode("utf-8"))
+            self.assertIn('style:name="Pagebreak"', z.read("styles.xml").decode("utf-8"))
+            self.assertIn('fo:break-after="page"', z.read("styles.xml").decode("utf-8"))
+        html = comp.exporta(r, self.tmp / "s.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count("break-before: page"), 1)
+        self.assertNotIn("w:br", html)  # els blocs dels altres formats no hi surten
+        self.assertNotIn("newpage", html)
 
 class PandocDelPaquet(unittest.TestCase):
     """El paquet de Windows porta pandoc a `pandoc/`, al costat de l'executable."""
