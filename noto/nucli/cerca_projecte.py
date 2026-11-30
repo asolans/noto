@@ -17,8 +17,9 @@ import os
 from dataclasses import dataclass
 from typing import Iterable
 
-from .cerca import Cercador, Opcions
-from .projecte import Element, Projecte
+from .cerca import Cercador, Opcions, substitueix
+from .document import Document
+from .projecte import Capitol, Element, Projecte
 
 # On es cerca. El vault de recerca es cerca a part (`vault.Textos`, §19).
 TOT, MANUSCRIT, FITXES, VAULT = "tot", "manuscrit", "fitxes", "vault"
@@ -169,3 +170,37 @@ def textos(projecte: Projecte, ambit: str = TOT, obert: Element | None = None,
 def cerca(textos: Iterable[tuple[object, str]], consulta: str, opcions: Opcions = Opcions(),
           maxim: int = MAXIM_PER_DEFECTE) -> Resultat:
     return CercaProjecte().cerca(textos, consulta, opcions, maxim)
+
+
+class NoEsPotSubstituir(Exception):
+    """Un document que no s'ha tocat: té canvis sense desar o és un capítol tancat."""
+
+
+def substitueix_text(text: str, consulta: str, opcions: Opcions, nou: str) -> tuple[str, int]:
+    """El text amb cada coincidència de `consulta` canviada per `nou`, i quantes n'hi havia."""
+    if not consulta:
+        return text, 0
+    rangs = Cercador(text, opcions).troba(consulta)
+    return (substitueix(text, rangs, nou) if rangs else text), len(rangs)
+
+
+def substitueix_element(element: Element, consulta: str, opcions: Opcions, nou: str) -> int:
+    """Substitueix al fitxer d'un document que no és obert a l'editor i el desa (el primer
+    desat de la sessió en fa la instantània, P4). Es cerca com a `textos` (salts `\n`) i es
+    conserven els salts de línia del fitxer. Un document amb canvis per desar o un capítol
+    tancat no es toquen (`NoEsPotSubstituir`); si ha canviat al disc, primer es torna a
+    llegir. Torna quantes substitucions s'hi han fet."""
+    if element.modificat:
+        raise NoEsPotSubstituir(element.relatiu)
+    if element.ha_canviat_al_disc():
+        element.recarrega()
+    if isinstance(element, Capitol) and element.tancat:
+        raise NoEsPotSubstituir(element.relatiu)
+    actual = element.document.text()
+    crlf = "\r\n" in actual
+    text, n = substitueix_text(actual.replace("\r\n", "\n") if crlf else actual, consulta, opcions, nou)
+    if not n:
+        return 0
+    element.document = Document.de_text(text.replace("\n", "\r\n") if crlf else text)
+    element.desa()
+    return n

@@ -113,6 +113,30 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
     return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos)
 
 
+def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
+    """Els capítols que diu `especificacio` (`noto compila --capitols`): posicions des d'1 i
+    intervals separats per comes («1-3,5,8-»), en l'ordre del manuscrit i sense repetir-ne cap.
+    `ValueError` si no s'entén o no en tria cap."""
+    n = len(capitols)
+    triats: set[int] = set()
+    for tros in especificacio.split(","):
+        tros = tros.strip()
+        if not tros:
+            continue
+        inici, guio, fi = tros.partition("-")
+        try:
+            a = int(inici) if inici.strip() else 1
+            b = (int(fi) if fi.strip() else n) if guio else a
+        except ValueError:
+            raise ValueError(f"no s'entén «{tros}»") from None
+        if a < 1 or b > n or a > b:
+            raise ValueError(f"«{tros}» no és entre 1 i {n}")
+        triats.update(range(a - 1, b))
+    if not triats:
+        raise ValueError("no s'ha triat cap capítol")
+    return [capitols[i] for i in sorted(triats)]
+
+
 def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
                     avisos: list[Avis] | None = None, notes: list[int] | None = None) -> str:
     """Un capítol compilat. Amb `notes` (el nombre de notes al peu dels capítols

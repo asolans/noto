@@ -20,11 +20,12 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
-    QApplication,
+    QApplication, QCheckBox,
     QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from ..i18n import _
+from ..i18n import _, ngettext
+from ..nucli.cerca import Cercador, Opcions
 
 try:
     import pypdfium2 as pdfium
@@ -36,7 +37,8 @@ except Exception:  # sense pypdfium2, o sense la seva biblioteca (un paquet mal 
 ZOOMS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0)
 MARGE = 12  # al voltant de les pàgines, en píxels
 ESPAI = 10  # entre pàgines
-ESPERA_MAQUETA_MS = 60  # en canviar la mida del panell, es torna a maquetar quan s'atura
+ESPERA_MAQUETA_MS = 60
+ESPERA_CERCA_MS = 200  # en escriure a la caixa de cerca, es cerca quan s'atura  # en canviar la mida del panell, es torna a maquetar quan s'atura
 # Les pàgines més lluny que això (en pantalles) es deixen anar.
 PANTALLES_A_LA_MEMORIA = 3
 TEXTOS_A_LA_MEMORIA = 8  # pàgines amb el text llegit (per seleccionar)
@@ -48,6 +50,34 @@ def text_net(text: str) -> str:
     """El text que dona pdfium, per copiar-lo: salts de línia `\n` i sense el guionet de final de
     línia (pdfium ja ajunta la paraula partida i hi deixa U+FFFE o U+0002)."""
     return text.replace("\r\n", "\n").replace("\r", "\n").replace("\ufffe", "").replace("\x02", "").replace("\x00", "")
+
+
+def text_per_cercar(text: str) -> tuple[str, list[int]]:
+    """El text d'una pàgina per cercar-hi, i on és cada caràcter al text de pdfium: els salts de
+    línia es tornen un espai (una frase continua d'una línia a l'altra) i la paraula partida a
+    final de línia, sencera (pdfium hi deixa U+FFFE o U+0002 en lloc del guionet)."""
+    sortida: list[str] = []
+    mapa: list[int] = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\ufffe\x02":
+            i += 1
+            while i < n and text[i] in "\r\n":
+                i += 1
+            continue
+        if c in "\r\n":
+            if sortida and sortida[-1] != " ":
+                sortida.append(" ")
+                mapa.append(i)
+            while i < n and text[i] in "\r\n":
+                i += 1
+            continue
+        if c != "\x00":
+            sortida.append(c)
+            mapa.append(i)
+        i += 1
+    return "".join(sortida), mapa
 
 
 def pdf_disponible() -> bool:
@@ -129,6 +159,9 @@ class FontPdf:
         if self.n == 0:
             raise NoEsPotMostrar(_("no té cap pàgina"))
         self._textos: OrderedDict[int, _TextPagina] = OrderedDict()
+        # Per cercar: el text de cada pàgina (`text_per_cercar`) i, per opcions, el cercador.
+        self._cercables: dict[int, tuple[str, list[int]]] = {}
+        self._cercadors: dict[tuple[int, Opcions], Cercador] = {}
 
     def mida(self, i: int) -> tuple[float, float]:
         return self._mides[i]
@@ -187,6 +220,41 @@ class FontPdf:
         while fi < n and es_de_paraula(text[fi]):
             fi += 1
         return inici, fi
+
+    def _cercable(self, i: int) -> tuple[str, list[int]]:
+        c = self._cercables.get(i)
+        if c is None:
+            if i in self._textos:
+                text = self._textos[i].text
+            else:  # sense guardar la pàgina oberta: per cercar només cal el text
+                pagina = self.pdf[i]
+                try:
+                    textpage = pagina.get_textpage()
+                    try:
+                        n = textpage.count_chars()
+                        text = textpage.get_text_range(0, n) if n > 0 else ""
+                    finally:
+                        textpage.close()
+                finally:
+                    pagina.close()
+            c = self._cercables[i] = text_per_cercar(text)
+        return c
+
+    def cerca(self, consulta: str, opcions: Opcions = Opcions()) -> list[tuple[int, int, int]]:
+        """Les coincidències de `consulta` a tot el document: (pàgina, inici, fi), en posicions
+        del text de la pàgina (les de la selecció), en ordre."""
+        trobats = []
+        if not consulta:
+            return trobats
+        for i in range(self.n):
+            text, mapa = self._cercable(i)
+            if not text:
+                continue
+            cercador = self._cercadors.get((i, opcions))
+            if cercador is None:
+                cercador = self._cercadors[(i, opcions)] = Cercador(text, opcions)
+            trobats += [(i, mapa[a], mapa[b - 1] + 1) for a, b in cercador.troba(consulta)]
+        return trobats
 
     def text_entre(self, i: int, inici: int, fi: int) -> str:
         if fi <= inici:
@@ -360,6 +428,8 @@ class VisorPagines(QWidget):
         self._ressalts: dict[int, list[QRectF]] = {}
         # El submenú «Cerca a Internet» per al text seleccionat; la finestra el posa (§23).
         self.menu_cerca = None
+        # «Cita a la nota» (una QAction de la finestra), al menú amb text seleccionat (§19).
+        self.accio_cita = None
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -407,10 +477,39 @@ class VisorPagines(QWidget):
         self.desplacament.horizontalScrollBar().valueChanged.connect(lambda _v: self._pinta_visibles())
         self.desplacament.viewport().installEventFilter(self)
 
+        # La barra de cerca (Ctrl+F amb el teclat al visor), amagada fins que es demana.
+        self._trobats: list[tuple[int, int, int]] = []
+        self._trobat: int | None = None
+        self.c_cerca = QLineEdit(placeholderText=_("Cerca al PDF"))
+        self.c_cerca.setClearButtonEnabled(True)
+        self.b_cerca_anterior = self._boto("↑", _("Anterior (Maj+Retorn)"), lambda: self.cerca_seguent(enrere=True))
+        self.b_cerca_seguent = self._boto("↓", _("Següent (Retorn)"), lambda: self.cerca_seguent())
+        self.e_cerca = QLabel()
+        self.x_majuscules = QCheckBox(_("Majúscules"), toolTip=_("Distingeix majúscules i minúscules"))
+        self.x_accents = QCheckBox(_("Accents"), toolTip=_("Distingeix les lletres amb accent i sense"))
+        self.x_paraula = QCheckBox(_("Paraula sencera"))
+        b_tanca_cerca = self._boto("✕", _("Tanca (Esc)"), self.amaga_cerca)
+        self.barra_cerca = QWidget()
+        fila = QHBoxLayout(self.barra_cerca)
+        fila.setContentsMargins(8, 0, 8, 2)
+        fila.setSpacing(4)
+        fila.addWidget(self.c_cerca, 1)
+        for g in (self.b_cerca_anterior, self.b_cerca_seguent, self.e_cerca, self.x_majuscules, self.x_accents,
+                  self.x_paraula, b_tanca_cerca):
+            fila.addWidget(g)
+        self.barra_cerca.hide()
+        self._t_cerca = QTimer(self, singleShot=True, interval=ESPERA_CERCA_MS)
+        self._t_cerca.timeout.connect(lambda: self.refes_cerca(salta=True))
+        self.c_cerca.textChanged.connect(self._t_cerca.start)
+        for x in (self.x_majuscules, self.x_accents, self.x_paraula):
+            x.toggled.connect(lambda _c: self.refes_cerca(salta=True))
+        self.c_cerca.installEventFilter(self)
+
         capsa = QVBoxLayout(self)
         capsa.setContentsMargins(0, 0, 0, 0)
         capsa.setSpacing(0)
         capsa.addLayout(barra)
+        capsa.addWidget(self.barra_cerca)
         capsa.addWidget(self.desplacament, 1)
 
         # Ctrl++, Ctrl+− i Ctrl+0 fan zoom quan el visor té el teclat. Són les mateixes tecles que
@@ -449,6 +548,7 @@ class VisorPagines(QWidget):
         self._pintades.clear()
         self._ancora = self._cap = None
         self._ressalts.clear()
+        self._trobats, self._trobat = [], None
         if font is not None:
             for i in range(font.n):
                 p = _Pagina(self, i)
@@ -461,6 +561,11 @@ class VisorPagines(QWidget):
                 self._pagines.append(p)
         self._maqueta()
         self._ves_a_fraccio(fraccio)
+        if not self.barra_cerca.isHidden():
+            if font is not None and font.te_text:
+                self.refes_cerca(salta=False)
+            else:
+                self.amaga_cerca(focus=False)
 
     def buida(self) -> None:
         self.posa_font(None)
@@ -606,6 +711,11 @@ class VisorPagines(QWidget):
         etiquetes = self.font.etiquetes
         return etiquetes[i] if etiquetes and etiquetes[i] else str(i + 1)
 
+    def etiqueta(self, i: int) -> str:
+        """Com es diu la pàgina `i` (0, la primera): la numeració impresa, si n'hi ha, o la posició."""
+        etiquetes = self.font.etiquetes if self.font is not None else None
+        return etiquetes[i] if etiquetes and i < len(etiquetes) and etiquetes[i] else str(i + 1)
+
     def ves_a_pagina(self, i: int) -> None:
         """La pàgina `i` (0, la primera), a dalt del panell; si el document s'acaba abans, tan
         amunt com es pugui. La caixa diu `i` fins que es torna a moure."""
@@ -688,6 +798,117 @@ class VisorPagines(QWidget):
         ves()
         QTimer.singleShot(0, ves)  # el desplaçament encara pot no tenir la mida nova
 
+    # ------------------------------------------------------------ cercar
+
+    def opcions_cerca(self) -> Opcions:
+        return Opcions(self.x_majuscules.isChecked(), self.x_accents.isChecked(), self.x_paraula.isChecked())
+
+    def mostra_cerca(self, text: str | None = None) -> bool:
+        """Ctrl+F amb el teclat al visor: la barra de cerca (amb `text`, o el seleccionat si és
+        d'una sola línia). False si el document no té text (una imatge, un PDF escanejat)."""
+        if self.font is None or not self.font.te_text:
+            return False
+        if text is None and self.te_seleccio():
+            seleccionat = self.text_seleccionat()
+            text = seleccionat if "\n" not in seleccionat else None
+        if text:
+            self.c_cerca.blockSignals(True)
+            self.c_cerca.setText(text)
+            self.c_cerca.blockSignals(False)
+        self.barra_cerca.show()
+        self.c_cerca.setFocus()
+        self.c_cerca.selectAll()
+        self.refes_cerca(salta=True)
+        return True
+
+    def amaga_cerca(self, focus: bool = True) -> None:
+        self._t_cerca.stop()
+        self.barra_cerca.hide()
+        self._trobats, self._trobat = [], None
+        if focus:
+            self.desplacament.setFocus()
+
+    def refes_cerca(self, salta: bool) -> None:
+        """Torna a cercar a tot el document. Amb `salta`, va a la primera des de la pàgina que es veu."""
+        self._t_cerca.stop()
+        consulta = self.c_cerca.text()
+        if self.font is None or not self.font.te_text or not consulta:
+            self._trobats, self._trobat = [], None
+        else:
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # la primera, llegeix totes les pàgines
+            try:
+                self._trobats = self.font.cerca(consulta, self.opcions_cerca())
+            finally:
+                QApplication.restoreOverrideCursor()
+            self._trobat = None
+            if salta and self._trobats:
+                actual = self.pagina_actual()
+                self._ves_al_trobat(next((k for k, t in enumerate(self._trobats) if t[0] >= actual), 0))
+                return
+        self._actualitza_cerca()
+
+    def cerca_seguent(self, enrere: bool = False) -> None:
+        """La coincidència següent (o l'anterior), des de la que hi ha o la selecció; s'hi torna a
+        començar en arribar al final."""
+        if self.barra_cerca.isHidden() or not self.c_cerca.text():
+            self.mostra_cerca()
+            return
+        if self._t_cerca.isActive():
+            self.refes_cerca(salta=False)
+        if not self._trobats:
+            self._actualitza_cerca()
+            return
+        if self._trobat is not None:
+            k = self._trobat + (-1 if enrere else 1)
+        elif self.te_seleccio():
+            (p0, k0), (p1, k1) = sorted([self._ancora, self._cap])
+            if enrere:
+                k = max((k for k, t in enumerate(self._trobats) if (t[0], t[2]) <= (p0, k0)), default=-1)
+            else:
+                k = next((k for k, t in enumerate(self._trobats) if (t[0], t[1]) >= (p1, k1)), len(self._trobats))
+        else:
+            actual = self.pagina_actual()
+            k = next((k for k, t in enumerate(self._trobats) if t[0] >= actual), len(self._trobats))
+            if enrere:
+                k -= 1
+        self._ves_al_trobat(k % len(self._trobats))
+
+    def _ves_al_trobat(self, k: int) -> None:
+        self._trobat = k
+        i, a, b = self._trobats[k]
+        self.selecciona((i, a), (i, b))
+        # Que es vegi: la pàgina pintada i la coincidència a un terç del panell.
+        pagina = self._pagines[i]
+        rects = self.font.rectangles(i, a, b, pagina.width(), pagina.height())
+        dins = int(rects[0].top()) if rects else 0
+        barra = self.desplacament.verticalScrollBar()
+        visible = self.desplacament.viewport().height()
+        y = self._dalts[i] + dins
+        if not barra.value() <= y <= barra.value() + visible - 2 * pagina.fontMetrics().height():
+            barra.setValue(y - visible // 3)
+        if rects:
+            hbarra = self.desplacament.horizontalScrollBar()
+            x = pagina.x() + int(rects[0].left())
+            if not hbarra.value() <= x <= hbarra.value() + self.desplacament.viewport().width():
+                hbarra.setValue(x - self.desplacament.viewport().width() // 3)
+        self._pinta_visibles()
+        self._actualitza_cerca()
+
+    def _actualitza_cerca(self) -> None:
+        n = len(self._trobats)
+        if not self.c_cerca.text():
+            self.e_cerca.clear()
+        elif n == 0:
+            self.e_cerca.setText(_("Cap"))
+        elif self._trobat is None:
+            self.e_cerca.setText(ngettext("{} coincidència", "{} coincidències", n).format(n))
+        else:
+            i = self._trobats[self._trobat][0]
+            self.e_cerca.setText(_("{} de {} (pàg. {})").format(self._trobat + 1, n, self.etiqueta(i)))
+        self.c_cerca.setStyleSheet("" if n or not self.c_cerca.text() else "QLineEdit { color: palette(link); }")
+        for b in (self.b_cerca_anterior, self.b_cerca_seguent):
+            b.setEnabled(n > 0)
+
     # ------------------------------------------------------------ seleccionar el text
 
     def te_seleccio(self) -> bool:
@@ -710,6 +931,11 @@ class VisorPagines(QWidget):
         """El text seleccionat, net per enganxar-lo (`text_net`); les pàgines, separades per un
         salt de línia."""
         return "\n".join(text_net(self.font.text_entre(i, a, b)).strip("\n") for i, a, b in self._trams())
+
+    def pagines_seleccionades(self) -> tuple[int, int] | None:
+        """La primera i la darrera pàgina (0, la primera) amb text seleccionat, o None."""
+        trams = self._trams()
+        return (trams[0][0], trams[-1][0]) if trams else None
 
     def copia(self) -> bool:
         text = self.text_seleccionat()
@@ -757,6 +983,7 @@ class VisorPagines(QWidget):
         if self.font is None or not self.font.te_text or event.button() != Qt.MouseButton.LeftButton:
             return False
         self.desplacament.setFocus()
+        self._trobat = None  # el següent de la cerca, des d'on es fa clic
         punt = event.position()
         if self._darrer_doble is not None:  # triple clic: la línia
             quan, on = self._darrer_doble
@@ -810,6 +1037,8 @@ class VisorPagines(QWidget):
         copia = menu.addAction(_("&Copia") + "\t" + QKeySequence(QKeySequence.StandardKey.Copy).toString(
             QKeySequence.SequenceFormat.NativeText), self.copia)
         copia.setEnabled(self.te_seleccio())
+        if self.accio_cita is not None and self.te_seleccio():
+            menu.addAction(self.accio_cita)
         tot = menu.addAction(_("Selecciona la &pàgina") + "\t" + QKeySequence(
             QKeySequence.StandardKey.SelectAll).toString(QKeySequence.SequenceFormat.NativeText),
             self.selecciona_la_pagina)
@@ -856,6 +1085,16 @@ class VisorPagines(QWidget):
             if event.type() == QEvent.Type.KeyPress:
                 fn()
             event.accept()  # Ctrl+C és del visor, no de l'editor
+            return True
+        if obj is self.c_cerca and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
+                and event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if event.type() == QEvent.Type.ShortcutOverride:
+                event.accept()  # les tecles són de la caixa, no de les dreceres de la finestra
+                return True
+            if event.key() == Qt.Key.Key_Escape:
+                self.amaga_cerca()
+            else:
+                self.cerca_seguent(enrere=bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
             return True
         if obj is self.c_pagina and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
                 and event.key() == Qt.Key.Key_Escape:

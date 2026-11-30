@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -19,6 +20,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -41,7 +44,11 @@ PARAGRAFS = [
 
 
 class DialegCompila(QDialog):
-    def __init__(self, titol_projecte: str, carpeta: Path, cfg: QSettings, parent=None):
+    """`capitols`: (títol, estat, triat) de cada capítol, en l'ordre del manuscrit; sense,
+    no es mostra la llista i es compilen tots."""
+
+    def __init__(self, titol_projecte: str, carpeta: Path, cfg: QSettings, parent=None,
+                 capitols: list[tuple[str, str, bool]] | None = None):
         super().__init__(parent)
         self.setWindowTitle(_("Compila el manuscrit"))
         self.cfg = cfg
@@ -83,6 +90,40 @@ class DialegCompila(QDialog):
         form.addRow(_("&Desa a:"), w_desti)
         form.labelForField(w_desti).setBuddy(self.e_desti)  # Alt+D va al camp, no al contenidor
 
+        # Quins capítols: tots marcats, si no es diu altra cosa.
+        self.l_capitols = QListWidget()
+        self.l_capitols.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        for titol, estat, triat in capitols or []:
+            item = QListWidgetItem(f"{titol}  ·  {estat}" if estat else titol)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if triat else Qt.CheckState.Unchecked)
+            self.l_capitols.addItem(item)
+        self.l_capitols.itemChanged.connect(lambda _i: self._actualitza_compila())
+        self.e_capitols = QLabel()
+        b_tots = QPushButton(_("Tots"))
+        b_tots.clicked.connect(lambda: self.marca(True))
+        b_cap = QPushButton(_("Cap"))
+        b_cap.clicked.connect(lambda: self.marca(False))
+        b_estat = QPushButton(_("Per e&stat…"))
+        b_estat.setToolTip(_("Marca només els capítols amb els estats triats"))
+        self._estats = sorted({e for _t, e, _x in capitols or [] if e})
+        b_estat.setEnabled(bool(self._estats))
+        b_estat.clicked.connect(self._menu_estats)
+        self._b_estat = b_estat
+        fila_c = QHBoxLayout()
+        fila_c.setContentsMargins(0, 0, 0, 0)
+        fila_c.addWidget(self.e_capitols, 1)
+        for b in (b_tots, b_cap, b_estat):
+            fila_c.addWidget(b)
+        w_capitols = QWidget()
+        capsa_c = QVBoxLayout(w_capitols)
+        capsa_c.setContentsMargins(0, 0, 0, 0)
+        capsa_c.addWidget(self.l_capitols)
+        capsa_c.addLayout(fila_c)
+        if capitols:
+            form.addRow(_("Capít&ols:"), w_capitols)
+            form.labelForField(w_capitols).setBuddy(self.l_capitols)
+
         capa = QVBoxLayout(self)
         capa.addLayout(form)
         if not self.te_pandoc:
@@ -105,7 +146,36 @@ class DialegCompila(QDialog):
         self._tria_dades(self.c_format, format_)
         self.e_desti.setText(str(carpeta / f"{slug(titol_projecte)}.{self.format()}"))
         self.c_format.currentIndexChanged.connect(self._canvia_extensio)
-        self.e_desti.textChanged.connect(lambda t: self.b_compila.setEnabled(bool(t.strip())))
+        self.e_desti.textChanged.connect(lambda _t: self._actualitza_compila())
+        self._actualitza_compila()
+
+    def triats(self) -> list[int]:
+        """Els índexs (en l'ordre del manuscrit) dels capítols marcats."""
+        return [i for i in range(self.l_capitols.count())
+                if self.l_capitols.item(i).checkState() == Qt.CheckState.Checked]
+
+    def marca(self, marcat: bool, estats: set[str] | None = None) -> None:
+        """Marca (o desmarca) tots els capítols; amb `estats`, marca només els que en tenen un."""
+        for i in range(self.l_capitols.count()):
+            item = self.l_capitols.item(i)
+            si = marcat if estats is None else self._estat(i) in estats
+            item.setCheckState(Qt.CheckState.Checked if si else Qt.CheckState.Unchecked)
+
+    def _estat(self, i: int) -> str:
+        text = self.l_capitols.item(i).text()
+        return text.rsplit("  ·  ", 1)[1] if "  ·  " in text else ""
+
+    def _menu_estats(self) -> None:
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(self)
+        for e in self._estats:
+            menu.addAction(e, lambda e=e: self.marca(True, {e}))
+        menu.exec(self._b_estat.mapToGlobal(self._b_estat.rect().bottomLeft()))
+
+    def _actualitza_compila(self) -> None:
+        n, total = len(self.triats()), self.l_capitols.count()
+        self.e_capitols.setText(_("{} de {}").format(n, total))
+        self.b_compila.setEnabled(bool(self.e_desti.text().strip()) and (total == 0 or n > 0))
 
     @staticmethod
     def _tria_dades(combo: QComboBox, valor) -> None:

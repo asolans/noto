@@ -164,6 +164,15 @@ class Posicions:
         self._per_escriure(projecte)["composicio"] = dades
         self._desa()
 
+    def exclosos_compilacio(self, projecte) -> set[str]:
+        """Els `id:` dels capítols que no es van triar en compilar (els nous hi van)."""
+        d = self._projecte(projecte).get("compilacio_exclosos")
+        return {x for x in d if isinstance(x, str)} if isinstance(d, list) else set()
+
+    def recorda_exclosos_compilacio(self, projecte, ids: set[str]) -> None:
+        self._per_escriure(projecte)["compilacio_exclosos"] = sorted(ids)
+        self._desa()
+
     def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:
         """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
         fitxers que s'hi han mogut els segueixen, en el mateix ordre. Amb `projecte` (`arrel`

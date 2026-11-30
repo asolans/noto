@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -97,6 +98,8 @@ class PanellCercaProjecte(QWidget):
     # element, consulta, opcions, quina coincidència és (des de 0), si s'hi ha d'anar (focus a l'editor)
     obre = Signal(object, str, object, int, bool)
     tanca = Signal()
+    # consulta, opcions, per què se substitueix, àmbit: la finestra pregunta i ho fa
+    substitueix = Signal(str, object, str, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -130,6 +133,17 @@ class PanellCercaProjecte(QWidget):
         for c in (self.majuscules, self.accents, self.paraula):
             opcions.addWidget(c)
         opcions.addStretch(1)
+        self.substitucio = QLineEdit(placeholderText=_("Substitueix per"))
+        self.b_substitueix = QPushButton(_("Substitueix-les &totes…"))
+        self.b_substitueix.setToolTip(_(
+            "A tots els documents trobats (capçalera inclosa), després de preguntar-ho. "
+            "Els capítols tancats es deixen; el document obert es pot desfer amb Ctrl+Z."))
+        self.b_substitueix.clicked.connect(self._substitueix)
+        fila = QHBoxLayout()
+        fila.setContentsMargins(0, 0, 0, 0)
+        fila.addWidget(self.substitucio, 1)
+        fila.addWidget(self.b_substitueix)
+        self._fila_substitucio = (self.substitucio, self.b_substitueix)
         self.resum = QLabel()
         self.resum.setWordWrap(True)
 
@@ -149,6 +163,7 @@ class PanellCercaProjecte(QWidget):
         capsa.addWidget(self.cerca)
         capsa.addWidget(self.ambit)
         capsa.addLayout(opcions)
+        capsa.addLayout(fila)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
 
@@ -159,7 +174,9 @@ class PanellCercaProjecte(QWidget):
         for c in (self.majuscules, self.accents, self.paraula):
             c.toggled.connect(self.refes)
         self.cerca.installEventFilter(self)
+        self.substitucio.installEventFilter(self)
         self.llista.installEventFilter(self)
+        self.mostra_substitucio(False)
         self._navegant = False  # el canvi de fila ve del teclat, no de refer la llista
 
     # -- dades
@@ -177,24 +194,49 @@ class PanellCercaProjecte(QWidget):
         elif not hi_es and index >= 0:
             self.ambit.removeItem(index)  # si era el triat, es torna a cercar al que queda
 
+    def mostra_substitucio(self, mostra: bool) -> None:
+        for w in self._fila_substitucio:
+            w.setVisible(mostra)
+        self._actualitza_boto()
+
+    def _actualitza_boto(self) -> None:
+        r = self.resultat
+        self.b_substitueix.setEnabled(bool(r and r.total) and self.ambit.currentData() != cp.VAULT)
+
+    def _substitueix(self) -> None:
+        if self._t_cerca.isActive():
+            self.refes()
+        if not (self.resultat and self.resultat.total) or self.ambit.currentData() == cp.VAULT:
+            return
+        self.substitueix.emit(self.cerca.text(), self.opcions(), self.substitucio.text(), self.ambit.currentData())
+
     def oblida(self) -> None:
         """S'ha obert un altre projecte: fora resultats i memòria cau."""
         self._cerca.oblida()
         self.resultat = None
         self.llista.clear()
         self.resum.clear()
+        self._actualitza_boto()
 
-    def comenca(self, text: str | None = None) -> None:
-        """El focus a la casella (amb `text`, si se'n dona) i torna a cercar."""
+    def comenca(self, text: str | None = None, substitueix: bool = False) -> None:
+        """El focus a la casella (amb `text`, si se'n dona) i torna a cercar. Amb `substitueix`,
+        també la fila de substituir (i, si ja hi ha què cercar, el focus hi va)."""
         if text:
             self.cerca.blockSignals(True)
             self.cerca.setText(text)
             self.cerca.blockSignals(False)
-        self.cerca.setFocus()
-        self.cerca.selectAll()
+        if substitueix:
+            self.mostra_substitucio(True)
+        casella = self.substitucio if substitueix and self.cerca.text() else self.cerca
+        casella.setFocus()
+        casella.selectAll()
         self.refes()
 
     def refes(self) -> None:
+        self._refes()
+        self._actualitza_boto()
+
+    def _refes(self) -> None:
         self._t_cerca.stop()
         consulta = self.cerca.text()
         self.llista.clear()
@@ -266,6 +308,11 @@ class PanellCercaProjecte(QWidget):
             if tecla == Qt.Key.Key_Escape:
                 self.tanca.emit()
                 return True
+            if objecte is self.substitucio:
+                if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    self._substitueix()
+                    return True
+                return False
             if objecte is self.cerca:
                 if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
                     if self._t_cerca.isActive():

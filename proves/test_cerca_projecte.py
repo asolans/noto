@@ -77,6 +77,21 @@ class AmbProjecte(AmbCopia):
         self.assertFalse(any(d.clau.relatiu.startswith("manuscrit/") for d in
                              cp.cerca(cp.textos(p, cp.FITXES), "anna").documents))
 
+    def test_substitueix_al_fitxer(self):
+        p = Projecte.obre(self.projecte)
+        mas = next(f for f in p.fitxes if f.relatiu == "llocs/mas-roig.md")
+        crlf = b"\r\n" in mas.cami.read_bytes()
+        self.assertEqual(cp.substitueix_element(mas, "PERSPICIATIS", Opcions(), "vista"), 1)
+        dades = mas.cami.read_bytes()
+        self.assertIn(b"vista", dades)
+        self.assertEqual(b"\r\n" in dades, crlf)  # els salts del fitxer no canvien
+        self.assertTrue(any((self.projecte / ".versions").rglob("mas-roig*")))  # P4
+        self.assertEqual(cp.substitueix_element(mas, "perspiciatis", Opcions(), "vista"), 0)
+        tancat = next(c for c in p.capitols if c.relatiu == "manuscrit/20-dolor-sit.md")
+        with self.assertRaises(cp.NoEsPotSubstituir):
+            cp.substitueix_element(tancat, "perspiciatis", Opcions(), "x")
+        self.assertEqual(cp.substitueix_text("a b a", "a", Opcions(), "c"), ("c b c", 2))
+
     def test_crlf_es_cerca_amb_salts_de_editor(self):
         p = Projecte.obre(self.projecte)
         textos = dict((e.relatiu, t) for e, t in cp.textos(p))

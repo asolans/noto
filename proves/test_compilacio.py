@@ -195,6 +195,26 @@ class Projecte_(AmbProjecte):
         self.assertIn("manuscrit/10-c1.md:1: TODO: U TODO.", err.getvalue())
 
 
+    def test_tria_capitols(self):
+        p = self.capitols("U.\n", "Dos.\n", "Tres.\n", "Quatre.\n")
+        noms = lambda cs: [c.cami.stem for c in cs]  # noqa: E731
+        self.assertEqual(noms(comp.tria_capitols(p.capitols, "3,1-2")), ["10-c1", "20-c2", "30-c3"])
+        self.assertEqual(noms(comp.tria_capitols(p.capitols, "3-")), ["30-c3", "40-c4"])
+        self.assertEqual(noms(comp.tria_capitols(p.capitols, " 2 , 2")), ["20-c2"])
+        for dolent in ("", "0", "5", "3-2", "a"):
+            with self.assertRaises(ValueError):
+                comp.tria_capitols(p.capitols, dolent)
+        r = comp.compila(p, comp.Opcions(), comp.tria_capitols(p.capitols, "2,4"))
+        self.assertEqual(r.capitols, 2)
+        self.assertNotIn("U.", r.text)
+        self.assertIn("Dos.", r.text)
+        err = io.StringIO()
+        desti = self.tmp / "dos.md"
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(cli.main(["compila", str(self.arrel), "-o", str(desti), "--capitols", "2"]), 0)
+            self.assertEqual(cli.main(["compila", str(self.arrel), "--capitols", "9"]), 2)
+        self.assertNotIn("Tres.", desti.read_text(encoding="utf-8"))
+
 class PandocDelPaquet(unittest.TestCase):
     """El paquet de Windows porta pandoc a `pandoc/`, al costat de l'executable."""
 

@@ -21,6 +21,7 @@ from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.projecte import Element
 from . import icones
+from .cerca import BarraCerca
 from .editor import Editor
 from .visor import NoEsPotMostrar, VisorPagines, obre
 
@@ -102,7 +103,10 @@ class PanellConsulta(QWidget):
         self.pila = QStackedWidget()
         self.pila.addWidget(self.editor)
         self.pila.addWidget(self.visor)
+        # Ctrl+F amb el teclat al panell: la barra de cerca del text (el PDF en té una de seva).
+        self.barra_cerca = BarraCerca(self.editor, substitucio=False)
         capsa.addLayout(capcalera)
+        capsa.addWidget(self.barra_cerca)
         capsa.addWidget(self.pila, 1)
 
         self._vigilant = QFileSystemWatcher(self)
@@ -142,6 +146,36 @@ class PanellConsulta(QWidget):
     def dona_focus(self) -> None:
         (self.visor.desplacament if self.es_fitxer() else self.editor).setFocus()
 
+    def mostra_cerca(self) -> bool:
+        """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""
+        if self.es_fitxer():
+            return self.visor.mostra_cerca()
+        if self.element is None:
+            return False
+        self.barra_cerca.mostra()
+        return True
+
+    def cerca_seguent(self, enrere: bool = False) -> None:
+        """F3 (o Maj+F3) amb el teclat al panell."""
+        if self.es_fitxer():
+            self.visor.cerca_seguent(enrere)
+        elif self.element is not None:
+            self.barra_cerca.seguent(enrere)
+
+    def cerca_oberta(self) -> bool:
+        return self.barra_cerca.oberta or not self.visor.barra_cerca.isHidden()
+
+    def amaga_cerca(self) -> None:
+        if self.barra_cerca.oberta:
+            self.barra_cerca.amaga()
+        if not self.visor.barra_cerca.isHidden():
+            self.visor.amaga_cerca()
+
+    def _amaga_cerca_del_text(self) -> None:
+        if self.barra_cerca.oberta:
+            self.barra_cerca.hide()
+            self.editor.posa_coincidencies([])
+
     def es_fitxer(self) -> bool:
         return isinstance(self.element, FitxerConsultat)
 
@@ -153,6 +187,7 @@ class PanellConsulta(QWidget):
         self._vigila()
         self.titol.setText(_("(cap document)"))
         self.titol.setToolTip("")
+        self._amaga_cerca_del_text()
         self.editor.posa_text("")
         self.visor.buida()
         self.pila.setCurrentWidget(self.editor)
@@ -172,6 +207,7 @@ class PanellConsulta(QWidget):
         self.element = FitxerConsultat(cami, arrel)
         self._resum = _marca(cami)
         self._vigila()
+        self._amaga_cerca_del_text()
         self.editor.posa_text("")
         self.visor.posa_font(font)
         self.pila.setCurrentWidget(self.visor)

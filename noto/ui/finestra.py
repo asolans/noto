@@ -44,7 +44,7 @@ from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
-from ..nucli import cerca_web, notes_peu
+from ..nucli import cerca_web, cita, notes_peu
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
@@ -310,6 +310,7 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.font_textos = self._textos_per_cercar
         self.cerca_projecte.obre.connect(self._obre_coincidencia)
         self.cerca_projecte.tanca.connect(self.tanca_cerca_projecte)
+        self.cerca_projecte.substitueix.connect(self.substitueix_al_projecte)
         self.marques = PanellMarques()
         self.marques.font_textos = self._textos_de_marques
         self.marques.obre.connect(self._obre_marca)
@@ -522,14 +523,21 @@ class FinestraPrincipal(QMainWindow):
         # -- Edita
         edita = self.menuBar().addMenu(_("&Edita"))
         edita.addSection(_("Cerca"))
-        accio("cerca", _("&Cerca…"), [S.Find], lambda: self.barra_cerca.mostra(), edita)
+        accio("cerca", _("&Cerca…"), [S.Find],
+              lambda: self.consulta.mostra_cerca() if self._en_consulta() else self.barra_cerca.mostra(), edita)
         accio("substitueix", _("&Substitueix…"), [S.Replace], lambda: self.barra_cerca.mostra(substitueix=True), edita)
-        accio("cerca_seguent", _("Cerca la se&güent"), [S.FindNext], lambda: self.barra_cerca.seguent(), edita)
+        accio("cerca_seguent", _("Cerca la se&güent"), [S.FindNext],
+              lambda: self.consulta.cerca_seguent() if self._en_consulta() else self.barra_cerca.seguent(), edita)
         accio("cerca_anterior", _("Cerca l'&anterior"), [S.FindPrevious],
-              lambda: self.barra_cerca.seguent(enrere=True), edita)
+              lambda: self.consulta.cerca_seguent(enrere=True) if self._en_consulta()
+              else self.barra_cerca.seguent(enrere=True), edita)
         self.a_cerca_projecte = accio("cerca_projecte", _("Cerca a tot el &projecte…"), ["Ctrl+Shift+I"],
                                       lambda: self.mostra_cerca_projecte(), edita)
         self.a_cerca_projecte.setEnabled(False)
+        self.a_substitueix_projecte = accio(
+            "substitueix_projecte", _("Substitueix a tot el pro&jecte…"), ["Ctrl+Alt+H"],
+            lambda: self.mostra_cerca_projecte(substitueix=True), edita)
+        self.a_substitueix_projecte.setEnabled(False)
         seccio_escriptura = edita.addSection(_("Escriptura"))  # «Idea nova…» hi va al davant (es crea a Projecte)
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
@@ -598,8 +606,12 @@ class FinestraPrincipal(QMainWindow):
             accio("nova_idea", _("&Idea nova…"), ["Ctrl+Alt+I"], lambda: self.nova_idea(), projecte),
         ]
         self.editor.accio_idea = self.consulta.editor.accio_idea = self.accions["nova_idea"]
-        edita.insertSection(seccio_escriptura, _("Idees"))
+        # Idees i cites: el que es recull mentre es llegeix (es torna el submenú Edita › Recerca).
+        edita.insertSection(seccio_escriptura, _("Recerca"))
         edita.insertAction(seccio_escriptura, self.accions["nova_idea"])
+        self.consulta.visor.accio_cita = accio(
+            "cita_a_la_nota", _("Ci&ta el PDF a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
+        edita.insertAction(seccio_escriptura, self.consulta.visor.accio_cita)
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
@@ -1135,6 +1147,8 @@ class FinestraPrincipal(QMainWindow):
             self.tanca_cerca_projecte()
         elif self.outliner_visible() and (focus is None or self.outliner.isAncestorOf(focus)):
             self.a_outliner.trigger()  # de l'outliner, a l'editor
+        elif self._en_consulta() and self.consulta.cerca_oberta():
+            self.consulta.amaga_cerca()  # primer la barra de cerca del panell; després, a l'editor
         elif focus is not None and (
             focus is self.arbre or self.panell.isAncestorOf(focus) or self.consulta.isAncestorOf(focus)
         ):
@@ -1194,9 +1208,16 @@ class FinestraPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ cerca a tot el projecte
 
-    def mostra_cerca_projecte(self, text: str | None = None) -> PanellCercaProjecte | None:
+    def _en_consulta(self) -> bool:
+        """Si el teclat és al panell de consulta (Ctrl+F i F3 hi cerquen)."""
+        focus = QApplication.focusWidget()
+        return self.consulta.isVisible() and focus is not None and self.consulta.isAncestorOf(focus)
+
+    def mostra_cerca_projecte(self, text: str | None = None,
+                              substitueix: bool = False) -> PanellCercaProjecte | None:
         """Ctrl+Maj+I: la cerca a tot el projecte, al lateral esquerre. Comença amb la
-        selecció de l'editor, si n'hi ha i és d'una sola línia."""
+        selecció de l'editor, si n'hi ha i és d'una sola línia. Amb `substitueix` (Ctrl+Alt+H),
+        també la fila per substituir."""
         if self.projecte is None:
             return None
         if self.a_concentracio.isChecked():
@@ -1207,8 +1228,86 @@ class FinestraPrincipal(QMainWindow):
             seleccionat = self.editor.textCursor().selectedText()
             text = seleccionat if seleccionat and "\u2029" not in seleccionat else None
         self.esquerra.setCurrentWidget(self.cerca_projecte)
-        self.cerca_projecte.comenca(text)
+        self.cerca_projecte.comenca(text, substitueix)
         return self.cerca_projecte
+
+    def pregunta_substitueix(self, consulta: str, nou: str, total: int, documents: int, tancats: int) -> bool:
+        text = ngettext("Vols substituir {n} coincidència de «{c}» per «{nou}»?",
+                        "Vols substituir {n} coincidències de «{c}» per «{nou}» en {d} documents?",
+                        total).format(n=total, c=consulta, nou=nou, d=documents)
+        if tancats:
+            text += "\n\n" + ngettext("{} capítol tancat es deixarà com és.",
+                                       "{} capítols tancats es deixaran com són.", tancats).format(tancats)
+        text += "\n\n" + _("Al document obert es pot desfer (Ctrl+Z); dels altres, en queda una instantània.")
+        resposta = QMessageBox.question(self, _("Substitueix a tot el projecte"), text)
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def substitueix_al_projecte(self, consulta: str, opcions: OpcionsCerca, nou: str, ambit: str = cp.TOT) -> int:
+        """*Substitueix-les totes* al panell de cerca (§16): cada coincidència de `consulta`
+        als documents de l'àmbit, després de preguntar-ho. El document obert, a l'editor (un
+        sol pas de desfer); els altres, al fitxer, desats (P4: el primer desat en fa la
+        instantània). Els capítols tancats i els documents amb canvis per desar es deixen.
+        Torna quantes substitucions s'han fet."""
+        if self.projecte is None or not consulta or ambit == cp.VAULT:
+            return 0
+        trobats = []
+        for e, text in self._textos_per_cercar(ambit):
+            n = len(Cercador(text, opcions).troba(consulta))
+            if n:
+                trobats.append((e, n))
+        if not trobats:
+            self.statusBar().showMessage(_("No s'ha trobat enlloc."), 4000)
+            return 0
+        tancats = [e for e, _n in trobats if isinstance(e, Capitol) and e.tancat]
+        total = sum(n for e, n in trobats if e not in tancats)
+        if not total:
+            self.statusBar().showMessage(_("Només és en capítols tancats: no s'ha canviat res."), 6000)
+            return 0
+        if not self.pregunta_substitueix(consulta, nou, total, len(trobats) - len(tancats), len(tancats)):
+            return 0
+        fetes, documents, errors = 0, 0, []
+        for e, _n in trobats:
+            if e in tancats:
+                continue
+            try:
+                if e is self.element:
+                    n = self._substitueix_a_l_editor(consulta, opcions, nou)
+                else:
+                    n = cp.substitueix_element(e, consulta, opcions, nou)
+            except (cp.NoEsPotSubstituir, ConflicteExtern, CapitolTancat, OSError, ValueError) as err:
+                errors.append(f"{e.relatiu}: {err}" if not isinstance(err, cp.NoEsPotSubstituir)
+                              else _("{}: té canvis sense desar").format(e.relatiu))
+                continue
+            fetes += n
+            documents += bool(n)
+        self._refresca_arbre()
+        self._recompte_manuscrit()
+        if self.outliner_visible():
+            self.outliner.omple(self.projecte)
+        self.cerca_projecte.refes()
+        missatge = ngettext("{} substitució", "{} substitucions", fetes).format(fetes) + " " + \
+            ngettext("en {} document", "en {} documents", documents).format(documents)
+        if errors:
+            missatge += " · " + _("no s'ha pogut: {}").format("; ".join(errors))
+        self.statusBar().showMessage(missatge, 10000)
+        return fetes
+
+    def _substitueix_a_l_editor(self, consulta: str, opcions: OpcionsCerca, nou: str) -> int:
+        """Les substitucions al document obert, en un sol pas de desfer."""
+        if self.editor.isReadOnly():
+            raise cp.NoEsPotSubstituir(self.element.relatiu)
+        text = self.editor.text_cru()
+        rangs = a_utf16(text, Cercador(text, opcions).troba(consulta))
+        if not rangs:
+            return 0
+        cursor = QTextCursor(self.editor.document())
+        cursor.beginEditBlock()
+        for a, b in reversed(rangs):  # del final al principi: les posicions no es mouen
+            cursor.setPosition(a)
+            cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+            cursor.insertText(nou)
+        cursor.endEditBlock()
+        return len(rangs)
 
     def tanca_cerca_projecte(self) -> None:
         """Esc o ✕: el lateral torna a ser l'arbre, i el focus a l'editor."""
@@ -1794,6 +1893,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_consulta.setEnabled(True)
         self.a_consulta_document.setEnabled(True)
         self.a_cerca_projecte.setEnabled(True)
+        self.a_substitueix_projecte.setEnabled(True)
         self.a_llista_marques.setEnabled(True)
         self.cerca_projecte.oblida()
         self.cerca_projecte.posa_vault(self.vault)
@@ -2095,15 +2195,50 @@ class FinestraPrincipal(QMainWindow):
         Recerca (§19), o None si no s'hi pot deixar: només a una nota del mateix vault."""
         if not mime.hasFormat(MIME_VAULT) or not isinstance(self.element, vlt.NotaVault):
             return None
-        arrel = self.element.arrel
         cami = Path(bytes(mime.data(MIME_VAULT)).decode("utf-8"))
+        return vlt.enllac_a(self._index_de(self.element.arrel), self.element.cami, cami)
+
+    def _index_de(self, arrel: Path) -> "vlt.Index":
+        """L'índex d'enllaços del vault d'`arrel` (el del projecte, el que ja es té)."""
         if self.vault is not None and arrel == self.vault:
             if self._index_vault is None:
                 self._index_vault = vlt.Index(self.vault)
-            index = self._index_vault
-        else:
-            index = vlt.Index(arrel)
-        return vlt.enllac_a(index, self.element.cami, cami)
+            return self._index_vault
+        return vlt.Index(arrel)
+
+    def cita_a_la_nota(self) -> bool:
+        """Edita → Cita el PDF a la nota (Ctrl+Alt+Q, i el botó dret del visor): el text
+        seleccionat al PDF del panell de consulta, com a cita amb la referència (enllaç a la
+        pàgina), a la nota del vault oberta a l'editor, darrere del paràgraf del cursor (§19).
+        Es pot desfer."""
+        c, v = self.consulta, self.consulta.visor
+        if not (c.es_fitxer() and v.font is not None and v.te_seleccio()):
+            self.statusBar().showMessage(_("Per citar, selecciona text en un PDF del panell de consulta"), 5000)
+            return False
+        if not isinstance(self.element, vlt.NotaVault) or self.editor.isReadOnly():
+            self.statusBar().showMessage(_("Per citar, obre a l'editor una nota del vault"), 5000)
+            return False
+        pdf = c.element.cami
+        arrel = self.element.arrel
+        enllac = vlt.enllac_a(self._index_de(arrel), self.element.cami, pdf) if pdf.is_relative_to(arrel) else None
+        if enllac is None:
+            self.statusBar().showMessage(_("El PDF no és del vault de la nota: no s'hi pot enllaçar"), 5000)
+            return False
+        primera, darrera = v.pagines_seleccionades()
+        ref = cita.referencia(enllac[2:-2], pdf.stem, primera + 1, v.etiqueta(primera), v.etiqueta(darrera))
+        bloc = cita.bloc(v.text_seleccionat(), ref)
+        if not bloc:
+            return False
+        cursor = self.editor.textCursor()
+        on, text = cita.insercio(self.editor.text_cru(), cursor.selectionEnd(), bloc)
+        cursor.beginEditBlock()
+        cursor.setPosition(on)
+        cursor.insertText(text)
+        cursor.endEditBlock()
+        self.editor.setTextCursor(cursor)
+        self.editor.ensureCursorVisible()
+        self.statusBar().showMessage(_("Cita afegida a {}").format(self.element.titol), 5000)
+        return True
 
     def mou_al_vault(self, entrada: "vlt.Entrada", carpeta: Path) -> bool:
         """Arrossegar a l'arbre: un fitxer o una carpeta del vault a una altra carpeta del vault
@@ -2771,7 +2906,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.blockSignals(False)
         self.editor.setReadOnly(True)  # sense document, no s'hi pot escriure res que es perdria
         for a in (*self.accions_projecte, self.a_outliner, self.a_consulta, self.a_consulta_document,
-                  self.a_cerca_projecte, self.a_llista_marques, self.a_preferit, self.a_tancat, self.a_retira_conflicte):
+                  self.a_cerca_projecte, self.a_substitueix_projecte, self.a_llista_marques, self.a_preferit,
+                  self.a_tancat, self.a_retira_conflicte):
             a.setEnabled(False)
         self.a_preferit.setChecked(False)
         self.m_plantilles.setEnabled(False)
@@ -2786,11 +2922,27 @@ class FinestraPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ compilació
 
-    def demana_compilacio(self) -> tuple[comp.Opcions, Path] | None:
-        """El diàleg de la compilació: (opcions, fitxer de sortida), o None."""
+    @staticmethod
+    def _clau_compilacio(c: Capitol) -> str:
+        return (c.capcalera.text_de("id") or "").strip() or c.relatiu
+
+    def demana_compilacio(self) -> tuple[comp.Opcions, Path, list[Capitol]] | None:
+        """El diàleg de la compilació: (opcions, fitxer de sortida, capítols triats), o None.
+        Els capítols que no es trien es recorden per al projecte (`posicions.json`, per `id:`):
+        la vegada següent surten desmarcats, i els nous, marcats."""
         carpeta = Path(str(config().value("compilacio/carpeta", self.projecte.arrel.absolute().parent)))
-        dialeg = DialegCompila(self.projecte.titol, carpeta, config(), self)
-        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+        capitols = list(self.projecte.capitols)
+        exclosos = self.posicions.exclosos_compilacio(self.projecte.arrel)
+        llista = [(c.titol, (c.capcalera.text_de("estat") or "").strip(), self._clau_compilacio(c) not in exclosos)
+                  for c in capitols]
+        dialeg = DialegCompila(self.projecte.titol, carpeta, config(), self, llista)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        opcions, desti = dialeg.valors()
+        triats = dialeg.triats()
+        self.posicions.recorda_exclosos_compilacio(
+            self.projecte.arrel, {self._clau_compilacio(c) for i, c in enumerate(capitols) if i not in triats})
+        return opcions, desti, [capitols[i] for i in triats]
 
     def compila(self) -> bool:
         """Fitxer → Compila el manuscrit: no desa ni toca cap fitxer del projecte (P3)."""
@@ -2799,7 +2951,8 @@ class FinestraPrincipal(QMainWindow):
         valors = self.demana_compilacio()
         if valors is None:
             return False
-        opcions, desti = valors
+        opcions, desti, *triats = valors
+        capitols = triats[0] if triats else None
         if self.element is not None and self.editor.document().isModified():
             self._sincronitza_model()  # el que es veu a l'editor, encara que no s'hagi desat
         if desti.resolve().is_relative_to(self.projecte.arrel.resolve()) and desti.suffix == ".md":
@@ -2809,7 +2962,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # pandoc, amb el llibre gran, triga ~1 s
         try:
-            resultat = comp.compila(self.projecte, opcions)
+            resultat = comp.compila(self.projecte, opcions, capitols)
             comp.exporta(resultat, desti)
         except (comp.ErrorExportacio, OSError) as e:
             QApplication.restoreOverrideCursor()
@@ -4544,6 +4697,9 @@ class FinestraPrincipal(QMainWindow):
         actual = self.outliner.actual()
         if actual is None or self.projecte is None:
             return None
+        files = self.outliner.seleccionades()
+        if len(files) > 1:
+            return self._menu_outliner_files(files)
         capitol, escena = actual
         editable = not capitol.tancat
         menu = QMenu(self)
@@ -4597,6 +4753,66 @@ class FinestraPrincipal(QMainWindow):
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
         return menu
+
+    def _menu_outliner_files(self, files: list[tuple[Capitol, int | None]]) -> QMenu:
+        """El botó dret amb diverses files seleccionades a l'outliner: l'estat de totes alhora
+        (les dels capítols tancats no es toquen)."""
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        escenes = any(e is not None for _c, e in files)
+        m_estat = menu.addMenu(_("&Estat de les {} files").format(len(files)))
+        opcions = [("", _("Sense estat (les escenes, el del capítol)") if escenes else _("Sense estat"))]
+        opcions += [(e, e) for e in self.projecte.estats]
+        for valor, nom in opcions:
+            m_estat.addAction(nom, lambda v=valor: self.estat_a_files(files, v))
+        if all(c.tancat for c, _e in files):
+            m_estat.setEnabled(False)
+            m_estat.menuAction().setToolTip(_("Els capítols són tancats: obre'ls abans"))
+        menu.addSeparator()
+        menu.addAction(self.accions["plega_tot"])
+        menu.addAction(self.accions["desplega_tot"])
+        return menu
+
+    def estat_a_files(self, files: list[tuple[Capitol, int | None]], valor: str) -> int:
+        """L'estat `valor` (buit: sense estat) a cada fila (capítol o escena) de `files`, com si
+        s'editessin una per una: el capítol obert, a l'editor (es pot desfer); els altres, al
+        disc. Les dels capítols tancats es deixen. Torna quantes han canviat."""
+        if self.projecte is None:
+            return 0
+        canviades, tancades, errors = 0, 0, []
+        for capitol, escena in files:
+            if capitol.tancat:
+                tancades += 1
+                continue
+            if escena is None:
+                abans = capitol.capcalera.text_de("estat") or ""
+            elif escena < len(capitol.escenes):
+                abans = (capitol.escenes[escena].metadades or {}).get("estat", "")
+            else:
+                continue
+            if abans == valor:
+                continue
+            try:
+                if capitol is self.element:
+                    self.aplica_metadada(CAPITOL if escena is None else escena, "estat", valor)
+                elif md.aplica(self.projecte.arrel, capitol, escena, "estat", valor):
+                    item = self._items.get(id(capitol))
+                    if item is not None:
+                        self._omple_capitol(item, capitol)
+                canviades += 1
+            except (md.ValorNoValid, ValueError, ClauNoInterpretada, CapitolTancat, ConflicteExtern, OSError) as e:
+                if isinstance(e, ClauNoInterpretada):
+                    e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
+                errors.append(f"{capitol.titol}: {e}")
+        self.outliner.omple(self.projecte)
+        self.outliner.selecciona_files(files)
+        parts = [ngettext("{} fila canviada", "{} files canviades", canviades).format(canviades)]
+        if tancades:
+            parts.append(ngettext("{} d'un capítol tancat", "{} de capítols tancats", tancades).format(tancades))
+        if errors:
+            parts.append(_("no s'ha pogut: {}").format("; ".join(errors)))
+        self.statusBar().showMessage(" · ".join(parts), 8000)
+        return canviades
 
     def _canvi_outliner(self, capitol: Capitol, escena: int | None, camp: str, valor) -> None:
         """Una cel·la editada a l'outliner: s'escriu al capítol (a l'editor, si és l'obert)."""

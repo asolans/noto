@@ -1608,6 +1608,28 @@ class PanellDeConsulta(BaseFinestra):
         self.assertEqual(self.f.consulta.editor.text_cru(), anna.cami.read_text(encoding="utf-8"))
         self.assertEqual(self.bytes_(), abans)
 
+    def test_cerca_al_panell(self):
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        anna = self.fitxa("anna-puig.md")
+        self.assertTrue(self.f.consulta_element(anna))
+        c = self.f.consulta
+        c.editor.setFocus()
+        self.f.accions["cerca"].trigger()  # Ctrl+F amb el teclat al panell: la cerca del panell
+        self.assertTrue(c.barra_cerca.oberta)
+        self.assertFalse(self.f.barra_cerca.oberta)
+        self.assertFalse(c.barra_cerca.substitucio.isVisible())  # és de lectura
+        QTest.keyClicks(c.barra_cerca.cerca, "anna")
+        c.barra_cerca.refes(salta=True)
+        self.assertTrue(c.barra_cerca.rangs)
+        self.assertEqual(c.editor.textCursor().selectedText().casefold(), "anna")
+        primera = c.editor.textCursor().selectionStart()
+        self.f.accions["cerca_seguent"].trigger()  # F3, també al panell
+        if len(c.barra_cerca.rangs) > 1:
+            self.assertGreater(c.editor.textCursor().selectionStart(), primera)
+        self.f._escapa()  # Esc
+        self.assertFalse(c.barra_cerca.oberta)
+
     def test_mostrar_sense_res_hi_posa_el_document_obert(self):
         self.f.a_consulta.trigger()
         self.assertIs(self.f.consulta.element, self.f.element)
@@ -1673,8 +1695,8 @@ class PanellDeConsulta(BaseFinestra):
 
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
-                  if b.defaultAction() is not None}
-        self.assertEqual(set(botons), {"consulta_costat", "consulta_dalt_baix"})
+                  if b.defaultAction() is not None and not b.defaultAction().objectName().startswith("_q_")}
+        self.assertEqual(set(botons), {"consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -2102,6 +2124,39 @@ class CompilacioUI(BaseFinestra):
         d.close()
         d2.close()
 
+    def test_dialeg_tria_capitols(self):
+        from PySide6.QtWidgets import QDialog
+        from noto.ui import compilacio as uic
+        desti = self.tmp / "llibre.md"
+        vist = []
+
+        class Dialeg(uic.DialegCompila):
+            def exec(dialeg):
+                vist.append([dialeg.l_capitols.item(i).checkState() == Qt.CheckState.Checked
+                             for i in range(dialeg.l_capitols.count())])
+                dialeg.c_format.setCurrentIndex(dialeg.c_format.findData("md"))
+                dialeg.e_desti.setText(str(desti))
+                dialeg.marca(False)
+                self.assertFalse(dialeg.b_compila.isEnabled())  # cap capítol: no es pot compilar
+                dialeg.l_capitols.item(0).setCheckState(Qt.CheckState.Checked)
+                self.assertTrue(dialeg.b_compila.isEnabled())
+                return QDialog.DialogCode.Accepted
+
+        import noto.ui.finestra as fin
+        original = fin.DialegCompila
+        fin.DialegCompila = Dialeg
+        try:
+            self.assertTrue(self.f.compila())
+            capitols = self.f.projecte.capitols
+            text = desti.read_text(encoding="utf-8")
+            self.assertIn(f"# {capitols[0].titol}", text)
+            self.assertNotIn(f"# {capitols[1].titol}", text)
+            self.assertTrue(all(vist[0]))  # la primera vegada, tots
+            self.assertTrue(self.f.compila())
+            self.assertEqual(vist[1], [True] + [False] * (len(capitols) - 1))  # es recorda per al projecte
+        finally:
+            fin.DialegCompila = original
+
     def test_l_accio_es_a_la_paleta_i_actiu_amb_projecte(self):
         self.assertTrue(self.f.accions["compila"].isEnabled())
 
@@ -2351,6 +2406,42 @@ class CercaAlProjecte(BaseFinestra):
         p.cerca.setText(text)
         p.refes()
         return p
+
+    def test_substitueix_a_tot_el_projecte(self):
+        from noto.nucli.cerca import Opcions as OpcionsCerca
+        preguntes = []
+        self.f.pregunta_substitueix = lambda *a: preguntes.append(a) or True
+        lorem = next(c for c in self.f.projecte.capitols if c.cami.name == "10-lorem-ipsum.md")
+        self.f.obre_element(lorem)
+        abans_obert = self.f.editor.text_cru()
+        p = self.f.mostra_cerca_projecte("lorem", substitueix=True)
+        self.assertTrue(p.substitucio.isVisible() and p.substitucio.hasFocus())
+        self.assertTrue(p.b_substitueix.isEnabled())
+        p.substitucio.setText("Pruna")
+        QTest.keyClick(p.substitucio, Qt.Key.Key_Return)
+        consulta, nou, total, documents, tancats = preguntes[0]
+        self.assertEqual((consulta, nou, tancats), ("lorem", "Pruna", 0))
+        self.assertGreaterEqual(documents, 5)
+        self.assertGreater(total, documents)
+        # L'obert, a l'editor (es pot desfer d'un cop); els altres, al disc.
+        self.assertNotIn("lorem", self.f.editor.text_cru().casefold())
+        self.assertIn("Pruna", self.f.editor.text_cru())
+        proleg = self.projecte / "manuscrit/5-proleg.md"
+        self.assertIn("Pruna ipsum", proleg.read_text(encoding="utf-8"))
+        self.assertIn("Lorem", (self.projecte / "projecte.md").read_text(encoding="utf-8"))  # no és del projecte
+        self.assertFalse(p.resultat and p.resultat.total)  # ja no n'hi ha
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), abans_obert)
+        # Un capítol tancat es deixa.
+        preguntes.clear()
+        self.assertEqual(self.f.substitueix_al_projecte("perspiciatis", OpcionsCerca(), "x"), 1)
+        self.assertEqual(preguntes[0][2:], (1, 1, 1))
+        self.assertIn("perspiciatis", (self.projecte / "manuscrit/20-dolor-sit.md").read_text(encoding="utf-8"))
+        self.assertNotIn("perspiciatis", (self.projecte / "llocs/mas-roig.md").read_text(encoding="utf-8"))
+        # Si es diu que no, res.
+        self.f.pregunta_substitueix = lambda *a: False
+        self.assertEqual(self.f.substitueix_al_projecte("ipsum", OpcionsCerca(), "x"), 0)
+        self.assertIn("ipsum", proleg.read_text(encoding="utf-8"))
 
     def test_mostra_al_lateral_i_esc_torna_a_l_arbre(self):
         p = self.cerca("anna")
@@ -2712,6 +2803,32 @@ class MenuOutliner(OutlinerUI):
         m = self.menu("10-lorem-ipsum.md", escena=0)
         self.accio(m, "El del capítol").trigger()
         self.assertNotIn("estat: esborrany -->", self.capitol("10-lorem-ipsum.md").cami.read_text(encoding="utf-8"))
+
+    def test_estat_de_diverses_files(self):
+        from PySide6.QtCore import QItemSelectionModel
+        sel = self.ol.vista.selectionModel()
+        self.ol.vista.setCurrentIndex(self.fila("5-proleg.md"))
+        for nom, escena in (("30-consectetur.md", None), ("10-lorem-ipsum.md", 0)):
+            sel.select(self.fila(nom, escena),
+                       QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+        files = self.ol.seleccionades()
+        self.assertEqual([(c.cami.name, e) for c, e in files],
+                         [("5-proleg.md", None), ("10-lorem-ipsum.md", 0), ("30-consectetur.md", None)])
+        m = self.f.menu_outliner()
+        estat = self.accio(m, "Estat de les 3 files").menu()
+        self.assertIsNone(self.accio(m, "Edita el POV"))  # només el que val per a totes
+        self.accio(estat, "revisat").trigger()
+        for nom in ("5-proleg.md", "30-consectetur.md"):
+            self.assertIn("estat: revisat\n", self.capitol(nom).cami.read_text(encoding="utf-8"))
+            self.assertEqual(self.cel(nom, self.o.COL_ESTAT).data(), "revisat")
+        self.assertIn("estat: revisat -->", self.capitol("10-lorem-ipsum.md").cami.read_text(encoding="utf-8"))
+        self.assertEqual(len(self.ol.seleccionades()), 3)  # la selecció es conserva
+        # Un capítol tancat es deixa.
+        self.f._canvi_outliner(self.capitol("30-consectetur.md"), None, "tancat", True)
+        self.assertEqual(self.f.estat_a_files([(self.capitol("5-proleg.md"), None),
+                                               (self.capitol("30-consectetur.md"), None)], ""), 1)
+        self.assertIn("estat: revisat\n", self.capitol("30-consectetur.md").cami.read_text(encoding="utf-8"))
+        self.assertNotIn("estat:", self.capitol("5-proleg.md").cami.read_text(encoding="utf-8").split("---")[1])
 
     def test_edita_un_camp_des_del_menu(self):
         from PySide6.QtWidgets import QComboBox
@@ -4185,6 +4302,69 @@ class VisorAlPanell(BaseFinestra):
         self.assertFalse(v._ressalt(0))
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_cerca_al_pdf(self):
+        from noto.ui.visor import text_per_cercar
+        self.assertEqual(text_per_cercar("una\r\nlinia para\ufffeula\x02\r\nfi"), (
+            "una linia paraulafi", [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 22, 23]))
+        v = self.obre_pdf_amb_text()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        v.desplacament.setFocus()
+        self.f.accions["cerca"].trigger()  # Ctrl+F amb el teclat al visor
+        self.assertTrue(v.barra_cerca.isVisible() and v.c_cerca.hasFocus())
+        QTest.keyClicks(v.c_cerca, "PARAULA")  # la partida a final de línia, sencera
+        v.refes_cerca(salta=True)
+        self.assertEqual(len(v._trobats), 1)
+        self.assertEqual(v.text_seleccionat(), "paraula")
+        v.c_cerca.setText("a")
+        v.refes_cerca(salta=True)
+        n = len(v._trobats)
+        self.assertGreater(n, 3)
+        self.assertEqual(v._trobat, 0)
+        QTest.keyClick(v.c_cerca, Qt.Key.Key_Return)
+        self.assertEqual(v._trobat, 1)
+        QTest.keyClick(v.c_cerca, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        QTest.keyClick(v.c_cerca, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        self.assertEqual(v._trobat, n - 1)  # torna a començar pel final
+        self.assertEqual(v._trobats[-1][0], 1)  # «Altra pagina», a la segona
+        self.assertEqual(v.pagina_actual(), 1)
+        v.c_cerca.setText("Altra")
+        v.refes_cerca(salta=False)
+        v.x_majuscules.setChecked(True)
+        self.assertEqual(len(v._trobats), 1)
+        QTest.keyClick(v.c_cerca, Qt.Key.Key_Escape)
+        self.assertTrue(v.barra_cerca.isHidden())
+        self.assertTrue(v.desplacament.hasFocus())
+        # Una imatge no té text: no hi ha cerca.
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        self.assertFalse(v.mostra_cerca())
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_cita_a_la_nota(self):
+        v = self.obre_pdf_amb_text()
+        # Sense una nota del vault a l'editor, no es cita.
+        v.selecciona_la_pagina()
+        self.assertFalse(self.f.cita_a_la_nota())
+        nota = self.vault / "Fonts/Llibre.md"
+        self.f.obre_element(self.f.nota_del_vault(nota))
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(3)  # dins del títol: la cita va després
+        self.f.editor.setTextCursor(cursor)
+        # La primera pàgina i el principi de la segona, amb Maj+clic.
+        QTest.mouseClick(v._pagines[1], Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
+                         self.punt(v, 1, 66, 362))
+        self.assertIn(self.f.consulta.visor.accio_cita, v.menu().actions())
+        self.assertTrue(self.f.cita_a_la_nota())
+        self.assertEqual(self.f.editor.text_cru(),
+                         "# Llibre\n\n> Primera linia de text segona amb paraula partida Altra\n>\n"
+                         "> — [[Text.pdf#page=1|Text, p. 1-2]]\n\n[[Real.pdf]] i ![[foto.png]]\n")
+        self.f.editor.undo()  # un sol pas
+        self.assertEqual(self.f.editor.text_cru(), "# Llibre\n\n[[Real.pdf]] i ![[foto.png]]\n")
+        v.selecciona(None, None)
+        self.assertNotIn(self.f.consulta.visor.accio_cita, v.menu().actions())
+        self.assertFalse(self.f.cita_a_la_nota())
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_un_altre_document_o_zoom_no_deixen_ressaltat_vell(self):
         v = self.obre_pdf_amb_text()
         v.selecciona_la_pagina()
@@ -5205,10 +5385,12 @@ class IdeesUI(BaseFinestra):
     def test_al_menu_edita(self):
         edita = next(a.menu() for a in self.f.menuBar().actions() if a.text() == "&Edita")
         textos = [a.text().replace("&", "") for a in edita.actions() if not a.isSeparator()]
-        # Sola (és l'única de la secció Idees), entre els submenús Cerca i Escriptura.
-        self.assertIn(self.f.accions["nova_idea"], edita.actions())
-        self.assertEqual(textos[textos.index("Idea nova…") - 1:textos.index("Idea nova…") + 2],
-                         ["Cerca", "Idea nova…", "Escriptura"])
+        # Al submenú Recerca, amb la cita del PDF, entre els submenús Cerca i Escriptura.
+        self.assertEqual(textos[textos.index("Recerca") - 1:textos.index("Recerca") + 2],
+                         ["Cerca", "Recerca", "Escriptura"])
+        recerca = next(a.menu() for a in edita.actions() if a.text().replace("&", "") == "Recerca")
+        self.assertEqual([a.objectName() for a in recerca.actions() if not a.isSeparator()],
+                         ["nova_idea", "cita_a_la_nota"])
 
     def test_des_del_panell_de_consulta(self):
         anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")

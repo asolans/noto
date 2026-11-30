@@ -9,7 +9,7 @@ s'escriu aquí, sinó que s'emet amb `canvi` perquè la finestra l'apliqui.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QLocale, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, QLocale, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import QIntValidator, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -225,6 +225,8 @@ class Outliner(QWidget):
         self.vista.setUniformRowHeights(True)
         self.vista.setAlternatingRowColors(True)
         self.vista.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        # Diverses files (Ctrl+clic, Maj+clic) per canviar-ne l'estat alhora (botó dret).
+        self.vista.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.vista.setEditTriggers(
             QAbstractItemView.EditTrigger.DoubleClicked
             | QAbstractItemView.EditTrigger.EditKeyPressed
@@ -457,6 +459,43 @@ class Outliner(QWidget):
         capitol = primer.data(ROL_CAPITOL)
         return (capitol, primer.data(ROL_ESCENA)) if capitol is not None else None
 
+    def seleccionades(self) -> list[tuple[Capitol, int | None]]:
+        """El capítol i l'escena de cada fila seleccionada, en l'ordre en què es veuen. Si no
+        n'hi ha cap de seleccionada, la fila actual. L'ordre és el del manuscrit."""
+        ordre = {id(c): i for i, c in enumerate(self._capitols())}
+        files = []
+        for index in self.vista.selectionModel().selectedRows(0):
+            capitol = index.data(ROL_CAPITOL)
+            if capitol is not None:
+                files.append((capitol, index.data(ROL_ESCENA)))
+        if not files:
+            actual = self.actual()
+            return [actual] if actual is not None else []
+        return sorted(files, key=lambda f: (ordre.get(id(f[0]), len(ordre)), -1 if f[1] is None else f[1]))
+
+    def selecciona_files(self, files: list[tuple[Capitol, int | None]]) -> None:
+        """Torna a seleccionar `files` (després de refer el model); la primera és l'actual."""
+        indexs = [i for f in files if (i := self._index_de(*f)) is not None]
+        if not indexs:
+            return
+        self.vista.setCurrentIndex(indexs[0])
+        model = self.vista.selectionModel()
+        for index in indexs[1:]:
+            model.select(index, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+
+    def _index_de(self, capitol: Capitol, escena: int | None):
+        """L'índex de la vista (columna 0) d'una fila, o None si no hi és o no es veu."""
+        for i in range(self.model.rowCount()):
+            index = self.model.index(i, 0)
+            if index.data(ROL_CAPITOL) is capitol:
+                if escena is not None:
+                    if escena >= self.model.rowCount(index):
+                        return None
+                    index = self.model.index(escena, 0, index)
+                vista = self.filtre.mapFromSource(index)
+                return vista if vista.isValid() else None
+        return None
+
     def selecciona(self, capitol: Capitol, escena: int | None = None, columna: int = 0) -> bool:
         for i in range(self.model.rowCount()):
             index = self.model.index(i, 0)
@@ -497,7 +536,11 @@ class Outliner(QWidget):
         index = self.vista.indexAt(pos)
         if not index.isValid():
             return
-        self.vista.setCurrentIndex(index)
+        if self.vista.selectionModel().isRowSelected(index.row(), index.parent()):
+            # Sobre una fila de la selecció: es conserva (el menú actua sobre totes).
+            self.vista.selectionModel().setCurrentIndex(index, QItemSelectionModel.SelectionFlag.NoUpdate)
+        else:
+            self.vista.setCurrentIndex(index)
         self.menu_demanat.emit(self.vista.viewport().mapToGlobal(pos))
 
     def _activat(self, index) -> None:

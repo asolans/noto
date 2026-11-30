@@ -137,7 +137,14 @@ def _compila(args: argparse.Namespace) -> int:
         return 2
     opcions = compilacio.Opcions(escenes=args.escenes, paragrafs=args.paragrafs,
                                  titols_capitol=not args.sense_titols)
-    r = compilacio.compila(p, opcions)
+    capitols = None
+    if args.capitols:
+        try:
+            capitols = compilacio.tria_capitols(p.capitols, args.capitols)
+        except ValueError as e:
+            print(_("--capitols: {}").format(e), file=sys.stderr)
+            return 2
+    r = compilacio.compila(p, opcions, capitols)
     if args.sortida:
         try:
             compilacio.exporta(r, args.sortida)
@@ -202,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--paragrafs", choices=[compilacio.PARAGRAFS_AUTO, compilacio.PARAGRAFS_LINIA, compilacio.PARAGRAFS_MARKDOWN],
                    default=compilacio.PARAGRAFS_AUTO, help=_("què és un paràgraf (per defecte, %(default)s)"))
     k.add_argument("--sense-titols", action="store_true", help=_("no posa el títol de cada capítol"))
+    k.add_argument("--capitols", metavar="1-3,5", help=_("només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"))
     k.set_defaults(fn=_compila)
 
     s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"))

@@ -56,6 +56,11 @@ Amb la fletxa avall passes als resultats, i moure-t'hi obre cada lloc a l'editor
 sortir de la llista; Retorn hi va. La barra de cerca de l'editor es queda amb la mateixa
 cerca, perquè F3 continuï pel document. Esc torna a l'arbre.
 
+*Edita → Substitueix a tot el projecte…* (Ctrl+Alt+H) obre el mateix panell amb una casella
+més, *Substitueix per*. *Substitueix-les totes…* canvia totes les coincidències després de
+preguntar-ho. El document obert es pot desfer amb Ctrl+Z; dels altres en queda una
+instantània. Els capítols tancats no es toquen.
+
 ## Outliner
 
 *Visualitza → Outliner* (Ctrl+Maj+L) mostra el manuscrit en una taula, un capítol o una
@@ -64,6 +69,8 @@ Retorn per acabar. El botó dret obre un menú per canviar l'estat, editar el PO
 la data, els personatges, la sinopsi o l'objectiu, tancar o obrir el capítol, obrir-lo a
 l'editor o consultar-lo al panell. En escriure el POV, el lloc o els personatges, se
 suggereixen les fitxes del projecte. Un capítol tancat (🔒) no es pot editar fins que l'obres.
+Amb Ctrl+clic o Maj+clic se seleccionen diverses files; el botó dret canvia l'estat de totes
+alhora.
 
 ## Panell de consulta
 
@@ -71,7 +78,8 @@ Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un do
 (Ctrl+Maj+J), o *Consulta al panell* al menú contextual de l'arbre. S'obre al costat de
 l'editor i és només per llegir: el document que s'edita continua sent el de l'editor. Si
 el fitxer canvia, el panell es refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i
-Esc torna a l'editor.
+Esc torna a l'editor. Amb el teclat al panell, Ctrl+F hi cerca (també en un PDF) i F3 va a la
+següent.
 
 El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, ⇄
 el porta a l'altre costat de l'editor (esquerra o dreta) i ⇅, a dalt o a baix: si era al
@@ -84,6 +92,10 @@ programa del sistema, si cal. A *Preferències → Recerca* es pot triar que s'o
 Per anar a una pàgina d'un PDF, escriu-la a la caixa *pàg.* (o Ctrl+Alt+G) i prem Retorn. Si el
 PDF porta la numeració del llibre imprès, és aquesta (la que cites: 125, xii); si no, o amb
 `#` davant (#160), és la posició dins del fitxer.
+
+El text d'un PDF es pot seleccionar i copiar. Amb una nota del vault oberta a l'editor,
+*Edita → Cita el PDF a la nota* (Ctrl+Alt+Q, o el botó dret sobre el PDF) hi escriu la
+selecció com a cita, amb l'enllaç a la pàgina: `> — [[Llibre.pdf#page=63|Llibre, p. 47]]`.
 
 ## Recerca: el vault d'Obsidian
 

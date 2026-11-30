@@ -56,9 +56,11 @@ def de_utf16(text: str, pos: int) -> int:
 class BarraCerca(QWidget):
     missatge = Signal(str)  # per a la barra d'estat
 
-    def __init__(self, editor: Editor, parent=None):
+    def __init__(self, editor: Editor, parent=None, substitucio: bool = True):
+        """Sense `substitucio`, només cerca (el panell de consulta, que és de lectura)."""
         super().__init__(parent)
         self.editor = editor
+        self._amb_substitucio = substitucio
         self.rangs: list[tuple[int, int]] = []  # en posicions del document
         self.actual: int | None = None
         self._origen = 0
@@ -120,6 +122,7 @@ class BarraCerca(QWidget):
         return not self.isHidden()
 
     def mostra(self, substitueix: bool = False) -> None:
+        substitueix = substitueix and self._amb_substitucio
         for w in self._fila_substitucio:
             w.setVisible(substitueix)
         cursor = self.editor.textCursor()
