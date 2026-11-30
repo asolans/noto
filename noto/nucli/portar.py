@@ -1,0 +1,165 @@
+"""Portar una nota del vault de recerca al projecte (`01 - Format.md`, §22).
+
+Es copia, no s'enllaça: la nota (o un fragment seleccionat) es torna una fitxa o un capítol nou,
+fet amb la plantilla del grup, o s'afegeix al final d'una fitxa que ja hi és. El text perd els
+enllaços al vault (es tornen text pla) i les imatges (una referència de text). Només queda
+`origen:` a la capçalera d'una fitxa nova, el camí de la nota dins del vault.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import enllacos, gestio, vault
+from .document import Document
+from .gestio import CalDesar
+from .marques import zones as calcula_zones
+from .noms import slug
+from .projecte import MANUSCRIT, ORDRE_GRUPS, Capitol, Element, Fitxa, Projecte
+
+CLAU_ORIGEN = "origen"
+GRUP_PER_DEFECTE = "notes"
+# La primera carpeta de la nota (amb `slug`) → el grup on es proposa portar-la.
+GRUPS_PER_CARPETA = {
+    "persones": "personatges", "persona": "personatges", "personatges": "personatges", "personatge": "personatges",
+    "llocs": "llocs", "lloc": "llocs",
+}
+
+_RE_MD = re.compile(r"(?P<imatge>!?)\[(?P<text>[^\]\n]*)\]\((?P<desti><[^>\n]*>|[^)\s]*)(?:\s+\"[^\"\n]*\")?\)")
+_RE_ESQUEMA = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+_RE_TITOL = re.compile(r"\A(?:[ \t]*\r?\n)*#[ \t]+(?P<titol>[^\r\n]*?)[ \t#]*(?:\r?\n|\Z)(?:[ \t]*\r?\n)*")
+
+
+def grup_proposat(relatiu: str, grups: list[str] | tuple[str, ...] = ()) -> str:
+    """El grup on es proposa portar la nota `relatiu` (camí dins del vault): pel nom de la seva
+    primera carpeta, si n'hi ha."""
+    parts = Path(relatiu).parts
+    if len(parts) < 2:
+        return GRUP_PER_DEFECTE
+    carpeta = slug(parts[0])
+    if carpeta in GRUPS_PER_CARPETA:
+        return GRUPS_PER_CARPETA[carpeta]
+    for grup in (*grups, *ORDRE_GRUPS):
+        if grup != "recerca" and slug(grup) == carpeta:
+            return grup
+    return GRUP_PER_DEFECTE
+
+
+def titol_proposat(nom: str) -> str:
+    """El nom de la nota com a títol: `Cognom, Nom` (una sola coma) → `Nom Cognom`."""
+    nom = " ".join(nom.split())
+    parts = nom.split(",")
+    if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+        return f"{parts[1].strip()} {parts[0].strip()}"
+    return nom
+
+
+def _referencia_imatge(desti: str) -> str:
+    return f"(imatge: {Path(desti.replace(chr(92), '/')).name or desti})"
+
+
+def sense_enllacos(cos: str) -> str:
+    """El text amb els enllaços al vault tornats text pla i les imatges, una referència de text.
+    El que és dins de blocs o trossos de codi no es toca."""
+    zones = calcula_zones(cos)
+    canvis: list[tuple[int, int, str]] = []
+    for e in enllacos.troba(cos, zones):
+        if e.adjunt and vault.tipus_de(e.desti) == vault.IMATGE:
+            canvis.append((e.inici, e.fi, _referencia_imatge(e.desti)))
+        else:
+            canvis.append((e.inici, e.fi, e.visible))
+    ocupat = [(i, f) for i, f, _t in canvis]
+    for m in _RE_MD.finditer(cos):
+        if zones.a(m.start()) is not None or any(i < m.end() and m.start() < f for i, f in ocupat):
+            continue
+        desti = m.group("desti").strip("<>")
+        if _RE_ESQUEMA.match(desti) and not re.match(r"^[a-zA-Z]:[\\/]", desti):
+            continue  # una adreça (https:, mailto:…): no és del vault
+        if m.group("imatge") and vault.tipus_de(desti) == vault.IMATGE:
+            canvis.append((m.start(), m.end(), _referencia_imatge(desti)))
+        elif not m.group("imatge"):
+            canvis.append((m.start(), m.end(), m.group("text")))
+    for inici, fi, text in sorted(canvis, reverse=True):
+        cos = cos[:inici] + text + cos[fi:]
+    return cos
+
+
+def _sense_titol(cos: str, noms: tuple[str, ...]) -> str:
+    """Sense la línia `# títol` del principi, si és un dels `noms`."""
+    m = _RE_TITOL.match(cos)
+    if m and " ".join(m.group("titol").split()).casefold() in {" ".join(n.split()).casefold() for n in noms}:
+        return cos[m.end():]
+    return cos
+
+
+def text_portat(text: str, nom: str, titol: str, sencera: bool = True) -> tuple[str, list[str], list[str]]:
+    """El cos que es porta d'una nota (sense la capçalera ni el títol, sense enllaços), i els
+    seus àlies i etiquetes. Un fragment (`sencera` fals) no té capçalera ni títol: només perd
+    els enllaços."""
+    if not sencera:
+        return sense_enllacos(text.replace("\r\n", "\n")).strip("\n"), [], []
+    doc = Document.de_text(text)
+    cap = doc.capcalera
+    alies = [a for c in ("aliases", "alias") for a in cap.llista(c)] if cap.existeix else []
+    etiquetes = [t.lstrip("#") for c in ("tags", "tag") for t in cap.llista(c)] if cap.existeix else []
+    cos = _sense_titol(doc.cos.replace("\r\n", "\n"), (nom, titol))
+    cos = sense_enllacos(cos).strip("\n")
+    return cos, [a for a in alies if a.strip()], [t for t in etiquetes if t.strip()]
+
+
+def elements(p: Projecte) -> list[Element]:
+    return [*p.capitols, *(f for fitxes in p.grups.values() for f in fitxes)]
+
+
+def ja_portada(p: Projecte, origen: str) -> Element | None:
+    """La fitxa o el capítol que ja porta aquesta nota (`origen:` igual), si n'hi ha."""
+    for e in elements(p):
+        if e.capcalera.text_de(CLAU_ORIGEN) == origen:
+            return e
+    return None
+
+
+def mateix_titol(p: Projecte, grup: str, titol: str) -> Element | None:
+    """La fitxa (o el capítol) del grup amb aquest títol, si n'hi ha."""
+    clau = " ".join(titol.split()).casefold()
+    llista = p.capitols if grup == MANUSCRIT else p.grups.get(grup, [])
+    return next((e for e in llista if " ".join(e.titol.split()).casefold() == clau), None)
+
+
+def porta(p: Projecte, grup: str, titol: str, text: str, nom: str, origen: str,
+          avui: str | None = None, sencera: bool = True) -> Capitol | Fitxa:
+    """Crea la fitxa (o el capítol, si `grup` és el manuscrit) amb el text de la nota."""
+    titol = " ".join(titol.split())
+    cos, alies, etiquetes = text_portat(text, nom, titol, sencera)
+    afegits = {CLAU_ORIGEN: origen}
+    if grup == MANUSCRIT:
+        return gestio.nou_capitol(p, titol, cos={"text": cos}, afegits=afegits)
+    camps = {"alies": alies, "etiquetes": etiquetes}
+    return gestio.nova_fitxa(p, grup, titol, camps=camps, cos={"text": cos}, avui=avui, afegits=afegits)
+
+
+def amb_el_text_afegit(actual: str, text: str, nom: str, titol: str, sencera: bool = True) -> str:
+    """El text d'una fitxa amb el de la nota afegit al final, després d'una línia buida."""
+    cos, _a, _e = text_portat(text, nom, titol, sencera)
+    salt = "\r\n" if "\r\n" in actual else "\n"
+    if not cos:
+        return actual
+    return actual.rstrip("\r\n") + salt * 2 + cos.replace("\n", salt) + salt
+
+
+def afegeix(fitxa: Element, text: str, nom: str, titol: str, sencera: bool = True) -> bool:
+    """Afegeix el text de la nota al final d'una fitxa que no és oberta a l'editor, i la desa
+    (el primer desat de la sessió en fa la instantània, P4). Si té canvis sense desar, llança
+    `CalDesar`; si ha canviat al disc, primer es torna a llegir. Torna si ha canviat res."""
+    if fitxa.modificat:
+        raise CalDesar(fitxa.relatiu)
+    if fitxa.ha_canviat_al_disc():
+        fitxa.recarrega()
+    actual = fitxa.document.text()
+    nou = amb_el_text_afegit(actual, text, nom, titol, sencera)
+    if nou == actual:
+        return False
+    fitxa.document = Document.de_text(nou)
+    fitxa.desa()
+    return True

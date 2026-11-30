@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import json
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import (
@@ -47,7 +47,7 @@ from ..nucli import notes_peu
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
-from ..nucli import idees, seccions
+from ..nucli import idees, portar, seccions
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -68,6 +68,7 @@ from ..nucli.projecte import (
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .barra_document import BarraDocument
+from .portar import DialegPortar
 from .arbre import (
     GRUP_MANUSCRIT, MIME_VAULT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
 )
@@ -241,6 +242,8 @@ class FinestraPrincipal(QMainWindow):
         self._textos_vault: vlt.Textos | None = None  # per cercar-hi (es llegeix quan cal)
         # Ves → Enrere / Endavant: (document, cursor) dels documents d'on s'ha sortit.
         self._enrere: list[tuple[Element, int]] = []
+        # Porta al projecte (§22): el grup triat per a cada carpeta del vault, mentre la finestra és oberta.
+        self._grups_portats: dict[str, str] = {}
         self._endavant: list[tuple[Element, int]] = []
         self._per_historial = False  # obrint un document de l'historial: no s'hi apunta
 
@@ -254,6 +257,8 @@ class FinestraPrincipal(QMainWindow):
         self.arbre.itemExpanded.connect(self._desplega_vault)
         self.arbre.capitol_mogut.connect(self.mou_capitol)
         self.arbre.vault_mogut.connect(self.mou_al_vault)
+        self.arbre.vault_portat.connect(
+            lambda entrada, grup: self.porta_al_projecte(entrada, MANUSCRIT if grup == GRUP_MANUSCRIT else grup))
         self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
         self._t_navega.timeout.connect(self.obre_seleccionat)
         self.arbre.navegat.connect(lambda _item: self._t_navega.start())
@@ -269,6 +274,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
         self.editor.enllac_seguit.connect(lambda e, consulta: self.segueix_enllac(e, consulta=consulta))
         self.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=False))
+        self.editor.pot_portar = lambda: self.projecte is not None and isinstance(self.element, vlt.NotaVault)
+        self.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=False))
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
 
@@ -332,6 +339,9 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
+        self.consulta.editor.pot_portar = lambda: (self.projecte is not None
+                                                   and isinstance(self.consulta.element, vlt.NotaVault))
+        self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
         self.centre = QSplitter()
         self.centre.addWidget(self.pila)
@@ -688,6 +698,10 @@ class FinestraPrincipal(QMainWindow):
         accio("segueix_enllac", _("&Segueix l'enllaç"), ["Alt+Return"], lambda: self.segueix_enllac(), ves)
         accio("enrere", _("&Enrere"), [S.Back], self.enrere, ves)
         accio("endavant", _("En&davant"), [S.Forward], self.endavant, ves)
+        # També a la barra del document, a l'esquerra del nom, amb la llista de l'historial.
+        self.barra_document.posa_navegacio(self.accions["enrere"], self.accions["endavant"])
+        for id_, pila in (("enrere", self._enrere), ("endavant", self._endavant)):
+            self._menu_historial(self.barra_document.boto(self.accions[id_]), pila, id_ == "enrere")
 
         # -- Ajuda (l'últim de la barra)
         ajuda = self.menuBar().addMenu(_("&Ajuda"))
@@ -1740,6 +1754,7 @@ class FinestraPrincipal(QMainWindow):
         self._textos_vault = None
         self._index_vault = None
         self._enrere.clear()
+        self._grups_portats.clear()
         self._endavant.clear()
         self._actualitza_historial()
         self._total_en_obrir = projecte.paraules
@@ -2569,6 +2584,7 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.posa_vault(None)
         self._enrere.clear()
         self._endavant.clear()
+        self._grups_portats.clear()
         self._actualitza_historial()
         self._permet_tancat = False
         self._avisat_conflicte = False
@@ -2795,6 +2811,157 @@ class FinestraPrincipal(QMainWindow):
         self.obre_element(fitxa)
         self._cursor_al_final()
         return fitxa
+
+    # ------------------------------------------------------------ portar la recerca (§22)
+
+    def demana_portar(self, relatiu: str, grups: list[tuple[str, str]], grup: str, titol: str,
+                      fragment: bool = False) -> tuple[str, str] | None:
+        """On va la nota del vault (o el fragment) i amb quin títol: (grup, títol), o None si es
+        cancel·la. La llista del títol porta les fitxes de cada grup."""
+        fitxes = {g: [f.titol for f in llista] for g, llista in self.projecte.grups.items()}
+        dialeg = DialegPortar(relatiu, grups, grup, titol, self, fitxes=fitxes, fragment=fragment)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return dialeg.tria()
+
+    def pregunta_ja_portada(self, element: Element, mateixa_nota: bool, pot_afegir: bool) -> str | None:
+        """Ja hi ha una fitxa (o un capítol) d'aquesta nota o amb el mateix títol: "nova", "afegeix"
+        (al final de la que hi ha) o None (no es fa res)."""
+        caixa = QMessageBox(self)
+        caixa.setIcon(QMessageBox.Icon.Question)
+        caixa.setWindowTitle(_("Porta al projecte"))
+        if mateixa_nota:
+            caixa.setText(_("Aquesta nota ja es va portar a «{}» ({}).").format(element.titol, element.relatiu))
+        else:
+            caixa.setText(_("Ja hi ha «{}» ({}).").format(element.titol, element.relatiu))
+        afegeix = caixa.addButton(_("&Afegeix-hi el text"), QMessageBox.ButtonRole.AcceptRole) if pot_afegir else None
+        nova = caixa.addButton(_("Fes-ne una de &nova"), QMessageBox.ButtonRole.AcceptRole)
+        caixa.addButton(_("Cancel·la"), QMessageBox.ButtonRole.RejectRole)
+        caixa.setDefaultButton(afegeix or nova)
+        caixa.exec()
+        if afegeix is not None and caixa.clickedButton() is afegeix:
+            return "afegeix"
+        return "nova" if caixa.clickedButton() is nova else None
+
+    def _grups_per_portar(self) -> list[tuple[str, str]]:
+        grups = [g for g in dict.fromkeys([*self.projecte.grups, *gestio.GRUPS_DE_FABRICA]) if g != VAULT_GRUP]
+        grups.sort(key=clau_de_grup)
+        return [(MANUSCRIT, _("Manuscrit")), *((g, nom_visible(g)) for g in grups)]
+
+    def porta_al_projecte(self, entrada: "vlt.Entrada", grup: str | None = None) -> Element | None:
+        """Botó dret sobre una nota del vault → Porta al projecte… (o arrossegar-la sobre un
+        grup, que és `grup`): en fa una còpia al projecte, una fitxa o un capítol amb la
+        plantilla del grup, sense enllaços al vault (§22), i l'obre."""
+        if self.vault is None or entrada.carpeta or entrada.tipus != vlt.NOTA \
+                or not entrada.cami.is_relative_to(self.vault) or not entrada.cami.is_file():
+            return None
+        if not self._prepara_operacio():  # la nota, si és oberta, desada: es llegeix del disc
+            return None
+        relatiu = entrada.cami.relative_to(self.vault).as_posix()
+        carpeta = PurePosixPath(relatiu).parent.as_posix()
+        nom = entrada.cami.stem
+        if grup is None:
+            grup = self._grups_portats.get(carpeta) or portar.grup_proposat(relatiu, list(self.projecte.grups))
+        tria = self.demana_portar(relatiu, self._grups_per_portar(), grup, portar.titol_proposat(nom))
+        if tria is None:
+            return None
+        grup, titol = tria
+        self._grups_portats[carpeta] = grup
+        try:
+            text = fitxer.llegeix(entrada.cami).text
+        except (OSError, UnicodeDecodeError) as e:
+            self._error_operacio(_("No s'ha pogut llegir la nota"), e)
+            return None
+        ja = portar.ja_portada(self.projecte, relatiu)
+        existent = ja or portar.mateix_titol(self.projecte, grup, titol)
+        if existent is not None:
+            resposta = self.pregunta_ja_portada(
+                existent, ja is not None, isinstance(existent, Fitxa) and not existent.nomes_lectura)
+            if resposta is None:
+                return None
+            if resposta == "afegeix":
+                return existent if self._afegeix_portat(existent, text, nom, titol) else None
+        try:
+            element = portar.porta(self.projecte, grup, titol, text, nom, relatiu)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut portar la nota"), e)
+            self._refresca_arbre()  # si s'ha renumerat el manuscrit a mitges
+            return None
+        self._paraules_projecte |= corr.paraules_de_noms([element.titol])
+        self._diccionaris.clear()
+        self._refresca_arbre(element)
+        if isinstance(element, Capitol):
+            self._recompte_manuscrit()
+        self.obre_element(element)
+        self.statusBar().showMessage(_("Portada al projecte: {}").format(element.relatiu), 5000)
+        return element
+
+    def porta_seleccio(self, consulta: bool = False) -> Element | None:
+        """Botó dret amb text seleccionat en una nota del vault (a l'editor o al panell de
+        consulta) → Porta la selecció al projecte…: una fitxa o un capítol nou amb el fragment
+        o, si el títol és el d'una fitxa que ja hi és, afegit al final (§22). No s'obre: es
+        continua llegint on s'era."""
+        editor = self.consulta.editor if consulta else self.editor
+        element = self.consulta.element if consulta else self.element
+        if self.projecte is None or not isinstance(element, vlt.NotaVault):
+            return None
+        fragment = editor.textCursor().selectedText().replace("\u2029", "\n")
+        if not fragment.strip():
+            return None
+        relatiu, nom = element.relatiu, element.nom
+        carpeta = PurePosixPath(relatiu).parent.as_posix()
+        grup = self._grups_portats.get(carpeta) or portar.grup_proposat(relatiu, list(self.projecte.grups))
+        tria = self.demana_portar(relatiu, self._grups_per_portar(), grup, portar.titol_proposat(nom), fragment=True)
+        if tria is None:
+            return None
+        grup, titol = tria
+        self._grups_portats[carpeta] = grup
+        existent = portar.mateix_titol(self.projecte, grup, titol) if grup != MANUSCRIT else None
+        if existent is not None:
+            if existent is self.element:  # oberta a l'editor: s'hi afegeix allà, i es pot desfer
+                return existent if self._afegeix_portat(existent, fragment, nom, titol, sencera=False) else None
+            try:
+                portar.afegeix(existent, fragment, nom, titol, sencera=False)
+            except (OSError, ValueError, ConflicteExtern, gestio.CalDesar) as e:
+                self._error_operacio(_("No s'ha pogut afegir el text"), e)
+                return None
+            self._refresca_arbre()
+            self.statusBar().showMessage(_("Text afegit a {}").format(existent.relatiu), 5000)
+            return existent
+        try:
+            nou = portar.porta(self.projecte, grup, titol, fragment, nom, relatiu, sencera=False)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut portar el text"), e)
+            self._refresca_arbre()
+            return None
+        self._paraules_projecte |= corr.paraules_de_noms([nou.titol])
+        self._diccionaris.clear()
+        self._refresca_arbre()
+        if isinstance(nou, Capitol):
+            self._recompte_manuscrit()
+        self.statusBar().showMessage(_("Portat al projecte: {}").format(nou.relatiu), 5000)
+        return nou
+
+    def _afegeix_portat(self, fitxa: Element, text: str, nom: str, titol: str, sencera: bool = True) -> bool:
+        """El text de la nota al final de la fitxa que ja hi és: s'obre i s'hi afegeix a l'editor,
+        perquè es pugui desfer."""
+        if self.element is not fitxa and not self.obre_element(fitxa):
+            return False
+        doc = self.editor.toPlainText()
+        nou = portar.amb_el_text_afegit(doc, text, nom, titol, sencera)
+        if nou == doc:
+            return True
+        conserva = len(doc.rstrip("\n"))
+        cursor = self.editor.textCursor()
+        cursor.beginEditBlock()
+        cursor.setPosition(conserva)
+        cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(nou[conserva:])
+        cursor.endEditBlock()
+        self.editor.setTextCursor(cursor)
+        self.editor.ensureCursorVisible()
+        self.statusBar().showMessage(_("Text afegit a {}").format(fitxa.relatiu), 5000)
+        return True
 
     # ------------------------------------------------------------ idees
 
@@ -3319,6 +3486,8 @@ class FinestraPrincipal(QMainWindow):
         # Crear i canviar
         if te_vault:
             menu.addSeparator()
+            if entrada is not None and not entrada.carpeta and entrada.tipus == vlt.NOTA and self.projecte is not None:
+                menu.addAction(_("&Porta al projecte…"), lambda: self.porta_al_projecte(entrada))
             on = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
             menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(on))
             menu.addAction(_("&Carpeta nova…"), lambda: self.nova_carpeta_vault(on))

@@ -53,3 +53,9 @@ def encaixa(
         escala = 1.0
     escala = min(escala, amplada_maxima / w0, alcada_maxima / h0)
     return max(1, int(w0 * escala)), max(1, int(h0 * escala))
+
+
+def esquerra(amplada_columna: float, amplada: int) -> float:
+    """On comença la imatge, des del marge esquerre del text: centrada a la columna. Una que
+    l'omple (`encaixa` l'hi ha reduït) va, doncs, d'un marge a l'altre."""
+    return max(0.0, (amplada_columna - amplada) / 2)

@@ -242,10 +242,18 @@ def _omple_capcalera(cap: Capcalera, camps: dict) -> None:
         cap.posa(clau, valor)
 
 
+def _posa_afegits(cap: Capcalera, afegits: dict[str, str] | None) -> None:
+    for clau, valor in (afegits or {}).items():
+        if valor:
+            cap.posa(clau, valor)
+
+
 def text_nou(p: Projecte, grup: str, titol: str, id_: str, avui: str | None = None,
-             camps: dict | None = None, cos: dict[str, str] | None = None) -> str:
+             camps: dict | None = None, cos: dict[str, str] | None = None,
+             afegits: dict[str, str] | None = None) -> str:
     """El text d'un capítol o d'una fitxa nova: la plantilla del grup, si n'hi ha, amb un `id:` nou.
-    `camps` omple claus de la capçalera de la plantilla, i `cos`, els espais del cos (`{{cita}}`)."""
+    `camps` omple claus de la capçalera de la plantilla, i `cos`, els espais del cos (`{{cita}}`).
+    `afegits` són claus que hi van encara que la plantilla no les tingui (`origen`, §22)."""
     avui = avui or date.today().isoformat()
     plantilla = _plantilla(p, grup)
     capitol = grup == MANUSCRIT
@@ -256,8 +264,10 @@ def text_nou(p: Projecte, grup: str, titol: str, id_: str, avui: str | None = No
             cap.posa("titol", titol)
             if p.estats:
                 cap.posa("estat", p.estats[0])
-            return cap.text() + "\n"
+            _posa_afegits(cap, afegits)
+            return _omple(cap.text() + "\n", titol, avui, cos)
         cap.posa("tipus", singular(grup))
+        _posa_afegits(cap, afegits)
         return _omple(cap.text() + f"\n# {titol}\n\n", titol, avui, cos)
 
     doc = Document.de_text(_omple(plantilla, titol, avui, cos))
@@ -276,6 +286,7 @@ def text_nou(p: Projecte, grup: str, titol: str, id_: str, avui: str | None = No
             # Com Fàbula, l'id és la primera clau.
             doc.capcalera = Capcalera([cap.linies[0], f"id: {id_}{salt}", *cap.linies[1:]], salt)
     _omple_capcalera(doc.capcalera, camps or {})
+    _posa_afegits(doc.capcalera, afegits)
     titol_trobat = doc.capcalera.text_de("titol") or analitza(doc.cos).titol
     if not titol_trobat:
         doc.capcalera.posa("titol", titol)
@@ -314,7 +325,8 @@ def _prefix_entre(anterior: int, seguent: int | None) -> int | None:
     return rodo if rodo < seguent else (anterior + seguent) // 2
 
 
-def nou_capitol(p: Projecte, titol: str, posicio: int | None = None) -> Capitol:
+def nou_capitol(p: Projecte, titol: str, posicio: int | None = None, cos: dict[str, str] | None = None,
+                afegits: dict[str, str] | None = None) -> Capitol:
     """Crea un capítol a `posicio` (per defecte, al final) i el torna.
 
     El prefix és un número lliure entre els capítols veïns. Si no n'hi ha cap,
@@ -339,7 +351,7 @@ def nou_capitol(p: Projecte, titol: str, posicio: int | None = None) -> Capitol:
     carpeta = p.arrel / MANUSCRIT
     carpeta.mkdir(exist_ok=True)
     cami = nom_lliure(carpeta, f"{n}-{slug(titol)}")
-    fitxer.desa(cami, text_nou(p, MANUSCRIT, titol, p.nou_id()), empremta=None)
+    fitxer.desa(cami, text_nou(p, MANUSCRIT, titol, p.nou_id(), cos=cos, afegits=afegits), empremta=None)
     capitol = Capitol.llegeix(cami, p.arrel, MANUSCRIT)
     p.capitols.insert(posicio, capitol)
     p.invalida_index()
@@ -363,7 +375,8 @@ def mou_capitol(p: Projecte, capitol: Capitol, posicio: int) -> bool:
 
 
 def nova_fitxa(p: Projecte, grup: str, titol: str, camps: dict | None = None,
-               cos: dict[str, str] | None = None, avui: str | None = None) -> Fitxa:
+               cos: dict[str, str] | None = None, avui: str | None = None,
+               afegits: dict[str, str] | None = None) -> Fitxa:
     """Crea una fitxa al grup; si el grup no existeix, en crea la carpeta. `camps` i `cos`
     omplen la plantilla (`text_nou`)."""
     titol = titol.strip()
@@ -376,7 +389,7 @@ def nova_fitxa(p: Projecte, grup: str, titol: str, camps: dict | None = None,
         p.grups[grup] = []
         p.grups = dict(sorted(p.grups.items(), key=lambda kv: clau_de_grup(kv[0])))
     cami = nom_lliure(p.arrel / grup, slug(titol))
-    fitxer.desa(cami, text_nou(p, grup, titol, p.nou_id(), avui, camps=camps, cos=cos), empremta=None)
+    fitxer.desa(cami, text_nou(p, grup, titol, p.nou_id(), avui, camps=camps, cos=cos, afegits=afegits), empremta=None)
     fitxa = Fitxa.llegeix(cami, p.arrel, grup)
     llista = p.grups[grup]
     llista.append(fitxa)

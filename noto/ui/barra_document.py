@@ -1,14 +1,15 @@
 """La barra sobre l'editor: el nom del document obert i botons petits per a la vista.
 
-Com la capçalera del panell de consulta: el títol a l'esquerra i, a la dreta, botons d'icona
-fets amb accions de la finestra (`posa_accions`), que així porten la seva drecera i el seu estat.
+Com la capçalera del panell de consulta: el títol i, a la dreta, botons d'icona fets amb accions
+de la finestra (`posa_accions`), que així porten la seva drecera i el seu estat. A l'esquerra del
+títol, els de navegar (`posa_navegacio`: Enrere i Endavant).
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QAction, QFont, QPalette
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QStyle, QToolButton, QWidget
 
 from . import icones
 
@@ -19,13 +20,18 @@ class BarraDocument(QWidget):
         self._icones: dict[QToolButton, str] = {}
         self.titol = QLabel()
         self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
+        f = QFont()  # la negreta i una mica més gran que la interfície, que se segueix
         f.setBold(True)
+        if f.pointSizeF() > 0:
+            f.setPointSizeF(f.pointSizeF() * 1.1)
         self.titol.setFont(f)
         self.titol.setMinimumWidth(1)  # un títol llarg no eixampla la finestra
         self._capsa = QHBoxLayout(self)
-        self._capsa.setContentsMargins(8, 2, 2, 2)
-        self._capsa.setSpacing(6)
+        # Els botons, de la mida dels de la barra d'eines: s'han de veure i encertar bé.
+        mida = self.style().pixelMetric(QStyle.PixelMetric.PM_ToolBarIconSize)
+        self.mida_icones = QSize(mida, mida)
+        self._capsa.setContentsMargins(6, 5, 6, 5)
+        self._capsa.setSpacing(4)
         self._capsa.addWidget(self.titol, 1)
 
     def posa_titol(self, titol: str, detall: str = "") -> None:
@@ -40,20 +46,32 @@ class BarraDocument(QWidget):
         quan és actiu es pinta amb el color de selecció: s'ha de veure d'una ullada si s'hi és.
         Si hi ha `<objectName>_off.svg`, és la icona de quan no és actiu."""
         for a in accions:
-            b = QToolButton()
-            b.setDefaultAction(a)
-            b.setAutoRaise(True)
-            if a.isCheckable():
-                b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-                b.setStyleSheet(
-                    "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text);"
-                    " border-radius: 3px; }"
-                )
-            else:
-                b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-            self._icones[b] = a.objectName()
-            self._capsa.addWidget(b)
+            self._capsa.addWidget(self._nou_boto(a))
         self._pinta_icones()
+
+    def posa_navegacio(self, *accions: QAction) -> None:
+        """Botons d'icona a l'esquerra, abans del nom, en aquest ordre (i un espai fins al nom)."""
+        lloc = self._capsa.indexOf(self.titol)
+        for n, a in enumerate(accions):
+            self._capsa.insertWidget(lloc + n, self._nou_boto(a))
+        self._capsa.insertSpacing(lloc + len(accions), 8)
+        self._pinta_icones()
+
+    def _nou_boto(self, a: QAction) -> QToolButton:
+        b = QToolButton()
+        b.setDefaultAction(a)
+        b.setAutoRaise(True)
+        b.setIconSize(self.mida_icones)
+        if a.isCheckable():
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            b.setStyleSheet(
+                "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text);"
+                " border-radius: 3px; }"
+            )
+        else:
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self._icones[b] = a.objectName()
+        return b
 
     def boto(self, accio: QAction) -> QToolButton | None:
         return next((b for b in self._icones if b.defaultAction() is accio), None)

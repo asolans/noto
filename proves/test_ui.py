@@ -3420,6 +3420,62 @@ class ImatgesAlEditor(BaseVault):
         self.f.a_mostra_imatges.trigger()
         self.assertEqual(ed.blockBoundingRect(self.bloc(4)).height(), amb)
 
+    def test_centrada_o_d_un_marge_a_l_altre(self):
+        ed = self.f.editor
+        self.app.processEvents()
+        imatge = ed.viewport().grab().toImage()
+        dpr = imatge.devicePixelRatio()
+        from noto.ui.editor import ESPAI_IMATGE
+        espai = QFontMetricsF(ed.document().defaultFont()).lineSpacing() * ESPAI_IMATGE
+
+        def color(x, y):
+            return imatge.pixelColor(round(x * dpr), round(y * dpr)).name()
+
+        for n, amplada_esperada in ((4, None), (6, 300)):
+            bloc = self.bloc(n)
+            geometria = ed.blockBoundingGeometry(bloc).translated(ed.contentOffset())
+            primera = bloc.layout().lineAt(0)
+            darrera = bloc.layout().lineAt(bloc.layout().lineCount() - 1)
+            (w, h), = ed.mides_imatges(bloc, primera.width())
+            y = geometria.top() + darrera.y() + darrera.height() + espai + h / 2
+            esquerra, dreta = geometria.left() + primera.x(), geometria.left() + primera.x() + primera.width()
+            mig = (esquerra + dreta) / 2
+            self.assertEqual(color(mig, y), "#8888cc")
+            if amplada_esperada is None:  # la que no hi cabia, d'un marge a l'altre
+                self.assertEqual(w, int(primera.width()))
+                self.assertEqual(color(esquerra + 3, y), "#8888cc")
+                self.assertEqual(color(dreta - 3, y), "#8888cc")
+            else:  # la petita, centrada: el mateix espai a cada banda
+                self.assertEqual(w, amplada_esperada)
+                self.assertNotEqual(color(esquerra + 3, y), "#8888cc")
+                self.assertNotEqual(color(dreta - 3, y), "#8888cc")
+                self.assertEqual(color(mig - w / 2 + 3, y), "#8888cc")
+                self.assertEqual(color(mig + w / 2 - 3, y), "#8888cc")
+
+    def test_es_pot_baixar_fins_al_final(self):
+        # La imatge es resol després d'obrir: no canvia el nombre de línies, però l'editor ha de
+        # tornar a calcular fins on es baixa (abans calia redimensionar la finestra).
+        from PySide6.QtGui import QColor, QImage
+        im = QImage(500, 2000, QImage.Format.Format_RGB32)
+        im.fill(QColor("#88c"))
+        self.assertTrue(im.save(str(self.vault / "Fonts" / "alta.png")))
+        ed = self.f.editor
+        resol = ed.resol_imatge
+        ed.resol_imatge = lambda desti: None
+        text = "".join(f"Paràgraf {n}.\n\n" for n in range(25)) + "![[alta.png]]\n\n![[alta.png]]\n\nFinal.\n"
+        ed.setPlainText(text)
+        self.app.processEvents()
+        ed.resol_imatge = resol
+        ed.refresca_imatges()
+        self.app.processEvents()
+        barra = ed.verticalScrollBar()
+        barra.setValue(barra.maximum())
+        self.app.processEvents()
+        final = ed.document().lastBlock().previous()
+        self.assertEqual(final.text(), "Final.")
+        geometria = ed.blockBoundingGeometry(final).translated(ed.contentOffset())
+        self.assertLessEqual(geometria.bottom(), ed.viewport().height())
+
     def test_es_pinta(self):
         imatge = self.f.editor.viewport().grab().toImage()
         colors = {imatge.pixelColor(x, y).name() for x in range(0, imatge.width(), 7)
@@ -4526,6 +4582,28 @@ class SeguirEnllacos(BaseFinestra):
         endavant.trigger()
         self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
 
+    def test_enrere_i_endavant_a_la_barra_del_document(self):
+        barra = self.f.barra_document
+        enrere, endavant = self.f.accions["enrere"], self.f.accions["endavant"]
+        b_enrere, b_endavant = barra.boto(enrere), barra.boto(endavant)
+        capsa = barra._capsa
+        # A l'esquerra del nom, en aquest ordre.
+        self.assertLess(capsa.indexOf(b_enrere), capsa.indexOf(b_endavant))
+        self.assertLess(capsa.indexOf(b_endavant), capsa.indexOf(barra.titol))
+        # Prou grans per veure'ls bé: de la mida dels de la barra d'eines.
+        self.assertGreaterEqual(b_enrere.iconSize().width(), 20)
+        self.assertEqual(barra.boto(self.f.a_mostra_imatges).iconSize(), b_enrere.iconSize())
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.f.obre_element(self.capitol("20-dolor-sit.md"))
+        self.assertTrue(b_enrere.isEnabled())
+        self.assertFalse(b_endavant.isEnabled())
+        b_enrere.menu().aboutToShow.emit()  # també amb la llista de l'historial
+        self.assertEqual(b_enrere.menu().actions()[0].text(), "Lorem ipsum")
+        b_enrere.click()
+        self.assertEqual(self.f.element.cami.name, "10-lorem-ipsum.md")
+        b_endavant.click()
+        self.assertEqual(self.f.element.cami.name, "20-dolor-sit.md")
+
     def test_la_barra_espaiadora_obre_i_tanca_un_node(self):
         from noto.ui.arbre import ROL_GRUP
         g = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
@@ -4721,7 +4799,7 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.textos(self.f.menu_arbre()), [
             "Obre a l'&editor", "Obre al panell de &consulta", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
-            "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
+            "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
             "&Retira a la paperera…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
@@ -5021,3 +5099,220 @@ class IdeesUI(BaseFinestra):
         d.e_etiquetes.setText("a, , b ")
         idea = d.idea()
         self.assertEqual((idea.text, idea.font, idea.etiquetes, idea.titol), ("Una idea nova", "F", ["a", "b"], ""))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class PortarAlProjecte(BaseVault):
+    """Portar una nota del vault al projecte: una còpia, sense enllaços (`01 - Format.md`, §22)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Persones").mkdir()
+        (self.vault / "Persones/Roig, Neus.md").write_text(
+            "---\naliases: [La Neus]\n---\n# Roig, Neus\n\nFilla de [[Anna Puig|l'Anna]].\n\n![[retrat.jpg]]\n",
+            encoding="utf-8", newline="\n")
+        self.tria()
+        self.demanats = []
+        self.resposta = None  # el que es contesta al diàleg
+
+        def demana(relatiu, grups, grup, titol, fragment=False):
+            self.demanats.append((relatiu, grup, titol, [g for g, _n in grups]))
+            return self.resposta or (grup, titol)
+
+        self.f.demana_portar = demana
+        self.preguntes = []
+        self.contesta = "nova"
+        self.f.pregunta_ja_portada = lambda e, mateixa, pot: self.preguntes.append((e.relatiu, mateixa, pot)) or self.contesta
+
+    def entrada(self, relatiu):
+        from noto.nucli import vault as vlt
+        cami = self.vault / relatiu
+        return vlt.Entrada(cami, vlt.tipus_de(cami))
+
+    def test_una_persona_es_torna_un_personatge(self):
+        fitxa = self.f.porta_al_projecte(self.entrada("Persones/Roig, Neus.md"))
+        self.assertIsNotNone(fitxa)
+        relatiu, grup, titol, grups = self.demanats[0]
+        self.assertEqual((relatiu, grup, titol), ("Persones/Roig, Neus.md", "personatges", "Neus Roig"))
+        self.assertEqual(grups[0], "manuscrit")
+        self.assertNotIn("recerca", grups)
+        self.assertIn("llocs", grups)
+        self.assertEqual(self.preguntes, [("personatges/neus-roig.md", False, True)])  # el projecte ja en té una
+        self.assertEqual(fitxa.relatiu, "personatges/neus-roig-2.md")
+        self.assertIs(self.f.element, fitxa)  # s'obre
+        text = self.f.editor.text_cru()
+        self.assertIn("origen: Persones/Roig, Neus.md\n", text)
+        self.assertIn("alies: [La Neus]", text)
+        self.assertTrue(text.endswith("Filla de l'Anna.\n\n(imatge: retrat.jpg)\n"))
+        self.assertNotIn("[[", text)
+        # La nota del vault no canvia.
+        self.assertTrue((self.vault / "Persones/Roig, Neus.md").read_text(encoding="utf-8").startswith("---\naliases"))
+        # La segona vegada, la mateixa nota: s'hi pot afegir el text, i es pot desfer.
+        self.contesta = "afegeix"
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.assertIs(self.f.porta_al_projecte(self.entrada("Persones/Roig, Neus.md")), fitxa)
+        self.assertEqual(self.preguntes[-1], ("personatges/neus-roig-2.md", True, True))
+        self.assertIs(self.f.element, fitxa)
+        self.assertEqual(self.f.editor.text_cru(), text + "\nFilla de l'Anna.\n\n(imatge: retrat.jpg)\n")
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), text)
+
+    def test_cancel_lar(self):
+        self.f.demana_portar = lambda *a: None
+        abans = len(self.f.projecte.grups["personatges"])
+        self.assertIsNone(self.f.porta_al_projecte(self.entrada("Persones/Roig, Neus.md")))
+        self.contesta = None
+        self.f.demana_portar = lambda r, g, grup, t, fragment=False: (grup, t)
+        self.assertIsNone(self.f.porta_al_projecte(self.entrada("Persones/Roig, Neus.md")))  # ja n'hi ha una
+        self.assertEqual(len(self.f.projecte.grups["personatges"]), abans)
+
+    def test_un_capitol_i_el_grup_es_recorda(self):
+        self.resposta = ("manuscrit", "El llibre")
+        abans = len(self.f.projecte.capitols)
+        capitol = self.f.porta_al_projecte(self.entrada("Fonts/Llibre.md"))
+        self.assertEqual(self.demanats[0][1], "notes")  # «Fonts» no és cap grup
+        self.assertIs(self.f.projecte.capitols[-1], capitol)
+        self.assertEqual(len(self.f.projecte.capitols), abans + 1)
+        self.assertTrue(self.f.editor.text_cru().endswith("Text de la nota.\n"))
+        self.resposta = None
+        self.contesta = None
+        self.f.porta_al_projecte(self.entrada("Fonts/Llibre.md"))
+        self.assertEqual(self.demanats[1][1], "manuscrit")  # el de l'última vegada per a «Fonts»
+        self.assertEqual(self.preguntes[-1], (capitol.relatiu, True, False))  # a un capítol no s'hi afegeix
+
+    def test_menu_i_arrossegar(self):
+        menu = QMenu()
+        self.f._menu_vault(menu, self.entrada("Persones/Roig, Neus.md"))
+        self.assertIn("&Porta al projecte…", [a.text() for a in menu.actions()])
+        menu = QMenu()
+        self.f._menu_vault(menu, self.entrada("Fonts/sub/foto.png"))
+        self.assertNotIn("&Porta al projecte…", [a.text() for a in menu.actions()])
+        # Arrossegar la nota sobre un grup del projecte (o una fitxa del grup) la hi porta.
+        from noto.ui.arbre import ROL_GRUP
+        arbre = self.f.arbre
+        persones = self.fill(self.grup_recerca(), "Persones")
+        persones.setExpanded(True)
+        nota = self.fill(persones, "Roig, Neus")
+        llocs = next(arbre.topLevelItem(i) for i in range(arbre.topLevelItemCount())
+                     if arbre.topLevelItem(i).data(0, ROL_GRUP) == "llocs")
+        self.assertEqual(arbre.grup_per_portar(nota, llocs), "llocs")
+        self.assertEqual(arbre.grup_per_portar(nota, llocs.child(0)), "llocs")
+        self.assertIsNone(arbre.grup_per_portar(nota, self.grup_recerca()))  # dins del vault, es mou
+        self.assertIsNone(arbre.grup_per_portar(persones, llocs))  # una carpeta no
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        fonts.setExpanded(True)
+        self.assertIsNone(arbre.grup_per_portar(self.fill(fonts, "Article.pdf"), llocs))  # un PDF no
+        self.assertEqual(arbre.grup_per_portar(nota, arbre.manuscrit()), "\0manuscrit")
+        arbre.vault_portat.emit(self.f._entrada_vault(nota), "\0manuscrit")  # com dropEvent
+        self.assertEqual(self.demanats[-1][1], "manuscrit")
+        self.assertEqual(self.f.element.grup, "manuscrit")
+
+    def test_dialeg(self):
+        from noto.ui.portar import DialegPortar
+        d = DialegPortar("Persones/Roig, Neus.md", self.f._grups_per_portar(), "personatges", "Neus Roig", self.f)
+        self.assertEqual(d.tria(), ("personatges", "Neus Roig"))
+        d.c_grup.setCurrentIndex(0)
+        d.e_titol.setEditText("  La   Neus ")
+        self.assertEqual(d.tria(), ("manuscrit", "La Neus"))
+        d.e_titol.setEditText(" ")
+        self.assertFalse(d.b_porta.isEnabled())
+        d.deleteLater()
+
+    def test_el_desti_es_marca(self):
+        from noto.ui.arbre import ROL_GRUP
+        arbre = self.f.arbre
+        self.f.resize(1000, 900)
+        self.f.show()
+        llocs = next(arbre.topLevelItem(i) for i in range(arbre.topLevelItemCount())
+                     if arbre.topLevelItem(i).data(0, ROL_GRUP) == "llocs")
+        llocs.setExpanded(True)
+        self.app.processEvents()
+        arbre._marca_desti(llocs)
+        rect = arbre.rectangle_desti()
+        # El grup sencer: la seva fila i les de les fitxes.
+        self.assertEqual(rect.top(), arbre.visualItemRect(llocs).top())
+        self.assertEqual(rect.bottom(), arbre.visualItemRect(llocs.child(llocs.childCount() - 1)).bottom())
+        imatge = arbre.viewport().grab().toImage()
+        color = arbre.palette().color(arbre.palette().ColorRole.Highlight).name()
+        dpr = imatge.devicePixelRatio()
+        self.assertEqual(imatge.pixelColor(round(rect.center().x() * dpr), round((rect.top() + 1) * dpr)).name(), color)
+        llocs.setExpanded(False)
+        self.assertEqual(arbre.rectangle_desti().height(), arbre.visualItemRect(llocs).height())
+        arbre._acaba_arrossegar()
+        self.assertIsNone(arbre.rectangle_desti())
+        self.assertTrue(arbre.showDropIndicator())
+        # Arrossegant la nota per sobre d'una fitxa del grup, el destí és el grup.
+        from PySide6.QtCore import QPointF
+        persones = self.fill(self.grup_recerca(), "Persones")
+        persones.setExpanded(True)
+        llocs.setExpanded(True)
+        self.app.processEvents()
+        arbre.setCurrentItem(self.fill(persones, "Roig, Neus"))
+
+        class Event:
+            def __init__(self, item):
+                self.pos = QPointF(arbre.visualItemRect(item).center())
+
+            def source(self):
+                return arbre
+
+            def position(self):
+                return self.pos
+
+        self.assertIs(arbre._item_desti(Event(llocs.child(0))), llocs)
+        self.assertIs(arbre._item_desti(Event(arbre.manuscrit())), arbre.manuscrit())
+
+    def selecciona(self, editor, text):
+        cursor = editor.textCursor()
+        inici = editor.toPlainText().index(text)
+        cursor.setPosition(inici)
+        cursor.setPosition(inici + len(text), cursor.MoveMode.KeepAnchor)
+        editor.setTextCursor(cursor)
+
+    def test_un_fragment(self):
+        nota = self.f.nota_del_vault(self.vault / "Persones/Roig, Neus.md")
+        self.assertTrue(self.f.obre_element(nota))
+        ed = self.f.editor
+        # Sense selecció, o en un document del projecte, el menú no ho ofereix.
+        textos = lambda e: [a.text() for a in e.menu_contextual(e.rect().center()).actions()]
+        self.assertNotIn("&Porta la selecció al projecte…", textos(ed))
+        self.selecciona(ed, "Filla de [[Anna Puig|l'Anna]].")
+        self.assertIn("&Porta la selecció al projecte…", textos(ed))
+        self.resposta = ("notes", "Família Roig")
+        fitxa = self.f.porta_seleccio()
+        self.assertEqual(self.demanats[-1][:3], ("Persones/Roig, Neus.md", "personatges", "Neus Roig"))
+        self.assertIs(self.f.element, nota)  # no s'obre: es continua on s'era
+        text = fitxa.cami.read_text(encoding="utf-8")
+        self.assertIn("origen: Persones/Roig, Neus.md\n", text)
+        self.assertTrue(text.endswith("# Família Roig\n\nFilla de l'Anna.\n"))
+        # Amb el títol d'una fitxa que ja hi és, s'hi afegeix al final (al disc: no és oberta).
+        self.selecciona(ed, "![[retrat.jpg]]")
+        self.assertIs(self.f.porta_seleccio(), fitxa)
+        self.assertEqual(fitxa.cami.read_text(encoding="utf-8"), text + "\n(imatge: retrat.jpg)\n")
+        self.assertEqual(self.preguntes, [])  # no es pregunta: el diàleg ja ho diu
+        # Des del panell de consulta, amb la fitxa oberta a l'editor: s'hi afegeix allà i es pot desfer.
+        self.assertTrue(self.f.consulta_element(nota))
+        self.assertTrue(self.f.obre_element(fitxa))
+        abans = self.f.editor.text_cru()
+        self.selecciona(self.f.consulta.editor, "Filla de")
+        self.assertIn("&Porta la selecció al projecte…", textos(self.f.consulta.editor))
+        self.assertIs(self.f.porta_seleccio(consulta=True), fitxa)
+        self.assertEqual(self.f.editor.text_cru(), abans + "\nFilla de\n")
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), abans)
+        self.assertNotIn("&Porta la selecció al projecte…", textos(self.f.editor))  # una fitxa del projecte
+
+    def test_dialeg_d_un_fragment(self):
+        from noto.ui.portar import DialegPortar
+        d = DialegPortar("Persones/Roig, Neus.md", self.f._grups_per_portar(), "personatges", "neus  roig", self.f,
+                         fitxes={"personatges": ["Neus Roig", "Anna Puig"]}, fragment=True)
+        self.assertEqual([d.e_titol.itemText(i) for i in range(d.e_titol.count())], ["Neus Roig", "Anna Puig"])
+        self.assertEqual(d.avis.text(), "S'afegirà al final de «Neus Roig».")
+        d.e_titol.setEditText("Neus Roig i família")
+        self.assertEqual(d.avis.text(), "Es farà una fitxa nova.")
+        d.c_grup.setCurrentIndex(d.c_grup.findData("llocs"))
+        self.assertEqual(d.e_titol.count(), 0)
+        self.assertEqual(d.e_titol.currentText(), "Neus Roig i família")  # el títol escrit es queda
+        d.c_grup.setCurrentIndex(0)
+        self.assertEqual(d.avis.text(), "Es farà un capítol nou.")
+        d.deleteLater()

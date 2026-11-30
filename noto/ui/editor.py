@@ -416,6 +416,23 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
         espai = QFontMetricsF(self.document().defaultFont()).lineSpacing() * ESPAI_IMATGE
         return sum(h + espai for _w, h in mides)
 
+    def documentChanged(self, de, tret, afegit):
+        super().documentChanged(de, tret, afegit)
+        # `QPlainTextDocumentLayout` només avisa que el document ha canviat de mida si canvia el
+        # nombre de línies, i l'editor no torna a calcular fins on es pot baixar. Una imatge que
+        # apareix, canvia o es resol no en canvia cap: sense l'avís, no s'hi podia arribar.
+        if self.imatges is None:
+            return
+        doc = self.document()
+        bloc, darrer = doc.findBlock(de), doc.findBlock(de + afegit)
+        while bloc.isValid():
+            if "![[" in bloc.text():
+                self.documentSizeChanged.emit(self.documentSize())
+                return
+            if bloc == darrer:
+                return
+            bloc = bloc.next()
+
     def blockBoundingRect(self, bloc):
         r = super().blockBoundingRect(bloc)  # maqueta el bloc si cal: les línies ja hi són
         if bloc.isVisible():  # un bloc amagat (la capçalera plegada) no fa alçada
@@ -435,6 +452,7 @@ class Editor(QPlainTextEdit):
     font_canviada = Signal()  # per desar la preferència
     enllac_seguit = Signal(object, bool)  # l'`Enllac` del Ctrl+clic; True amb Maj (al panell de consulta)
     idea_demanada = Signal()  # «Crea una idea…» del menú contextual
+    portar_demanat = Signal()  # «Porta la selecció al projecte…» del menú contextual (§22)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -445,6 +463,9 @@ class Editor(QPlainTextEdit):
         self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
         # Si és activa, el menú contextual ofereix crear una idea (amb la selecció, si n'hi ha).
         self.accio_idea: QAction | None = None
+        # Si torna cert, el menú contextual ofereix portar la selecció al projecte (el document és
+        # una nota del vault; la finestra el posa).
+        self.pot_portar: Callable[[], bool] | None = None
         # El text que s'escriu si s'hi deixa el que s'arrossega (l'enllaç a un fitxer del vault),
         # o None si no és cosa seva; la finestra el posa. `_deixable` és el de l'arrossegament d'ara.
         self.text_per_deixar: Callable[[QMimeData], str | None] | None = None
@@ -713,7 +734,7 @@ class Editor(QPlainTextEdit):
                     y = geometria.top() + darrera.y() + darrera.height()
                     for cami, w, h in self._imatges_amb_mida(bloc, primera.width()):
                         y += espai
-                        destinacio = QRectF(x, y, w, h)
+                        destinacio = QRectF(x + img.esquerra(primera.width(), w), y, w, h)
                         if destinacio.intersects(QRectF(rect)) and (pixmap := self._pixmap(cami, w, h)):
                             if pintor is None:
                                 pintor = QPainter(self.viewport())
@@ -868,6 +889,8 @@ class Editor(QPlainTextEdit):
             menu.addSeparator()
             text = _("Crea una &idea amb aquest text…") if self.textCursor().hasSelection() else _("Crea una &idea…")
             menu.addAction(text, self.idea_demanada.emit)
+        if self.textCursor().hasSelection() and self.pot_portar is not None and self.pot_portar():
+            menu.addAction(_("&Porta la selecció al projecte…"), self.portar_demanat.emit)
         if self.menu_marques is not None:
             menu.addSeparator()
             menu.addMenu(self.menu_marques)

@@ -1,15 +1,17 @@
 """L'arbre del projecte: capítols, escenes i fitxes. Els capítols es reordenen arrossegant-los (P9),
-i els fitxers i les carpetes del vault de recerca es mouen a una altra carpeta (§19). Un fitxer
-del vault deixat a una nota del vault oberta a l'editor hi escriu l'enllaç (`MIME_VAULT`)."""
+i els fitxers i les carpetes del vault de recerca es mouen a una altra carpeta (§19). Una nota del
+vault deixada sobre un grup del projecte s'hi porta, com una còpia (§22). Un fitxer del vault
+deixat a una nota del vault oberta a l'editor hi escriu l'enllaç (`MIME_VAULT`)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
 
-from ..nucli.vault import Entrada
+from ..nucli.vault import NOTA, Entrada
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
@@ -48,6 +50,9 @@ class ArbreProjecte(QTreeWidget):
     capitol_mogut = Signal(object, int)
     # l'entrada del vault arrossegada (`vault.Entrada`) i la carpeta (`Path`) on s'ha deixat
     vault_mogut = Signal(object, object)
+    # la nota del vault arrossegada (`vault.Entrada`) i el grup del projecte on s'ha deixat
+    # (el nom de la carpeta, o `GRUP_MANUSCRIT`): s'hi porta una còpia (§22)
+    vault_portat = Signal(object, str)
     menu_demanat = Signal(object)  # la posició global
     navegat = Signal(object)  # l'element nou, quan es canvia amb el teclat (↑ ↓ Re Pàg Av Pàg Inici Fi ← →)
 
@@ -63,6 +68,9 @@ class ArbreProjecte(QTreeWidget):
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setDropIndicatorShown(True)
         self.invisibleRootItem().setFlags(Qt.ItemFlag.ItemIsEnabled)
+        # On anirà a parar el que s'arrossega des del vault: la carpeta (moure) o el grup del
+        # projecte (portar-hi una còpia), marcat sencer mentre s'arrossega.
+        self.desti_marcat: QTreeWidgetItem | None = None
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.menu_demanat.emit(self.viewport().mapToGlobal(pos)))
 
@@ -159,6 +167,18 @@ class ArbreProjecte(QTreeWidget):
             return None
         return carpeta
 
+    def grup_per_portar(self, arrossegat: QTreeWidgetItem, desti: QTreeWidgetItem | None) -> str | None:
+        """El grup del projecte on es porta la nota del vault arrossegada (el de `desti` o el
+        que el conté), o `None` si no és una nota o `desti` no és del projecte."""
+        entrada = self._entrada(arrossegat)
+        if entrada is None or entrada.carpeta or entrada.tipus != NOTA or desti is None:
+            return None
+        while desti.parent() is not None:
+            desti = desti.parent()
+        if self._entrada(desti) is not None:  # el grup del vault
+            return None
+        return desti.data(0, ROL_GRUP) or None
+
     def mimeData(self, items):
         mime = super().mimeData(items)
         entrada = self._entrada(items[0]) if len(items) == 1 else None
@@ -173,20 +193,96 @@ class ArbreProjecte(QTreeWidget):
         desti = self.itemAt(event.position().toPoint())
         return self.carpeta_per_deixar(arrossegat, desti, self.dropIndicatorPosition())
 
+    def _grup_del_drop(self, event) -> str | None:
+        arrossegat = self.currentItem()
+        if arrossegat is None or event.source() is not self:
+            return None
+        return self.grup_per_portar(arrossegat, self.itemAt(event.position().toPoint()))
+
+    def _item_desti(self, event) -> QTreeWidgetItem | None:
+        """La fila de la carpeta del vault o del grup del projecte on va el que s'arrossega des
+        del vault, o None."""
+        desti = self.itemAt(event.position().toPoint())
+        if desti is None:
+            return None
+        if (carpeta := self._carpeta_del_drop(event)) is not None:
+            item = desti
+            while item is not None and (self._entrada(item) is None or self._entrada(item).cami != carpeta):
+                item = item.parent()
+            return item
+        if self._grup_del_drop(event) is not None:
+            while desti.parent() is not None:
+                desti = desti.parent()
+            return desti
+        return None
+
+    def _marca_desti(self, item: QTreeWidgetItem | None) -> None:
+        if item is not self.desti_marcat:
+            self.desti_marcat = item
+            self.viewport().update()
+
     def dragMoveEvent(self, event) -> None:
         super().dragMoveEvent(event)
-        if self._entrada(self.currentItem()) is not None and self._carpeta_del_drop(event) is None:
+        if self._entrada(self.currentItem()) is None:
+            return
+        desti = self._item_desti(event)
+        # La línia de Qt entre files diria un lloc on no va: el que val és el marc del destí.
+        self.setDropIndicatorShown(desti is None)
+        self._marca_desti(desti)
+        if desti is not None:
+            event.accept()  # una carpeta del vault (es mou) o un grup del projecte (s'hi porta)
+        else:
             event.ignore()  # no s'hi pot deixar: el cursor ho diu
+
+    def dragLeaveEvent(self, event) -> None:
+        super().dragLeaveEvent(event)
+        self._acaba_arrossegar()
+
+    def _acaba_arrossegar(self) -> None:
+        self._marca_desti(None)
+        self.setDropIndicatorShown(True)
+
+    def rectangle_desti(self) -> QRect | None:
+        """El que ocupa el destí marcat a la vista: la seva fila i les dels seus fills visibles."""
+        item = self.desti_marcat
+        if item is None:
+            return None
+        rect = self.visualItemRect(item)
+        if rect.isEmpty():
+            return None
+        darrer = item
+        while darrer.isExpanded() and darrer.childCount():
+            darrer = darrer.child(darrer.childCount() - 1)
+        if darrer is not item and not (final := self.visualItemRect(darrer)).isEmpty():
+            rect = rect.united(final)
+        return QRect(0, rect.top(), self.viewport().width(), rect.height())
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if (rect := self.rectangle_desti()) is None:
+            return
+        color = self.palette().color(QPalette.ColorRole.Highlight)
+        fons = QColor(color)
+        fons.setAlpha(40)
+        pintor = QPainter(self.viewport())
+        pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pintor.setPen(QPen(color, 2))
+        pintor.setBrush(fons)
+        pintor.drawRoundedRect(rect.adjusted(1, 1, -2, -2), 4, 4)
+        pintor.end()
 
     def dropEvent(self, event) -> None:
         arrossegat = self.currentItem()
-        posicio = carpeta = None
+        posicio = carpeta = grup = None
         if arrossegat is not None and event.source() is self:
             if self._entrada(arrossegat) is not None:
                 carpeta = self._carpeta_del_drop(event)
+                if carpeta is None:
+                    grup = self._grup_del_drop(event)
             else:
                 desti = self.itemAt(event.position().toPoint())
                 posicio = self.posicio_per_deixar(arrossegat, desti, self.dropIndicatorPosition())
+        self._acaba_arrossegar()
         # L'arbre no es toca aquí: el model mou el fitxer i l'arbre es torna a omplir.
         event.setDropAction(Qt.DropAction.IgnoreAction)
         event.accept()
@@ -194,3 +290,5 @@ class ArbreProjecte(QTreeWidget):
             self.capitol_mogut.emit(arrossegat.data(0, ROL_ELEMENT), posicio)
         elif carpeta is not None:
             self.vault_mogut.emit(self._entrada(arrossegat), carpeta)
+        elif grup is not None:
+            self.vault_portat.emit(self._entrada(arrossegat), grup)

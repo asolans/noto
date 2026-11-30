@@ -2,7 +2,7 @@
 
 import unittest
 
-from noto.nucli.imatges import encaixa, mida_demanada
+from noto.nucli.imatges import encaixa, esquerra, mida_demanada
 
 
 class MidaDemanada(unittest.TestCase):
@@ -41,3 +41,13 @@ class Encaixa(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Esquerra(unittest.TestCase):
+    def test_centrada_si_es_mes_estreta(self):
+        self.assertEqual(esquerra(470, 120), 175)
+
+    def test_d_un_marge_a_l_altre_si_l_omple(self):
+        self.assertEqual(esquerra(470, 470), 0)
+        self.assertEqual(esquerra(470, 500), 0)  # mai abans del marge
+
