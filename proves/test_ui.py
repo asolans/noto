@@ -4703,10 +4703,21 @@ class SeguirEnllacos(BaseFinestra):
         # A la dreta, després del d'imatges; només la icona.
         self.assertLess(barra._capsa.indexOf(b_imatges), barra._capsa.indexOf(b_tanca))
         self.assertEqual(b_tanca.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
+        # Només una creu (`tanca.svg`); la barra d'eines manté la seva icona.
+        self.assertEqual(barra._icones[b_tanca], "tanca")
+        self.assertEqual(b_tanca.toolTip(), self.f.a_tanca_document.toolTip())
         self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.assertFalse(b_tanca.isHidden())
+        self.assertFalse(b_imatges.isHidden())
         b_tanca.click()
         self.assertIsNone(self.f.element)
         self.assertEqual(barra.titol.text(), "")
+        # Sense document, ni tancar ni imatges; enrere i endavant, sí.
+        self.assertTrue(b_tanca.isHidden())
+        self.assertTrue(b_imatges.isHidden())
+        self.assertFalse(barra.boto(self.f.accions["enrere"]).isHidden())
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.assertFalse(b_tanca.isHidden())
 
     def test_la_barra_espaiadora_obre_i_tanca_un_node(self):
         from noto.ui.arbre import ROL_GRUP

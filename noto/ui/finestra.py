@@ -635,7 +635,8 @@ class FinestraPrincipal(QMainWindow):
         )
         self.a_mostra_imatges.setIconText(_("Imatges"))
         self.a_mostra_imatges.toggled.connect(self._consell_imatges)
-        self.barra_document.posa_accions(self.a_mostra_imatges, self.a_tanca_document)
+        self.barra_document.posa_accions(  # aquí, només una creu, com una pestanya
+            self.a_mostra_imatges, self.a_tanca_document, icones={self.a_tanca_document: "tanca"})
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
@@ -4981,6 +4982,7 @@ class FinestraPrincipal(QMainWindow):
             self.barra_document.posa_titol(_("Plantilla {}").format(self.element.relatiu), self.element.relatiu)
         else:
             self.barra_document.posa_titol(self.element.titol, self.element.relatiu)
+        self.barra_document.mostra_accions(self.element is not None)
         modificat = self.element is not None and self.editor.document().isModified()
         if self.element is not None:
             self.setWindowModified(modificat)

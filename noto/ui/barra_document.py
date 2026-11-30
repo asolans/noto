@@ -18,6 +18,8 @@ class BarraDocument(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._icones: dict[QToolButton, str] = {}
+        self._originals: dict[QToolButton, QAction] = {}
+        self._dreta: list[QToolButton] = []  # els de `posa_accions`, que van amb el document
         self.titol = QLabel()
         self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         f = QFont()  # la negreta i una mica més gran que la interfície, que se segueix
@@ -39,15 +41,40 @@ class BarraDocument(QWidget):
         self.titol.setText(titol)
         self.titol.setToolTip(detall)
 
-    def posa_accions(self, *accions: QAction) -> None:
-        """Botons d'icona a la dreta, en aquest ordre. La icona és `<objectName>.svg`.
+    def posa_accions(self, *accions: QAction, icones: dict[QAction, str] | None = None) -> None:
+        """Botons d'icona a la dreta, en aquest ordre. La icona és `<objectName>.svg`, o la que
+        diu `icones` (un nom sense `.svg`) si aquí ha de ser una altra que a la barra d'eines: el
+        botó va amb una acció pròpia que segueix l'original (text, consell, si es pot fer).
 
         Un botó que commuta un mode (una acció `checkable`) porta també el nom (`iconText`), i
         quan és actiu es pinta amb el color de selecció: s'ha de veure d'una ullada si s'hi és.
         Si hi ha `<objectName>_off.svg`, és la icona de quan no és actiu."""
         for a in accions:
-            self._capsa.addWidget(self._nou_boto(a))
+            nom = (icones or {}).get(a)
+            b = self._nou_boto(self._representant(a, nom) if nom else a, a)
+            self._dreta.append(b)
+            self._capsa.addWidget(b)
         self._pinta_icones()
+
+    def mostra_accions(self, visibles: bool) -> None:
+        """Els botons de la dreta (`posa_accions`) només es veuen amb un document obert."""
+        for b in self._dreta:
+            b.setVisible(visibles)
+
+    def _representant(self, a: QAction, icona: str) -> QAction:
+        """Una acció de la barra que fa la de la finestra, amb una altra icona."""
+        r = QAction(self)
+        r.setObjectName(icona)
+
+        def segueix():
+            r.setText(a.text())
+            r.setToolTip(a.toolTip())
+            r.setEnabled(a.isEnabled())
+
+        segueix()
+        a.changed.connect(segueix)
+        r.triggered.connect(a.trigger)
+        return r
 
     def posa_navegacio(self, *accions: QAction) -> None:
         """Botons d'icona a l'esquerra, abans del nom, en aquest ordre (i un espai fins al nom)."""
@@ -57,7 +84,7 @@ class BarraDocument(QWidget):
         self._capsa.insertSpacing(lloc + len(accions), 8)
         self._pinta_icones()
 
-    def _nou_boto(self, a: QAction) -> QToolButton:
+    def _nou_boto(self, a: QAction, original: QAction | None = None) -> QToolButton:
         b = QToolButton()
         b.setDefaultAction(a)
         b.setAutoRaise(True)
@@ -71,10 +98,11 @@ class BarraDocument(QWidget):
         else:
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self._icones[b] = a.objectName()
+        self._originals[b] = original or a
         return b
 
     def boto(self, accio: QAction) -> QToolButton | None:
-        return next((b for b in self._icones if b.defaultAction() is accio), None)
+        return next((b for b, a in self._originals.items() if a is accio), None)
 
     def _pinta_icones(self) -> None:
         pal = self.palette()
