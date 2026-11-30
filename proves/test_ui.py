@@ -4697,6 +4697,17 @@ class SeguirEnllacos(BaseFinestra):
         b_endavant.click()
         self.assertEqual(self.f.element.cami.name, "20-dolor-sit.md")
 
+    def test_tanca_el_document_des_de_la_barra(self):
+        barra = self.f.barra_document
+        b_imatges, b_tanca = barra.boto(self.f.a_mostra_imatges), barra.boto(self.f.a_tanca_document)
+        # A la dreta, després del d'imatges; només la icona.
+        self.assertLess(barra._capsa.indexOf(b_imatges), barra._capsa.indexOf(b_tanca))
+        self.assertEqual(b_tanca.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        b_tanca.click()
+        self.assertIsNone(self.f.element)
+        self.assertEqual(barra.titol.text(), "")
+
     def test_la_barra_espaiadora_obre_i_tanca_un_node(self):
         from noto.ui.arbre import ROL_GRUP
         g = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())

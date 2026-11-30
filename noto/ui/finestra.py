@@ -635,7 +635,7 @@ class FinestraPrincipal(QMainWindow):
         )
         self.a_mostra_imatges.setIconText(_("Imatges"))
         self.a_mostra_imatges.toggled.connect(self._consell_imatges)
-        self.barra_document.posa_accions(self.a_mostra_imatges)
+        self.barra_document.posa_accions(self.a_mostra_imatges, self.a_tanca_document)
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
