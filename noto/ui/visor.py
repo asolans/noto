@@ -358,6 +358,8 @@ class VisorPagines(QWidget):
         self._arrossega = False
         self._darrer_doble: tuple[float, QPoint] | None = None  # per al triple clic
         self._ressalts: dict[int, list[QRectF]] = {}
+        # El submenú «Cerca a Internet» per al text seleccionat; la finestra el posa (§23).
+        self.menu_cerca = None
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -812,6 +814,11 @@ class VisorPagines(QWidget):
             QKeySequence.StandardKey.SelectAll).toString(QKeySequence.SequenceFormat.NativeText),
             self.selecciona_la_pagina)
         tot.setEnabled(self.font is not None and self.font.te_text)
+        if self.te_seleccio() and self.menu_cerca is not None:
+            cerca = self.menu_cerca(self.text_seleccionat(), menu)
+            if cerca is not None:
+                menu.addSeparator()
+                menu.addMenu(cerca)
         if on is not None:
             menu.exec(on)
         return menu

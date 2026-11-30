@@ -101,8 +101,14 @@ carpeta a la paperera (Supr), la del sistema o la `.trash/` del vault, com ho ti
 *Canvia el nom* (F2) canvia el d'un fitxer o d'una carpeta (l'extensió es conserva), i
 arrossegar-los a una altra carpeta els hi mou; en tots dos casos, Noto actualitza els enllaços
 que hi portaven, com Obsidian.
+El que s'afegeix, es retira o canvia de nom al vault des de fora (Obsidian, el gestor de
+fitxers) surt a l'arbre tot sol, sense tornar a obrir Noto.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 *Obre un terminal aquí* (botó dret, també als capítols i les fitxes) obre el terminal a la carpeta del document.
+
+Amb text seleccionat (a l'editor, al panell de consulta o en un PDF), el botó dret porta
+*Cerca a Internet*: tria un cercador i el text s'hi cerca amb el navegador. Els cercadors es
+canvien a *Preferències → Recerca*, un per línia (`Nom = adreça`, amb `%s` on va el text).
 
 ## Enllaços
 

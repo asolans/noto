@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import html
 import json
+import os
+import sys
 from datetime import date
 from pathlib import Path, PurePosixPath
 
@@ -42,7 +44,7 @@ from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
-from ..nucli import notes_peu
+from ..nucli import cerca_web, notes_peu
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
@@ -101,6 +103,13 @@ ESPERA_RECOMPTE_MS = 300
 ESPERA_RECOMPTE_PER_MB_MS = 1500
 # Un programa extern pot escriure un fitxer en diversos passos: s'espera que acabi.
 ESPERA_CANVI_EXTERN_MS = 250
+# L'arbre del vault (§19) es posa al dia quan fa aquesta estona que no hi ha canvis: copiar-hi
+# molts fitxers d'una vegada el fa llegir un sol cop.
+ESPERA_CANVI_VAULT_MS = 400
+# A Windows, una carpeta vigilada no deixa moure ni canviar el nom de les que la contenen
+# (tampoc des d'Obsidian): les carpetes llegides del vault es miren cada tant, per la data.
+SONDEIG_VAULT_MS = 2000
+VIGILA_VAULT = sys.platform != "win32"
 
 # El diari (.fabula/diari.csv) s'apunta poc després de desar, no a cada desat automàtic.
 ESPERA_DIARI_MS = 30_000
@@ -278,6 +287,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=False))
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
+        self.editor.menu_cerca = self.menu_cerca_web
 
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
@@ -343,6 +353,7 @@ class FinestraPrincipal(QMainWindow):
                                                    and isinstance(self.consulta.element, vlt.NotaVault))
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
+        self.consulta.editor.menu_cerca = self.consulta.visor.menu_cerca = self.menu_cerca_web
         self.centre = Divisor()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
@@ -390,11 +401,17 @@ class FinestraPrincipal(QMainWindow):
         self._vigilant.directoryChanged.connect(lambda _c: self._t_extern.start())
         self._t_extern = QTimer(self, singleShot=True, interval=ESPERA_CANVI_EXTERN_MS)
         self._t_extern.timeout.connect(self.comprova_canvis_externs)
+        # §19: les carpetes del vault que l'arbre ja ha llegit es tornen a llegir si canvien.
+        self._vigilant_vault = QFileSystemWatcher(self)
+        self._vigilant_vault.directoryChanged.connect(lambda _c: self._t_vault.start())
+        self._t_vault = QTimer(self, singleShot=True, interval=ESPERA_CANVI_VAULT_MS)
+        self._t_vault.timeout.connect(self.actualitza_arbre_vault)
+        self._dates_vault: dict[Path, int] = {}  # sense vigilant: la data de cada carpeta llegida
+        self._t_sondeig_vault = QTimer(self, interval=SONDEIG_VAULT_MS)
+        self._t_sondeig_vault.timeout.connect(self._sondeja_vault)
         app = QApplication.instance()
         if app is not None:
-            app.applicationStateChanged.connect(
-                lambda estat: estat == Qt.ApplicationState.ApplicationActive and self._t_extern.start()
-            )
+            app.applicationStateChanged.connect(self._estat_aplicacio)
 
         self.projectes = LlistaProjectes(config())
         self.posicions = Posicions(carpeta_dades() / "posicions.json")
@@ -1868,16 +1885,33 @@ class FinestraPrincipal(QMainWindow):
             return  # ja s'havia llegit
         item.takeChildren()
         for e in vlt.llista(entrada.cami):
-            fill = QTreeWidgetItem(item, [e.nom, ""])
-            ArbreProjecte.marca_vault(fill, e.carpeta)
-            fill.setData(0, ROL_VAULT, e)
-            fill.setToolTip(0, e.cami.relative_to(self.vault).as_posix() if self.vault else str(e.cami))
-            if e.carpeta:
-                QTreeWidgetItem(fill, ["…", ""])
+            self._fill_vault(item, e)
         if item.childCount() == 0:
-            buit = QTreeWidgetItem(item, [_("(buit)"), ""])
-            buit.setFlags(Qt.ItemFlag.NoItemFlags)
-            buit.setData(0, ROL_VAULT, False)  # no és el marcador: no s'ha de tornar a llegir
+            self._buit_vault(item)
+        if VIGILA_VAULT:
+            if str(entrada.cami) not in self._vigilant_vault.directories():
+                self._vigilant_vault.addPath(str(entrada.cami))
+        else:
+            self._dates_vault[entrada.cami] = self._data_carpeta(entrada.cami)
+            self._t_sondeig_vault.start()
+
+    def _fill_vault(self, item: QTreeWidgetItem, e: "vlt.Entrada", posicio: int | None = None) -> None:
+        fill = QTreeWidgetItem([e.nom, ""])
+        if posicio is None:
+            item.addChild(fill)
+        else:
+            item.insertChild(posicio, fill)
+        ArbreProjecte.marca_vault(fill, e.carpeta)
+        fill.setData(0, ROL_VAULT, e)
+        fill.setToolTip(0, e.cami.relative_to(self.vault).as_posix() if self.vault else str(e.cami))
+        if e.carpeta:
+            QTreeWidgetItem(fill, ["…", ""])
+
+    @staticmethod
+    def _buit_vault(item: QTreeWidgetItem) -> None:
+        buit = QTreeWidgetItem(item, [_("(buit)"), ""])
+        buit.setFlags(Qt.ItemFlag.NoItemFlags)
+        buit.setData(0, ROL_VAULT, False)  # no és el marcador: no s'ha de tornar a llegir
 
     def _carpetes_desplegades_vault(self) -> list[Path]:
         """Les carpetes del vault desplegades a l'arbre, de les de fora cap endins."""
@@ -2279,6 +2313,135 @@ class FinestraPrincipal(QMainWindow):
         if desplegada:
             self._desplega_vault(item)
 
+    def _estat_aplicacio(self, estat: Qt.ApplicationState) -> None:
+        """En tornar a la finestra es mira si el fitxer obert o el vault han canviat."""
+        if estat == Qt.ApplicationState.ApplicationActive:
+            self._t_extern.start()
+            if self._dates_vault or self._vigilant_vault.directories():
+                self._t_vault.start()
+
+    def _carpetes_llegides_vault(self) -> dict[Path, QTreeWidgetItem]:
+        """Les carpetes del vault que l'arbre ja ha llegit (desplegades o no), amb el seu element."""
+        llegides = {}
+        pila = [self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())]
+        while pila:
+            item = pila.pop()
+            entrada = item.data(0, ROL_VAULT)
+            if not (isinstance(entrada, vlt.Entrada) and entrada.carpeta):
+                if item.parent() is None:
+                    pila.extend(item.child(i) for i in range(item.childCount()))
+                continue
+            if item.childCount() == 1 and item.child(0).data(0, ROL_VAULT) is None:
+                continue  # encara no s'ha llegit
+            llegides[entrada.cami] = item
+            pila.extend(item.child(i) for i in range(item.childCount()))
+        return llegides
+
+    def _vigila_vault(self, llegides: dict[Path, QTreeWidgetItem] | None = None) -> None:
+        """Vigila les carpetes llegides del vault, i només aquestes: el que no s'ha desplegat
+        no costa res. Sense vigilant (Windows), se'n guarda la data per mirar-la cada tant."""
+        if llegides is None:
+            llegides = self._carpetes_llegides_vault() if self.vault is not None else {}
+        if not VIGILA_VAULT:
+            self._dates_vault = {c: self._data_carpeta(c) for c in llegides}
+            if self._dates_vault:
+                self._t_sondeig_vault.start()
+            else:
+                self._t_sondeig_vault.stop()
+            return
+        volgudes = {str(c) for c in llegides}
+        vigilades = set(self._vigilant_vault.directories())
+        if sobren := vigilades - volgudes:
+            self._vigilant_vault.removePaths(list(sobren))
+        if falten := [c for c in volgudes - vigilades if Path(c).is_dir()]:
+            self._vigilant_vault.addPaths(falten)
+
+    def _deixa_de_vigilar_vault(self) -> None:
+        if vigilades := self._vigilant_vault.directories():
+            self._vigilant_vault.removePaths(vigilades)
+        self._dates_vault.clear()
+        self._t_sondeig_vault.stop()
+        self._t_vault.stop()
+
+    @staticmethod
+    def _data_carpeta(carpeta: Path) -> int:
+        try:
+            return os.stat(carpeta).st_mtime_ns
+        except OSError:
+            return -1
+
+    def _sondeja_vault(self) -> None:
+        """Sense vigilant: si alguna carpeta llegida ha canviat de data, es posa al dia l'arbre.
+        Només amb la finestra activa; en tornar-hi ja es mira (`_estat_aplicacio`)."""
+        if QApplication.applicationState() != Qt.ApplicationState.ApplicationActive:
+            return
+        if any(self._data_carpeta(c) != d for c, d in self._dates_vault.items()):
+            self.actualitza_arbre_vault()
+
+    def actualitza_arbre_vault(self) -> bool:
+        """Posa al dia les carpetes del vault que l'arbre ja ha llegit amb el que hi ha al disc
+        (el que s'hi ha afegit, tret o canviat de nom des de fora, §19). Només s'hi afegeix i
+        se'n treu el que ha canviat: el que es veu, el que és desplegat i la selecció es
+        conserven. Torna si ha canviat res."""
+        if self.vault is None or self.projecte is None:
+            return False
+        canviat = False
+        llegides = self._carpetes_llegides_vault()
+        # De les de fora cap endins: una carpeta que ja no hi és se'n va amb les de dins.
+        for carpeta in sorted(llegides, key=lambda c: len(c.parts)):
+            item = llegides[carpeta]
+            if item.treeWidget() is None:
+                continue  # era dins d'una que s'ha tret
+            canviat |= self._actualitza_carpeta_vault(item, carpeta)
+        if canviat:
+            if self._index_vault is not None:
+                self._index_vault.invalida()
+            llegides = self._carpetes_llegides_vault()
+        self._vigila_vault(llegides)
+        return canviat
+
+    def _actualitza_carpeta_vault(self, item: QTreeWidgetItem, carpeta: Path) -> bool:
+        if not carpeta.is_dir():
+            return False  # la treu la carpeta de sobre (si és l'arrel, es queda com era)
+        nous = vlt.llista(carpeta)
+        claus = {(e.cami, e.tipus) for e in nous}
+
+        def clau(fill: QTreeWidgetItem):
+            e = self._entrada_vault(fill)
+            return (e.cami, e.tipus) if e is not None else None
+
+        actuals = [clau(item.child(i)) for i in range(item.childCount())]
+        if actuals == [(e.cami, e.tipus) for e in nous]:
+            return False
+        for i in reversed(range(item.childCount())):
+            if clau(item.child(i)) not in claus:  # també «(buit)»
+                item.takeChild(i)
+        for i, e in enumerate(nous):
+            if i < item.childCount() and clau(item.child(i)) == (e.cami, e.tipus):
+                continue
+            self._fill_vault(item, e, i)
+        if item.childCount() == 0:
+            self._buit_vault(item)
+        return True
+
+    def menu_cerca_web(self, text: str, pare: QWidget) -> QMenu | None:
+        """El submenú «Cerca a Internet» del menú contextual: un cercador per entrada (§23).
+        None si no hi ha cap cercador vàlid o el text és buit."""
+        cercadors = cerca_web.llegeix(self.prefs.cercadors)
+        if not cercadors or not cerca_web.consulta(text):
+            return None
+        menu = QMenu(_("Cerca a &Internet"), pare)
+        for c in cercadors:
+            menu.addAction(c.nom.replace("&", "&&"), lambda _=False, c=c: self.obre_url(c.url(text)))
+        return menu
+
+    def obre_url(self, url: str) -> bool:
+        """Obre una adreça amb el navegador del sistema (les proves la substitueixen)."""
+        if not QDesktopServices.openUrl(QUrl(url)):
+            QMessageBox.warning(self, _("No s'ha pogut obrir"), _("El sistema no ha pogut obrir {}.").format(url))
+            return False
+        return True
+
     def obre_fora(self, cami: Path) -> bool:
         """Obre un fitxer amb el programa que hi té associat el sistema."""
         if not cami.exists():
@@ -2592,6 +2755,7 @@ class FinestraPrincipal(QMainWindow):
         self._paraules_projecte = set()
         if vigilats := self._vigilant.files() + self._vigilant.directories():
             self._vigilant.removePaths(vigilats)
+        self._deixa_de_vigilar_vault()
         self.arbre.clear()
         self._items.clear()
         self.outliner.omple(None)
@@ -2719,6 +2883,7 @@ class FinestraPrincipal(QMainWindow):
             if g.data(0, ROL_GRUP) in plegats:
                 g.setExpanded(False)
         self._desplega_carpetes_vault(carpetes_vault)
+        self._vigila_vault()  # les carpetes que s'havien llegit i ara no, fora
         for c in self.projecte.capitols:
             if c.cami in desplegats and id(c) in self._items:
                 self._items[id(c)].setExpanded(True)
@@ -4025,7 +4190,7 @@ class FinestraPrincipal(QMainWindow):
         de consulta). A Windows, una carpeta vigilada no deixa moure cap carpeta que la contingui.
         Torna què s'ha tret, per tornar-ho a posar (`_torna_a_vigilar`) si no es mou."""
         trets = []
-        for vigilant in (self._vigilant, self.consulta._vigilant):
+        for vigilant in (self._vigilant, self.consulta._vigilant, self._vigilant_vault):
             dins = [c for c in vigilant.files() + vigilant.directories()
                     if Path(c) == cami or Path(c).is_relative_to(cami)]
             if dins:

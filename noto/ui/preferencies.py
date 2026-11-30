@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QKeySequenceEdit,
     QLabel,
     QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -31,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _
+from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
 from . import temes
 from .config import config
 from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, FIXA, MIDA_MAXIMA, MIDA_MINIMA, MODES_MAQUINA, SALT
@@ -75,6 +78,7 @@ class Preferencies:
     mida_interficie: int = 0  # en punts, la lletra de menús, arbre i panells; 0: la del sistema
     # Recerca
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
+    cercadors: str = CERCADORS_PER_DEFECTE  # «Nom = adreça amb %s», un per línia (§23)
     # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
     # portable, separades per «; » («Ctrl+Shift+M»). Buit: cap drecera.
     dreceres: dict[str, str] = field(default_factory=dict)
@@ -98,6 +102,7 @@ class Preferencies:
         "tema": "aparenca/tema",
         "mida_interficie": "aparenca/mida_interficie",
         "visor_intern": "recerca/visor_intern",
+        "cercadors": "recerca/cercadors",
         "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
@@ -131,6 +136,8 @@ class Preferencies:
                     valor = round(float(str(cru).strip()))  # «27.1» d'abans → 27
                 elif isinstance(defecte, float):
                     valor = float(str(cru).strip())
+                elif isinstance(cru, list):  # un valor amb comes, escrit a mà sense cometes
+                    valor = ", ".join(cru)
                 else:
                     valor = str(cru)
             except ValueError:
@@ -291,6 +298,14 @@ class DialegPreferencies(QDialog):
         ))
         nota.setWordWrap(True)
         f.addRow(nota)
+        self.cercadors = QPlainTextEdit()
+        self.cercadors.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.cercadors.setToolTip(_("Un per línia: «Nom = adreça». %s és on va el text seleccionat."))
+        f.addRow(QLabel(_("Cercadors de «Cerca a Internet» (menú del botó dret, amb text seleccionat):")))
+        f.addRow(self.cercadors)
+        defecte = QPushButton(_("Torna als cercadors de fàbrica"))
+        defecte.clicked.connect(lambda: self.cercadors.setPlainText(CERCADORS_PER_DEFECTE))
+        f.addRow(defecte)
         pestanyes.addTab(recerca, _("Recerca"))
 
         # -- Dreceres
@@ -371,6 +386,7 @@ class DialegPreferencies(QDialog):
         self.mida_interficie.setValue(p.mida_interficie or font_interficie_sistema().pointSize())
         self._mida_interficie_mostrada = self.mida_interficie.value()
         self.visor_intern.setChecked(p.visor_intern)
+        self.cercadors.setPlainText(p.cercadors)
         self._dreceres_mostrades = {}
         for id_, _nom, defecte in self._accions:
             text = p.dreceres.get(id_, text_de(defecte))
@@ -440,5 +456,6 @@ class DialegPreferencies(QDialog):
                              if self.mida_interficie.value() == self._mida_interficie_mostrada
                              else self.mida_interficie.value()),
             visor_intern=self.visor_intern.isChecked(),
+            cercadors=self.cercadors.toPlainText().strip(),
             dreceres=self._dreceres(self._mostrades),
         )

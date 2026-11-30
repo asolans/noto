@@ -307,6 +307,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Quin**: una carpeta qualsevol de l'ordinador, triada per a cada projecte. No cal que tingui `.obsidian/`. L'associació és de l'usuari, no del projecte: `vaults.json` a la carpeta de dades de Noto (`{"projectes": {"/camí/del/projecte": "/camí/del/vault"}}`). *Desa el projecte com…* la copia al projecte nou.
 - **Sense vault**, el grup Recerca és la carpeta `recerca/` del projecte, com els altres grups. **Amb vault**, el grup mostra el vault, i les fitxes de `recerca/` del projecte no surten a l'arbre però es continuen resolent (§6) i trobant (Ctrl+P, §16).
 - **Què es mostra**: les carpetes i els fitxers de formats coneguts, primer les carpetes i després els fitxers, cadascun en ordre natural sense distingir majúscules. Res que comenci per punt (`.obsidian/`, `.trash/`, `.noto/`…). Les carpetes es llegeixen en desplegar-les.
+- **El que canvia fora** (Obsidian, el gestor de fitxers…): les carpetes que l'arbre ja ha llegit (desplegades o plegades després) es tornen a llegir quan hi entra, en surt o hi canvia de nom alguna cosa, poc després de l'últim canvi (400 ms) i també en tornar a la finestra. Només s'hi afegeix i se'n treu el que ha canviat: el que és desplegat i la selecció es conserven. Les carpetes que no s'han llegit no es vigilen (no costen res). A Linux es vigilen amb el sistema (`QFileSystemWatcher`); a **Windows** no, perquè una carpeta vigilada no deixa moure les que la contenen, ni des d'Obsidian: es mira la data de cada carpeta llegida cada 2 s, només amb la finestra activa.
 - **Formats coneguts**, per l'extensió sense distingir majúscules:
   - Notes: `.md`. S'obren a l'editor de Noto (vegeu *Notes del vault*, a sota).
   - PDF: `.pdf`.
@@ -417,3 +418,12 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - Després s'obre a l'editor el que s'ha creat o canviat.
 - **Un fragment**: amb text seleccionat en una nota del vault, a l'editor o al panell de consulta, el botó dret ofereix *Porta la selecció al projecte…*. El mateix diàleg, però la llista del títol porta les fitxes del grup: si el títol és el d'una que ja hi és, el fragment s'hi **afegeix al final** sense preguntar (el diàleg ho diu: «S'afegirà al final de…»); si no, es fa una fitxa (o un capítol) nova, amb `origen:`. El fragment perd els enllaços i les imatges com la nota sencera, però no es mira si té capçalera o títol. **No s'obre res**: es continua llegint on s'era, i la barra d'estat diu on ha anat. Si la fitxa és oberta a l'editor, s'hi afegeix allà (es pot desfer); si no, al disc (el primer desat de la sessió en fa la instantània, P4).
 
+
+## 23. Cerca a Internet
+
+`noto/nucli/cerca_web.py`. Amb text seleccionat a l'editor, al panell de consulta o en un PDF del visor (§19), el botó dret porta el submenú *Cerca a Internet*, amb un cercador per entrada. El triat s'obre amb el navegador del sistema. No toca cap fitxer i no és de Fàbula.
+
+- **Què es cerca**: la selecció, amb els espais, les tabulacions i els salts de línia (també entre paràgrafs o pàgines) tornats un sol espai. Es cerca tal com és, amb la marca de Markdown que hi hagi. Si passa de 300 caràcters, es talla per l'última paraula que hi cap. Si no queda res, no hi ha submenú.
+- **Els cercadors**: Preferències → Recerca, una línia per cercador, `Nom = adreça`, on `%s` és el lloc del text (codificat per a una adreça: `l'àvia` → `l%27%C3%A0via`). Es parteix pel primer `=`, i l'adreça en pot portar d'altres (`?q=%s&lang=ca`). Es deixen estar les línies buides, les que comencen amb `#`, les que no tenen nom i les que no són `http`/`https` amb `%s`; un nom repetit (sense mirar majúscules) es queda amb el primer. Surten en l'ordre en què s'han escrit. Sense cap cercador vàlid, no hi ha submenú.
+- **De fàbrica**: DuckDuckGo, Google, Google Llibres, Viquipèdia, Wikipedia en anglès i Viccionari. El botó *Torna als cercadors de fàbrica* els torna a posar.
+- Es desa a `[recerca] cercadors` de `noto.ini`.

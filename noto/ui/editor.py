@@ -466,6 +466,9 @@ class Editor(QPlainTextEdit):
         # Si torna cert, el menú contextual ofereix portar la selecció al projecte (el document és
         # una nota del vault; la finestra el posa).
         self.pot_portar: Callable[[], bool] | None = None
+        # El submenú «Cerca a Internet» per a un text seleccionat (o None, si no n'hi ha cap
+        # cercador); la finestra el posa (§23).
+        self.menu_cerca: Callable[[str, QWidget], QMenu | None] | None = None
         # El text que s'escriu si s'hi deixa el que s'arrossega (l'enllaç a un fitxer del vault),
         # o None si no és cosa seva; la finestra el posa. `_deixable` és el de l'arrossegament d'ara.
         self.text_per_deixar: Callable[[QMimeData], str | None] | None = None
@@ -858,7 +861,7 @@ class Editor(QPlainTextEdit):
 
     def menu_contextual(self, pos) -> QMenu:
         """El menú del botó dret a `pos`: el de Qt, amb els suggeriments del corrector, crear
-        una idea (amb la selecció, si n'hi ha) i les marques."""
+        una idea (amb la selecció, si n'hi ha), cercar la selecció a Internet i les marques."""
         menu = self.createStandardContextMenu(pos)
         incorrecta = self._paraula_incorrecta_a(pos)
         if incorrecta is not None:
@@ -891,6 +894,11 @@ class Editor(QPlainTextEdit):
             menu.addAction(text, self.idea_demanada.emit)
         if self.textCursor().hasSelection() and self.pot_portar is not None and self.pot_portar():
             menu.addAction(_("&Porta la selecció al projecte…"), self.portar_demanat.emit)
+        if self.textCursor().hasSelection() and self.menu_cerca is not None:
+            cerca = self.menu_cerca(self.textCursor().selectedText(), menu)
+            if cerca is not None:
+                menu.addSeparator()
+                menu.addMenu(cerca)
         if self.menu_marques is not None:
             menu.addSeparator()
             menu.addMenu(self.menu_marques)

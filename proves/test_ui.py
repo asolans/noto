@@ -17,10 +17,11 @@ try:
 
     from noto.nucli import corrector
     from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA
-    from noto.ui.finestra import FinestraPrincipal
+    from noto.ui.finestra import VIGILA_VAULT, FinestraPrincipal
     from noto.ui.metadades import CAPITOL
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
+    VIGILA_VAULT = False
 
 from .base import AmbCopia
 
@@ -3303,6 +3304,77 @@ class VaultDeRecerca(BaseVault):
         self.assertTrue(self.fill(fonts, "sub").isExpanded())
         self.fill(self.fill(fonts, "sub"), "foto.png")
 
+    def test_es_posa_al_dia_amb_el_que_canvia_fora(self):
+        import shutil
+        self.tria()
+        g = self.grup_recerca()
+        fonts = self.fill(g, "Fonts")
+        fonts.setExpanded(True)
+        sub = self.fill(fonts, "sub")  # llegida i plegada: també es vigila
+        sub.setExpanded(True)
+        sub.setExpanded(False)
+        llibre = self.fill(fonts, "Llibre")
+        self.f.arbre.setCurrentItem(llibre)
+        if VIGILA_VAULT:
+            self.assertIn(str(self.vault / "Fonts"), self.f._vigilant_vault.directories())
+            self.assertNotIn(str(self.vault / "Fonts/sub/x"), self.f._vigilant_vault.directories())
+        self.assertFalse(self.f.actualitza_arbre_vault())  # res de nou
+        (self.vault / "Fonts/Altre.md").write_text("x", encoding="utf-8", newline="\n")
+        (self.vault / "Fonts/Nova").mkdir()
+        (self.vault / "Fonts/sub/foto.png").unlink()
+        (self.vault / "Idea.md").rename(self.vault / "Idees.md")
+        (self.vault / "amagat.md").write_text("x", encoding="utf-8", newline="\n")
+        (self.vault / ".amagat.md").write_text("x", encoding="utf-8", newline="\n")
+        self.assertTrue(self.f.actualitza_arbre_vault())
+        noms = lambda item: [item.child(i).text(0) for i in range(item.childCount())]  # noqa: E731
+        self.assertEqual(noms(g), ["Fonts", "amagat", "Idees"])
+        self.assertIs(self.fill(g, "Fonts"), fonts)  # el mateix element: desplegat i amb el que tenia
+        self.assertTrue(fonts.isExpanded())
+        self.assertEqual(noms(fonts), ["Nova", "sub", "Altre", "Article.pdf", "Llibre"])
+        self.assertIs(self.f.arbre.currentItem(), llibre)  # la selecció es conserva
+        self.assertEqual(noms(sub), ["(buit)"])
+        self.assertEqual(self.fill(fonts, "Nova").childCount(), 1)  # es llegirà en desplegar-la
+        # Una carpeta llegida que desapareix se'n va amb les de dins.
+        shutil.rmtree(self.vault / "Fonts")
+        self.assertTrue(self.f.actualitza_arbre_vault())
+        self.assertEqual(noms(g), ["amagat", "Idees"])
+        if VIGILA_VAULT:
+            self.assertEqual(self.f._vigilant_vault.directories(), [str(self.vault)])
+        self.f.tanca_projecte()
+        self.assertEqual(self.f._vigilant_vault.directories(), [])
+
+    @unittest.skipUnless(VIGILA_VAULT, "a Windows no es vigila: es mira la data")
+    def test_el_vigilant_ho_porta_sol(self):
+        self.tria()
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        fonts.setExpanded(True)
+        (self.vault / "Fonts/Altre.md").write_text("x", encoding="utf-8", newline="\n")
+        import time
+        limit = time.monotonic() + 5
+        while time.monotonic() < limit and fonts.childCount() < 4:
+            self.app.processEvents()
+            time.sleep(0.02)
+        self.fill(fonts, "Altre")
+
+    def test_sense_vigilant_es_mira_la_data(self):
+        import noto.ui.finestra as fin
+        vell = fin.VIGILA_VAULT
+        fin.VIGILA_VAULT = False
+        try:
+            self.tria()
+            fonts = self.fill(self.grup_recerca(), "Fonts")
+            fonts.setExpanded(True)
+            self.assertIn(self.vault / "Fonts", self.f._dates_vault)
+            self.assertTrue(self.f._t_sondeig_vault.isActive())
+            (self.vault / "Fonts/Altre.md").write_text("x", encoding="utf-8", newline="\n")
+            self.f._dates_vault[self.vault / "Fonts"] -= 1  # la data pot no haver canviat prou
+            self.f.actualitza_arbre_vault()
+            self.fill(fonts, "Altre")
+            self.f.tanca_projecte()
+            self.assertFalse(self.f._t_sondeig_vault.isActive())
+        finally:
+            fin.VIGILA_VAULT = vell
+
     def test_vault_que_no_hi_es(self):
         self.tria()
         self.f.tanca_projecte()
@@ -4099,10 +4171,17 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(v.text_seleccionat(), "segona amb paraula partida\nAltra")
         menu = v.menu()
         self.assertTrue(menu.actions()[0].isEnabled())  # Copia
+        cerca = [a.menu() for a in menu.actions() if a.menu() is not None]
+        self.assertEqual(len(cerca), 1)
+        oberts = []
+        self.f.obre_url = lambda url: oberts.append(url) or True
+        cerca[0].actions()[0].trigger()
+        self.assertEqual(oberts, ["https://duckduckgo.com/?q=segona%20amb%20paraula%20partida%20Altra"])
         # Un clic sense arrossegar no selecciona res.
         QTest.mouseClick(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 60, 362))
         self.assertFalse(v.te_seleccio())
         self.assertFalse(v.menu().actions()[0].isEnabled())
+        self.assertFalse([a for a in v.menu().actions() if a.menu() is not None])  # sense selecció, no es cerca
         self.assertFalse(v._ressalt(0))
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
@@ -5041,6 +5120,35 @@ class IdeesUI(BaseFinestra):
         self.assertEqual(capitol.cami.read_bytes(), abans)
         self.assertIn(id(fitxa), self.f._items)
         self.assertIn("idees/", self.f.statusBar().currentMessage())
+
+    def test_cerca_a_internet(self):
+        from PySide6.QtCore import QPoint
+        oberts = []
+        self.f.obre_url = lambda url: oberts.append(url) or True
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+
+        def submenu(e):
+            for a in e.menu_contextual(QPoint(5, 5)).actions():
+                if a.menu() is not None and a.text() == "Cerca a &Internet":
+                    return {b.text(): b for b in a.menu().actions()}
+            return None
+        e = self.f.editor
+        self.assertIsNone(submenu(e))  # sense selecció, no hi és
+        self.selecciona(e, "Duis aute irure")
+        accions = submenu(e)
+        self.assertEqual(list(accions)[:2], ["DuckDuckGo", "Google"])
+        accions["DuckDuckGo"].trigger()
+        self.assertEqual(oberts, ["https://duckduckgo.com/?q=Duis%20aute%20irure"])
+        # Al panell de consulta, també; amb els cercadors de les preferències.
+        self.f.prefs.cercadors = "Meu & cia = https://x.example/?q=%s\nmal = res"
+        self.assertTrue(self.f.consulta_element(self.capitol("10-lorem-ipsum.md")))
+        self.selecciona(self.f.consulta.editor, "Ut enim")
+        accions = submenu(self.f.consulta.editor)
+        self.assertEqual(list(accions), ["Meu && cia"])
+        accions["Meu && cia"].trigger()
+        self.assertEqual(oberts[-1], "https://x.example/?q=Ut%20enim")
+        self.f.prefs.cercadors = ""  # cap cercador: no hi ha submenú
+        self.assertIsNone(submenu(self.f.consulta.editor))
 
     def test_cancel_lar_no_escriu_res(self):
         self.resposta = lambda idea: None
