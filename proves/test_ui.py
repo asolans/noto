@@ -1801,6 +1801,20 @@ class Temes(BaseFinestra):
         from PySide6.QtGui import QPalette
         return QApplication.palette().color(QPalette.ColorRole.Base).name()
 
+    def test_divisors_gruixuts_i_ressaltats(self):
+        from noto.ui import temes
+        from noto.ui.divisor import NansaDivisor
+        self.f.show()
+        for divisor in (self.f.divisor, self.f.centre):
+            self.assertEqual(divisor.handleWidth(), temes.GRUIX_DIVISOR)
+        nansa = self.f.divisor.handle(1)
+        self.assertIsInstance(nansa, NansaDivisor)
+        self.assertFalse(nansa.ressaltada())
+        QTest.mousePress(nansa, Qt.MouseButton.LeftButton, pos=nansa.rect().center())
+        self.assertTrue(nansa.ressaltada())  # mentre s'arrossega
+        QTest.mouseRelease(nansa, Qt.MouseButton.LeftButton, pos=nansa.rect().center())
+        self.assertFalse(nansa.premuda)
+
     def test_fosc_clar_i_sistema(self):
         from noto.ui import temes
         original = self.fons()

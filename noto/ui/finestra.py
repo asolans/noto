@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QSizePolicy,
-    QSplitter,
     QStackedWidget,
     QToolBar,
     QToolButton,
@@ -68,6 +67,7 @@ from ..nucli.projecte import (
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .barra_document import BarraDocument
+from .divisor import Divisor
 from .portar import DialegPortar
 from .arbre import (
     GRUP_MANUSCRIT, MIME_VAULT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
@@ -319,7 +319,7 @@ class FinestraPrincipal(QMainWindow):
         self.esquerra.currentChanged.connect(self._ajusta_mida_esquerra)
         self._ajusta_mida_esquerra()
 
-        self.divisor = QSplitter()
+        self.divisor = Divisor()
         self.divisor.addWidget(self.esquerra)
         # L'editor i l'outliner comparteixen el lloc central (Visualitza → Outliner).
         self.outliner = Outliner()
@@ -343,7 +343,7 @@ class FinestraPrincipal(QMainWindow):
                                                    and isinstance(self.consulta.element, vlt.NotaVault))
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
-        self.centre = QSplitter()
+        self.centre = Divisor()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
         self._ordena_centre(False)

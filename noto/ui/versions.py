@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
-    QSplitter,
     QVBoxLayout,
 )
 
@@ -26,6 +25,7 @@ from ..i18n import _, ngettext
 from ..nucli import fitxer
 from ..nucli.versions import Versio
 from .estadistiques import nombre
+from .divisor import Divisor
 
 
 def quan(moment: datetime, ara: datetime | None = None) -> str:
@@ -57,7 +57,7 @@ class DialegVersions(QDialog):
         self.text.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         if font is not None:
             self.text.setFont(font)
-        divisor = QSplitter()
+        divisor = Divisor()
         divisor.addWidget(self.llista)
         divisor.addWidget(self.text)
         divisor.setStretchFactor(1, 1)

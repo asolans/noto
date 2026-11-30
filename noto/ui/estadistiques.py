@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QSizePolicy,
-    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -34,6 +33,7 @@ from PySide6.QtWidgets import (
 from ..i18n import _, ngettext
 from ..nucli import estadistiques as est
 from ..nucli.projecte import Projecte
+from .divisor import Divisor
 
 PERIODES = ((30, _("Els darrers 30 dies")), (90, _("Els darrers 90 dies")), (365, _("El darrer any")),
             (None, _("Des del primer dia")))
@@ -234,7 +234,7 @@ class DialegEstadistiques(QDialog):
         _omple(self.t_dies, files)
         self.t_dies.sortItems(0, Qt.SortOrder.DescendingOrder)
 
-        divisor = QSplitter(Qt.Orientation.Vertical)
+        divisor = Divisor(Qt.Orientation.Vertical)
         divisor.addWidget(self.grafic)
         divisor.addWidget(self.t_dies)
         divisor.setSizes([260, 200])
@@ -285,7 +285,7 @@ class DialegEstadistiques(QDialog):
                           _Nombre(c.objectiu), _Nombre(pct, "—" if pct is None else f"{pct} %")])
         _omple(self.t_capitols, files)
 
-        divisor = QSplitter(Qt.Orientation.Vertical)
+        divisor = Divisor(Qt.Orientation.Vertical)
         divisor.addWidget(self.t_estats)
         divisor.addWidget(self.t_capitols)
         divisor.setSizes([150, 350])

@@ -26,6 +26,9 @@ FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "fosc_pur",
 
 R = QPalette.ColorRole
 
+# Gruix dels divisors (QSplitter.setHandleWidth): els de l'estil (4 a Fusion, 1 a Breeze) costen d'agafar.
+GRUIX_DIVISOR = 8
+
 # Rol → color (actiu i inactiu); els de `_DESACTIVATS` van al grup dels ginys desactivats.
 COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
     CLAR: {
