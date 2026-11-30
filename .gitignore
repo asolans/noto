@@ -10,3 +10,5 @@ dist/
 .venv-windows/
 # documents interns, que no es pugen mai
 /pendents.md
+# versió d'una instal·lació local, només mentre es construeix (instal-la-local.sh)
+/noto/_versio_local.py

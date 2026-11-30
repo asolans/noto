@@ -29,6 +29,19 @@ flatpak build-bundle build/flatpak-repo dist/noto-X.Y.Z-x86_64.flatpak io.github
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
+### Versions locals
+
+Decidit el 2026-11-30: només es publiquen (etiqueta i *release*) les versions **X.Y.0** (0.11, 0.12…); entre una i altra, aquest ordinador té sempre els darrers canvis amb una versió pròpia, **X.Y.n**, que no s'etiqueta ni es publica:
+
+```bash
+empaquetament/linux/instal-la-local.sh
+```
+
+- La versió la calcula `empaquetament/linux/versio_local.py`: la de la darrera etiqueta més els commits que s'hi han fet al damunt (cinc commits després de `v0.11.0`, 0.11.5). Si el que va dins del paquet (`noto/`, `empaquetament/`, `pyproject.toml`) té canvis sense commit, porta `+canvis` (0.11.5+canvis). Es veu a *Quant a*, a `noto --version` i a `flatpak info`.
+- L'escriu a `noto/_versio_local.py` (fora de git), que `noto/__init__.py` llegeix si hi és; el Flatpak l'afegeix també al metainfo. El guió esborra el fitxer en acabar, perquè un paquet de *release* fet després no el porti.
+- Construeix el Flatpak, l'instal·la a l'usuari (`--user`) i en comprova l'arrencada (`build/flatpak-local.log`). Si hi ha també una instal·lació de sistema (un `.flatpak` obert amb doble clic), `flatpak run` i el menú fan servir la d'usuari; per no tenir-ne dues, `flatpak uninstall --system io.github.asolans.Noto`.
+- En publicar la X.Y.0 (passos de dalt), l'etiqueta nova torna a començar el comptador: la instal·lació local següent és X.Y.1.
+
 El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.flatpak` i baixa el runtime de Flathub si no hi és. La carpeta de PyInstaller necessita Hunspell i els diccionaris del sistema (vegeu *Corrector*).
 
 | Versió | Data | Abast |

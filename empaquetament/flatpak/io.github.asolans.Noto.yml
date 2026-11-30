@@ -83,6 +83,8 @@ modules:
       - install -Dm644 empaquetament/linux/io.github.asolans.Noto.desktop /app/share/applications/io.github.asolans.Noto.desktop
       - install -Dm644 noto/dades/noto.svg /app/share/icons/hicolor/scalable/apps/io.github.asolans.Noto.svg
       - install -Dm644 empaquetament/linux/io.github.asolans.Noto.metainfo.xml /app/share/metainfo/io.github.asolans.Noto.metainfo.xml
+      # Una instal·lació local hi afegeix la seva versió (instal-la-local.sh); sense, no fa res.
+      - python3 empaquetament/linux/versio_local.py metainfo /app/share/metainfo/io.github.asolans.Noto.metainfo.xml
       - install -Dm644 LICENSE /app/share/licenses/io.github.asolans.Noto/LICENSE
     sources:
       - type: dir
