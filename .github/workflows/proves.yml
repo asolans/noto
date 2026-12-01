@@ -62,3 +62,33 @@ jobs:
         run: python -m unittest discover -v -s proves -t .
         env:
           PYTHONIOENCODING: utf-8
+
+  # El paquet .deb fa servir el PySide6 de Debian (6.8), no les rodes de PyPI: el que
+  # només funciona amb una versió més nova de Qt s'ha de veure aquí (02 - Empaquetament.md,
+  # «Linux: paquet .deb»). pypdfium2 no és a Debian i el .deb el porta: aquí, amb pip.
+  debian:
+    name: Proves (Debian 13, PySide6 del sistema)
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 20
+    steps:
+      - name: Paquets de Debian
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends git ca-certificates \
+            python3 python3-venv python3-pyside6.qtcore python3-pyside6.qtgui \
+            python3-pyside6.qtwidgets python3-pyside6.qtsvg python3-pyside6.qtdbus \
+            python3-pyside6.qttest libhunspell-1.7-0 hunspell-ca hunspell-es pandoc
+
+      - uses: actions/checkout@v5
+
+      - name: pypdfium2
+        run: |
+          python3 -m venv --system-site-packages /opt/venv
+          /opt/venv/bin/pip install -q pypdfium2
+
+      - name: Proves
+        run: /opt/venv/bin/python -m unittest discover -v -s proves -t .
+        env:
+          PYTHONIOENCODING: utf-8
+          QT_QPA_PLATFORM: offscreen

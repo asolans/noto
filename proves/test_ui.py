@@ -17,7 +17,7 @@ try:
 
     from noto.nucli import corrector
     from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA
-    from noto.ui.finestra import VIGILA_VAULT, FinestraPrincipal
+    from noto.ui.finestra import VIGILA_VAULT, FinestraPrincipal, submenus
     from noto.ui.metadades import CAPITOL
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
@@ -362,9 +362,10 @@ class Finestra(BaseFinestra):
         # sense selecció, al cursor; i el menú té una entrada per secció, cadascuna amb el seu submenú
         self.f.accions["marca_dubte"].trigger()
         self.assertTrue(e.text_cru().endswith("\nUna paraula [?]."))
-        noms = [a.text().replace("&", "") for a in self.f.m_marques.actions() if a.menu() is not None]
+        menus = submenus(self.f.m_marques)
+        noms = [a.text().replace("&", "") for a in self.f.m_marques.actions() if a in menus]
         self.assertEqual(noms, ["Revisió", "Per a mi", "Revisa", "Notes al peu"])
-        self.assertIn(self.f.accions["marca_dubte"], self.f.m_marques.actions()[1].menu().actions())
+        self.assertIn(self.f.accions["marca_dubte"], menus[self.f.m_marques.actions()[1]].actions())
         # ni a la capçalera ni més enllà d'un paràgraf
         cursor.setPosition(1)
         e.setTextCursor(cursor)
@@ -2519,13 +2520,14 @@ class Menus(BaseFinestra):
                        for t in (a.text() for a in visibles) if "&" in t.replace("&&", "")]
             self.assertEqual(len(lletres), len(set(lletres)), (cami, [a.text() for a in visibles]))
             for a in visibles:
-                if a.menu() is not None:
-                    revisa(a.menu(), cami + " › " + a.text())
+                if a in menus:
+                    revisa(menus[a], cami + " › " + a.text())
 
+        menus = submenus(self.f.menuBar())
         for a in self.f.menuBar().actions():
-            revisa(a.menu(), a.text())
-        fitxer = self.f.menuBar().actions()[0].menu()
-        projectes = next(a.menu() for a in fitxer.actions() if a.text().replace("&", "") == "Projectes")
+            revisa(menus[a], a.text())
+        fitxer = menus[self.f.menuBar().actions()[0]]
+        projectes = next(menus[a] for a in fitxer.actions() if a.text().replace("&", "") == "Projectes")
         self.assertIn(self.f.accions["nou_projecte"], projectes.actions())
         # Una secció d'una sola opció no fa submenú.
         self.assertIn(self.f.accions["compila"], fitxer.actions())
@@ -2537,11 +2539,12 @@ class Menus(BaseFinestra):
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class Ajuda(BaseFinestra):
     def test_el_menu_ajuda_va_l_ultim_sense_tecles_repetides(self):
-        menus = [a for a in self.f.menuBar().actions() if a.menu() is not None]
+        submenu = submenus(self.f.menuBar())
+        menus = [a for a in self.f.menuBar().actions() if a in submenu]
         self.assertEqual(menus[-1].text(), "&Ajuda")
         lletres = [a.text().split("&")[1][0].lower() for a in menus if "&" in a.text()]
         self.assertEqual(lletres.count("a"), 1)
-        dins = [a.text() for a in menus[-1].menu().actions() if a.text()]
+        dins = [a.text() for a in submenu[menus[-1]].actions() if a.text()]
         lletres = [t.split("&")[1][0].lower() for t in dins]
         self.assertEqual(len(lletres), len(set(lletres)), dins)
         for id_ in ("ajuda", "quant_a", "quant_a_qt"):
@@ -2972,17 +2975,21 @@ class MenuOutliner(OutlinerUI):
         return self.f.menu_outliner()
 
     def accio(self, menu, text):
+        menus = submenus(menu)
         for a in menu.actions():
             if a.text().replace("&", "").startswith(text):
                 return a
-            if a.menu() is not None and (b := self.accio(a.menu(), text)) is not None:
+            if a in menus and (b := self.accio(menus[a], text)) is not None:
                 return b
         return None
+
+    def submenu(self, menu, text):
+        return submenus(menu)[self.accio(menu, text)]
 
     def test_estat_des_del_menu(self):
         c = self.capitol("30-consectetur.md")
         m = self.menu("30-consectetur.md")
-        estat = self.accio(m, "Estat").menu()
+        estat = self.submenu(m, "Estat")
         noms = [a.text() for a in estat.actions()]
         self.assertEqual(noms[1:4], self.f.projecte.estats)
         self.assertEqual(noms[4], "corregint (no és a la llista)")  # el que té ara, marcat
@@ -3006,7 +3013,7 @@ class MenuOutliner(OutlinerUI):
         self.assertEqual([(c.cami.name, e) for c, e in files],
                          [("5-proleg.md", None), ("10-lorem-ipsum.md", 0), ("30-consectetur.md", None)])
         m = self.f.menu_outliner()
-        estat = self.accio(m, "Estat de les 3 files").menu()
+        estat = self.submenu(m, "Estat de les 3 files")
         self.assertIsNone(self.accio(m, "Edita el POV"))  # només el que val per a totes
         self.accio(estat, "revisat").trigger()
         for nom in ("5-proleg.md", "30-consectetur.md"):
@@ -4479,7 +4486,8 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(v.text_seleccionat(), "segona amb paraula partida\nAltra")
         menu = v.menu()
         self.assertTrue(menu.actions()[0].isEnabled())  # Copia
-        cerca = [a.menu() for a in menu.actions() if a.menu() is not None]
+        menus = submenus(menu)
+        cerca = [menus[a] for a in menu.actions() if a in menus]
         self.assertEqual(len(cerca), 1)
         oberts = []
         self.f.obre_url = lambda url: oberts.append(url) or True
@@ -4489,7 +4497,8 @@ class VisorAlPanell(BaseFinestra):
         QTest.mouseClick(pagina, Qt.MouseButton.LeftButton, pos=self.punt(v, 0, 60, 362))
         self.assertFalse(v.te_seleccio())
         self.assertFalse(v.menu().actions()[0].isEnabled())
-        self.assertFalse([a for a in v.menu().actions() if a.menu() is not None])  # sense selecció, no es cerca
+        menu = v.menu()
+        self.assertFalse([a for a in menu.actions() if a in submenus(menu)])  # sense selecció, no es cerca
         self.assertFalse(v._ressalt(0))
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
@@ -5521,9 +5530,11 @@ class IdeesUI(BaseFinestra):
         self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
 
         def submenu(e):
-            for a in e.menu_contextual(QPoint(5, 5)).actions():
-                if a.menu() is not None and a.text() == "Cerca a &Internet":
-                    return {b.text(): b for b in a.menu().actions()}
+            menu = e.menu_contextual(QPoint(5, 5))
+            menus = submenus(menu)
+            for a in menu.actions():
+                if a in menus and a.text() == "Cerca a &Internet":
+                    return {b.text(): b for b in menus[a].actions()}
             return None
         e = self.f.editor
         self.assertIsNone(submenu(e))  # sense selecció, no hi és
@@ -5574,12 +5585,13 @@ class IdeesUI(BaseFinestra):
         self.assertNotIn("Crea una &idea…", menu())
 
     def test_al_menu_edita(self):
-        edita = next(a.menu() for a in self.f.menuBar().actions() if a.text() == "&Edita")
+        menus = submenus(self.f.menuBar())
+        edita = next(menus[a] for a in self.f.menuBar().actions() if a.text() == "&Edita")
         textos = [a.text().replace("&", "") for a in edita.actions() if not a.isSeparator()]
         # Al submenú Recerca, amb la cita del PDF, entre els submenús Cerca i Escriptura.
         self.assertEqual(textos[textos.index("Recerca") - 1:textos.index("Recerca") + 2],
                          ["Cerca", "Recerca", "Escriptura"])
-        recerca = next(a.menu() for a in edita.actions() if a.text().replace("&", "") == "Recerca")
+        recerca = next(menus[a] for a in edita.actions() if a.text().replace("&", "") == "Recerca")
         self.assertEqual([a.objectName() for a in recerca.actions() if not a.isSeparator()],
                          ["nova_idea", "cita_a_la_nota"])
 

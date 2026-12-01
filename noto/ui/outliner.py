@@ -74,8 +74,11 @@ class _Filtre(QSortFilterProxyModel):
         return True
 
     def refes(self) -> None:
-        self.beginFilterChange()
-        self.endFilterChange()
+        if hasattr(self, "beginFilterChange"):  # Qt 6.10 o posterior
+            self.beginFilterChange()
+            self.endFilterChange()
+        else:  # el PySide6 6.8 de Debian 13 (el paquet .deb)
+            self.invalidateFilter()
 
 
 class _CompletaLlista(QCompleter):

@@ -6,6 +6,7 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 |---|---|---|
 | Linux | Flatpak (`io.github.asolans.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
+| Debian 13 i derivades | Paquet `.deb` amb el PySide6 de Debian | Construït el 2026-12-01; proves passades amb el PySide6 6.8 de Debian i arrencada del contingut del paquet a Wayland. Per provar instal·lat. |
 | Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic, instal·lació, corrector (català i castellà) i compilació amb pandoc. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
@@ -15,9 +16,9 @@ Les versions es publiquen com a *releases* del repositori privat [asolans/noto](
 
 Passos:
 1. Les proves passen a Linux i a Windows (a la màquina virtual, `proves.ps1`; vegeu *Provar a Windows*).
-2. Paquets de Linux: la carpeta de PyInstaller i el Flatpak (ordres de sota), comprovats amb `--prova-arrencada`.
+2. Paquets de Linux: la carpeta de PyInstaller, el Flatpak i el `.deb` (ordres de sota), comprovats amb `--prova-arrencada`; el `.deb`, instal·lat (vegeu *Linux: paquet .deb*).
 3. Paquet de Windows: a la màquina virtual, `prepara.ps1 -AmbInstallador`, que fa l'executable, en comprova l'arrencada i fa l'instal·lador amb Inno Setup. Es prova d'instal·lar-lo, obrir-lo i desinstal·lar-lo.
-4. Es commit i etiqueta la versió, i s'adjunten a la *release* tots els paquets: `noto-X.Y.Z-linux-x86_64.tar.gz`, `noto-X.Y.Z-x86_64.flatpak` i `noto-X.Y.Z-windows-x64.exe` (de `dist\instal-lador\` de la màquina virtual).
+4. Es commit i etiqueta la versió, i s'adjunten a la *release* tots els paquets: `noto-X.Y.Z-linux-x86_64.tar.gz`, `noto-X.Y.Z-x86_64.flatpak`, `noto_X.Y.Z-1_amd64.deb` i `noto-X.Y.Z-windows-x64.exe` (de `dist\instal-lador\` de la màquina virtual).
 
 Paquets de Linux (x86_64):
 
@@ -27,6 +28,7 @@ flatpak run org.flatpak.Builder --user --force-clean --repo=build/flatpak-repo \
     --state-dir=build/flatpak-estat build/flatpak empaquetament/flatpak/io.github.asolans.Noto.yml
 flatpak build-bundle build/flatpak-repo dist/noto-X.Y.Z-x86_64.flatpak io.github.asolans.Noto \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+empaquetament/deb/construeix.sh
 ```
 
 ### Versions locals
@@ -99,6 +101,24 @@ flatpak run io.github.asolans.Noto --prova-arrencada
 - Només x86_64. Per a aarch64 cal afegir les rodes d'aquesta arquitectura.
 - **Obre un terminal aquí** (botó dret de l'arbre, `noto/ui/terminal.py`) obre el terminal de l'ordinador amb `flatpak-spawn --host`, que necessita `--talk-name=org.freedesktop.Flatpak`. Aquest permís deixa executar qualsevol programa fora del paquet; el manifest el porta des del 2026-11-28 (decidit amb l'usuari), i Flathub l'hauria de justificar o demanar-ne la retirada. Un paquet anterior no el té: Noto diu com donar-lo (`flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.asolans.Noto`).
 
+## Linux: paquet .deb
+
+Decidit el 2026-12-01 (`00 - Principis.md`, §7), a partir de la 0.12. Per a Debian 13 i les derivades que portin PySide6 6.8 o posterior (Ubuntu i Mint, per comprovar).
+
+```bash
+empaquetament/deb/construeix.sh            # dist/noto_X.Y.Z-1_amd64.deb, la versió de noto/__init__.py
+empaquetament/deb/construeix.sh --local    # amb la versió local (vegeu *Versions locals*)
+sudo apt install ./dist/noto_X.Y.Z-1_amd64.deb
+noto-gui --prova-arrencada
+```
+
+- **Qt i PySide6 són els de Debian** (`Depends`: `python3-pyside6.qtcore`, `.qtgui`, `.qtwidgets`, `.qtsvg` i `.qtdbus`, 6.8 o posteriors, i `libhunspell-1.7-0`; `Recommends`: `hunspell-ca`, `hunspell-es` i `pandoc`). Un mòdul de Qt nou que faci servir Noto s'ha d'afegir als `Depends` del guió.
+- **Dins del paquet**: el codi de Noto (el que és a git) i **pypdfium2**, que Debian no té, a `/usr/lib/noto/`, fora de `dist-packages` perquè no topi amb cap paquet de Python del sistema. La roda de pypdfium2 és la del manifest del Flatpak: el guió en llegeix l'URL i el `sha256`, i per canviar-ne la versió només cal canviar el manifest. Per pypdfium2 el paquet és `amd64` i no `all`: fa uns 4 MB (14 MB instal·lat).
+- `/usr/bin/noto` i `/usr/bin/noto-gui` són el Python del sistema (`python3 -P`) amb `/usr/lib/noto` davant. En instal·lar-lo es compilen els `.py` (`postinst`) i en treure'l s'esborra la memòria cau (`prerm`).
+- També porta el `.desktop`, la icona, el metainfo (amb la versió local, si n'hi ha), la llicència i `copyright` amb les de pypdfium2 i PDFium.
+- `Maintainer` és el nom i el correu de `git config`; es pot canviar amb `NOTO_RESPONSABLE="Nom <correu>"`.
+- **El codi ha de funcionar amb PySide6 6.8**, que és més antic que les rodes amb què es desenvolupa (6.12). Coses que van sortir en fer-lo: `QAction.menu()` lliga el menú a l'objecte Python de l'acció i, quan aquest desapareix, invalida el menú i els submenús (es fa servir `finestra.submenus`, també a les proves); `QSortFilterProxyModel.beginFilterChange` és de Qt 6.10 (a la 6.8, `invalidateFilter`). El CI ho comprova (vegeu *Proves a GitHub*). Per passar les proves aquí amb el PySide6 de Debian sense instal·lar-lo: `apt-get download` dels paquets `python3-pyside6.*` (també `.qttest`), `libpyside6-py3-6.8` i `libshiboken6-py3-6.8`, `dpkg-deb -x` a una carpeta i `PYTHONPATH=<carpeta>/usr/lib/python3/dist-packages LD_LIBRARY_PATH=<carpeta>/usr/lib/x86_64-linux-gnu python3 -m unittest …`.
+
 ## Corrector
 
 Cada paquet ha de portar, o trobar, la biblioteca de Hunspell i els diccionaris de català i castellà. Des del 2026-11-23, Noto porta els diccionaris a `noto/dades/diccionaris/` (els de Debian 13, sense canvis; origen, versió i llicència a `LLEGEIX.md` de la mateixa carpeta): van dins de tots els paquets i se'n fan servir quan el sistema no en té. Els del sistema tenen prioritat.
@@ -162,6 +182,8 @@ L'executable arrenca i s'hi pot obrir un projecte, escriure i desar (*verificat 
 
 `.github/workflows/proves.yml` passa les proves a Ubuntu i a Windows (Python 3.13) cada vegada que es puja un commit a GitHub. A Ubuntu també hi ha Hunspell, els diccionaris i pandoc, i per tant no se'n salten les proves del corrector ni de la compilació. El resultat es veu a la pestanya **Actions** del repositori i al costat de cada commit (✓ o ✗); si falla, GitHub envia un correu. També es pot llançar a mà: Actions → Proves → *Run workflow*.
 
+Una tercera feina passa les proves en un contenidor Debian 13 amb el PySide6 del sistema (6.8), el que fa servir el `.deb` (pypdfium2, amb pip).
+
 No substitueix la màquina virtual: no prova la interfície a mà, ni el paquet, ni l'instal·lador. En un repositori privat, els minuts de Windows compten el doble dels 2.000 gratuïts al mes.
 
 ## Provar a Windows
@@ -203,11 +225,3 @@ I després:
 | `… prepara.ps1 -AmbInstallador` | El mateix, i l'instal·lador (instal·la Inno Setup amb winget si no hi és). |
 
 El codi va a `%USERPROFILE%\noto` i es reemplaça cada vegada, fora de l'entorn virtual (`.venv-windows`), que es conserva perquè no calgui tornar a baixar PySide6. Des de l'amfitrió es pot veure la pantalla de la màquina virtual amb `virsh -c qemu:///system screenshot win11 captura.png`.
-
-## Opcions a valorar
-
-- **Paquet `.deb` per a Debian i derivades** (proposat el 2026-11-23, sense decidir). Dues maneres de fer-lo:
-  1. **Amb el PySide6 de Debian** (la preferida): Debian 13 porta PySide6 6.8.2 (`python3-pyside6.qtwidgets`, `.qtgui`…), que compleix el `PySide6-Essentials>=6.8` de `pyproject.toml`. Paquet `Architecture: all` de menys d'1 MB: el codi a `/usr/lib/python3/dist-packages/noto`, les ordres `noto` i `noto-gui`, el `.desktop`, el metainfo, la icona i la llicència. `Depends`: els mòduls `python3-pyside6.*` que faci servir Noto (cal revisar-los) i `libhunspell-1.7-0`; `Recommends`: `hunspell-ca`, `hunspell-es` i `pandoc`. Es construiria amb `dpkg-deb --build` des d'un guió a `empaquetament/deb/`. Només serveix on la distribució porti PySide6 ≥ 6.8 (Debian 13 sí; Ubuntu i derivades, per comprovar).
-  2. **Embolicant la carpeta de PyInstaller**: `dist/noto/` a `/opt/noto`, amb un enllaç a `/usr/bin` i el `.desktop`. Funciona a gairebé qualsevol derivada x86_64, però és `amd64`, fa uns 150 MB i porta el seu propi Qt, sense les actualitzacions de seguretat de Debian.
-
-  Si s'accepta, s'ha d'afegir a la taula de paquets i als passos de publicació (`noto-X.Y.Z_all.deb` adjunt a la *release*), i comprovar-lo instal·lat amb `--prova-arrencada`.

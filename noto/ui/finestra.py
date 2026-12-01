@@ -9,7 +9,7 @@ import sys
 from datetime import date
 from pathlib import Path, PurePosixPath
 
-from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QObject, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction, QActionGroup, QDesktopServices, QFont, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
@@ -190,6 +190,14 @@ def _lletra(text: str) -> str:
     text = text.replace("&&", "")
     i = text.find("&")
     return text[i + 1].lower() if 0 <= i < len(text) - 1 else ""
+
+
+def submenus(arrel: QObject) -> dict[QAction, QMenu]:
+    """Els submenús de dins d'`arrel`, per l'acció que els obre. No es fa servir
+    `QAction.menu()`: al PySide6 6.8 (el de Debian 13) lliga el menú a l'objecte Python de
+    l'acció i, quan aquest desapareix, invalida el menú i els seus submenús («Internal C++
+    object already deleted»)."""
+    return {m.menuAction(): m for m in arrel.findChildren(QMenu)}
 
 
 def seccions_en_submenus(menu: QMenu) -> None:
@@ -766,9 +774,10 @@ class FinestraPrincipal(QMainWindow):
         accio("quant_a", _("&Quant a Noto…"), [], self.mostra_quant_a, ajuda)
         accio("quant_a_qt", _("Quant a Q&t…"), [], lambda: QMessageBox.aboutQt(self), ajuda)
 
+        menus = submenus(self.menuBar())
         for a in self.menuBar().actions():
-            if a.menu() is not None:
-                seccions_en_submenus(a.menu())
+            if a in menus:
+                seccions_en_submenus(menus[a])
 
         self._crea_barra()
 
@@ -943,15 +952,18 @@ class FinestraPrincipal(QMainWindow):
 
     def _entrades_accions(self) -> list[Entrada]:
         entrades = []
+        menus = submenus(self.menuBar())
         def accions_de(menu, cami):
             for a in menu.actions():
-                if a.menu() is not None:  # un submenú (Visualitza › Tema)
-                    yield from accions_de(a.menu(), cami + " › " + a.text().replace("&", ""))
+                if a in menus:  # un submenú (Visualitza › Tema)
+                    yield from accions_de(menus[a], cami + " › " + a.text().replace("&", ""))
                 else:
                     yield a, cami
 
         for menu in self.menuBar().actions():
-            for a, nom_menu in accions_de(menu.menu(), menu.text().replace("&", "")):
+            if menu not in menus:
+                continue
+            for a, nom_menu in accions_de(menus[menu], menu.text().replace("&", "")):
                 if a.isSeparator() or not a.isEnabled() or not a.objectName():
                     continue
                 titol = a.text().replace("&&", "\0").replace("&", "").replace("\0", "&")
