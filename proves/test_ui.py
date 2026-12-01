@@ -1922,6 +1922,34 @@ class LecturaAlPanell(BaseFinestra):
         self.assertEqual(c.element.cami.name, "anna-puig.md")
         self.assertEqual(c.enrere, [])
 
+    def test_el_menu_obre_el_document_de_l_editor(self):
+        obert = self.f.element
+        c = self.f.consulta
+        self.assertFalse(c.isVisible())
+        self.f.a_consulta_lectura.trigger()  # Visualitza → Panell de consulta en mode lectura
+        self.assertTrue(c.isVisible() and c.en_lectura())
+        self.assertIs(c.element, obert)
+        self.assertTrue(self.f.a_lectura_panell.isChecked())
+        self.f.a_consulta_lectura.trigger()  # desmarcat: el text del fitxer, el mateix document
+        self.assertFalse(c.en_lectura() or self.f.a_lectura_panell.isChecked())
+        self.assertIs(c.element, obert)
+
+    def test_el_boto_del_panell_nomes_canvia_el_mode(self):
+        anna = self.fitxa("anna-puig.md")
+        self.f.consulta_element(anna)
+        self.f.a_lectura_panell.trigger()
+        c = self.f.consulta
+        self.assertTrue(c.en_lectura() and self.f.a_consulta_lectura.isChecked())
+        self.assertIs(c.element, anna)  # no hi posa el de l'editor
+
+    def test_al_menu_del_boto_dret_de_l_editor(self):
+        accions = self.f.editor.menu_contextual(QPoint(5, 5)).actions()
+        self.assertIn(self.f.accions["llegeix_document"], accions)
+        self.assertNotIn(self.f.accions["llegeix_document"], self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
+        self.f.accions["llegeix_document"].trigger()
+        self.assertTrue(self.f.consulta.en_lectura())
+        self.assertIs(self.f.consulta.element, self.f.element)
+
     def test_cerca_no_s_obre_a_la_lectura(self):
         self.f.llegeix_document()
         self.assertFalse(self.f.consulta.mostra_cerca())
@@ -2239,6 +2267,53 @@ class CompilacioUI(BaseFinestra):
         self.assertTrue(d2.opcions().salt_de_pagina)
         d.close()
         d2.close()
+
+    def test_exporta_el_document_obert(self):
+        from noto.nucli import compilacio as comp
+        c = self.capitol("5-proleg.md")
+        abans = c.cami.read_bytes()
+        self.f.obre_element(c)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " Encara no desat.")
+        self.assertIn(self.f.accions["exporta_document"], self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+        desti = self.tmp / "proleg.md"
+        demanat = []
+        self.f.demana_exportacio = lambda e: demanat.append(e) or (comp.Opcions(), desti)
+        self.f.accions["exporta_document"].trigger()
+        self.assertEqual(demanat, [c])
+        text = desti.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith('---\ntitle: "Pròleg"'))
+        self.assertIn("Encara no desat.", text)
+        self.assertNotIn("[[", text)
+        self.assertNotIn("# Pròleg", text)  # el títol és a les metadades
+        self.assertNotIn("Lorem ipsum dolor sit amet, consectetur", text)  # només aquest capítol
+        self.assertEqual(c.cami.read_bytes(), abans)
+
+    def test_exporta_una_fitxa(self):
+        from noto.nucli import compilacio as comp
+        anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")
+        self.f.obre_element(anna)
+        desti = self.tmp / "anna.md"
+        self.f.demana_exportacio = lambda e: (comp.Opcions(), desti)
+        self.assertTrue(self.f.exporta_document())
+        self.assertIn("Germana de Neus Roig.", desti.read_text(encoding="utf-8"))
+
+    def test_exporta_no_desa_dins_del_projecte_com_a_md(self):
+        from noto.nucli import compilacio as comp
+        desti = self.projecte / "proleg.md"
+        self.f.demana_exportacio = lambda e: (comp.Opcions(), desti)
+        self.assertFalse(self.f.exporta_document())
+        self.assertFalse(desti.exists())
+        self.assertEqual(len(self.missatges), 1)
+
+    def test_dialeg_d_un_document(self):
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        d = DialegCompila("La casa del pou", self.tmp, config(), document="Anna Puig", capitol=False)
+        self.assertEqual(d.windowTitle(), "Exporta el document")
+        self.assertEqual(d.desti().stem, "anna-puig")
+        self.assertTrue(d.x_titols.isHidden() and d.x_salt.isHidden() and d.c_escenes.isHidden())
+        d.close()
 
     def test_dialeg_tria_capitols(self):
         from PySide6.QtWidgets import QDialog

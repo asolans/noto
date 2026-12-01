@@ -438,8 +438,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_barra.blockSignals(False)
         self.barra.setVisible(self.a_barra.isChecked())
         lectura = config().value("finestra/consulta_lectura", False) not in (False, "false")
-        self.a_consulta_lectura.setChecked(lectura)
-        self.consulta.posa_lectura(lectura)
+        self._posa_mode_lectura(lectura)
         a_sota = config().value("finestra/consulta_a_sota", False) not in (False, "false")
         self.a_consulta_a_sota.setChecked(a_sota)
         # Abans de restaurar les mides, que són per l'ordre dels panells.
@@ -513,6 +512,9 @@ class FinestraPrincipal(QMainWindow):
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
         self.a_tanca_document = accio("tanca_document", _("&Tanca el document"), [S.Close, "Ctrl+W"],
                                       lambda: self.tanca_document(), fitxer)
+        # Al grup del document, i no al d'Exporta: Compila el manuscrit hi queda sol, a la vista.
+        accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document, fitxer)
+        self.editor.accio_exporta = self.accions["exporta_document"]
         fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
                                    lambda: self.desa_instantania(), fitxer)
@@ -690,12 +692,18 @@ class FinestraPrincipal(QMainWindow):
             "consulta_lectura", _("Panell de consulta en mode &lectura"), [], self._consulta_lectura, vista,
             checkable=True,
         )
+        # El botó de la capçalera del panell només canvia el mode del que s'hi veu; el del menú
+        # també hi posa el document de l'editor. Es marquen tots dos alhora (`_posa_mode_lectura`).
+        self.a_lectura_panell = QAction(self.a_consulta_lectura.text().replace("&", ""), self, checkable=True)
+        self.a_lectura_panell.setObjectName("consulta_lectura")  # la icona
+        self.a_lectura_panell.triggered.connect(self._posa_mode_lectura)
         accio("llegeix_document", _("Lle&geix el document al panell"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
+        self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
         # L'historial del panell: Alt+← i Alt+→ amb el teclat al panell (`PanellConsulta.eventFilter`).
         accio("consulta_enrere", _("Enrere al panell de consulta"), [], self.consulta_enrere, vista)
         accio("consulta_endavant", _("Endavant al panell de consulta"), [], self.consulta_endavant, vista)
         self.consulta.posa_accions(self.accions["consulta_enrere"], self.accions["consulta_endavant"],
-                                   self.a_consulta_lectura, self.a_consulta_costat, self.a_consulta_dalt_baix)
+                                   self.a_lectura_panell, self.a_consulta_costat, self.a_consulta_dalt_baix)
         self._actualitza_historial_consulta()
         vista.addSection(_("Composició"))
         accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
@@ -1554,19 +1562,31 @@ class FinestraPrincipal(QMainWindow):
                 self.editor.setFocus()
             self.consulta.setVisible(visible and not self.a_concentracio.isChecked())
 
-    def _consulta_lectura(self, actiu: bool) -> None:
-        """Visualitza → Panell de consulta en mode lectura (el botó del panell): el document
-        formatat, com es llegirà (§24), o el text tal com és al fitxer."""
+    def _posa_mode_lectura(self, actiu: bool) -> None:
+        """El panell de consulta en mode lectura (el document formatat, com es llegirà, §24) o
+        amb el text tal com és al fitxer. És el botó de la capçalera del panell."""
         config().setValue("finestra/consulta_lectura", actiu)
+        for a in (self.a_consulta_lectura, self.a_lectura_panell):
+            a.blockSignals(True)
+            a.setChecked(actiu)
+            a.blockSignals(False)
         self.consulta.posa_lectura(actiu)
 
+    def _consulta_lectura(self, actiu: bool) -> None:
+        """Visualitza → Panell de consulta en mode lectura: en marcar-lo, el panell s'obre amb
+        el document de l'editor, formatat; en desmarcar-lo, torna al text del fitxer."""
+        if actiu and self.element is not None:
+            self.llegeix_document()
+        else:
+            self._posa_mode_lectura(actiu)
+
     def llegeix_document(self) -> bool:
-        """Ctrl+Alt+L: el document de l'editor, formatat, al panell de consulta."""
+        """Ctrl+Alt+L (i el menú del botó dret de l'editor): el document de l'editor,
+        formatat, al panell de consulta."""
         if self.element is None:
             self.statusBar().showMessage(_("No hi ha cap document obert per llegir."), 4000)
             return False
-        if not self.a_consulta_lectura.isChecked():
-            self.a_consulta_lectura.trigger()
+        self._posa_mode_lectura(True)
         return self.consulta_element(self.element)
 
     def _consulta_a_sota(self, a_sota: bool) -> None:
@@ -2992,10 +3012,7 @@ class FinestraPrincipal(QMainWindow):
         capitols = triats[0] if triats else None
         if self.element is not None and self.editor.document().isModified():
             self._sincronitza_model()  # el que es veu a l'editor, encara que no s'hagi desat
-        if desti.resolve().is_relative_to(self.projecte.arrel.resolve()) and desti.suffix == ".md":
-            QMessageBox.warning(self, _("Compila el manuscrit"), _(
-                "El text compilat no es pot desar dins del projecte com a .md: "
-                "es llegiria com un capítol o una fitxa. Tria una altra carpeta."))
+        if not self._desti_md_valid(desti, _("Compila el manuscrit")):
             return False
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # pandoc, amb el llibre gran, triga ~1 s
         try:
@@ -3021,6 +3038,56 @@ class FinestraPrincipal(QMainWindow):
             caixa.setDetailedText(resum_avisos(resultat, maxim=200))
             caixa.exec()
         self.statusBar().showMessage(missatge, 8000)
+        return True
+
+    def _desti_md_valid(self, desti: Path, titol: str) -> bool:
+        """Un `.md` compilat no es pot desar dins del projecte ni del vault: es llegiria com
+        un capítol, una fitxa o una nota."""
+        if desti.suffix != ".md":
+            return True
+        for arrel in (self.projecte.arrel if self.projecte is not None else None, self.vault):
+            if arrel is not None and desti.resolve().is_relative_to(arrel.resolve()):
+                QMessageBox.warning(self, titol, _(
+                    "El text compilat no es pot desar dins del projecte ni del vault com a .md: "
+                    "es llegiria com un capítol, una fitxa o una nota. Tria una altra carpeta."))
+                return False
+        return True
+
+    def demana_exportacio(self, element: Element) -> tuple[comp.Opcions, Path] | None:
+        """El diàleg d'Exporta el document: (opcions, fitxer de sortida), o None."""
+        carpeta = Path(str(config().value("compilacio/carpeta", element.arrel.absolute().parent)))
+        titol_projecte = self.projecte.titol if self.projecte is not None else element.titol
+        dialeg = DialegCompila(titol_projecte, carpeta, config(), self, document=element.titol,
+                               capitol=isinstance(element, Capitol))
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return dialeg.valors()
+
+    def exporta_document(self) -> bool:
+        """Fitxer → Exporta el document (i el menú del botó dret de l'editor): el document de
+        l'editor, sol, en el format que es triï (§13). No desa ni toca cap fitxer (P3)."""
+        element = self.element
+        if element is None:
+            self.statusBar().showMessage(_("No hi ha cap document obert per exportar."), 4000)
+            return False
+        valors = self.demana_exportacio(element)
+        if valors is None:
+            return False
+        opcions, desti = valors
+        if self.editor.document().isModified():
+            self._sincronitza_model()  # el que es veu a l'editor, encara que no s'hagi desat
+        if not self._desti_md_valid(desti, _("Exporta el document")):
+            return False
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            resultat = comp.compila_document(element, opcions, self.projecte)
+            comp.exporta(resultat, desti)
+        except (comp.ErrorExportacio, OSError) as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, _("No s'ha pogut exportar"), str(e))
+            return False
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage(_("S'ha exportat «{}» a {}.").format(element.titol, desti), 8000)
         return True
 
     # ------------------------------------------------------------ gestió del projecte

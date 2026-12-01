@@ -45,12 +45,19 @@ PARAGRAFS = [
 
 class DialegCompila(QDialog):
     """`capitols`: (títol, estat, triat) de cada capítol, en l'ordre del manuscrit; sense,
-    no es mostra la llista i es compilen tots."""
+    no es mostra la llista i es compilen tots.
+
+    Amb `document` (el títol del document de l'editor) és *Exporta el document*: un sol
+    document, sense la llista, sense el títol de cada capítol ni el salt de pàgina; les
+    escenes, només si `capitol`. El nom del fitxer és el del document."""
 
     def __init__(self, titol_projecte: str, carpeta: Path, cfg: QSettings, parent=None,
-                 capitols: list[tuple[str, str, bool]] | None = None):
+                 capitols: list[tuple[str, str, bool]] | None = None,
+                 document: str | None = None, capitol: bool = True):
         super().__init__(parent)
-        self.setWindowTitle(_("Compila el manuscrit"))
+        self.document = document
+        self.titol = _("Exporta el document") if document is not None else _("Compila el manuscrit")
+        self.setWindowTitle(self.titol)
         self.cfg = cfg
         self.te_pandoc = comp.pandoc() is not None
 
@@ -126,9 +133,13 @@ class DialegCompila(QDialog):
         capsa_c.setContentsMargins(0, 0, 0, 0)
         capsa_c.addWidget(self.l_capitols)
         capsa_c.addLayout(fila_c)
-        if capitols:
+        if capitols and document is None:
             form.addRow(_("Capít&ols:"), w_capitols)
             form.labelForField(w_capitols).setBuddy(self.l_capitols)
+        if document is not None:
+            form.setRowVisible(self.x_titols, False)
+            form.setRowVisible(self.x_salt, False)
+            form.setRowVisible(self.c_escenes, capitol)
 
         capa = QVBoxLayout(self)
         capa.addLayout(form)
@@ -137,7 +148,8 @@ class DialegCompila(QDialog):
             avis.setWordWrap(True)
             capa.addWidget(avis)
         botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
-        self.b_compila = botons.addButton(_("&Compila"), QDialogButtonBox.ButtonRole.AcceptRole)
+        self.b_compila = botons.addButton(_("&Exporta") if document is not None else _("&Compila"),
+                                          QDialogButtonBox.ButtonRole.AcceptRole)
         botons.accepted.connect(self.accept)
         botons.rejected.connect(self.reject)
         capa.addWidget(botons)
@@ -151,7 +163,8 @@ class DialegCompila(QDialog):
         if format_ != "md" and not self.te_pandoc:
             format_ = "md"
         self._tria_dades(self.c_format, format_)
-        self.e_desti.setText(str(carpeta / f"{slug(titol_projecte)}.{self.format()}"))
+        nom = slug(document if document is not None else titol_projecte) or slug(titol_projecte)
+        self.e_desti.setText(str(carpeta / f"{nom}.{self.format()}"))
         self.c_format.currentIndexChanged.connect(self._canvia_extensio)
         self.e_desti.textChanged.connect(self._actualitza_compila)
         self._actualitza_compila()
@@ -201,7 +214,7 @@ class DialegCompila(QDialog):
     def _tria(self) -> None:
         ext = self.format()
         cami, _filtre = QFileDialog.getSaveFileName(
-            self, _("Compila el manuscrit"), self.e_desti.text(), f"{comp.FORMATS[ext]} (*.{ext})"
+            self, self.titol, self.e_desti.text(), f"{comp.FORMATS[ext]} (*.{ext})"
         )
         if cami:
             if Path(cami).suffix.lower() != "." + ext:

@@ -278,3 +278,23 @@ class PandocDelPaquet(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Document(AmbProjecte):
+    def test_un_capitol_amb_el_titol_a_les_metadades(self):
+        p = self.capitols("---\ntitol: El pou\n---\n\n# El pou\n\nText[^a].\n\n[^a]: Nota.\n", "Un altre.\n")
+        r = comp.compila_document(p.capitols[0], comp.Opcions(), p)
+        self.assertEqual(r.text, '---\ntitle: "El pou"\nauthor: "Anna"\nlang: "ca"\n---\n\nText[^1].\n\n[^1]: Nota.\n')
+
+    def test_una_fitxa(self):
+        p = self.capitols("Text.\n")
+        (self.arrel / "llocs").mkdir()
+        (self.arrel / "llocs" / "mas.md").write_text(
+            "---\ntitol: El mas\n---\nVa ser de l'[[Anna Puig|Anna]].%% x %%\n![[foto.png]]\n",
+            encoding="utf-8", newline="\n")
+        p = Projecte.obre(self.arrel)
+        mas = next(f for f in p.fitxes if f.cami.name == "mas.md")
+        r = comp.compila_document(mas, comp.Opcions(), p)
+        self.assertEqual(r.text, '---\ntitle: "El mas"\nauthor: "Anna"\nlang: "ca"\n---\n\n'
+                                 "Va ser de l'Anna.\n\n(imatge: foto.png)\n")
+

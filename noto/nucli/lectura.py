@@ -2,8 +2,9 @@
 
 Un capítol es veu com quedarà compilat (§13): el mateix procés, amb les marques de
 revisió acceptades, sense comentaris ni notes `%% %%` i amb les escenes separades per una
-ratlla. Una fitxa, una nota del vault o `projecte.md` passen per la mateixa neteja, però
-els enllaços `[[…]]` continuen sent enllaços (`ESQUEMA`), per seguir-los mentre es llegeix.
+ratlla. Una fitxa, una nota del vault o `projecte.md` passen per `compila_nota`, la mateixa
+neteja que en exportar-les, però els enllaços `[[…]]` continuen sent enllaços (`ESQUEMA`),
+per seguir-los mentre es llegeix.
 
 El resultat és el Markdown que entén Qt (`QTextDocument.setMarkdown`, CommonMark amb
 algunes extensions de GitHub). El que Qt no fa, ho fa aquí: les notes al peu van al final,
@@ -19,28 +20,14 @@ import re
 from dataclasses import dataclass, field
 
 from . import notes_peu
-from .compilacio import (
-    _MARCADOR,
-    _RE_CRITIC,
-    _RE_MARCADOR,
-    Opcions,
-    _accepta,
-    _aplica,
-    _cada_linia_un_paragraf,
-    _linia_sencera,
-    compila_capitol,
-    linies_tallades,
-)
+from .compilacio import Opcions, _aplica, compila_capitol, compila_nota
 from .document import Document
-from .enllacos import Enllac, troba as troba_enllacos
-from .marques import BLOC_CODI, CODI, COMENTARI, NOTA, zones as calcula_zones
-from .portar import _referencia_imatge
+from .enllacos import Enllac
 from .projecte import Capitol, Element
 
 # Els enllaços que es poden seguir: `noto-enllac:<n>`, l'enllaç n de `Lectura.enllacos`.
 ESQUEMA = "noto-enllac"
 
-_RE_TITOL_1 = re.compile(r"^[ \t]{0,3}#[ \t]")
 _RE_ESPECIALS = re.compile(r"([\\\[\]*_`<>])")
 
 
@@ -66,41 +53,15 @@ def de_capitol(capitol: Capitol, text: str) -> Lectura:
 
 
 def de_nota(element: Element, text: str) -> Lectura:
-    """Una fitxa o una nota: la mateixa neteja que un capítol, sense escenes, amb el títol si
-    el cos no en porta cap i els enllaços `[[…]]` que es poden seguir."""
-    cos = Document.de_text(text).cos.replace("\r\n", "\n")
-    zones = calcula_zones(cos)
-    canvis: list[tuple[int, int, str]] = []
-    codi: list[str] = []
-    for z in zones:
-        if z.tipus in (COMENTARI, NOTA):
-            canvis.append(_linia_sencera(cos, z.inici, z.fi, ""))
-        elif z.tipus in (CODI, BLOC_CODI):
-            tros = cos[z.inici : z.fi]
-            codi.append(tros)
-            salt = "\n" if tros.endswith("\n") else ""
-            canvis.append((z.inici, z.fi, _MARCADOR.format(len(codi) - 1) + salt))
+    """Una fitxa o una nota: la neteja de la compilació (`compila_nota`), amb el títol si el
+    cos no en porta cap i els enllaços `[[…]]` que es poden seguir."""
     enllacos: list[Enllac] = []
-    for l in troba_enllacos(cos, zones):
-        if l.adjunt:
-            canvis.append((l.inici, l.fi, _referencia_imatge(l.desti)))
-        else:
-            canvis.append((l.inici, l.fi, f"[{_escapa(l.visible)}]({ESQUEMA}:{len(enllacos)})"))
-            enllacos.append(l)
-    nou = _RE_CRITIC.sub(_accepta, _aplica(cos, canvis))
 
-    linies = nou.split("\n")
-    if not linies_tallades(linies):
-        linies = _cada_linia_un_paragraf(linies)
-    nou = "\n".join(linies)
-    nou = re.sub(r"(?<=\S) {2,}(?=\S)", " ", nou)
-    nou = re.sub(r"^[ \t]+$|(?<=\S) $", "", nou, flags=re.M)
-    nou = re.sub(r"\n{3,}", "\n\n", nou).strip("\n")
-    nou = _RE_MARCADOR.sub(lambda m: codi[int(m.group(1))].rstrip("\n"), nou)
-    primera = next((l for l in nou.split("\n") if l.strip()), "")
-    if not _RE_TITOL_1.match(primera):
-        nou = f"# {_escapa(element.titol)}\n\n{nou}" if nou else f"# {_escapa(element.titol)}"
-    return Lectura(notes_al_final(nou), enllacos)
+    def enllac(l: Enllac) -> str:
+        enllacos.append(l)
+        return f"[{_escapa(l.visible)}]({ESQUEMA}:{len(enllacos) - 1})"
+
+    return Lectura(notes_al_final(compila_nota(element, text, enllac=enllac)), enllacos)
 
 
 def notes_al_final(text: str) -> str:

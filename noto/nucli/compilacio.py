@@ -21,11 +21,13 @@ import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from . import fitxer
-from .enllacos import troba as troba_enllacos
-from .marques import BLOC_CODI, CODI, COMENTARI, NOTA
-from .projecte import Capitol, Projecte
+from .document import Document
+from .enllacos import Enllac, troba as troba_enllacos
+from .marques import BLOC_CODI, CODI, COMENTARI, NOTA, zones as calcula_zones
+from .projecte import Capitol, Element, Projecte
 
 # Com es veuen les escenes al text compilat.
 ESCENES_SEPARADOR = "separador"  # una ratlla (`* * *`) entre escenes
@@ -224,6 +226,76 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
             if z is None or z.tipus not in (COMENTARI, NOTA):
                 avisos.append(Avis(capitol.relatiu, _num_linia(cos, m.start()), tipus, _linia_de(cos, m.start())))
     return text
+
+
+def compila_document(element: Element, opcions: Opcions | None = None,
+                     projecte: Projecte | None = None) -> Resultat:
+    """Un sol document (Exporta el document, §13): un capítol, com a la compilació; una fitxa
+    o una nota del vault, amb `compila_nota`. El títol del document va a les metadades de
+    pandoc (`title`), amb l'autor i l'idioma del projecte, i no com a `#` al text."""
+    opcions = opcions or Opcions()
+    avisos: list[Avis] = []
+    if isinstance(element, Capitol):
+        sense_titol = Opcions(opcions.escenes, opcions.paragrafs, titols_capitol=False)
+        cos = compila_capitol(element, sense_titol, avisos, notes=[0])
+    else:
+        cos = compila_nota(element, element.document.text(), titol=False)
+    camps = [("title", element.titol)]
+    if projecte is not None and projecte.autor:
+        camps.append(("author", projecte.autor))
+    if projecte is not None and projecte.idioma:
+        camps.append(("lang", projecte.idioma))
+    capcalera = "---\n" + "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in camps) + "\n---"
+    return Resultat(capcalera + "\n\n" + cos + "\n", 1 if isinstance(element, Capitol) else 0, avisos)
+
+
+_RE_TITOL_1 = re.compile(r"^[ \t]{0,3}#[ \t]")
+
+
+def _imatge(desti: str) -> str:
+    """Un adjunt `![[…]]` d'una nota, com a text: `(imatge: nom)` (com en portar, §22)."""
+    return f"(imatge: {Path(desti.replace(chr(92), '/')).name or desti})"
+
+
+def compila_nota(element: Element, text: str, titol: bool = True,
+                 enllac: Callable[[Enllac], str] | None = None) -> str:
+    """Una fitxa, una nota del vault o `projecte.md` (el contingut `text`) amb la neteja d'un
+    capítol, sense escenes: sense capçalera YAML, comentaris ni notes `%% %%`, les marques de
+    revisió acceptades, els adjunts com a `(imatge: nom)` i els paràgrafs de manera
+    automàtica. Els enllaços, el text que es veu o el que torni `enllac`. Amb `titol`, el
+    títol del document va a dalt com a `#` si el cos no comença amb una capçalera `#`."""
+    cos = Document.de_text(text).cos.replace("\r\n", "\n")
+    zones = calcula_zones(cos)
+    canvis: list[tuple[int, int, str]] = []
+    codi: list[str] = []
+    for z in zones:
+        if z.tipus in (COMENTARI, NOTA):
+            canvis.append(_linia_sencera(cos, z.inici, z.fi, ""))
+        elif z.tipus in (CODI, BLOC_CODI):
+            tros = cos[z.inici : z.fi]
+            codi.append(tros)
+            salt = "\n" if tros.endswith("\n") else ""
+            canvis.append((z.inici, z.fi, _MARCADOR.format(len(codi) - 1) + salt))
+    for l in troba_enllacos(cos, zones):
+        if l.adjunt:
+            canvis.append((l.inici, l.fi, _imatge(l.desti)))
+        else:
+            canvis.append((l.inici, l.fi, enllac(l) if enllac is not None else l.visible))
+    nou = _RE_CRITIC.sub(_accepta, _aplica(cos, canvis))
+    linies = nou.split("\n")
+    if not linies_tallades(linies):
+        linies = _cada_linia_un_paragraf(linies)
+    nou = "\n".join(linies)
+    nou = re.sub(r"(?<=\S) {2,}(?=\S)", " ", nou)
+    nou = re.sub(r"^[ \t]+$|(?<=\S) $", "", nou, flags=re.M)
+    nou = re.sub(r"\n{3,}", "\n\n", nou).strip("\n")
+    nou = _RE_MARCADOR.sub(lambda m: codi[int(m.group(1))].rstrip("\n"), nou)
+    if titol:
+        primera = next((l for l in nou.split("\n") if l.strip()), "")
+        if not _RE_TITOL_1.match(primera):
+            t = re.sub(r"([\\\[\]*_`<>])", r"\\\1", element.titol)
+            nou = f"# {t}\n\n{nou}" if nou else f"# {t}"
+    return nou
 
 
 def _numera_notes(text: str, notes: list[int]) -> str:
