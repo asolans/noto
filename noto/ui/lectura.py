@@ -1,0 +1,123 @@
+"""Vista de lectura del panell de consulta: el document formatat, com es llegirà (§24).
+
+El text el prepara el nucli (`noto.nucli.lectura`) i Qt el converteix (`setMarkdown`):
+cap dependència nova. Només de lectura. Fa servir la lletra, la columna i els colors de
+l'editor (la paleta), i es torna a pintar si canvia el tema.
+"""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QEvent, Qt, QUrl, Signal
+from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QTextBlockFormat, QTextCursor
+from PySide6.QtWidgets import QTextBrowser
+
+from ..nucli.lectura import ESQUEMA, Lectura
+from ..nucli.seccions import normalitza
+from .editor import MOSTRA_PROSA
+
+INTERLINIAT = 135  # %: més aire que l'editor, per llegir
+MARGE = 16  # píxels al voltant del text, perquè no toqui la vora del panell
+
+
+class VistaLectura(QTextBrowser):
+    enllac_seguit = Signal(object, bool)  # l'`Enllac`; True amb Ctrl (a l'editor)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setOpenLinks(False)
+        self.setOpenExternalLinks(False)
+        self.anchorClicked.connect(self._clic)
+        self.columna = 0  # caràcters; 0: tota l'amplada
+        self._lectura: Lectura | None = None
+        self._posant_marges = False
+        self.document().setDocumentMargin(MARGE)
+
+    # -- contingut
+
+    def posa(self, lectura: Lectura | None, conserva_posicio: bool = False) -> None:
+        barra = self.verticalScrollBar()
+        valor = barra.value() if conserva_posicio else 0
+        self._lectura = lectura
+        self._pinta()
+        barra.setValue(valor)
+
+    def text_markdown(self) -> str:
+        return self._lectura.text if self._lectura is not None else ""
+
+    def _pinta(self) -> None:
+        doc = self.document()
+        doc.setMarkdown(self._lectura.text if self._lectura is not None else "")
+        doc.setDocumentMargin(MARGE)
+        cursor = QTextCursor(doc)
+        cursor.select(QTextCursor.SelectionType.Document)
+        f = QTextBlockFormat()
+        f.setLineHeight(INTERLINIAT, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        cursor.mergeBlockFormat(f)
+
+    def _clic(self, url: QUrl) -> None:
+        if url.scheme() != ESQUEMA or self._lectura is None:
+            return
+        try:
+            enllac = self._lectura.enllacos[int(url.path())]
+        except (ValueError, IndexError):
+            return
+        ctrl = bool(QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier)
+        self.enllac_seguit.emit(enllac, ctrl)
+
+    def ves_a_seccio(self, seccio: str) -> bool:
+        """Posa a dalt la capçalera `seccio` (la darrera part de `A#B`). Els blocs (`^id`) no
+        es veuen a la lectura: False."""
+        if seccio.startswith("^"):
+            return False
+        cercat = normalitza(seccio.split("#")[-1])
+        bloc = self.document().firstBlock()
+        while bloc.isValid():
+            if bloc.blockFormat().headingLevel() > 0 and normalitza(bloc.text()) == cercat:
+                cursor = QTextCursor(bloc)
+                self.setTextCursor(cursor)
+                y = self.document().documentLayout().blockBoundingRect(bloc).top()
+                self.verticalScrollBar().setValue(int(y))
+                return True
+            bloc = bloc.next()
+        return False
+
+    # -- lletra i columna, com l'editor
+
+    def posa_font(self, font: QFont) -> None:
+        self.setFont(font)
+        self.document().setDefaultFont(font)
+        self._ajusta_marges()
+
+    def posa_columna(self, caracters: int) -> None:
+        self.columna = caracters
+        self._ajusta_marges()
+
+    def _ajusta_marges(self) -> None:
+        if self._posant_marges:
+            return
+        marge = 0
+        if self.columna > 0:
+            mides = QFontMetricsF(self.font())
+            text = math.ceil(mides.horizontalAdvance(MOSTRA_PROSA) / len(MOSTRA_PROSA) * self.columna)
+            text += 2 * math.ceil(self.document().documentMargin())
+            marge = max(0, (self.width() - self.verticalScrollBar().sizeHint().width() - text) // 2)
+        if self.viewportMargins().left() == marge:
+            return
+        self._posant_marges = True
+        try:
+            self.setViewportMargins(marge, 0, marge, 0)
+        finally:
+            self._posant_marges = False
+
+    def resizeEvent(self, event) -> None:
+        self._ajusta_marges()
+        super().resizeEvent(event)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
+            # El color dels enllaços es posa en convertir el Markdown: es torna a fer.
+            if self._lectura is not None:
+                self.posa(self._lectura, conserva_posicio=True)

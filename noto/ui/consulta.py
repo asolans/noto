@@ -3,7 +3,8 @@
 És només de lectura: el document obert continua sent un de sol, el de l'editor.
 Mostra el fitxer tal com és al disc i es refresca quan canvia (també quan es desa
 el que s'edita), conservant on s'era. També hi poden anar un PDF o una imatge del
-vault, que es veuen amb el visor (`visor.py`) en lloc de l'editor.
+vault, que es veuen amb el visor (`visor.py`) en lloc de l'editor. En mode lectura (§24), un
+document de text es veu formatat (`lectura.py`), com es llegirà.
 """
 
 from __future__ import annotations
@@ -17,12 +18,14 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, 
 
 from ..i18n import _
 from ..nucli import fitxer
+from ..nucli import lectura as nucli_lectura
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.projecte import Element
 from . import icones
 from .cerca import BarraCerca
 from .editor import Editor
+from .lectura import VistaLectura
 from .visor import NoEsPotMostrar, VisorPagines, obre
 
 # Com en la finestra: qui escriu un fitxer pot fer-ho en diversos passos.
@@ -64,6 +67,8 @@ class PanellConsulta(QWidget):
         super().__init__(parent)
         self.element: Element | FitxerConsultat | None = None
         self._resum: str | None = None
+        self._text: str | None = None  # el del disc, per a la lectura
+        self.mode_lectura = False
         self._icones: dict[QToolButton, str] = {}
 
         self.titol = QLabel()
@@ -103,6 +108,8 @@ class PanellConsulta(QWidget):
         self.pila = QStackedWidget()
         self.pila.addWidget(self.editor)
         self.pila.addWidget(self.visor)
+        self.lectura = VistaLectura()
+        self.pila.addWidget(self.lectura)
         # Ctrl+F amb el teclat al panell: la barra de cerca del text (el PDF en té una de seva).
         self.barra_cerca = BarraCerca(self.editor, substitucio=False)
         capsa.addLayout(capcalera)
@@ -144,13 +151,41 @@ class PanellConsulta(QWidget):
             self._pinta_icones()
 
     def dona_focus(self) -> None:
-        (self.visor.desplacament if self.es_fitxer() else self.editor).setFocus()
+        (self.visor.desplacament if self.es_fitxer() else self._vista_de_text()).setFocus()
+
+    def _vista_de_text(self) -> QWidget:
+        return self.lectura if self.mode_lectura else self.editor
+
+    def en_lectura(self) -> bool:
+        """Si es veu un document de text formatat."""
+        return self.mode_lectura and self.element is not None and not self.es_fitxer()
+
+    def posa_lectura(self, actiu: bool) -> None:
+        """Canvia entre el text tal com és al fitxer i la lectura formatada (§24)."""
+        if actiu == self.mode_lectura:
+            return
+        self.mode_lectura = actiu
+        if actiu:
+            self._amaga_cerca_del_text()
+        if self.element is None or self.es_fitxer():
+            return
+        if actiu:
+            self._pinta_lectura()
+        else:
+            self.lectura.posa(None)
+        self.pila.setCurrentWidget(self._vista_de_text())
+
+    def _pinta_lectura(self, conserva_posicio: bool = False) -> None:
+        if self._text is None or self.element is None or self.es_fitxer():
+            self.lectura.posa(None)
+            return
+        self.lectura.posa(nucli_lectura.prepara(self.element, self._text), conserva_posicio)
 
     def mostra_cerca(self) -> bool:
         """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""
         if self.es_fitxer():
             return self.visor.mostra_cerca()
-        if self.element is None:
+        if self.element is None or self.mode_lectura:
             return False
         self.barra_cerca.mostra()
         return True
@@ -159,7 +194,7 @@ class PanellConsulta(QWidget):
         """F3 (o Maj+F3) amb el teclat al panell."""
         if self.es_fitxer():
             self.visor.cerca_seguent(enrere)
-        elif self.element is not None:
+        elif self.element is not None and not self.mode_lectura:
             self.barra_cerca.seguent(enrere)
 
     def cerca_oberta(self) -> bool:
@@ -184,11 +219,13 @@ class PanellConsulta(QWidget):
             self.deixa.emit()
         self.element = None
         self._resum = None
+        self._text = None
         self._vigila()
         self.titol.setText(_("(cap document)"))
         self.titol.setToolTip("")
         self._amaga_cerca_del_text()
         self.editor.posa_text("")
+        self.lectura.posa(None)
         self.visor.buida()
         self.pila.setCurrentWidget(self.editor)
         self.b_fora.hide()
@@ -206,9 +243,11 @@ class PanellConsulta(QWidget):
             self.deixa.emit()
         self.element = FitxerConsultat(cami, arrel)
         self._resum = _marca(cami)
+        self._text = None
         self._vigila()
         self._amaga_cerca_del_text()
         self.editor.posa_text("")
+        self.lectura.posa(None)
         self.visor.posa_font(font)
         self.pila.setCurrentWidget(self.visor)
         self.b_fora.show()
@@ -223,17 +262,18 @@ class PanellConsulta(QWidget):
                 self.deixa.emit()
             if self.es_fitxer():
                 self.visor.buida()
-            self.pila.setCurrentWidget(self.editor)
             self.b_fora.hide()
             self.element = element
             self._resum = None
+            self.pila.setCurrentWidget(self._vista_de_text())
             if not self.refresca():
                 return False
             self.editor.moveCursor(self.editor.textCursor().MoveOperation.Start)
             self.editor.verticalScrollBar().setValue(0)
+            self.lectura.verticalScrollBar().setValue(0)
         else:
             self.refresca()
-        if escena is not None:
+        if escena is not None and not self.mode_lectura:
             self.ves_a_escena(escena)
         return True
 
@@ -260,6 +300,9 @@ class PanellConsulta(QWidget):
             self.titol.setText(_("{} (no és UTF-8)").format(e.titol))
             return False
         self._resum = empremta.resum
+        self._text = text
+        if self.mode_lectura:
+            self._pinta_lectura(conserva_posicio=True)
         cursor, desplacament = self.editor.textCursor().position(), self.editor.verticalScrollBar().value()
         self.editor.posa_text(text)
         c = self.editor.textCursor()

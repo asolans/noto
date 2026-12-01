@@ -1,0 +1,93 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from noto.nucli import lectura
+from noto.nucli.projecte import Projecte
+
+
+class AmbProjecte(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.arrel = Path(self._tmp.name) / "llibre"
+        (self.arrel / "manuscrit").mkdir(parents=True)
+        (self.arrel / "personatges").mkdir()
+        (self.arrel / "projecte.md").write_text("---\ntitol: Llibre\n---\n", encoding="utf-8", newline="\n")
+        (self.arrel / "manuscrit" / "10-pou.md").write_text(
+            "---\ntitol: El pou\n---\n\nVell.\n", encoding="utf-8", newline="\n")
+        (self.arrel / "personatges" / "anna.md").write_text(
+            "---\ntitol: Anna Puig\n---\nVella.\n", encoding="utf-8", newline="\n")
+        self.projecte = Projecte.obre(self.arrel)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    @property
+    def capitol(self):
+        return self.projecte.capitols[0]
+
+    @property
+    def fitxa(self):
+        return next(e for e in self.projecte.fitxes if e.relatiu == "personatges/anna.md")
+
+
+class Capitol(AmbProjecte):
+    def test_com_quedara_compilat(self):
+        text = ("---\ntitol: El pou\n---\n\n### Arribada\n<!-- pov: Anna -->\n"
+                "L'[[Anna Puig|Anna]] arriba{++ tard++}.%% revisar %%\n### Nit\nDorm.\n")
+        l = lectura.prepara(self.capitol, text)
+        self.assertEqual(l.text, "# El pou\n\nL'Anna arriba tard.\n\n* * *\n\nDorm.")
+        self.assertEqual(l.enllacos, [])
+
+    def test_no_toca_el_model(self):
+        lectura.prepara(self.capitol, "---\ntitol: El pou\n---\nNou.\n")
+        self.assertEqual(self.capitol.document.cos.strip(), "Vell.")
+
+    def test_notes_al_final(self):
+        l = lectura.prepara(self.capitol, "---\ntitol: El pou\n---\nText[^a] i més[^b].\n\n[^b]: Segona.\n[^a]: Primera.\n")
+        self.assertEqual(l.text, "# El pou\n\nText<sup>1</sup> i més<sup>2</sup>.\n\n* * *\n\n1. Primera.\n2. Segona.")
+
+
+class Nota(AmbProjecte):
+    def test_enllacos_que_es_poden_seguir(self):
+        l = lectura.prepara(self.fitxa, "---\ntitol: Anna Puig\n---\nViu al [[el pou#Fons|pou]] i [[Mas]].\n")
+        self.assertEqual(l.text, f"# Anna Puig\n\nViu al [pou]({lectura.ESQUEMA}:0) i [Mas]({lectura.ESQUEMA}:1).")
+        self.assertEqual([(e.desti, e.seccio) for e in l.enllacos], [("el pou", "Fons"), ("Mas", None)])
+
+    def test_no_dobla_el_titol(self):
+        l = lectura.prepara(self.fitxa, "# Anna\n\nText.\n")
+        self.assertEqual(l.text, "# Anna\n\nText.")
+
+    def test_imatges_comentaris_i_revisio(self):
+        text = "Una {~~vella~>nova~~} foto:<!-- x -->\n\n![[carpeta/foto.png|300]]\n\n%% per a mi %%\n"
+        self.assertEqual(lectura.prepara(self.fitxa, text).text,
+                         "# Anna Puig\n\nUna nova foto:\n\n(imatge: foto.png)")
+
+    def test_el_codi_no_es_toca(self):
+        l = lectura.prepara(self.fitxa, "# A\n\n`[[no]] {++x++}`\n\n```\n%% tampoc %%\n```\n")
+        self.assertEqual(l.text, "# A\n\n`[[no]] {++x++}`\n\n```\n%% tampoc %%\n```")
+        self.assertEqual(l.enllacos, [])
+
+    def test_cada_linia_un_paragraf(self):
+        self.assertEqual(lectura.prepara(self.fitxa, "# A\nU.\nDos.\n").text, "# A\n\nU.\n\nDos.")
+
+    def test_caracters_especials_del_text_visible(self):
+        l = lectura.prepara(self.fitxa, "# A\n\n[[x|*b*]]\n")
+        self.assertIn(r"[\*b\*]", l.text)
+
+
+class NotesAlFinal(unittest.TestCase):
+    def test_sense_definicions_no_canvia(self):
+        self.assertEqual(lectura.notes_al_final("Text[^1]."), "Text[^1].")
+
+    def test_paragrafs_de_la_nota(self):
+        text = "A[^1].\n\n[^1]: U.\n\n    Dos.\n"
+        self.assertEqual(lectura.notes_al_final(text), "A<sup>1</sup>.\n\n* * *\n\n1. U.\n\n   Dos.")
+
+    def test_nota_citada_dues_vegades(self):
+        self.assertEqual(lectura.notes_al_final("A[^x] B[^x].\n\n[^x]: N.\n"),
+                         "A<sup>1</sup> B<sup>1</sup>.\n\n* * *\n\n1. N.")
+
+
+if __name__ == "__main__":
+    unittest.main()

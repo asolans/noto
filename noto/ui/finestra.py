@@ -347,6 +347,9 @@ class FinestraPrincipal(QMainWindow):
             _("El panell de consulta és només per llegir: s'escriu a l'editor."), 4000))
         self.consulta.editor.enllac_seguit.connect(
             lambda e, consulta: self.segueix_enllac(e, self.consulta.element, consulta=consulta, des_del_panell=True))
+        # A la lectura (§24), un clic segueix l'enllaç al mateix panell; Ctrl+clic, a l'editor.
+        self.consulta.lectura.enllac_seguit.connect(
+            lambda e, ctrl: self.segueix_enllac(e, self.consulta.element, consulta=not ctrl, des_del_panell=True))
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
@@ -432,6 +435,9 @@ class FinestraPrincipal(QMainWindow):
         self.a_barra.setChecked(config().value("finestra/barra", True) not in (False, "false"))
         self.a_barra.blockSignals(False)
         self.barra.setVisible(self.a_barra.isChecked())
+        lectura = config().value("finestra/consulta_lectura", False) not in (False, "false")
+        self.a_consulta_lectura.setChecked(lectura)
+        self.consulta.posa_lectura(lectura)
         a_sota = config().value("finestra/consulta_a_sota", False) not in (False, "false")
         self.a_consulta_a_sota.setChecked(a_sota)
         # Abans de restaurar les mides, que són per l'ordre dels panells.
@@ -678,7 +684,12 @@ class FinestraPrincipal(QMainWindow):
             "consulta_dalt_baix", _("Panell de consulta a &dalt o a baix"), [],
             lambda: self.mou_consulta(vertical=True), vista,
         )
-        self.consulta.posa_accions(self.a_consulta_costat, self.a_consulta_dalt_baix)
+        self.a_consulta_lectura = accio(
+            "consulta_lectura", _("Panell de consulta en mode &lectura"), [], self._consulta_lectura, vista,
+            checkable=True,
+        )
+        accio("llegeix_document", _("Lle&geix el document al panell"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
+        self.consulta.posa_accions(self.a_consulta_lectura, self.a_consulta_costat, self.a_consulta_dalt_baix)
         vista.addSection(_("Composició"))
         accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
         accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio, vista)
@@ -1027,6 +1038,8 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_font(font)
         self.consulta.editor.posa_columna(p.columna)
         self.consulta.editor.posa_espai_paragrafs(p.espai_paragrafs)
+        self.consulta.lectura.posa_font(font)
+        self.consulta.lectura.posa_columna(p.columna)
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure, p.maquina_mode)
         mode = p.maquina_mode if p.maquina_escriure else "classic"
@@ -1533,6 +1546,21 @@ class FinestraPrincipal(QMainWindow):
             if not visible and self.consulta.isAncestorOf(QApplication.focusWidget()):
                 self.editor.setFocus()
             self.consulta.setVisible(visible and not self.a_concentracio.isChecked())
+
+    def _consulta_lectura(self, actiu: bool) -> None:
+        """Visualitza → Panell de consulta en mode lectura (el botó del panell): el document
+        formatat, com es llegirà (§24), o el text tal com és al fitxer."""
+        config().setValue("finestra/consulta_lectura", actiu)
+        self.consulta.posa_lectura(actiu)
+
+    def llegeix_document(self) -> bool:
+        """Ctrl+Alt+L: el document de l'editor, formatat, al panell de consulta."""
+        if self.element is None:
+            self.statusBar().showMessage(_("No hi ha cap document obert per llegir."), 4000)
+            return False
+        if not self.a_consulta_lectura.isChecked():
+            self.a_consulta_lectura.trigger()
+        return self.consulta_element(self.element)
 
     def _consulta_a_sota(self, a_sota: bool) -> None:
         config().setValue("finestra/consulta_a_sota", a_sota)
@@ -4092,6 +4120,12 @@ class FinestraPrincipal(QMainWindow):
 
     def _ves_a_seccio(self, editor: Editor, seccio: str) -> bool:
         """Posa el cursor de l'editor (o del panell de consulta) a la secció o al bloc, a dalt."""
+        if editor is self.consulta.editor and self.consulta.en_lectura():
+            if self.consulta.lectura.ves_a_seccio(seccio):
+                return True
+            que = _("el bloc") if seccio.startswith("^") else _("la secció")
+            self.statusBar().showMessage(_("No es troba {} «{}» a la lectura.").format(que, seccio), 5000)
+            return False
         text = editor.text_cru()
         posicio = seccions.posicio(text, seccio)
         if posicio is None:

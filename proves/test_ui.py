@@ -8,7 +8,7 @@ import unittest
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtCore import QPoint, Qt, QUrl
     from PySide6.QtGui import QFontMetricsF, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
@@ -1696,7 +1696,7 @@ class PanellDeConsulta(BaseFinestra):
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
                   if b.defaultAction() is not None and not b.defaultAction().objectName().startswith("_q_")}
-        self.assertEqual(set(botons), {"consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
+        self.assertEqual(set(botons), {"consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -1812,6 +1812,70 @@ class PanellDeConsulta(BaseFinestra):
             self.assertIsNone(g.consulta.element)
         finally:
             g.close()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class LecturaAlPanell(BaseFinestra):
+    """El panell de consulta en mode lectura (§24)."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+
+    def tearDown(self):
+        if self.f.a_consulta_lectura.isChecked():  # la preferència no passa a la prova següent
+            self.f.a_consulta_lectura.trigger()
+        super().tearDown()
+
+    def fitxa(self, nom):
+        return next(f for f in self.f.projecte.fitxes if f.cami.name == nom)
+
+    def test_llegeix_el_document_obert(self):
+        abans = self.bytes_()
+        obert = self.f.element
+        self.assertTrue(self.f.llegeix_document())
+        c = self.f.consulta
+        self.assertTrue(c.isVisible() and c.en_lectura())
+        self.assertIs(c.pila.currentWidget(), c.lectura)
+        self.assertIs(self.f.element, obert)
+        text = c.lectura.toPlainText()
+        self.assertTrue(text.startswith(obert.titol))
+        self.assertNotIn("[[", text)
+        self.assertNotIn("{==", text)
+        self.assertEqual(self.bytes_(), abans)
+
+    def test_torna_al_text_del_fitxer(self):
+        self.f.llegeix_document()
+        self.f.a_consulta_lectura.trigger()
+        c = self.f.consulta
+        self.assertFalse(c.en_lectura())
+        self.assertIs(c.pila.currentWidget(), c.editor)
+        self.assertIn("[[", c.editor.text_cru())
+
+    def test_un_clic_segueix_l_enllac_al_panell(self):
+        obert = self.f.element
+        self.f.a_consulta_lectura.trigger()
+        self.assertTrue(self.f.consulta_element(self.fitxa("anna-puig.md")))
+        c = self.f.consulta
+        self.assertEqual([e.desti for e in c.lectura._lectura.enllacos], ["Neus Roig"])
+        c.lectura.anchorClicked.emit(QUrl("noto-enllac:0"))
+        self.assertEqual(c.element.cami.name, "neus-roig.md")
+        self.assertTrue(c.en_lectura())
+        self.assertIs(self.f.element, obert)
+
+    def test_es_refresca_en_desar(self):
+        self.f.llegeix_document()
+        self.escriu_al_final("Afegit al final")
+        self.assertTrue(self.f.desa())
+        for _ in range(40):
+            QTest.qWait(50)
+            if "Afegit al final" in self.f.consulta.lectura.toPlainText():
+                break
+        self.assertIn("Afegit al final", self.f.consulta.lectura.toPlainText())
+
+    def test_cerca_no_s_obre_a_la_lectura(self):
+        self.f.llegeix_document()
+        self.assertFalse(self.f.consulta.mostra_cerca())
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
