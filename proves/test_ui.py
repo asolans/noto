@@ -1710,6 +1710,8 @@ class PanellDeConsulta(BaseFinestra):
     def test_canvia_de_costat(self):
         from noto.ui.config import config
         self.f.consulta_element(self.f.element)
+        # Si falla a mitges, que la prova següent no comenci amb el panell a l'esquerra.
+        self.addCleanup(config().setValue, "finestra/consulta_primer", False)
         self.f.centre.setSizes([600, 300])
         editor, panell = self.f.centre.sizes()
         self.f.a_consulta_costat.trigger()  # ⇄: a l'esquerra
@@ -1717,7 +1719,7 @@ class PanellDeConsulta(BaseFinestra):
         self.assertEqual(self.f.centre.orientation(), Qt.Orientation.Horizontal)
         self.assertIs(self.f.centre.widget(0), self.f.consulta)
         mides = self.f.centre.sizes()  # cadascun amb la seva mida (el divisor es pot moure un poc)
-        self.assertEqual(mides[0], panell)
+        self.assertAlmostEqual(mides[0], panell, delta=8)  # a Windows, 4 px menys (CI, 2026-12-01)
         self.assertAlmostEqual(mides[1], editor, delta=8)
         self.assertFalse(self.f.centre.isCollapsible(1))  # l'editor no es plega
         self.assertTrue(self.f.centre.isCollapsible(0))
