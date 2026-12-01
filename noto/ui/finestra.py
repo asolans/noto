@@ -350,6 +350,8 @@ class FinestraPrincipal(QMainWindow):
         # A la lectura (§24), un clic segueix l'enllaç al mateix panell; Ctrl+clic, a l'editor.
         self.consulta.lectura.enllac_seguit.connect(
             lambda e, ctrl: self.segueix_enllac(e, self.consulta.element, consulta=not ctrl, des_del_panell=True))
+        self.consulta.navega.connect(lambda enrere: self.consulta_enrere() if enrere else self.consulta_endavant())
+        self.consulta.historial_canviat.connect(self._actualitza_historial_consulta)
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
@@ -689,7 +691,12 @@ class FinestraPrincipal(QMainWindow):
             checkable=True,
         )
         accio("llegeix_document", _("Lle&geix el document al panell"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
-        self.consulta.posa_accions(self.a_consulta_lectura, self.a_consulta_costat, self.a_consulta_dalt_baix)
+        # L'historial del panell: Alt+← i Alt+→ amb el teclat al panell (`PanellConsulta.eventFilter`).
+        accio("consulta_enrere", _("Enrere al panell de consulta"), [], self.consulta_enrere, vista)
+        accio("consulta_endavant", _("Endavant al panell de consulta"), [], self.consulta_endavant, vista)
+        self.consulta.posa_accions(self.accions["consulta_enrere"], self.accions["consulta_endavant"],
+                                   self.a_consulta_lectura, self.a_consulta_costat, self.a_consulta_dalt_baix)
+        self._actualitza_historial_consulta()
         vista.addSection(_("Composició"))
         accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
         accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio, vista)
@@ -1927,6 +1934,7 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.posa_vault(self.vault)
         self.marques.oblida()
         self.consulta.buida()  # era d'un altre projecte
+        self.consulta.buida_historial()
         self.consulta.hide()
         if self.a_consulta.isChecked():
             self.a_consulta.setChecked(False)
@@ -2926,6 +2934,7 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.oblida()
         self.marques.oblida()
         self.consulta.buida()
+        self.consulta.buida_historial()
         self.consulta.hide()
         if self.a_consulta.isChecked():
             self.a_consulta.setChecked(False)
@@ -4065,6 +4074,58 @@ class FinestraPrincipal(QMainWindow):
 
     def segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False,
                        des_del_panell: bool = False) -> bool:
+        """Com `_segueix_enllac`; si el panell de consulta ha canviat de document o de lloc,
+        Enrere al panell hi torna."""
+        abans = self.consulta.on_soc()
+        fet = self._segueix_enllac(enllac, origen, consulta, des_del_panell)
+        if fet and abans is not None and not abans.mateix(self.consulta.on_soc()):
+            self.consulta.apunta(abans)
+        return fet
+
+    def consulta_enrere(self) -> bool:
+        """El document (i el lloc) del panell d'on s'ha seguit l'últim enllaç."""
+        return self._navega_consulta(self.consulta.enrere, self.consulta.endavant)
+
+    def consulta_endavant(self) -> bool:
+        """Desfà l'últim Enrere del panell."""
+        return self._navega_consulta(self.consulta.endavant, self.consulta.enrere)
+
+    def _navega_consulta(self, de: list, cap_a: list) -> bool:
+        try:
+            while de:
+                lloc = de.pop()
+                if not lloc.element.cami.exists():  # retirat o esborrat des d'aleshores
+                    continue
+                actual = self.consulta.on_soc()
+                if isinstance(lloc.element, FitxerConsultat):
+                    posat = self.consulta_fitxer(lloc.element.cami)
+                else:
+                    posat = self.consulta_element(lloc.element)
+                if not posat:
+                    continue
+                self.consulta.ves_al_lloc(lloc)
+                if actual is not None:
+                    cap_a.append(actual)
+                self.consulta.dona_focus()
+                return True
+            self.statusBar().showMessage(_("No hi ha on anar al panell de consulta."), 3000)
+            return False
+        finally:
+            self._actualitza_historial_consulta()
+
+    def _actualitza_historial_consulta(self) -> None:
+        """Enrere i Endavant del panell, actius si hi ha on anar. Els botons de la capçalera
+        només hi són quan hi ha historial: abans, el panell no s'eixampla."""
+        if "consulta_enrere" in self.accions:
+            self.accions["consulta_enrere"].setEnabled(bool(self.consulta.enrere))
+            self.accions["consulta_endavant"].setEnabled(bool(self.consulta.endavant))
+            hi_ha = bool(self.consulta.enrere or self.consulta.endavant)
+            for id_ in ("consulta_enrere", "consulta_endavant"):
+                if (boto := self.consulta.botons.get(id_)) is not None:
+                    boto.setVisible(hi_ha)
+
+    def _segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False,
+                        des_del_panell: bool = False) -> bool:
         """Ctrl+clic o Alt+Retorn: obre on porta l'enllaç, a la secció o al bloc si en diu un.
         Una nota o un capítol, a l'editor (Alt+← hi torna) o, amb `consulta` (Ctrl+Maj+clic), al
         panell de consulta; un PDF o una imatge, al panell de consulta (amb la preferència; si no,

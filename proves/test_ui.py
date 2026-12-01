@@ -9,7 +9,7 @@ import unittest
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint, Qt, QUrl
-    from PySide6.QtGui import QFontMetricsF, QTextCursor
+    from PySide6.QtGui import QFontMetricsF, QKeySequence, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
         QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QToolButton,
@@ -1696,7 +1696,7 @@ class PanellDeConsulta(BaseFinestra):
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
                   if b.defaultAction() is not None and not b.defaultAction().objectName().startswith("_q_")}
-        self.assertEqual(set(botons), {"consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
+        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -1872,6 +1872,55 @@ class LecturaAlPanell(BaseFinestra):
             if "Afegit al final" in self.f.consulta.lectura.toPlainText():
                 break
         self.assertIn("Afegit al final", self.f.consulta.lectura.toPlainText())
+
+    def test_enrere_torna_on_s_era(self):
+        obert = self.f.element
+        self.f.a_consulta_lectura.trigger()
+        c = self.f.consulta
+        self.f.resize(1200, 300)  # que la fitxa no hi càpiga i s'hagi de desplaçar
+        self.assertTrue(self.f.consulta_element(self.fitxa("anna-puig.md")))
+        self.assertFalse(self.f.accions["consulta_enrere"].isEnabled())
+        self.assertFalse(c.botons["consulta_enrere"].isVisibleTo(c))  # sense historial, no hi són
+        barra = c.lectura.verticalScrollBar()
+        barra.setValue(barra.maximum())
+        on_era = barra.value()
+        c.lectura.anchorClicked.emit(QUrl("noto-enllac:0"))
+        self.assertEqual(c.element.cami.name, "neus-roig.md")
+        self.assertTrue(self.f.accions["consulta_enrere"].isEnabled())
+        self.assertTrue(c.botons["consulta_enrere"].isVisibleTo(c))
+        self.assertTrue(self.f.consulta_enrere())
+        self.assertEqual(c.element.cami.name, "anna-puig.md")
+        self.assertEqual(barra.value(), on_era)
+        self.assertTrue(c.en_lectura())
+        self.assertFalse(self.f.accions["consulta_enrere"].isEnabled())
+        self.assertTrue(self.f.accions["consulta_endavant"].isEnabled())
+        self.assertTrue(self.f.consulta_endavant())
+        self.assertEqual(c.element.cami.name, "neus-roig.md")
+        self.assertIs(self.f.element, obert)  # l'editor no s'ha mogut
+
+    def test_alt_esquerra_al_panell_no_mou_l_editor(self):
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        obert = self.f.element
+        self.f.a_consulta_lectura.trigger()
+        c = self.f.consulta
+        self.f.consulta_element(self.fitxa("anna-puig.md"))
+        c.lectura.anchorClicked.emit(QUrl("noto-enllac:0"))
+        c.lectura.setFocus()
+        QTest.keySequence(c.lectura, QKeySequence(QKeySequence.StandardKey.Back))
+        self.assertEqual(c.element.cami.name, "anna-puig.md")
+        self.assertIs(self.f.element, obert)
+
+    def test_ctrl_clic_a_l_editor_no_apunta(self):
+        self.f.a_consulta_lectura.trigger()
+        c = self.f.consulta
+        self.f.consulta_element(self.fitxa("anna-puig.md"))
+        QTest.keyPress(c.lectura, Qt.Key.Key_Control)  # (només per als modificadors)
+        c.lectura.enllac_seguit.emit(c.lectura._lectura.enllacos[0], True)
+        QTest.keyRelease(c.lectura, Qt.Key.Key_Control)
+        self.assertEqual(self.f.element.cami.name, "neus-roig.md")
+        self.assertEqual(c.element.cami.name, "anna-puig.md")
+        self.assertEqual(c.enrere, [])
 
     def test_cerca_no_s_obre_a_la_lectura(self):
         self.f.llegeix_document()

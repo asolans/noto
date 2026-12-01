@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QFont, QPalette
+from PySide6.QtGui import QAction, QFont, QKeySequence, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import _
@@ -30,6 +30,23 @@ from .visor import NoEsPotMostrar, VisorPagines, obre
 
 # Com en la finestra: qui escriu un fitxer pot fer-ho en diversos passos.
 ESPERA_CANVI_MS = 250
+MAX_HISTORIAL = 100
+
+
+@dataclass(frozen=True, eq=False)
+class Lloc:
+    """On s'era al panell, per tornar-hi (l'historial del panell): el document i, del text,
+    el cursor i el desplaçament en els dos modes."""
+
+    element: object  # `Element` o `FitxerConsultat`
+    cursor: int = 0
+    desplacament: int = 0
+    desplacament_lectura: int = 0
+
+    def mateix(self, altre: "Lloc | None") -> bool:
+        return altre is not None and altre.element is self.element and (
+            self.cursor, self.desplacament, self.desplacament_lectura
+        ) == (altre.cursor, altre.desplacament, altre.desplacament_lectura)
 
 
 def _marca(cami: Path) -> str | None:
@@ -62,6 +79,8 @@ class PanellConsulta(QWidget):
     nomes_lectura = Signal()  # s'hi ha volgut escriure
     obre_fora = Signal(Path)  # el fitxer, amb el programa del sistema
     deixa = Signal()  # just abans de canviar de document o de buidar-lo: on s'era, per recordar-ho
+    navega = Signal(bool)  # Alt+← (True) o Alt+→, o els botons laterals del ratolí, al panell
+    historial_canviat = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -69,7 +88,11 @@ class PanellConsulta(QWidget):
         self._resum: str | None = None
         self._text: str | None = None  # el del disc, per a la lectura
         self.mode_lectura = False
+        # Els enllaços seguits al panell: d'on es venia (Enrere) i on s'era (Endavant).
+        self.enrere: list[Lloc] = []
+        self.endavant: list[Lloc] = []
         self._icones: dict[QToolButton, str] = {}
+        self.botons: dict[str, QToolButton] = {}  # els de `posa_accions`, per l'identificador
 
         self.titol = QLabel()
         self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
@@ -121,6 +144,9 @@ class PanellConsulta(QWidget):
         self._vigilant.directoryChanged.connect(lambda _c: self._t_canvi.start())
         self._t_canvi = QTimer(self, singleShot=True, interval=ESPERA_CANVI_MS)
         self._t_canvi.timeout.connect(self.refresca)
+        for giny in (self.editor, self.editor.viewport(), self.lectura, self.lectura.viewport(),
+                     self.visor.desplacament, self.visor.desplacament.viewport()):
+            giny.installEventFilter(self)
         self.buida()
         self._pinta_icones()
 
@@ -132,6 +158,7 @@ class PanellConsulta(QWidget):
             b.setAutoRaise(True)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
             self._icones[b] = a.objectName()
+            self.botons[a.objectName()] = b
             self._capcalera.insertWidget(self._capcalera.count() - 1, b)
         self._pinta_icones()
 
@@ -149,6 +176,55 @@ class PanellConsulta(QWidget):
         super().changeEvent(event)
         if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
             self._pinta_icones()
+
+    # -- historial
+
+    def eventFilter(self, obj, event) -> bool:
+        """Alt+← i Alt+→ (les tecles del sistema) amb el teclat al panell, i els botons
+        laterals del ratolí: l'historial del panell, no el de l'editor."""
+        t = event.type()
+        if t in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress):
+            for tecla, enrere in ((QKeySequence.StandardKey.Back, True), (QKeySequence.StandardKey.Forward, False)):
+                if event.matches(tecla):
+                    event.accept()  # la drecera de la finestra no la rep
+                    if t == QEvent.Type.KeyPress:
+                        self.navega.emit(enrere)
+                    return True
+        elif t == QEvent.Type.MouseButtonPress and event.button() in (Qt.MouseButton.BackButton,
+                                                                      Qt.MouseButton.ForwardButton):
+            self.navega.emit(event.button() == Qt.MouseButton.BackButton)
+            return True
+        return super().eventFilter(obj, event)
+
+    def on_soc(self) -> Lloc | None:
+        if self.element is None:
+            return None
+        if self.es_fitxer():
+            return Lloc(self.element)
+        return Lloc(self.element, self.editor.textCursor().position(),
+                    self.editor.verticalScrollBar().value(), self.lectura.verticalScrollBar().value())
+
+    def apunta(self, lloc: Lloc) -> None:
+        """S'ha seguit un enllaç des de `lloc`: Enrere hi torna."""
+        self.enrere.append(lloc)
+        del self.enrere[:-MAX_HISTORIAL]
+        self.endavant.clear()
+        self.historial_canviat.emit()
+
+    def ves_al_lloc(self, lloc: Lloc) -> None:
+        """Torna al cursor i al desplaçament de `lloc` (el document ja és al panell)."""
+        if self.es_fitxer():
+            return
+        cursor = self.editor.textCursor()
+        cursor.setPosition(min(lloc.cursor, self.editor.document().characterCount() - 1))
+        self.editor.setTextCursor(cursor)
+        self.editor.verticalScrollBar().setValue(lloc.desplacament)
+        self.lectura.verticalScrollBar().setValue(lloc.desplacament_lectura)
+
+    def buida_historial(self) -> None:
+        self.enrere.clear()
+        self.endavant.clear()
+        self.historial_canviat.emit()
 
     def dona_focus(self) -> None:
         (self.visor.desplacament if self.es_fitxer() else self._vista_de_text()).setFocus()
