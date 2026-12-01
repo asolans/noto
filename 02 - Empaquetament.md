@@ -6,7 +6,7 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 |---|---|---|
 | Linux | Flatpak (`io.github.asolans.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
-| Debian 13 i derivades | Paquet `.deb` amb el PySide6 de Debian | Construït el 2026-12-01; proves passades amb el PySide6 6.8 de Debian i arrencada del contingut del paquet a Wayland. Per provar instal·lat. |
+| Debian 13 i derivades | Paquet `.deb` amb el PySide6 de Debian | Construït i provat el 2026-12-01 a Debian 13 amb GNOME i Wayland: proves amb el PySide6 6.8 de Debian, i instal·lat amb `apt`, arrencada amb el visor de PDF. |
 | Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic, instal·lació, corrector (català i castellà) i compilació amb pandoc. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
