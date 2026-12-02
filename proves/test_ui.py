@@ -1987,7 +1987,7 @@ class LecturaAlPanell(BaseFinestra):
 
     def test_visualitzacio_amb_la_icona_del_llibre(self):
         a = self.f.accions["llegeix_document"]
-        self.assertEqual(a.text(), "&Visualització")
+        self.assertEqual(a.text(), "&Veure")
         self.assertFalse(a.icon().isNull())
         self.assertEqual(self.f.accions["obre_consulta_a_editor"].text(), "Obre a l'&editor")
 

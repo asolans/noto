@@ -706,8 +706,8 @@ class FinestraPrincipal(QMainWindow):
         self.a_lectura_panell = QAction(self.a_consulta_lectura.text().replace("&", ""), self, checkable=True)
         self.a_lectura_panell.setObjectName("consulta_lectura")  # la icona
         self.a_lectura_panell.triggered.connect(self._posa_mode_lectura)
-        # L'identificador (la clau de la drecera) es queda: el nom és Visualització.
-        accio("llegeix_document", _("&Visualització"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
+        # L'identificador (la clau de la drecera) es queda: el nom és Veure.
+        accio("llegeix_document", _("&Veure"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
         self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
         # El cicle a l'inrevés: el document del panell, a l'editor (si no hi és ja).
         self.a_obre_consulta = accio("obre_consulta_a_editor", _("Obre a l'&editor"), [],
@@ -911,7 +911,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
-        # Suprimeix i Visualització porten la icona també als menús, a l'esquerra (la paperera i
+        # Suprimeix i Veure porten la icona també als menús, a l'esquerra (la paperera i
         # el llibre obert, el mateix del mode lectura del panell).
         for id_, nom in (("retira", "retira"), ("llegeix_document", "consulta_lectura")):
             if (a := getattr(self, "accions", {}).get(id_)) is not None:

@@ -1515,8 +1515,8 @@ msgid "Panell de consulta en mode &lectura"
 msgstr "Panel de consulta en modo &lectura"
 
 #: noto/ui/finestra.py
-msgid "&Visualització"
-msgstr "&Visualización"
+msgid "&Veure"
+msgstr "&Ver"
 
 #: noto/ui/finestra.py
 msgid "Obre a l'&editor"
