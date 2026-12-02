@@ -3967,6 +3967,30 @@ class MoureAlVault(BaseVault):
         self.assertTrue(self.deixa("Fonts/Article.pdf", ""))  # sobre el grup: l'arrel
         self.assertTrue((self.vault / "Article.pdf").is_file())
 
+    def test_arrossegant_s_obre_la_carpeta_plegada(self):
+        """Parar-se arrossegant sobre una carpeta plegada l'obre (i la llegeix), per poder
+        deixar-ho en una subcarpeta; passar-hi de llarg, no."""
+        arbre = self.f.arbre
+        sub = self.item("Fonts/sub")
+        self.assertFalse(sub.isExpanded())
+        self.assertEqual(self.noms(sub), ["…"])  # encara no llegida
+        arbre._espera_per_obrir(sub)
+        self.assertTrue(arbre._t_obre.isActive())
+        arbre._espera_per_obrir(self.item("Fonts/Llibre.md"))  # de llarg: un fitxer no s'obre
+        self.assertFalse(arbre._t_obre.isActive())
+        arbre._espera_per_obrir(sub)
+        arbre._t_obre.timeout.emit()
+        self.assertTrue(sub.isExpanded())
+        self.assertEqual(self.noms(sub), ["foto.png"])
+        self.assertTrue(self.deixa("Idea.md", "Fonts/sub"))
+        self.assertTrue((self.vault / "Fonts/sub/Idea.md").is_file())
+        # Si s'acaba l'arrossegament abans d'hora, no s'obre res.
+        arxiu = self.item("Arxiu")
+        arxiu.setExpanded(False)
+        arbre._espera_per_obrir(arxiu)
+        arbre._acaba_arrossegar()
+        self.assertFalse(arbre._t_obre.isActive())
+
     def test_una_carpeta(self):
         self.item("Fonts/sub").setExpanded(True)
         self.assertTrue(self.deixa("Fonts", "Arxiu"))

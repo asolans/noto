@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtCore import QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
 
@@ -21,6 +21,8 @@ ROL_VAULT = Qt.ItemDataRole.UserRole + 4  # l'entrada del vault de recerca (`vau
 GRUP_MANUSCRIT = "\0manuscrit"
 # El camí (UTF-8) del fitxer del vault que s'arrossega, perquè l'editor hi pugui escriure l'enllaç.
 MIME_VAULT = "application/x-noto-fitxer-vault"
+# Arrossegant, una carpeta plegada s'obre si s'hi para el cursor aquesta estona.
+ESPERA_OBRE_MS = 700
 
 
 
@@ -71,6 +73,12 @@ class ArbreProjecte(QTreeWidget):
         # On anirà a parar el que s'arrossega des del vault: la carpeta (moure) o el grup del
         # projecte (portar-hi una còpia), marcat sencer mentre s'arrossega.
         self.desti_marcat: QTreeWidgetItem | None = None
+        # Arrossegant, la fila plegada on s'ha parat el cursor s'obre al cap d'una estona, perquè
+        # es pugui deixar en una subcarpeta. No és `autoExpandDelay` de Qt: aquell mira on és el
+        # cursor amb `QCursor.pos()`, que a Wayland no sempre es coneix mentre s'arrossega.
+        self.per_obrir: QTreeWidgetItem | None = None
+        self._t_obre = QTimer(self, singleShot=True, interval=ESPERA_OBRE_MS)
+        self._t_obre.timeout.connect(self._obre_en_arrossegar)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.menu_demanat.emit(self.viewport().mapToGlobal(pos)))
 
@@ -221,8 +229,25 @@ class ArbreProjecte(QTreeWidget):
             self.desti_marcat = item
             self.viewport().update()
 
+    def _espera_per_obrir(self, item: QTreeWidgetItem | None) -> None:
+        """Arrossegant sobre `item`: si és plegat i té fills, s'obrirà si el cursor s'hi queda."""
+        if item is self.per_obrir:
+            return
+        self.per_obrir = item
+        if item is not None and item.childCount() and not item.isExpanded():
+            self._t_obre.start()
+        else:
+            self._t_obre.stop()
+
+    def _obre_en_arrossegar(self) -> None:
+        item = self.per_obrir
+        if item is not None and item.treeWidget() is self and not item.isExpanded():
+            item.setExpanded(True)  # una carpeta del vault encara no llegida es llegeix ara
+            self.viewport().update()  # el marc del destí n'inclou els fills
+
     def dragMoveEvent(self, event) -> None:
         super().dragMoveEvent(event)
+        self._espera_per_obrir(self.itemAt(event.position().toPoint()))
         if self._entrada(self.currentItem()) is None:
             return
         desti = self._item_desti(event)
@@ -239,6 +264,8 @@ class ArbreProjecte(QTreeWidget):
         self._acaba_arrossegar()
 
     def _acaba_arrossegar(self) -> None:
+        self._t_obre.stop()
+        self.per_obrir = None
         self._marca_desti(None)
         self.setDropIndicatorShown(True)
 
