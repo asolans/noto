@@ -79,6 +79,7 @@ class PanellConsulta(QWidget):
     nomes_lectura = Signal()  # s'hi ha volgut escriure
     obre_fora = Signal(Path)  # el fitxer, amb el programa del sistema
     deixa = Signal()  # just abans de canviar de document o de buidar-lo: on s'era, per recordar-ho
+    canvia = Signal()  # hi ha un altre document (o cap): Obre a l'editor es posa al dia
     navega = Signal(bool)  # Alt+← (True) o Alt+→, o els botons laterals del ratolí, al panell
     historial_canviat = Signal()
 
@@ -305,6 +306,7 @@ class PanellConsulta(QWidget):
         self.visor.buida()
         self.pila.setCurrentWidget(self.editor)
         self.b_fora.hide()
+        self.canvia.emit()
 
     def mostra_fitxer(self, cami: Path, arrel: Path) -> bool:
         """Posa un PDF o una imatge al panell. False si no es pot mostrar (no hi és, no és
@@ -329,6 +331,7 @@ class PanellConsulta(QWidget):
         self.b_fora.show()
         self.titol.setText(self.element.titol)
         self.titol.setToolTip(self.element.relatiu)
+        self.canvia.emit()
         return True
 
     def mostra(self, element: Element, escena: int | None = None) -> bool:
@@ -347,6 +350,7 @@ class PanellConsulta(QWidget):
             self.editor.moveCursor(self.editor.textCursor().MoveOperation.Start)
             self.editor.verticalScrollBar().setValue(0)
             self.lectura.verticalScrollBar().setValue(0)
+            self.canvia.emit()
         else:
             self.refresca()
         if escena is not None and not self.mode_lectura:

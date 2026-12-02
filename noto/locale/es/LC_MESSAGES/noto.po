@@ -1515,8 +1515,12 @@ msgid "Panell de consulta en mode &lectura"
 msgstr "Panel de consulta en modo &lectura"
 
 #: noto/ui/finestra.py
-msgid "Lle&geix el document al panell"
-msgstr "Le&er el documento en el panel"
+msgid "&Visualització"
+msgstr "&Visualización"
+
+#: noto/ui/finestra.py
+msgid "Obre a l'&editor"
+msgstr "Abrir en el &editor"
 
 #: noto/ui/finestra.py
 msgid "Enrere al panell de consulta"
@@ -2450,10 +2454,6 @@ msgstr "Abrir un &terminal aquí"
 #, python-brace-format
 msgid "Edita la plantilla ({})…"
 msgstr "Editar la plantilla ({})…"
-
-#: noto/ui/finestra.py
-msgid "Obre a l'&editor"
-msgstr "Abrir en el &editor"
 
 #: noto/ui/finestra.py
 msgid "Obre al panell de &consulta"

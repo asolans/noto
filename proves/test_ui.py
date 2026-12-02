@@ -1737,7 +1737,7 @@ class PanellDeConsulta(BaseFinestra):
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
                   if b.defaultAction() is not None and not b.defaultAction().objectName().startswith("_q_")}
-        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
+        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "obre_consulta_a_editor", "consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -1984,6 +1984,39 @@ class LecturaAlPanell(BaseFinestra):
         c = self.f.consulta
         self.assertTrue(c.en_lectura() and self.f.a_consulta_lectura.isChecked())
         self.assertIs(c.element, anna)  # no hi posa el de l'editor
+
+    def test_visualitzacio_amb_la_icona_del_llibre(self):
+        a = self.f.accions["llegeix_document"]
+        self.assertEqual(a.text(), "&Visualització")
+        self.assertFalse(a.icon().isNull())
+        self.assertEqual(self.f.accions["obre_consulta_a_editor"].text(), "Obre a l'&editor")
+
+    def test_obre_a_l_editor_el_document_del_panell(self):
+        c, obre = self.f.consulta, self.f.a_obre_consulta
+        boto = c.botons["obre_consulta_a_editor"]
+        self.f.llegeix_document()  # el mateix de l'editor: no hi ha res a obrir
+        self.assertFalse(obre.isEnabled() or boto.isVisibleTo(c))
+        self.assertNotIn(obre, c.lectura.menu_contextual(QPoint(5, 5)).actions())
+        anna = self.fitxa("anna-puig.md")
+        self.f.consulta_element(anna)  # un altre: sí, al botó i al botó dret dels dos modes
+        self.assertTrue(obre.isEnabled() and boto.isVisibleTo(c))
+        self.assertIn(obre, c.lectura.menu_contextual(QPoint(5, 5)).actions())
+        self.f.a_lectura_panell.trigger()
+        self.assertIn(obre, c.editor.menu_contextual(QPoint(5, 5)).actions())
+        self.assertNotIn(obre, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+        obert = self.f.element
+        obre.trigger()
+        self.assertIs(self.f.element, anna)
+        self.assertIs(c.element, anna)  # el panell el continua mostrant
+        self.assertFalse(obre.isEnabled() or boto.isVisibleTo(c))
+        self.f.consulta_element(obert)  # el cicle: l'anterior, al panell, i torna a l'editor
+        self.assertTrue(obre.isEnabled())
+        obre.trigger()
+        self.assertIs(self.f.element, obert)
+        self.f.tanca_document()  # sense document a l'editor, el del panell s'hi pot obrir
+        self.assertTrue(obre.isEnabled())
+        c.buida()
+        self.assertFalse(obre.isEnabled())
 
     def test_al_menu_del_boto_dret_de_l_editor(self):
         accions = self.f.editor.menu_contextual(QPoint(5, 5)).actions()

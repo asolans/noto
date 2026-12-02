@@ -465,6 +465,7 @@ class Editor(QPlainTextEdit):
         self.accio_idea: QAction | None = None
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
+        self.accio_obre_editor: QAction | None = None  # al panell de consulta: el document, a l'editor
         # Tancar el document (com la creu de la barra del document): l'acció, si n'hi ha un d'obert.
         self.accio_tanca: Callable[[], QAction | None] | None = None
         # Si torna cert, el menú contextual ofereix portar la selecció al projecte (el document és
@@ -865,7 +866,7 @@ class Editor(QPlainTextEdit):
 
     def menu_contextual(self, pos) -> QMenu:
         """El menú del botó dret a `pos`: el de Qt, amb els suggeriments del corrector, crear
-        una idea (amb la selecció, si n'hi ha), llegir el document al panell de consulta o exportar-lo,
+        una idea (amb la selecció, si n'hi ha), visualitzar el document al panell de consulta o exportar-lo (al panell, obrir-lo a l'editor),
         cercar la selecció a Internet, les marques i, al final, tancar el document."""
         menu = self.createStandardContextMenu(pos)
         incorrecta = self._paraula_incorrecta_a(pos)
@@ -900,7 +901,8 @@ class Editor(QPlainTextEdit):
         if self.textCursor().hasSelection() and self.pot_portar is not None and self.pot_portar():
             menu.addAction(_("&Porta la selecció al projecte…"), self.portar_demanat.emit)
         # El document sencer: llegir-lo al panell de consulta i exportar-lo.
-        sencer = [a for a in (self.accio_lectura, self.accio_exporta) if a is not None and a.isEnabled()]
+        sencer = [a for a in (self.accio_obre_editor, self.accio_lectura, self.accio_exporta)
+                  if a is not None and a.isEnabled() and a.isVisible()]
         if sencer:
             menu.addSeparator()
             menu.addActions(sencer)

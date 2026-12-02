@@ -706,14 +706,21 @@ class FinestraPrincipal(QMainWindow):
         self.a_lectura_panell = QAction(self.a_consulta_lectura.text().replace("&", ""), self, checkable=True)
         self.a_lectura_panell.setObjectName("consulta_lectura")  # la icona
         self.a_lectura_panell.triggered.connect(self._posa_mode_lectura)
-        accio("llegeix_document", _("Lle&geix el document al panell"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
+        # L'identificador (la clau de la drecera) es queda: el nom és Visualització.
+        accio("llegeix_document", _("&Visualització"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
         self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
+        # El cicle a l'inrevés: el document del panell, a l'editor (si no hi és ja).
+        self.a_obre_consulta = accio("obre_consulta_a_editor", _("Obre a l'&editor"), [],
+                                     self.obre_consulta_a_editor, vista)
+        self.consulta.editor.accio_obre_editor = self.consulta.lectura.accio_obre_editor = self.a_obre_consulta
         # L'historial del panell: Alt+← i Alt+→ amb el teclat al panell (`PanellConsulta.eventFilter`).
         accio("consulta_enrere", _("Enrere al panell de consulta"), [], self.consulta_enrere, vista)
         accio("consulta_endavant", _("Endavant al panell de consulta"), [], self.consulta_endavant, vista)
         self.consulta.posa_accions(self.accions["consulta_enrere"], self.accions["consulta_endavant"],
-                                   self.a_lectura_panell, self.a_consulta_costat, self.a_consulta_dalt_baix)
+                                   self.a_obre_consulta, self.a_lectura_panell, self.a_consulta_costat, self.a_consulta_dalt_baix)
         self._actualitza_historial_consulta()
+        self.consulta.canvia.connect(self._actualitza_obre_consulta)
+        self._actualitza_obre_consulta()
         vista.addSection(_("Composició"))
         accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
         accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio, vista)
@@ -904,9 +911,11 @@ class FinestraPrincipal(QMainWindow):
 
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
-        # Suprimeix porta la icona també al menú (Projecte i botó dret de l'arbre), a l'esquerra.
-        if (retira := getattr(self, "accions", {}).get("retira")) is not None:
-            retira.setIcon(icones.icona("retira", QApplication.palette().color(QPalette.ColorRole.WindowText)))
+        # Suprimeix i Visualització porten la icona també als menús, a l'esquerra (la paperera i
+        # el llibre obert, el mateix del mode lectura del panell).
+        for id_, nom in (("retira", "retira"), ("llegeix_document", "consulta_lectura")):
+            if (a := getattr(self, "accions", {}).get(id_)) is not None:
+                a.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
         if not hasattr(self, "botons_barra"):
             return
         # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
@@ -1596,6 +1605,27 @@ class FinestraPrincipal(QMainWindow):
             self.llegeix_document()
         else:
             self._posa_mode_lectura(actiu)
+
+    def _actualitza_obre_consulta(self) -> None:
+        """Obre a l'editor (capçalera del panell, botó dret i menú Visualitza): només amb un
+        document de text al panell (no un PDF ni una imatge) que no sigui ja el de l'editor."""
+        if not hasattr(self, "a_obre_consulta"):
+            return
+        e = self.consulta.element
+        pot = isinstance(e, Element) and e is not self.element
+        self.a_obre_consulta.setEnabled(pot)
+        if (boto := self.consulta.botons.get("obre_consulta_a_editor")) is not None:
+            boto.setVisible(pot)
+
+    def obre_consulta_a_editor(self) -> bool:
+        """El document del panell de consulta, a l'editor; el panell el continua mostrant."""
+        e = self.consulta.element
+        if not isinstance(e, Element) or e is self.element:
+            return False
+        if self.outliner_visible():
+            self.a_outliner.setChecked(False)
+            self.mostra_outliner(False)
+        return self.obre_element(e)
 
     def llegeix_document(self) -> bool:
         """Ctrl+Alt+L (i el menú del botó dret de l'editor): el document de l'editor,
@@ -5374,6 +5404,7 @@ class FinestraPrincipal(QMainWindow):
         return dialeg
 
     def _actualitza_titol(self) -> None:
+        self._actualitza_obre_consulta()  # el document de l'editor ha canviat (o ja no n'hi ha)
         parts = ["Noto"]
         if self.projecte is not None:
             parts.insert(0, self.projecte.titol)

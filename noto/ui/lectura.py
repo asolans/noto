@@ -10,8 +10,8 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
-from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QTextBlockFormat, QTextCursor
-from PySide6.QtWidgets import QTextBrowser
+from PySide6.QtGui import QAction, QFont, QFontMetricsF, QGuiApplication, QTextBlockFormat, QTextCursor
+from PySide6.QtWidgets import QMenu, QTextBrowser
 
 from ..nucli.lectura import ESQUEMA, Lectura
 from ..nucli.seccions import normalitza
@@ -33,6 +33,19 @@ class VistaLectura(QTextBrowser):
         self._lectura: Lectura | None = None
         self._posant_marges = False
         self.document().setDocumentMargin(MARGE)
+        self.accio_obre_editor: QAction | None = None  # el document, a l'editor (al botó dret)
+
+    def contextMenuEvent(self, event) -> None:
+        self.menu_contextual(event.pos()).exec(event.globalPos())
+
+    def menu_contextual(self, pos) -> QMenu:
+        """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir el document a l'editor."""
+        menu = self.createStandardContextMenu(pos)
+        a = self.accio_obre_editor
+        if a is not None and a.isEnabled() and a.isVisible():
+            menu.addSeparator()
+            menu.addAction(a)
+        return menu
 
     # -- contingut
 
