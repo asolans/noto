@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from ..i18n import _
 from .text import contingut, salt_de
 
 Valor = str | list[str]
@@ -262,7 +263,7 @@ class Capcalera:
         if not isinstance(valor, str):
             valor = [str(v) for v in valor]
         if not _RE_CLAU.match(f"{clau}: x") or clau != clau.strip():
-            raise ValueError(f"nom de clau no vàlid: {clau!r}")
+            raise ValueError(_("nom de clau no vàlid: {!r}").format(clau))
         s = self.salt
         if not self.linies:
             self.linies = [DELIMITADOR + s, self._linia_nova(clau, valor) + s, DELIMITADOR + s]

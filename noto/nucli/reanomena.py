@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 
+from ..i18n import _
 from . import fitxer
 
 REGISTRE = Path(".noto") / "reanomena.json"
@@ -59,10 +60,10 @@ def reanomena(arrel: Path, parells: list[tuple[str, str]]) -> None:
             raise FileExistsError(arrel / d)
     destins = [d.casefold() for _, d in parells]
     if len(set(destins)) != len(destins):
-        raise ValueError("dos fitxers tindrien el mateix nom")
+        raise ValueError(_("dos fitxers tindrien el mateix nom"))
 
     _desa_registre(arrel, 1, parells)
-    for o, _ in parells:
+    for o, _d in parells:
         fitxer.reintenta(os.rename, arrel / o, arrel / (o + SUFIX_TEMPORAL))
     _desa_registre(arrel, 2, parells)
     for o, d in parells:

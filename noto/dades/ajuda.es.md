@@ -1,0 +1,188 @@
+# Cómo se usa Noto
+
+Noto es una carpeta de archivos Markdown: un capítulo por archivo en el grupo *Manuscrito*,
+y las fichas (personajes, lugares, notas, investigación) en los demás grupos del árbol. Todo
+lo que escribes se queda en estos archivos, que se pueden abrir con Fàbula, con Obsidian o
+con cualquier editor de texto. Las carpetas de los grupos conservan su nombre en catalán
+(`personatges/`, `llocs/`…), que es el del formato de Fàbula.
+
+Un clic en el árbol abre el documento y te deja en el árbol, para continuar con ↑ ↓; el
+doble clic o Intro entran a escribir. El árbol siempre marca el documento abierto. La barra
+espaciadora abre o cierra el nodo seleccionado (un grupo, un capítulo con escenas, una carpeta).
+
+## Atajos principales
+
+{{dreceres}}
+
+Todos los atajos se pueden cambiar en *Editar → Preferencias → Atajos*. La paleta de
+órdenes (Ctrl+Mayús+P) encuentra cualquier acción por el nombre.
+
+## Datos del proyecto
+
+*Proyecto → Datos del proyecto…* cambia el título, el subtítulo, la autoría, el idioma
+(el del corrector y el de la compilación), el objetivo de palabras, la fecha límite, la
+sinopsis y la lista de estados, que están en `projecte.md`. Los estados se pueden reordenar
+(arrastrándolos o con *Subir* y *Bajar*) y cambiar de nombre con un doble clic: el nombre
+nuevo pasa también a los capítulos, las fichas y las escenas que lo usaban, después de
+confirmarlo y con una copia de cada archivo en `.versions/`. Quitar un estado de la lista
+no cambia ningún archivo: lo que lo usaba lo conserva y se muestra como desconocido. La
+lista no puede quedar vacía. Fàbula hace lo mismo con la tecla D.
+
+## Estadísticas
+
+*Proyecto → Estadísticas…* muestra el diario de escritura: las palabras de hoy, de los
+últimos 7 y 30 días, la racha de días seguidos, la media y el mejor día, con un gráfico de
+las palabras de cada día y la tabla de los días. En la pestaña *Manuscrito*, cuántos
+capítulos y palabras hay en cada estado, y cada capítulo con sus palabras y su objetivo. El
+diario es `.fabula/diari.csv`, el mismo de Fàbula.
+
+## Escenas
+
+Un título de tres almohadillas abre una escena, hasta el título siguiente:
+
+    ### La cocina
+    <!-- pov: Anna; lloc: el mas; data: 1936-07 -->
+
+La línea de comentario justo debajo, si la hay, son los metadatos de la escena. Las claves
+(`pov`, `lloc`, `data`…) son las del formato y van en catalán. También se pueden cambiar en
+el panel de metadatos (F9).
+
+## Buscar en todo el proyecto
+
+*Editar → Buscar en todo el proyecto…* (Ctrl+Mayús+I) busca en todos los capítulos y fichas,
+también lo que todavía no se ha guardado. Ocupa el lugar del árbol, con los resultados
+agrupados por documento. Como en la búsqueda del documento, no distingue mayúsculas ni
+acentos si no lo pides, y `l'Anna` encuentra `l’Anna`. Se puede buscar solo en el
+manuscrito, solo en las fichas o, si el proyecto lo tiene, en el vault de investigación
+(todas las notas del vault). Con la flecha abajo pasas a los resultados, y moverte por ellos
+abre cada lugar en el editor sin salir de la lista; Intro va allí. La barra de búsqueda del
+editor se queda con la misma búsqueda, para que F3 siga por el documento. Esc vuelve al árbol.
+
+*Editar → Reemplazar en todo el proyecto…* (Ctrl+Alt+H) abre el mismo panel con una casilla
+más, *Reemplazar por*. *Reemplazarlas todas…* cambia todas las coincidencias después de
+preguntarlo. El documento abierto se puede deshacer con Ctrl+Z; de los demás queda una
+instantánea. Los capítulos cerrados no se tocan.
+
+## Outliner
+
+*Ver → Outliner* (Ctrl+Mayús+L) muestra el manuscrito en una tabla, un capítulo o una escena
+por fila. Cada celda se edita en su sitio: doble clic, F2 o empezando a escribir, e Intro
+para terminar. El botón derecho abre un menú para cambiar el estado, editar el POV, el
+lugar, la fecha, los personajes, la sinopsis o el objetivo, cerrar o abrir el capítulo,
+abrirlo en el editor o consultarlo en el panel. Al escribir el POV, el lugar o los
+personajes, se sugieren las fichas del proyecto. Un capítulo cerrado (🔒) no se puede editar
+hasta que lo abres. Con Ctrl+clic o Mayús+clic se seleccionan varias filas; el botón derecho
+cambia el estado de todas a la vez.
+
+## Panel de consulta
+
+Para leer una ficha u otro capítulo mientras escribes: *Ir → Consultar un documento…*
+(Ctrl+Mayús+J), o *Consultar en el panel* en el menú contextual del árbol. Se abre al lado
+del editor y es solo para leer: el documento que se edita sigue siendo el del editor. Si el
+archivo cambia, el panel se refresca sin perder el sitio. Ctrl+2 lleva allí el teclado y Esc
+vuelve al editor. Con el teclado en el panel, Ctrl+F busca en él (también en un PDF) y F3 va
+a la siguiente.
+
+El botón del panel en la barra de herramientas lo muestra y lo oculta. En la cabecera del
+panel, ⇄ lo lleva al otro lado del editor (izquierda o derecha) y ⇅, arriba o abajo: si
+estaba al lado, primero lo pone arriba o debajo, y otro clic lo cambia. Noto recuerda dónde
+lo dejaste.
+
+También se pueden leer los PDF y las imágenes del vault de investigación: páginas ajustadas
+al ancho, con − y + (o Ctrl+rueda) para hacer zoom. El botón de la cabecera los abre con el
+programa del sistema, si hace falta. En *Preferencias → Investigación* se puede elegir que
+se abran siempre fuera. Para ir a una página de un PDF, escríbela en la caja *pág.* (o
+Ctrl+Alt+G) y pulsa Intro. Si el PDF lleva la numeración del libro impreso, es esta (la que
+citas: 125, xii); si no, o con `#` delante (#160), es la posición dentro del archivo.
+
+El texto de un PDF se puede seleccionar y copiar. Con una nota del vault abierta en el
+editor, *Editar → Citar el PDF en la nota* (Ctrl+Alt+Q, o el botón derecho sobre el PDF)
+escribe en ella la selección como cita, con el enlace a la página:
+`> — [[Libro.pdf#page=63|Libro, p. 47]]`.
+
+## Investigación: el vault de Obsidian
+
+En *Proyecto → Vault de investigación…* se elige una carpeta de cualquier lugar del
+ordenador, normalmente un vault de Obsidian. Entonces el grupo *Investigación* del árbol
+muestra este vault en lugar de la carpeta `recerca/` del proyecto: las carpetas y los
+archivos que Noto sabe abrir. Las notas (`.md`) se abren en el editor, como un capítulo,
+pero no cuentan en el manuscrito; sus instantáneas van a la carpeta `.versions/` del vault.
+Los PDF y las imágenes se abren en el panel de consulta con un doble clic o Intro, y los
+documentos de office, con el programa del sistema. Con el botón derecho, una nota también se
+puede abrir en el panel de consulta, para leerla al lado del capítulo; *Ir → Consultar un
+documento…* también encuentra las notas del vault.
+Con el botón derecho también se crea una *Nota nueva* en la carpeta seleccionada (solo el
+nombre: el `.md` se pone solo; Ctrl+Mayús+N hace lo mismo dentro del vault) y se *Suprime*
+un archivo o una carpeta (Supr): va a la papelera, la del sistema o la `.trash/` del vault,
+según lo tenga Obsidian. *Cambiar el nombre* (F2) cambia el de un archivo o una carpeta (la
+extensión se conserva), y arrastrarlos a otra carpeta los mueve allí; en los dos casos, Noto
+actualiza los enlaces que llevaban a ellos, como Obsidian.
+Lo que se añade, se retira o cambia de nombre en el vault desde fuera (Obsidian, el gestor
+de archivos) aparece en el árbol solo, sin volver a abrir Noto.
+*Proyecto → Dejar de usar el vault* vuelve a mostrar la carpeta del proyecto.
+*Abrir un terminal aquí* (botón derecho, también en los capítulos y las fichas) abre el
+terminal en la carpeta del documento.
+
+Con texto seleccionado (en el editor, en el panel de consulta o en un PDF), el botón derecho
+lleva *Buscar en Internet*: elige un buscador y el texto se busca con el navegador. Los
+buscadores se cambian en *Preferencias → Investigación*, uno por línea (`Nombre = dirección`,
+con `%s` donde va el texto).
+
+## Enlaces
+
+- `[[Anna Puig]]` enlaza con una ficha o un capítulo por el título o por el alias.
+- `[[Anna Puig|Anna]]` muestra otro texto; `[[el pozo#Fondo]]` va a una sección.
+- `![[mapa.png]]` es un adjunto. Al compilar, los enlaces se quedan con el texto que se ve.
+- **Ctrl+clic** sobre un enlace (o *Ir → Seguir el enlace* con el cursor encima) abre
+  adonde lleva: un capítulo, una ficha o una nota del vault, en el editor; un PDF o una
+  imagen, en el panel de consulta; un documento de office, con el programa del sistema.
+  **Ctrl+Mayús+clic** lo abre en el panel de consulta.
+- Un enlace de un capítulo o de una ficha se busca primero en el proyecto y después en el
+  vault; uno de las notas del vault, al revés.
+- `[[nota#Sección]]` y `[[nota#^bloque]]` llevan a ese lugar de la nota; `[[#Sección]]`, a
+  una sección del mismo documento.
+- Si un enlace no lleva a ninguna parte, Noto pregunta si quieres crear la nota: en el
+  vault, en la carpeta donde la crearía Obsidian, o, si el proyecto no tiene vault, como
+  una ficha.
+- *Ir → Atrás* y *Adelante* (Alt+← y Alt+→, o los botones `<` y `>` de la barra) vuelven a
+  los documentos donde estabas, en el mismo sitio. Manteniendo pulsado un botón, o con el
+  botón derecho, sale la lista de los documentos para ir a cualquiera de ellos.
+
+## Notas y pendientes
+
+- `%% una nota %%`: una nota para ti. No sale en el manuscrito compilado ni la revisa el corrector.
+- `TODO`: algo por hacer. Se conserva en el texto, y al compilar se avisa.
+- `[?]`: una duda (un dato por comprobar, una palabra por decidir). También se avisa al compilar.
+
+## Marcas de revisión (CriticMarkup)
+
+| Marca | Quiere decir | Al compilar |
+|---|---|---|
+| `{++texto++}` | texto añadido | se queda el texto |
+| `{--texto--}` | texto borrado | desaparece |
+| `{~~antes~>después~~}` | sustitución | se queda *después* |
+| `{==texto==}` | texto resaltado | se queda el texto |
+| `{>>comentario<<}` | comentario | desaparece |
+
+Una marca no puede pasar de un párrafo a otro.
+
+*Marcas → Lista de marcas…* (Ctrl+Alt+M) muestra todas las marcas del manuscrito, o solo
+las del capítulo abierto, en el lugar del árbol. Moverte por ellas con las flechas lleva el
+editor a cada marca. *Aceptar* deja el cambio y *Rechazar* vuelve al texto de antes; un
+comentario, un resaltado, una nota, un `TODO` o un `[?]` se cierran con *Cerrar*. Desde el
+editor, Ctrl+Alt+N y Ctrl+Alt+P van a la marca siguiente y a la anterior, y Ctrl+Alt+A y
+Ctrl+Alt+R aceptan o rechazan la marca donde está el cursor. Todo se puede deshacer con Ctrl+Z.
+
+## Guardado y copias
+
+Archivo → *Guardar una instantánea* (Ctrl+Alt+S) guarda una copia del capítulo o la ficha
+en `.versions/`, y *Versiones anteriores…* (Ctrl+Alt+V) las muestra con la fecha, las
+palabras y el texto, para recuperar una (antes se guarda una del estado actual, y se puede
+deshacer con Ctrl+Z). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 20 de
+cada documento; las más antiguas van a `.paperera/`.
+
+Por defecto, Noto guarda solo cuando dejas de escribir unos segundos, cuando cambias de
+documento y cuando sales. Se puede desactivar en *Preferencias → Guardado*: entonces solo
+se guarda con Ctrl+S, y al cambiar de documento o al salir se pregunta qué hacer con los
+cambios. Siempre se guarda una copia de recuperación por si el ordenador o Noto fallan, y
+antes del primer guardado de cada documento se guarda la versión anterior en `.versions/`.

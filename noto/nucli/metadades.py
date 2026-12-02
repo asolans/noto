@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import _
 from . import fitxer, versions
 from .document import Document
 from .escenes import CAMPS as CAMPS_ESCENA
@@ -37,7 +38,7 @@ def normalitza(camp: str, valor, escena: bool = False):
     """Comprova i neteja un valor. Torna `""` (o `[]`) per a un camp buit."""
     if camp == "tancat":
         if escena:
-            raise ValorNoValid("una escena no es pot tancar")
+            raise ValorNoValid(_("una escena no es pot tancar"))
         return bool(valor)
     if camp in LLISTES and not escena:
         valors = llista_de_text(valor) if isinstance(valor, str) else [str(v).strip() for v in valor if str(v).strip()]
@@ -52,16 +53,16 @@ def normalitza(camp: str, valor, escena: bool = False):
     if not valor:
         return ""
     if camp == "data" and not data_valida(valor):
-        raise ValorNoValid(f"la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {valor}")
+        raise ValorNoValid(_("la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}").format(valor))
     if camp == "objectiu":
         if not valor.isdigit() or int(valor) <= 0:
-            raise ValorNoValid(f"l'objectiu ha de ser un nombre de paraules: {valor}")
+            raise ValorNoValid(_("l'objectiu ha de ser un nombre de paraules: {}").format(valor))
         valor = str(int(valor))
     if escena:
         if camp not in CAMPS_ESCENA:
-            raise ValorNoValid(f"camp d'escena desconegut: {camp}")
+            raise ValorNoValid(_("camp d'escena desconegut: {}").format(camp))
         if ";" in valor or "-->" in valor:
-            raise ValorNoValid(f"una metadada d'escena no pot contenir «;» ni «-->»: {valor}")
+            raise ValorNoValid(_("una metadada d'escena no pot contenir «;» ni «-->»: {}").format(valor))
     return valor
 
 
@@ -79,7 +80,7 @@ def valor_capitol(doc: Document, camp: str):
 def posa_capitol(doc: Document, camp: str, valor) -> bool:
     """Canvia un camp de la capçalera del capítol. Torna si ha canviat res."""
     if camp not in CAMPS_CAPITOL:
-        raise ValorNoValid(f"camp de capítol desconegut: {camp}")
+        raise ValorNoValid(_("camp de capítol desconegut: {}").format(camp))
     valor = normalitza(camp, valor)
     if valor == valor_capitol(doc, camp):
         return False
@@ -169,7 +170,7 @@ def aplica(arrel, capitol, ambit, camp: str, valor, permet_tancat: bool = False)
     else:
         escenes = analitza(doc.cos).escenes
         if not 0 <= ambit < len(escenes):
-            raise ValorNoValid(f"no hi ha cap escena {ambit}")
+            raise ValorNoValid(_("no hi ha cap escena {}").format(ambit))
         cos = posa_escena(doc.cos, escenes[ambit], camp, valor, doc.salt)
         canviat, doc.cos = cos != doc.cos, cos
     if not canviat:

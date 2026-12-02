@@ -13,6 +13,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
+from ..i18n import _
 from . import fitxer, paperera, reanomena, versions
 from .capcalera import Capcalera, formata
 from .document import Document
@@ -97,7 +98,7 @@ def crea_projecte(
     """
     titol = titol.strip()
     if not titol:
-        raise ValueError("cal un títol")
+        raise ValueError(_("cal un títol"))
     pare = Path(pare)
     pare.mkdir(parents=True, exist_ok=True)
     arrel = nom_lliure(pare, slug(titol), extensio="")
@@ -131,13 +132,13 @@ def copia_projecte(origen: Path, pare: Path, titol: str) -> Path:
 
     titol = " ".join(titol.split())
     if not titol:
-        raise ValueError("cal un títol")
+        raise ValueError(_("cal un títol"))
     origen = Path(origen).resolve()
     if not (origen / FITXER_PROJECTE).is_file():
-        raise ValueError(f"{origen} no és un projecte")
+        raise ValueError(_("{} no és un projecte").format(origen))
     pare = Path(pare)
     if pare.resolve().is_relative_to(origen):
-        raise ValueError("la còpia no pot anar dins del mateix projecte")
+        raise ValueError(_("la còpia no pot anar dins del mateix projecte"))
     pare.mkdir(parents=True, exist_ok=True)
     desti = nom_lliure(pare, slug(titol), extensio="")
     try:
@@ -156,9 +157,16 @@ def copia_projecte(origen: Path, pare: Path, titol: str) -> Path:
 CARPETA_PLANTILLES_DE_FABRICA = Path(__file__).resolve().parents[1] / "dades" / "plantilles"
 
 
-def plantilla_de_fabrica(grup: str) -> str | None:
-    """La plantilla de Noto per al grup (personatges, llocs, notes), o `None`."""
-    cami = CARPETA_PLANTILLES_DE_FABRICA / f"{singular(grup)}.md"
+def plantilla_de_fabrica(grup: str, idioma: str | None = None) -> str | None:
+    """La plantilla de Noto per al grup (personatges, llocs, notes), o `None`. Amb l'`idioma`
+    del projecte, la d'aquest idioma si n'hi ha (`plantilles/es/…`; P12): només en canvia el
+    text, no les claus de la capçalera ni els valors de `tipus`."""
+    nom = f"{singular(grup)}.md"
+    cami = CARPETA_PLANTILLES_DE_FABRICA / nom
+    if idioma:
+        codi = idioma.replace("-", "_").split("_")[0].lower()
+        if codi.isalpha() and (CARPETA_PLANTILLES_DE_FABRICA / codi / nom).is_file():
+            cami = CARPETA_PLANTILLES_DE_FABRICA / codi / nom
     try:
         return cami.read_text(encoding="utf-8") if cami.is_file() else None
     except OSError:
@@ -177,7 +185,7 @@ def _plantilla(p: Projecte, grup: str) -> str | None:
             return fitxer.llegeix(cami).text
     except (OSError, UnicodeDecodeError):
         pass
-    return plantilla_de_fabrica(grup)
+    return plantilla_de_fabrica(grup, p.idioma)
 
 
 def prepara_plantilla(p: Projecte, grup: str) -> Path:
@@ -186,7 +194,7 @@ def prepara_plantilla(p: Projecte, grup: str) -> Path:
     cami = cami_plantilla(p, grup)
     if cami.exists():
         return cami
-    text = plantilla_de_fabrica(grup)
+    text = plantilla_de_fabrica(grup, p.idioma)
     if text is None:
         if grup == MANUSCRIT:
             estat = f"estat: {p.estats[0]}\n" if p.estats else ""
@@ -334,7 +342,7 @@ def nou_capitol(p: Projecte, titol: str, posicio: int | None = None, cos: dict[s
     """
     titol = titol.strip()
     if not titol:
-        raise ValueError("cal un títol")
+        raise ValueError(_("cal un títol"))
     caps = p.capitols
     posicio = len(caps) if posicio is None else max(0, min(posicio, len(caps)))
     prefixos = [prefix(c.cami.name) for c in caps]
@@ -381,10 +389,10 @@ def nova_fitxa(p: Projecte, grup: str, titol: str, camps: dict | None = None,
     omplen la plantilla (`text_nou`)."""
     titol = titol.strip()
     if not titol:
-        raise ValueError("cal un títol")
+        raise ValueError(_("cal un títol"))
     if grup not in p.grups:
         if not grup_valid(grup):
-            raise ValueError(f"nom de grup no vàlid: {grup!r}")
+            raise ValueError(_("nom de grup no vàlid: {!r}").format(grup))
         (p.arrel / grup).mkdir(exist_ok=True)
         p.grups[grup] = []
         p.grups = dict(sorted(p.grups.items(), key=lambda kv: clau_de_grup(kv[0])))
@@ -416,7 +424,7 @@ def canvia_titol(p: Projecte, element: Element, titol: str, permet_tancat: bool 
     """
     titol = titol.strip()
     if not titol:
-        raise ValueError("cal un títol")
+        raise ValueError(_("cal un títol"))
     if element.nomes_lectura:
         raise PermissionError(element.relatiu)
     _comprova_tancat(element, permet_tancat)

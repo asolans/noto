@@ -11,6 +11,7 @@ from urllib.parse import quote, unquote
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..i18n import _
 from . import enllacos, fitxer
 from .marques import zones as calcula_zones
 from .noms import nom_lliure, ordre_natural
@@ -278,19 +279,19 @@ def desti_de(arrel: Path, cami: Path, carpeta: Path, nom: str | None = None) -> 
     canvi_de_nom = nom is not None
     nom = nom if canvi_de_nom else cami.name
     if cami == arrel or not cami.is_relative_to(arrel) or not carpeta.is_relative_to(arrel):
-        raise NoEsPotMoure("fora del vault")
+        raise NoEsPotMoure(_("fora del vault"))
     if any(p.startswith(".") for p in carpeta.relative_to(arrel).parts):
-        raise NoEsPotMoure("una carpeta amagada")
+        raise NoEsPotMoure(_("una carpeta amagada"))
     if canvi_de_nom and not nom_valid(nom):  # els que ja hi són es poden moure tal com són
-        raise NoEsPotMoure("no pot ser el nom d'un fitxer")
+        raise NoEsPotMoure(_("no pot ser el nom d'un fitxer"))
     if carpeta == cami.parent and nom == cami.name:
-        raise NoEsPotMoure("ja té aquest nom" if canvi_de_nom else "ja és en aquesta carpeta")
+        raise NoEsPotMoure(_("ja té aquest nom") if canvi_de_nom else _("ja és en aquesta carpeta"))
     if carpeta == cami or carpeta.is_relative_to(cami):
-        raise NoEsPotMoure("una carpeta no pot anar dins d'ella mateixa")
+        raise NoEsPotMoure(_("una carpeta no pot anar dins d'ella mateixa"))
     if not carpeta.is_dir():
-        raise NoEsPotMoure("la carpeta no hi és")
+        raise NoEsPotMoure(_("la carpeta no hi és"))
     if not cami.exists():
-        raise NoEsPotMoure("ja no hi és")
+        raise NoEsPotMoure(_("ja no hi és"))
     plegat = nom.casefold()
     try:
         with os.scandir(carpeta) as it:
@@ -324,11 +325,11 @@ def crea_carpeta(arrel: Path, carpeta: Path, nom: str) -> Path:
     arrel, carpeta = Path(arrel), Path(carpeta)
     parts = [t.strip() for t in nom.replace("\\", "/").strip().strip("/").split("/")]
     if not carpeta.is_relative_to(arrel) or not carpeta.is_dir():
-        raise NoEsPotMoure("la carpeta no hi és")
+        raise NoEsPotMoure(_("la carpeta no hi és"))
     if any(t.startswith(".") for t in carpeta.relative_to(arrel).parts):
-        raise NoEsPotMoure("una carpeta amagada")
+        raise NoEsPotMoure(_("una carpeta amagada"))
     if not all(nom_valid(t) for t in parts):
-        raise NoEsPotMoure("no pot ser el nom d'una carpeta")
+        raise NoEsPotMoure(_("no pot ser el nom d'una carpeta"))
     actual = carpeta
     for i, tram in enumerate(parts):
         igual = None

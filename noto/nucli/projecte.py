@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from ..i18n import _
 from . import fitxer, paperera, reanomena, sincronitzacio, versions
 from .capcalera import Capcalera
 from .document import Document
@@ -268,7 +269,7 @@ class CopiaEnConflicte(Element):
 
     def desa(self, sobreescriu: bool = False) -> None:
         if self.modificat:
-            raise PermissionError(f"{self.relatiu}: és una còpia en conflicte i no s'hi escriu")
+            raise PermissionError(_("{}: és una còpia en conflicte i no s'hi escriu").format(self.relatiu))
 
 
 class Fitxa(Element):

@@ -27,19 +27,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..i18n import _
+from ..i18n import N_, _
 from ..nucli import compilacio as comp
 from ..nucli.noms import slug
 
 ESCENES = [
-    (comp.ESCENES_SEPARADOR, _("Una ratlla entre escenes (* * *)")),
-    (comp.ESCENES_TITOLS, _("El títol de cada escena")),
-    (comp.ESCENES_RES, _("Res: el text continua")),
+    (comp.ESCENES_SEPARADOR, N_("Una ratlla entre escenes (* * *)")),
+    (comp.ESCENES_TITOLS, N_("El títol de cada escena")),
+    (comp.ESCENES_RES, N_("Res: el text continua")),
 ]
 PARAGRAFS = [
-    (comp.PARAGRAFS_AUTO, _("Automàtic, per a cada capítol")),
-    (comp.PARAGRAFS_LINIA, _("Cada línia és un paràgraf (com a l'editor)")),
-    (comp.PARAGRAFS_MARKDOWN, _("Una línia buida separa els paràgrafs (Markdown)")),
+    (comp.PARAGRAFS_AUTO, N_("Automàtic, per a cada capítol")),
+    (comp.PARAGRAFS_LINIA, N_("Cada línia és un paràgraf (com a l'editor)")),
+    (comp.PARAGRAFS_MARKDOWN, N_("Una línia buida separa els paràgrafs (Markdown)")),
 ]
 
 
@@ -68,10 +68,10 @@ class DialegCompila(QDialog):
                 self.c_format.model().item(self.c_format.count() - 1).setEnabled(False)
         self.c_escenes = QComboBox()
         for valor, text in ESCENES:
-            self.c_escenes.addItem(text, valor)
+            self.c_escenes.addItem(_(text), valor)
         self.c_paragrafs = QComboBox()
         for valor, text in PARAGRAFS:
-            self.c_paragrafs.addItem(text, valor)
+            self.c_paragrafs.addItem(_(text), valor)
         self.c_paragrafs.setToolTip(_(
             "Automàtic: si un capítol talla els paràgrafs en diverses línies, es llegeix com a "
             "Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."

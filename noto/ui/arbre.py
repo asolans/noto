@@ -11,6 +11,7 @@ from PySide6.QtCore import QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
 
+from ..i18n import N_, _
 from ..nucli.vault import NOTA, Entrada
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
@@ -26,9 +27,16 @@ ESPERA_OBRE_MS = 700
 
 
 
+# Els noms dels grups de fàbrica (`projecte.ORDRE_GRUPS`) a la interfície, traduïbles (P12).
+NOMS_GRUPS = {"personatges": N_("Personatges"), "llocs": N_("Llocs"), "notes": N_("Notes"),
+              "idees": N_("Idees"), "recerca": N_("Recerca")}
+
+
 def nom_visible(grup: str) -> str:
-    """El nom d'un grup a la interfície: la carpeta amb la primera lletra en majúscula
-    (`personatges` → «Personatges»). La carpeta no canvia."""
+    """El nom d'un grup a la interfície: el de fàbrica, traduït, o la carpeta amb la primera
+    lletra en majúscula (`personatges` → «Personatges»). La carpeta no canvia."""
+    if grup in NOMS_GRUPS:
+        return _(NOMS_GRUPS[grup])
     return grup[:1].upper() + grup[1:]
 
 

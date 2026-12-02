@@ -13,6 +13,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QTextBrowser, QVBoxLayout
 
 from .. import __version__
+from .. import i18n
 from ..i18n import _
 
 DADES = Path(__file__).resolve().parents[1] / "dades"
@@ -25,7 +26,13 @@ def text_ajuda(dreceres: list[tuple[str, str]]) -> str:
     """El Markdown de l'ajuda, amb la taula de `dreceres` (nom de l'acció, tecles) on hi ha la marca."""
     files = [f"| {nom} | {tecles or '—'} |" for nom, tecles in dreceres]
     taula = "\n".join([f"| {_('Acció')} | {_('Drecera')} |", "|---|---|", *files])
-    return FITXER_AJUDA.read_text(encoding="utf-8").replace(MARCA_DRECERES, taula)
+    return fitxer_ajuda().read_text(encoding="utf-8").replace(MARCA_DRECERES, taula)
+
+
+def fitxer_ajuda(idioma: str | None = None) -> Path:
+    """L'ajuda en l'idioma de la interfície (`ajuda.es.md`…), o la catalana si no n'hi ha."""
+    traduida = DADES / f"ajuda.{idioma or i18n.idioma()}.md"
+    return traduida if traduida.is_file() else FITXER_AJUDA
 
 
 class DialegAjuda(QDialog):

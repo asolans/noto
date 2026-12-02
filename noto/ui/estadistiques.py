@@ -30,15 +30,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..i18n import _, ngettext
+from ..i18n import N_, _, ngettext
 from ..nucli import estadistiques as est
 from ..nucli.projecte import Projecte
 from .divisor import Divisor
 
-PERIODES = ((30, _("Els darrers 30 dies")), (90, _("Els darrers 90 dies")), (365, _("El darrer any")),
-            (None, _("Des del primer dia")))
-MESOS = (_("gen."), _("febr."), _("març"), _("abr."), _("maig"), _("juny"), _("jul."), _("ag."),
-         _("set."), _("oct."), _("nov."), _("des."))
+PERIODES = ((30, N_("Els darrers 30 dies")), (90, N_("Els darrers 90 dies")), (365, N_("El darrer any")),
+            (None, N_("Des del primer dia")))
+MESOS = (N_("gen."), N_("febr."), N_("març"), N_("abr."), N_("maig"), N_("juny"), N_("jul."), N_("ag."),
+         N_("set."), N_("oct."), N_("nov."), N_("des."))
 
 
 def nombre(n: int) -> str:
@@ -47,7 +47,7 @@ def nombre(n: int) -> str:
 
 
 def data_curta(d: date) -> str:
-    return f"{d.day} {MESOS[d.month - 1]}"
+    return f"{d.day} {_(MESOS[d.month - 1])}"
 
 
 class GraficDies(QWidget):
@@ -132,7 +132,7 @@ class GraficDies(QWidget):
             QToolTip.hideText()
             return
         text = ngettext("{}: {} paraula", "{}: {} paraules", abs(d.paraules)).format(
-            d.data.strftime("%d/%m/%Y"), nombre(d.paraules))
+            d.data.strftime(_("%d/%m/%Y")), nombre(d.paraules))
         QToolTip.showText(event.globalPosition().toPoint(), text, self)
 
 
@@ -200,7 +200,7 @@ class DialegEstadistiques(QDialog):
             (_("Darrers 30 dies"), nombre(r.darrers_30)),
             (_("Ratxa"), ngettext("{} dia", "{} dies", r.ratxa).format(r.ratxa)),
             (_("Mitjana per dia escrit"), nombre(r.mitjana)),
-            (_("Millor dia"), f"{nombre(r.millor.paraules)} ({r.millor.data.strftime('%d/%m/%Y')})" if r.millor else "—"),
+            (_("Millor dia"), f"{nombre(r.millor.paraules)} ({r.millor.data.strftime(_('%d/%m/%Y'))})" if r.millor else "—"),
         ]
         graella = QGridLayout()
         self.xifres: dict[str, QLabel] = {}
@@ -218,7 +218,7 @@ class DialegEstadistiques(QDialog):
 
         self.periode = QComboBox()
         for dies, nom in PERIODES:
-            self.periode.addItem(nom, dies)
+            self.periode.addItem(_(nom), dies)
         self.periode.currentIndexChanged.connect(self._periode_canviat)
         fila = QHBoxLayout()
         fila.addWidget(QLabel(_("Paraules per dia:")))

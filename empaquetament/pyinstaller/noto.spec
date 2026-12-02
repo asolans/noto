@@ -32,7 +32,9 @@ a = Analysis(
     [str(ARREL / "empaquetament" / "pyinstaller" / "noto_gui.py")],
     pathex=[str(ARREL)],
     # LICENSE: la GPL demana que el text de la llicència vagi amb el programa.
-    datas=[(str(ARREL / "noto" / "dades"), "noto/dades"), (str(ARREL / "LICENSE"), ".")],
+    # noto/locale: les traduccions de la interfície (els .mo; P12).
+    datas=[(str(ARREL / "noto" / "dades"), "noto/dades"), (str(ARREL / "noto" / "locale"), "noto/locale"),
+           (str(ARREL / "LICENSE"), ".")],
     hiddenimports=ADDICIONALS,
     excludes=EXCLOSOS,
     noarchive=False,

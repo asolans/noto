@@ -10,16 +10,22 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from .. import APP_ID, __version__
+from .. import i18n
 from .finestra import FinestraPrincipal
+from .preferencies import Preferencies
 from .visor import pdf_disponible
 
 
-# Idioma de la interfície. Noto encara només és en català (P12); quan hi hagi
-# traduccions, sortirà de les preferències o del sistema.
-IDIOMA_INTERFICIE = "ca"
+def posa_idioma_interficie(app: QApplication, preferencia: str) -> str:
+    """Tria l'idioma de la interfície (P12) i el posa a Noto, als textos del Qt i al format
+    de les xifres. S'ha de fer abans de crear cap finestra: després ja no es canvia."""
+    codi = i18n.posa_idioma(i18n.tria(preferencia, QLocale.system().uiLanguages()))
+    QLocale.setDefault(QLocale(codi))
+    carrega_traduccions_qt(app, codi)
+    return codi
 
 
-def carrega_traduccions_qt(app: QApplication, idioma: str = IDIOMA_INTERFICIE) -> bool:
+def carrega_traduccions_qt(app: QApplication, idioma: str = i18n.ORIGINAL) -> bool:
     """Tradueix els textos del mateix Qt (botons «D'acord», «Cancel·la»…)."""
     traductor = QTranslator(app)
     carpeta = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
@@ -38,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("Noto")
     app.setApplicationDisplayName("Noto")
     app.setApplicationVersion(__version__)
-    carrega_traduccions_qt(app)
+    posa_idioma_interficie(app, Preferencies.llegeix().idioma_interficie)
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent.parent / "dades" / "noto.svg")))
 
     carpetes = [a for a in app.arguments()[1:] if not a.startswith("-")]

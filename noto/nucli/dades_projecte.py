@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from ..i18n import _
 from . import fitxer, versions
 from .document import Document
 from .escenes import analitza, data_valida
@@ -32,20 +33,20 @@ _PROHIBITS_ESTAT = (",", ";", "-->", "[", "]")
 def normalitza(camp: str, valor: str) -> str:
     """Comprova i neteja el valor d'un camp. Torna `""` per a un camp buit."""
     if camp not in CAMPS:
-        raise ValorNoValid(f"camp del projecte desconegut: {camp}")
+        raise ValorNoValid(_("camp del projecte desconegut: {}").format(camp))
     valor = " ".join(str(valor).split())  # una sola línia (P2)
     if not valor:
         if camp == "titol":
-            raise ValorNoValid("el projecte ha de tenir un títol")
+            raise ValorNoValid(_("el projecte ha de tenir un títol"))
         return ""
     if camp == "idioma" and not _RE_IDIOMA.fullmatch(valor):
-        raise ValorNoValid(f"l'idioma ha de ser un codi com «ca», «es» o «en-GB»: {valor}")
+        raise ValorNoValid(_("l'idioma ha de ser un codi com «ca», «es» o «en-GB»: {}").format(valor))
     if camp == "objectiu":
         if not valor.isdigit() or int(valor) <= 0:
-            raise ValorNoValid(f"l'objectiu ha de ser un nombre de paraules: {valor}")
+            raise ValorNoValid(_("l'objectiu ha de ser un nombre de paraules: {}").format(valor))
         valor = str(int(valor))
     if camp == "data-limit" and not data_valida(valor):
-        raise ValorNoValid(f"la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {valor}")
+        raise ValorNoValid(_("la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}").format(valor))
     return valor
 
 
@@ -58,12 +59,12 @@ def normalitza_estats(estats: list[str]) -> list[str]:
             continue
         for c in _PROHIBITS_ESTAT:
             if c in e:
-                raise ValorNoValid(f"un estat no pot contenir «{c}»: {e}")
+                raise ValorNoValid(_("un estat no pot contenir «{}»: {}").format(c, e))
         if e in nets:
-            raise ValorNoValid(f"l'estat «{e}» hi és dues vegades")
+            raise ValorNoValid(_("l'estat «{}» hi és dues vegades").format(e))
         nets.append(e)
     if not nets:
-        raise ValorNoValid("el projecte ha de tenir almenys un estat")
+        raise ValorNoValid(_("el projecte ha de tenir almenys un estat"))
     return nets
 
 
@@ -131,9 +132,9 @@ def planifica(p: Projecte, estats: list[str], noms: dict[str, str] | None = None
     noms = {a: " ".join(n.split()) for a, n in (noms or {}).items() if a != " ".join(n.split())}
     for antic, nou in noms.items():
         if antic not in abans:
-            raise ValorNoValid(f"l'estat «{antic}» no és a la llista")
+            raise ValorNoValid(_("l'estat «{}» no és a la llista").format(antic))
         if nou not in estats:
-            raise ValorNoValid(f"l'estat nou «{nou}» no és a la llista nova")
+            raise ValorNoValid(_("l'estat nou «{}» no és a la llista nova").format(nou))
     trets = [e for e in abans if e not in estats and e not in noms]
     trobats = usos(p, [*noms, *trets])
     ordre = p.elements()

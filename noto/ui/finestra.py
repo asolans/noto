@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_ID
-from ..i18n import _, ngettext
+from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
@@ -149,35 +149,35 @@ BARRA_PER_DEFECTE = (
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
-    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"), "nova_idea": _("Crea"),
-    "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"), "consulta": _("Vista"),
-    "desa_composicio": _("Composició"), "restaura_composicio": _("Composició"),
-    "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
+    "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
+    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
+    "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
+    "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"), "metadades": N_("Lateral dret"),
 }
 ESTIL_GRUP_BARRA = (
     "QFrame#grupBarra { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }"
 )
 # El consell de cada botó: què fa (el títol és el text del menú, i la drecera s'hi afegeix).
 CONSELLS_BARRA = {
-    "desa_composicio": _("Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i "
+    "desa_composicio": N_("Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i "
                          "les mides dels panells"),
-    "restaura_composicio": _("Torna a la composició desada: el document i el panell de consulta, on eres, i les "
+    "restaura_composicio": N_("Torna a la composició desada: el document i el panell de consulta, on eres, i les "
                              "mides dels panells"),
-    "arbre": _("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
-    "metadades": _("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
-    "enrere": _("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
-    "endavant": _("Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
-    "nou_capitol": _("Crea un capítol després del seleccionat"),
-    "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
-    "nova_idea": _("Apunta una idea a la carpeta d'idees, amb el document que llegeixes i el text seleccionat"),
-    "cerca": _("Cerca i substitueix al document obert"),
-    "cerca_projecte": _("Cerca a tots els capítols i fitxes, també el que no s'ha desat"),
-    "paleta": _("Troba qualsevol ordre o document escrivint-ne una part"),
-    "outliner": _("Tot el manuscrit en una taula: capítols, escenes i metadades"),
-    "concentracio": _("Pantalla completa, només amb el text"),
-    "consulta": _("Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"),
-    "maquina_escriure": _("La línia on s'escriu no arriba mai a baix de la pantalla"),
-    "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
+    "arbre": N_("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
+    "metadades": N_("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
+    "enrere": N_("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
+    "endavant": N_("Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
+    "nou_capitol": N_("Crea un capítol després del seleccionat"),
+    "nova_fitxa": N_("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
+    "nova_idea": N_("Apunta una idea a la carpeta d'idees, amb el document que llegeixes i el text seleccionat"),
+    "cerca": N_("Cerca i substitueix al document obert"),
+    "cerca_projecte": N_("Cerca a tots els capítols i fitxes, també el que no s'ha desat"),
+    "paleta": N_("Troba qualsevol ordre o document escrivint-ne una part"),
+    "outliner": N_("Tot el manuscrit en una taula: capítols, escenes i metadades"),
+    "concentracio": N_("Pantalla completa, només amb el text"),
+    "consulta": N_("Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"),
+    "maquina_escriure": N_("La línia on s'escriu no arriba mai a baix de la pantalla"),
+    "enfocament": N_("Atenua tot el text menys el paràgraf on és el cursor"),
 }
 
 CONSERVA, DESPRES = "conserva", "despres"
@@ -837,7 +837,7 @@ class FinestraPrincipal(QMainWindow):
             primer = False
             marc = QFrame()
             marc.setObjectName("grupBarra")
-            marc.setToolTip(TEMES_BARRA.get(grup[0], ""))
+            marc.setToolTip(_(TEMES_BARRA[grup[0]]) if grup[0] in TEMES_BARRA else "")
             capsa = QHBoxLayout(marc)
             capsa.setContentsMargins(2, 2, 2, 2)
             capsa.setSpacing(1)
@@ -934,7 +934,7 @@ class FinestraPrincipal(QMainWindow):
             if drecera:
                 consell += f"&nbsp;&nbsp;<span style='opacity:.7'>{html.escape(drecera)}</span>"
             if a.objectName() in CONSELLS_BARRA:
-                consell += f"<br>{html.escape(CONSELLS_BARRA[a.objectName()])}"
+                consell += f"<br>{html.escape(_(CONSELLS_BARRA[a.objectName()]))}"
             a.setToolTip(consell)
 
     def _mostra_barra(self, visible: bool) -> None:
@@ -1577,6 +1577,7 @@ class FinestraPrincipal(QMainWindow):
             if not visible and self.consulta.isAncestorOf(QApplication.focusWidget()):
                 self.editor.setFocus()
             self.consulta.setVisible(visible and not self.a_concentracio.isChecked())
+        self._ajusta_centre()
 
     def _posa_mode_lectura(self, actiu: bool) -> None:
         """El panell de consulta en mode lectura (el document formatat, com es llegirà, §24) o
@@ -1613,6 +1614,14 @@ class FinestraPrincipal(QMainWindow):
     def _centre_a_meitats(self) -> None:
         total = sum(self.centre.sizes())
         self.centre.setSizes([total - total // 2, total // 2])
+
+    def _ajusta_centre(self) -> None:
+        """Sense document a l'editor (ni l'outliner), el panell de consulta, si es veu, ocupa
+        tot el centre; l'editor torna, amb la mida que tenia, en obrir-ne un o amagar el panell."""
+        sol = self.element is None and not self.outliner_visible() and not self.consulta.isHidden()
+        if sol and self.pila.isAncestorOf(QApplication.focusWidget()):
+            self.consulta.setFocus()
+        self.pila.setVisible(not sol)
 
     def consulta_primer(self) -> bool:
         """El panell de consulta és a l'esquerra (o a dalt) de l'editor."""
@@ -1904,6 +1913,7 @@ class FinestraPrincipal(QMainWindow):
         self.esquerra.setVisible(not actiu and self.a_arbre.isChecked())
         self.panell.setVisible(not actiu and self.a_panell.isChecked())
         self.consulta.setVisible(not actiu and self.a_consulta.isChecked())
+        self._ajusta_centre()
         for accio_, _clau, giny in self._laterals():
             if not actiu and accio_.isChecked():
                 self._desplega(giny)
@@ -1974,6 +1984,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.hide()
         if self.a_consulta.isChecked():
             self.a_consulta.setChecked(False)
+        self._ajusta_centre()
         self._omple_arbre()
         if self.outliner_visible():
             self.outliner.omple(projecte)
@@ -2923,6 +2934,7 @@ class FinestraPrincipal(QMainWindow):
         self.panell.mostra(self.projecte, None, None, editable=False)
         if self._marques_visibles():
             self.marques.refes()
+        self._ajusta_centre()
         self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
 
@@ -2970,6 +2982,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.hide()
         if self.a_consulta.isChecked():
             self.a_consulta.setChecked(False)
+        self._ajusta_centre()
         self.editor.blockSignals(True)
         self.editor.posa_text("")
         self.editor.blockSignals(False)
@@ -3544,7 +3557,7 @@ class FinestraPrincipal(QMainWindow):
         self._recompta()
         self.actualitza_panell()
         self.statusBar().showMessage(_("S'ha recuperat la versió de {}.").format(
-            versio.moment.strftime("%d/%m/%Y %H:%M:%S")), 5000)
+            versio.moment.strftime(_("%d/%m/%Y %H:%M:%S"))), 5000)
         return True
 
     def mostra_estadistiques(self) -> DialegEstadistiques | None:
@@ -4092,6 +4105,7 @@ class FinestraPrincipal(QMainWindow):
                 QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{element.relatiu}: {e}")
                 return False
         self.element = element
+        self._ajusta_centre()
         self._permet_tancat = False
         self._avisat_conflicte = False
         self._vigila(element)
@@ -4855,6 +4869,7 @@ class FinestraPrincipal(QMainWindow):
             self.pila.setCurrentWidget(self.zona_editor)
             self.editor.setFocus()
         self.a_outliner.setChecked(visible)
+        self._ajusta_centre()
         return True
 
     def _obre_des_de_outliner(self, capitol: Capitol, escena: int | None) -> None:
@@ -5212,7 +5227,7 @@ class FinestraPrincipal(QMainWindow):
         caixa.setIcon(QMessageBox.Icon.Question)
         caixa.setWindowTitle(_("Recupera els canvis"))
         caixa.setText(_("Noto no es va tancar bé i «{}» tenia canvis sense desar ({}).").format(
-            element.titol, pendent.moment.strftime("%d/%m/%Y %H:%M")
+            element.titol, pendent.moment.strftime(_("%d/%m/%Y %H:%M"))
         ))
         avis = ""
         if pendent.resum_disc and pendent.resum_disc != element.empremta.resum:

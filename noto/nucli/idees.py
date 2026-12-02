@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from ..i18n import _
 from . import gestio, seccions
 from .projecte import Fitxa, Projecte
 
@@ -78,7 +79,7 @@ def nova_idea(p: Projecte, idea: Idea, avui: str | None = None) -> Fitxa:
     """Crea la fitxa de la idea a `idees/` (la carpeta, si no hi és) i la torna."""
     titol = idea.titol.strip() or titol_per_defecte(idea.text, idea.cita)
     if not titol:
-        raise ValueError("la idea és buida")
+        raise ValueError(_("la idea és buida"))
     camps = {
         "font": enllac(idea.font),
         "seccio": " ".join(idea.seccio.split()),

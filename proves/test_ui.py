@@ -505,6 +505,38 @@ class Finestra(BaseFinestra):
         self.assertEqual(Preferencies.llegeix(), nova)
         Preferencies().desa()
 
+    def test_idioma_de_la_interficie(self):
+        from noto import i18n
+        from noto.ui import ajuda
+        from noto.ui.arbre import nom_visible
+        from noto.ui.config import config
+        from noto.ui.preferencies import DialegPreferencies, Preferencies
+
+        self.assertEqual(Preferencies().idioma_interficie, i18n.SISTEMA)
+        d = DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte)
+        d.idioma_interficie.setCurrentIndex(d.idioma_interficie.findData("es"))
+        nova = d.valors()
+        self.assertEqual(nova.idioma_interficie, "es")
+        nova.desa()
+        try:
+            self.assertEqual(Preferencies.llegeix().idioma_interficie, "es")
+            config().setValue("aparenca/idioma", "klingon")  # un que no hi és: el del sistema
+            self.assertEqual(Preferencies.llegeix().idioma_interficie, i18n.SISTEMA)
+        finally:
+            Preferencies().desa()
+        # Els grups de fàbrica es tradueixen; la resta, el nom de la carpeta.
+        self.assertEqual(nom_visible("personatges"), "Personatges")
+        self.assertEqual(ajuda.fitxer_ajuda(), ajuda.FITXER_AJUDA)
+        try:
+            i18n.posa_idioma("es")
+            self.assertEqual(nom_visible("personatges"), "Personajes")
+            self.assertEqual(nom_visible("objectes"), "Objectes")
+            self.assertEqual(ajuda.fitxer_ajuda().name, "ajuda.es.md")
+            self.assertIn("# Cómo se usa Noto", ajuda.text_ajuda([("Guardar", "Ctrl+S")]))
+            self.assertIn("| Guardar | Ctrl+S |", ajuda.text_ajuda([("Guardar", "Ctrl+S")]))
+        finally:
+            i18n.posa_idioma(i18n.ORIGINAL)
+
     def dialeg_amb_dreceres(self):
         from noto.ui.preferencies import DialegPreferencies
 
@@ -3166,6 +3198,22 @@ class TancaIDesaCom(BaseFinestra):
         self.assertTrue(self.f.enrere())  # Alt+← el torna a obrir
         self.assertIs(self.f.element, c)
         self.assertFalse(self.f.editor.isReadOnly())
+
+    def test_tancar_el_document_deixa_tot_el_centre_a_la_consulta(self):
+        c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(c)
+        self.f.consulta_element(c)
+        self.assertFalse(self.f.pila.isHidden())
+        self.assertTrue(self.f.tanca_document())
+        self.assertTrue(self.f.pila.isHidden())  # el panell de consulta ocupa tot el centre
+        self.assertFalse(self.f.consulta.isHidden())
+        self.assertTrue(self.f.enrere())  # en tornar a obrir un document, l'editor hi torna
+        self.assertFalse(self.f.pila.isHidden())
+        self.assertGreater(self.f.centre.sizes()[self.f.centre.indexOf(self.f.pila)], 0)
+        self.assertTrue(self.f.tanca_document())
+        self.f.a_consulta.trigger()  # amagar el panell també el torna
+        self.assertTrue(self.f.consulta.isHidden())
+        self.assertFalse(self.f.pila.isHidden())
 
     def test_tancar_el_document_amb_cancel_la_no_tanca(self):
         self.f.prefs.autodesat = False

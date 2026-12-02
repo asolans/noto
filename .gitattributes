@@ -2,3 +2,5 @@ proves/dades/** -text
 empaquetament/windows/** text eol=crlf
 empaquetament/windows/vm/*.py text eol=lf
 noto/dades/diccionaris/** -text
+# Els catàlegs de traducció: el .po es compara byte a byte en les proves i el .mo és binari.
+noto/locale/** -text

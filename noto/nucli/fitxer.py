@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..i18n import _
 from .text import detecta_salt
 
 BOM = "﻿"
@@ -103,12 +104,12 @@ def desa(
     cami = Path(cami)
     actual = empremta_actual(cami)
     if empremta is None and actual is not None:
-        raise ConflicteExtern(cami, "ja existeix")
+        raise ConflicteExtern(cami, _("ja existeix"))
     if empremta is not None:
         if actual is None:
-            raise ConflicteExtern(cami, "ja no hi és")
+            raise ConflicteExtern(cami, _("ja no hi és"))
         if actual.resum != empremta.resum:
-            raise ConflicteExtern(cami, "ha canviat al disc des que es va llegir")
+            raise ConflicteExtern(cami, _("ha canviat al disc des que es va llegir"))
 
     dades = codifica(text, bom)
     carpeta = cami.parent

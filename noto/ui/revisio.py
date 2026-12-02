@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..i18n import _
+from ..i18n import N_, _
 from ..nucli import revisio as rv
 from ..nucli.anotacions import AFEGIT, COMENTARI, DUBTE, NOTA, RESSALT, SUBSTITUCIO, TODO, TRET
 
@@ -44,8 +44,8 @@ FILTRES = {
     PER_A_MI: {NOTA, TODO, DUBTE},
 }
 NOMS = {
-    AFEGIT: _("Afegit"), TRET: _("Tret"), SUBSTITUCIO: _("Substitució"), COMENTARI: _("Comentari"),
-    RESSALT: _("Ressalt"), NOTA: _("Nota"), TODO: "TODO", DUBTE: _("Dubte"),
+    AFEGIT: N_("Afegit"), TRET: N_("Tret"), SUBSTITUCIO: N_("Substitució"), COMENTARI: N_("Comentari"),
+    RESSALT: N_("Ressalt"), NOTA: N_("Nota"), TODO: "TODO", DUBTE: N_("Dubte"),
 }
 CONTEXT = 60
 
@@ -60,7 +60,7 @@ def _curt(text: str, n: int = CONTEXT) -> str:
 
 def descripcio(m: rv.Marca) -> str:
     """Com es veu una marca a la llista: el tipus i el que diu."""
-    nom = NOMS[m.tipus]
+    nom = _(NOMS[m.tipus])
     if m.tipus == SUBSTITUCIO:
         return f"{nom}: {_curt(m.text, CONTEXT // 2)} → {_curt(m.nou, CONTEXT // 2)}"
     if m.tipus == COMENTARI and m.sobre:
@@ -205,7 +205,7 @@ class PanellMarques(QWidget):
             self.llista.setCurrentItem(seleccio)
         self.llista.blockSignals(False)
         if recompte:
-            parts = [f"{NOMS[t]}: {recompte[t]}" for t in rv.TIPUS if recompte[t]]
+            parts = [f"{_(NOMS[t])}: {recompte[t]}" for t in rv.TIPUS if recompte[t]]
             self.resum.setText(" · ".join(parts))
         else:
             self.resum.setText(_("Cap marca."))

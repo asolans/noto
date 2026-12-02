@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from ..i18n import _
+
 AFEGIT = "afegit"
 TRET = "tret"
 SUBSTITUCIO = "substitucio"
@@ -56,7 +58,7 @@ def marca(tipus: str, seleccio: str = "", abans: str = "", despres: str = "") ->
     seleccio = seleccio.replace("\r\n", "\n")
     if _RE_LINIA_BUIDA.search(seleccio):
         # Una marca de revisió no pot passar d'un paràgraf a un altre (§13).
-        raise MarcaImpossible("la selecció ocupa més d'un paràgraf")
+        raise MarcaImpossible(_("la selecció ocupa més d'un paràgraf"))
     if tipus in _EMBOLCALLS:
         obre, tanca = _EMBOLCALLS[tipus]
         return _embolcall(obre, seleccio, tanca)
@@ -84,7 +86,7 @@ def marca(tipus: str, seleccio: str = "", abans: str = "", despres: str = "") ->
         if not _es_espai(despres) and despres not in ".,;:!?)»’”":
             text += " "
         return Marca(text, len(text), len(text))
-    raise ValueError(f"marca desconeguda: {tipus}")
+    raise ValueError(_("marca desconeguda: {}").format(tipus))
 
 
 def _embolcall(obre: str, seleccio: str, tanca: str) -> Marca:

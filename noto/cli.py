@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from . import i18n
 from .i18n import _, ngettext
 from .nucli import cerca_projecte, compilacio, fitxer, gestio
 from .nucli.cerca import Opcions as OpcionsCerca
@@ -181,6 +182,8 @@ def _cerca(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # L'idioma dels missatges, el de l'entorn (LANGUAGE, LANG…) si n'hi ha traducció (P12).
+    i18n.posa_idioma(i18n.tria(i18n.SISTEMA, i18n.idiomes_de_l_entorn()))
     parser = argparse.ArgumentParser(prog="noto", description=_("Noto, des de la línia d'ordres."))
     parser.add_argument("--version", action="version", version=f"noto {__version__}")
     sub = parser.add_subparsers(dest="ordre", required=True)

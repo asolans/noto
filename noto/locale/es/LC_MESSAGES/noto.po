@@ -1,0 +1,3715 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Noto\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: 
+#, python-brace-format
+msgid "No és un projecte Fàbula (no hi ha projecte.md): {}"
+msgstr "No es un proyecto Fàbula (no hay projecte.md): {}"
+
+#: 
+#, python-brace-format
+msgid "idioma: {}"
+msgstr "idioma: {}"
+
+#: 
+#, python-brace-format
+msgid "objectiu: {} paraules"
+msgstr "objetivo: {} palabras"
+
+#: 
+#, python-brace-format
+msgid "data límit: {}"
+msgstr "fecha límite: {}"
+
+#: 
+#, python-brace-format
+msgid "{} paraula"
+msgid_plural "{} paraules"
+msgstr[0] "{} palabra"
+msgstr[1] "{} palabras"
+
+#: 
+#, python-brace-format
+msgid "Manuscrit: {} capítol"
+msgid_plural "Manuscrit: {} capítols"
+msgstr[0] "Manuscrito: {} capítulo"
+msgstr[1] "Manuscrito: {} capítulos"
+
+#: 
+msgid "Fitxes"
+msgstr "Fichas"
+
+#: 
+#, python-brace-format
+msgid "enllaç trencat a {}: [[{}]]"
+msgstr "enlace roto en {}: [[{}]]"
+
+#: 
+#, python-brace-format
+msgid "capítol sense id: {}"
+msgstr "capítulo sin id: {}"
+
+#: 
+#, python-brace-format
+msgid "estat que no és a la llista: {} ({})"
+msgstr "estado que no está en la lista: {} ({})"
+
+#: 
+#, python-brace-format
+msgid "còpia en conflicte de {}: {}"
+msgstr "copia en conflicto de {}: {}"
+
+#: 
+#, python-brace-format
+msgid "marques de conflicte de git a {}"
+msgstr "marcas de conflicto de git en {}"
+
+#: 
+#, python-brace-format
+msgid "no s'ha pogut llegir {}: {}"
+msgstr "no se ha podido leer {}: {}"
+
+#: 
+msgid "Avisos"
+msgstr "Avisos"
+
+#: 
+#, python-brace-format
+msgid "Diari: {} dies; el darrer, {} ({} paraules)"
+msgstr "Diario: {} días; el último, {} ({} palabras)"
+
+#: 
+msgid "no és UTF-8"
+msgstr "no es UTF-8"
+
+#: 
+msgid "els bytes no coincideixen"
+msgstr "los bytes no coinciden"
+
+#: 
+#, python-brace-format
+msgid "{} fitxers idèntics, {} amb diferències"
+msgstr "{} archivos idénticos, {} con diferencias"
+
+#: 
+msgid "Capítol 1"
+msgstr "Capítulo 1"
+
+#: 
+#, python-brace-format
+msgid "--capitols: {}"
+msgstr "--capitols: {}"
+
+#: 
+msgid "adjunt tret"
+msgstr "adjunto eliminado"
+
+#: 
+#, python-brace-format
+msgid "{} capítol compilat a {}"
+msgid_plural "{} capítols compilats a {}"
+msgstr[0] "{} capítulo compilado en {}"
+msgstr[1] "{} capítulos compilados en {}"
+
+#: 
+#, python-brace-format
+msgid "… se n'han mostrat {} de {}"
+msgstr "… se han mostrado {} de {}"
+
+#: 
+#, python-brace-format
+msgid "{} coincidència en {} document"
+msgid_plural "{} coincidències en {} documents"
+msgstr[0] "{} coincidencia en {} documento"
+msgstr[1] "{} coincidencias en {} documentos"
+
+#: 
+msgid "Noto, des de la línia d'ordres."
+msgstr "Noto, desde la línea de órdenes."
+
+#: 
+msgid "resum d'un projecte Fàbula"
+msgstr "resumen de un proyecto Fàbula"
+
+#: 
+msgid "mostra també les escenes"
+msgstr "muestra también las escenas"
+
+#: 
+msgid "comprova que llegir i desar no canvia cap byte"
+msgstr "comprueba que leer y guardar no cambia ningún byte"
+
+#: 
+msgid "crea un projecte Fàbula nou"
+msgstr "crea un proyecto Fàbula nuevo"
+
+#: 
+msgid "la carpeta on es crea (el projecte en serà una subcarpeta)"
+msgstr "la carpeta donde se crea (el proyecto será una subcarpeta)"
+
+#: 
+msgid "compila el manuscrit en un sol text"
+msgstr "compila el manuscrito en un solo texto"
+
+#: 
+msgid "fitxer de sortida; el format és el de l'extensió (sense, a la sortida estàndard)"
+msgstr "archivo de salida; el formato es el de la extensión (sin él, a la salida estándar)"
+
+#: 
+msgid "com es veuen les escenes (per defecte, %(default)s)"
+msgstr "cómo se muestran las escenas (por defecto, %(default)s)"
+
+#: 
+msgid "què és un paràgraf (per defecte, %(default)s)"
+msgstr "qué es un párrafo (por defecto, %(default)s)"
+
+#: 
+msgid "no posa el títol de cada capítol"
+msgstr "no pone el título de cada capítulo"
+
+#: 
+msgid "cada capítol comença en una pàgina nova"
+msgstr "cada capítulo empieza en una página nueva"
+
+#: 
+msgid "només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"
+msgstr "solo estos capítulos (posiciones desde 1, en el orden del manuscrito)"
+
+#: 
+msgid "cerca a tots els capítols i fitxes"
+msgstr "busca en todos los capítulos y fichas"
+
+#: 
+msgid "on es cerca (per defecte, %(default)s)"
+msgstr "dónde se busca (por defecto, %(default)s)"
+
+#: 
+msgid "distingeix majúscules"
+msgstr "distingue mayúsculas"
+
+#: 
+msgid "distingeix accents"
+msgstr "distingue acentos"
+
+#: 
+msgid "només paraules senceres"
+msgstr "solo palabras completas"
+
+#: 
+msgid "quantes se'n mostren com a molt (per defecte, %(default)s)"
+msgstr "cuántas se muestran como máximo (por defecto, %(default)s)"
+
+#: 
+msgid "la selecció ocupa més d'un paràgraf"
+msgstr "la selección ocupa más de un párrafo"
+
+#: 
+#, python-brace-format
+msgid "marca desconeguda: {}"
+msgstr "marca desconocida: {}"
+
+#: 
+#, python-brace-format
+msgid "nom de clau no vàlid: {!r}"
+msgstr "nombre de clave no válido: {!r}"
+
+#: 
+#, python-brace-format
+msgid "no s'entén «{}»"
+msgstr "no se entiende «{}»"
+
+#: 
+#, python-brace-format
+msgid "«{}» no és entre 1 i {}"
+msgstr "«{}» no está entre 1 y {}"
+
+#: 
+msgid "no s'ha triat cap capítol"
+msgstr "no se ha elegido ningún capítulo"
+
+#: 
+msgid "pandoc no dona la plantilla ODT"
+msgstr "pandoc no da la plantilla ODT"
+
+#: 
+#, python-brace-format
+msgid "format desconegut: .{}"
+msgstr "formato desconocido: .{}"
+
+#: 
+#, python-brace-format
+msgid "ja existeix: {}"
+msgstr "ya existe: {}"
+
+#: 
+msgid "cal pandoc per exportar en aquest format"
+msgstr "se necesita pandoc para exportar en este formato"
+
+#: 
+#, python-brace-format
+msgid "pandoc ha acabat amb {}"
+msgstr "pandoc ha terminado con {}"
+
+#: 
+msgid "no s'ha trobat la biblioteca de Hunspell"
+msgstr "no se ha encontrado la biblioteca de Hunspell"
+
+#: 
+#, python-brace-format
+msgid "no s'ha pogut carregar {}"
+msgstr "no se ha podido cargar {}"
+
+#: 
+#, python-brace-format
+msgid "no hi ha cap diccionari per a «{}»"
+msgstr "no hay ningún diccionario para «{}»"
+
+#: 
+#, python-brace-format
+msgid "camp del projecte desconegut: {}"
+msgstr "campo del proyecto desconocido: {}"
+
+#: 
+msgid "el projecte ha de tenir un títol"
+msgstr "el proyecto debe tener un título"
+
+#: 
+#, python-brace-format
+msgid "l'idioma ha de ser un codi com «ca», «es» o «en-GB»: {}"
+msgstr "el idioma debe ser un código como «ca», «es» o «en-GB»: {}"
+
+#: 
+#, python-brace-format
+msgid "l'objectiu ha de ser un nombre de paraules: {}"
+msgstr "el objetivo debe ser un número de palabras: {}"
+
+#: 
+#, python-brace-format
+msgid "la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}"
+msgstr "la fecha debe ser AAAA, AAAA-MM o AAAA-MM-DD: {}"
+
+#: 
+#, python-brace-format
+msgid "un estat no pot contenir «{}»: {}"
+msgstr "un estado no puede contener «{}»: {}"
+
+#: 
+#, python-brace-format
+msgid "l'estat «{}» hi és dues vegades"
+msgstr "el estado «{}» está dos veces"
+
+#: 
+msgid "el projecte ha de tenir almenys un estat"
+msgstr "el proyecto debe tener al menos un estado"
+
+#: 
+#, python-brace-format
+msgid "l'estat «{}» no és a la llista"
+msgstr "el estado «{}» no está en la lista"
+
+#: 
+#, python-brace-format
+msgid "l'estat nou «{}» no és a la llista nova"
+msgstr "el estado nuevo «{}» no está en la lista nueva"
+
+#: 
+msgid "ja existeix"
+msgstr "ya existe"
+
+#: 
+msgid "ja no hi és"
+msgstr "ya no está"
+
+#: 
+msgid "ha canviat al disc des que es va llegir"
+msgstr "ha cambiado en el disco desde que se leyó"
+
+#: 
+msgid "cal un títol"
+msgstr "hace falta un título"
+
+#: 
+#, python-brace-format
+msgid "{} no és un projecte"
+msgstr "{} no es un proyecto"
+
+#: 
+msgid "la còpia no pot anar dins del mateix projecte"
+msgstr "la copia no puede ir dentro del mismo proyecto"
+
+#: 
+#, python-brace-format
+msgid "nom de grup no vàlid: {!r}"
+msgstr "nombre de grupo no válido: {!r}"
+
+#: 
+msgid "la idea és buida"
+msgstr "la idea está vacía"
+
+#: 
+msgid "una escena no es pot tancar"
+msgstr "una escena no se puede cerrar"
+
+#: 
+#, python-brace-format
+msgid "camp d'escena desconegut: {}"
+msgstr "campo de escena desconocido: {}"
+
+#: 
+#, python-brace-format
+msgid "una metadada d'escena no pot contenir «;» ni «-->»: {}"
+msgstr "un metadato de escena no puede contener «;» ni «-->»: {}"
+
+#: 
+#, python-brace-format
+msgid "camp de capítol desconegut: {}"
+msgstr "campo de capítulo desconocido: {}"
+
+#: 
+#, python-brace-format
+msgid "no hi ha cap escena {}"
+msgstr "no hay ninguna escena {}"
+
+#: 
+#, python-brace-format
+msgid "{}: és una còpia en conflicte i no s'hi escriu"
+msgstr "{}: es una copia en conflicto y no se escribe en ella"
+
+#: 
+msgid "dos fitxers tindrien el mateix nom"
+msgstr "dos archivos tendrían el mismo nombre"
+
+#: 
+msgid "fora del vault"
+msgstr "fuera del vault"
+
+#: 
+msgid "una carpeta amagada"
+msgstr "una carpeta oculta"
+
+#: 
+msgid "no pot ser el nom d'un fitxer"
+msgstr "no puede ser el nombre de un archivo"
+
+#: 
+msgid "ja té aquest nom"
+msgstr "ya tiene este nombre"
+
+#: 
+msgid "ja és en aquesta carpeta"
+msgstr "ya está en esta carpeta"
+
+#: 
+msgid "una carpeta no pot anar dins d'ella mateixa"
+msgstr "una carpeta no puede ir dentro de sí misma"
+
+#: 
+msgid "la carpeta no hi és"
+msgstr "la carpeta no existe"
+
+#: 
+msgid "no pot ser el nom d'una carpeta"
+msgstr "no puede ser el nombre de una carpeta"
+
+#: 
+msgid "Acció"
+msgstr "Acción"
+
+#: 
+msgid "Drecera"
+msgstr "Atajo"
+
+#: 
+msgid "Ajuda de Noto"
+msgstr "Ayuda de Noto"
+
+#: 
+msgid "Quant a Noto"
+msgstr "Acerca de Noto"
+
+#: 
+msgid "Escriure, organitzar llibres i fer recerca, en una sola aplicació."
+msgstr "Escribir, organizar libros e investigar, en una sola aplicación."
+
+#: 
+msgid "Els projectes són carpetes de Markdown, compatibles amb Fàbula i Obsidian."
+msgstr "Los proyectos son carpetas de Markdown, compatibles con Fàbula y Obsidian."
+
+#: 
+msgid "Llicència:"
+msgstr "Licencia:"
+
+#: 
+msgid "GNU GPL, versió 3 o posterior (GPL-3.0-or-later). És programari lliure: el pots fer servir, estudiar, canviar i redistribuir amb les condicions de la llicència. No té cap garantia."
+msgstr "GNU GPL, versión 3 o posterior (GPL-3.0-or-later). Es software libre: puedes usarlo, estudiarlo, cambiarlo y redistribuirlo con las condiciones de la licencia. No tiene ninguna garantía."
+
+#: 
+msgid "Personatges"
+msgstr "Personajes"
+
+#: 
+msgid "Llocs"
+msgstr "Lugares"
+
+#: 
+msgid "Notes"
+msgstr "Notas"
+
+#: 
+msgid "Idees"
+msgstr "Ideas"
+
+#: 
+msgid "Recerca"
+msgstr "Investigación"
+
+#: 
+msgid "Cerca"
+msgstr "Buscar"
+
+#: 
+msgid "Substitueix per"
+msgstr "Reemplazar por"
+
+#: 
+msgid "Majúscules"
+msgstr "Mayúsculas"
+
+#: 
+msgid "Distingeix majúscules i minúscules"
+msgstr "Distingue mayúsculas y minúsculas"
+
+#: 
+msgid "Accents"
+msgstr "Acentos"
+
+#: 
+msgid "Distingeix les lletres amb accent i sense"
+msgstr "Distingue las letras con acento y sin él"
+
+#: 
+msgid "Paraula sencera"
+msgstr "Palabra completa"
+
+#: 
+msgid "Anterior (Maj+Retorn)"
+msgstr "Anterior (Mayús+Intro)"
+
+#: 
+msgid "Següent (Retorn)"
+msgstr "Siguiente (Intro)"
+
+#: 
+msgid "Substitueix"
+msgstr "Reemplazar"
+
+#: 
+msgid "Substitueix aquesta i ves a la següent"
+msgstr "Reemplaza esta y ve a la siguiente"
+
+#: 
+msgid "Substitueix-les totes"
+msgstr "Reemplazarlas todas"
+
+#: 
+msgid "Es poden desfer totes alhora amb Ctrl+Z"
+msgstr "Se pueden deshacer todas a la vez con Ctrl+Z"
+
+#: 
+msgid "Tanca (Esc)"
+msgstr "Cerrar (Esc)"
+
+#: 
+msgid "S'ha tornat a començar pel final"
+msgstr "Se ha vuelto a empezar por el final"
+
+#: 
+msgid "S'ha tornat a començar pel principi"
+msgstr "Se ha vuelto a empezar por el principio"
+
+#: 
+msgid "Cap"
+msgstr "Ninguna"
+
+#: 
+#, python-brace-format
+msgid "{} coincidència"
+msgid_plural "{} coincidències"
+msgstr[0] "{} coincidencia"
+msgstr[1] "{} coincidencias"
+
+#: 
+#, python-brace-format
+msgid "{} de {}"
+msgstr "{} de {}"
+
+#: 
+#, python-brace-format
+msgid "{} substitució"
+msgid_plural "{} substitucions"
+msgstr[0] "{} sustitución"
+msgstr[1] "{} sustituciones"
+
+#: 
+msgid "Cerca a tot el projecte"
+msgstr "Buscar en todo el proyecto"
+
+#: 
+msgid "Torna a l'arbre del projecte (Esc)"
+msgstr "Vuelve al árbol del proyecto (Esc)"
+
+#: 
+msgid "Cerca a capítols i fitxes"
+msgstr "Buscar en capítulos y fichas"
+
+#: 
+msgid "A tot el projecte"
+msgstr "En todo el proyecto"
+
+#: 
+msgid "Al manuscrit"
+msgstr "En el manuscrito"
+
+#: 
+msgid "A les fitxes"
+msgstr "En las fichas"
+
+#: 
+msgid "Substitueix-les &totes…"
+msgstr "Reemplazarlas &todas…"
+
+#: 
+msgid "A tots els documents trobats (capçalera inclosa), després de preguntar-ho. Els capítols tancats es deixen; el document obert es pot desfer amb Ctrl+Z."
+msgstr "En todos los documentos encontrados (cabecera incluida), después de preguntarlo. Los capítulos cerrados se dejan; el documento abierto se puede deshacer con Ctrl+Z."
+
+#: 
+msgid "Al vault de recerca"
+msgstr "En el vault de investigación"
+
+#: 
+msgid "No s'ha trobat enlloc."
+msgstr "No se ha encontrado en ninguna parte."
+
+#: 
+#, python-brace-format
+msgid "en {} document"
+msgid_plural "en {} documents"
+msgstr[0] "en {} documento"
+msgstr[1] "en {} documentos"
+
+#: 
+#, python-brace-format
+msgid "(se n'hi mostren {})"
+msgstr "(se muestran {})"
+
+#: 
+msgid "Manuscrit"
+msgstr "Manuscrito"
+
+#: 
+#, python-brace-format
+msgid "Línia {}"
+msgstr "Línea {}"
+
+#: 
+msgid "Una ratlla entre escenes (* * *)"
+msgstr "Una raya entre escenas (* * *)"
+
+#: 
+msgid "El títol de cada escena"
+msgstr "El título de cada escena"
+
+#: 
+msgid "Res: el text continua"
+msgstr "Nada: el texto continúa"
+
+#: 
+msgid "Automàtic, per a cada capítol"
+msgstr "Automático, para cada capítulo"
+
+#: 
+msgid "Cada línia és un paràgraf (com a l'editor)"
+msgstr "Cada línea es un párrafo (como en el editor)"
+
+#: 
+msgid "Una línia buida separa els paràgrafs (Markdown)"
+msgstr "Una línea en blanco separa los párrafos (Markdown)"
+
+#: 
+msgid "Exporta el document"
+msgstr "Exportar el documento"
+
+#: 
+msgid "Compila el manuscrit"
+msgstr "Compilar el manuscrito"
+
+#: 
+msgid "Automàtic: si un capítol talla els paràgrafs en diverses línies, es llegeix com a Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."
+msgstr "Automático: si un capítulo corta los párrafos en varias líneas, se lee como Markdown; si no, cada línea es un párrafo, como se ve en el editor."
+
+#: 
+msgid "Cada capítol comença amb el seu títol"
+msgstr "Cada capítulo empieza con su título"
+
+#: 
+msgid "Cada capítol comença en una pàgina &nova"
+msgstr "Cada capítulo empieza en una página &nueva"
+
+#: 
+msgid "Un salt de pàgina abans de cada capítol (menys el primer): Word, OpenDocument, PDF, HTML i EPUB. En Markdown hi queden uns blocs que pandoc entén."
+msgstr "Un salto de página antes de cada capítulo (salvo el primero): Word, OpenDocument, PDF, HTML y EPUB. En Markdown quedan unos bloques que pandoc entiende."
+
+#: 
+msgid "&Tria…"
+msgstr "&Elegir…"
+
+#: 
+msgid "&Format:"
+msgstr "&Formato:"
+
+#: 
+msgid "&Escenes:"
+msgstr "&Escenas:"
+
+#: 
+msgid "&Paràgrafs:"
+msgstr "&Párrafos:"
+
+#: 
+msgid "&Desa a:"
+msgstr "&Guardar en:"
+
+#: 
+msgid "Tots"
+msgstr "Todos"
+
+#: 
+msgid "Per e&stat…"
+msgstr "Por e&stado…"
+
+#: 
+msgid "Marca només els capítols amb els estats triats"
+msgstr "Marca solo los capítulos con los estados elegidos"
+
+#: 
+msgid "Capít&ols:"
+msgstr "Capít&ulos:"
+
+#: 
+msgid "Per exportar en altres formats que Markdown cal tenir instal·lat pandoc."
+msgstr "Para exportar en formatos que no sean Markdown hay que tener instalado pandoc."
+
+#: 
+msgid "&Exporta"
+msgstr "&Exportar"
+
+#: 
+msgid "&Compila"
+msgstr "&Compilar"
+
+#: 
+#, python-brace-format
+msgid "… i {} més"
+msgstr "… y {} más"
+
+#: 
+msgid "Tanca el panell de consulta"
+msgstr "Cierra el panel de consulta"
+
+#: 
+msgid "Consulta:"
+msgstr "Consulta:"
+
+#: 
+msgid "Obre amb el programa del sistema"
+msgstr "Abrir con el programa del sistema"
+
+#: 
+msgid "(cap document)"
+msgstr "(ningún documento)"
+
+#: 
+#, python-brace-format
+msgid "{} (ja no és al disc)"
+msgstr "{} (ya no está en el disco)"
+
+#: 
+#, python-brace-format
+msgid "{} (no és UTF-8)"
+msgstr "{} (no es UTF-8)"
+
+#: 
+msgid "Dades del projecte"
+msgstr "Datos del proyecto"
+
+#: 
+msgid "El codi de l'idioma del llibre: el fa servir el corrector i la compilació."
+msgstr "El código del idioma del libro: lo usan el corrector y la compilación."
+
+#: 
+msgid "Sense objectiu"
+msgstr "Sin objetivo"
+
+#: 
+msgid " paraules"
+msgstr " palabras"
+
+#: 
+msgid "AAAA-MM-DD"
+msgstr "AAAA-MM-DD"
+
+#: 
+msgid "Es desa en una sola línia (els salts es converteixen en espais)."
+msgstr "Se guarda en una sola línea (los saltos se convierten en espacios)."
+
+#: 
+msgid "&Afegeix"
+msgstr "&Añadir"
+
+#: 
+msgid "T&reu"
+msgstr "&Quitar"
+
+#: 
+msgid "A&munt"
+msgstr "&Subir"
+
+#: 
+msgid "A&vall"
+msgstr "&Bajar"
+
+#: 
+msgid "&Títol:"
+msgstr "&Título:"
+
+#: 
+msgid "&Subtítol:"
+msgstr "S&ubtítulo:"
+
+#: 
+msgid "A&utoria:"
+msgstr "A&utoría:"
+
+#: 
+msgid "&Idioma:"
+msgstr "&Idioma:"
+
+#: 
+msgid "&Objectiu:"
+msgstr "&Objetivo:"
+
+#: 
+msgid "Data &límit:"
+msgstr "Fecha &límite:"
+
+#: 
+msgid "Si&nopsi:"
+msgstr "Si&nopsis:"
+
+#: 
+msgid "&Estats:"
+msgstr "&Estados:"
+
+#: 
+msgid "Canviar el nom d'un estat (doble clic o F2) el canvia també als capítols, a les fitxes i a les escenes que el fan servir. Treure'n un de la llista no toca cap fitxer."
+msgstr "Cambiar el nombre de un estado (doble clic o F2) lo cambia también en los capítulos, las fichas y las escenas que lo usan. Quitar uno de la lista no toca ningún archivo."
+
+#: 
+msgid "&Desa"
+msgstr "&Guardar"
+
+#: 
+msgid "estat nou"
+msgstr "estado nuevo"
+
+#: 
+#, python-brace-format
+msgid "S'escriu en {} capítol, fitxa o escena."
+msgid_plural "S'escriu en {} capítols, fitxes o escenes."
+msgstr[0] "Se escribe en {} capítulo, ficha o escena."
+msgstr[1] "Se escribe en {} capítulos, fichas o escenas."
+
+#: 
+msgid "No l'escriu cap capítol, fitxa ni escena."
+msgstr "No lo escribe ningún capítulo, ficha ni escena."
+
+#: 
+#, python-brace-format
+msgid "Abans «{}». "
+msgstr "Antes «{}». "
+
+#: 
+msgid "(cap suggeriment)"
+msgstr "(ninguna sugerencia)"
+
+#: 
+#, python-brace-format
+msgid "Afegeix «{}» al diccionari"
+msgstr "Añadir «{}» al diccionario"
+
+#: 
+#, python-brace-format
+msgid "Ignora «{}»"
+msgstr "Ignorar «{}»"
+
+#: 
+msgid "Crea una &idea amb aquest text…"
+msgstr "Crear una &idea con este texto…"
+
+#: 
+msgid "Crea una &idea…"
+msgstr "Crear una &idea…"
+
+#: 
+msgid "&Porta la selecció al projecte…"
+msgstr "&Llevar la selección al proyecto…"
+
+#: 
+msgid "Els darrers 30 dies"
+msgstr "Los últimos 30 días"
+
+#: 
+msgid "Els darrers 90 dies"
+msgstr "Los últimos 90 días"
+
+#: 
+msgid "El darrer any"
+msgstr "El último año"
+
+#: 
+msgid "Des del primer dia"
+msgstr "Desde el primer día"
+
+#: 
+msgid "gen."
+msgstr "ene."
+
+#: 
+msgid "febr."
+msgstr "feb."
+
+#: 
+msgid "març"
+msgstr "mar."
+
+#: 
+msgid "abr."
+msgstr "abr."
+
+#: 
+msgid "maig"
+msgstr "may."
+
+#: 
+msgid "juny"
+msgstr "jun."
+
+#: 
+msgid "jul."
+msgstr "jul."
+
+#: 
+msgid "ag."
+msgstr "ago."
+
+#: 
+msgid "set."
+msgstr "sept."
+
+#: 
+msgid "oct."
+msgstr "oct."
+
+#: 
+msgid "nov."
+msgstr "nov."
+
+#: 
+msgid "des."
+msgstr "dic."
+
+#: 
+msgid "Encara no hi ha cap dia al diari."
+msgstr "Todavía no hay ningún día en el diario."
+
+#: 
+#, python-brace-format
+msgid "{}: {} paraula"
+msgid_plural "{}: {} paraules"
+msgstr[0] "{}: {} palabra"
+msgstr[1] "{}: {} palabras"
+
+#: 
+msgid "%d/%m/%Y"
+msgstr "%d/%m/%Y"
+
+#: 
+#, python-brace-format
+msgid "Estadístiques de «{}»"
+msgstr "Estadísticas de «{}»"
+
+#: 
+msgid "&Diari"
+msgstr "&Diario"
+
+#: 
+msgid "&Manuscrit"
+msgstr "&Manuscrito"
+
+#: 
+msgid "Avui"
+msgstr "Hoy"
+
+#: 
+msgid "Darrers 7 dies"
+msgstr "Últimos 7 días"
+
+#: 
+msgid "Darrers 30 dies"
+msgstr "Últimos 30 días"
+
+#: 
+msgid "Ratxa"
+msgstr "Racha"
+
+#: 
+#, python-brace-format
+msgid "{} dia"
+msgid_plural "{} dies"
+msgstr[0] "{} día"
+msgstr[1] "{} días"
+
+#: 
+msgid "Mitjana per dia escrit"
+msgstr "Media por día escrito"
+
+#: 
+msgid "Millor dia"
+msgstr "Mejor día"
+
+#: 
+msgid "Paraules per dia:"
+msgstr "Palabras por día:"
+
+#: 
+msgid "Dia"
+msgstr "Día"
+
+#: 
+msgid "Paraules"
+msgstr "Palabras"
+
+#: 
+msgid "Total al final del dia"
+msgstr "Total al final del día"
+
+#: 
+msgid "Noto (i Fàbula) apunten cada dia les paraules del manuscrit a .fabula/diari.csv. Encara no n'hi ha cap."
+msgstr "Noto (y Fàbula) apuntan cada día las palabras del manuscrito en .fabula/diari.csv. Todavía no hay ninguna."
+
+#: 
+#, python-brace-format
+msgid "{} capítol"
+msgid_plural "{} capítols"
+msgstr[0] "{} capítulo"
+msgstr[1] "{} capítulos"
+
+#: 
+#, python-brace-format
+msgid "objectiu: {} ({} %)"
+msgstr "objetivo: {} ({} %)"
+
+#: 
+msgid "Estat"
+msgstr "Estado"
+
+#: 
+msgid "Capítols"
+msgstr "Capítulos"
+
+#: 
+msgid "% del manuscrit"
+msgstr "% del manuscrito"
+
+#: 
+msgid "(sense estat)"
+msgstr "(sin estado)"
+
+#: 
+msgid "(no és a la llista)"
+msgstr "(no está en la lista)"
+
+#: 
+msgid "Capítol"
+msgstr "Capítulo"
+
+#: 
+msgid "Objectiu"
+msgstr "Objetivo"
+
+#: 
+msgid "% de l'objectiu"
+msgstr "% del objetivo"
+
+#: 
+msgid "Lateral esquerre"
+msgstr "Lateral izquierdo"
+
+#: 
+msgid "Navega"
+msgstr "Navegar"
+
+#: 
+msgid "Crea"
+msgstr "Crear"
+
+#: 
+msgid "Troba"
+msgstr "Encontrar"
+
+#: 
+msgid "Vista"
+msgstr "Vista"
+
+#: 
+msgid "Composició"
+msgstr "Composición"
+
+#: 
+msgid "Escriptura"
+msgstr "Escritura"
+
+#: 
+msgid "Lateral dret"
+msgstr "Lateral derecho"
+
+#: 
+msgid "Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i les mides dels panells"
+msgstr "Guarda la composición actual: el documento y el panel de consulta, dónde estás en cada uno y el tamaño de los paneles"
+
+#: 
+msgid "Torna a la composició desada: el document i el panell de consulta, on eres, i les mides dels panells"
+msgstr "Vuelve a la composición guardada: el documento y el panel de consulta, dónde estabas y el tamaño de los paneles"
+
+#: 
+msgid "Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"
+msgstr "Muestra u oculta el lateral izquierdo, con los capítulos y las fichas"
+
+#: 
+msgid "Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"
+msgstr "Muestra u oculta el lateral derecho, con los metadatos del capítulo y de la escena"
+
+#: 
+msgid "Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"
+msgstr "Vuelve al documento anterior, donde estabas; mantenlo pulsado o haz clic con el botón derecho para ver la lista"
+
+#: 
+msgid "Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"
+msgstr "Deshace el último Atrás; mantenlo pulsado o haz clic con el botón derecho para ver la lista"
+
+#: 
+msgid "Crea un capítol després del seleccionat"
+msgstr "Crea un capítulo después del seleccionado"
+
+#: 
+msgid "Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"
+msgstr "Crea una ficha (personaje, lugar, nota…) a partir de su plantilla"
+
+#: 
+msgid "Apunta una idea a la carpeta d'idees, amb el document que llegeixes i el text seleccionat"
+msgstr "Apunta una idea en la carpeta de ideas, con el documento que lees y el texto seleccionado"
+
+#: 
+msgid "Cerca i substitueix al document obert"
+msgstr "Busca y reemplaza en el documento abierto"
+
+#: 
+msgid "Cerca a tots els capítols i fitxes, també el que no s'ha desat"
+msgstr "Busca en todos los capítulos y fichas, también lo que no se ha guardado"
+
+#: 
+msgid "Troba qualsevol ordre o document escrivint-ne una part"
+msgstr "Encuentra cualquier orden o documento escribiendo una parte"
+
+#: 
+msgid "Tot el manuscrit en una taula: capítols, escenes i metadades"
+msgstr "Todo el manuscrito en una tabla: capítulos, escenas y metadatos"
+
+#: 
+msgid "Pantalla completa, només amb el text"
+msgstr "Pantalla completa, solo con el texto"
+
+#: 
+msgid "Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"
+msgstr "Muestra u oculta un documento, un PDF o una imagen para leer mientras escribes"
+
+#: 
+msgid "La línia on s'escriu no arriba mai a baix de la pantalla"
+msgstr "La línea donde se escribe nunca llega al fondo de la pantalla"
+
+#: 
+msgid "Atenua tot el text menys el paràgraf on és el cursor"
+msgstr "Atenúa todo el texto excepto el párrafo donde está el cursor"
+
+#: 
+msgid "Projecte"
+msgstr "Proyecto"
+
+#: 
+msgid "El panell de consulta és només per llegir: s'escriu a l'editor."
+msgstr "El panel de consulta es solo para leer: se escribe en el editor."
+
+#: 
+msgid "&Fitxer"
+msgstr "&Archivo"
+
+#: 
+msgid "Projectes"
+msgstr "Proyectos"
+
+#: 
+msgid "&Nou projecte…"
+msgstr "&Nuevo proyecto…"
+
+#: 
+msgid "&Projectes…"
+msgstr "&Proyectos…"
+
+#: 
+msgid "&Obre la carpeta d'un projecte…"
+msgstr "&Abrir la carpeta de un proyecto…"
+
+#: 
+msgid "Projectes &recents"
+msgstr "Proyectos &recientes"
+
+#: 
+msgid "Projectes pre&ferits"
+msgstr "Proyectos &favoritos"
+
+#: 
+msgid "Projecte pr&eferit"
+msgstr "Proyecto fa&vorito"
+
+#: 
+msgid "Desa el projecte &com…"
+msgstr "Guardar el proyecto &como…"
+
+#: 
+msgid "&Tanca el projecte"
+msgstr "&Cerrar el proyecto"
+
+#: 
+msgid "Document"
+msgstr "Documento"
+
+#: 
+msgid "&Tanca el document"
+msgstr "&Cerrar el documento"
+
+#: 
+msgid "E&xporta el document…"
+msgstr "E&xportar el documento…"
+
+#: 
+msgid "Instantànies"
+msgstr "Instantáneas"
+
+#: 
+msgid "Desa una &instantània"
+msgstr "Guardar una &instantánea"
+
+#: 
+msgid "&Versions anteriors…"
+msgstr "&Versiones anteriores…"
+
+#: 
+msgid "Exporta"
+msgstr "Exportar"
+
+#: 
+msgid "Co&mpila el manuscrit…"
+msgstr "Co&mpilar el manuscrito…"
+
+#: 
+msgid "Sincronització"
+msgstr "Sincronización"
+
+#: 
+msgid "Re&tira la còpia en conflicte a la paperera…"
+msgstr "&Retirar la copia en conflicto a la papelera…"
+
+#: 
+msgid "&Surt"
+msgstr "&Salir"
+
+#: 
+msgid "&Edita"
+msgstr "&Editar"
+
+#: 
+msgid "&Cerca…"
+msgstr "&Buscar…"
+
+#: 
+msgid "&Substitueix…"
+msgstr "&Reemplazar…"
+
+#: 
+msgid "Cerca la se&güent"
+msgstr "Buscar &siguiente"
+
+#: 
+msgid "Cerca l'&anterior"
+msgstr "Buscar &anterior"
+
+#: 
+msgid "Cerca a tot el &projecte…"
+msgstr "Buscar en todo el &proyecto…"
+
+#: 
+msgid "Substitueix a tot el pro&jecte…"
+msgstr "Reemplazar en todo el pro&yecto…"
+
+#: 
+msgid "&Tipografia automàtica (« » — … ’)"
+msgstr "&Tipografía automática (« » — … ’)"
+
+#: 
+msgid "Corrector &ortogràfic"
+msgstr "Corrector &ortográfico"
+
+#: 
+msgid "Perm&et editar el capítol tancat…"
+msgstr "Perm&itir editar el capítulo cerrado…"
+
+#: 
+msgid "&Preferències…"
+msgstr "&Preferencias…"
+
+#: 
+msgid "&Marques"
+msgstr "&Marcas"
+
+#: 
+msgid "Revisió"
+msgstr "Revisión"
+
+#: 
+#, python-brace-format
+msgid "&Afegeix text\t{++ ++}"
+msgstr "&Añadir texto\t{++ ++}"
+
+#: 
+#, python-brace-format
+msgid "&Treu text\t{-- --}"
+msgstr "&Quitar texto\t{-- --}"
+
+#: 
+#, python-brace-format
+msgid "&Substitueix\t{~~ ~> ~~}"
+msgstr "&Sustituir\t{~~ ~> ~~}"
+
+#: 
+#, python-brace-format
+msgid "&Comentari\t{>> <<}"
+msgstr "&Comentario\t{>> <<}"
+
+#: 
+#, python-brace-format
+msgid "&Ressalta\t{== ==}"
+msgstr "&Resaltar\t{== ==}"
+
+#: 
+msgid "Per a mi"
+msgstr "Para mí"
+
+#: 
+msgid "&Nota per a mi\t%% %%"
+msgstr "&Nota para mí\t%% %%"
+
+#: 
+msgid "T&ODO"
+msgstr "T&ODO"
+
+#: 
+msgid "&Dubte\t[?]"
+msgstr "&Duda\t[?]"
+
+#: 
+msgid "Revisa"
+msgstr "Revisar"
+
+#: 
+msgid "&Llista de marques…"
+msgstr "&Lista de marcas…"
+
+#: 
+msgid "Marca s&egüent"
+msgstr "Marca s&iguiente"
+
+#: 
+msgid "Marca a&nterior"
+msgstr "Marca a&nterior"
+
+#: 
+msgid "Accepta o tan&ca la marca"
+msgstr "Aceptar o cerr&ar la marca"
+
+#: 
+msgid "Re&butja el canvi"
+msgstr "Re&chazar el cambio"
+
+#: 
+msgid "Notes al peu"
+msgstr "Notas al pie"
+
+#: 
+msgid "&Insereix una nota al peu\t[^1]"
+msgstr "&Insertar una nota al pie\t[^1]"
+
+#: 
+msgid "&Ves a la nota o torna al text"
+msgstr "&Ir a la nota o volver al texto"
+
+#: 
+msgid "&Renumera les notes"
+msgstr "&Renumerar las notas"
+
+#: 
+msgid "&Projecte"
+msgstr "&Proyecto"
+
+#: 
+msgid "&Dades del projecte…"
+msgstr "&Datos del proyecto…"
+
+#: 
+msgid "&Estadístiques…"
+msgstr "&Estadísticas…"
+
+#: 
+msgid "&Separa els paràgrafs amb una línia buida…"
+msgstr "&Separar los párrafos con una línea en blanco…"
+
+#: 
+msgid "&Vault de recerca…"
+msgstr "&Vault de investigación…"
+
+#: 
+msgid "Deixa de fer servir el va&ult"
+msgstr "Dejar de usar el va&ult"
+
+#: 
+msgid "Capítol &nou…"
+msgstr "Capítulo &nuevo…"
+
+#: 
+msgid "&Fitxa nova…"
+msgstr "&Ficha nueva…"
+
+#: 
+msgid "&Idea nova…"
+msgstr "&Idea nueva…"
+
+#: 
+msgid "Ci&ta el PDF a la nota"
+msgstr "Ci&tar el PDF en la nota"
+
+#: 
+msgid "Capítol o fitxa seleccionats"
+msgstr "Capítulo o ficha seleccionados"
+
+#: 
+msgid "Canvia el &títol…"
+msgstr "Cambiar el &título…"
+
+#: 
+msgid "Mou el capítol a&munt"
+msgstr "Subir el &capítulo"
+
+#: 
+msgid "Mou el capítol a&vall"
+msgstr "Ba&jar el capítulo"
+
+#: 
+msgid "&Suprimeix…"
+msgstr "&Suprimir…"
+
+#: 
+msgid "Plantilles"
+msgstr "Plantillas"
+
+#: 
+msgid "Edita la &plantilla"
+msgstr "Editar la &plantilla"
+
+#: 
+msgid "&Visualitza"
+msgstr "&Ver"
+
+#: 
+msgid "&Outliner"
+msgstr "&Outliner"
+
+#: 
+msgid "Mode &concentració"
+msgstr "Modo &concentración"
+
+#: 
+msgid "Plega la capçalera &YAML"
+msgstr "Plegar la cabecera &YAML"
+
+#: 
+msgid "Mostra les &imatges"
+msgstr "Mostrar las &imágenes"
+
+#: 
+msgid "Imatges"
+msgstr "Imágenes"
+
+#: 
+msgid "Ple&ga-ho tot"
+msgstr "Ple&garlo todo"
+
+#: 
+msgid "&Desplega-ho tot"
+msgstr "&Desplegarlo todo"
+
+#: 
+msgid "Panells"
+msgstr "Paneles"
+
+#: 
+msgid "&Barra d'eines"
+msgstr "&Barra de herramientas"
+
+#: 
+msgid "&Arbre del projecte"
+msgstr "Á&rbol del proyecto"
+
+#: 
+msgid "&Panell de metadades"
+msgstr "&Panel de metadatos"
+
+#: 
+msgid "Panell de co&nsulta"
+msgstr "Panel de co&nsulta"
+
+#: 
+msgid "Panell de consulta a dalt o a &sota"
+msgstr "Panel de consulta arriba o &debajo"
+
+#: 
+msgid "Panell de consulta a l'altre &costat"
+msgstr "Panel de consulta al otro &lado"
+
+#: 
+msgid "Panell de consulta a &dalt o a baix"
+msgstr "Panel de consulta a&rriba o abajo"
+
+#: 
+msgid "Panell de consulta en mode &lectura"
+msgstr "Panel de consulta en modo &lectura"
+
+#: 
+msgid "Lle&geix el document al panell"
+msgstr "Le&er el documento en el panel"
+
+#: 
+msgid "Enrere al panell de consulta"
+msgstr "Atrás en el panel de consulta"
+
+#: 
+msgid "Endavant al panell de consulta"
+msgstr "Adelante en el panel de consulta"
+
+#: 
+msgid "Desa la &composició"
+msgstr "Guardar la &composición"
+
+#: 
+msgid "&Restaura la composició"
+msgstr "&Restaurar la composición"
+
+#: 
+msgid "Mode &màquina d'escriure"
+msgstr "Modo &máquina de escribir"
+
+#: 
+msgid "Canvia el despla&çament: salt, fixa, clàssic"
+msgstr "Cambiar el despla&zamiento: salto, fija, clásico"
+
+#: 
+msgid "Mode &enfocament"
+msgstr "Modo &enfoque"
+
+#: 
+msgid "Lletra i colors"
+msgstr "Letra y colores"
+
+#: 
+msgid "Amp&lia la lletra"
+msgstr "Ampl&iar la letra"
+
+#: 
+msgid "Re&dueix la lletra"
+msgstr "Re&ducir la letra"
+
+#: 
+msgid "Mida o&riginal"
+msgstr "Tamaño o&riginal"
+
+#: 
+msgid "&Tema"
+msgstr "&Tema"
+
+#: 
+msgid "&Ves"
+msgstr "&Ir"
+
+#: 
+msgid "Ordres"
+msgstr "Órdenes"
+
+#: 
+msgid "&Paleta d'ordres…"
+msgstr "&Paleta de órdenes…"
+
+#: 
+msgid "Ves a un &document…"
+msgstr "Ir a un &documento…"
+
+#: 
+msgid "Ves a l'&arbre del projecte"
+msgstr "Ir al &árbol del proyecto"
+
+#: 
+msgid "&Consulta un document…"
+msgstr "&Consultar un documento…"
+
+#: 
+msgid "Ves al panell de c&onsulta"
+msgstr "Ir al panel de c&onsulta"
+
+#: 
+msgid "Ves a la &pàgina del PDF…"
+msgstr "Ir a la &página del PDF…"
+
+#: 
+msgid "Enllaços"
+msgstr "Enlaces"
+
+#: 
+msgid "&Segueix l'enllaç"
+msgstr "&Seguir el enlace"
+
+#: 
+msgid "&Enrere"
+msgstr "&Atrás"
+
+#: 
+msgid "En&davant"
+msgstr "A&delante"
+
+#: 
+msgid "&Ajuda"
+msgstr "A&yuda"
+
+#: 
+msgid "&Ajuda d'ús…"
+msgstr "&Ayuda de uso…"
+
+#: 
+msgid "&Quant a Noto…"
+msgstr "A&cerca de Noto…"
+
+#: 
+msgid "Quant a Q&t…"
+msgstr "Acerca de Q&t…"
+
+#: 
+msgid "Barra d'eines"
+msgstr "Barra de herramientas"
+
+#: 
+#, python-brace-format
+msgid "Obre el projecte «{}»"
+msgstr "Abrir el proyecto «{}»"
+
+#: 
+#, python-brace-format
+msgid "escena de {}"
+msgstr "escena de {}"
+
+#: 
+msgid "Què vols consultar?"
+msgstr "¿Qué quieres consultar?"
+
+#: 
+msgid "Capítol, escena o fitxa…"
+msgstr "Capítulo, escena o ficha…"
+
+#: 
+msgid "Acció, document o projecte…"
+msgstr "Acción, documento o proyecto…"
+
+#: 
+msgid "salt"
+msgstr "salto"
+
+#: 
+msgid "fixa"
+msgstr "fija"
+
+#: 
+msgid "clàssic"
+msgstr "clásico"
+
+#: 
+msgid "Màquina d'escriure: el text puja d'un cop quan s'arriba a baix."
+msgstr "Máquina de escribir: el texto sube de golpe cuando se llega abajo."
+
+#: 
+msgid "Màquina d'escriure: s'escriu sempre al mig de la pantalla."
+msgstr "Máquina de escribir: se escribe siempre en el centro de la pantalla."
+
+#: 
+msgid "Sense màquina d'escriure: s'escriu fins a baix de tot."
+msgstr "Sin máquina de escribir: se escribe hasta el fondo."
+
+#: 
+msgid "Un clic (o F10) passa al mode següent."
+msgstr "Un clic (o F10) pasa al modo siguiente."
+
+#: 
+#, python-brace-format
+msgid "{} · {} pt"
+msgstr "{} · {} pt"
+
+#: 
+msgid "Obre un projecte"
+msgstr "Abrir un proyecto"
+
+#: 
+#, python-brace-format
+msgid "Vols substituir {n} coincidència de «{c}» per «{nou}»?"
+msgid_plural "Vols substituir {n} coincidències de «{c}» per «{nou}» en {d} documents?"
+msgstr[0] "¿Quieres reemplazar {n} coincidencia de «{c}» por «{nou}»?"
+msgstr[1] "¿Quieres reemplazar {n} coincidencias de «{c}» por «{nou}» en {d} documentos?"
+
+#: 
+#, python-brace-format
+msgid "{} capítol tancat es deixarà com és."
+msgid_plural "{} capítols tancats es deixaran com són."
+msgstr[0] "{} capítulo cerrado se dejará como está."
+msgstr[1] "{} capítulos cerrados se dejarán como están."
+
+#: 
+msgid "Al document obert es pot desfer (Ctrl+Z); dels altres, en queda una instantània."
+msgstr "En el documento abierto se puede deshacer (Ctrl+Z); de los demás, queda una instantánea."
+
+#: 
+msgid "Substitueix a tot el projecte"
+msgstr "Reemplazar en todo el proyecto"
+
+#: 
+msgid "Només és en capítols tancats: no s'ha canviat res."
+msgstr "Solo está en capítulos cerrados: no se ha cambiado nada."
+
+#: 
+#, python-brace-format
+msgid "{}: té canvis sense desar"
+msgstr "{}: tiene cambios sin guardar"
+
+#: 
+#, python-brace-format
+msgid "no s'ha pogut: {}"
+msgstr "no se ha podido: {}"
+
+#: 
+msgid "Ja no hi és: torna a cercar."
+msgstr "Ya no está: vuelve a buscar."
+
+#: 
+msgid "Ja no hi és: el capítol ha canviat."
+msgstr "Ya no está: el capítulo ha cambiado."
+
+#: 
+msgid "El cursor no és en cap marca."
+msgstr "El cursor no está en ninguna marca."
+
+#: 
+msgid "Només es pot rebutjar un afegit, un tret o una substitució."
+msgstr "Solo se puede rechazar un añadido, un borrado o una sustitución."
+
+#: 
+msgid "Aquest document no té cap marca."
+msgstr "Este documento no tiene ninguna marca."
+
+#: 
+#, python-brace-format
+msgid "Vols acceptar les {} revisions de «{}»?"
+msgstr "¿Quieres aceptar las {} revisiones de «{}»?"
+
+#: 
+#, python-brace-format
+msgid "Vols rebutjar les {} revisions de «{}»?"
+msgstr "¿Quieres rechazar las {} revisiones de «{}»?"
+
+#: 
+msgid "Es pot desfer amb Ctrl+Z."
+msgstr "Se puede deshacer con Ctrl+Z."
+
+#: 
+msgid "No hi ha cap document obert per llegir."
+msgstr "No hay ningún documento abierto para leer."
+
+#: 
+msgid "No s'ha pogut consultar"
+msgstr "No se ha podido consultar"
+
+#: 
+#, python-brace-format
+msgid "{} no es pot mostrar al panell de consulta: s'obre amb el programa del sistema."
+msgstr "{} no se puede mostrar en el panel de consulta: se abre con el programa del sistema."
+
+#: 
+msgid "S'ha desat la composició: la recupera Visualitza → Restaura la composició."
+msgstr "Se ha guardado la composición: la recupera Ver → Restaurar la composición."
+
+#: 
+msgid "Encara no s'ha desat cap composició en aquest projecte."
+msgstr "Todavía no se ha guardado ninguna composición en este proyecto."
+
+#: 
+#, python-brace-format
+msgid "Ja no hi és: {}"
+msgstr "Ya no está: {}"
+
+#: 
+msgid "Al panell de consulta no hi ha cap PDF."
+msgstr "En el panel de consulta no hay ningún PDF."
+
+#: 
+#, python-brace-format
+msgid "La carpeta {} no existeix."
+msgstr "La carpeta {} no existe."
+
+#: 
+#, python-brace-format
+msgid "{} no és un projecte Fàbula: no hi ha cap projecte.md."
+msgstr "{} no es un proyecto Fàbula: no hay ningún projecte.md."
+
+#: 
+msgid "Fitxers que no s'han pogut llegir"
+msgstr "Archivos que no se han podido leer"
+
+#: 
+#, python-brace-format
+msgid "{} (no es troba el vault)"
+msgstr "{} (no se encuentra el vault)"
+
+#: 
+#, python-brace-format
+msgid "No es troba el vault de recerca: {}"
+msgstr "No se encuentra el vault de investigación: {}"
+
+#: 
+#, python-brace-format
+msgid "Vault de recerca: {}"
+msgstr "Vault de investigación: {}"
+
+#: 
+msgid "(buit)"
+msgstr "(vacío)"
+
+#: 
+msgid "No s'ha pogut obrir"
+msgstr "No se ha podido abrir"
+
+#: 
+msgid ".trash/ del vault"
+msgstr ".trash/ del vault"
+
+#: 
+msgid "la paperera del sistema"
+msgstr "la papelera del sistema"
+
+#: 
+#, python-brace-format
+msgid "la carpeta «{}» i tot el que hi ha a dins"
+msgstr "la carpeta «{}» y todo lo que contiene"
+
+#: 
+msgid "Suprimeix"
+msgstr "Suprimir"
+
+#: 
+#, python-brace-format
+msgid "Es mourà {} a {}. No s'esborra: s'hi pot recuperar."
+msgstr "Se moverá {} a {}. No se borra: se puede recuperar de allí."
+
+#: 
+msgid "No s'ha pogut retirar"
+msgstr "No se ha podido retirar"
+
+#: 
+#, python-brace-format
+msgid "{} s'ha mogut a {}."
+msgstr "{} se ha movido a {}."
+
+#: 
+msgid "l'arrel del vault"
+msgstr "la raíz del vault"
+
+#: 
+msgid "No s'ha pogut moure"
+msgstr "No se ha podido mover"
+
+#: 
+msgid "Mou"
+msgstr "Mover"
+
+#: 
+#, python-brace-format
+msgid "Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc."
+msgstr "Si se mueve «{}», estos enlaces llevarán a otro sitio o a ninguna parte."
+
+#: 
+msgid "Mou i &actualitza els enllaços"
+msgstr "Mover y &actualizar los enlaces"
+
+#: 
+msgid "Mou &sense actualitzar-los"
+msgstr "Mover &sin actualizarlos"
+
+#: 
+msgid "Canvia el nom"
+msgstr "Cambiar el nombre"
+
+#: 
+#, python-brace-format
+msgid "Si «{}» passa a dir-se «{}», aquests enllaços portaran a un altre lloc o enlloc."
+msgstr "Si «{}» pasa a llamarse «{}», estos enlaces llevarán a otro sitio o a ninguna parte."
+
+#: 
+msgid "Canvia el nom i &actualitza els enllaços"
+msgstr "Cambiar el nombre y &actualizar los enlaces"
+
+#: 
+msgid "Canvia el nom &sense actualitzar-los"
+msgstr "Cambiar el nombre &sin actualizarlos"
+
+#: 
+msgid "(no es pot reescriure)"
+msgstr "(no se puede reescribir)"
+
+#: 
+#, python-brace-format
+msgid ""
+"Es poden actualitzar (abans, cada nota es desa a .versions/):\n"
+"\n"
+"{}"
+msgstr ""
+"Se pueden actualizar (antes, cada nota se guarda en .versions/):\n"
+"\n"
+"{}"
+
+#: 
+msgid "Per citar, selecciona text en un PDF del panell de consulta"
+msgstr "Para citar, selecciona texto en un PDF del panel de consulta"
+
+#: 
+msgid "Per citar, obre a l'editor una nota del vault"
+msgstr "Para citar, abre en el editor una nota del vault"
+
+#: 
+msgid "El PDF no és del vault de la nota: no s'hi pot enllaçar"
+msgstr "El PDF no es del vault de la nota: no se puede enlazar"
+
+#: 
+#, python-brace-format
+msgid "Cita afegida a {}"
+msgstr "Cita añadida a {}"
+
+#: 
+#, python-brace-format
+msgid "Nom nou de «{}»:"
+msgstr "Nombre nuevo de «{}»:"
+
+#: 
+#, python-brace-format
+msgid "«{}» no pot ser el nom d'un fitxer: no pot començar ni acabar amb un punt ni portar cap d'aquests caràcters: {}"
+msgstr "«{}» no puede ser el nombre de un archivo: no puede empezar ni terminar con un punto ni llevar ninguno de estos caracteres: {}"
+
+#: 
+#, python-brace-format
+msgid "A {} ja hi ha «{}»."
+msgstr "En {} ya hay «{}»."
+
+#: 
+#, python-brace-format
+msgid "{} ara es diu {}."
+msgstr "{} ahora se llama {}."
+
+#: 
+msgid "S'ha actualitzat 1 enllaç."
+msgstr "Se ha actualizado 1 enlace."
+
+#: 
+#, python-brace-format
+msgid "S'han actualitzat {} enllaços de 1 nota."
+msgstr "Se han actualizado {} enlaces de 1 nota."
+
+#: 
+#, python-brace-format
+msgid "S'han actualitzat {} enllaços de {} notes."
+msgstr "Se han actualizado {} enlaces de {} notas."
+
+#: 
+msgid "Els enllaços no s'han actualitzat."
+msgstr "Los enlaces no se han actualizado."
+
+#: 
+msgid "Enllaços sense actualitzar"
+msgstr "Enlaces sin actualizar"
+
+#: 
+#, python-brace-format
+msgid "{}: {} (no hi ha manera d'escriure'l perquè hi porti)"
+msgstr "{}: {} (no hay manera de escribirlo para que lleve allí)"
+
+#: 
+#, python-brace-format
+msgid "{}: no s'ha pogut desar"
+msgstr "{}: no se ha podido guardar"
+
+#: 
+msgid "Cerca a &Internet"
+msgstr "Buscar en &Internet"
+
+#: 
+#, python-brace-format
+msgid "El sistema no ha pogut obrir {}."
+msgstr "El sistema no ha podido abrir {}."
+
+#: 
+#, python-brace-format
+msgid "{} ja no hi és."
+msgstr "{} ya no está."
+
+#: 
+#, python-brace-format
+msgid "El sistema no té cap programa per obrir {}."
+msgstr "El sistema no tiene ningún programa para abrir {}."
+
+#: 
+msgid "Vault de recerca"
+msgstr "Vault de investigación"
+
+#: 
+msgid "⚠ Còpies en conflicte"
+msgstr "⚠ Copias en conflicto"
+
+#: 
+#, python-brace-format
+msgid "Còpia de {}, feta per una eina de sincronització"
+msgstr "Copia de {}, hecha por una herramienta de sincronización"
+
+#: 
+msgid "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, només de lectura: compara-les amb l'original, copia'n el que calgui i retira-les a la paperera."
+msgstr "Una herramienta de sincronización ha dejado copias en conflicto. Están al final del árbol, solo de lectura: compáralas con el original, copia lo que haga falta y retíralas a la papelera."
+
+#: 
+msgid "Aquests fitxers tenen marques de conflicte de git (<<<<<<< ======= >>>>>>>):"
+msgstr "Estos archivos tienen marcas de conflicto de git (<<<<<<< ======= >>>>>>>):"
+
+#: 
+msgid "Conflictes de sincronització"
+msgstr "Conflictos de sincronización"
+
+#: 
+#, python-brace-format
+msgid "Ha aparegut una còpia en conflicte de {}: {}"
+msgstr "Ha aparecido una copia en conflicto de {}: {}"
+
+#: 
+msgid "Retira la còpia en conflicte"
+msgstr "Retirar la copia en conflicto"
+
+#: 
+#, python-brace-format
+msgid "Es mourà «{}» a .paperera/. Ja n'has passat a «{}» el que calia?"
+msgstr "Se moverá «{}» a .paperera/. ¿Ya has pasado a «{}» lo que hacía falta?"
+
+#: 
+#, python-brace-format
+msgid "Retirada a {}"
+msgstr "Retirada a {}"
+
+#: 
+msgid "(no es troba)"
+msgstr "(no se encuentra)"
+
+#: 
+msgid "(cap)"
+msgstr "(ninguno)"
+
+#: 
+#, python-brace-format
+msgid "«{}» és als projectes preferits."
+msgstr "«{}» está en los proyectos favoritos."
+
+#: 
+#, python-brace-format
+msgid "«{}» ja no és als projectes preferits."
+msgstr "«{}» ya no está en los proyectos favoritos."
+
+#: 
+msgid "No s'ha pogut crear el projecte"
+msgstr "No se ha podido crear el proyecto"
+
+#: 
+#, python-brace-format
+msgid "S'ha creat el projecte a {}"
+msgstr "Se ha creado el proyecto en {}"
+
+#: 
+msgid "No s'ha pogut copiar el projecte"
+msgstr "No se ha podido copiar el proyecto"
+
+#: 
+#, python-brace-format
+msgid "S'ha desat una còpia del projecte a {}"
+msgstr "Se ha guardado una copia del proyecto en {}"
+
+#: 
+#, python-brace-format
+msgid "S'ha tancat «{}». Alt+← el torna a obrir."
+msgstr "Se ha cerrado «{}». Alt+← lo vuelve a abrir."
+
+#: 
+msgid "S'ha tancat el projecte. Ctrl+Shift+O obre la llista de projectes."
+msgstr "Se ha cerrado el proyecto. Ctrl+Mayús+O abre la lista de proyectos."
+
+#: 
+msgid "No s'ha pogut compilar"
+msgstr "No se ha podido compilar"
+
+#: 
+#, python-brace-format
+msgid "S'ha compilat {} capítol a {}."
+msgid_plural "S'han compilat {} capítols a {}."
+msgstr[0] "Se ha compilado {} capítulo en {}."
+msgstr[1] "Se han compilado {} capítulos en {}."
+
+#: 
+#, python-brace-format
+msgid "{} adjunt tret"
+msgid_plural "{} adjunts trets"
+msgstr[0] "{} adjunto eliminado"
+msgstr[1] "{} adjuntos eliminados"
+
+#: 
+#, python-brace-format
+msgid "Queda per revisar: {}."
+msgstr "Queda por revisar: {}."
+
+#: 
+msgid "El text compilat no es pot desar dins del projecte ni del vault com a .md: es llegiria com un capítol, una fitxa o una nota. Tria una altra carpeta."
+msgstr "El texto compilado no se puede guardar dentro del proyecto ni del vault como .md: se leería como un capítulo, una ficha o una nota. Elige otra carpeta."
+
+#: 
+msgid "No hi ha cap document obert per exportar."
+msgstr "No hay ningún documento abierto para exportar."
+
+#: 
+msgid "No s'ha pogut exportar"
+msgstr "No se ha podido exportar"
+
+#: 
+#, python-brace-format
+msgid "S'ha exportat «{}» a {}."
+msgstr "Se ha exportado «{}» a {}."
+
+#: 
+msgid "Fitxa nova"
+msgstr "Ficha nueva"
+
+#: 
+msgid "Grup (o el nom d'un de nou):"
+msgstr "Grupo (o el nombre de uno nuevo):"
+
+#: 
+#, python-brace-format
+msgid "{} té canvis sense desar."
+msgstr "{} tiene cambios sin guardar."
+
+#: 
+#, python-brace-format
+msgid "Ja hi ha un fitxer amb aquest nom: {}"
+msgstr "Ya hay un archivo con este nombre: {}"
+
+#: 
+msgid "Capítol tancat"
+msgstr "Capítulo cerrado"
+
+#: 
+#, python-brace-format
+msgid "«{}» està tancat (tancat: si). Vols {} igualment?"
+msgstr "«{}» está cerrado (tancat: si). ¿Quieres {} igualmente?"
+
+#: 
+msgid "Capítol nou"
+msgstr "Capítulo nuevo"
+
+#: 
+msgid "Títol del capítol:"
+msgstr "Título del capítulo:"
+
+#: 
+msgid "No s'ha pogut crear el capítol"
+msgstr "No se ha podido crear el capítulo"
+
+#: 
+#, python-brace-format
+msgid "Títol de la fitxa ({}):"
+msgstr "Título de la ficha ({}):"
+
+#: 
+msgid "No s'ha pogut crear la fitxa"
+msgstr "No se ha podido crear la ficha"
+
+#: 
+msgid "Porta al projecte"
+msgstr "Llevar al proyecto"
+
+#: 
+#, python-brace-format
+msgid "Aquesta nota ja es va portar a «{}» ({})."
+msgstr "Esta nota ya se llevó a «{}» ({})."
+
+#: 
+#, python-brace-format
+msgid "Ja hi ha «{}» ({})."
+msgstr "Ya existe «{}» ({})."
+
+#: 
+msgid "&Afegeix-hi el text"
+msgstr "&Añadirle el texto"
+
+#: 
+msgid "Fes-ne una de &nova"
+msgstr "Crear una &nueva"
+
+#: 
+msgid "Cancel·la"
+msgstr "Cancelar"
+
+#: 
+msgid "No s'ha pogut llegir la nota"
+msgstr "No se ha podido leer la nota"
+
+#: 
+msgid "No s'ha pogut portar la nota"
+msgstr "No se ha podido llevar la nota"
+
+#: 
+#, python-brace-format
+msgid "Portada al projecte: {}"
+msgstr "Llevada al proyecto: {}"
+
+#: 
+msgid "No s'ha pogut afegir el text"
+msgstr "No se ha podido añadir el texto"
+
+#: 
+#, python-brace-format
+msgid "Text afegit a {}"
+msgstr "Texto añadido a {}"
+
+#: 
+msgid "No s'ha pogut portar el text"
+msgstr "No se ha podido llevar el texto"
+
+#: 
+#, python-brace-format
+msgid "Portat al projecte: {}"
+msgstr "Llevado al proyecto: {}"
+
+#: 
+msgid "No s'ha pogut desar la idea"
+msgstr "No se ha podido guardar la idea"
+
+#: 
+#, python-brace-format
+msgid "Idea desada: {}"
+msgstr "Idea guardada: {}"
+
+#: 
+msgid "canviar-ne el títol"
+msgstr "cambiarle el título"
+
+#: 
+msgid "Canvia el títol"
+msgstr "Cambiar el título"
+
+#: 
+msgid "Títol nou:"
+msgstr "Título nuevo:"
+
+#: 
+msgid "No s'ha pogut canviar el títol"
+msgstr "No se ha podido cambiar el título"
+
+#: 
+msgid "Les instantànies són de capítols, fitxes i notes del vault."
+msgstr "Las instantáneas son de capítulos, fichas y notas del vault."
+
+#: 
+msgid "No s'ha pogut desar la instantània"
+msgstr "No se ha podido guardar la instantánea"
+
+#: 
+msgid "Ja hi ha una instantània idèntica a l'actual."
+msgstr "Ya hay una instantánea idéntica a la actual."
+
+#: 
+#, python-brace-format
+msgid "Instantània de «{}» desada."
+msgstr "Instantánea de «{}» guardada."
+
+#: 
+msgid "No s'ha pogut recuperar la versió"
+msgstr "No se ha podido recuperar la versión"
+
+#: 
+msgid "Aquesta versió és igual que el document d'ara."
+msgstr "Esta versión es igual que el documento actual."
+
+#: 
+#, python-brace-format
+msgid "S'ha recuperat la versió de {}."
+msgstr "Se ha recuperado la versión de {}."
+
+#: 
+msgid "%d/%m/%Y %H:%M:%S"
+msgstr "%d/%m/%Y %H:%M:%S"
+
+#: 
+msgid "No s'han pogut desar les dades del projecte"
+msgstr "No se han podido guardar los datos del proyecto"
+
+#: 
+#, python-brace-format
+msgid "«{}»: {} lloc"
+msgid_plural "«{}»: {} llocs"
+msgstr[0] "«{}»: {} sitio"
+msgstr[1] "«{}»: {} sitios"
+
+#: 
+msgid "Estats que es fan servir"
+msgstr "Estados que se usan"
+
+#: 
+#, python-brace-format
+msgid ""
+"Aquests estats surten de la llista però encara es fan servir:\n"
+"\n"
+"{}\n"
+"\n"
+"Els capítols, les fitxes i les escenes els conservaran, i es mostraran com a desconeguts. Vols continuar?"
+msgstr ""
+"Estos estados salen de la lista pero todavía se usan:\n"
+"\n"
+"{}\n"
+"\n"
+"Los capítulos, las fichas y las escenas los conservarán, y se mostrarán como desconocidos. ¿Quieres continuar?"
+
+#: 
+#, python-brace-format
+msgid "Es canviarà l'estat ({}) a {} capítol o fitxa."
+msgid_plural "Es canviarà l'estat ({}) a {} capítols o fitxes."
+msgstr[0] "Se cambiará el estado ({}) en {} capítulo o ficha."
+msgstr[1] "Se cambiará el estado ({}) en {} capítulos o fichas."
+
+#: 
+#, python-brace-format
+msgid "N'hi ha {} de tancat (tancat: si): {}."
+msgid_plural "N'hi ha {} de tancats (tancat: si): {}."
+msgstr[0] "Hay {} cerrado (tancat: si): {}."
+msgstr[1] "Hay {} cerrados (tancat: si): {}."
+
+#: 
+msgid "Abans de canviar-los se'n desa una còpia a .versions/. Vols continuar?"
+msgstr "Antes de cambiarlos se guarda una copia en .versions/. ¿Quieres continuar?"
+
+#: 
+msgid "Canvi de nom d'estats"
+msgstr "Cambio de nombre de estados"
+
+#: 
+msgid "Tots els capítols i les fitxes ja separen els paràgrafs amb una línia buida."
+msgstr "Todos los capítulos y las fichas ya separan los párrafos con una línea en blanco."
+
+#: 
+msgid "Separa els paràgrafs"
+msgstr "Separar los párrafos"
+
+#: 
+msgid "No s'han pogut separar els paràgrafs"
+msgstr "No se han podido separar los párrafos"
+
+#: 
+#, python-brace-format
+msgid "S'han separat els paràgrafs d'{} fitxer (n'hi ha una instantània a .versions/)."
+msgid_plural "S'han separat els paràgrafs de {} fitxers (n'hi ha una instantània a .versions/)."
+msgstr[0] "Se han separado los párrafos de {} archivo (hay una instantánea en .versions/)."
+msgstr[1] "Se han separado los párrafos de {} archivos (hay una instantánea en .versions/)."
+
+#: 
+#, python-brace-format
+msgid "No es toquen els que tallen els paràgrafs en diverses línies (Markdown estricte): {}."
+msgstr "No se tocan los que cortan los párrafos en varias líneas (Markdown estricto): {}."
+
+#: 
+#, python-brace-format
+msgid "{} capítol o fitxa té els paràgrafs en línies seguides, sense una línia buida entremig. Phileas i Obsidian els llegeixen com un sol paràgraf."
+msgid_plural "{} capítols o fitxes tenen els paràgrafs en línies seguides, sense una línia buida entremig. Phileas i Obsidian els llegeixen com un sol paràgraf."
+msgstr[0] "{} capítulo o ficha tiene los párrafos en líneas seguidas, sin una línea en blanco entre ellos. Phileas y Obsidian los leen como un solo párrafo."
+msgstr[1] "{} capítulos o fichas tienen los párrafos en líneas seguidas, sin una línea en blanco entre ellos. Phileas y Obsidian los leen como un solo párrafo."
+
+#: 
+#, python-brace-format
+msgid "N'hi ha {} de tancat (tancat: si)."
+msgid_plural "N'hi ha {} de tancats (tancat: si)."
+msgstr[0] "Hay {} cerrado (tancat: si)."
+msgstr[1] "Hay {} cerrados (tancat: si)."
+
+#: 
+msgid "A Noto es veuran igual. Abans de canviar-los se'n desa una instantània a .versions/. Vols afegir-hi la línia buida?"
+msgstr "En Noto se verán igual. Antes de cambiarlos se guarda una instantánea en .versions/. ¿Quieres añadir la línea en blanco?"
+
+#: 
+msgid "No s'ha pogut reordenar"
+msgstr "No se ha podido reordenar"
+
+#: 
+msgid " Està tancat (tancat: si)."
+msgstr " Está cerrado (tancat: si)."
+
+#: 
+#, python-brace-format
+msgid "Es mourà «{}» ({}) a .paperera/. No s'esborra: s'hi pot recuperar.{}"
+msgstr "Se moverá «{}» ({}) a .paperera/. No se borra: se puede recuperar de allí.{}"
+
+#: 
+#, python-brace-format
+msgid "Retirat a {}"
+msgstr "Retirado a {}"
+
+#: 
+#, python-brace-format
+msgid "{}: encara és la de Noto; en editar-la, es copia al projecte"
+msgstr "{}: todavía es la de Noto; al editarla, se copia al proyecto"
+
+#: 
+#, python-brace-format
+msgid "{}: encara no n'hi ha; en editar-la, se'n crea una"
+msgstr "{}: todavía no hay ninguna; al editarla, se crea una"
+
+#: 
+msgid "No s'ha pogut obrir la plantilla"
+msgstr "No se ha podido abrir la plantilla"
+
+#: 
+#, python-brace-format
+msgid "Plantilla de {}: {{titol}} i {{data}} es canvien pel títol i la data de cada fitxer nou."
+msgstr "Plantilla de {}: {{titol}} y {{data}} se cambian por el título y la fecha de cada archivo nuevo."
+
+#: 
+msgid "Consulta l'escena al panell"
+msgstr "Consultar la escena en el panel"
+
+#: 
+msgid "Consulta al panell"
+msgstr "Consultar en el panel"
+
+#: 
+msgid "Mostra al &gestor de fitxers"
+msgstr "Mostrar en el &gestor de archivos"
+
+#: 
+msgid "Obre un &terminal aquí"
+msgstr "Abrir un &terminal aquí"
+
+#: 
+#, python-brace-format
+msgid "Edita la plantilla ({})…"
+msgstr "Editar la plantilla ({})…"
+
+#: 
+msgid "Obre a l'&editor"
+msgstr "Abrir en el &editor"
+
+#: 
+msgid "Obre al panell de &consulta"
+msgstr "Abrir en el panel de &consulta"
+
+#: 
+msgid "&Obre amb el programa del sistema"
+msgstr "&Abrir con el programa del sistema"
+
+#: 
+msgid "&Porta al projecte…"
+msgstr "&Llevar al proyecto…"
+
+#: 
+msgid "&Nota nova…"
+msgstr "&Nota nueva…"
+
+#: 
+msgid "&Carpeta nova…"
+msgstr "&Carpeta nueva…"
+
+#: 
+msgid "Canvia el &nom…"
+msgstr "Cambiar el &nombre…"
+
+#: 
+msgid "No s'ha pogut obrir el gestor de fitxers"
+msgstr "No se ha podido abrir el gestor de archivos"
+
+#: 
+msgid "No s'ha pogut obrir el terminal"
+msgstr "No se ha podido abrir el terminal"
+
+#: 
+#, python-brace-format
+msgid ""
+"Aquest paquet de Noto (Flatpak) no té permís per obrir programes de l'ordinador. Es pot donar amb:\n"
+"\n"
+"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+msgstr ""
+"Este paquete de Noto (Flatpak) no tiene permiso para abrir programas del ordenador. Se puede dar con:\n"
+"\n"
+"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+
+#: 
+#, python-brace-format
+msgid "No s'ha trobat cap terminal per obrir {}."
+msgstr "No se ha encontrado ningún terminal para abrir {}."
+
+#: 
+msgid "estat"
+msgstr "estado"
+
+#: 
+msgid "Es mostren les imatges ![[…]] sota la línia. Clic: amaga-les."
+msgstr "Se muestran las imágenes ![[…]] bajo la línea. Clic: ocúltalas."
+
+#: 
+msgid "Les imatges ![[…]] no es mostren. Clic: mostra-les."
+msgstr "Las imágenes ![[…]] no se muestran. Clic: muéstralas."
+
+#: 
+msgid "No hi ha on anar al panell de consulta."
+msgstr "No hay adónde ir en el panel de consulta."
+
+#: 
+msgid "El cursor no és en cap enllaç [[…]]."
+msgstr "El cursor no está en ningún enlace [[…]]."
+
+#: 
+msgid "el bloc"
+msgstr "el bloque"
+
+#: 
+msgid "la secció"
+msgstr "la sección"
+
+#: 
+#, python-brace-format
+msgid "No es troba {} «{}» a la lectura."
+msgstr "No se encuentra {} «{}» en la lectura."
+
+#: 
+#, python-brace-format
+msgid "No es troba {} «{}»."
+msgstr "No se encuentra {} «{}»."
+
+#: 
+#, python-brace-format
+msgid "«{}» no pot ser el nom d'un fitxer."
+msgstr "«{}» no puede ser el nombre de un archivo."
+
+#: 
+msgid "Nota nova"
+msgstr "Nota nueva"
+
+#: 
+#, python-brace-format
+msgid "Nom de la nota (a {}):"
+msgstr "Nombre de la nota (en {}):"
+
+#: 
+msgid "No s'ha pogut crear la nota"
+msgstr "No se ha podido crear la nota"
+
+#: 
+msgid "Carpeta nova"
+msgstr "Carpeta nueva"
+
+#: 
+#, python-brace-format
+msgid "Nom de la carpeta (a {}):"
+msgstr "Nombre de la carpeta (en {}):"
+
+#: 
+#, python-brace-format
+msgid "Ja hi ha «{}»."
+msgstr "Ya existe «{}»."
+
+#: 
+#, python-brace-format
+msgid "«{}» no pot ser el nom d'una carpeta: no pot començar ni acabar amb un punt ni portar cap d'aquests caràcters: {}"
+msgstr "«{}» no puede ser el nombre de una carpeta: no puede empezar ni terminar con un punto ni llevar ninguno de estos caracteres: {}"
+
+#: 
+msgid "No s'ha pogut crear la carpeta"
+msgstr "No se ha podido crear la carpeta"
+
+#: 
+#, python-brace-format
+msgid "S'ha creat {}."
+msgstr "Se ha creado {}."
+
+#: 
+#, python-brace-format
+msgid "No hi ha cap «{}». Vols crear-la a {}?"
+msgstr "No hay ninguna «{}». ¿Quieres crearla en {}?"
+
+#: 
+#, python-brace-format
+msgid "No es troba «{}», ni al projecte ni al vault."
+msgstr "No se encuentra «{}», ni en el proyecto ni en el vault."
+
+#: 
+msgid "una fitxa del projecte"
+msgstr "una ficha del proyecto"
+
+#: 
+#, python-brace-format
+msgid "{} (al vault)"
+msgstr "{} (en el vault)"
+
+#: 
+#, python-brace-format
+msgid "Nota nova: {}"
+msgstr "Nota nueva: {}"
+
+#: 
+msgid "No hi ha cap document on tornar."
+msgstr "No hay ningún documento al que volver."
+
+#: 
+#, python-brace-format
+msgid "{} ja no és al disc."
+msgstr "{} ya no está en el disco."
+
+#: 
+#, python-brace-format
+msgid "{} ha canviat al disc i s'ha tornat a carregar."
+msgstr "{} ha cambiado en el disco y se ha vuelto a cargar."
+
+#: 
+msgid "No s'ha pogut tornar a carregar"
+msgstr "No se ha podido volver a cargar"
+
+#: 
+#, python-brace-format
+msgid "S'ha carregat la versió del disc. Els teus canvis són a {}"
+msgstr "Se ha cargado la versión del disco. Tus cambios están en {}"
+
+#: 
+msgid "Desat automàtic aturat: el fitxer ja no és al disc. Ctrl+S per tornar-lo a desar."
+msgstr "Guardado automático detenido: el archivo ya no está en el disco. Ctrl+S para volver a guardarlo."
+
+#: 
+msgid "El fitxer ha canviat al disc"
+msgstr "El archivo ha cambiado en el disco"
+
+#: 
+#, python-brace-format
+msgid "«{}» ja no és al disc."
+msgstr "«{}» ya no está en el disco."
+
+#: 
+msgid "Un altre programa l'ha mogut o esborrat. El teu text continua a l'editor."
+msgstr "Otro programa lo ha movido o borrado. Tu texto sigue en el editor."
+
+#: 
+msgid "&Torna'l a desar"
+msgstr "&Volver a guardarlo"
+
+#: 
+msgid "&Decideix-ho més tard"
+msgstr "&Decidirlo más tarde"
+
+#: 
+msgid "Una marca no pot passar d'un paràgraf a un altre."
+msgstr "Una marca no puede pasar de un párrafo a otro."
+
+#: 
+msgid "Aquí no es pot posar cap marca: és la capçalera o codi."
+msgstr "Aquí no se puede poner ninguna marca: es la cabecera o código."
+
+#: 
+msgid "El cursor no és en cap nota al peu ni en cap marca [^…]."
+msgstr "El cursor no está en ninguna nota al pie ni en ninguna marca [^…]."
+
+#: 
+#, python-brace-format
+msgid "La nota [^{}] no tenia text: s'hi pot escriure."
+msgstr "La nota [^{}] no tenía texto: se puede escribir en ella."
+
+#: 
+msgid "Les notes ja són en ordre."
+msgstr "Las notas ya están en orden."
+
+#: 
+msgid "Notes renumerades."
+msgstr "Notas renumeradas."
+
+#: 
+#, python-brace-format
+msgid "la clau «{}» té una forma que Noto no canvia (P3)"
+msgstr "la clave «{}» tiene una forma que Noto no cambia (P3)"
+
+#: 
+#, python-brace-format
+msgid "No s'ha canviat: {}"
+msgstr "No se ha cambiado: {}"
+
+#: 
+msgid "&Estat"
+msgstr "&Estado"
+
+#: 
+msgid "Sense estat"
+msgstr "Sin estado"
+
+#: 
+msgid "El del capítol"
+msgstr "El del capítulo"
+
+#: 
+#, python-brace-format
+msgid "{} (no és a la llista)"
+msgstr "{} (no está en la lista)"
+
+#: 
+msgid "Edita el &POV…"
+msgstr "Editar el &POV…"
+
+#: 
+msgid "Edita el &lloc…"
+msgstr "Editar el &lugar…"
+
+#: 
+msgid "Edita la &data…"
+msgstr "Editar la &fecha…"
+
+#: 
+msgid "Edita els perso&natges…"
+msgstr "Editar los perso&najes…"
+
+#: 
+msgid "Edita la &sinopsi…"
+msgstr "Editar la &sinopsis…"
+
+#: 
+msgid "Edita l'o&bjectiu…"
+msgstr "Editar el o&bjetivo…"
+
+#: 
+msgid "El capítol és tancat: obre'l abans"
+msgstr "El capítulo está cerrado: ábrelo antes"
+
+#: 
+msgid "Obre el ca&pítol (treu «tancat»)…"
+msgstr "Abrir el ca&pítulo (quitar «tancat»)…"
+
+#: 
+msgid "&Tanca el capítol"
+msgstr "&Cerrar el capítulo"
+
+#: 
+msgid "&Obre a l'editor"
+msgstr "&Abrir en el editor"
+
+#: 
+msgid "&Consulta al panell"
+msgstr "&Consultar en el panel"
+
+#: 
+#, python-brace-format
+msgid "&Estat de les {} files"
+msgstr "&Estado de las {} filas"
+
+#: 
+msgid "Sense estat (les escenes, el del capítol)"
+msgstr "Sin estado (las escenas, el del capítulo)"
+
+#: 
+msgid "Els capítols són tancats: obre'ls abans"
+msgstr "Los capítulos están cerrados: ábrelos antes"
+
+#: 
+#, python-brace-format
+msgid "{} fila canviada"
+msgid_plural "{} files canviades"
+msgstr[0] "{} fila cambiada"
+msgstr[1] "{} filas cambiadas"
+
+#: 
+#, python-brace-format
+msgid "{} d'un capítol tancat"
+msgid_plural "{} de capítols tancats"
+msgstr[0] "{} de un capítulo cerrado"
+msgstr[1] "{} de capítulos cerrados"
+
+#: 
+#, python-brace-format
+msgid "Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure."
+msgstr "¿Quieres abrir «{}»? Se quitará «tancat: si» y se podrá volver a escribir en él."
+
+#: 
+#, python-brace-format
+msgid "Corrector no disponible: {}"
+msgstr "Corrector no disponible: {}"
+
+#: 
+msgid "No s'ha pogut afegir la paraula"
+msgstr "No se ha podido añadir la palabra"
+
+#: 
+#, python-brace-format
+msgid "És una còpia en conflicte: no s'hi escriu. Passa'n el que calgui a {}."
+msgstr "Es una copia en conflicto: no se escribe en ella. Pasa lo que haga falta a {}."
+
+#: 
+#, python-brace-format
+msgid "«{}» està tancat (tancat: si). Vols editar-lo igualment?"
+msgstr "«{}» está cerrado (tancat: si). ¿Quieres editarlo igualmente?"
+
+#: 
+#, python-brace-format
+msgid "No s'ha pogut guardar la còpia de recuperació: {}"
+msgstr "No se ha podido guardar la copia de recuperación: {}"
+
+#: 
+#, python-brace-format
+msgid "Els canvis no desats de {} són a {}"
+msgstr "Los cambios no guardados de {} están en {}"
+
+#: 
+#, python-brace-format
+msgid "S'han recuperat els canvis no desats de {}."
+msgstr "Se han recuperado los cambios no guardados de {}."
+
+#: 
+msgid "Recupera els canvis"
+msgstr "Recuperar los cambios"
+
+#: 
+#, python-brace-format
+msgid "Noto no es va tancar bé i «{}» tenia canvis sense desar ({})."
+msgstr "Noto no se cerró bien y «{}» tenía cambios sin guardar ({})."
+
+#: 
+msgid "%d/%m/%Y %H:%M"
+msgstr "%d/%m/%Y %H:%M"
+
+#: 
+msgid " Des d'aleshores el fitxer ha canviat al disc; aquella versió també es guardarà a .versions/."
+msgstr " Desde entonces el archivo ha cambiado en el disco; esa versión también se guardará en .versions/."
+
+#: 
+msgid "Si no els recuperes, es guarden a .versions/."
+msgstr "Si no los recuperas, se guardan en .versions/."
+
+#: 
+msgid "&Recupera'ls"
+msgstr "&Recuperarlos"
+
+#: 
+msgid "&Guarda'ls a .versions/"
+msgstr "&Guardarlos en .versions/"
+
+#: 
+#, python-brace-format
+msgid "No s'ha pogut apuntar el diari: {}"
+msgstr "No se ha podido apuntar el diario: {}"
+
+#: 
+msgid "No s'ha pogut desar"
+msgstr "No se ha podido guardar"
+
+#: 
+msgid "No s'han pogut descartar els canvis"
+msgstr "No se han podido descartar los cambios"
+
+#: 
+#, python-brace-format
+msgid "Els canvis descartats són a {}"
+msgstr "Los cambios descartados están en {}"
+
+#: 
+msgid "Canvis sense desar"
+msgstr "Cambios sin guardar"
+
+#: 
+#, python-brace-format
+msgid "«{}» té canvis sense desar."
+msgstr "«{}» tiene cambios sin guardar."
+
+#: 
+msgid "Si no els deses, no es perden del tot: es guarden a .versions/."
+msgstr "Si no los guardas, no se pierden del todo: se guardan en .versions/."
+
+#: 
+msgid "&No desis"
+msgstr "&No guardar"
+
+#: 
+msgid "&Cancel·la"
+msgstr "&Cancelar"
+
+#: 
+#, python-brace-format
+msgid "Plantilla {}"
+msgstr "Plantilla {}"
+
+#: 
+msgid "⚠ còpia en conflicte"
+msgstr "⚠ copia en conflicto"
+
+#: 
+msgid "🔒 tancat"
+msgstr "🔒 cerrado"
+
+#: 
+msgid "sense desar"
+msgstr "sin guardar"
+
+#: 
+msgid "desat"
+msgstr "guardado"
+
+#: 
+msgid "Surt"
+msgstr "Salir"
+
+#: 
+msgid "No s'ha pogut desar el document. Vols sortir igualment i perdre els canvis?"
+msgstr "No se ha podido guardar el documento. ¿Quieres salir igualmente y perder los cambios?"
+
+#: 
+msgid "Idea nova"
+msgstr "Idea nueva"
+
+#: 
+msgid "La idea, tal com se t'acut."
+msgstr "La idea, tal como se te ocurre."
+
+#: 
+msgid "El text que l'ha fet venir (va a la fitxa com a cita)."
+msgstr "El texto que la ha provocado (va a la ficha como cita)."
+
+#: 
+msgid "El document on s'ha llegit. A la fitxa és un enllaç: [[…]]."
+msgstr "El documento donde se ha leído. En la ficha es un enlace: [[…]]."
+
+#: 
+msgid "El capítol on es podria fer servir (opcional)."
+msgstr "El capítulo donde se podría usar (opcional)."
+
+#: 
+msgid "separades per comes"
+msgstr "separadas por comas"
+
+#: 
+msgid "&Desa la idea"
+msgstr "&Guardar la idea"
+
+#: 
+msgid "&Idea:"
+msgstr "&Idea:"
+
+#: 
+msgid "&Cita:"
+msgstr "&Cita:"
+
+#: 
+msgid "&Font:"
+msgstr "&Fuente:"
+
+#: 
+msgid "&Secció:"
+msgstr "&Sección:"
+
+#: 
+msgid "&Pàgina:"
+msgstr "&Página:"
+
+#: 
+msgid "Capít&ol:"
+msgstr "Capít&ulo:"
+
+#: 
+msgid "&Etiquetes:"
+msgstr "&Etiquetas:"
+
+#: 
+msgid "(el principi de la idea)"
+msgstr "(el principio de la idea)"
+
+#: 
+msgid "Les metadades són dels capítols. Obre'n un per veure-les."
+msgstr "Los metadatos son de los capítulos. Abre uno para verlos."
+
+#: 
+msgid "Anna, Neus"
+msgstr "Anna, Neus"
+
+#: 
+msgid "Escena"
+msgstr "Escena"
+
+#: 
+msgid "En gris, el que l'escena hereta del capítol."
+msgstr "En gris, lo que la escena hereda del capítulo."
+
+#: 
+msgid "&Estat:"
+msgstr "&Estado:"
+
+#: 
+msgid "&POV:"
+msgstr "&POV:"
+
+#: 
+msgid "&Lloc:"
+msgstr "&Lugar:"
+
+#: 
+msgid "&Data:"
+msgstr "&Fecha:"
+
+#: 
+msgid "Pe&rsonatges:"
+msgstr "Pe&rsonajes:"
+
+#: 
+msgid "&Sinopsi:"
+msgstr "&Sinopsis:"
+
+#: 
+msgid "Tria els personatges de la llista"
+msgstr "Elige los personajes de la lista"
+
+#: 
+msgid "No hi ha cap fitxa a Personatges"
+msgstr "No hay ninguna ficha en Personajes"
+
+#: 
+msgid "&Tancat"
+msgstr "&Cerrado"
+
+#: 
+msgid "Un capítol tancat (tancat: si) no es pot canviar sense confirmar-ho"
+msgstr "Un capítulo cerrado (tancat: si) no se puede cambiar sin confirmarlo"
+
+#: 
+#, python-brace-format
+msgid "«{}» no és a la llista d'estats del projecte"
+msgstr "«{}» no está en la lista de estados del proyecto"
+
+#: 
+#, python-brace-format
+msgid "{} de {} paraules ({:.0f} %)"
+msgstr "{} de {} palabras ({:.0f} %)"
+
+#: 
+msgid "Títol"
+msgstr "Título"
+
+#: 
+msgid "POV"
+msgstr "POV"
+
+#: 
+msgid "Lloc"
+msgstr "Lugar"
+
+#: 
+msgid "Data"
+msgstr "Fecha"
+
+#: 
+msgid "Sinopsi"
+msgstr "Sinopsis"
+
+#: 
+msgid "Tancat"
+msgstr "Cerrado"
+
+#: 
+msgid "paraules"
+msgstr "palabras"
+
+#: 
+msgid "Filtra (títol, metadades)…"
+msgstr "Filtrar (título, metadatos)…"
+
+#: 
+msgid "Ordre del &manuscrit"
+msgstr "Orden del &manuscrito"
+
+#: 
+msgid "Torna a l'ordre dels capítols i les escenes al manuscrit"
+msgstr "Vuelve al orden de los capítulos y las escenas en el manuscrito"
+
+#: 
+msgid "Estat:"
+msgstr "Estado:"
+
+#: 
+msgid "POV:"
+msgstr "POV:"
+
+#: 
+msgid "Heretat del capítol"
+msgstr "Heredado del capítulo"
+
+#: 
+#, python-brace-format
+msgid "Escena de «{}»"
+msgstr "Escena de «{}»"
+
+#: 
+#, python-brace-format
+msgid "{} ({:.0f} %)"
+msgstr "{} ({:.0f} %)"
+
+#: 
+msgid "tancat: si"
+msgstr "tancat: si"
+
+#: 
+msgid "(sense)"
+msgstr "(sin)"
+
+#: 
+#, python-brace-format
+msgid "{} escena"
+msgid_plural "{} escenes"
+msgstr[0] "{} escena"
+msgstr[1] "{} escenas"
+
+#: 
+#, python-brace-format
+msgid "filtrat: es veuen {} de {} capítols"
+msgstr "filtrado: se ven {} de {} capítulos"
+
+#: 
+msgid "Paleta d'ordres"
+msgstr "Paleta de órdenes"
+
+#: 
+msgid "Porta la selecció al projecte"
+msgstr "Llevar la selección al proyecto"
+
+#: 
+msgid "Es fa una còpia: els enllaços es tornen text i les imatges, una referència. La nota del vault no canvia."
+msgstr "Se hace una copia: los enlaces se convierten en texto y las imágenes, en una referencia. La nota del vault no cambia."
+
+#: 
+msgid "&Porta-la"
+msgstr "&Llevarla"
+
+#: 
+msgid "Nota:"
+msgstr "Nota:"
+
+#: 
+msgid "&On:"
+msgstr "&Dónde:"
+
+#: 
+#, python-brace-format
+msgid "S'afegirà al final de «{}»."
+msgstr "Se añadirá al final de «{}»."
+
+#: 
+#, python-brace-format
+msgid "Ja hi ha «{}»: es preguntarà què cal fer."
+msgstr "Ya existe «{}»: se preguntará qué hacer."
+
+#: 
+msgid "Es farà una fitxa nova."
+msgstr "Se hará una ficha nueva."
+
+#: 
+msgid "Es farà un capítol nou."
+msgstr "Se hará un capítulo nuevo."
+
+#: 
+msgid "Preferències"
+msgstr "Preferencias"
+
+#: 
+msgid " caràcters"
+msgstr " caracteres"
+
+#: 
+msgid "Tipus de lletra:"
+msgstr "Tipo de letra:"
+
+#: 
+msgid "Mida:"
+msgstr "Tamaño:"
+
+#: 
+msgid "Amplada de la columna de text:"
+msgstr "Ancho de la columna de texto:"
+
+#: 
+msgid " % d'una línia"
+msgstr " % de una línea"
+
+#: 
+msgid "cap"
+msgstr "ninguno"
+
+#: 
+msgid "Espai que es veu entre dues línies seguides. El fitxer no canvia."
+msgstr "Espacio que se ve entre dos líneas seguidas. El archivo no cambia."
+
+#: 
+msgid "Espai entre paràgrafs:"
+msgstr "Espacio entre párrafos:"
+
+#: 
+msgid "Plega la capçalera YAML (Ctrl+Shift+Y)"
+msgstr "Plegar la cabecera YAML (Ctrl+Mayús+Y)"
+
+#: 
+msgid "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor hi és (un clic a les claus hi entra). El fitxer no canvia."
+msgstr "Solo se ve el primer «---» y las claves de la cabecera. Se despliega mientras el cursor está en ella (un clic en las claves entra en ella). El archivo no cambia."
+
+#: 
+msgid "Mostra les imatges ![[…]] sota la línia"
+msgstr "Mostrar las imágenes ![[…]] bajo la línea"
+
+#: 
+msgid "El text no canvia: la imatge es veu sota la línia, dins dels marges."
+msgstr "El texto no cambia: la imagen se ve bajo la línea, dentro de los márgenes."
+
+#: 
+msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."
+msgstr "Ctrl++ y Ctrl+- cambian el tamaño mientras escribes; Ctrl+0 lo restablece."
+
+#: 
+msgid "Editor"
+msgstr "Editor"
+
+#: 
+msgid "Tipografia automàtica: « » — … ’"
+msgstr "Tipografía automática: « » — … ’"
+
+#: 
+msgid "Mode màquina d'escriure (Ctrl+Shift+M)"
+msgstr "Modo máquina de escribir (Ctrl+Mayús+M)"
+
+#: 
+msgid "Salt: el text puja d'un cop quan s'arriba a baix"
+msgstr "Salto: el texto sube de golpe cuando se llega abajo"
+
+#: 
+msgid "Línia fixa: s'escriu sempre al mig"
+msgstr "Línea fija: se escribe siempre en el centro"
+
+#: 
+msgid "Mode enfocament (Ctrl+Shift+E)"
+msgstr "Modo enfoque (Ctrl+Mayús+E)"
+
+#: 
+msgid "&Desplaçament (F10):"
+msgstr "&Desplazamiento (F10):"
+
+#: 
+msgid "Revisa l'ortografia mentre escric (F7)"
+msgstr "Revisar la ortografía mientras escribo (F7)"
+
+#: 
+msgid "Idioma per defecte:"
+msgstr "Idioma por defecto:"
+
+#: 
+msgid "L'idioma del document o del projecte (idioma: a la capçalera) té prioritat."
+msgstr "El idioma del documento o del proyecto (idioma: en la cabecera) tiene prioridad."
+
+#: 
+msgid "Corrector"
+msgstr "Corrector"
+
+#: 
+msgid "Desa automàticament"
+msgstr "Guardar automáticamente"
+
+#: 
+msgid "Desa després de deixar d'escriure:"
+msgstr "Guardar después de dejar de escribir:"
+
+#: 
+msgid "Amb el desat automàtic, Noto desa sol quan deixes d'escriure aquesta estona, quan canvies de document i quan surts. Si l'apagues, només desa amb Ctrl+S, i en canviar de document o en sortir pregunta què fer amb els canvis. En tots dos casos es guarda una còpia de recuperació per si hi ha una fallada, i abans del primer desat de cada document se'n guarda una còpia a .versions/."
+msgstr "Con el guardado automático, Noto guarda solo cuando dejas de escribir este rato, cuando cambias de documento y cuando sales. Si lo desactivas, solo guarda con Ctrl+S, y al cambiar de documento o al salir pregunta qué hacer con los cambios. En los dos casos se guarda una copia de recuperación por si hay un fallo, y antes del primer guardado de cada documento se guarda una copia en .versions/."
+
+#: 
+msgid "Desat"
+msgstr "Guardado"
+
+#: 
+msgid "Tema:"
+msgstr "Tema:"
+
+#: 
+msgid "«Del sistema» fa servir els colors de l'escriptori; els altres són iguals a tot arreu. També es canvia a Visualitza → Tema."
+msgstr "«Del sistema» usa los colores del escritorio; los demás son iguales en todas partes. También se cambia en Ver → Tema."
+
+#: 
+msgid "La lletra dels menús, l'arbre del projecte, els panells i els diàlegs. La del text de l'editor es tria a la pestanya Editor."
+msgstr "La letra de los menús, el árbol del proyecto, los paneles y los diálogos. La del texto del editor se elige en la pestaña Editor."
+
+#: 
+msgid "Mida de la lletra de la interfície:"
+msgstr "Tamaño de la letra de la interfaz:"
+
+#: 
+msgid "El del sistema"
+msgstr "El del sistema"
+
+#: 
+msgid "Idioma de la interfície:"
+msgstr "Idioma de la interfaz:"
+
+#: 
+msgid "S'aplica en tornar a obrir Noto. No canvia el corrector ni la tipografia, que segueixen l'idioma del projecte, ni els noms dels camps i de les carpetes."
+msgstr "Se aplica al volver a abrir Noto. No cambia el corrector ni la tipografía, que siguen el idioma del proyecto, ni los nombres de los campos y de las carpetas."
+
+#: 
+msgid "Aparença"
+msgstr "Apariencia"
+
+#: 
+msgid "Obre els PDF i les imatges al panell de consulta"
+msgstr "Abrir los PDF y las imágenes en el panel de consulta"
+
+#: 
+msgid "Si no, s'obren amb el programa del sistema, com els documents d'office. Des del menú contextual del vault sempre es pot triar on obrir-los."
+msgstr "Si no, se abren con el programa del sistema, como los documentos de office. Desde el menú contextual del vault siempre se puede elegir dónde abrirlos."
+
+#: 
+msgid "Un per línia: «Nom = adreça». %s és on va el text seleccionat."
+msgstr "Uno por línea: «Nombre = dirección». %s es donde va el texto seleccionado."
+
+#: 
+msgid "Cercadors de «Cerca a Internet» (menú del botó dret, amb text seleccionat):"
+msgstr "Buscadores de «Buscar en Internet» (menú del botón derecho, con texto seleccionado):"
+
+#: 
+msgid "Torna als cercadors de fàbrica"
+msgstr "Volver a los buscadores de fábrica"
+
+#: 
+msgid "Fes clic a una drecera i prem les tecles noves. Si una acció en té més d'una, només se'n mostra la primera; si la canvies, es queda només la nova."
+msgstr "Haz clic en un atajo y pulsa las teclas nuevas. Si una acción tiene más de uno, solo se muestra el primero; si lo cambias, queda solo el nuevo."
+
+#: 
+msgid "Dreceres"
+msgstr "Atajos"
+
+#: 
+msgid "Dreceres repetides"
+msgstr "Atajos repetidos"
+
+#: 
+#, python-brace-format
+msgid "{}: «{}» i «{}»"
+msgstr "{}: «{}» y «{}»"
+
+#: 
+msgid "Una drecera repetida no fa res. Canvia'n una abans d'acceptar."
+msgstr "Un atajo repetido no hace nada. Cambia uno antes de aceptar."
+
+#: 
+msgid "Filtra pel títol o per la carpeta…"
+msgstr "Filtrar por el título o por la carpeta…"
+
+#: 
+msgid "Carpeta"
+msgstr "Carpeta"
+
+#: 
+msgid "&Obre"
+msgstr "&Abrir"
+
+#: 
+msgid "&Treu de la llista"
+msgstr "&Quitar de la lista"
+
+#: 
+msgid "Només el treu de la llista: la carpeta no es toca"
+msgstr "Solo lo quita de la lista: la carpeta no se toca"
+
+#: 
+msgid "Obre una &carpeta…"
+msgstr "Abrir una &carpeta…"
+
+#: 
+msgid "Tanca"
+msgstr "Cerrar"
+
+#: 
+msgid "Preferits"
+msgstr "Favoritos"
+
+#: 
+msgid "Recents"
+msgstr "Recientes"
+
+#: 
+msgid "Treu dels &preferits"
+msgstr "Quitar de &favoritos"
+
+#: 
+msgid "Afegeix als &preferits"
+msgstr "Añadir a &favoritos"
+
+#: 
+msgid "Desa el projecte com"
+msgstr "Guardar el proyecto como"
+
+#: 
+msgid "Nou projecte"
+msgstr "Nuevo proyecto"
+
+#: 
+msgid "La casa del pou"
+msgstr "La casa del pozo"
+
+#: 
+#, python-brace-format
+msgid "Es fa una còpia de tot el projecte «{}» (capítols, fitxes, plantilles, instantànies i diari) amb el títol nou, i es continua treballant a la còpia. L'original no canvia."
+msgstr "Se hace una copia de todo el proyecto «{}» (capítulos, fichas, plantillas, instantáneas y diario) con el título nuevo, y se sigue trabajando en la copia. El original no cambia."
+
+#: 
+#, python-brace-format
+msgid "{} (còpia)"
+msgstr "{} (copia)"
+
+#: 
+msgid "&Autoria:"
+msgstr "&Autoría:"
+
+#: 
+msgid "&Dins de:"
+msgstr "&Dentro de:"
+
+#: 
+msgid "&Desa la còpia"
+msgstr "&Guardar la copia"
+
+#: 
+msgid "&Crea el projecte"
+msgstr "&Crear el proyecto"
+
+#: 
+msgid "On va la còpia"
+msgstr "Dónde va la copia"
+
+#: 
+msgid "On es crea el projecte"
+msgstr "Dónde se crea el proyecto"
+
+#: 
+#, python-brace-format
+msgid "Es crearà {}"
+msgstr "Se creará {}"
+
+#: 
+msgid "Afegit"
+msgstr "Añadido"
+
+#: 
+msgid "Tret"
+msgstr "Borrado"
+
+#: 
+msgid "Substitució"
+msgstr "Sustitución"
+
+#: 
+msgid "Comentari"
+msgstr "Comentario"
+
+#: 
+msgid "Ressalt"
+msgstr "Resaltado"
+
+#: 
+msgid "Nota"
+msgstr "Nota"
+
+#: 
+msgid "Dubte"
+msgstr "Duda"
+
+#: 
+msgid "Marques"
+msgstr "Marcas"
+
+#: 
+msgid "A tot el manuscrit"
+msgstr "En todo el manuscrito"
+
+#: 
+msgid "Al capítol obert"
+msgstr "En el capítulo abierto"
+
+#: 
+msgid "Totes les marques"
+msgstr "Todas las marcas"
+
+#: 
+msgid "Revisió (afegit, tret, substitució)"
+msgstr "Revisión (añadido, borrado, sustitución)"
+
+#: 
+msgid "Comentaris i ressalts"
+msgstr "Comentarios y resaltados"
+
+#: 
+msgid "Per a mi (notes, TODO, [?])"
+msgstr "Para mí (notas, TODO, [?])"
+
+#: 
+msgid "Accepta"
+msgstr "Aceptar"
+
+#: 
+msgid "Accepta el canvi; el comentari, el ressalt o la marca per a mi es tanquen (Ctrl+Alt+A a l'editor)"
+msgstr "Acepta el cambio; el comentario, el resaltado o la marca para mí se cierran (Ctrl+Alt+A en el editor)"
+
+#: 
+msgid "Rebutja"
+msgstr "Rechazar"
+
+#: 
+msgid "Torna al text d'abans del canvi (Ctrl+Alt+R a l'editor)"
+msgstr "Vuelve al texto de antes del cambio (Ctrl+Alt+R en el editor)"
+
+#: 
+msgid "Totes…"
+msgstr "Todas…"
+
+#: 
+msgid "Accepta o rebutja totes les revisions del capítol"
+msgstr "Acepta o rechaza todas las revisiones del capítulo"
+
+#: 
+msgid "Accepta totes les revisions del capítol"
+msgstr "Aceptar todas las revisiones del capítulo"
+
+#: 
+msgid "Rebutja totes les revisions del capítol"
+msgstr "Rechazar todas las revisiones del capítulo"
+
+#: 
+#, python-brace-format
+msgid "Línia {}: {}"
+msgstr "Línea {}: {}"
+
+#: 
+msgid "Cap marca."
+msgstr "Ninguna marca."
+
+#: 
+msgid "Tanca la marca"
+msgstr "Cerrar la marca"
+
+#: 
+msgid "Del sistema"
+msgstr "Del sistema"
+
+#: 
+msgid "Clar"
+msgstr "Claro"
+
+#: 
+msgid "Fosc"
+msgstr "Oscuro"
+
+#: 
+msgid "Fosc Phileas"
+msgstr "Oscuro Phileas"
+
+#: 
+msgid "Fosc pur"
+msgstr "Oscuro puro"
+
+#: 
+msgid "Contrast alt"
+msgstr "Contraste alto"
+
+#: 
+msgid "Sèpia"
+msgstr "Sepia"
+
+#: 
+msgid "Fòsfor"
+msgstr "Fósforo"
+
+#: 
+msgid "WordPerfect"
+msgstr "WordPerfect"
+
+#: 
+msgid "Tema del sistema"
+msgstr "Tema del sistema"
+
+#: 
+msgid "Tema clar"
+msgstr "Tema claro"
+
+#: 
+msgid "Tema fosc"
+msgstr "Tema oscuro"
+
+#: 
+msgid "Tema fosc Phileas"
+msgstr "Tema oscuro Phileas"
+
+#: 
+msgid "Tema fosc pur"
+msgstr "Tema oscuro puro"
+
+#: 
+msgid "Tema de contrast alt"
+msgstr "Tema de contraste alto"
+
+#: 
+msgid "Tema sèpia"
+msgstr "Tema sepia"
+
+#: 
+msgid "Tema fòsfor"
+msgstr "Tema fósforo"
+
+#: 
+msgid "Tema WordPerfect"
+msgstr "Tema WordPerfect"
+
+#: 
+#, python-brace-format
+msgid "avui a les {}"
+msgstr "hoy a las {}"
+
+#: 
+#, python-brace-format
+msgid "Versions de «{}»"
+msgstr "Versiones de «{}»"
+
+#: 
+msgid "(les mateixes)"
+msgstr "(las mismas)"
+
+#: 
+msgid "Instantànies desades a .versions/, les mateixes que fa Fàbula. En recuperar-ne una, abans es desa una instantània del document tal com és ara, i es pot desfer amb Ctrl+Z."
+msgstr "Instantáneas guardadas en .versions/, las mismas que hace Fàbula. Al recuperar una, antes se guarda una instantánea del documento tal como está ahora, y se puede deshacer con Ctrl+Z."
+
+#: 
+msgid "&Recupera aquesta versió"
+msgstr "&Recuperar esta versión"
+
+#: 
+msgid "Encara no hi ha cap instantània d'aquest document."
+msgstr "Todavía no hay ninguna instantánea de este documento."
+
+#: 
+msgid "falta pypdfium2"
+msgstr "falta pypdfium2"
+
+#: 
+msgid "no té cap pàgina"
+msgstr "no tiene ninguna página"
+
+#: 
+msgid "Redueix (Ctrl+−)"
+msgstr "Reducir (Ctrl+−)"
+
+#: 
+msgid "Amplia (Ctrl++)"
+msgstr "Ampliar (Ctrl++)"
+
+#: 
+msgid "Amplada"
+msgstr "Ancho"
+
+#: 
+msgid "Ajusta a l'amplada del panell (Ctrl+0)"
+msgstr "Ajusta al ancho del panel (Ctrl+0)"
+
+#: 
+msgid "pàg."
+msgstr "pág."
+
+#: 
+msgid "Ves a la pàgina (Ctrl+Alt+G): el número imprès al llibre, si el PDF el porta (també xii, Cover…), o la posició dins del fitxer. Amb # davant (#63), sempre la posició."
+msgstr "Ir a la página (Ctrl+Alt+G): el número impreso en el libro, si el PDF lo lleva (también xii, Cover…), o la posición dentro del archivo. Con # delante (#63), siempre la posición."
+
+#: 
+msgid "Cerca al PDF"
+msgstr "Buscar en el PDF"
+
+#: 
+#, python-brace-format
+msgid "({} de {})"
+msgstr "({} de {})"
+
+#: 
+#, python-brace-format
+msgid "de {}"
+msgstr "de {}"
+
+#: 
+#, python-brace-format
+msgid "{} de {} (pàg. {})"
+msgstr "{} de {} (pág. {})"
+
+#: 
+msgid "&Copia"
+msgstr "&Copiar"
+
+#: 
+msgid "Selecciona la &pàgina"
+msgstr "Seleccionar la &página"

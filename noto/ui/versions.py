@@ -32,7 +32,7 @@ def quan(moment: datetime, ara: datetime | None = None) -> str:
     ara = ara or datetime.now()
     if moment.date() == ara.date():
         return _("avui a les {}").format(moment.strftime("%H:%M:%S"))
-    return moment.strftime("%d/%m/%Y %H:%M:%S")
+    return moment.strftime(_("%d/%m/%Y %H:%M:%S"))
 
 
 class DialegVersions(QDialog):

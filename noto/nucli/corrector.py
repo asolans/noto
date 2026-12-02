@@ -17,6 +17,7 @@ import re
 import sys
 from pathlib import Path
 
+from ..i18n import _
 from . import fitxer
 
 NOMS_BIBLIOTECA = [
@@ -116,11 +117,11 @@ class Diccionari:
     def __init__(self, aff: Path, dic: Path):
         lib = biblioteca()
         if lib is None:
-            raise CorrectorNoDisponible("no s'ha trobat la biblioteca de Hunspell")
+            raise CorrectorNoDisponible(_("no s'ha trobat la biblioteca de Hunspell"))
         self._lib = lib
         self._h = lib.Hunspell_create(os.fsencode(aff), os.fsencode(dic))
         if not self._h:
-            raise CorrectorNoDisponible(f"no s'ha pogut carregar {dic}")
+            raise CorrectorNoDisponible(_("no s'ha pogut carregar {}").format(dic))
         codificacio = (lib.Hunspell_get_dic_encoding(self._h) or b"UTF-8").decode("ascii")
         self._codificacio = codificacio.replace("ISO8859", "ISO-8859")
         self._cau: dict[str, bool] = {}
@@ -129,7 +130,7 @@ class Diccionari:
     def per_idioma(cls, idioma: str) -> "Diccionari":
         trobat = troba_diccionari(idioma)
         if trobat is None:
-            raise CorrectorNoDisponible(f"no hi ha cap diccionari per a «{idioma}»")
+            raise CorrectorNoDisponible(_("no hi ha cap diccionari per a «{}»").format(idioma))
         return cls(*trobat)
 
     def _codifica(self, paraula: str) -> bytes | None:

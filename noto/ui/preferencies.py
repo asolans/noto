@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import i18n
 from ..i18n import _
 from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
 from . import temes
@@ -76,6 +77,7 @@ class Preferencies:
     # Aparença
     tema: str = temes.SISTEMA
     mida_interficie: int = 0  # en punts, la lletra de menús, arbre i panells; 0: la del sistema
+    idioma_interficie: str = i18n.SISTEMA  # o un de `i18n.IDIOMES`; s'aplica en tornar a obrir Noto
     # Recerca
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
     cercadors: str = CERCADORS_PER_DEFECTE  # «Nom = adreça amb %s», un per línia (§23)
@@ -101,6 +103,7 @@ class Preferencies:
         "autodesat_s": "desat/autodesat_s",
         "tema": "aparenca/tema",
         "mida_interficie": "aparenca/mida_interficie",
+        "idioma_interficie": "aparenca/idioma",
         "visor_intern": "recerca/visor_intern",
         "cercadors": "recerca/cercadors",
         "dreceres": "dreceres",  # un grup sencer, no una clau
@@ -150,6 +153,8 @@ class Preferencies:
             p.idioma = cls.idioma
         if p.maquina_mode not in MODES_MAQUINA:
             p.maquina_mode = cls.maquina_mode
+        if p.idioma_interficie not in i18n.IDIOMES:
+            p.idioma_interficie = cls.idioma_interficie
         if p.tema not in dict(temes.noms()):
             p.tema = cls.tema
         return p
@@ -285,6 +290,16 @@ class DialegPreferencies(QDialog):
             "La lletra dels menús, l'arbre del projecte, els panells i els diàlegs. "
             "La del text de l'editor es tria a la pestanya Editor."))
         f.addRow(_("Mida de la lletra de la interfície:"), self.mida_interficie)
+        self.idioma_interficie = QComboBox()
+        self.idioma_interficie.addItem(_("El del sistema"), i18n.SISTEMA)
+        for codi, nom in i18n.IDIOMES.items():
+            self.idioma_interficie.addItem(nom, codi)
+        f.addRow(_("Idioma de la interfície:"), self.idioma_interficie)
+        nota = QLabel(_(
+            "S'aplica en tornar a obrir Noto. No canvia el corrector ni la tipografia, que segueixen "
+            "l'idioma del projecte, ni els noms dels camps i de les carpetes."))
+        nota.setWordWrap(True)
+        f.addRow(nota)
         pestanyes.addTab(aparenca, _("Aparença"))
 
         # -- Recerca
@@ -385,6 +400,8 @@ class DialegPreferencies(QDialog):
         # Com la mida de l'editor: es mostra la del sistema i, si no es toca, es conserva el 0.
         self.mida_interficie.setValue(p.mida_interficie or font_interficie_sistema().pointSize())
         self._mida_interficie_mostrada = self.mida_interficie.value()
+        i = self.idioma_interficie.findData(p.idioma_interficie)
+        self.idioma_interficie.setCurrentIndex(i if i >= 0 else 0)
         self.visor_intern.setChecked(p.visor_intern)
         self.cercadors.setPlainText(p.cercadors)
         self._dreceres_mostrades = {}
@@ -455,6 +472,7 @@ class DialegPreferencies(QDialog):
             mida_interficie=(self._mostrades.mida_interficie
                              if self.mida_interficie.value() == self._mida_interficie_mostrada
                              else self.mida_interficie.value()),
+            idioma_interficie=self.idioma_interficie.currentData(),
             visor_intern=self.visor_intern.isChecked(),
             cercadors=self.cercadors.toPlainText().strip(),
             dreceres=self._dreceres(self._mostrades),

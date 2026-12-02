@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from ..i18n import _
 from . import fitxer
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
@@ -152,12 +153,12 @@ def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
             a = int(inici) if inici.strip() else 1
             b = (int(fi) if fi.strip() else n) if guio else a
         except ValueError:
-            raise ValueError(f"no s'entén «{tros}»") from None
+            raise ValueError(_("no s'entén «{}»").format(tros)) from None
         if a < 1 or b > n or a > b:
-            raise ValueError(f"«{tros}» no és entre 1 i {n}")
+            raise ValueError(_("«{}» no és entre 1 i {}").format(tros, n))
         triats.update(range(a - 1, b))
     if not triats:
-        raise ValueError("no s'ha triat cap capítol")
+        raise ValueError(_("no s'ha triat cap capítol"))
     return [capitols[i] for i in sorted(triats)]
 
 
@@ -484,7 +485,7 @@ def _referencia_odt(cami_pandoc: str, carpeta: Path) -> Path:
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ErrorExportacio(str(e)) from e
     if r.returncode != 0:
-        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or "pandoc no dona la plantilla ODT")
+        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or _("pandoc no dona la plantilla ODT"))
     original, desti = carpeta / "original.odt", carpeta / "referencia.odt"
     original.write_bytes(r.stdout)
     with zipfile.ZipFile(original) as zin, zipfile.ZipFile(desti, "w") as zout:
@@ -508,18 +509,18 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
     desti = Path(desti)
     format_ = desti.suffix.lower().lstrip(".")
     if format_ not in FORMATS:
-        raise ErrorExportacio(f"format desconegut: .{format_}")
+        raise ErrorExportacio(_("format desconegut: .{}").format(format_))
     if format_ == "md":
         empremta = fitxer.empremta_actual(desti)
         if empremta is not None and not sobreescriu:
-            raise ErrorExportacio(f"ja existeix: {desti}")
+            raise ErrorExportacio(_("ja existeix: {}").format(desti))
         fitxer.desa(desti, resultat.text, empremta=empremta)
         return desti
     cami_pandoc = pandoc()
     if cami_pandoc is None:
-        raise ErrorExportacio("cal pandoc per exportar en aquest format")
+        raise ErrorExportacio(_("cal pandoc per exportar en aquest format"))
     if desti.exists() and not sobreescriu:
-        raise ErrorExportacio(f"ja existeix: {desti}")
+        raise ErrorExportacio(_("ja existeix: {}").format(desti))
     ordre = [cami_pandoc, "--from", "markdown-smart", "--standalone", "--output", str(desti)]
     with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
         if format_ == "odt" and resultat.salts_de_pagina:
@@ -532,5 +533,5 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
         except (OSError, subprocess.TimeoutExpired) as e:
             raise ErrorExportacio(str(e)) from e
     if r.returncode != 0:
-        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or f"pandoc ha acabat amb {r.returncode}")
+        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or _("pandoc ha acabat amb {}").format(r.returncode))
     return desti
