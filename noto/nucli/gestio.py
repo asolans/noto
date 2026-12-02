@@ -36,7 +36,26 @@ PAS = 10  # en reordenar, 10-, 20-, 30-…
 GRUPS_DE_FABRICA = ORDRE_GRUPS
 # Les carpetes d'un projecte nou: les mateixes que crea Fàbula. `idees/` es crea amb la primera idea.
 CARPETES_PROJECTE_NOU = ("personatges", "llocs", "notes", "recerca")
-ESTATS_DE_FABRICA = ["esborrany", "revisat", "final"]
+ESTATS_DE_FABRICA = ["esborrany", "revisat", "final"]  # els de Fàbula, sense `estats:`
+# Els estats d'un projecte nou, en l'idioma del projecte (P12): són dades, no interfície.
+ESTATS_PER_IDIOMA = {"ca": ESTATS_DE_FABRICA, "es": ["borrador", "revisado", "final"]}
+# El títol del primer capítol d'un projecte nou, també en l'idioma del projecte.
+PRIMER_CAPITOL = {"ca": "Capítol 1", "es": "Capítulo 1"}
+
+
+def codi_idioma(idioma: str | None) -> str:
+    """`es-ES`, `es_ES` o `es` → `es`; `None` o un codi estrany → `""`."""
+    codi = (idioma or "").replace("-", "_").split("_")[0].strip().lower()
+    return codi if codi.isalpha() else ""
+
+
+def estats_de_fabrica(idioma: str | None) -> list[str]:
+    """Els estats d'un projecte nou en aquest idioma; si no els tenim, els de Fàbula."""
+    return list(ESTATS_PER_IDIOMA.get(codi_idioma(idioma), ESTATS_DE_FABRICA))
+
+
+def titol_primer_capitol(idioma: str | None) -> str:
+    return PRIMER_CAPITOL.get(codi_idioma(idioma), PRIMER_CAPITOL["ca"])
 # Plantilla de cada grup (annex A). Per a un grup que no és aquí, el nom sense la «s» final.
 PLANTILLA_DE = {
     MANUSCRIT: "capitol",
@@ -109,7 +128,7 @@ def crea_projecte(
         cap.posa("autor", autor.strip())
     if idioma and idioma.strip():
         cap.posa("idioma", idioma.strip())
-    cap.posa("estats", ESTATS_DE_FABRICA)
+    cap.posa("estats", estats_de_fabrica(idioma))
     fitxer.desa(arrel / FITXER_PROJECTE, cap.text(), empremta=None)
     for grup in (MANUSCRIT, *CARPETES_PROJECTE_NOU):
         (arrel / grup).mkdir()
@@ -163,10 +182,9 @@ def plantilla_de_fabrica(grup: str, idioma: str | None = None) -> str | None:
     text, no les claus de la capçalera ni els valors de `tipus`."""
     nom = f"{singular(grup)}.md"
     cami = CARPETA_PLANTILLES_DE_FABRICA / nom
-    if idioma:
-        codi = idioma.replace("-", "_").split("_")[0].lower()
-        if codi.isalpha() and (CARPETA_PLANTILLES_DE_FABRICA / codi / nom).is_file():
-            cami = CARPETA_PLANTILLES_DE_FABRICA / codi / nom
+    codi = codi_idioma(idioma)
+    if codi and (CARPETA_PLANTILLES_DE_FABRICA / codi / nom).is_file():
+        cami = CARPETA_PLANTILLES_DE_FABRICA / codi / nom
     try:
         return cami.read_text(encoding="utf-8") if cami.is_file() else None
     except OSError:

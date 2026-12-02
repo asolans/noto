@@ -149,6 +149,7 @@ def llegeix_po(cami: Path) -> tuple[str, list[Entrada]]:
     actual: Entrada | None = None
     camp: tuple[str, int] | None = None
     comentaris: list[str] = []
+    fitxers: list[str] = []
     fuzzy = False
 
     def tanca():
@@ -171,7 +172,10 @@ def llegeix_po(cami: Path) -> tuple[str, list[Entrada]]:
         if linia.startswith("#,"):
             fuzzy = "fuzzy" in linia
             continue
-        if linia.startswith("#:") or linia.startswith("#."):
+        if linia.startswith("#:"):
+            fitxers += linia[2:].split()
+            continue
+        if linia.startswith("#."):
             continue
         if linia.startswith("#"):
             comentaris.append(linia[1:].strip())
@@ -182,8 +186,8 @@ def llegeix_po(cami: Path) -> tuple[str, list[Entrada]]:
             camp = ("plural", 0)
         elif linia.startswith("msgid "):
             tanca()
-            actual = Entrada(_desescapa(linia[6:].strip()[1:-1]), comentaris=comentaris, fuzzy=fuzzy)
-            comentaris, fuzzy = [], False
+            actual = Entrada(_desescapa(linia[6:].strip()[1:-1]), fitxers=fitxers, comentaris=comentaris, fuzzy=fuzzy)
+            comentaris, fitxers, fuzzy = [], [], False
             camp = ("msgid", 0)
         elif linia.startswith("msgstr["):
             n = int(linia[7:linia.index("]")])
@@ -214,7 +218,8 @@ def escriu_po(cami: Path, capcalera: str, entrades: list[Entrada]) -> None:
     for e in entrades:
         linies.append("")
         linies += [f"# {c}" if c else "#" for c in e.comentaris]
-        linies.append("#: " + " ".join(e.fitxers))
+        if e.fitxers:
+            linies.append("#: " + " ".join(e.fitxers))
         flags = (["fuzzy"] if e.fuzzy else []) + (["python-brace-format"] if "{" in e.msgid else [])
         if flags:
             linies.append("#, " + ", ".join(flags))

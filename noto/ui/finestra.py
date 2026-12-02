@@ -2857,7 +2857,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         pare, titol, autor, idioma = valors
         try:
-            arrel = gestio.crea_projecte(pare, titol, autor, idioma, primer_capitol=_("Capítol 1"))
+            arrel = gestio.crea_projecte(pare, titol, autor, idioma, primer_capitol=gestio.titol_primer_capitol(idioma))
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, _("No s'ha pogut crear el projecte"), str(e))
             return False

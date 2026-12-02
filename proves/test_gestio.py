@@ -58,7 +58,23 @@ class ProjecteNou(unittest.TestCase):
             self.assertEqual(cli.main(["nou", str(self.tmp), "Pou", "--idioma", "es"]), 0)
         self.assertEqual(sortida.getvalue().strip(), str(self.tmp / "pou"))
         self.assertIn("idioma: es", (self.tmp / "pou" / "projecte.md").read_text(encoding="utf-8"))
-        self.assertTrue((self.tmp / "pou" / "manuscrit" / "10-capitol-1.md").is_file())
+        # Els estats i el primer capítol, en l'idioma del projecte (P12).
+        projecte = Projecte.obre(self.tmp / "pou")
+        self.assertEqual(projecte.estats, ["borrador", "revisado", "final"])
+        capitol = projecte.capitols[0]
+        self.assertEqual((capitol.cami.name, capitol.titol, capitol.estat), ("10-capitulo-1.md", "Capítulo 1", "borrador"))
+
+    def test_estats_en_l_idioma_del_projecte(self):
+        self.assertEqual(gestio.estats_de_fabrica("ca"), ["esborrany", "revisat", "final"])
+        self.assertEqual(gestio.estats_de_fabrica("es-ES"), ["borrador", "revisado", "final"])
+        # un idioma sense estats propis, o cap: els de Fàbula
+        self.assertEqual(gestio.estats_de_fabrica("en-GB"), gestio.ESTATS_DE_FABRICA)
+        self.assertEqual(gestio.estats_de_fabrica(None), gestio.ESTATS_DE_FABRICA)
+        self.assertEqual(gestio.titol_primer_capitol("es"), "Capítulo 1")
+        self.assertEqual(gestio.titol_primer_capitol("de"), "Capítol 1")
+        # la llista de fàbrica no es pot canviar des de fora
+        gestio.estats_de_fabrica("ca").append("x")
+        self.assertEqual(gestio.ESTATS_DE_FABRICA, ["esborrany", "revisat", "final"])
 
     def test_titol_buit(self):
         with self.assertRaises(ValueError):

@@ -122,7 +122,7 @@ def _comprova(args: argparse.Namespace) -> int:
 def _nou(args: argparse.Namespace) -> int:
     try:
         arrel = gestio.crea_projecte(Path(args.carpeta), args.titol, args.autor, args.idioma,
-                                     primer_capitol=_("Capítol 1"))
+                                     primer_capitol=gestio.titol_primer_capitol(args.idioma))
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 2

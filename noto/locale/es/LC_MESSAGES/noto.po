@@ -7,1911 +7,1907 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "No és un projecte Fàbula (no hi ha projecte.md): {}"
 msgstr "No es un proyecto Fàbula (no hay projecte.md): {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "idioma: {}"
 msgstr "idioma: {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "objectiu: {} paraules"
 msgstr "objetivo: {} palabras"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "data límit: {}"
 msgstr "fecha límite: {}"
 
-#: 
+#: noto/cli.py noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/outliner.py noto/ui/versions.py
 #, python-brace-format
 msgid "{} paraula"
 msgid_plural "{} paraules"
 msgstr[0] "{} palabra"
 msgstr[1] "{} palabras"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "Manuscrit: {} capítol"
 msgid_plural "Manuscrit: {} capítols"
 msgstr[0] "Manuscrito: {} capítulo"
 msgstr[1] "Manuscrito: {} capítulos"
 
-#: 
+#: noto/cli.py
 msgid "Fitxes"
 msgstr "Fichas"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "enllaç trencat a {}: [[{}]]"
 msgstr "enlace roto en {}: [[{}]]"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "capítol sense id: {}"
 msgstr "capítulo sin id: {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "estat que no és a la llista: {} ({})"
 msgstr "estado que no está en la lista: {} ({})"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "còpia en conflicte de {}: {}"
 msgstr "copia en conflicto de {}: {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "marques de conflicte de git a {}"
 msgstr "marcas de conflicto de git en {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "no s'ha pogut llegir {}: {}"
 msgstr "no se ha podido leer {}: {}"
 
-#: 
+#: noto/cli.py
 msgid "Avisos"
 msgstr "Avisos"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "Diari: {} dies; el darrer, {} ({} paraules)"
 msgstr "Diario: {} días; el último, {} ({} palabras)"
 
-#: 
+#: noto/cli.py
 msgid "no és UTF-8"
 msgstr "no es UTF-8"
 
-#: 
+#: noto/cli.py
 msgid "els bytes no coincideixen"
 msgstr "los bytes no coinciden"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "{} fitxers idèntics, {} amb diferències"
 msgstr "{} archivos idénticos, {} con diferencias"
 
-#: 
-msgid "Capítol 1"
-msgstr "Capítulo 1"
-
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "--capitols: {}"
 msgstr "--capitols: {}"
 
-#: 
+#: noto/cli.py noto/ui/compilacio.py
 msgid "adjunt tret"
 msgstr "adjunto eliminado"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "{} capítol compilat a {}"
 msgid_plural "{} capítols compilats a {}"
 msgstr[0] "{} capítulo compilado en {}"
 msgstr[1] "{} capítulos compilados en {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "… se n'han mostrat {} de {}"
 msgstr "… se han mostrado {} de {}"
 
-#: 
+#: noto/cli.py
 #, python-brace-format
 msgid "{} coincidència en {} document"
 msgid_plural "{} coincidències en {} documents"
 msgstr[0] "{} coincidencia en {} documento"
 msgstr[1] "{} coincidencias en {} documentos"
 
-#: 
+#: noto/cli.py
 msgid "Noto, des de la línia d'ordres."
 msgstr "Noto, desde la línea de órdenes."
 
-#: 
+#: noto/cli.py
 msgid "resum d'un projecte Fàbula"
 msgstr "resumen de un proyecto Fàbula"
 
-#: 
+#: noto/cli.py
 msgid "mostra també les escenes"
 msgstr "muestra también las escenas"
 
-#: 
+#: noto/cli.py
 msgid "comprova que llegir i desar no canvia cap byte"
 msgstr "comprueba que leer y guardar no cambia ningún byte"
 
-#: 
+#: noto/cli.py
 msgid "crea un projecte Fàbula nou"
 msgstr "crea un proyecto Fàbula nuevo"
 
-#: 
+#: noto/cli.py
 msgid "la carpeta on es crea (el projecte en serà una subcarpeta)"
 msgstr "la carpeta donde se crea (el proyecto será una subcarpeta)"
 
-#: 
+#: noto/cli.py
 msgid "compila el manuscrit en un sol text"
 msgstr "compila el manuscrito en un solo texto"
 
-#: 
+#: noto/cli.py
 msgid "fitxer de sortida; el format és el de l'extensió (sense, a la sortida estàndard)"
 msgstr "archivo de salida; el formato es el de la extensión (sin él, a la salida estándar)"
 
-#: 
+#: noto/cli.py
 msgid "com es veuen les escenes (per defecte, %(default)s)"
 msgstr "cómo se muestran las escenas (por defecto, %(default)s)"
 
-#: 
+#: noto/cli.py
 msgid "què és un paràgraf (per defecte, %(default)s)"
 msgstr "qué es un párrafo (por defecto, %(default)s)"
 
-#: 
+#: noto/cli.py
 msgid "no posa el títol de cada capítol"
 msgstr "no pone el título de cada capítulo"
 
-#: 
+#: noto/cli.py
 msgid "cada capítol comença en una pàgina nova"
 msgstr "cada capítulo empieza en una página nueva"
 
-#: 
+#: noto/cli.py
 msgid "només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"
 msgstr "solo estos capítulos (posiciones desde 1, en el orden del manuscrito)"
 
-#: 
+#: noto/cli.py
 msgid "cerca a tots els capítols i fitxes"
 msgstr "busca en todos los capítulos y fichas"
 
-#: 
+#: noto/cli.py
 msgid "on es cerca (per defecte, %(default)s)"
 msgstr "dónde se busca (por defecto, %(default)s)"
 
-#: 
+#: noto/cli.py
 msgid "distingeix majúscules"
 msgstr "distingue mayúsculas"
 
-#: 
+#: noto/cli.py
 msgid "distingeix accents"
 msgstr "distingue acentos"
 
-#: 
+#: noto/cli.py
 msgid "només paraules senceres"
 msgstr "solo palabras completas"
 
-#: 
+#: noto/cli.py
 msgid "quantes se'n mostren com a molt (per defecte, %(default)s)"
 msgstr "cuántas se muestran como máximo (por defecto, %(default)s)"
 
-#: 
+#: noto/nucli/anotacions.py
 msgid "la selecció ocupa més d'un paràgraf"
 msgstr "la selección ocupa más de un párrafo"
 
-#: 
+#: noto/nucli/anotacions.py
 #, python-brace-format
 msgid "marca desconeguda: {}"
 msgstr "marca desconocida: {}"
 
-#: 
+#: noto/nucli/capcalera.py
 #, python-brace-format
 msgid "nom de clau no vàlid: {!r}"
 msgstr "nombre de clave no válido: {!r}"
 
-#: 
+#: noto/nucli/compilacio.py
 #, python-brace-format
 msgid "no s'entén «{}»"
 msgstr "no se entiende «{}»"
 
-#: 
+#: noto/nucli/compilacio.py
 #, python-brace-format
 msgid "«{}» no és entre 1 i {}"
 msgstr "«{}» no está entre 1 y {}"
 
-#: 
+#: noto/nucli/compilacio.py
 msgid "no s'ha triat cap capítol"
 msgstr "no se ha elegido ningún capítulo"
 
-#: 
+#: noto/nucli/compilacio.py
 msgid "pandoc no dona la plantilla ODT"
 msgstr "pandoc no da la plantilla ODT"
 
-#: 
+#: noto/nucli/compilacio.py
 #, python-brace-format
 msgid "format desconegut: .{}"
 msgstr "formato desconocido: .{}"
 
-#: 
+#: noto/nucli/compilacio.py
 #, python-brace-format
 msgid "ja existeix: {}"
 msgstr "ya existe: {}"
 
-#: 
+#: noto/nucli/compilacio.py
 msgid "cal pandoc per exportar en aquest format"
 msgstr "se necesita pandoc para exportar en este formato"
 
-#: 
+#: noto/nucli/compilacio.py
 #, python-brace-format
 msgid "pandoc ha acabat amb {}"
 msgstr "pandoc ha terminado con {}"
 
-#: 
+#: noto/nucli/corrector.py
 msgid "no s'ha trobat la biblioteca de Hunspell"
 msgstr "no se ha encontrado la biblioteca de Hunspell"
 
-#: 
+#: noto/nucli/corrector.py
 #, python-brace-format
 msgid "no s'ha pogut carregar {}"
 msgstr "no se ha podido cargar {}"
 
-#: 
+#: noto/nucli/corrector.py
 #, python-brace-format
 msgid "no hi ha cap diccionari per a «{}»"
 msgstr "no hay ningún diccionario para «{}»"
 
-#: 
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
 msgid "camp del projecte desconegut: {}"
 msgstr "campo del proyecto desconocido: {}"
 
-#: 
+#: noto/nucli/dades_projecte.py
 msgid "el projecte ha de tenir un títol"
 msgstr "el proyecto debe tener un título"
 
-#: 
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
 msgid "l'idioma ha de ser un codi com «ca», «es» o «en-GB»: {}"
 msgstr "el idioma debe ser un código como «ca», «es» o «en-GB»: {}"
 
-#: 
+#: noto/nucli/dades_projecte.py noto/nucli/metadades.py
 #, python-brace-format
 msgid "l'objectiu ha de ser un nombre de paraules: {}"
 msgstr "el objetivo debe ser un número de palabras: {}"
 
-#: 
+#: noto/nucli/dades_projecte.py noto/nucli/metadades.py
 #, python-brace-format
 msgid "la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}"
 msgstr "la fecha debe ser AAAA, AAAA-MM o AAAA-MM-DD: {}"
 
-#: 
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
 msgid "un estat no pot contenir «{}»: {}"
 msgstr "un estado no puede contener «{}»: {}"
 
-#: 
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
 msgid "l'estat «{}» hi és dues vegades"
 msgstr "el estado «{}» está dos veces"
 
-#: 
+#: noto/nucli/dades_projecte.py
 msgid "el projecte ha de tenir almenys un estat"
 msgstr "el proyecto debe tener al menos un estado"
 
-#: 
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
 msgid "l'estat «{}» no és a la llista"
 msgstr "el estado «{}» no está en la lista"
 
-#: 
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
 msgid "l'estat nou «{}» no és a la llista nova"
 msgstr "el estado nuevo «{}» no está en la lista nueva"
 
-#: 
+#: noto/nucli/fitxer.py
 msgid "ja existeix"
 msgstr "ya existe"
 
-#: 
+#: noto/nucli/fitxer.py noto/nucli/vault.py
 msgid "ja no hi és"
 msgstr "ya no está"
 
-#: 
+#: noto/nucli/fitxer.py
 msgid "ha canviat al disc des que es va llegir"
 msgstr "ha cambiado en el disco desde que se leyó"
 
-#: 
+#: noto/nucli/gestio.py
 msgid "cal un títol"
 msgstr "hace falta un título"
 
-#: 
+#: noto/nucli/gestio.py
 #, python-brace-format
 msgid "{} no és un projecte"
 msgstr "{} no es un proyecto"
 
-#: 
+#: noto/nucli/gestio.py
 msgid "la còpia no pot anar dins del mateix projecte"
 msgstr "la copia no puede ir dentro del mismo proyecto"
 
-#: 
+#: noto/nucli/gestio.py
 #, python-brace-format
 msgid "nom de grup no vàlid: {!r}"
 msgstr "nombre de grupo no válido: {!r}"
 
-#: 
+#: noto/nucli/idees.py
 msgid "la idea és buida"
 msgstr "la idea está vacía"
 
-#: 
+#: noto/nucli/metadades.py
 msgid "una escena no es pot tancar"
 msgstr "una escena no se puede cerrar"
 
-#: 
+#: noto/nucli/metadades.py
 #, python-brace-format
 msgid "camp d'escena desconegut: {}"
 msgstr "campo de escena desconocido: {}"
 
-#: 
+#: noto/nucli/metadades.py
 #, python-brace-format
 msgid "una metadada d'escena no pot contenir «;» ni «-->»: {}"
 msgstr "un metadato de escena no puede contener «;» ni «-->»: {}"
 
-#: 
+#: noto/nucli/metadades.py
 #, python-brace-format
 msgid "camp de capítol desconegut: {}"
 msgstr "campo de capítulo desconocido: {}"
 
-#: 
+#: noto/nucli/metadades.py
 #, python-brace-format
 msgid "no hi ha cap escena {}"
 msgstr "no hay ninguna escena {}"
 
-#: 
+#: noto/nucli/projecte.py
 #, python-brace-format
 msgid "{}: és una còpia en conflicte i no s'hi escriu"
 msgstr "{}: es una copia en conflicto y no se escribe en ella"
 
-#: 
+#: noto/nucli/reanomena.py
 msgid "dos fitxers tindrien el mateix nom"
 msgstr "dos archivos tendrían el mismo nombre"
 
-#: 
+#: noto/nucli/vault.py
 msgid "fora del vault"
 msgstr "fuera del vault"
 
-#: 
+#: noto/nucli/vault.py
 msgid "una carpeta amagada"
 msgstr "una carpeta oculta"
 
-#: 
+#: noto/nucli/vault.py
 msgid "no pot ser el nom d'un fitxer"
 msgstr "no puede ser el nombre de un archivo"
 
-#: 
+#: noto/nucli/vault.py
 msgid "ja té aquest nom"
 msgstr "ya tiene este nombre"
 
-#: 
+#: noto/nucli/vault.py
 msgid "ja és en aquesta carpeta"
 msgstr "ya está en esta carpeta"
 
-#: 
+#: noto/nucli/vault.py
 msgid "una carpeta no pot anar dins d'ella mateixa"
 msgstr "una carpeta no puede ir dentro de sí misma"
 
-#: 
+#: noto/nucli/vault.py
 msgid "la carpeta no hi és"
 msgstr "la carpeta no existe"
 
-#: 
+#: noto/nucli/vault.py
 msgid "no pot ser el nom d'una carpeta"
 msgstr "no puede ser el nombre de una carpeta"
 
-#: 
+#: noto/ui/ajuda.py noto/ui/preferencies.py
 msgid "Acció"
 msgstr "Acción"
 
-#: 
+#: noto/ui/ajuda.py noto/ui/preferencies.py
 msgid "Drecera"
 msgstr "Atajo"
 
-#: 
+#: noto/ui/ajuda.py
 msgid "Ajuda de Noto"
 msgstr "Ayuda de Noto"
 
-#: 
+#: noto/ui/ajuda.py
 msgid "Quant a Noto"
 msgstr "Acerca de Noto"
 
-#: 
+#: noto/ui/ajuda.py
 msgid "Escriure, organitzar llibres i fer recerca, en una sola aplicació."
 msgstr "Escribir, organizar libros e investigar, en una sola aplicación."
 
-#: 
+#: noto/ui/ajuda.py
 msgid "Els projectes són carpetes de Markdown, compatibles amb Fàbula i Obsidian."
 msgstr "Los proyectos son carpetas de Markdown, compatibles con Fàbula y Obsidian."
 
-#: 
+#: noto/ui/ajuda.py
 msgid "Llicència:"
 msgstr "Licencia:"
 
-#: 
+#: noto/ui/ajuda.py
 msgid "GNU GPL, versió 3 o posterior (GPL-3.0-or-later). És programari lliure: el pots fer servir, estudiar, canviar i redistribuir amb les condicions de la llicència. No té cap garantia."
 msgstr "GNU GPL, versión 3 o posterior (GPL-3.0-or-later). Es software libre: puedes usarlo, estudiarlo, cambiarlo y redistribuirlo con las condiciones de la licencia. No tiene ninguna garantía."
 
-#: 
+#: noto/ui/arbre.py noto/ui/outliner.py
 msgid "Personatges"
 msgstr "Personajes"
 
-#: 
+#: noto/ui/arbre.py noto/ui/finestra.py
 msgid "Llocs"
 msgstr "Lugares"
 
-#: 
+#: noto/ui/arbre.py
 msgid "Notes"
 msgstr "Notas"
 
-#: 
+#: noto/ui/arbre.py
 msgid "Idees"
 msgstr "Ideas"
 
-#: 
+#: noto/ui/arbre.py noto/ui/finestra.py noto/ui/preferencies.py
 msgid "Recerca"
 msgstr "Investigación"
 
-#: 
+#: noto/ui/cerca.py noto/ui/finestra.py
 msgid "Cerca"
 msgstr "Buscar"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py
 msgid "Substitueix per"
 msgstr "Reemplazar por"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py noto/ui/visor.py
 msgid "Majúscules"
 msgstr "Mayúsculas"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py noto/ui/visor.py
 msgid "Distingeix majúscules i minúscules"
 msgstr "Distingue mayúsculas y minúsculas"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py noto/ui/visor.py
 msgid "Accents"
 msgstr "Acentos"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py noto/ui/visor.py
 msgid "Distingeix les lletres amb accent i sense"
 msgstr "Distingue las letras con acento y sin él"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py noto/ui/visor.py
 msgid "Paraula sencera"
 msgstr "Palabra completa"
 
-#: 
+#: noto/ui/cerca.py noto/ui/visor.py
 msgid "Anterior (Maj+Retorn)"
 msgstr "Anterior (Mayús+Intro)"
 
-#: 
+#: noto/ui/cerca.py noto/ui/visor.py
 msgid "Següent (Retorn)"
 msgstr "Siguiente (Intro)"
 
-#: 
+#: noto/ui/cerca.py
 msgid "Substitueix"
 msgstr "Reemplazar"
 
-#: 
+#: noto/ui/cerca.py
 msgid "Substitueix aquesta i ves a la següent"
 msgstr "Reemplaza esta y ve a la siguiente"
 
-#: 
+#: noto/ui/cerca.py
 msgid "Substitueix-les totes"
 msgstr "Reemplazarlas todas"
 
-#: 
+#: noto/ui/cerca.py
 msgid "Es poden desfer totes alhora amb Ctrl+Z"
 msgstr "Se pueden deshacer todas a la vez con Ctrl+Z"
 
-#: 
+#: noto/ui/cerca.py noto/ui/visor.py
 msgid "Tanca (Esc)"
 msgstr "Cerrar (Esc)"
 
-#: 
+#: noto/ui/cerca.py noto/ui/finestra.py
 msgid "S'ha tornat a començar pel final"
 msgstr "Se ha vuelto a empezar por el final"
 
-#: 
+#: noto/ui/cerca.py noto/ui/finestra.py
 msgid "S'ha tornat a començar pel principi"
 msgstr "Se ha vuelto a empezar por el principio"
 
-#: 
+#: noto/ui/cerca.py noto/ui/compilacio.py noto/ui/visor.py
 msgid "Cap"
 msgstr "Ninguna"
 
-#: 
+#: noto/ui/cerca.py noto/ui/cerca_projecte.py noto/ui/visor.py
 #, python-brace-format
 msgid "{} coincidència"
 msgid_plural "{} coincidències"
 msgstr[0] "{} coincidencia"
 msgstr[1] "{} coincidencias"
 
-#: 
+#: noto/ui/cerca.py noto/ui/compilacio.py
 #, python-brace-format
 msgid "{} de {}"
 msgstr "{} de {}"
 
-#: 
+#: noto/ui/cerca.py noto/ui/finestra.py
 #, python-brace-format
 msgid "{} substitució"
 msgid_plural "{} substitucions"
 msgstr[0] "{} sustitución"
 msgstr[1] "{} sustituciones"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "Cerca a tot el projecte"
 msgstr "Buscar en todo el proyecto"
 
-#: 
+#: noto/ui/cerca_projecte.py noto/ui/revisio.py
 msgid "Torna a l'arbre del projecte (Esc)"
 msgstr "Vuelve al árbol del proyecto (Esc)"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "Cerca a capítols i fitxes"
 msgstr "Buscar en capítulos y fichas"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "A tot el projecte"
 msgstr "En todo el proyecto"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "Al manuscrit"
 msgstr "En el manuscrito"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "A les fitxes"
 msgstr "En las fichas"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "Substitueix-les &totes…"
 msgstr "Reemplazarlas &todas…"
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "A tots els documents trobats (capçalera inclosa), després de preguntar-ho. Els capítols tancats es deixen; el document obert es pot desfer amb Ctrl+Z."
 msgstr "En todos los documentos encontrados (cabecera incluida), después de preguntarlo. Los capítulos cerrados se dejan; el documento abierto se puede deshacer con Ctrl+Z."
 
-#: 
+#: noto/ui/cerca_projecte.py
 msgid "Al vault de recerca"
 msgstr "En el vault de investigación"
 
-#: 
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py
 msgid "No s'ha trobat enlloc."
 msgstr "No se ha encontrado en ninguna parte."
 
-#: 
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py
 #, python-brace-format
 msgid "en {} document"
 msgid_plural "en {} documents"
 msgstr[0] "en {} documento"
 msgstr[1] "en {} documentos"
 
-#: 
+#: noto/ui/cerca_projecte.py
 #, python-brace-format
 msgid "(se n'hi mostren {})"
 msgstr "(se muestran {})"
 
-#: 
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py
 msgid "Manuscrit"
 msgstr "Manuscrito"
 
-#: 
+#: noto/ui/cerca_projecte.py
 #, python-brace-format
 msgid "Línia {}"
 msgstr "Línea {}"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Una ratlla entre escenes (* * *)"
 msgstr "Una raya entre escenas (* * *)"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "El títol de cada escena"
 msgstr "El título de cada escena"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Res: el text continua"
 msgstr "Nada: el texto continúa"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Automàtic, per a cada capítol"
 msgstr "Automático, para cada capítulo"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Cada línia és un paràgraf (com a l'editor)"
 msgstr "Cada línea es un párrafo (como en el editor)"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Una línia buida separa els paràgrafs (Markdown)"
 msgstr "Una línea en blanco separa los párrafos (Markdown)"
 
-#: 
+#: noto/ui/compilacio.py noto/ui/finestra.py
 msgid "Exporta el document"
 msgstr "Exportar el documento"
 
-#: 
+#: noto/ui/compilacio.py noto/ui/finestra.py
 msgid "Compila el manuscrit"
 msgstr "Compilar el manuscrito"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Automàtic: si un capítol talla els paràgrafs en diverses línies, es llegeix com a Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."
 msgstr "Automático: si un capítulo corta los párrafos en varias líneas, se lee como Markdown; si no, cada línea es un párrafo, como se ve en el editor."
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Cada capítol comença amb el seu títol"
 msgstr "Cada capítulo empieza con su título"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Cada capítol comença en una pàgina &nova"
 msgstr "Cada capítulo empieza en una página &nueva"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Un salt de pàgina abans de cada capítol (menys el primer): Word, OpenDocument, PDF, HTML i EPUB. En Markdown hi queden uns blocs que pandoc entén."
 msgstr "Un salto de página antes de cada capítulo (salvo el primero): Word, OpenDocument, PDF, HTML y EPUB. En Markdown quedan unos bloques que pandoc entiende."
 
-#: 
+#: noto/ui/compilacio.py noto/ui/projectes.py
 msgid "&Tria…"
 msgstr "&Elegir…"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "&Format:"
 msgstr "&Formato:"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "&Escenes:"
 msgstr "&Escenas:"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "&Paràgrafs:"
 msgstr "&Párrafos:"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "&Desa a:"
 msgstr "&Guardar en:"
 
-#: 
+#: noto/ui/compilacio.py noto/ui/outliner.py
 msgid "Tots"
 msgstr "Todos"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Per e&stat…"
 msgstr "Por e&stado…"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Marca només els capítols amb els estats triats"
 msgstr "Marca solo los capítulos con los estados elegidos"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Capít&ols:"
 msgstr "Capít&ulos:"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "Per exportar en altres formats que Markdown cal tenir instal·lat pandoc."
 msgstr "Para exportar en formatos que no sean Markdown hay que tener instalado pandoc."
 
-#: 
+#: noto/ui/compilacio.py
 msgid "&Exporta"
 msgstr "&Exportar"
 
-#: 
+#: noto/ui/compilacio.py
 msgid "&Compila"
 msgstr "&Compilar"
 
-#: 
+#: noto/ui/compilacio.py noto/ui/finestra.py
 #, python-brace-format
 msgid "… i {} més"
 msgstr "… y {} más"
 
-#: 
+#: noto/ui/consulta.py
 msgid "Tanca el panell de consulta"
 msgstr "Cierra el panel de consulta"
 
-#: 
+#: noto/ui/consulta.py
 msgid "Consulta:"
 msgstr "Consulta:"
 
-#: 
+#: noto/ui/consulta.py
 msgid "Obre amb el programa del sistema"
 msgstr "Abrir con el programa del sistema"
 
-#: 
+#: noto/ui/consulta.py
 msgid "(cap document)"
 msgstr "(ningún documento)"
 
-#: 
+#: noto/ui/consulta.py
 #, python-brace-format
 msgid "{} (ja no és al disc)"
 msgstr "{} (ya no está en el disco)"
 
-#: 
+#: noto/ui/consulta.py
 #, python-brace-format
 msgid "{} (no és UTF-8)"
 msgstr "{} (no es UTF-8)"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "Dades del projecte"
 msgstr "Datos del proyecto"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "El codi de l'idioma del llibre: el fa servir el corrector i la compilació."
 msgstr "El código del idioma del libro: lo usan el corrector y la compilación."
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "Sense objectiu"
 msgstr "Sin objetivo"
 
-#: 
+#: noto/ui/dades_projecte.py noto/ui/metadades.py
 msgid " paraules"
 msgstr " palabras"
 
-#: 
+#: noto/ui/dades_projecte.py noto/ui/metadades.py noto/ui/outliner.py
 msgid "AAAA-MM-DD"
 msgstr "AAAA-MM-DD"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "Es desa en una sola línia (els salts es converteixen en espais)."
 msgstr "Se guarda en una sola línea (los saltos se convierten en espacios)."
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "&Afegeix"
 msgstr "&Añadir"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "T&reu"
 msgstr "&Quitar"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "A&munt"
 msgstr "&Subir"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "A&vall"
 msgstr "&Bajar"
 
-#: 
+#: noto/ui/dades_projecte.py noto/ui/idees.py noto/ui/portar.py noto/ui/projectes.py
 msgid "&Títol:"
 msgstr "&Título:"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "&Subtítol:"
 msgstr "S&ubtítulo:"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "A&utoria:"
 msgstr "A&utoría:"
 
-#: 
+#: noto/ui/dades_projecte.py noto/ui/projectes.py
 msgid "&Idioma:"
 msgstr "&Idioma:"
 
-#: 
+#: noto/ui/dades_projecte.py noto/ui/metadades.py
 msgid "&Objectiu:"
 msgstr "&Objetivo:"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "Data &límit:"
 msgstr "Fecha &límite:"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "Si&nopsi:"
 msgstr "Si&nopsis:"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "&Estats:"
 msgstr "&Estados:"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "Canviar el nom d'un estat (doble clic o F2) el canvia també als capítols, a les fitxes i a les escenes que el fan servir. Treure'n un de la llista no toca cap fitxer."
 msgstr "Cambiar el nombre de un estado (doble clic o F2) lo cambia también en los capítulos, las fichas y las escenas que lo usan. Quitar uno de la lista no toca ningún archivo."
 
-#: 
+#: noto/ui/dades_projecte.py noto/ui/finestra.py
 msgid "&Desa"
 msgstr "&Guardar"
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "estat nou"
 msgstr "estado nuevo"
 
-#: 
+#: noto/ui/dades_projecte.py
 #, python-brace-format
 msgid "S'escriu en {} capítol, fitxa o escena."
 msgid_plural "S'escriu en {} capítols, fitxes o escenes."
 msgstr[0] "Se escribe en {} capítulo, ficha o escena."
 msgstr[1] "Se escribe en {} capítulos, fichas o escenas."
 
-#: 
+#: noto/ui/dades_projecte.py
 msgid "No l'escriu cap capítol, fitxa ni escena."
 msgstr "No lo escribe ningún capítulo, ficha ni escena."
 
-#: 
+#: noto/ui/dades_projecte.py
 #, python-brace-format
 msgid "Abans «{}». "
 msgstr "Antes «{}». "
 
-#: 
+#: noto/ui/editor.py
 msgid "(cap suggeriment)"
 msgstr "(ninguna sugerencia)"
 
-#: 
+#: noto/ui/editor.py
 #, python-brace-format
 msgid "Afegeix «{}» al diccionari"
 msgstr "Añadir «{}» al diccionario"
 
-#: 
+#: noto/ui/editor.py
 #, python-brace-format
 msgid "Ignora «{}»"
 msgstr "Ignorar «{}»"
 
-#: 
+#: noto/ui/editor.py
 msgid "Crea una &idea amb aquest text…"
 msgstr "Crear una &idea con este texto…"
 
-#: 
+#: noto/ui/editor.py
 msgid "Crea una &idea…"
 msgstr "Crear una &idea…"
 
-#: 
+#: noto/ui/editor.py
 msgid "&Porta la selecció al projecte…"
 msgstr "&Llevar la selección al proyecto…"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Els darrers 30 dies"
 msgstr "Los últimos 30 días"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Els darrers 90 dies"
 msgstr "Los últimos 90 días"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "El darrer any"
 msgstr "El último año"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Des del primer dia"
 msgstr "Desde el primer día"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "gen."
 msgstr "ene."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "febr."
 msgstr "feb."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "març"
 msgstr "mar."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "abr."
 msgstr "abr."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "maig"
 msgstr "may."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "juny"
 msgstr "jun."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "jul."
 msgstr "jul."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "ag."
 msgstr "ago."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "set."
 msgstr "sept."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "oct."
 msgstr "oct."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "nov."
 msgstr "nov."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "des."
 msgstr "dic."
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Encara no hi ha cap dia al diari."
 msgstr "Todavía no hay ningún día en el diario."
 
-#: 
+#: noto/ui/estadistiques.py
 #, python-brace-format
 msgid "{}: {} paraula"
 msgid_plural "{}: {} paraules"
 msgstr[0] "{}: {} palabra"
 msgstr[1] "{}: {} palabras"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "%d/%m/%Y"
 msgstr "%d/%m/%Y"
 
-#: 
+#: noto/ui/estadistiques.py
 #, python-brace-format
 msgid "Estadístiques de «{}»"
 msgstr "Estadísticas de «{}»"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "&Diari"
 msgstr "&Diario"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "&Manuscrit"
 msgstr "&Manuscrito"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Avui"
 msgstr "Hoy"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Darrers 7 dies"
 msgstr "Últimos 7 días"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Darrers 30 dies"
 msgstr "Últimos 30 días"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Ratxa"
 msgstr "Racha"
 
-#: 
+#: noto/ui/estadistiques.py
 #, python-brace-format
 msgid "{} dia"
 msgid_plural "{} dies"
 msgstr[0] "{} día"
 msgstr[1] "{} días"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Mitjana per dia escrit"
 msgstr "Media por día escrito"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Millor dia"
 msgstr "Mejor día"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Paraules per dia:"
 msgstr "Palabras por día:"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Dia"
 msgstr "Día"
 
-#: 
+#: noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/outliner.py
 msgid "Paraules"
 msgstr "Palabras"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Total al final del dia"
 msgstr "Total al final del día"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Noto (i Fàbula) apunten cada dia les paraules del manuscrit a .fabula/diari.csv. Encara no n'hi ha cap."
 msgstr "Noto (y Fàbula) apuntan cada día las palabras del manuscrito en .fabula/diari.csv. Todavía no hay ninguna."
 
-#: 
+#: noto/ui/estadistiques.py noto/ui/outliner.py
 #, python-brace-format
 msgid "{} capítol"
 msgid_plural "{} capítols"
 msgstr[0] "{} capítulo"
 msgstr[1] "{} capítulos"
 
-#: 
+#: noto/ui/estadistiques.py
 #, python-brace-format
 msgid "objectiu: {} ({} %)"
 msgstr "objetivo: {} ({} %)"
 
-#: 
+#: noto/ui/estadistiques.py noto/ui/outliner.py
 msgid "Estat"
 msgstr "Estado"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "Capítols"
 msgstr "Capítulos"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "% del manuscrit"
 msgstr "% del manuscrito"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "(sense estat)"
 msgstr "(sin estado)"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "(no és a la llista)"
 msgstr "(no está en la lista)"
 
-#: 
+#: noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py
 msgid "Capítol"
 msgstr "Capítulo"
 
-#: 
+#: noto/ui/estadistiques.py noto/ui/outliner.py
 msgid "Objectiu"
 msgstr "Objetivo"
 
-#: 
+#: noto/ui/estadistiques.py
 msgid "% de l'objectiu"
 msgstr "% del objetivo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Lateral esquerre"
 msgstr "Lateral izquierdo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Navega"
 msgstr "Navegar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Crea"
 msgstr "Crear"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Troba"
 msgstr "Encontrar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Vista"
 msgstr "Vista"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Composició"
 msgstr "Composición"
 
-#: 
+#: noto/ui/finestra.py noto/ui/preferencies.py
 msgid "Escriptura"
 msgstr "Escritura"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Lateral dret"
 msgstr "Lateral derecho"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i les mides dels panells"
 msgstr "Guarda la composición actual: el documento y el panel de consulta, dónde estás en cada uno y el tamaño de los paneles"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Torna a la composició desada: el document i el panell de consulta, on eres, i les mides dels panells"
 msgstr "Vuelve a la composición guardada: el documento y el panel de consulta, dónde estabas y el tamaño de los paneles"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"
 msgstr "Muestra u oculta el lateral izquierdo, con los capítulos y las fichas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"
 msgstr "Muestra u oculta el lateral derecho, con los metadatos del capítulo y de la escena"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"
 msgstr "Vuelve al documento anterior, donde estabas; mantenlo pulsado o haz clic con el botón derecho para ver la lista"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"
 msgstr "Deshace el último Atrás; mantenlo pulsado o haz clic con el botón derecho para ver la lista"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Crea un capítol després del seleccionat"
 msgstr "Crea un capítulo después del seleccionado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"
 msgstr "Crea una ficha (personaje, lugar, nota…) a partir de su plantilla"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Apunta una idea a la carpeta d'idees, amb el document que llegeixes i el text seleccionat"
 msgstr "Apunta una idea en la carpeta de ideas, con el documento que lees y el texto seleccionado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Cerca i substitueix al document obert"
 msgstr "Busca y reemplaza en el documento abierto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Cerca a tots els capítols i fitxes, també el que no s'ha desat"
 msgstr "Busca en todos los capítulos y fichas, también lo que no se ha guardado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Troba qualsevol ordre o document escrivint-ne una part"
 msgstr "Encuentra cualquier orden o documento escribiendo una parte"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Tot el manuscrit en una taula: capítols, escenes i metadades"
 msgstr "Todo el manuscrito en una tabla: capítulos, escenas y metadatos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Pantalla completa, només amb el text"
 msgstr "Pantalla completa, solo con el texto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"
 msgstr "Muestra u oculta un documento, un PDF o una imagen para leer mientras escribes"
 
-#: 
+#: noto/ui/finestra.py
 msgid "La línia on s'escriu no arriba mai a baix de la pantalla"
 msgstr "La línea donde se escribe nunca llega al fondo de la pantalla"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Atenua tot el text menys el paràgraf on és el cursor"
 msgstr "Atenúa todo el texto excepto el párrafo donde está el cursor"
 
-#: 
+#: noto/ui/finestra.py noto/ui/projectes.py
 msgid "Projecte"
 msgstr "Proyecto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "El panell de consulta és només per llegir: s'escriu a l'editor."
 msgstr "El panel de consulta es solo para leer: se escribe en el editor."
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Fitxer"
 msgstr "&Archivo"
 
-#: 
+#: noto/ui/finestra.py noto/ui/projectes.py
 msgid "Projectes"
 msgstr "Proyectos"
 
-#: 
+#: noto/ui/finestra.py noto/ui/projectes.py
 msgid "&Nou projecte…"
 msgstr "&Nuevo proyecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Projectes…"
 msgstr "&Proyectos…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Obre la carpeta d'un projecte…"
 msgstr "&Abrir la carpeta de un proyecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Projectes &recents"
 msgstr "Proyectos &recientes"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Projectes pre&ferits"
 msgstr "Proyectos &favoritos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Projecte pr&eferit"
 msgstr "Proyecto fa&vorito"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Desa el projecte &com…"
 msgstr "Guardar el proyecto &como…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Tanca el projecte"
 msgstr "&Cerrar el proyecto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Document"
 msgstr "Documento"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Tanca el document"
 msgstr "&Cerrar el documento"
 
-#: 
+#: noto/ui/finestra.py
 msgid "E&xporta el document…"
 msgstr "E&xportar el documento…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Instantànies"
 msgstr "Instantáneas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Desa una &instantània"
 msgstr "Guardar una &instantánea"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Versions anteriors…"
 msgstr "&Versiones anteriores…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Exporta"
 msgstr "Exportar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Co&mpila el manuscrit…"
 msgstr "Co&mpilar el manuscrito…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Sincronització"
 msgstr "Sincronización"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Re&tira la còpia en conflicte a la paperera…"
 msgstr "&Retirar la copia en conflicto a la papelera…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Surt"
 msgstr "&Salir"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Edita"
 msgstr "&Editar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Cerca…"
 msgstr "&Buscar…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Substitueix…"
 msgstr "&Reemplazar…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Cerca la se&güent"
 msgstr "Buscar &siguiente"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Cerca l'&anterior"
 msgstr "Buscar &anterior"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Cerca a tot el &projecte…"
 msgstr "Buscar en todo el &proyecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Substitueix a tot el pro&jecte…"
 msgstr "Reemplazar en todo el pro&yecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Tipografia automàtica (« » — … ’)"
 msgstr "&Tipografía automática (« » — … ’)"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Corrector &ortogràfic"
 msgstr "Corrector &ortográfico"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Perm&et editar el capítol tancat…"
 msgstr "Perm&itir editar el capítulo cerrado…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Preferències…"
 msgstr "&Preferencias…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Marques"
 msgstr "&Marcas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Revisió"
 msgstr "Revisión"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "&Afegeix text\t{++ ++}"
 msgstr "&Añadir texto\t{++ ++}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "&Treu text\t{-- --}"
 msgstr "&Quitar texto\t{-- --}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "&Substitueix\t{~~ ~> ~~}"
 msgstr "&Sustituir\t{~~ ~> ~~}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "&Comentari\t{>> <<}"
 msgstr "&Comentario\t{>> <<}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "&Ressalta\t{== ==}"
 msgstr "&Resaltar\t{== ==}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Per a mi"
 msgstr "Para mí"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Nota per a mi\t%% %%"
 msgstr "&Nota para mí\t%% %%"
 
-#: 
+#: noto/ui/finestra.py
 msgid "T&ODO"
 msgstr "T&ODO"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Dubte\t[?]"
 msgstr "&Duda\t[?]"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Revisa"
 msgstr "Revisar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Llista de marques…"
 msgstr "&Lista de marcas…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Marca s&egüent"
 msgstr "Marca s&iguiente"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Marca a&nterior"
 msgstr "Marca a&nterior"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Accepta o tan&ca la marca"
 msgstr "Aceptar o cerr&ar la marca"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Re&butja el canvi"
 msgstr "Re&chazar el cambio"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Notes al peu"
 msgstr "Notas al pie"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Insereix una nota al peu\t[^1]"
 msgstr "&Insertar una nota al pie\t[^1]"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Ves a la nota o torna al text"
 msgstr "&Ir a la nota o volver al texto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Renumera les notes"
 msgstr "&Renumerar las notas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Projecte"
 msgstr "&Proyecto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Dades del projecte…"
 msgstr "&Datos del proyecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Estadístiques…"
 msgstr "&Estadísticas…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Separa els paràgrafs amb una línia buida…"
 msgstr "&Separar los párrafos con una línea en blanco…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Vault de recerca…"
 msgstr "&Vault de investigación…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Deixa de fer servir el va&ult"
 msgstr "Dejar de usar el va&ult"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Capítol &nou…"
 msgstr "Capítulo &nuevo…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Fitxa nova…"
 msgstr "&Ficha nueva…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Idea nova…"
 msgstr "&Idea nueva…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ci&ta el PDF a la nota"
 msgstr "Ci&tar el PDF en la nota"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Capítol o fitxa seleccionats"
 msgstr "Capítulo o ficha seleccionados"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el &títol…"
 msgstr "Cambiar el &título…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mou el capítol a&munt"
 msgstr "Subir el &capítulo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mou el capítol a&vall"
 msgstr "Ba&jar el capítulo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Suprimeix…"
 msgstr "&Suprimir…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Plantilles"
 msgstr "Plantillas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita la &plantilla"
 msgstr "Editar la &plantilla"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Visualitza"
 msgstr "&Ver"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Outliner"
 msgstr "&Outliner"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mode &concentració"
 msgstr "Modo &concentración"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Plega la capçalera &YAML"
 msgstr "Plegar la cabecera &YAML"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mostra les &imatges"
 msgstr "Mostrar las &imágenes"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Imatges"
 msgstr "Imágenes"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ple&ga-ho tot"
 msgstr "Ple&garlo todo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Desplega-ho tot"
 msgstr "&Desplegarlo todo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Panells"
 msgstr "Paneles"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Barra d'eines"
 msgstr "&Barra de herramientas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Arbre del projecte"
 msgstr "Á&rbol del proyecto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Panell de metadades"
 msgstr "&Panel de metadatos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Panell de co&nsulta"
 msgstr "Panel de co&nsulta"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Panell de consulta a dalt o a &sota"
 msgstr "Panel de consulta arriba o &debajo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Panell de consulta a l'altre &costat"
 msgstr "Panel de consulta al otro &lado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Panell de consulta a &dalt o a baix"
 msgstr "Panel de consulta a&rriba o abajo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Panell de consulta en mode &lectura"
 msgstr "Panel de consulta en modo &lectura"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Lle&geix el document al panell"
 msgstr "Le&er el documento en el panel"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Enrere al panell de consulta"
 msgstr "Atrás en el panel de consulta"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Endavant al panell de consulta"
 msgstr "Adelante en el panel de consulta"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Desa la &composició"
 msgstr "Guardar la &composición"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Restaura la composició"
 msgstr "&Restaurar la composición"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mode &màquina d'escriure"
 msgstr "Modo &máquina de escribir"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el despla&çament: salt, fixa, clàssic"
 msgstr "Cambiar el despla&zamiento: salto, fija, clásico"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mode &enfocament"
 msgstr "Modo &enfoque"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Lletra i colors"
 msgstr "Letra y colores"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Amp&lia la lletra"
 msgstr "Ampl&iar la letra"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Re&dueix la lletra"
 msgstr "Re&ducir la letra"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mida o&riginal"
 msgstr "Tamaño o&riginal"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Tema"
 msgstr "&Tema"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Ves"
 msgstr "&Ir"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ordres"
 msgstr "Órdenes"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Paleta d'ordres…"
 msgstr "&Paleta de órdenes…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ves a un &document…"
 msgstr "Ir a un &documento…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ves a l'&arbre del projecte"
 msgstr "Ir al &árbol del proyecto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Consulta un document…"
 msgstr "&Consultar un documento…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ves al panell de c&onsulta"
 msgstr "Ir al panel de c&onsulta"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ves a la &pàgina del PDF…"
 msgstr "Ir a la &página del PDF…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Enllaços"
 msgstr "Enlaces"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Segueix l'enllaç"
 msgstr "&Seguir el enlace"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Enrere"
 msgstr "&Atrás"
 
-#: 
+#: noto/ui/finestra.py
 msgid "En&davant"
 msgstr "A&delante"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Ajuda"
 msgstr "A&yuda"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Ajuda d'ús…"
 msgstr "&Ayuda de uso…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Quant a Noto…"
 msgstr "A&cerca de Noto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Quant a Q&t…"
 msgstr "Acerca de Q&t…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Barra d'eines"
 msgstr "Barra de herramientas"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Obre el projecte «{}»"
 msgstr "Abrir el proyecto «{}»"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "escena de {}"
 msgstr "escena de {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Què vols consultar?"
 msgstr "¿Qué quieres consultar?"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Capítol, escena o fitxa…"
 msgstr "Capítulo, escena o ficha…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Acció, document o projecte…"
 msgstr "Acción, documento o proyecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "salt"
 msgstr "salto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "fixa"
 msgstr "fija"
 
-#: 
+#: noto/ui/finestra.py
 msgid "clàssic"
 msgstr "clásico"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Màquina d'escriure: el text puja d'un cop quan s'arriba a baix."
 msgstr "Máquina de escribir: el texto sube de golpe cuando se llega abajo."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Màquina d'escriure: s'escriu sempre al mig de la pantalla."
 msgstr "Máquina de escribir: se escribe siempre en el centro de la pantalla."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Sense màquina d'escriure: s'escriu fins a baix de tot."
 msgstr "Sin máquina de escribir: se escribe hasta el fondo."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Un clic (o F10) passa al mode següent."
 msgstr "Un clic (o F10) pasa al modo siguiente."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} · {} pt"
 msgstr "{} · {} pt"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Obre un projecte"
 msgstr "Abrir un proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Vols substituir {n} coincidència de «{c}» per «{nou}»?"
 msgid_plural "Vols substituir {n} coincidències de «{c}» per «{nou}» en {d} documents?"
 msgstr[0] "¿Quieres reemplazar {n} coincidencia de «{c}» por «{nou}»?"
 msgstr[1] "¿Quieres reemplazar {n} coincidencias de «{c}» por «{nou}» en {d} documentos?"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} capítol tancat es deixarà com és."
 msgid_plural "{} capítols tancats es deixaran com són."
 msgstr[0] "{} capítulo cerrado se dejará como está."
 msgstr[1] "{} capítulos cerrados se dejarán como están."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Al document obert es pot desfer (Ctrl+Z); dels altres, en queda una instantània."
 msgstr "En el documento abierto se puede deshacer (Ctrl+Z); de los demás, queda una instantánea."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Substitueix a tot el projecte"
 msgstr "Reemplazar en todo el proyecto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Només és en capítols tancats: no s'ha canviat res."
 msgstr "Solo está en capítulos cerrados: no se ha cambiado nada."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{}: té canvis sense desar"
 msgstr "{}: tiene cambios sin guardar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "no s'ha pogut: {}"
 msgstr "no se ha podido: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ja no hi és: torna a cercar."
 msgstr "Ya no está: vuelve a buscar."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ja no hi és: el capítol ha canviat."
 msgstr "Ya no está: el capítulo ha cambiado."
 
-#: 
+#: noto/ui/finestra.py
 msgid "El cursor no és en cap marca."
 msgstr "El cursor no está en ninguna marca."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Només es pot rebutjar un afegit, un tret o una substitució."
 msgstr "Solo se puede rechazar un añadido, un borrado o una sustitución."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Aquest document no té cap marca."
 msgstr "Este documento no tiene ninguna marca."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Vols acceptar les {} revisions de «{}»?"
 msgstr "¿Quieres aceptar las {} revisiones de «{}»?"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Vols rebutjar les {} revisions de «{}»?"
 msgstr "¿Quieres rechazar las {} revisiones de «{}»?"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Es pot desfer amb Ctrl+Z."
 msgstr "Se puede deshacer con Ctrl+Z."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No hi ha cap document obert per llegir."
 msgstr "No hay ningún documento abierto para leer."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut consultar"
 msgstr "No se ha podido consultar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} no es pot mostrar al panell de consulta: s'obre amb el programa del sistema."
 msgstr "{} no se puede mostrar en el panel de consulta: se abre con el programa del sistema."
 
-#: 
+#: noto/ui/finestra.py
 msgid "S'ha desat la composició: la recupera Visualitza → Restaura la composició."
 msgstr "Se ha guardado la composición: la recupera Ver → Restaurar la composición."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Encara no s'ha desat cap composició en aquest projecte."
 msgstr "Todavía no se ha guardado ninguna composición en este proyecto."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Ja no hi és: {}"
 msgstr "Ya no está: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Al panell de consulta no hi ha cap PDF."
 msgstr "En el panel de consulta no hay ningún PDF."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "La carpeta {} no existeix."
 msgstr "La carpeta {} no existe."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} no és un projecte Fàbula: no hi ha cap projecte.md."
 msgstr "{} no es un proyecto Fàbula: no hay ningún projecte.md."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Fitxers que no s'han pogut llegir"
 msgstr "Archivos que no se han podido leer"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} (no es troba el vault)"
 msgstr "{} (no se encuentra el vault)"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No es troba el vault de recerca: {}"
 msgstr "No se encuentra el vault de investigación: {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Vault de recerca: {}"
 msgstr "Vault de investigación: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "(buit)"
 msgstr "(vacío)"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut obrir"
 msgstr "No se ha podido abrir"
 
-#: 
+#: noto/ui/finestra.py
 msgid ".trash/ del vault"
 msgstr ".trash/ del vault"
 
-#: 
+#: noto/ui/finestra.py
 msgid "la paperera del sistema"
 msgstr "la papelera del sistema"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "la carpeta «{}» i tot el que hi ha a dins"
 msgstr "la carpeta «{}» y todo lo que contiene"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Suprimeix"
 msgstr "Suprimir"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Es mourà {} a {}. No s'esborra: s'hi pot recuperar."
 msgstr "Se moverá {} a {}. No se borra: se puede recuperar de allí."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut retirar"
 msgstr "No se ha podido retirar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} s'ha mogut a {}."
 msgstr "{} se ha movido a {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "l'arrel del vault"
 msgstr "la raíz del vault"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut moure"
 msgstr "No se ha podido mover"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mou"
 msgstr "Mover"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Si es mou «{}», aquests enllaços portaran a un altre lloc o enlloc."
 msgstr "Si se mueve «{}», estos enlaces llevarán a otro sitio o a ninguna parte."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mou i &actualitza els enllaços"
 msgstr "Mover y &actualizar los enlaces"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mou &sense actualitzar-los"
 msgstr "Mover &sin actualizarlos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el nom"
 msgstr "Cambiar el nombre"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Si «{}» passa a dir-se «{}», aquests enllaços portaran a un altre lloc o enlloc."
 msgstr "Si «{}» pasa a llamarse «{}», estos enlaces llevarán a otro sitio o a ninguna parte."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el nom i &actualitza els enllaços"
 msgstr "Cambiar el nombre y &actualizar los enlaces"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el nom &sense actualitzar-los"
 msgstr "Cambiar el nombre &sin actualizarlos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "(no es pot reescriure)"
 msgstr "(no se puede reescribir)"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid ""
 "Es poden actualitzar (abans, cada nota es desa a .versions/):\n"
@@ -1922,403 +1918,403 @@ msgstr ""
 "\n"
 "{}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Per citar, selecciona text en un PDF del panell de consulta"
 msgstr "Para citar, selecciona texto en un PDF del panel de consulta"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Per citar, obre a l'editor una nota del vault"
 msgstr "Para citar, abre en el editor una nota del vault"
 
-#: 
+#: noto/ui/finestra.py
 msgid "El PDF no és del vault de la nota: no s'hi pot enllaçar"
 msgstr "El PDF no es del vault de la nota: no se puede enlazar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Cita afegida a {}"
 msgstr "Cita añadida a {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nom nou de «{}»:"
 msgstr "Nombre nuevo de «{}»:"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» no pot ser el nom d'un fitxer: no pot començar ni acabar amb un punt ni portar cap d'aquests caràcters: {}"
 msgstr "«{}» no puede ser el nombre de un archivo: no puede empezar ni terminar con un punto ni llevar ninguno de estos caracteres: {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "A {} ja hi ha «{}»."
 msgstr "En {} ya hay «{}»."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} ara es diu {}."
 msgstr "{} ahora se llama {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "S'ha actualitzat 1 enllaç."
 msgstr "Se ha actualizado 1 enlace."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'han actualitzat {} enllaços de 1 nota."
 msgstr "Se han actualizado {} enlaces de 1 nota."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'han actualitzat {} enllaços de {} notes."
 msgstr "Se han actualizado {} enlaces de {} notas."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Els enllaços no s'han actualitzat."
 msgstr "Los enlaces no se han actualizado."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Enllaços sense actualitzar"
 msgstr "Enlaces sin actualizar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{}: {} (no hi ha manera d'escriure'l perquè hi porti)"
 msgstr "{}: {} (no hay manera de escribirlo para que lleve allí)"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{}: no s'ha pogut desar"
 msgstr "{}: no se ha podido guardar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Cerca a &Internet"
 msgstr "Buscar en &Internet"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "El sistema no ha pogut obrir {}."
 msgstr "El sistema no ha podido abrir {}."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} ja no hi és."
 msgstr "{} ya no está."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "El sistema no té cap programa per obrir {}."
 msgstr "El sistema no tiene ningún programa para abrir {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Vault de recerca"
 msgstr "Vault de investigación"
 
-#: 
+#: noto/ui/finestra.py
 msgid "⚠ Còpies en conflicte"
 msgstr "⚠ Copias en conflicto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Còpia de {}, feta per una eina de sincronització"
 msgstr "Copia de {}, hecha por una herramienta de sincronización"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, només de lectura: compara-les amb l'original, copia'n el que calgui i retira-les a la paperera."
 msgstr "Una herramienta de sincronización ha dejado copias en conflicto. Están al final del árbol, solo de lectura: compáralas con el original, copia lo que haga falta y retíralas a la papelera."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Aquests fitxers tenen marques de conflicte de git (<<<<<<< ======= >>>>>>>):"
 msgstr "Estos archivos tienen marcas de conflicto de git (<<<<<<< ======= >>>>>>>):"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Conflictes de sincronització"
 msgstr "Conflictos de sincronización"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Ha aparegut una còpia en conflicte de {}: {}"
 msgstr "Ha aparecido una copia en conflicto de {}: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Retira la còpia en conflicte"
 msgstr "Retirar la copia en conflicto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Es mourà «{}» a .paperera/. Ja n'has passat a «{}» el que calia?"
 msgstr "Se moverá «{}» a .paperera/. ¿Ya has pasado a «{}» lo que hacía falta?"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Retirada a {}"
 msgstr "Retirada a {}"
 
-#: 
+#: noto/ui/finestra.py noto/ui/projectes.py
 msgid "(no es troba)"
 msgstr "(no se encuentra)"
 
-#: 
+#: noto/ui/finestra.py
 msgid "(cap)"
 msgstr "(ninguno)"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» és als projectes preferits."
 msgstr "«{}» está en los proyectos favoritos."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» ja no és als projectes preferits."
 msgstr "«{}» ya no está en los proyectos favoritos."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut crear el projecte"
 msgstr "No se ha podido crear el proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha creat el projecte a {}"
 msgstr "Se ha creado el proyecto en {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut copiar el projecte"
 msgstr "No se ha podido copiar el proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha desat una còpia del projecte a {}"
 msgstr "Se ha guardado una copia del proyecto en {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha tancat «{}». Alt+← el torna a obrir."
 msgstr "Se ha cerrado «{}». Alt+← lo vuelve a abrir."
 
-#: 
+#: noto/ui/finestra.py
 msgid "S'ha tancat el projecte. Ctrl+Shift+O obre la llista de projectes."
 msgstr "Se ha cerrado el proyecto. Ctrl+Mayús+O abre la lista de proyectos."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut compilar"
 msgstr "No se ha podido compilar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha compilat {} capítol a {}."
 msgid_plural "S'han compilat {} capítols a {}."
 msgstr[0] "Se ha compilado {} capítulo en {}."
 msgstr[1] "Se han compilado {} capítulos en {}."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} adjunt tret"
 msgid_plural "{} adjunts trets"
 msgstr[0] "{} adjunto eliminado"
 msgstr[1] "{} adjuntos eliminados"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Queda per revisar: {}."
 msgstr "Queda por revisar: {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "El text compilat no es pot desar dins del projecte ni del vault com a .md: es llegiria com un capítol, una fitxa o una nota. Tria una altra carpeta."
 msgstr "El texto compilado no se puede guardar dentro del proyecto ni del vault como .md: se leería como un capítulo, una ficha o una nota. Elige otra carpeta."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No hi ha cap document obert per exportar."
 msgstr "No hay ningún documento abierto para exportar."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut exportar"
 msgstr "No se ha podido exportar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha exportat «{}» a {}."
 msgstr "Se ha exportado «{}» a {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Fitxa nova"
 msgstr "Ficha nueva"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Grup (o el nom d'un de nou):"
 msgstr "Grupo (o el nombre de uno nuevo):"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} té canvis sense desar."
 msgstr "{} tiene cambios sin guardar."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Ja hi ha un fitxer amb aquest nom: {}"
 msgstr "Ya hay un archivo con este nombre: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Capítol tancat"
 msgstr "Capítulo cerrado"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» està tancat (tancat: si). Vols {} igualment?"
 msgstr "«{}» está cerrado (tancat: si). ¿Quieres {} igualmente?"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Capítol nou"
 msgstr "Capítulo nuevo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Títol del capítol:"
 msgstr "Título del capítulo:"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut crear el capítol"
 msgstr "No se ha podido crear el capítulo"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Títol de la fitxa ({}):"
 msgstr "Título de la ficha ({}):"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut crear la fitxa"
 msgstr "No se ha podido crear la ficha"
 
-#: 
+#: noto/ui/finestra.py noto/ui/portar.py
 msgid "Porta al projecte"
 msgstr "Llevar al proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Aquesta nota ja es va portar a «{}» ({})."
 msgstr "Esta nota ya se llevó a «{}» ({})."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Ja hi ha «{}» ({})."
 msgstr "Ya existe «{}» ({})."
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Afegeix-hi el text"
 msgstr "&Añadirle el texto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Fes-ne una de &nova"
 msgstr "Crear una &nueva"
 
-#: 
+#: noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py
 msgid "Cancel·la"
 msgstr "Cancelar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut llegir la nota"
 msgstr "No se ha podido leer la nota"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut portar la nota"
 msgstr "No se ha podido llevar la nota"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Portada al projecte: {}"
 msgstr "Llevada al proyecto: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut afegir el text"
 msgstr "No se ha podido añadir el texto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Text afegit a {}"
 msgstr "Texto añadido a {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut portar el text"
 msgstr "No se ha podido llevar el texto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Portat al projecte: {}"
 msgstr "Llevado al proyecto: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut desar la idea"
 msgstr "No se ha podido guardar la idea"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Idea desada: {}"
 msgstr "Idea guardada: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "canviar-ne el títol"
 msgstr "cambiarle el título"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el títol"
 msgstr "Cambiar el título"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Títol nou:"
 msgstr "Título nuevo:"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut canviar el títol"
 msgstr "No se ha podido cambiar el título"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Les instantànies són de capítols, fitxes i notes del vault."
 msgstr "Las instantáneas son de capítulos, fichas y notas del vault."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut desar la instantània"
 msgstr "No se ha podido guardar la instantánea"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Ja hi ha una instantània idèntica a l'actual."
 msgstr "Ya hay una instantánea idéntica a la actual."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Instantània de «{}» desada."
 msgstr "Instantánea de «{}» guardada."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut recuperar la versió"
 msgstr "No se ha podido recuperar la versión"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Aquesta versió és igual que el document d'ara."
 msgstr "Esta versión es igual que el documento actual."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha recuperat la versió de {}."
 msgstr "Se ha recuperado la versión de {}."
 
-#: 
+#: noto/ui/finestra.py noto/ui/versions.py
 msgid "%d/%m/%Y %H:%M:%S"
 msgstr "%d/%m/%Y %H:%M:%S"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'han pogut desar les dades del projecte"
 msgstr "No se han podido guardar los datos del proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}»: {} lloc"
 msgid_plural "«{}»: {} llocs"
 msgstr[0] "«{}»: {} sitio"
 msgstr[1] "«{}»: {} sitios"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Estats que es fan servir"
 msgstr "Estados que se usan"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid ""
 "Aquests estats surten de la llista però encara es fan servir:\n"
@@ -2333,165 +2329,165 @@ msgstr ""
 "\n"
 "Los capítulos, las fichas y las escenas los conservarán, y se mostrarán como desconocidos. ¿Quieres continuar?"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Es canviarà l'estat ({}) a {} capítol o fitxa."
 msgid_plural "Es canviarà l'estat ({}) a {} capítols o fitxes."
 msgstr[0] "Se cambiará el estado ({}) en {} capítulo o ficha."
 msgstr[1] "Se cambiará el estado ({}) en {} capítulos o fichas."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "N'hi ha {} de tancat (tancat: si): {}."
 msgid_plural "N'hi ha {} de tancats (tancat: si): {}."
 msgstr[0] "Hay {} cerrado (tancat: si): {}."
 msgstr[1] "Hay {} cerrados (tancat: si): {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Abans de canviar-los se'n desa una còpia a .versions/. Vols continuar?"
 msgstr "Antes de cambiarlos se guarda una copia en .versions/. ¿Quieres continuar?"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvi de nom d'estats"
 msgstr "Cambio de nombre de estados"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Tots els capítols i les fitxes ja separen els paràgrafs amb una línia buida."
 msgstr "Todos los capítulos y las fichas ya separan los párrafos con una línea en blanco."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Separa els paràgrafs"
 msgstr "Separar los párrafos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'han pogut separar els paràgrafs"
 msgstr "No se han podido separar los párrafos"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'han separat els paràgrafs d'{} fitxer (n'hi ha una instantània a .versions/)."
 msgid_plural "S'han separat els paràgrafs de {} fitxers (n'hi ha una instantània a .versions/)."
 msgstr[0] "Se han separado los párrafos de {} archivo (hay una instantánea en .versions/)."
 msgstr[1] "Se han separado los párrafos de {} archivos (hay una instantánea en .versions/)."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No es toquen els que tallen els paràgrafs en diverses línies (Markdown estricte): {}."
 msgstr "No se tocan los que cortan los párrafos en varias líneas (Markdown estricto): {}."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} capítol o fitxa té els paràgrafs en línies seguides, sense una línia buida entremig. Phileas i Obsidian els llegeixen com un sol paràgraf."
 msgid_plural "{} capítols o fitxes tenen els paràgrafs en línies seguides, sense una línia buida entremig. Phileas i Obsidian els llegeixen com un sol paràgraf."
 msgstr[0] "{} capítulo o ficha tiene los párrafos en líneas seguidas, sin una línea en blanco entre ellos. Phileas y Obsidian los leen como un solo párrafo."
 msgstr[1] "{} capítulos o fichas tienen los párrafos en líneas seguidas, sin una línea en blanco entre ellos. Phileas y Obsidian los leen como un solo párrafo."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "N'hi ha {} de tancat (tancat: si)."
 msgid_plural "N'hi ha {} de tancats (tancat: si)."
 msgstr[0] "Hay {} cerrado (tancat: si)."
 msgstr[1] "Hay {} cerrados (tancat: si)."
 
-#: 
+#: noto/ui/finestra.py
 msgid "A Noto es veuran igual. Abans de canviar-los se'n desa una instantània a .versions/. Vols afegir-hi la línia buida?"
 msgstr "En Noto se verán igual. Antes de cambiarlos se guarda una instantánea en .versions/. ¿Quieres añadir la línea en blanco?"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut reordenar"
 msgstr "No se ha podido reordenar"
 
-#: 
+#: noto/ui/finestra.py
 msgid " Està tancat (tancat: si)."
 msgstr " Está cerrado (tancat: si)."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Es mourà «{}» ({}) a .paperera/. No s'esborra: s'hi pot recuperar.{}"
 msgstr "Se moverá «{}» ({}) a .paperera/. No se borra: se puede recuperar de allí.{}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Retirat a {}"
 msgstr "Retirado a {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{}: encara és la de Noto; en editar-la, es copia al projecte"
 msgstr "{}: todavía es la de Noto; al editarla, se copia al proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{}: encara no n'hi ha; en editar-la, se'n crea una"
 msgstr "{}: todavía no hay ninguna; al editarla, se crea una"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut obrir la plantilla"
 msgstr "No se ha podido abrir la plantilla"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Plantilla de {}: {{titol}} i {{data}} es canvien pel títol i la data de cada fitxer nou."
 msgstr "Plantilla de {}: {{titol}} y {{data}} se cambian por el título y la fecha de cada archivo nuevo."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Consulta l'escena al panell"
 msgstr "Consultar la escena en el panel"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Consulta al panell"
 msgstr "Consultar en el panel"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Mostra al &gestor de fitxers"
 msgstr "Mostrar en el &gestor de archivos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Obre un &terminal aquí"
 msgstr "Abrir un &terminal aquí"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Edita la plantilla ({})…"
 msgstr "Editar la plantilla ({})…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Obre a l'&editor"
 msgstr "Abrir en el &editor"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Obre al panell de &consulta"
 msgstr "Abrir en el panel de &consulta"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Obre amb el programa del sistema"
 msgstr "&Abrir con el programa del sistema"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Porta al projecte…"
 msgstr "&Llevar al proyecto…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Nota nova…"
 msgstr "&Nota nueva…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Carpeta nova…"
 msgstr "&Carpeta nueva…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvia el &nom…"
 msgstr "Cambiar el &nombre…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut obrir el gestor de fitxers"
 msgstr "No se ha podido abrir el gestor de archivos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut obrir el terminal"
 msgstr "No se ha podido abrir el terminal"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid ""
 "Aquest paquet de Noto (Flatpak) no té permís per obrir programes de l'ordinador. Es pot donar amb:\n"
@@ -2502,1214 +2498,1214 @@ msgstr ""
 "\n"
 "flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No s'ha trobat cap terminal per obrir {}."
 msgstr "No se ha encontrado ningún terminal para abrir {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "estat"
 msgstr "estado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Es mostren les imatges ![[…]] sota la línia. Clic: amaga-les."
 msgstr "Se muestran las imágenes ![[…]] bajo la línea. Clic: ocúltalas."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Les imatges ![[…]] no es mostren. Clic: mostra-les."
 msgstr "Las imágenes ![[…]] no se muestran. Clic: muéstralas."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No hi ha on anar al panell de consulta."
 msgstr "No hay adónde ir en el panel de consulta."
 
-#: 
+#: noto/ui/finestra.py
 msgid "El cursor no és en cap enllaç [[…]]."
 msgstr "El cursor no está en ningún enlace [[…]]."
 
-#: 
+#: noto/ui/finestra.py
 msgid "el bloc"
 msgstr "el bloque"
 
-#: 
+#: noto/ui/finestra.py
 msgid "la secció"
 msgstr "la sección"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No es troba {} «{}» a la lectura."
 msgstr "No se encuentra {} «{}» en la lectura."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No es troba {} «{}»."
 msgstr "No se encuentra {} «{}»."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» no pot ser el nom d'un fitxer."
 msgstr "«{}» no puede ser el nombre de un archivo."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Nota nova"
 msgstr "Nota nueva"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nom de la nota (a {}):"
 msgstr "Nombre de la nota (en {}):"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut crear la nota"
 msgstr "No se ha podido crear la nota"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Carpeta nova"
 msgstr "Carpeta nueva"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nom de la carpeta (a {}):"
 msgstr "Nombre de la carpeta (en {}):"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Ja hi ha «{}»."
 msgstr "Ya existe «{}»."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» no pot ser el nom d'una carpeta: no pot començar ni acabar amb un punt ni portar cap d'aquests caràcters: {}"
 msgstr "«{}» no puede ser el nombre de una carpeta: no puede empezar ni terminar con un punto ni llevar ninguno de estos caracteres: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut crear la carpeta"
 msgstr "No se ha podido crear la carpeta"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha creat {}."
 msgstr "Se ha creado {}."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No hi ha cap «{}». Vols crear-la a {}?"
 msgstr "No hay ninguna «{}». ¿Quieres crearla en {}?"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No es troba «{}», ni al projecte ni al vault."
 msgstr "No se encuentra «{}», ni en el proyecto ni en el vault."
 
-#: 
+#: noto/ui/finestra.py
 msgid "una fitxa del projecte"
 msgstr "una ficha del proyecto"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} (al vault)"
 msgstr "{} (en el vault)"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nota nova: {}"
 msgstr "Nota nueva: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No hi ha cap document on tornar."
 msgstr "No hay ningún documento al que volver."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} ja no és al disc."
 msgstr "{} ya no está en el disco."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} ha canviat al disc i s'ha tornat a carregar."
 msgstr "{} ha cambiado en el disco y se ha vuelto a cargar."
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut tornar a carregar"
 msgstr "No se ha podido volver a cargar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha carregat la versió del disc. Els teus canvis són a {}"
 msgstr "Se ha cargado la versión del disco. Tus cambios están en {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Desat automàtic aturat: el fitxer ja no és al disc. Ctrl+S per tornar-lo a desar."
 msgstr "Guardado automático detenido: el archivo ya no está en el disco. Ctrl+S para volver a guardarlo."
 
-#: 
+#: noto/ui/finestra.py
 msgid "El fitxer ha canviat al disc"
 msgstr "El archivo ha cambiado en el disco"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» ja no és al disc."
 msgstr "«{}» ya no está en el disco."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Un altre programa l'ha mogut o esborrat. El teu text continua a l'editor."
 msgstr "Otro programa lo ha movido o borrado. Tu texto sigue en el editor."
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Torna'l a desar"
 msgstr "&Volver a guardarlo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Decideix-ho més tard"
 msgstr "&Decidirlo más tarde"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Una marca no pot passar d'un paràgraf a un altre."
 msgstr "Una marca no puede pasar de un párrafo a otro."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Aquí no es pot posar cap marca: és la capçalera o codi."
 msgstr "Aquí no se puede poner ninguna marca: es la cabecera o código."
 
-#: 
+#: noto/ui/finestra.py
 msgid "El cursor no és en cap nota al peu ni en cap marca [^…]."
 msgstr "El cursor no está en ninguna nota al pie ni en ninguna marca [^…]."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "La nota [^{}] no tenia text: s'hi pot escriure."
 msgstr "La nota [^{}] no tenía texto: se puede escribir en ella."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Les notes ja són en ordre."
 msgstr "Las notas ya están en orden."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Notes renumerades."
 msgstr "Notas renumeradas."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "la clau «{}» té una forma que Noto no canvia (P3)"
 msgstr "la clave «{}» tiene una forma que Noto no cambia (P3)"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No s'ha canviat: {}"
 msgstr "No se ha cambiado: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Estat"
 msgstr "&Estado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Sense estat"
 msgstr "Sin estado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "El del capítol"
 msgstr "El del capítulo"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} (no és a la llista)"
 msgstr "{} (no está en la lista)"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita el &POV…"
 msgstr "Editar el &POV…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita el &lloc…"
 msgstr "Editar el &lugar…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita la &data…"
 msgstr "Editar la &fecha…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita els perso&natges…"
 msgstr "Editar los perso&najes…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita la &sinopsi…"
 msgstr "Editar la &sinopsis…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Edita l'o&bjectiu…"
 msgstr "Editar el o&bjetivo…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "El capítol és tancat: obre'l abans"
 msgstr "El capítulo está cerrado: ábrelo antes"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Obre el ca&pítol (treu «tancat»)…"
 msgstr "Abrir el ca&pítulo (quitar «tancat»)…"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Tanca el capítol"
 msgstr "&Cerrar el capítulo"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Obre a l'editor"
 msgstr "&Abrir en el editor"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Consulta al panell"
 msgstr "&Consultar en el panel"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "&Estat de les {} files"
 msgstr "&Estado de las {} filas"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Sense estat (les escenes, el del capítol)"
 msgstr "Sin estado (las escenas, el del capítulo)"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Els capítols són tancats: obre'ls abans"
 msgstr "Los capítulos están cerrados: ábrelos antes"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} fila canviada"
 msgid_plural "{} files canviades"
 msgstr[0] "{} fila cambiada"
 msgstr[1] "{} filas cambiadas"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} d'un capítol tancat"
 msgid_plural "{} de capítols tancats"
 msgstr[0] "{} de un capítulo cerrado"
 msgstr[1] "{} de capítulos cerrados"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure."
 msgstr "¿Quieres abrir «{}»? Se quitará «tancat: si» y se podrá volver a escribir en él."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Corrector no disponible: {}"
 msgstr "Corrector no disponible: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut afegir la paraula"
 msgstr "No se ha podido añadir la palabra"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "És una còpia en conflicte: no s'hi escriu. Passa'n el que calgui a {}."
 msgstr "Es una copia en conflicto: no se escribe en ella. Pasa lo que haga falta a {}."
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» està tancat (tancat: si). Vols editar-lo igualment?"
 msgstr "«{}» está cerrado (tancat: si). ¿Quieres editarlo igualmente?"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No s'ha pogut guardar la còpia de recuperació: {}"
 msgstr "No se ha podido guardar la copia de recuperación: {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Els canvis no desats de {} són a {}"
 msgstr "Los cambios no guardados de {} están en {}"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'han recuperat els canvis no desats de {}."
 msgstr "Se han recuperado los cambios no guardados de {}."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Recupera els canvis"
 msgstr "Recuperar los cambios"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Noto no es va tancar bé i «{}» tenia canvis sense desar ({})."
 msgstr "Noto no se cerró bien y «{}» tenía cambios sin guardar ({})."
 
-#: 
+#: noto/ui/finestra.py
 msgid "%d/%m/%Y %H:%M"
 msgstr "%d/%m/%Y %H:%M"
 
-#: 
+#: noto/ui/finestra.py
 msgid " Des d'aleshores el fitxer ha canviat al disc; aquella versió també es guardarà a .versions/."
 msgstr " Desde entonces el archivo ha cambiado en el disco; esa versión también se guardará en .versions/."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Si no els recuperes, es guarden a .versions/."
 msgstr "Si no los recuperas, se guardan en .versions/."
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Recupera'ls"
 msgstr "&Recuperarlos"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Guarda'ls a .versions/"
 msgstr "&Guardarlos en .versions/"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "No s'ha pogut apuntar el diari: {}"
 msgstr "No se ha podido apuntar el diario: {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut desar"
 msgstr "No se ha podido guardar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'han pogut descartar els canvis"
 msgstr "No se han podido descartar los cambios"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Els canvis descartats són a {}"
 msgstr "Los cambios descartados están en {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Canvis sense desar"
 msgstr "Cambios sin guardar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "«{}» té canvis sense desar."
 msgstr "«{}» tiene cambios sin guardar."
 
-#: 
+#: noto/ui/finestra.py
 msgid "Si no els deses, no es perden del tot: es guarden a .versions/."
 msgstr "Si no los guardas, no se pierden del todo: se guardan en .versions/."
 
-#: 
+#: noto/ui/finestra.py
 msgid "&No desis"
 msgstr "&No guardar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "&Cancel·la"
 msgstr "&Cancelar"
 
-#: 
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Plantilla {}"
 msgstr "Plantilla {}"
 
-#: 
+#: noto/ui/finestra.py
 msgid "⚠ còpia en conflicte"
 msgstr "⚠ copia en conflicto"
 
-#: 
+#: noto/ui/finestra.py
 msgid "🔒 tancat"
 msgstr "🔒 cerrado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "sense desar"
 msgstr "sin guardar"
 
-#: 
+#: noto/ui/finestra.py
 msgid "desat"
 msgstr "guardado"
 
-#: 
+#: noto/ui/finestra.py
 msgid "Surt"
 msgstr "Salir"
 
-#: 
+#: noto/ui/finestra.py
 msgid "No s'ha pogut desar el document. Vols sortir igualment i perdre els canvis?"
 msgstr "No se ha podido guardar el documento. ¿Quieres salir igualmente y perder los cambios?"
 
-#: 
+#: noto/ui/idees.py
 msgid "Idea nova"
 msgstr "Idea nueva"
 
-#: 
+#: noto/ui/idees.py
 msgid "La idea, tal com se t'acut."
 msgstr "La idea, tal como se te ocurre."
 
-#: 
+#: noto/ui/idees.py
 msgid "El text que l'ha fet venir (va a la fitxa com a cita)."
 msgstr "El texto que la ha provocado (va a la ficha como cita)."
 
-#: 
+#: noto/ui/idees.py
 msgid "El document on s'ha llegit. A la fitxa és un enllaç: [[…]]."
 msgstr "El documento donde se ha leído. En la ficha es un enlace: [[…]]."
 
-#: 
+#: noto/ui/idees.py
 msgid "El capítol on es podria fer servir (opcional)."
 msgstr "El capítulo donde se podría usar (opcional)."
 
-#: 
+#: noto/ui/idees.py
 msgid "separades per comes"
 msgstr "separadas por comas"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Desa la idea"
 msgstr "&Guardar la idea"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Idea:"
 msgstr "&Idea:"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Cita:"
 msgstr "&Cita:"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Font:"
 msgstr "&Fuente:"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Secció:"
 msgstr "&Sección:"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Pàgina:"
 msgstr "&Página:"
 
-#: 
+#: noto/ui/idees.py
 msgid "Capít&ol:"
 msgstr "Capít&ulo:"
 
-#: 
+#: noto/ui/idees.py
 msgid "&Etiquetes:"
 msgstr "&Etiquetas:"
 
-#: 
+#: noto/ui/idees.py
 msgid "(el principi de la idea)"
 msgstr "(el principio de la idea)"
 
-#: 
+#: noto/ui/metadades.py
 msgid "Les metadades són dels capítols. Obre'n un per veure-les."
 msgstr "Los metadatos son de los capítulos. Abre uno para verlos."
 
-#: 
+#: noto/ui/metadades.py
 msgid "Anna, Neus"
 msgstr "Anna, Neus"
 
-#: 
+#: noto/ui/metadades.py
 msgid "Escena"
 msgstr "Escena"
 
-#: 
+#: noto/ui/metadades.py
 msgid "En gris, el que l'escena hereta del capítol."
 msgstr "En gris, lo que la escena hereda del capítulo."
 
-#: 
+#: noto/ui/metadades.py
 msgid "&Estat:"
 msgstr "&Estado:"
 
-#: 
+#: noto/ui/metadades.py
 msgid "&POV:"
 msgstr "&POV:"
 
-#: 
+#: noto/ui/metadades.py
 msgid "&Lloc:"
 msgstr "&Lugar:"
 
-#: 
+#: noto/ui/metadades.py
 msgid "&Data:"
 msgstr "&Fecha:"
 
-#: 
+#: noto/ui/metadades.py
 msgid "Pe&rsonatges:"
 msgstr "Pe&rsonajes:"
 
-#: 
+#: noto/ui/metadades.py
 msgid "&Sinopsi:"
 msgstr "&Sinopsis:"
 
-#: 
+#: noto/ui/metadades.py
 msgid "Tria els personatges de la llista"
 msgstr "Elige los personajes de la lista"
 
-#: 
+#: noto/ui/metadades.py
 msgid "No hi ha cap fitxa a Personatges"
 msgstr "No hay ninguna ficha en Personajes"
 
-#: 
+#: noto/ui/metadades.py
 msgid "&Tancat"
 msgstr "&Cerrado"
 
-#: 
+#: noto/ui/metadades.py
 msgid "Un capítol tancat (tancat: si) no es pot canviar sense confirmar-ho"
 msgstr "Un capítulo cerrado (tancat: si) no se puede cambiar sin confirmarlo"
 
-#: 
+#: noto/ui/metadades.py noto/ui/outliner.py
 #, python-brace-format
 msgid "«{}» no és a la llista d'estats del projecte"
 msgstr "«{}» no está en la lista de estados del proyecto"
 
-#: 
+#: noto/ui/metadades.py
 #, python-brace-format
 msgid "{} de {} paraules ({:.0f} %)"
 msgstr "{} de {} palabras ({:.0f} %)"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Títol"
 msgstr "Título"
 
-#: 
+#: noto/ui/outliner.py
 msgid "POV"
 msgstr "POV"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Lloc"
 msgstr "Lugar"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Data"
 msgstr "Fecha"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Sinopsi"
 msgstr "Sinopsis"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Tancat"
 msgstr "Cerrado"
 
-#: 
+#: noto/ui/outliner.py
 msgid "paraules"
 msgstr "palabras"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Filtra (títol, metadades)…"
 msgstr "Filtrar (título, metadatos)…"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Ordre del &manuscrit"
 msgstr "Orden del &manuscrito"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Torna a l'ordre dels capítols i les escenes al manuscrit"
 msgstr "Vuelve al orden de los capítulos y las escenas en el manuscrito"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Estat:"
 msgstr "Estado:"
 
-#: 
+#: noto/ui/outliner.py
 msgid "POV:"
 msgstr "POV:"
 
-#: 
+#: noto/ui/outliner.py
 msgid "Heretat del capítol"
 msgstr "Heredado del capítulo"
 
-#: 
+#: noto/ui/outliner.py
 #, python-brace-format
 msgid "Escena de «{}»"
 msgstr "Escena de «{}»"
 
-#: 
+#: noto/ui/outliner.py
 #, python-brace-format
 msgid "{} ({:.0f} %)"
 msgstr "{} ({:.0f} %)"
 
-#: 
+#: noto/ui/outliner.py
 msgid "tancat: si"
 msgstr "tancat: si"
 
-#: 
+#: noto/ui/outliner.py
 msgid "(sense)"
 msgstr "(sin)"
 
-#: 
+#: noto/ui/outliner.py
 #, python-brace-format
 msgid "{} escena"
 msgid_plural "{} escenes"
 msgstr[0] "{} escena"
 msgstr[1] "{} escenas"
 
-#: 
+#: noto/ui/outliner.py
 #, python-brace-format
 msgid "filtrat: es veuen {} de {} capítols"
 msgstr "filtrado: se ven {} de {} capítulos"
 
-#: 
+#: noto/ui/paleta.py
 msgid "Paleta d'ordres"
 msgstr "Paleta de órdenes"
 
-#: 
+#: noto/ui/portar.py
 msgid "Porta la selecció al projecte"
 msgstr "Llevar la selección al proyecto"
 
-#: 
+#: noto/ui/portar.py
 msgid "Es fa una còpia: els enllaços es tornen text i les imatges, una referència. La nota del vault no canvia."
 msgstr "Se hace una copia: los enlaces se convierten en texto y las imágenes, en una referencia. La nota del vault no cambia."
 
-#: 
+#: noto/ui/portar.py
 msgid "&Porta-la"
 msgstr "&Llevarla"
 
-#: 
+#: noto/ui/portar.py
 msgid "Nota:"
 msgstr "Nota:"
 
-#: 
+#: noto/ui/portar.py
 msgid "&On:"
 msgstr "&Dónde:"
 
-#: 
+#: noto/ui/portar.py
 #, python-brace-format
 msgid "S'afegirà al final de «{}»."
 msgstr "Se añadirá al final de «{}»."
 
-#: 
+#: noto/ui/portar.py
 #, python-brace-format
 msgid "Ja hi ha «{}»: es preguntarà què cal fer."
 msgstr "Ya existe «{}»: se preguntará qué hacer."
 
-#: 
+#: noto/ui/portar.py
 msgid "Es farà una fitxa nova."
 msgstr "Se hará una ficha nueva."
 
-#: 
+#: noto/ui/portar.py
 msgid "Es farà un capítol nou."
 msgstr "Se hará un capítulo nuevo."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Preferències"
 msgstr "Preferencias"
 
-#: 
+#: noto/ui/preferencies.py
 msgid " caràcters"
 msgstr " caracteres"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Tipus de lletra:"
 msgstr "Tipo de letra:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Mida:"
 msgstr "Tamaño:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Amplada de la columna de text:"
 msgstr "Ancho de la columna de texto:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid " % d'una línia"
 msgstr " % de una línea"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "cap"
 msgstr "ninguno"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Espai que es veu entre dues línies seguides. El fitxer no canvia."
 msgstr "Espacio que se ve entre dos líneas seguidas. El archivo no cambia."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Espai entre paràgrafs:"
 msgstr "Espacio entre párrafos:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Plega la capçalera YAML (Ctrl+Shift+Y)"
 msgstr "Plegar la cabecera YAML (Ctrl+Mayús+Y)"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor hi és (un clic a les claus hi entra). El fitxer no canvia."
 msgstr "Solo se ve el primer «---» y las claves de la cabecera. Se despliega mientras el cursor está en ella (un clic en las claves entra en ella). El archivo no cambia."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Mostra les imatges ![[…]] sota la línia"
 msgstr "Mostrar las imágenes ![[…]] bajo la línea"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "El text no canvia: la imatge es veu sota la línia, dins dels marges."
 msgstr "El texto no cambia: la imagen se ve bajo la línea, dentro de los márgenes."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."
 msgstr "Ctrl++ y Ctrl+- cambian el tamaño mientras escribes; Ctrl+0 lo restablece."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Editor"
 msgstr "Editor"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Tipografia automàtica: « » — … ’"
 msgstr "Tipografía automática: « » — … ’"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Mode màquina d'escriure (Ctrl+Shift+M)"
 msgstr "Modo máquina de escribir (Ctrl+Mayús+M)"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Salt: el text puja d'un cop quan s'arriba a baix"
 msgstr "Salto: el texto sube de golpe cuando se llega abajo"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Línia fixa: s'escriu sempre al mig"
 msgstr "Línea fija: se escribe siempre en el centro"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Mode enfocament (Ctrl+Shift+E)"
 msgstr "Modo enfoque (Ctrl+Mayús+E)"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "&Desplaçament (F10):"
 msgstr "&Desplazamiento (F10):"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Revisa l'ortografia mentre escric (F7)"
 msgstr "Revisar la ortografía mientras escribo (F7)"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Idioma per defecte:"
 msgstr "Idioma por defecto:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "L'idioma del document o del projecte (idioma: a la capçalera) té prioritat."
 msgstr "El idioma del documento o del proyecto (idioma: en la cabecera) tiene prioridad."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Corrector"
 msgstr "Corrector"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Desa automàticament"
 msgstr "Guardar automáticamente"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Desa després de deixar d'escriure:"
 msgstr "Guardar después de dejar de escribir:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Amb el desat automàtic, Noto desa sol quan deixes d'escriure aquesta estona, quan canvies de document i quan surts. Si l'apagues, només desa amb Ctrl+S, i en canviar de document o en sortir pregunta què fer amb els canvis. En tots dos casos es guarda una còpia de recuperació per si hi ha una fallada, i abans del primer desat de cada document se'n guarda una còpia a .versions/."
 msgstr "Con el guardado automático, Noto guarda solo cuando dejas de escribir este rato, cuando cambias de documento y cuando sales. Si lo desactivas, solo guarda con Ctrl+S, y al cambiar de documento o al salir pregunta qué hacer con los cambios. En los dos casos se guarda una copia de recuperación por si hay un fallo, y antes del primer guardado de cada documento se guarda una copia en .versions/."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Desat"
 msgstr "Guardado"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Tema:"
 msgstr "Tema:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "«Del sistema» fa servir els colors de l'escriptori; els altres són iguals a tot arreu. També es canvia a Visualitza → Tema."
 msgstr "«Del sistema» usa los colores del escritorio; los demás son iguales en todas partes. También se cambia en Ver → Tema."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "La lletra dels menús, l'arbre del projecte, els panells i els diàlegs. La del text de l'editor es tria a la pestanya Editor."
 msgstr "La letra de los menús, el árbol del proyecto, los paneles y los diálogos. La del texto del editor se elige en la pestaña Editor."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Mida de la lletra de la interfície:"
 msgstr "Tamaño de la letra de la interfaz:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "El del sistema"
 msgstr "El del sistema"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Idioma de la interfície:"
 msgstr "Idioma de la interfaz:"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "S'aplica en tornar a obrir Noto. No canvia el corrector ni la tipografia, que segueixen l'idioma del projecte, ni els noms dels camps i de les carpetes."
 msgstr "Se aplica al volver a abrir Noto. No cambia el corrector ni la tipografía, que siguen el idioma del proyecto, ni los nombres de los campos y de las carpetas."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Aparença"
 msgstr "Apariencia"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Obre els PDF i les imatges al panell de consulta"
 msgstr "Abrir los PDF y las imágenes en el panel de consulta"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Si no, s'obren amb el programa del sistema, com els documents d'office. Des del menú contextual del vault sempre es pot triar on obrir-los."
 msgstr "Si no, se abren con el programa del sistema, como los documentos de office. Desde el menú contextual del vault siempre se puede elegir dónde abrirlos."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Un per línia: «Nom = adreça». %s és on va el text seleccionat."
 msgstr "Uno por línea: «Nombre = dirección». %s es donde va el texto seleccionado."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Cercadors de «Cerca a Internet» (menú del botó dret, amb text seleccionat):"
 msgstr "Buscadores de «Buscar en Internet» (menú del botón derecho, con texto seleccionado):"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Torna als cercadors de fàbrica"
 msgstr "Volver a los buscadores de fábrica"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Fes clic a una drecera i prem les tecles noves. Si una acció en té més d'una, només se'n mostra la primera; si la canvies, es queda només la nova."
 msgstr "Haz clic en un atajo y pulsa las teclas nuevas. Si una acción tiene más de uno, solo se muestra el primero; si lo cambias, queda solo el nuevo."
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Dreceres"
 msgstr "Atajos"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Dreceres repetides"
 msgstr "Atajos repetidos"
 
-#: 
+#: noto/ui/preferencies.py
 #, python-brace-format
 msgid "{}: «{}» i «{}»"
 msgstr "{}: «{}» y «{}»"
 
-#: 
+#: noto/ui/preferencies.py
 msgid "Una drecera repetida no fa res. Canvia'n una abans d'acceptar."
 msgstr "Un atajo repetido no hace nada. Cambia uno antes de aceptar."
 
-#: 
+#: noto/ui/projectes.py
 msgid "Filtra pel títol o per la carpeta…"
 msgstr "Filtrar por el título o por la carpeta…"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Carpeta"
 msgstr "Carpeta"
 
-#: 
+#: noto/ui/projectes.py
 msgid "&Obre"
 msgstr "&Abrir"
 
-#: 
+#: noto/ui/projectes.py
 msgid "&Treu de la llista"
 msgstr "&Quitar de la lista"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Només el treu de la llista: la carpeta no es toca"
 msgstr "Solo lo quita de la lista: la carpeta no se toca"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Obre una &carpeta…"
 msgstr "Abrir una &carpeta…"
 
-#: 
+#: noto/ui/projectes.py noto/ui/revisio.py
 msgid "Tanca"
 msgstr "Cerrar"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Preferits"
 msgstr "Favoritos"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Recents"
 msgstr "Recientes"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Treu dels &preferits"
 msgstr "Quitar de &favoritos"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Afegeix als &preferits"
 msgstr "Añadir a &favoritos"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Desa el projecte com"
 msgstr "Guardar el proyecto como"
 
-#: 
+#: noto/ui/projectes.py
 msgid "Nou projecte"
 msgstr "Nuevo proyecto"
 
-#: 
+#: noto/ui/projectes.py
 msgid "La casa del pou"
 msgstr "La casa del pozo"
 
-#: 
+#: noto/ui/projectes.py
 #, python-brace-format
 msgid "Es fa una còpia de tot el projecte «{}» (capítols, fitxes, plantilles, instantànies i diari) amb el títol nou, i es continua treballant a la còpia. L'original no canvia."
 msgstr "Se hace una copia de todo el proyecto «{}» (capítulos, fichas, plantillas, instantáneas y diario) con el título nuevo, y se sigue trabajando en la copia. El original no cambia."
 
-#: 
+#: noto/ui/projectes.py
 #, python-brace-format
 msgid "{} (còpia)"
 msgstr "{} (copia)"
 
-#: 
+#: noto/ui/projectes.py
 msgid "&Autoria:"
 msgstr "&Autoría:"
 
-#: 
+#: noto/ui/projectes.py
 msgid "&Dins de:"
 msgstr "&Dentro de:"
 
-#: 
+#: noto/ui/projectes.py
 msgid "&Desa la còpia"
 msgstr "&Guardar la copia"
 
-#: 
+#: noto/ui/projectes.py
 msgid "&Crea el projecte"
 msgstr "&Crear el proyecto"
 
-#: 
+#: noto/ui/projectes.py
 msgid "On va la còpia"
 msgstr "Dónde va la copia"
 
-#: 
+#: noto/ui/projectes.py
 msgid "On es crea el projecte"
 msgstr "Dónde se crea el proyecto"
 
-#: 
+#: noto/ui/projectes.py
 #, python-brace-format
 msgid "Es crearà {}"
 msgstr "Se creará {}"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Afegit"
 msgstr "Añadido"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Tret"
 msgstr "Borrado"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Substitució"
 msgstr "Sustitución"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Comentari"
 msgstr "Comentario"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Ressalt"
 msgstr "Resaltado"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Nota"
 msgstr "Nota"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Dubte"
 msgstr "Duda"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Marques"
 msgstr "Marcas"
 
-#: 
+#: noto/ui/revisio.py
 msgid "A tot el manuscrit"
 msgstr "En todo el manuscrito"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Al capítol obert"
 msgstr "En el capítulo abierto"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Totes les marques"
 msgstr "Todas las marcas"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Revisió (afegit, tret, substitució)"
 msgstr "Revisión (añadido, borrado, sustitución)"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Comentaris i ressalts"
 msgstr "Comentarios y resaltados"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Per a mi (notes, TODO, [?])"
 msgstr "Para mí (notas, TODO, [?])"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Accepta"
 msgstr "Aceptar"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Accepta el canvi; el comentari, el ressalt o la marca per a mi es tanquen (Ctrl+Alt+A a l'editor)"
 msgstr "Acepta el cambio; el comentario, el resaltado o la marca para mí se cierran (Ctrl+Alt+A en el editor)"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Rebutja"
 msgstr "Rechazar"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Torna al text d'abans del canvi (Ctrl+Alt+R a l'editor)"
 msgstr "Vuelve al texto de antes del cambio (Ctrl+Alt+R en el editor)"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Totes…"
 msgstr "Todas…"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Accepta o rebutja totes les revisions del capítol"
 msgstr "Acepta o rechaza todas las revisiones del capítulo"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Accepta totes les revisions del capítol"
 msgstr "Aceptar todas las revisiones del capítulo"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Rebutja totes les revisions del capítol"
 msgstr "Rechazar todas las revisiones del capítulo"
 
-#: 
+#: noto/ui/revisio.py
 #, python-brace-format
 msgid "Línia {}: {}"
 msgstr "Línea {}: {}"
 
-#: 
+#: noto/ui/revisio.py
 msgid "Cap marca."
 msgstr "Ninguna marca."
 
-#: 
+#: noto/ui/revisio.py
 msgid "Tanca la marca"
 msgstr "Cerrar la marca"
 
-#: 
+#: noto/ui/temes.py
 msgid "Del sistema"
 msgstr "Del sistema"
 
-#: 
+#: noto/ui/temes.py
 msgid "Clar"
 msgstr "Claro"
 
-#: 
+#: noto/ui/temes.py
 msgid "Fosc"
 msgstr "Oscuro"
 
-#: 
+#: noto/ui/temes.py
 msgid "Fosc Phileas"
 msgstr "Oscuro Phileas"
 
-#: 
+#: noto/ui/temes.py
 msgid "Fosc pur"
 msgstr "Oscuro puro"
 
-#: 
+#: noto/ui/temes.py
 msgid "Contrast alt"
 msgstr "Contraste alto"
 
-#: 
+#: noto/ui/temes.py
 msgid "Sèpia"
 msgstr "Sepia"
 
-#: 
+#: noto/ui/temes.py
 msgid "Fòsfor"
 msgstr "Fósforo"
 
-#: 
+#: noto/ui/temes.py
 msgid "WordPerfect"
 msgstr "WordPerfect"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema del sistema"
 msgstr "Tema del sistema"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema clar"
 msgstr "Tema claro"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema fosc"
 msgstr "Tema oscuro"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema fosc Phileas"
 msgstr "Tema oscuro Phileas"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema fosc pur"
 msgstr "Tema oscuro puro"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema de contrast alt"
 msgstr "Tema de contraste alto"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema sèpia"
 msgstr "Tema sepia"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema fòsfor"
 msgstr "Tema fósforo"
 
-#: 
+#: noto/ui/temes.py
 msgid "Tema WordPerfect"
 msgstr "Tema WordPerfect"
 
-#: 
+#: noto/ui/versions.py
 #, python-brace-format
 msgid "avui a les {}"
 msgstr "hoy a las {}"
 
-#: 
+#: noto/ui/versions.py
 #, python-brace-format
 msgid "Versions de «{}»"
 msgstr "Versiones de «{}»"
 
-#: 
+#: noto/ui/versions.py
 msgid "(les mateixes)"
 msgstr "(las mismas)"
 
-#: 
+#: noto/ui/versions.py
 msgid "Instantànies desades a .versions/, les mateixes que fa Fàbula. En recuperar-ne una, abans es desa una instantània del document tal com és ara, i es pot desfer amb Ctrl+Z."
 msgstr "Instantáneas guardadas en .versions/, las mismas que hace Fàbula. Al recuperar una, antes se guarda una instantánea del documento tal como está ahora, y se puede deshacer con Ctrl+Z."
 
-#: 
+#: noto/ui/versions.py
 msgid "&Recupera aquesta versió"
 msgstr "&Recuperar esta versión"
 
-#: 
+#: noto/ui/versions.py
 msgid "Encara no hi ha cap instantània d'aquest document."
 msgstr "Todavía no hay ninguna instantánea de este documento."
 
-#: 
+#: noto/ui/visor.py
 msgid "falta pypdfium2"
 msgstr "falta pypdfium2"
 
-#: 
+#: noto/ui/visor.py
 msgid "no té cap pàgina"
 msgstr "no tiene ninguna página"
 
-#: 
+#: noto/ui/visor.py
 msgid "Redueix (Ctrl+−)"
 msgstr "Reducir (Ctrl+−)"
 
-#: 
+#: noto/ui/visor.py
 msgid "Amplia (Ctrl++)"
 msgstr "Ampliar (Ctrl++)"
 
-#: 
+#: noto/ui/visor.py
 msgid "Amplada"
 msgstr "Ancho"
 
-#: 
+#: noto/ui/visor.py
 msgid "Ajusta a l'amplada del panell (Ctrl+0)"
 msgstr "Ajusta al ancho del panel (Ctrl+0)"
 
-#: 
+#: noto/ui/visor.py
 msgid "pàg."
 msgstr "pág."
 
-#: 
+#: noto/ui/visor.py
 msgid "Ves a la pàgina (Ctrl+Alt+G): el número imprès al llibre, si el PDF el porta (també xii, Cover…), o la posició dins del fitxer. Amb # davant (#63), sempre la posició."
 msgstr "Ir a la página (Ctrl+Alt+G): el número impreso en el libro, si el PDF lo lleva (también xii, Cover…), o la posición dentro del archivo. Con # delante (#63), siempre la posición."
 
-#: 
+#: noto/ui/visor.py
 msgid "Cerca al PDF"
 msgstr "Buscar en el PDF"
 
-#: 
+#: noto/ui/visor.py
 #, python-brace-format
 msgid "({} de {})"
 msgstr "({} de {})"
 
-#: 
+#: noto/ui/visor.py
 #, python-brace-format
 msgid "de {}"
 msgstr "de {}"
 
-#: 
+#: noto/ui/visor.py
 #, python-brace-format
 msgid "{} de {} (pàg. {})"
 msgstr "{} de {} (pág. {})"
 
-#: 
+#: noto/ui/visor.py
 msgid "&Copia"
 msgstr "&Copiar"
 
-#: 
+#: noto/ui/visor.py
 msgid "Selecciona la &pàgina"
 msgstr "Seleccionar la &página"
