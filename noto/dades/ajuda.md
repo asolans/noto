@@ -108,8 +108,8 @@ imatges s'obren al panell de consulta amb un doble clic o Retorn, i els document
 amb el programa del sistema. Amb el botó dret, una nota també es pot obrir al panell de consulta, per llegir-la
 al costat del capítol; *Ves → Consulta un document…* també troba les notes del vault.
 Amb el botó dret també es crea una *Nota nova* a la carpeta seleccionada (només el nom: el
-`.md` s'hi posa sol; Ctrl+Maj+N fa el mateix dins del vault) i es retira un fitxer o una
-carpeta a la paperera (Supr), la del sistema o la `.trash/` del vault, com ho tingui Obsidian.
+`.md` s'hi posa sol; Ctrl+Maj+N fa el mateix dins del vault) i se *Suprimeix* un fitxer o una
+carpeta (Supr): va a la paperera, la del sistema o la `.trash/` del vault, com ho tingui Obsidian.
 *Canvia el nom* (F2) canvia el d'un fitxer o d'una carpeta (l'extensió es conserva), i
 arrossegar-los a una altra carpeta els hi mou; en tots dos casos, Noto actualitza els enllaços
 que hi portaven, com Obsidian.

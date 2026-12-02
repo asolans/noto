@@ -280,7 +280,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_navega.timeout.connect(self.obre_seleccionat)
         self.arbre.navegat.connect(lambda _item: self._t_navega.start())
         self.arbre.menu_demanat.connect(self._menu_arbre)
-        # Supr a l'arbre retira a la paperera; a l'editor és la tecla de sempre.
+        # Supr a l'arbre suprimeix (a la paperera); a l'editor és la tecla de sempre.
         retira = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.arbre)
         retira.setContext(Qt.ShortcutContext.WidgetShortcut)
         retira.activated.connect(self.retira_element)
@@ -635,7 +635,7 @@ class FinestraPrincipal(QMainWindow):
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
             accio("mou_amunt", _("Mou el capítol a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
             accio("mou_avall", _("Mou el capítol a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
-            accio("retira", _("&Retira a la paperera…"), [], self.retira_element, projecte),
+            accio("retira", _("&Suprimeix…"), [], self.retira_element, projecte),
         ]
         projecte.addSection(_("Plantilles"))
         self.m_plantilles = projecte.addMenu(_("Edita la &plantilla"))
@@ -903,6 +903,9 @@ class FinestraPrincipal(QMainWindow):
 
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
+        # Suprimeix porta la icona també al menú (Projecte i botó dret de l'arbre), a l'esquerra.
+        if (retira := getattr(self, "accions", {}).get("retira")) is not None:
+            retira.setIcon(icones.icona("retira", QApplication.palette().color(QPalette.ColorRole.WindowText)))
         if not hasattr(self, "botons_barra"):
             return
         # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
@@ -2173,7 +2176,7 @@ class FinestraPrincipal(QMainWindow):
         return bool(resultat[0] if isinstance(resultat, tuple) else resultat)
 
     def retira_del_vault(self, entrada: "vlt.Entrada") -> bool:
-        """Botó dret → Retira a la paperera (o Supr): un fitxer o una carpeta del vault van a la
+        """Botó dret → Suprimeix (o Supr): un fitxer o una carpeta del vault van a la
         paperera del sistema o a `.trash/`, com ho faria Obsidian (§19). No s'esborra res."""
         if self.vault is None or entrada.cami == self.vault or not entrada.cami.exists():
             return False
@@ -2181,7 +2184,7 @@ class FinestraPrincipal(QMainWindow):
         local = vlt.paperera(self.vault) == vlt.PAPERERA_LOCAL
         on = _(".trash/ del vault") if local else _("la paperera del sistema")
         que = _("la carpeta «{}» i tot el que hi ha a dins").format(relatiu) if entrada.carpeta else f"«{relatiu}»"
-        if QMessageBox.question(self, _("Retira a la paperera"),
+        if QMessageBox.question(self, _("Suprimeix"),
                                 _("Es mourà {} a {}. No s'esborra: s'hi pot recuperar.").format(que, on)
                                 ) != QMessageBox.StandardButton.Yes:
             return False
@@ -3741,7 +3744,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         avis = _(" Està tancat (tancat: si).") if isinstance(element, Capitol) and element.tancat else ""
         resposta = QMessageBox.question(
-            self, _("Retira a la paperera"),
+            self, _("Suprimeix"),
             _("Es mourà «{}» ({}) a .paperera/. No s'esborra: s'hi pot recuperar.{}").format(
                 element.titol, element.relatiu, avis
             ),
@@ -3933,7 +3936,8 @@ class FinestraPrincipal(QMainWindow):
         # Retirar
         if entrada is not None and entrada.cami != self.vault:
             menu.addSeparator()
-            menu.addAction(_("&Retira a la paperera…"), lambda: self.retira_del_vault(entrada))
+            suprimeix = menu.addAction(_("&Suprimeix…"), lambda: self.retira_del_vault(entrada))
+            suprimeix.setIcon(self.accions["retira"].icon())
         # El vault del projecte
         menu.addSeparator()
         menu.addAction(self.accions["vault_recerca"])
@@ -4332,7 +4336,7 @@ class FinestraPrincipal(QMainWindow):
     def nova_carpeta_vault(self, carpeta: Path | None = None) -> Path | None:
         """Botó dret → Carpeta nova…: una carpeta buida dins de la carpeta del vault
         seleccionada (o a l'arrel), que queda seleccionada a l'arbre (§19). El nom pot portar
-        subcarpetes (`a/b`). Per esborrar-la, *Retira a la paperera…*."""
+        subcarpetes (`a/b`). Per esborrar-la, *Suprimeix…*."""
         if self.vault is None or not self.vault.is_dir():
             return None
         carpeta = carpeta or self.vault

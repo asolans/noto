@@ -1121,7 +1121,7 @@ class GestioDelProjecte(BaseFinestra):
         c = self.capitol("10-lorem-ipsum.md")
         self.f.obre_element(c)
         self.assertTrue(self.f.retira_element())
-        self.assertEqual(self.missatges, ["Retira a la paperera"])
+        self.assertEqual(self.missatges, ["Suprimeix"])
         self.assertFalse(c.cami.exists())
         self.assertEqual([p.name[16:] for p in (self.projecte / ".paperera").iterdir() if "lorem" in p.name],
                          ["10-lorem-ipsum.md"])
@@ -5296,7 +5296,7 @@ class GestioDelVault(BaseFinestra):
             "Obre a l'&editor", "Obre al panell de &consulta", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
             "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
-            "&Retira a la paperera…", "—",
+            "&Suprimeix…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
         self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
@@ -5363,7 +5363,7 @@ class GestioDelVault(BaseFinestra):
         self.assertTrue((self.vault / "Temes/Història").is_dir())
         self.assertEqual(self.f._entrada_vault(self.f.arbre.currentItem()).cami, self.vault / "Temes/Història")
         # I es retira com qualsevol carpeta.
-        self.accio_del_menu("Temes", "&Retira a la paperera…").trigger()
+        self.accio_del_menu("Temes", "&Suprimeix…").trigger()
         self.assertEqual(self.a_la_paperera, [self.vault / "Temes"])
         self.assertIsNone(self.item("Temes"))
 
@@ -5396,7 +5396,7 @@ class GestioDelVault(BaseFinestra):
         self.assertIn("ja no hi és", avisos[1])
 
     def test_retira_a_la_paperera_del_sistema(self):
-        self.accio_del_menu("Fonts/Article.pdf", "&Retira a la paperera…").trigger()
+        self.accio_del_menu("Fonts/Article.pdf", "&Suprimeix…").trigger()
         self.assertEqual(self.a_la_paperera, [self.vault / "Fonts/Article.pdf"])
         self.assertIsNone(self.item("Fonts/Article.pdf"))
         self.assertIsNotNone(self.item("Fonts/Llibre.md"))
