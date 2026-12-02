@@ -142,14 +142,14 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "enrere", "endavant", "tanca_document", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
+    "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
     "maquina_escriure", "enfocament", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
-    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "tanca_document": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"), "nova_idea": _("Crea"),
+    "arbre": _("Lateral esquerre"), "enrere": _("Navega"), "endavant": _("Navega"), "nou_capitol": _("Crea"), "nova_fitxa": _("Crea"), "nova_idea": _("Crea"),
     "cerca": _("Troba"), "cerca_projecte": _("Troba"), "paleta": _("Troba"), "outliner": _("Vista"), "concentracio": _("Vista"), "consulta": _("Vista"),
     "desa_composicio": _("Composició"), "restaura_composicio": _("Composició"),
     "maquina_escriure": _("Escriptura"), "enfocament": _("Escriptura"), "metadades": _("Lateral dret"),
@@ -167,7 +167,6 @@ CONSELLS_BARRA = {
     "metadades": _("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
     "enrere": _("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
     "endavant": _("Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
-    "tanca_document": _("Desa i tanca el document obert; el projecte es queda obert (Alt+← el torna a obrir)"),
     "nou_capitol": _("Crea un capítol després del seleccionat"),
     "nova_fitxa": _("Crea una fitxa (personatge, lloc, nota…) a partir de la seva plantilla"),
     "nova_idea": _("Apunta una idea a la carpeta d'idees, amb el document que llegeixes i el text seleccionat"),
@@ -523,6 +522,8 @@ class FinestraPrincipal(QMainWindow):
         # Al grup del document, i no al d'Exporta: Compila el manuscrit hi queda sol, a la vista.
         accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document, fitxer)
         self.editor.accio_exporta = self.accions["exporta_document"]
+        # Al panell de consulta no: no hi ha res a tancar.
+        self.editor.accio_tanca = lambda: self.a_tanca_document if self.element is not None else None
         fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
                                    lambda: self.desa_instantania(), fitxer)
@@ -3857,6 +3858,8 @@ class FinestraPrincipal(QMainWindow):
             escena = item.data(0, ROL_ESCENA)
             menu.addAction(_("Consulta l'escena al panell") if escena is not None else _("Consulta al panell"),
                            self._consulta_seleccionat)
+            if element is self.element:  # el document obert: com la creu de la barra del document
+                menu.addAction(self.a_tanca_document)
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
             # El document seleccionat o, des d'un grup, la seva carpeta.
             lloc = element.cami if element is not None and not grup and element.cami.exists() else carpeta
@@ -3905,6 +3908,9 @@ class FinestraPrincipal(QMainWindow):
             if entrada.tipus == vlt.NOTA:
                 menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
                 menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
+                if self.element is not None and isinstance(self.element, vlt.NotaVault) \
+                        and self.element.cami == entrada.cami:
+                    menu.addAction(self.a_tanca_document)
             else:
                 if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))

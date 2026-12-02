@@ -465,6 +465,8 @@ class Editor(QPlainTextEdit):
         self.accio_idea: QAction | None = None
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
+        # Tancar el document (com la creu de la barra del document): l'acció, si n'hi ha un d'obert.
+        self.accio_tanca: Callable[[], QAction | None] | None = None
         # Si torna cert, el menú contextual ofereix portar la selecció al projecte (el document és
         # una nota del vault; la finestra el posa).
         self.pot_portar: Callable[[], bool] | None = None
@@ -864,7 +866,7 @@ class Editor(QPlainTextEdit):
     def menu_contextual(self, pos) -> QMenu:
         """El menú del botó dret a `pos`: el de Qt, amb els suggeriments del corrector, crear
         una idea (amb la selecció, si n'hi ha), llegir el document al panell de consulta o exportar-lo,
-        cercar la selecció a Internet i les marques."""
+        cercar la selecció a Internet, les marques i, al final, tancar el document."""
         menu = self.createStandardContextMenu(pos)
         incorrecta = self._paraula_incorrecta_a(pos)
         if incorrecta is not None:
@@ -910,6 +912,9 @@ class Editor(QPlainTextEdit):
         if self.menu_marques is not None:
             menu.addSeparator()
             menu.addMenu(self.menu_marques)
+        if self.accio_tanca is not None and (tanca := self.accio_tanca()) is not None and tanca.isEnabled():
+            menu.addSeparator()
+            menu.addAction(tanca)
         return menu
 
     def _paraula_incorrecta_a(self, pos) -> tuple[int, int, str] | None:

@@ -1186,7 +1186,8 @@ class GestioDelProjecte(BaseFinestra):
         ids = list(self.f.botons_barra)
         self.assertEqual(ids[0], "arbre")  # els laterals, a cada extrem
         self.assertEqual(ids[-1], "metadades")
-        self.assertEqual(ids[1:5], ["enrere", "endavant", "tanca_document", "nou_capitol"])
+        self.assertEqual(ids[1:4], ["enrere", "endavant", "nou_capitol"])
+        self.assertNotIn("tanca_document", ids)  # és a la barra del document, al menú Fitxer i al botó dret
         for id_ in ids:
             a = self.f.accions[id_]
             self.assertFalse(a.icon().isNull(), id_)
@@ -1198,7 +1199,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("Crea un capítol", self.f.accions["nou_capitol"].toolTip())
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
-        self.assertEqual(grups, [["arbre"], ["enrere", "endavant", "tanca_document"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
+        self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
                                  ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
                              ["maquina_escriure", "enfocament"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
@@ -1951,6 +1952,14 @@ class LecturaAlPanell(BaseFinestra):
         self.f.accions["llegeix_document"].trigger()
         self.assertTrue(self.f.consulta.en_lectura())
         self.assertIs(self.f.consulta.element, self.f.element)
+
+    def test_tanca_al_menu_del_boto_dret_de_l_editor(self):
+        tanca = self.f.a_tanca_document
+        self.assertIn(tanca, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+        self.assertNotIn(tanca, self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
+        tanca.trigger()
+        self.assertIsNone(self.f.element)
+        self.assertNotIn(tanca, self.f.editor.menu_contextual(QPoint(5, 5)).actions())  # ja no hi ha res a tancar
 
     def test_cerca_no_s_obre_a_la_lectura(self):
         self.f.llegeix_document()
@@ -5116,7 +5125,7 @@ class SeguirEnllacos(BaseFinestra):
         # A la dreta, després del d'imatges; només la icona.
         self.assertLess(barra._capsa.indexOf(b_imatges), barra._capsa.indexOf(b_tanca))
         self.assertEqual(b_tanca.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
-        # Només una creu (`tanca.svg`); la barra d'eines manté la seva icona.
+        # Només una creu (`tanca.svg`): a la barra d'eines no hi és.
         self.assertEqual(barra._icones[b_tanca], "tanca")
         self.assertEqual(b_tanca.toolTip(), self.f.a_tanca_document.toolTip())
         self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
@@ -5337,12 +5346,28 @@ class GestioDelVault(BaseFinestra):
         # Al projecte, el mateix ordre: obrir, crear, canviar, retirar i la vista.
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
-        self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Consulta al panell", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
+        self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
+            "Consulta al panell", self.f.a_tanca_document.text(), "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
             n["nou_capitol"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
             n["plega_tot"].text(), n["desplega_tot"].text()])
+
+    def test_tanca_al_menu_de_l_arbre(self):
+        tanca = self.f.a_tanca_document
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(1))  # un altre capítol: no
+        self.assertNotIn(tanca, self.f.menu_arbre().actions())
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))  # el document obert
+        self.assertEqual(self.textos(self.f.menu_arbre())[:2], ["Consulta al panell", tanca.text()])
+        self.accio_del_menu("Fonts/Llibre.md", "Obre a l'&editor").trigger()  # una nota del vault oberta
+        self.assertIn(tanca, self.f.menu_arbre().actions())
+        self.f.arbre.setCurrentItem(self.item("Fonts"))
+        self.assertNotIn(tanca, self.f.menu_arbre().actions())
+        self.accio_del_menu("Fonts/Llibre.md", tanca.text()).trigger()
+        self.assertIsNone(self.f.element)
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
+        self.assertNotIn(tanca, self.f.menu_arbre().actions())
 
     def test_obre_un_terminal_aqui(self):
         oberts = []
