@@ -231,12 +231,13 @@ class Finestra(BaseFinestra):
         bloc = self.f.editor.textCursor().block().text()
         self.assertEqual(bloc, "### " + escenes[-1].titol)
 
-    def conflicte(self, tria):
-        """Obre un capítol, l'edita i un altre programa el canvia. `tria` respon el diàleg."""
+    def conflicte(self, tria=None):
+        """Obre un capítol, l'edita i un altre programa el canvia. `tria` respon el diàleg
+        del fitxer desaparegut (l'únic que queda)."""
         from noto.nucli import versions
 
         self.preguntes = []
-        self.f.pregunta_conflicte = lambda desaparegut: self.preguntes.append(desaparegut) or tria
+        self.f.pregunta_conflicte = lambda: self.preguntes.append(True) or tria
         c = self.capitol("10-lorem-ipsum.md")
         self.f.obre_element(c)
         self.escriu_al_final("zzz")
@@ -249,39 +250,26 @@ class Finestra(BaseFinestra):
 
         return [p.read_text(encoding="utf-8") for p in set(versions.llista(self.projecte, c.relatiu)) - self.versions_abans]
 
-    def test_conflicte_decideix_mes_tard(self):
-        from noto.ui.finestra import DESPRES
-
-        c = self.conflicte(DESPRES)
-        self.assertFalse(self.f.desa(autodesat=True))
-        self.assertEqual(c.cami.read_text(encoding="utf-8"), "Un altre programa.\n")
-        self.assertFalse(self.f.desa(autodesat=True))  # l'autodesat no torna a preguntar
-        self.assertEqual(self.preguntes, [False])
-        self.assertFalse(self.f.desa())  # Ctrl+S, sí
-        self.assertEqual(self.preguntes, [False, False])
-        self.assertIn("zzz", self.f.editor.text_cru())
-
-    def test_conflicte_conserva_els_meus(self):
-        from noto.ui.finestra import CONSERVA
-
-        c = self.conflicte(CONSERVA)
-        self.assertTrue(self.f.desa())
-        self.assertIn("zzz", c.cami.read_text(encoding="utf-8"))
-        self.assertIn("Un altre programa.\n", self.versions_noves(c))
-        self.assertFalse(self.f.editor.document().isModified())
-
-    def test_conflicte_carrega_la_del_disc(self):
-        from noto.ui.finestra import CARREGA
-
-        c = self.conflicte(CARREGA)
+    def test_canvi_extern_amb_canvis_s_incorpora_sense_preguntar(self):
+        c = self.conflicte()
         self.f.comprova_canvis_externs()
+        self.assertEqual(self.preguntes, [])
         self.assertEqual(self.f.editor.text_cru(), "Un altre programa.\n")
         self.assertFalse(self.f.editor.document().isModified())
-        self.assertTrue(any("zzz" in v for v in self.versions_noves(c)))
-        self.assertTrue(self.f.desa())
+        self.assertTrue(any("zzz" in v for v in self.versions_noves(c)))  # P4: no es perd
+        self.assertIn(".versions/", self.f.statusBar().currentMessage())
+        self.assertTrue(self.f.desa(autodesat=True))
         self.assertEqual(c.cami.read_text(encoding="utf-8"), "Un altre programa.\n")
 
-    def test_conflicte_fitxer_esborrat(self):
+    def test_conflicte_en_desar_s_incorpora(self):
+        c = self.conflicte()  # el vigilant encara no hi ha passat
+        self.assertTrue(self.f.desa())
+        self.assertEqual(self.preguntes, [])
+        self.assertEqual(c.cami.read_text(encoding="utf-8"), "Un altre programa.\n")
+        self.assertEqual(self.f.editor.text_cru(), "Un altre programa.\n")
+        self.assertTrue(any("zzz" in v for v in self.versions_noves(c)))
+
+    def test_fitxer_esborrat_torna_a_desar(self):
         from noto.ui.finestra import CONSERVA
 
         c = self.conflicte(CONSERVA)
@@ -289,6 +277,17 @@ class Finestra(BaseFinestra):
         self.f.comprova_canvis_externs()
         self.assertEqual(self.preguntes, [True])
         self.assertIn("zzz", c.cami.read_text(encoding="utf-8"))
+
+    def test_fitxer_esborrat_decideix_mes_tard(self):
+        from noto.ui.finestra import DESPRES
+
+        c = self.conflicte(DESPRES)
+        c.cami.unlink()
+        self.f.comprova_canvis_externs()
+        self.assertFalse(self.f.desa(autodesat=True))  # l'autodesat no torna a preguntar
+        self.assertEqual(self.preguntes, [True])
+        self.assertFalse(c.cami.exists())
+        self.assertIn("zzz", self.f.editor.text_cru())
 
     def test_canvi_extern_sense_canvis_es_recarrega(self):
         c = self.capitol("10-lorem-ipsum.md")

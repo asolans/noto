@@ -181,7 +181,7 @@ CONSELLS_BARRA = {
     "enfocament": _("Atenua tot el text menys el paràgraf on és el cursor"),
 }
 
-CONSERVA, CARREGA, DESPRES = "conserva", "carrega", "despres"
+CONSERVA, DESPRES = "conserva", "despres"
 DESA, DESCARTA = "desa", "descarta"  # canvis sense desar, amb el desat automàtic apagat
 
 
@@ -4533,7 +4533,10 @@ class FinestraPrincipal(QMainWindow):
                 vigilant.addPaths(existents)
 
     def comprova_canvis_externs(self) -> None:
-        """Si el fitxer obert ha canviat al disc, el recarrega o deixa triar (P3)."""
+        """Si el fitxer obert ha canviat al disc, s'hi incorpora sense preguntar (P3).
+
+        Els canvis de l'editor que no s'havien desat van a .versions/ (P4). Només es pregunta
+        si el fitxer ha desaparegut, perquè llavors no hi ha res a carregar."""
         e = self.element
         if e is None or self._resolent or self._tancada:
             return
@@ -4549,8 +4552,9 @@ class FinestraPrincipal(QMainWindow):
             self._omple_conflictes()
             self.statusBar().showMessage(_("{} ja no és al disc.").format(e.relatiu), 6000)
             return
-        if not self.editor.document().isModified() and not e.modificat and e.cami.exists():
-            if self._recarrega():
+        if e.cami.exists():
+            sense_canvis = not self.editor.document().isModified() and not e.modificat
+            if self._recarrega() and sense_canvis:
                 self.statusBar().showMessage(
                     _("{} ha canviat al disc i s'ha tornat a carregar.").format(e.relatiu), 6000
                 )
@@ -4581,45 +4585,35 @@ class FinestraPrincipal(QMainWindow):
         return True
 
     def _resol_conflicte(self) -> bool:
-        """Pregunta què cal fer amb el fitxer canviat al disc. Torna True si queda desat."""
+        """El fitxer obert ha canviat al disc. Si hi és, s'hi incorpora (`_recarrega`); si ha
+        desaparegut, es pregunta si s'ha de tornar a desar. Torna True si no queda res pendent."""
+        if self.element.cami.exists():
+            return self._recarrega()
         self._resolent = True
         try:
-            tria = self.pregunta_conflicte(not self.element.cami.exists())
+            tria = self.pregunta_conflicte()
         finally:
             self._resolent = False
-        if tria == CARREGA:
-            self._recarrega()
-            return True
         if tria == CONSERVA:
             return self.desa(sobreescriu=True)
         self._avisat_conflicte = True
         self.statusBar().showMessage(
-            _("Desat automàtic aturat: el fitxer ha canviat al disc. Ctrl+S per decidir-ho."), 10000
+            _("Desat automàtic aturat: el fitxer ja no és al disc. Ctrl+S per tornar-lo a desar."), 10000
         )
         return False
 
-    def pregunta_conflicte(self, desaparegut: bool) -> str:
-        """El diàleg del conflicte. Torna CONSERVA, CARREGA o DESPRES."""
+    def pregunta_conflicte(self) -> str:
+        """El diàleg del fitxer obert que ha desaparegut del disc. Torna CONSERVA o DESPRES."""
         caixa = QMessageBox(self)
         caixa.setIcon(QMessageBox.Icon.Warning)
         caixa.setWindowTitle(_("El fitxer ha canviat al disc"))
-        if desaparegut:
-            caixa.setText(_("«{}» ja no és al disc.").format(self.element.relatiu))
-            caixa.setInformativeText(_("Un altre programa l'ha mogut o esborrat. El teu text continua a l'editor."))
-            conserva = caixa.addButton(_("&Torna'l a desar"), QMessageBox.ButtonRole.AcceptRole)
-            carrega = None
-        else:
-            caixa.setText(_("Un altre programa ha modificat «{}».").format(self.element.relatiu))
-            caixa.setInformativeText(_(
-                "No es perd res: la versió que no triïs es desa a .versions/."
-            ))
-            conserva = caixa.addButton(_("&Conserva els meus canvis"), QMessageBox.ButtonRole.AcceptRole)
-            carrega = caixa.addButton(_("C&arrega la del disc"), QMessageBox.ButtonRole.DestructiveRole)
+        caixa.setText(_("«{}» ja no és al disc.").format(self.element.relatiu))
+        caixa.setInformativeText(_("Un altre programa l'ha mogut o esborrat. El teu text continua a l'editor."))
+        conserva = caixa.addButton(_("&Torna'l a desar"), QMessageBox.ButtonRole.AcceptRole)
         despres = caixa.addButton(_("&Decideix-ho més tard"), QMessageBox.ButtonRole.RejectRole)
         caixa.setDefaultButton(despres)
         caixa.exec()
-        boto = caixa.clickedButton()
-        return CONSERVA if boto is conserva else CARREGA if carrega is not None and boto is carrega else DESPRES
+        return CONSERVA if caixa.clickedButton() is conserva else DESPRES
 
     # ------------------------------------------------------------ metadades
 
@@ -5239,8 +5233,9 @@ class FinestraPrincipal(QMainWindow):
     def desa(self, autodesat: bool = False, sobreescriu: bool = False) -> bool:
         """Desa el document obert si ha canviat. Torna False si no s'ha pogut.
 
-        Si el fitxer ha canviat al disc, es pregunta què cal fer; el desat
-        automàtic no torna a preguntar fins que l'usuari desa amb Ctrl+S.
+        Si el fitxer ha canviat al disc, s'hi incorpora la versió del disc i el text de
+        l'editor va a .versions/. Si ha desaparegut, es pregunta; el desat automàtic no
+        torna a preguntar fins que l'usuari desa amb Ctrl+S.
         """
         if self.element is None:
             return True
