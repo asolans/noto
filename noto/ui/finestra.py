@@ -2397,13 +2397,9 @@ class FinestraPrincipal(QMainWindow):
         # El que era desplegat, on és ara, i la carpeta de destí, perquè s'hi vegi el que s'hi ha deixat.
         cadena = [carpeta, *(p for p in carpeta.parents if p.is_relative_to(self.vault))]
         self._desplega_carpetes_vault([trasllada(c) for c in desplegades] + cadena)
+        # La selecció es queda en el que s'ha mogut, on s'ha deixat, no al document obert (§19):
+        # tornar-hi desplegaria la carpeta on es treballava abans i s'hi aniria.
         item = self._item_del_vault(desti)  # desplega el destí, perquè s'hi vegi
-        # L'arbre selecciona sempre el document obert (§19), encara que no sigui el que s'ha mogut.
-        if self.element is not None:
-            obert = self._items.get(id(self.element))
-            if obert is None and isinstance(self.element, vlt.NotaVault):
-                obert = self._item_del_vault(self.element.cami)
-            item = obert
         if item is not None:
             self.arbre.setCurrentItem(item)
             self.arbre.scrollToItem(item)

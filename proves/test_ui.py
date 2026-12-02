@@ -3936,6 +3936,7 @@ class MoureAlVault(BaseVault):
         return [item.child(i).text(0) for i in range(item.childCount())]
 
     def test_una_nota_a_una_carpeta_i_a_l_arrel(self):
+        from PySide6.QtWidgets import QAbstractItemView
         self.item("Fonts/sub").setExpanded(True)
         self.assertTrue(self.deixa("Idea.md", "Fonts"))
         self.assertTrue((self.vault / "Fonts/Idea.md").is_file())
@@ -3943,17 +3944,24 @@ class MoureAlVault(BaseVault):
         fonts = self.fill(self.grup_recerca(), "Fonts")
         self.assertEqual(self.noms(fonts), ["sub", "Article.pdf", "Idea", "Llibre"])
         self.assertTrue(self.fill(fonts, "sub").isExpanded())  # el que era desplegat, ho continua sent
-        from noto.ui.arbre import ROL_ELEMENT
-        self.fill(fonts, "Idea")  # es veu, però l'arbre continua seleccionant el document obert
-        self.assertIs(self.f.arbre.currentItem().data(0, ROL_ELEMENT), self.f.element)
-        # Si el document obert és una nota del vault, també.
+        # La selecció queda en el que s'ha mogut, on s'ha deixat, no al document obert.
+        self.assertIs(self.f.arbre.currentItem(), self.fill(fonts, "Idea"))
+        # Tampoc si el document obert és una nota del vault d'una altra carpeta: no s'hi torna.
         llibre = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
         self.assertTrue(self.f.obre_element(llibre))
         self.assertTrue(self.deixa("Fonts/Idea.md", "Arxiu"))
-        self.assertIs(self.f.arbre.currentItem(), self.item("Fonts/Llibre.md"))
-        self.assertTrue(self.deixa("Arxiu/Idea.md", "Fonts"))
+        self.assertIs(self.f.arbre.currentItem(), self.item("Arxiu/Idea.md"))
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        fonts.setExpanded(False)  # la carpeta del document obert, plegada: no s'hi torna
+        self.assertTrue(self.deixa("Arxiu/Idea.md", "Arxiu", QAbstractItemView.DropIndicatorPosition.BelowItem))
+        self.assertIs(self.f.arbre.currentItem(), self.fill(self.grup_recerca(), "Idea"))
+        self.assertFalse(fonts.isExpanded())
+        self.assertTrue(self.deixa("Idea.md", "Fonts"))
+        # Una carpeta dins d'una altra: el mateix.
+        self.assertTrue(self.deixa("Fonts/sub", "Arxiu"))
+        self.assertIs(self.f.arbre.currentItem(), self.item("Arxiu/sub"))
+        self.assertTrue(self.deixa("Arxiu/sub", "Fonts"))
         # Deixar-la entre dues files de l'arrel (o sobre un fitxer) la porta a la carpeta d'aquelles files.
-        from PySide6.QtWidgets import QAbstractItemView
         self.assertTrue(self.deixa("Fonts/Idea.md", "Arxiu", QAbstractItemView.DropIndicatorPosition.BelowItem))
         self.assertTrue((self.vault / "Idea.md").is_file())
         self.assertTrue(self.deixa("Fonts/Article.pdf", ""))  # sobre el grup: l'arrel
