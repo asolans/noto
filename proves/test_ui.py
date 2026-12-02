@@ -527,6 +527,7 @@ class Finestra(BaseFinestra):
         # Els grups de fàbrica es tradueixen; la resta, el nom de la carpeta.
         self.assertEqual(nom_visible("personatges"), "Personatges")
         self.assertEqual(ajuda.fitxer_ajuda(), ajuda.FITXER_AJUDA)
+        self.assertEqual(Preferencies().idioma_per_defecte(), "ca")
         try:
             i18n.posa_idioma("es")
             self.assertEqual(nom_visible("personatges"), "Personajes")
@@ -534,6 +535,13 @@ class Finestra(BaseFinestra):
             self.assertEqual(ajuda.fitxer_ajuda().name, "ajuda.es.md")
             self.assertIn("# Cómo se usa Noto", ajuda.text_ajuda([("Guardar", "Ctrl+S")]))
             self.assertIn("| Guardar | Ctrl+S |", ajuda.text_ajuda([("Guardar", "Ctrl+S")]))
+            # Sense idioma triat per al corrector, el de la interfície: també per a un projecte nou.
+            self.assertEqual(Preferencies().idioma_per_defecte(), "es")
+            self.assertEqual(Preferencies(idioma="ca").idioma_per_defecte(), "ca")
+            from noto.ui.projectes import DialegNouProjecte
+            self.f.prefs = Preferencies()
+            dialeg = DialegNouProjecte(self.tmp, self.f.prefs.idioma_per_defecte(), self.f)
+            self.assertEqual(dialeg.idioma.currentText(), "es")
         finally:
             i18n.posa_idioma(i18n.ORIGINAL)
 

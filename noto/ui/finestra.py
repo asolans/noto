@@ -2848,7 +2848,7 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_nou_projecte(self) -> tuple[Path, str, str, str] | None:
         """El diàleg del projecte nou: (carpeta on es crea, títol, autoria, idioma), o None."""
-        dialeg = DialegNouProjecte(self.carpeta_per_a_projectes_nous(), self.prefs.idioma, self)
+        dialeg = DialegNouProjecte(self.carpeta_per_a_projectes_nous(), self.prefs.idioma_per_defecte(), self)
         return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
 
     def nou_projecte(self) -> bool:
@@ -2869,7 +2869,7 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_copia_projecte(self) -> tuple[Path, str] | None:
         """El diàleg de *Desa el projecte com…*: (carpeta on va la còpia, títol nou), o None."""
-        dialeg = DialegNouProjecte(self.projecte.arrel.parent, self.prefs.idioma, self, copia_de=self.projecte.titol)
+        dialeg = DialegNouProjecte(self.projecte.arrel.parent, self.prefs.idioma_per_defecte(), self, copia_de=self.projecte.titol)
         if dialeg.exec() != QDialog.DialogCode.Accepted:
             return None
         pare, titol, _autor, _idioma = dialeg.valors()
@@ -5063,7 +5063,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _idioma(self) -> str:
         propi = self.element.capcalera.text_de("idioma") if self.element else None
-        return (propi or (self.projecte.idioma if self.projecte else None) or self.prefs.idioma).strip()
+        return (propi or (self.projecte.idioma if self.projecte else None) or self.prefs.idioma_per_defecte()).strip()
 
     def _corrector(self) -> corr.Diccionari | None:
         if self.element is None or not self.prefs.corrector:

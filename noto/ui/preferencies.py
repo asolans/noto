@@ -70,7 +70,7 @@ class Preferencies:
     enfocament: bool = False
     # Corrector
     corrector: bool = True
-    idioma: str = "ca"  # quan ni el document ni el projecte no en diuen
+    idioma: str = ""  # quan ni el document ni el projecte no en diuen; buit: el de la interfície
     # Desat
     autodesat: bool = True  # apagat: només es desa amb Ctrl+S (o en preguntar-ho)
     autodesat_s: int = 3
@@ -149,7 +149,7 @@ class Preferencies:
                 minim, maxim = cls.LIMITS[f.name]
                 valor = min(maxim, max(minim, valor))
             setattr(p, f.name, valor)
-        if p.idioma not in dict(IDIOMES):
+        if p.idioma and p.idioma not in dict(IDIOMES):
             p.idioma = cls.idioma
         if p.maquina_mode not in MODES_MAQUINA:
             p.maquina_mode = cls.maquina_mode
@@ -158,6 +158,11 @@ class Preferencies:
         if p.tema not in dict(temes.noms()):
             p.tema = cls.tema
         return p
+
+    def idioma_per_defecte(self) -> str:
+        """L'idioma del corrector i dels projectes nous quan no en diuen cap: el triat o, si no
+        se n'ha triat cap, el de la interfície (P12)."""
+        return self.idioma or i18n.idioma()
 
     def desa(self) -> None:
         cfg = config()
@@ -242,11 +247,13 @@ class DialegPreferencies(QDialog):
         f = QFormLayout(corrector)
         self.corrector = QCheckBox(_("Revisa l'ortografia mentre escric (F7)"))
         self.idioma = QComboBox()
+        self.idioma.addItem(_("El de la interfície"), "")
         for codi, nom in IDIOMES:
             self.idioma.addItem(nom, codi)
         f.addRow(self.corrector)
         f.addRow(_("Idioma per defecte:"), self.idioma)
-        nota = QLabel(_("L'idioma del document o del projecte (idioma: a la capçalera) té prioritat."))
+        nota = QLabel(_("L'idioma del document o del projecte (idioma: a la capçalera) té prioritat. "
+                        "També és el que es proposa per a un projecte nou."))
         nota.setWordWrap(True)
         f.addRow(nota)
         pestanyes.addTab(corrector, _("Corrector"))

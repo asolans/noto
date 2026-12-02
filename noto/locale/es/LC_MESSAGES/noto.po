@@ -3257,12 +3257,16 @@ msgid "Revisa l'ortografia mentre escric (F7)"
 msgstr "Revisar la ortografía mientras escribo (F7)"
 
 #: noto/ui/preferencies.py
+msgid "El de la interfície"
+msgstr "El de la interfaz"
+
+#: noto/ui/preferencies.py
 msgid "Idioma per defecte:"
 msgstr "Idioma por defecto:"
 
 #: noto/ui/preferencies.py
-msgid "L'idioma del document o del projecte (idioma: a la capçalera) té prioritat."
-msgstr "El idioma del documento o del proyecto (idioma: en la cabecera) tiene prioridad."
+msgid "L'idioma del document o del projecte (idioma: a la capçalera) té prioritat. També és el que es proposa per a un projecte nou."
+msgstr "El idioma del documento o del proyecto (idioma: en la cabecera) tiene prioridad. También es el que se propone para un proyecto nuevo."
 
 #: noto/ui/preferencies.py
 msgid "Corrector"
