@@ -717,7 +717,7 @@ class FinestraPrincipal(QMainWindow):
         # Sobre l'editor: Veure (el llibre obert), les imatges i, al final, només una creu, com una pestanya.
         self.barra_document.posa_accions(
             self.accions["llegeix_document"], self.a_mostra_imatges, self.a_tanca_document,
-            icones={self.accions["llegeix_document"]: "consulta_lectura", self.a_tanca_document: "tanca"})
+            icones={self.accions["llegeix_document"]: "veure", self.a_tanca_document: "tanca"})
         self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
         # El cicle a l'inrevés: el document del panell, a l'editor (si no hi és ja).
         self.a_obre_consulta = accio("obre_consulta_a_editor", _("Obre a l'&editor"), [],
@@ -922,8 +922,8 @@ class FinestraPrincipal(QMainWindow):
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
         # Suprimeix i Veure porten la icona també als menús, a l'esquerra (la paperera i
-        # el llibre obert, el mateix del mode lectura del panell).
-        for id_, nom in (("retira", "retira"), ("llegeix_document", "consulta_lectura")):
+        # l'ull; el llibre és el panell de consulta, i la pàgina formatada, el seu mode).
+        for id_, nom in (("retira", "retira"), ("llegeix_document", "veure")):
             if (a := getattr(self, "accions", {}).get(id_)) is not None:
                 a.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
         if not hasattr(self, "botons_barra"):
@@ -1602,6 +1602,7 @@ class FinestraPrincipal(QMainWindow):
         """El panell de consulta en mode lectura (el document formatat, com es llegirà, §24) o
         amb el text tal com és al fitxer. És el botó de la capçalera del panell."""
         config().setValue("finestra/consulta_lectura", actiu)
+        self._consell_lectura(actiu)
         for a in (self.a_consulta_lectura, self.a_lectura_panell):
             a.blockSignals(True)
             a.setChecked(actiu)
@@ -1912,8 +1913,8 @@ class FinestraPrincipal(QMainWindow):
         return self.consulta_fitxer(cami) if self.es_visible_al_panell(cami) else self.obre_fora(cami)
 
     def _icona_veure(self) -> QIcon:
-        """La de Veure (el llibre obert del mode lectura), per als menús."""
-        return icones.icona("consulta_lectura", QApplication.palette().color(QPalette.ColorRole.WindowText))
+        """La de Veure (l'ull), per als menús."""
+        return icones.icona("veure", QApplication.palette().color(QPalette.ColorRole.WindowText))
 
     def _consulta_seleccionat(self) -> bool:
         """Botó dret de l'arbre → Veure: el capítol (o l'escena) o la fitxa, formatat al panell
@@ -4229,6 +4230,14 @@ class FinestraPrincipal(QMainWindow):
             if (trobat := busca()) is not None:
                 return trobat
         return None
+
+    def _consell_lectura(self, actiu: bool) -> None:
+        """El botó del mode del panell de consulta diu què es veu i què fa el clic (la icona
+        també ho mostra: la pàgina formatada o el Markdown del fitxer)."""
+        self.a_lectura_panell.setToolTip(
+            _("Es veu el document formatat. Clic: mostra el text del fitxer.") if actiu
+            else _("Es veu el text del fitxer (Markdown). Clic: mostra'l formatat.")
+        )
 
     def _consell_imatges(self, actiu: bool) -> None:
         self.a_mostra_imatges.setToolTip(

@@ -2517,6 +2517,14 @@ msgid "estat"
 msgstr "estado"
 
 #: noto/ui/finestra.py
+msgid "Es veu el document formatat. Clic: mostra el text del fitxer."
+msgstr "Se ve el documento formateado. Clic: muestra el texto del archivo."
+
+#: noto/ui/finestra.py
+msgid "Es veu el text del fitxer (Markdown). Clic: mostra'l formatat."
+msgstr "Se ve el texto del archivo (Markdown). Clic: muéstralo formateado."
+
+#: noto/ui/finestra.py
 msgid "Es mostren les imatges ![[…]] sota la línia. Clic: amaga-les."
 msgstr "Se muestran las imágenes ![[…]] bajo la línea. Clic: ocúltalas."
 

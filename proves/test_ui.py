@@ -2058,10 +2058,14 @@ class LecturaAlPanell(BaseFinestra):
         veure = self.f.accions["llegeix_document"]
         boto = self.f.barra_document.boto(veure)
         self.assertIsNotNone(boto)
+        # L'ull: no el llibre del panell ni la pàgina del seu mode.
+        self.assertEqual(boto.defaultAction().objectName(), "veure")
+        self.assertTrue(self.f.a_lectura_panell.toolTip().startswith("Es veu el text del fitxer"))
         self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
         boto.click()
         self.assertTrue(self.f.consulta.en_lectura())
         self.assertIs(self.f.consulta.element, self.f.element)
+        self.assertTrue(self.f.a_lectura_panell.toolTip().startswith("Es veu el document formatat"))
 
     def test_veure_al_menu_de_l_arbre(self):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(1))
