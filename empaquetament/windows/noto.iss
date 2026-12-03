@@ -24,6 +24,8 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; Qt 6 demana Windows 10 1809 (compilació 17763) o posterior: en un de més antic, l'instal·lador ho diu i s'atura.
+MinVersion=10.0.17763
 OutputDir=..\..\dist\instal-lador
 OutputBaseFilename=noto-{#Versio}-windows-x64
 SetupIconFile=..\..\build\icona\noto.ico
