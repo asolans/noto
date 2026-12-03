@@ -16,8 +16,9 @@ try:
     )
 
     from noto.nucli import corrector
-    from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA
+    from noto.ui.arbre import ROL_ELEMENT, ROL_ESCENA, nom_visible
     from noto.ui.finestra import VIGILA_VAULT, FinestraPrincipal, submenus
+    from noto.nucli.projecte import Capitol
     from noto.ui.metadades import CAPITOL
 except ImportError:  # pragma: no cover
     FinestraPrincipal = None
@@ -58,6 +59,8 @@ class BaseFinestra(AmbCopia):
 
     def tearDown(self):
         # Primer es tanca (pot fer preguntes) i després es restauren els diàlegs.
+        if self.f.a_consulta_lectura.isChecked():  # Veure la posa: no passa a la prova següent
+            self.f._posa_mode_lectura(False)
         self.f.editor.document().setModified(False)
         self.f.close()
         QMessageBox.question, QMessageBox.warning = self._originals
@@ -1706,6 +1709,7 @@ class PanellDeConsulta(BaseFinestra):
         self.assertIs(self.f.consulta.element, c)
         bloc = self.f.consulta.editor.textCursor().block().text()
         self.assertEqual(bloc, "### " + c.escenes[-1].titol)
+        self.assertTrue(self.f.consulta.en_lectura())  # Veure: formatat
 
     def test_des_de_la_paleta(self):
         paleta = self.f.mostra_paleta(documents=True, consulta=True)
@@ -2026,13 +2030,70 @@ class LecturaAlPanell(BaseFinestra):
         self.assertTrue(self.f.consulta.en_lectura())
         self.assertIs(self.f.consulta.element, self.f.element)
 
-    def test_tanca_al_menu_del_boto_dret_de_l_editor(self):
-        tanca = self.f.a_tanca_document
-        self.assertIn(tanca, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
-        self.assertNotIn(tanca, self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
-        tanca.trigger()
-        self.assertIsNone(self.f.element)
-        self.assertNotIn(tanca, self.f.editor.menu_contextual(QPoint(5, 5)).actions())  # ja no hi ha res a tancar
+    def test_candau_al_menu_del_boto_dret_de_l_editor(self):
+        """Al botó dret de l'editor no es tanca el document: s'hi tanca (o s'obre) el capítol."""
+        self.assertNotIn(self.f.a_tanca_document, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+        candau = self.f.a_candau
+        self.assertIsInstance(self.f.element, Capitol)
+        self.assertIn(candau, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+        self.assertNotIn(candau, self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
+        self.assertEqual(candau.text(), "&Tanca el capítol")
+        candau.trigger()
+        self.assertTrue(self.f.element.tancat)
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertIsNotNone(self.f.element)  # el document continua obert
+        self.f.editor.menu_contextual(QPoint(5, 5))
+        self.assertEqual(candau.text(), "&Obre el capítol…")
+        self.f.pregunta_obre_tancat = lambda c: False
+        candau.trigger()
+        self.assertTrue(self.f.element.tancat)
+        self.f.pregunta_obre_tancat = lambda c: True
+        candau.trigger()
+        self.assertFalse(self.f.element.tancat)
+        self.assertFalse(self.f.editor.isReadOnly())
+        self.f.obre_element(self.f.projecte.fitxes[0])  # una fitxa no té candau
+        self.assertNotIn(candau, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+
+    def test_veure_a_la_barra_del_document(self):
+        veure = self.f.accions["llegeix_document"]
+        boto = self.f.barra_document.boto(veure)
+        self.assertIsNotNone(boto)
+        self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
+        boto.click()
+        self.assertTrue(self.f.consulta.en_lectura())
+        self.assertIs(self.f.consulta.element, self.f.element)
+
+    def test_veure_al_menu_de_l_arbre(self):
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(1))
+        segon = self.f.projecte.capitols[1]
+        veure = next(a for a in self.f.menu_arbre().actions() if a.text() == "&Veure")
+        self.assertFalse(veure.icon().isNull())  # el llibre obert
+        veure.trigger()
+        self.assertIs(self.f.consulta.element, segon)
+        self.assertTrue(self.f.consulta.en_lectura())
+
+    def test_boto_nota_nova_a_l_editor_buit(self):
+        boto = self.f.boto_nou
+        self.assertFalse(boto.isVisible())  # hi ha un document obert
+        self.f.tanca_document()
+        self.assertTrue(boto.isVisible())
+        self.assertEqual(boto.text(), "Nota nova")
+        menu = boto.menu()
+        menu.aboutToShow.emit()
+        textos = [a.text() for a in menu.actions() if not a.isSeparator()]
+        self.assertIn("&Capítol…", textos)
+        self.assertIn(self.f.accions["nova_idea"].text(), textos)
+        fitxes = [t for t in textos if t.startswith("Fitxa: ")]
+        self.assertTrue(fitxes)
+        self.assertNotIn("Fitxa: Idees…", textos)  # la idea té la seva entrada
+        grup = self.f.projecte.fitxes[0].grup
+        self.f.demana_titol = lambda *a, **k: "Fitxa del botó"
+        next(a for a in menu.actions() if a.text() == f"Fitxa: {nom_visible(grup)}…").trigger()
+        self.assertEqual(self.f.element.titol, "Fitxa del botó")
+        self.assertEqual(self.f.element.grup, grup)
+        self.assertFalse(boto.isVisible())
+        self.f.tanca_projecte()
+        self.assertFalse(boto.isVisible())  # sense projecte, res a crear
 
     def test_cerca_no_s_obre_a_la_lectura(self):
         self.f.llegeix_document()
@@ -3587,6 +3648,21 @@ class BaseVault(BaseFinestra):
 class VaultDeRecerca(BaseVault):
     """El grup Recerca mostra el vault d'Obsidian del projecte (`01 - Format.md`, §19)."""
 
+    def test_boto_nota_nova_amb_vault(self):
+        """Amb vault, el botó de l'editor buit ofereix una nota a la recerca, i no una fitxa del grup."""
+        menu = self.f.boto_nou.menu()
+        menu.aboutToShow.emit()
+        self.assertIn("Fitxa: Recerca…", [a.text() for a in menu.actions()])  # encara sense vault
+        self.tria()
+        self.f.tanca_document()
+        menu.aboutToShow.emit()
+        textos = [a.text() for a in menu.actions()]
+        self.assertNotIn("Fitxa: Recerca…", textos)
+        self.assertEqual(textos[-2:], ["A la recerca", "&Nota nova…"])
+        self.f.demana_titol = lambda *a, **k: "Del botó"
+        menu.actions()[-1].trigger()
+        self.assertEqual(self.f.element.cami, self.vault / "Del botó.md")
+
     def test_sense_vault_es_la_carpeta_del_projecte(self):
         g = self.grup_recerca()
         self.assertIsNotNone(g)
@@ -3986,8 +4062,8 @@ class ImatgesAlEditor(BaseVault):
         self.assertEqual(self.f.barra_document.titol.text(), "Nota")
         boto = self.f.barra_document.boto(self.f.a_mostra_imatges)
         self.assertIsNotNone(boto)
-        # El mode s'ha de veure: el nom al costat de la icona, premut, i el consell ho diu.
-        self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        # Només la icona; el mode s'ha de veure: premut, i el consell ho diu.
+        self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.assertTrue(boto.isChecked())
         self.assertIn("Clic: amaga-les", self.f.a_mostra_imatges.toolTip())
         boto.click()
@@ -4976,7 +5052,7 @@ class VisorAlPanell(BaseFinestra):
         menu = QMenu()
         self.f._menu_vault(menu, self.entrada("Fonts/foto.png"))
         textos = [a.text() for a in menu.actions()]
-        self.assertIn("Obre al panell de &consulta", textos)
+        self.assertIn("&Veure", textos)
         self.assertIn("&Obre amb el programa del sistema", textos)
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
@@ -5128,9 +5204,10 @@ class SeguirEnllacos(BaseFinestra):
         idea = next(g.child(i) for i in range(g.childCount()) if g.child(i).text(0) == "Idea")
         self.f.arbre.setCurrentItem(idea)
         menu = self.f.menu_arbre()
-        accio = next(a for a in menu.actions() if a.text() == "Obre al panell de &consulta")
+        accio = next(a for a in menu.actions() if a.text() == "&Veure")
         accio.trigger()
         self.assertEqual(self.f.consulta.element.cami, self.vault / "Idea.md")
+        self.assertTrue(self.f.consulta.en_lectura())  # Veure: formatada
 
     def test_l_arbre_segueix_el_document_obert(self):
         from noto.ui.arbre import ROL_VAULT
@@ -5423,7 +5500,7 @@ class GestioDelVault(BaseFinestra):
     def test_el_menu_va_per_conceptes(self):
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Obre a l'&editor", "Obre al panell de &consulta", "Mostra al &gestor de fitxers",
+            "Obre a l'&editor", "&Veure", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
             "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
             "&Suprimeix…", "—",
@@ -5436,7 +5513,7 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
-            "Consulta al panell", self.f.a_tanca_document.text(), "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
+            "&Veure", self.f.a_tanca_document.text(), "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
             n["nou_capitol"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
@@ -5448,7 +5525,7 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(1))  # un altre capítol: no
         self.assertNotIn(tanca, self.f.menu_arbre().actions())
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))  # el document obert
-        self.assertEqual(self.textos(self.f.menu_arbre())[:2], ["Consulta al panell", tanca.text()])
+        self.assertEqual(self.textos(self.f.menu_arbre())[:2], ["&Veure", tanca.text()])
         self.accio_del_menu("Fonts/Llibre.md", "Obre a l'&editor").trigger()  # una nota del vault oberta
         self.assertIn(tanca, self.f.menu_arbre().actions())
         self.f.arbre.setCurrentItem(self.item("Fonts"))

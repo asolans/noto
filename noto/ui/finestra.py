@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 
 from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QObject, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import (
-    QAction, QActionGroup, QDesktopServices, QFont, QKeySequence, QPalette, QShortcut, QTextCursor,
+    QAction, QActionGroup, QDesktopServices, QFont, QIcon, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -69,6 +69,7 @@ from ..nucli.projecte import (
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .barra_document import BarraDocument
+from .boto_nou import BotoNotaNova
 from .divisor import Divisor
 from .portar import DialegPortar
 from .arbre import (
@@ -296,6 +297,10 @@ class FinestraPrincipal(QMainWindow):
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
         self.editor.menu_cerca = self.menu_cerca_web
 
+        # Sense document obert, al mig de l'editor: crear-ne un (què, es tria al menú).
+        self.boto_nou = BotoNotaNova(self.editor.viewport())
+        self.boto_nou.omple = self.omple_menu_nou
+
         self.barra_cerca = BarraCerca(self.editor)
         self.barra_cerca.missatge.connect(lambda m: self.statusBar().showMessage(m, 3000))
         self.zona_editor = zona_editor = QWidget()
@@ -522,8 +527,12 @@ class FinestraPrincipal(QMainWindow):
         # Al grup del document, i no al d'Exporta: Compila el manuscrit hi queda sol, a la vista.
         accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document, fitxer)
         self.editor.accio_exporta = self.accions["exporta_document"]
-        # Al panell de consulta no: no hi ha res a tancar.
-        self.editor.accio_tanca = lambda: self.a_tanca_document if self.element is not None else None
+        # Al botó dret de l'editor, el candau del capítol (no tanca el document). Al panell de
+        # consulta no: no s'hi edita. Una fitxa o una nota del vault no en tenen.
+        self.a_candau = QAction(self)
+        self.a_candau.setObjectName("candau")
+        self.a_candau.triggered.connect(self.commuta_candau)
+        self.editor.accio_candau = self._accio_candau
         fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
                                    lambda: self.desa_instantania(), fitxer)
@@ -664,10 +673,7 @@ class FinestraPrincipal(QMainWindow):
             "mostra_imatges", _("Mostra les &imatges"), [],
             lambda v: self._canvia_preferencia("mostra_imatges", v), vista, checkable=True,
         )
-        self.a_mostra_imatges.setIconText(_("Imatges"))
         self.a_mostra_imatges.toggled.connect(self._consell_imatges)
-        self.barra_document.posa_accions(  # aquí, només una creu, com una pestanya
-            self.a_mostra_imatges, self.a_tanca_document, icones={self.a_tanca_document: "tanca"})
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
@@ -708,6 +714,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_lectura_panell.triggered.connect(self._posa_mode_lectura)
         # L'identificador (la clau de la drecera) es queda: el nom és Veure.
         accio("llegeix_document", _("&Veure"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
+        # Sobre l'editor: Veure (el llibre obert), les imatges i, al final, només una creu, com una pestanya.
+        self.barra_document.posa_accions(
+            self.accions["llegeix_document"], self.a_mostra_imatges, self.a_tanca_document,
+            icones={self.accions["llegeix_document"]: "consulta_lectura", self.a_tanca_document: "tanca"})
         self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
         # El cicle a l'inrevés: el document del panell, a l'editor (si no hi és ja).
         self.a_obre_consulta = accio("obre_consulta_a_editor", _("Obre a l'&editor"), [],
@@ -1901,10 +1911,19 @@ class FinestraPrincipal(QMainWindow):
         """Un fitxer que no és una nota: al panell de consulta o amb el programa del sistema."""
         return self.consulta_fitxer(cami) if self.es_visible_al_panell(cami) else self.obre_fora(cami)
 
+    def _icona_veure(self) -> QIcon:
+        """La de Veure (el llibre obert del mode lectura), per als menús."""
+        return icones.icona("consulta_lectura", QApplication.palette().color(QPalette.ColorRole.WindowText))
+
     def _consulta_seleccionat(self) -> bool:
+        """Botó dret de l'arbre → Veure: el capítol (o l'escena) o la fitxa, formatat al panell
+        de consulta, com Veure amb el document de l'editor."""
         item = self._item_seleccionat()
         element = item.data(0, ROL_ELEMENT) if item is not None else None
-        return element is not None and self.consulta_element(element, item.data(0, ROL_ESCENA))
+        if element is None:
+            return False
+        self._posa_mode_lectura(True)
+        return self.consulta_element(element, item.data(0, ROL_ESCENA))
 
     def ves_a_consulta(self) -> None:
         """Ctrl+2: el focus al panell de consulta, per desplaçar-s'hi amb el teclat."""
@@ -2192,10 +2211,15 @@ class FinestraPrincipal(QMainWindow):
         return self._obre_fitxer(entrada.cami)
 
     def _consulta_del_vault(self, entrada: "vlt.Entrada") -> bool:
+        """Botó dret del vault → Veure: la nota, formatada al panell de consulta; un PDF o una
+        imatge, al visor."""
         if entrada.tipus != vlt.NOTA:
             return self.consulta_fitxer(entrada.cami)
         nota = self.nota_del_vault(entrada.cami)
-        return nota is not None and self.consulta_element(nota)
+        if nota is None:
+            return False
+        self._posa_mode_lectura(True)
+        return self.consulta_element(nota)
 
     def nota_del_vault(self, cami: Path) -> "vlt.NotaVault | None":
         """La nota del vault, sempre el mateix objecte per a un mateix fitxer (com els elements
@@ -3254,10 +3278,30 @@ class FinestraPrincipal(QMainWindow):
         self._cursor_al_final()
         return capitol
 
-    def nova_fitxa(self, titol: str | None = None) -> Fitxa | None:
-        """Ctrl+Maj+N: una fitxa al grup seleccionat (o el que es triï). Amb `titol` (la d'un
-        enllaç que no porta enlloc), el grup sempre es tria i el títol ja hi és."""
-        if titol is None and not self.outliner_visible() and (
+    def omple_menu_nou(self, menu: QMenu) -> None:
+        """El menú del botó «Nota nova» de l'editor buit: al projecte, un capítol, una fitxa de
+        cada grup o una idea; a la recerca (si n'hi ha), una nota al vault."""
+        if self.projecte is None:
+            return
+        menu.addSection(_("Al projecte"))
+        menu.addAction(icones.icona("nou_capitol", QApplication.palette().color(QPalette.ColorRole.WindowText)),
+                       _("&Capítol…"), self.nou_capitol)
+        te_vault = self.vault is not None and self.vault.is_dir()
+        # Amb vault, el grup Recerca de l'arbre és el vault: les seves notes van a la secció de sota.
+        fora = {idees.GRUP} | ({VAULT_GRUP} if te_vault else set())
+        grups = [g for g in dict.fromkeys([*self.projecte.grups, *gestio.GRUPS_DE_FABRICA]) if g not in fora]
+        grups.sort(key=clau_de_grup)
+        for g in grups:
+            menu.addAction(_("Fitxa: {}…").format(nom_visible(g)), lambda g=g: self.nova_fitxa(grup=g))
+        menu.addAction(self.accions["nova_idea"])
+        if te_vault:
+            menu.addSection(_("A la recerca"))
+            menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault())
+
+    def nova_fitxa(self, titol: str | None = None, grup: str | None = None) -> Fitxa | None:
+        """Ctrl+Maj+N: una fitxa al grup seleccionat (o el que es triï, o `grup`). Amb `titol`
+        (la d'un enllaç que no porta enlloc), el grup sempre es tria i el títol ja hi és."""
+        if titol is None and grup is None and not self.outliner_visible() and (
                 entrada := self._entrada_vault(self._item_seleccionat())) is not None:
             return self.nova_nota_vault(entrada.cami if entrada.carpeta else entrada.cami.parent)
         if not self._prepara_operacio():
@@ -3271,7 +3315,7 @@ class FinestraPrincipal(QMainWindow):
             item = item.parent()
         grups = list(dict.fromkeys([*self.projecte.grups, *gestio.GRUPS_DE_FABRICA]))
         grups.sort(key=clau_de_grup)
-        grup = actual or self.demana_grup(grups, None)
+        grup = grup or actual or self.demana_grup(grups, None)
         if grup is None:
             return None
         if titol is None:
@@ -3898,9 +3942,7 @@ class FinestraPrincipal(QMainWindow):
         grup = MANUSCRIT if grup == GRUP_MANUSCRIT else grup
         # Obrir
         if element is not None:
-            escena = item.data(0, ROL_ESCENA)
-            menu.addAction(_("Consulta l'escena al panell") if escena is not None else _("Consulta al panell"),
-                           self._consulta_seleccionat)
+            menu.addAction(self._icona_veure(), _("&Veure"), self._consulta_seleccionat)
             if element is self.element:  # el document obert: com la creu de la barra del document
                 menu.addAction(self.a_tanca_document)
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
@@ -3950,13 +3992,13 @@ class FinestraPrincipal(QMainWindow):
         if entrada is not None and not entrada.carpeta:
             if entrada.tipus == vlt.NOTA:
                 menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
-                menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
+                menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
                 if self.element is not None and isinstance(self.element, vlt.NotaVault) \
                         and self.element.cami == entrada.cami:
                     menu.addAction(self.a_tanca_document)
             else:
                 if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
-                    menu.addAction(_("Obre al panell de &consulta"), lambda: self._consulta_del_vault(entrada))
+                    menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
                 menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
         if entrada is not None:
             carpeta = entrada.cami if entrada.carpeta else entrada.cami.parent
@@ -5043,13 +5085,8 @@ class FinestraPrincipal(QMainWindow):
                     self._titol_canviat(capitol, valor.strip())
                 return
             obrir = camp == "tancat" and not valor and capitol.tancat
-            if obrir:
-                resposta = QMessageBox.question(
-                    self, _("Capítol tancat"),
-                    _("Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(capitol.titol),
-                )
-                if resposta != QMessageBox.StandardButton.Yes:
-                    return
+            if obrir and not self.pregunta_obre_tancat(capitol):
+                return
             if capitol is self.element:
                 self.aplica_metadada(CAPITOL if escena is None else escena, camp, valor)
                 return
@@ -5077,17 +5114,43 @@ class FinestraPrincipal(QMainWindow):
                 if editor is not None:
                     editor.destroyed.connect(lambda *_: vista.setFocus())
 
+    def pregunta_obre_tancat(self, capitol: Capitol) -> bool:
+        """Si es treu «tancat: si» del capítol (a part, per a les proves)."""
+        resposta = QMessageBox.question(
+            self, _("Capítol tancat"),
+            _("Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(capitol.titol),
+        )
+        return resposta == QMessageBox.StandardButton.Yes
+
     def _obre_tancat(self) -> None:
         """Desmarcar «tancat» al panell: com escriure-hi, cal confirmar-ho."""
         c = self.element
         if not isinstance(c, Capitol) or not c.tancat:
             return
-        resposta = QMessageBox.question(
-            self, _("Capítol tancat"),
-            _("Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(c.titol),
-        )
-        if resposta == QMessageBox.StandardButton.Yes:
+        if self.pregunta_obre_tancat(c):
             self.aplica_metadada(CAPITOL, "tancat", False)
+
+    def _accio_candau(self) -> QAction | None:
+        """El candau del botó dret de l'editor: «Tanca el capítol» o «Obre el capítol…», segons
+        com sigui. Només amb un capítol a l'editor (no una fitxa, una plantilla ni el vault)."""
+        c = self.element
+        if not isinstance(c, Capitol) or c.nomes_lectura or c.grup == PLANTILLES:
+            return None
+        self.a_candau.setText(_("&Obre el capítol…") if c.tancat else _("&Tanca el capítol"))
+        self.a_candau.setIcon(icones.icona("candau", QApplication.palette().color(QPalette.ColorRole.WindowText)))
+        return self.a_candau
+
+    def commuta_candau(self) -> bool:
+        """Tanca el capítol de l'editor (`tancat: si`, el candau) o, amb confirmació, l'obre.
+        El document continua obert."""
+        c = self.element
+        if not isinstance(c, Capitol):
+            return False
+        if c.tancat:
+            if not self.pregunta_obre_tancat(c):
+                return False
+            return self.aplica_metadada(CAPITOL, "tancat", False)
+        return self.aplica_metadada(CAPITOL, "tancat", True)
 
     # ------------------------------------------------------------ corrector
 
@@ -5420,6 +5483,7 @@ class FinestraPrincipal(QMainWindow):
         else:
             self.barra_document.posa_titol(self.element.titol, self.element.relatiu)
         self.barra_document.mostra_accions(self.element is not None)
+        self.boto_nou.setVisible(self.projecte is not None and self.element is None)
         modificat = self.element is not None and self.editor.document().isModified()
         if self.element is not None:
             self.setWindowModified(modificat)

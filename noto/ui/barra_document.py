@@ -46,8 +46,8 @@ class BarraDocument(QWidget):
         diu `icones` (un nom sense `.svg`) si aquí ha de ser una altra que a la barra d'eines: el
         botó va amb una acció pròpia que segueix l'original (text, consell, si es pot fer).
 
-        Un botó que commuta un mode (una acció `checkable`) porta també el nom (`iconText`), i
-        quan és actiu es pinta amb el color de selecció: s'ha de veure d'una ullada si s'hi és.
+        Tots són només d'icona. Un botó que commuta un mode (una acció `checkable`), quan és
+        actiu, es pinta amb el color de selecció: s'ha de veure d'una ullada si s'hi és.
         Si hi ha `<objectName>_off.svg`, és la icona de quan no és actiu."""
         for a in accions:
             nom = (icones or {}).get(a)
@@ -89,14 +89,12 @@ class BarraDocument(QWidget):
         b.setDefaultAction(a)
         b.setAutoRaise(True)
         b.setIconSize(self.mida_icones)
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         if a.isCheckable():
-            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setStyleSheet(
                 "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text);"
                 " border-radius: 3px; }"
             )
-        else:
-            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self._icones[b] = a.objectName()
         self._originals[b] = original or a
         return b

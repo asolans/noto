@@ -9,6 +9,12 @@ Un clic a l'arbre obre el document i et deixa a l'arbre, per continuar amb ↑ �
 clic o Retorn hi entren a escriure. L'arbre sempre marca el document obert. La barra
 espaiadora obre o tanca el node seleccionat (un grup, un capítol amb escenes, una carpeta).
 
+Sense cap document obert, al mig de l'editor hi ha el botó *Nota nova*: en prémer-lo, tries
+què crees (un capítol, una fitxa d'un grup, una idea o, si el projecte té vault, una nota a
+la recerca). Sobre l'editor, la barra del document porta el nom i, a la dreta, *Veure* (el
+document formatat al panell de consulta), les imatges i la creu que el tanca. El botó dret
+de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
+
 ## Dreceres principals
 
 {{dreceres}}
@@ -75,7 +81,7 @@ alhora.
 ## Panell de consulta
 
 Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un document…*
-(Ctrl+Maj+J), o *Consulta al panell* al menú contextual de l'arbre. S'obre al costat de
+(Ctrl+Maj+J), o *Veure* al menú contextual de l'arbre, que el mostra formatat. S'obre al costat de
 l'editor i és només per llegir: el document que s'edita continua sent el de l'editor. Si
 el fitxer canvia, el panell es refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i
 Esc torna a l'editor. Amb el teclat al panell, Ctrl+F hi cerca (també en un PDF) i F3 va a la

@@ -465,6 +465,14 @@ msgstr "Ideas"
 msgid "Recerca"
 msgstr "Investigación"
 
+#: noto/ui/boto_nou.py noto/ui/finestra.py
+msgid "Nota nova"
+msgstr "Nota nueva"
+
+#: noto/ui/boto_nou.py
+msgid "Crea un document: un capítol, una fitxa, una idea o una nota a la recerca"
+msgstr "Crea un documento: un capítulo, una ficha, una idea o una nota en la investigación"
+
 #: noto/ui/cerca.py noto/ui/finestra.py
 msgid "Cerca"
 msgstr "Buscar"
@@ -1467,10 +1475,6 @@ msgid "Mostra les &imatges"
 msgstr "Mostrar las &imágenes"
 
 #: noto/ui/finestra.py
-msgid "Imatges"
-msgstr "Imágenes"
-
-#: noto/ui/finestra.py
 msgid "Ple&ga-ho tot"
 msgstr "Ple&garlo todo"
 
@@ -2179,6 +2183,27 @@ msgid "No s'ha pogut crear el capítol"
 msgstr "No se ha podido crear el capítulo"
 
 #: noto/ui/finestra.py
+msgid "Al projecte"
+msgstr "En el proyecto"
+
+#: noto/ui/finestra.py
+msgid "&Capítol…"
+msgstr "&Capítulo…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Fitxa: {}…"
+msgstr "Ficha: {}…"
+
+#: noto/ui/finestra.py
+msgid "A la recerca"
+msgstr "En la investigación"
+
+#: noto/ui/finestra.py
+msgid "&Nota nova…"
+msgstr "&Nota nueva…"
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Títol de la fitxa ({}):"
 msgstr "Título de la ficha ({}):"
@@ -2435,14 +2460,6 @@ msgid "Plantilla de {}: {{titol}} i {{data}} es canvien pel títol i la data de 
 msgstr "Plantilla de {}: {{titol}} y {{data}} se cambian por el título y la fecha de cada archivo nuevo."
 
 #: noto/ui/finestra.py
-msgid "Consulta l'escena al panell"
-msgstr "Consultar la escena en el panel"
-
-#: noto/ui/finestra.py
-msgid "Consulta al panell"
-msgstr "Consultar en el panel"
-
-#: noto/ui/finestra.py
 msgid "Mostra al &gestor de fitxers"
 msgstr "Mostrar en el &gestor de archivos"
 
@@ -2456,20 +2473,12 @@ msgid "Edita la plantilla ({})…"
 msgstr "Editar la plantilla ({})…"
 
 #: noto/ui/finestra.py
-msgid "Obre al panell de &consulta"
-msgstr "Abrir en el panel de &consulta"
-
-#: noto/ui/finestra.py
 msgid "&Obre amb el programa del sistema"
 msgstr "&Abrir con el programa del sistema"
 
 #: noto/ui/finestra.py
 msgid "&Porta al projecte…"
 msgstr "&Llevar al proyecto…"
-
-#: noto/ui/finestra.py
-msgid "&Nota nova…"
-msgstr "&Nota nueva…"
 
 #: noto/ui/finestra.py
 msgid "&Carpeta nova…"
@@ -2545,10 +2554,6 @@ msgstr "No se encuentra {} «{}»."
 #, python-brace-format
 msgid "«{}» no pot ser el nom d'un fitxer."
 msgstr "«{}» no puede ser el nombre de un archivo."
-
-#: noto/ui/finestra.py
-msgid "Nota nova"
-msgstr "Nota nueva"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -2786,6 +2791,10 @@ msgstr[1] "{} de capítulos cerrados"
 #, python-brace-format
 msgid "Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure."
 msgstr "¿Quieres abrir «{}»? Se quitará «tancat: si» y se podrá volver a escribir en él."
+
+#: noto/ui/finestra.py
+msgid "&Obre el capítol…"
+msgstr "&Abrir el capítulo…"
 
 #: noto/ui/finestra.py
 #, python-brace-format

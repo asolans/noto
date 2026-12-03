@@ -353,7 +353,7 @@ class PanellConsulta(QWidget):
             self.canvia.emit()
         else:
             self.refresca()
-        if escena is not None and not self.mode_lectura:
+        if escena is not None:
             self.ves_a_escena(escena)
         return True
 
@@ -409,6 +409,8 @@ class PanellConsulta(QWidget):
         return True
 
     def ves_a_escena(self, index: int) -> None:
+        """L'escena `index`, al text (també en mode lectura: s'hi és en tornar-hi; la lectura no
+        té els títols de les escenes, que hi són separadors)."""
         doc = Document.de_text(self.editor.text_cru())
         escenes = analitza(doc.cos).escenes
         if index >= len(escenes):

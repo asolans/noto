@@ -10,6 +10,13 @@ Un clic en el árbol abre el documento y te deja en el árbol, para continuar co
 doble clic o Intro entran a escribir. El árbol siempre marca el documento abierto. La barra
 espaciadora abre o cierra el nodo seleccionado (un grupo, un capítulo con escenas, una carpeta).
 
+Sin ningún documento abierto, en medio del editor está el botón *Nota nueva*: al pulsarlo,
+eliges qué creas (un capítulo, una ficha de un grupo, una idea o, si el proyecto tiene vault,
+una nota en la investigación). Sobre el editor, la barra del documento lleva el nombre y, a
+la derecha, *Ver* (el documento formateado en el panel de consulta), las imágenes y la cruz
+que lo cierra. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
+cerrar el documento.
+
 ## Atajos principales
 
 {{dreceres}}
@@ -77,7 +84,7 @@ cambia el estado de todas a la vez.
 ## Panel de consulta
 
 Para leer una ficha u otro capítulo mientras escribes: *Ir → Consultar un documento…*
-(Ctrl+Mayús+J), o *Consultar en el panel* en el menú contextual del árbol. Se abre al lado
+(Ctrl+Mayús+J), o *Ver* en el menú contextual del árbol, que lo muestra formateado. Se abre al lado
 del editor y es solo para leer: el documento que se edita sigue siendo el del editor. Si el
 archivo cambia, el panel se refresca sin perder el sitio. Ctrl+2 lleva allí el teclado y Esc
 vuelve al editor. Con el teclado en el panel, Ctrl+F busca en él (también en un PDF) y F3 va

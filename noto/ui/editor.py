@@ -466,8 +466,8 @@ class Editor(QPlainTextEdit):
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
         self.accio_obre_editor: QAction | None = None  # al panell de consulta: el document, a l'editor
-        # Tancar el document (com la creu de la barra del document): l'acció, si n'hi ha un d'obert.
-        self.accio_tanca: Callable[[], QAction | None] | None = None
+        # El candau (tancar o obrir el capítol, `tancat: si`): l'acció, si el document és un capítol.
+        self.accio_candau: Callable[[], QAction | None] | None = None
         # Si torna cert, el menú contextual ofereix portar la selecció al projecte (el document és
         # una nota del vault; la finestra el posa).
         self.pot_portar: Callable[[], bool] | None = None
@@ -867,7 +867,8 @@ class Editor(QPlainTextEdit):
     def menu_contextual(self, pos) -> QMenu:
         """El menú del botó dret a `pos`: el de Qt, amb els suggeriments del corrector, crear
         una idea (amb la selecció, si n'hi ha), visualitzar el document al panell de consulta o exportar-lo (al panell, obrir-lo a l'editor),
-        cercar la selecció a Internet, les marques i, al final, tancar el document."""
+        cercar la selecció a Internet, les marques i, al final, tancar o obrir el capítol (el candau,
+        `tancat: si`; no tanca el document)."""
         menu = self.createStandardContextMenu(pos)
         incorrecta = self._paraula_incorrecta_a(pos)
         if incorrecta is not None:
@@ -914,9 +915,9 @@ class Editor(QPlainTextEdit):
         if self.menu_marques is not None:
             menu.addSeparator()
             menu.addMenu(self.menu_marques)
-        if self.accio_tanca is not None and (tanca := self.accio_tanca()) is not None and tanca.isEnabled():
+        if self.accio_candau is not None and (candau := self.accio_candau()) is not None and candau.isEnabled():
             menu.addSeparator()
-            menu.addAction(tanca)
+            menu.addAction(candau)
         return menu
 
     def _paraula_incorrecta_a(self, pos) -> tuple[int, int, str] | None:
