@@ -1,7 +1,9 @@
 """Divisor (QSplitter) amb la nansa gruixuda i ressaltada quan s'hi passa el cursor o s'arrossega.
 
-Així es veu que es pot arrossegar, com a Obsidian. El color és el de selecció de la paleta
-(`Highlight`), perquè segueixi el tema."""
+Tota la nansa (`GRUIX_DIVISOR` píxels) respon al ratolí, perquè s'encerti sense apuntar fi; en
+repòs només s'hi pinta una ratlla fina al mig (el color dels contorns, `Mid`), perquè la franja
+no pesi. Amb el cursor a sobre o arrossegant, tota la franja es pinta amb el color de selecció
+(`Highlight`), com a Obsidian. Tot de la paleta, perquè segueixi el tema."""
 
 from __future__ import annotations
 
@@ -42,11 +44,16 @@ class NansaDivisor(QSplitterHandle):
         super().mouseReleaseEvent(event)
 
     def paintEvent(self, event) -> None:
-        if not self.ressaltada():
-            super().paintEvent(event)
-            return
         pintor = QPainter(self)
-        pintor.fillRect(self.rect(), self.palette().color(QPalette.ColorRole.Highlight))
+        if self.ressaltada():
+            pintor.fillRect(self.rect(), self.palette().color(QPalette.ColorRole.Highlight))
+        else:
+            r = self.rect()
+            if self.orientation() == Qt.Orientation.Horizontal:  # els panells, un al costat de l'altre
+                ratlla = r.adjusted(r.width() // 2, 0, -(r.width() - r.width() // 2 - 1), 0)
+            else:
+                ratlla = r.adjusted(0, r.height() // 2, 0, -(r.height() - r.height() // 2 - 1))
+            pintor.fillRect(ratlla, self.palette().color(QPalette.ColorRole.Mid))
         pintor.end()
 
 

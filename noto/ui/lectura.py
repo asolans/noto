@@ -34,17 +34,20 @@ class VistaLectura(QTextBrowser):
         self._posant_marges = False
         self.document().setDocumentMargin(MARGE)
         self.accio_obre_editor: QAction | None = None  # el document, a l'editor (al botó dret)
+        self.accio_exporta: QAction | None = None  # exportar el document (al botó dret)
 
     def contextMenuEvent(self, event) -> None:
         self.menu_contextual(event.pos()).exec(event.globalPos())
 
     def menu_contextual(self, pos) -> QMenu:
-        """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir el document a l'editor."""
+        """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir el document a l'editor i
+        exportar-lo."""
         menu = self.createStandardContextMenu(pos)
-        a = self.accio_obre_editor
-        if a is not None and a.isEnabled() and a.isVisible():
+        sencer = [a for a in (self.accio_obre_editor, self.accio_exporta)
+                  if a is not None and a.isEnabled() and a.isVisible()]
+        if sencer:
             menu.addSeparator()
-            menu.addAction(a)
+            menu.addActions(sencer)
         return menu
 
     # -- contingut

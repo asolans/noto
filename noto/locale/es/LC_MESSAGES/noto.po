@@ -1535,6 +1535,10 @@ msgid "Endavant al panell de consulta"
 msgstr "Adelante en el panel de consulta"
 
 #: noto/ui/finestra.py
+msgid "Desplaça &junts l'editor i el panell"
+msgstr "Desplazar &juntos el editor y el panel"
+
+#: noto/ui/finestra.py
 msgid "Desa la &composició"
 msgstr "Guardar la &composición"
 
@@ -2515,6 +2519,14 @@ msgstr "No se ha encontrado ningún terminal para abrir {}."
 #: noto/ui/finestra.py
 msgid "estat"
 msgstr "estado"
+
+#: noto/ui/finestra.py
+msgid "L'editor i el panell es desplacen junts. Clic: desplaça'ls per separat."
+msgstr "El editor y el panel se desplazan juntos. Clic: desplázalos por separado."
+
+#: noto/ui/finestra.py
+msgid "L'editor i el panell es desplacen per separat. Clic: desplaça'ls junts."
+msgstr "El editor y el panel se desplazan por separado. Clic: desplázalos juntos."
 
 #: noto/ui/finestra.py
 msgid "Es veu el document formatat. Clic: mostra el text del fitxer."

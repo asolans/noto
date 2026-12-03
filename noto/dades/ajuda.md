@@ -85,7 +85,9 @@ Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un do
 l'editor i és només per llegir: el document que s'edita continua sent el de l'editor. Si
 el fitxer canvia, el panell es refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i
 Esc torna a l'editor. Amb el teclat al panell, Ctrl+F hi cerca (també en un PDF) i F3 va a la
-següent.
+següent. Si el panell mostra el mateix document que l'editor, es desplacen junts (també en
+mode lectura); el botó de la cadena de la capçalera ho desactiva, per llegir una altra part
+del document mentre escrius.
 
 El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, ⇄
 el porta a l'altre costat de l'editor (esquerra o dreta) i ⇅, a dalt o a baix: si era al

@@ -1741,7 +1741,7 @@ class PanellDeConsulta(BaseFinestra):
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
                   if b.defaultAction() is not None and not b.defaultAction().objectName().startswith("_q_")}
-        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "obre_consulta_a_editor", "consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
+        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "obre_consulta_a_editor", "sincronitza_consulta", "consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -2437,6 +2437,24 @@ class CompilacioUI(BaseFinestra):
         self.assertNotIn("# Pròleg", text)  # el títol és a les metadades
         self.assertNotIn("Lorem ipsum dolor sit amet, consectetur", text)  # només aquest capítol
         self.assertEqual(c.cami.read_bytes(), abans)
+
+    def test_exporta_des_del_panell_de_consulta(self):
+        """Botó dret del panell (lectura i text): el document del panell, no el de l'editor."""
+        from noto.nucli import compilacio as comp
+        anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")
+        self.f._posa_mode_lectura(True)
+        self.f.consulta_element(anna)
+        exporta = self.f.a_exporta_consulta
+        self.assertIn(exporta, self.f.consulta.lectura.menu_contextual(QPoint(5, 5)).actions())
+        self.assertIn(exporta, self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
+        self.assertNotIn(self.f.accions["exporta_document"], self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
+        desti = self.tmp / "anna-panell.md"
+        demanat = []
+        self.f.demana_exportacio = lambda e: demanat.append(e) or (comp.Opcions(), desti)
+        exporta.trigger()
+        self.assertEqual(demanat, [anna])
+        self.assertIn("Anna", desti.read_text(encoding="utf-8"))
+        self.assertIsNot(self.f.element, anna)
 
     def test_exporta_una_fitxa(self):
         from noto.nucli import compilacio as comp
@@ -4797,6 +4815,8 @@ class VisorAlPanell(BaseFinestra):
     def test_desa_i_restaura_la_composicio(self):
         escriu_pdf(self.vault / "Fonts/Llarg.pdf", 12)
         f = self.f
+        f.resize(1300, 800)  # que l'editor no quedi per sota de la seva amplada mínima
+        QApplication.processEvents()
         self.assertFalse(f.restaura_composicio())  # encara no n'hi ha cap
         capitol = f.projecte.capitols[1]
         self.assertTrue(f.obre_element(capitol))
@@ -6073,3 +6093,111 @@ class PortarAlProjecte(BaseVault):
         d.c_grup.setCurrentIndex(0)
         self.assertEqual(d.avis.text(), "Es farà un capítol nou.")
         d.deleteLater()
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class DesplacamentSincronitzat(BaseFinestra):
+    """El mateix document a l'editor i al panell de consulta es desplacen junts (§24)."""
+
+    def prepara(self):
+        cami = self.projecte / "manuscrit" / "10-lorem-ipsum.md"
+        paraules = ["lorem", "**ipsum**", "dolor", "[[Anna Puig]]", "sit", "amet"]
+        pars = [f"Paràgraf {i}: " + " ".join(paraules[(i * 7 + j) % 6] for j in range(50)) for i in range(120)]
+        cami.write_text(cami.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + "\n\n".join(pars) + "\n",
+                        encoding="utf-8", newline="\n")
+
+    def setUp(self):
+        super().setUp()
+        self.f.resize(1300, 800)
+        self.f.show()
+        self.c = next(c for c in self.f.projecte.capitols if c.cami.name == "10-lorem-ipsum.md")
+        self.f.obre_element(self.c)
+
+    def dalt(self, vista):
+        """El número del paràgraf que la vista té a dalt de tot."""
+        import re
+        text = vista.cursorForPosition(QPoint(5, 8)).block().text()
+        trobat = re.match(r"Paràgraf (\d+)", text)
+        return int(trobat.group(1)) if trobat else None
+
+    def mou(self, vista, proporcio):
+        barra = vista.verticalScrollBar()
+        barra.setValue(int(barra.maximum() * proporcio))
+        self.espera()
+
+    def espera(self):
+        """Després d'obrir o d'escriure, el panell segueix l'editor quan s'atura (`_t_sincronia`)."""
+        QApplication.processEvents()
+        if self.f._t_sincronia.isActive():
+            QTest.qWait(self.f._t_sincronia.interval() + 50)
+
+    def comprova(self, lectura):
+        self.f._posa_mode_lectura(lectura)
+        self.f.consulta_element(self.c)
+        QApplication.processEvents()
+        panell = self.f.consulta._vista_de_text()
+        for proporcio in (0.25, 0.5, 0.8):
+            self.mou(self.f.editor, proporcio)
+            self.assertIsNotNone(self.dalt(self.f.editor))
+            self.assertEqual(self.dalt(panell), self.dalt(self.f.editor))
+        # Des del panell, quan l'usuari hi és (el teclat o el ratolí).
+        panell.setFocus()
+        self.mou(panell, 0.4)
+        self.assertEqual(self.dalt(self.f.editor), self.dalt(panell))
+
+    def test_en_mode_text(self):
+        self.comprova(lectura=False)
+
+    def test_en_mode_lectura(self):
+        self.comprova(lectura=True)
+
+    def test_mentre_s_escriu_quan_s_atura(self):
+        """Escriure canvia l'editor: no es refà l'índex a cada desplaçament, sinó en aturar-se."""
+        self.f.consulta_element(self.c)
+        self.mou(self.f.editor, 0.3)
+        self.f.editor.textCursor().insertText("x")
+        barra = self.f.editor.verticalScrollBar()
+        barra.setValue(int(barra.maximum() * 0.6))
+        QApplication.processEvents()
+        self.assertTrue(self.f._t_sincronia.isActive())
+        self.espera()
+        self.assertEqual(self.dalt(self.f.consulta._vista_de_text()), self.dalt(self.f.editor))
+
+    def test_es_pot_desactivar(self):
+        boto = self.f.consulta.botons["sincronitza_consulta"]
+        self.f.consulta_element(self.c)
+        self.assertTrue(boto.isVisibleTo(self.f.consulta))
+        self.assertIn("es desplacen junts", self.f.a_sincronia.toolTip())
+        self.f.a_sincronia.trigger()
+        self.mou(self.f.editor, 0.6)
+        self.assertNotEqual(self.dalt(self.f.consulta._vista_de_text()), self.dalt(self.f.editor))
+        self.f.a_sincronia.trigger()  # en tornar-la a marcar, el panell va on és l'editor
+        self.espera()
+        self.assertEqual(self.dalt(self.f.consulta._vista_de_text()), self.dalt(self.f.editor))
+
+    def test_nomes_amb_el_mateix_document(self):
+        altre = next(c for c in self.f.projecte.capitols if c is not self.c)
+        self.f.consulta_element(altre)
+        QApplication.processEvents()
+        self.assertFalse(self.f.consulta.botons["sincronitza_consulta"].isVisibleTo(self.f.consulta))
+        abans = self.f.consulta.editor.verticalScrollBar().value()
+        self.mou(self.f.editor, 0.5)
+        self.assertEqual(self.f.consulta.editor.verticalScrollBar().value(), abans)
+
+    def test_el_panell_no_arrossega_l_editor_si_no_hi_es_l_usuari(self):
+        self.f.consulta_element(self.c)
+        QApplication.processEvents()
+        self.f.editor.setFocus()
+        abans = self.f.editor.verticalScrollBar().value()
+        self.mou(self.f.consulta._vista_de_text(), 0.7)  # com un refresc del fitxer
+        self.assertEqual(self.f.editor.verticalScrollBar().value(), abans)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class ClausDeSincronia(unittest.TestCase):
+    def test_clau(self):
+        from noto.ui.sincronia import clau
+        self.assertEqual(clau("**Lorem** [[Anna Puig]] _dolor_ sit amet, consectetur adipiscing"),
+                         "lorem anna puig dolor sit amet")
+        self.assertEqual(clau("## Títol"), "títol")
+        self.assertEqual(clau("---"), "")

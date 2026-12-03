@@ -70,6 +70,7 @@ from ..nucli.projecte import (
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .barra_document import BarraDocument
 from .boto_nou import BotoNotaNova
+from .sincronia import Sincronia
 from .divisor import Divisor
 from .portar import DialegPortar
 from .arbre import (
@@ -116,6 +117,8 @@ VIGILA_VAULT = sys.platform != "win32"
 ESPERA_DIARI_MS = 30_000
 # La llista de marques, si es veu, es refà quan fa aquesta estona que no s'escriu.
 ESPERA_MARQUES_MS = 800
+# Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
+ESPERA_SINCRONIA_MS = 300
 
 # Mentre hi ha canvis sense desar, se'n guarda una còpia de recuperació com a molt
 # cada tants mil·lisegons, encara que no es pari d'escriure (P4).
@@ -354,6 +357,15 @@ class FinestraPrincipal(QMainWindow):
         self.pila.addWidget(self.outliner)
         # El panell de consulta (només lectura) va al costat o a sota de l'editor (P7).
         self.consulta = PanellConsulta()
+        # El mateix document a l'editor i al panell es desplacen junts (`_sincronitza`).
+        self._sincronia = Sincronia()
+        self._sincronitzant = False
+        # Mentre s'escriu (l'editor ha canviat i caldria refer-ne l'índex), quan s'atura.
+        self._t_sincronia = QTimer(self, singleShot=True, interval=ESPERA_SINCRONIA_MS)
+        self._t_sincronia.timeout.connect(lambda: self._sincronitza(True, ara=True))
+        self.editor.verticalScrollBar().valueChanged.connect(lambda: self._sincronitza(True))
+        for vista in (self.consulta.editor, self.consulta.lectura):
+            vista.verticalScrollBar().valueChanged.connect(lambda _v, vista=vista: self._sincronitza(False, vista))
         self.consulta.tanca.connect(lambda: self.a_consulta.isChecked() and self.a_consulta.trigger())
         self.consulta.nomes_lectura.connect(lambda: self.statusBar().showMessage(
             _("El panell de consulta és només per llegir: s'escriu a l'editor."), 4000))
@@ -723,13 +735,25 @@ class FinestraPrincipal(QMainWindow):
         self.a_obre_consulta = accio("obre_consulta_a_editor", _("Obre a l'&editor"), [],
                                      self.obre_consulta_a_editor, vista)
         self.consulta.editor.accio_obre_editor = self.consulta.lectura.accio_obre_editor = self.a_obre_consulta
+        # Exportar el document del panell (un .md: no un PDF ni una imatge), al seu botó dret.
+        self.a_exporta_consulta = QAction(_("E&xporta el document…"), self)
+        self.a_exporta_consulta.triggered.connect(
+            lambda: isinstance(self.consulta.element, Element) and self.exporta_document(self.consulta.element))
+        self.consulta.editor.accio_exporta = self.consulta.lectura.accio_exporta = self.a_exporta_consulta
         # L'historial del panell: Alt+← i Alt+→ amb el teclat al panell (`PanellConsulta.eventFilter`).
         accio("consulta_enrere", _("Enrere al panell de consulta"), [], self.consulta_enrere, vista)
         accio("consulta_endavant", _("Endavant al panell de consulta"), [], self.consulta_endavant, vista)
+        # El mateix document a l'editor i al panell: es desplacen junts (`_sincronitza`).
+        self.a_sincronia = accio("sincronitza_consulta", _("Desplaça &junts l'editor i el panell"), [],
+                                 self._commuta_sincronia, vista, checkable=True)
+        self.a_sincronia.setChecked(config().value("finestra/consulta_sincronitzada", True) not in (False, "false"))
+        self._consell_sincronia(self.a_sincronia.isChecked())
         self.consulta.posa_accions(self.accions["consulta_enrere"], self.accions["consulta_endavant"],
-                                   self.a_obre_consulta, self.a_lectura_panell, self.a_consulta_costat, self.a_consulta_dalt_baix)
+                                   self.a_obre_consulta, self.a_sincronia, self.a_lectura_panell,
+                                   self.a_consulta_costat, self.a_consulta_dalt_baix)
         self._actualitza_historial_consulta()
         self.consulta.canvia.connect(self._actualitza_obre_consulta)
+        self.consulta.canvia.connect(self._alinea_consulta)
         self._actualitza_obre_consulta()
         vista.addSection(_("Composició"))
         accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
@@ -1597,6 +1621,8 @@ class FinestraPrincipal(QMainWindow):
                 self.editor.setFocus()
             self.consulta.setVisible(visible and not self.a_concentracio.isChecked())
         self._ajusta_centre()
+        if visible:
+            self._alinea_consulta()
 
     def _posa_mode_lectura(self, actiu: bool) -> None:
         """El panell de consulta en mode lectura (el document formatat, com es llegirà, §24) o
@@ -1608,6 +1634,7 @@ class FinestraPrincipal(QMainWindow):
             a.setChecked(actiu)
             a.blockSignals(False)
         self.consulta.posa_lectura(actiu)
+        self._alinea_consulta()
 
     def _consulta_lectura(self, actiu: bool) -> None:
         """Visualitza → Panell de consulta en mode lectura: en marcar-lo, el panell s'obre amb
@@ -1625,8 +1652,16 @@ class FinestraPrincipal(QMainWindow):
         e = self.consulta.element
         pot = isinstance(e, Element) and e is not self.element
         self.a_obre_consulta.setEnabled(pot)
+        if hasattr(self, "a_exporta_consulta"):
+            self.a_exporta_consulta.setEnabled(isinstance(e, Element))
         if (boto := self.consulta.botons.get("obre_consulta_a_editor")) is not None:
             boto.setVisible(pot)
+        # Desplaçar junts, només amb el mateix document (de text) a tots dos llocs.
+        mateix = isinstance(e, Element) and e is self.element
+        if (boto := self.consulta.botons.get("sincronitza_consulta")) is not None:
+            boto.setVisible(mateix)
+        if mateix:
+            self._alinea_consulta()
 
     def obre_consulta_a_editor(self) -> bool:
         """El document del panell de consulta, a l'editor; el panell el continua mostrant."""
@@ -3143,10 +3178,12 @@ class FinestraPrincipal(QMainWindow):
             return None
         return dialeg.valors()
 
-    def exporta_document(self) -> bool:
+    def exporta_document(self, element: Element | None = None) -> bool:
         """Fitxer → Exporta el document (i el menú del botó dret de l'editor): el document de
-        l'editor, sol, en el format que es triï (§13). No desa ni toca cap fitxer (P3)."""
-        element = self.element
+        l'editor, sol, en el format que es triï (§13). Amb `element` (el botó dret del panell de
+        consulta), aquest: el del disc, o el de l'editor si és el mateix. No desa ni toca cap
+        fitxer (P3)."""
+        element = element or self.element
         if element is None:
             self.statusBar().showMessage(_("No hi ha cap document obert per exportar."), 4000)
             return False
@@ -3154,7 +3191,7 @@ class FinestraPrincipal(QMainWindow):
         if valors is None:
             return False
         opcions, desti = valors
-        if self.editor.document().isModified():
+        if element is self.element and self.editor.document().isModified():
             self._sincronitza_model()  # el que es veu a l'editor, encara que no s'hagi desat
         if not self._desti_md_valid(desti, _("Exporta el document")):
             return False
@@ -4230,6 +4267,53 @@ class FinestraPrincipal(QMainWindow):
             if (trobat := busca()) is not None:
                 return trobat
         return None
+
+    # -- desplaçar junts l'editor i el panell
+
+    def _sincronia_activa(self) -> bool:
+        """Amb el mateix document (un .md, no un PDF ni una imatge) a l'editor i al panell,
+        tots dos a la vista, i l'opció marcada."""
+        e = self.consulta.element
+        return (self.a_sincronia.isChecked() and isinstance(e, Element) and e is self.element
+                and not self.consulta.isHidden() and not self.outliner_visible())
+
+    def _sincronitza(self, des_de_l_editor: bool, vista=None, ara: bool = False) -> None:
+        """Una de les dues vistes s'ha desplaçat: l'altra la segueix. Des del panell, només si
+        l'ha desplaçat l'usuari (hi té el ratolí o el teclat), no si s'ha refrescat sol."""
+        if self._sincronitzant or not self._sincronia_activa():
+            return
+        panell = self.consulta._vista_de_text()
+        if not des_de_l_editor and (vista is not panell or not (panell.underMouse() or panell.hasFocus())):
+            return
+        if des_de_l_editor and not ara and not self._sincronia.al_dia(self.editor.document()):
+            self._t_sincronia.start()  # s'està escrivint: quan s'aturi
+            return
+        self._sincronitzant = True
+        try:
+            if des_de_l_editor:
+                self._sincronia.segueix(self.editor, panell)
+            else:
+                self._sincronia.segueix(panell, self.editor)
+        finally:
+            self._sincronitzant = False
+
+    def _alinea_consulta(self) -> None:
+        """El panell, on és l'editor (en posar-hi el document, canviar el mode o tornar a
+        marcar l'opció), quan Qt ja l'ha maquetat."""
+        if hasattr(self, "_sincronia"):
+            QTimer.singleShot(0, lambda: self._sincronitza(True))
+
+    def _commuta_sincronia(self, actiu: bool) -> None:
+        config().setValue("finestra/consulta_sincronitzada", actiu)
+        self._consell_sincronia(actiu)
+        if actiu:
+            self._alinea_consulta()
+
+    def _consell_sincronia(self, actiu: bool) -> None:
+        self.a_sincronia.setToolTip(
+            _("L'editor i el panell es desplacen junts. Clic: desplaça'ls per separat.") if actiu
+            else _("L'editor i el panell es desplacen per separat. Clic: desplaça'ls junts.")
+        )
 
     def _consell_lectura(self, actiu: bool) -> None:
         """El botó del mode del panell de consulta diu què es veu i què fa el clic (la icona
