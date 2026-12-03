@@ -9,6 +9,8 @@ con cualquier editor de texto. Las carpetas de los grupos conservan su nombre en
 Un clic en el árbol abre el documento y te deja en el árbol, para continuar con ↑ ↓; el
 doble clic o Intro entran a escribir. El árbol siempre marca el documento abierto. La barra
 espaciadora abre o cierra el nodo seleccionado (un grupo, un capítulo con escenas, una carpeta).
+Los grupos y las carpetas del vault también se abren y se cierran con un clic; un capítulo,
+que el clic abre en el editor, se despliega con la flecha.
 
 Sin ningún documento abierto, en medio del editor está el botón *Nota nueva*: al pulsarlo,
 eliges qué creas (un capítulo, una ficha de un grupo, una idea o, si el proyecto tiene vault,

@@ -87,6 +87,11 @@ class ArbreProjecte(QTreeWidget):
         self.per_obrir: QTreeWidgetItem | None = None
         self._t_obre = QTimer(self, singleShot=True, interval=ESPERA_OBRE_MS)
         self._t_obre.timeout.connect(self._obre_en_arrossegar)
+        # Un clic obre o tanca els contenidors (grups i carpetes del vault); els documents, amb
+        # fills o sense, s'obren a l'editor i es despleguen amb la fletxa o la barra espaiadora.
+        # Sense el doble clic de Qt, que tornaria a tancar el que el primer clic ha obert.
+        self.setExpandsOnDoubleClick(False)
+        self.itemClicked.connect(lambda item, _col: self.plega_o_desplega(item))
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.menu_demanat.emit(self.viewport().mapToGlobal(pos)))
 
@@ -102,6 +107,18 @@ class ArbreProjecte(QTreeWidget):
         actual = self.currentItem()
         if event.key() in self.TECLES_NAVEGACIO and actual is not None and actual is not abans:
             self.navegat.emit(actual)
+
+    @classmethod
+    def es_contenidor(cls, item: QTreeWidgetItem) -> bool:
+        """Un grup o una carpeta del vault: no és cap document que s'obri."""
+        if item.data(0, ROL_ELEMENT) is not None:
+            return False
+        entrada = cls._entrada(item)
+        return entrada is None or entrada.carpeta
+
+    def plega_o_desplega(self, item: QTreeWidgetItem) -> None:
+        if item.childCount() and self.es_contenidor(item):
+            item.setExpanded(not item.isExpanded())
 
     # -- marques dels elements
 

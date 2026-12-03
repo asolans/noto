@@ -1606,6 +1606,33 @@ class NavegacioArbre(BaseFinestra):
         self.f.obre_seleccionat()
         self.assertIs(self.f.element, abans)
 
+    def clica(self, item, doble=False):
+        self.f.arbre.scrollToItem(item)
+        centre = self.f.arbre.visualItemRect(item).center()
+        QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton, pos=centre)
+        if doble:  # el segon clic d'un doble clic: Qt no hi emet `itemClicked`
+            QTest.mouseDClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton, pos=centre)
+
+    def test_un_clic_obre_i_tanca_els_grups(self):
+        grup = self.f.arbre.topLevelItem(1)  # «llocs»
+        abans = self.f.element
+        estat = grup.isExpanded()
+        self.clica(grup)
+        self.assertEqual(grup.isExpanded(), not estat)
+        self.clica(grup)
+        self.assertEqual(grup.isExpanded(), estat)
+        self.clica(grup, doble=True)  # el doble clic no el torna a tancar
+        self.assertEqual(grup.isExpanded(), not estat)
+        self.assertIs(self.f.element, abans)
+
+    def test_un_clic_no_desplega_el_capitol(self):
+        lorem = self.capitol("10-lorem-ipsum.md")
+        item = self.f._items[id(lorem)]
+        item.setExpanded(False)
+        self.clica(item)
+        self.assertIs(self.f.element, lorem)
+        self.assertFalse(self.f._items[id(lorem)].isExpanded())  # les escenes, amb la fletxa
+
     def test_retorn_i_esc_tornen_a_l_editor(self):
         self.prem(Qt.Key.Key_Down)
         QTest.keyClick(self.f.arbre, Qt.Key.Key_Return)
@@ -3735,6 +3762,20 @@ class VaultDeRecerca(BaseVault):
         self.assertIn("Llibre", self.f.windowTitle())
         self.f._item_activat(nota)
         self.assertIs(self.f.element, self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))  # el mateix objecte
+
+    def test_un_clic_obre_i_tanca_les_carpetes(self):
+        self.tria()
+        self.f.show()
+        g = self.grup_recerca()
+        g.setExpanded(True)
+        fonts = self.fill(g, "Fonts")
+        self.assertFalse(fonts.isExpanded())
+        for expandida in (True, False):
+            self.f.arbre.scrollToItem(fonts)
+            QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton,
+                             pos=self.f.arbre.visualItemRect(fonts).center())
+            self.assertEqual(fonts.isExpanded(), expandida)
+        self.fill(fonts, "Article.pdf")  # s'ha llegit en desplegar-la
 
     def obre_nota(self, relatiu="Idea.md"):
         self.tria()

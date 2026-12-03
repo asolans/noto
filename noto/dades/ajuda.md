@@ -8,6 +8,8 @@ qualsevol editor de text.
 Un clic a l'arbre obre el document i et deixa a l'arbre, per continuar amb ↑ ↓; el doble
 clic o Retorn hi entren a escriure. L'arbre sempre marca el document obert. La barra
 espaiadora obre o tanca el node seleccionat (un grup, un capítol amb escenes, una carpeta).
+Els grups i les carpetes del vault també s'obren i es tanquen amb un clic; un capítol, que
+el clic obre a l'editor, es desplega amb la fletxa.
 
 Sense cap document obert, al mig de l'editor hi ha el botó *Nota nova*: en prémer-lo, tries
 què crees (un capítol, una fitxa d'un grup, una idea o, si el projecte té vault, una nota a
