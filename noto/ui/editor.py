@@ -1,7 +1,7 @@
 """Editor de prosa: `QPlainTextEdit` amb Markdown viu i una columna de text centrada.
 
 Markdown viu vol dir que els signes es veuen atenuats però no s'amaguen (P8):
-el text de la pantalla és exactament el del fitxer. L'excepció, si es vol, són els `#`
+el text de la pantalla és exactament el del fitxer. L'excepció, que es pot apagar, són els `#`
 dels títols, que s'amaguen fora de la línia del cursor (`Editor.posa_amaga_titols`).
 """
 

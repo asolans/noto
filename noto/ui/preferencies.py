@@ -63,7 +63,7 @@ class Preferencies:
     espai_paragrafs: int = ESPAI_PARAGRAFS  # % d'una línia; 0: cap
     plega_capcalera: bool = False  # la capçalera YAML, plegada a l'editor (només la vista)
     mostra_imatges: bool = True  # les imatges ![[…]], sota la línia (només la vista)
-    amaga_titols: bool = False  # els # dels títols, amagats fora de la línia del cursor (només la vista)
+    amaga_titols: bool = True  # els # dels títols, amagats fora de la línia del cursor (només la vista)
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False

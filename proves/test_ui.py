@@ -3592,11 +3592,15 @@ class TitolsSenseCoixinets(BaseFinestra):
         cursor.setPosition(self.ed.document().findBlockByNumber(numero).position() + columna)
         self.ed.setTextCursor(cursor)
 
+    def test_per_defecte_s_amaguen(self):
+        from noto.ui.preferencies import Preferencies
+        self.assertTrue(Preferencies().amaga_titols)
+
     def test_s_amaguen_fora_de_la_linia_del_cursor(self):
         from noto.ui.preferencies import Preferencies
         text = self.ed.text_cru()
         self.ves_a(self.titol + 5)
-        self.assertEqual(self.amagat(self.titol), 0)  # per defecte es veuen (P8)
+        self.assertEqual(self.amagat(self.titol), 0)  # apagat (el setUp)
         self.f.accions["amaga_titols"].trigger()
         self.assertTrue(Preferencies.llegeix().amaga_titols)
         self.assertEqual(self.amagat(self.titol), 2)  # «# »
