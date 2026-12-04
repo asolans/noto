@@ -56,6 +56,10 @@ La línea de comentario justo debajo, si la hay, son los metadatos de la escena.
 (`pov`, `lloc`, `data`…) son las del formato y van en catalán. También se pueden cambiar en
 el panel de metadatos (F9).
 
+Si se quiere, el editor oculta los `#` de los títulos, como Obsidian, y solo los muestra
+cuando el cursor está en la línea del título (*Ver → Oculta los # de los títulos*, o en
+Preferencias → Editor). El archivo no cambia.
+
 ## Buscar en todo el proyecto
 
 *Editar → Buscar en todo el proyecto…* (Ctrl+Mayús+I) busca en todos los capítulos y fichas,

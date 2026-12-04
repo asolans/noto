@@ -686,6 +686,10 @@ class FinestraPrincipal(QMainWindow):
             lambda v: self._canvia_preferencia("mostra_imatges", v), vista, checkable=True,
         )
         self.a_mostra_imatges.toggled.connect(self._consell_imatges)
+        self.a_amaga_titols = accio(
+            "amaga_titols", _("Amaga els # dels &títols"), [],
+            lambda v: self._canvia_preferencia("amaga_titols", v), vista, checkable=True,
+        )
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
@@ -1128,6 +1132,8 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
         self.editor.posa_mostra_imatges(p.mostra_imatges)
         self.consulta.editor.posa_mostra_imatges(p.mostra_imatges)
+        self.editor.posa_amaga_titols(p.amaga_titols)
+        self.consulta.editor.posa_amaga_titols(p.amaga_titols)
         self.aplica_mida_interficie(p.mida_interficie)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
@@ -1143,6 +1149,7 @@ class FinestraPrincipal(QMainWindow):
             (self.a_enfocament, p.enfocament),
             (self.a_plega_capcalera, p.plega_capcalera),
             (self.a_mostra_imatges, p.mostra_imatges),
+            (self.a_amaga_titols, p.amaga_titols),
         ):
             accio_.blockSignals(True)
             accio_.setChecked(valor)

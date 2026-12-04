@@ -53,6 +53,10 @@ Un títol de tres coixinets obre una escena, fins al títol següent:
 La línia de comentari just a sota, si n'hi ha, són les metadades de l'escena. També es
 poden canviar al panell de metadades (F9).
 
+Si es vol, l'editor amaga els `#` dels títols, com Obsidian, i només els mostra quan el
+cursor és a la línia del títol (*Visualitza → Amaga els # dels títols*, o a Preferències →
+Editor). El fitxer no canvia.
+
 ## Cerca a tot el projecte
 
 *Edita → Cerca a tot el projecte…* (Ctrl+Maj+I) cerca a tots els capítols i fitxes, també

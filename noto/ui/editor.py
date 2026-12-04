@@ -1,7 +1,8 @@
 """Editor de prosa: `QPlainTextEdit` amb Markdown viu i una columna de text centrada.
 
 Markdown viu vol dir que els signes es veuen atenuats però no s'amaguen (P8):
-el text de la pantalla és exactament el del fitxer.
+el text de la pantalla és exactament el del fitxer. L'excepció, si es vol, són els `#`
+dels títols, que s'amaguen fora de la línia del cursor (`Editor.posa_amaga_titols`).
 """
 
 from __future__ import annotations
@@ -79,6 +80,9 @@ MAX_IMATGES_EN_MEMORIA = 48
 # Una capçalera més llarga que això no es plega (seria un fitxer sense tancar el `---`).
 MAX_LINIES_CAPCALERA = 500
 
+# La mida dels `#` amagats dels títols: no ocupen gairebé gens, i el títol queda alineat a l'esquerra.
+MIDA_AMAGAT = 0.1
+
 # Propietat dels formats on el corrector no ha de mirar (codi, enllaços…).
 NO_CORREGIR = QTextFormat.Property.UserProperty + 1
 
@@ -96,6 +100,9 @@ class Ressaltador(QSyntaxHighlighter):
         super().__init__(document)
         self.tocats: int | None = None
         self.corrector: Diccionari | None = None
+        # Els `#` dels títols, amagats fora de la línia del cursor (la de `bloc_cursor`, que posa l'editor).
+        self.amaga_titols = False
+        self.bloc_cursor = -1
         self.actualitza_colors()
 
     def actualitza_colors(self) -> None:
@@ -151,6 +158,8 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_per_fer = fmt(self.vermell, negreta=True, corregir=False)  # TODO i [?]
         self.f_negreta = fmt(propis.get("negreta"), negreta=True)
         self.f_cursiva = fmt(propis.get("cursiva"), cursiva=True)
+        self.f_amagat = fmt(QColor(0, 0, 0, 0), corregir=False)
+        self.f_amagat.setFontPointSize(MIDA_AMAGAT)
         self.rehighlight()
 
     # -- ressaltat per línia
@@ -193,6 +202,14 @@ class Ressaltador(QSyntaxHighlighter):
         self._en_linia(text)
         self._multilinia(text, anterior)
         self._corregeix(text)
+        if m and self.amaga_titols and bloc != self.bloc_cursor and m.group(2).strip():
+            # Els `#` i l'espai que els separa del títol (si només hi ha `#`, es veuen).
+            self.setFormat(0, len(m.group(1)) + 1, self.f_amagat)
+
+    def te_titol_amagat(self, text: str) -> bool:
+        """Si la línia és un títol a qui s'amaguen els `#` quan el cursor no hi és."""
+        m = _RE_TITOL.match(text)
+        return bool(m and m.group(2).strip())
 
     def _corregeix(self, text: str) -> None:
         if self.corrector is None:
@@ -557,6 +574,7 @@ class Editor(QPlainTextEdit):
         self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
         self._plegat = None  # els blocs nous es veuen tots
         self._oblida_imatges()  # un altre document: els destins es tornen a resoldre
+        self.ressaltador.bloc_cursor = 0  # on queda el cursor després de setPlainText
         self.setPlainText(text)  # les separacions s'amaguen en el canvi (_canvi_separacions)
         self.document().setModified(False)
         self._t_plegat.stop()
@@ -629,6 +647,54 @@ class Editor(QPlainTextEdit):
         return QRect(r.right() + mides.horizontalAdvance("  "), r.top(), amplada, r.height())
 
     # -- imatges `![[…]]` sota la línia (§6 bis)
+
+    # -- títols sense els `#` fora de la línia del cursor
+
+    def posa_amaga_titols(self, actiu: bool) -> None:
+        """Amaga els `#` dels títols (i l'espai que els segueix) llevat de la línia del cursor,
+        com Obsidian. El text no canvia: només la vista. Els `#` amagats fan un punt de mida i
+        són transparents, i el títol queda alineat a l'esquerra; en entrar-hi es tornen a veure."""
+        r = self.ressaltador
+        if r.amaga_titols == actiu:
+            return
+        r.amaga_titols = actiu
+        r.bloc_cursor = self.textCursor().blockNumber()
+        bloc, titols = self.document().firstBlock(), []
+        while bloc.isValid():
+            if bloc.userState() not in (YAML, CODI) and r.te_titol_amagat(bloc.text()):
+                titols.append(bloc)
+            bloc = bloc.next()
+        self._ressalta_sense_avisar(titols)
+
+    def _titol_del_cursor(self) -> None:
+        """El cursor ha canviat de línia: els `#` de la que deixa s'amaguen i els de la nova es veuen.
+
+        Només es tornen a ressaltar aquestes dues línies, i només si són títols. Amb els senyals
+        del document blocats: el text no ha canviat, i el desat, el recompte o la cerca no s'han
+        d'assabentar de res. La maquetació sí que es refà (no és un senyal del document).
+        """
+        r = self.ressaltador
+        nou = self.textCursor().blockNumber()
+        anterior, r.bloc_cursor = r.bloc_cursor, nou
+        if anterior == nou:
+            return
+        doc = self.document()
+        self._ressalta_sense_avisar([b for b in (doc.findBlockByNumber(anterior), doc.findBlockByNumber(nou))
+                                     if b.isValid() and r.te_titol_amagat(b.text())])
+
+    def _ressalta_sense_avisar(self, blocs) -> None:
+        """Torna a ressaltar aquests blocs (només el format, no el text) sense els senyals del document."""
+        if not blocs:
+            return
+        r, doc = self.ressaltador, self.document()
+        tocats = r.tocats
+        doc.blockSignals(True)
+        try:
+            for bloc in blocs:
+                r.rehighlightBlock(bloc)
+        finally:
+            doc.blockSignals(False)
+            r.tocats = tocats
 
     def posa_mostra_imatges(self, actiu: bool) -> None:
         """Mostra (o deixa de mostrar) les imatges `![[…]]` sota la línia on són. El text no
@@ -1192,6 +1258,8 @@ class Editor(QPlainTextEdit):
         if self._surt_de_la_separacio():
             return  # setTextCursor torna a cridar aquest mètode
         self._pos_anterior = self.textCursor().position()
+        if self.ressaltador.amaga_titols:
+            self._titol_del_cursor()
         if self.plega_capcalera or self._plegat is not None:
             self._actualitza_plegat()
         if self.maquetacio.bloc_nou >= 0 and self.textCursor().blockNumber() != self.maquetacio.bloc_nou:

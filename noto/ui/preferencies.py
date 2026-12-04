@@ -63,6 +63,7 @@ class Preferencies:
     espai_paragrafs: int = ESPAI_PARAGRAFS  # % d'una línia; 0: cap
     plega_capcalera: bool = False  # la capçalera YAML, plegada a l'editor (només la vista)
     mostra_imatges: bool = True  # les imatges ![[…]], sota la línia (només la vista)
+    amaga_titols: bool = False  # els # dels títols, amagats fora de la línia del cursor (només la vista)
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -93,6 +94,7 @@ class Preferencies:
         "espai_paragrafs": "editor/espai_paragrafs",
         "plega_capcalera": "editor/plega_capcalera",
         "mostra_imatges": "editor/mostra_imatges",
+        "amaga_titols": "editor/amaga_titols",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "maquina_mode": "editor/maquina_mode",
@@ -222,6 +224,9 @@ class DialegPreferencies(QDialog):
         self.imatges = QCheckBox(_("Mostra les imatges ![[…]] sota la línia"))
         self.imatges.setToolTip(_("El text no canvia: la imatge es veu sota la línia, dins dels marges."))
         f.addRow(self.imatges)
+        self.titols = QCheckBox(_("Amaga els # dels títols fora de la línia del cursor"))
+        self.titols.setToolTip(_("Com a Obsidian: els # es tornen a veure quan el cursor és a la línia. El fitxer no canvia."))
+        f.addRow(self.titols)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -391,6 +396,7 @@ class DialegPreferencies(QDialog):
         self.espai.setValue(p.espai_paragrafs)
         self.plega.setChecked(p.plega_capcalera)
         self.imatges.setChecked(p.mostra_imatges)
+        self.titols.setChecked(p.amaga_titols)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.maquina_mode.setCurrentIndex(max(0, self.maquina_mode.findData(p.maquina_mode)))
@@ -467,6 +473,7 @@ class DialegPreferencies(QDialog):
             espai_paragrafs=self.espai.value(),
             plega_capcalera=self.plega.isChecked(),
             mostra_imatges=self.imatges.isChecked(),
+            amaga_titols=self.titols.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             maquina_mode=self.maquina_mode.currentData(),

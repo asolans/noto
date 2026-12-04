@@ -1475,6 +1475,10 @@ msgid "Mostra les &imatges"
 msgstr "Mostrar las &imágenes"
 
 #: noto/ui/finestra.py
+msgid "Amaga els # dels &títols"
+msgstr "Oculta los # de los &títulos"
+
+#: noto/ui/finestra.py
 msgid "Ple&ga-ho tot"
 msgstr "Ple&garlo todo"
 
@@ -3248,6 +3252,14 @@ msgstr "Mostrar las imágenes ![[…]] bajo la línea"
 #: noto/ui/preferencies.py
 msgid "El text no canvia: la imatge es veu sota la línia, dins dels marges."
 msgstr "El texto no cambia: la imagen se ve bajo la línea, dentro de los márgenes."
+
+#: noto/ui/preferencies.py
+msgid "Amaga els # dels títols fora de la línia del cursor"
+msgstr "Oculta los # de los títulos fuera de la línea del cursor"
+
+#: noto/ui/preferencies.py
+msgid "Com a Obsidian: els # es tornen a veure quan el cursor és a la línia. El fitxer no canvia."
+msgstr "Como en Obsidian: los # vuelven a verse cuando el cursor está en la línea. El archivo no cambia."
 
 #: noto/ui/preferencies.py
 msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."

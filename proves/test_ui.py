@@ -3565,6 +3565,85 @@ class Plegar(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class TitolsSenseCoixinets(BaseFinestra):
+    """Els `#` dels títols, amagats fora de la línia del cursor (decisió del 2026-12-04)."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.ed = self.f.editor
+        self.titol = next(i for i in range(self.ed.document().blockCount())
+                          if self.ed.document().findBlockByNumber(i).text() == "# Lorem ipsum")
+        self.escena = self.titol + 2  # «### Dolor sit amet», després de la separació
+        self.f._canvia_preferencia("amaga_titols", False)  # les preferències es comparteixen entre proves
+        self.addCleanup(self.f._canvia_preferencia, "amaga_titols", False)
+
+    def amagat(self, numero: int) -> int:
+        """Quants caràcters de l'inici de la línia són amagats (0: es veuen)."""
+        from noto.ui.editor import MIDA_AMAGAT
+        bloc = self.ed.document().findBlockByNumber(numero)
+        for r in bloc.layout().formats():
+            if r.start == 0 and r.format.fontPointSize() == MIDA_AMAGAT and r.format.foreground().color().alpha() == 0:
+                return r.length
+        return 0
+
+    def ves_a(self, numero: int, columna: int = 0) -> None:
+        cursor = self.ed.textCursor()
+        cursor.setPosition(self.ed.document().findBlockByNumber(numero).position() + columna)
+        self.ed.setTextCursor(cursor)
+
+    def test_s_amaguen_fora_de_la_linia_del_cursor(self):
+        from noto.ui.preferencies import Preferencies
+        text = self.ed.text_cru()
+        self.ves_a(self.titol + 5)
+        self.assertEqual(self.amagat(self.titol), 0)  # per defecte es veuen (P8)
+        self.f.accions["amaga_titols"].trigger()
+        self.assertTrue(Preferencies.llegeix().amaga_titols)
+        self.assertEqual(self.amagat(self.titol), 2)  # «# »
+        self.assertEqual(self.amagat(self.escena), 4)  # «### »
+        canvis = []
+        self.ed.textChanged.connect(lambda: canvis.append(1))
+        self.ves_a(self.titol, 3)
+        self.assertEqual(self.amagat(self.titol), 0)  # el cursor hi és: es veuen
+        self.assertEqual(self.amagat(self.escena), 4)
+        self.ves_a(self.escena)
+        self.assertEqual(self.amagat(self.titol), 2)
+        self.assertEqual(self.amagat(self.escena), 0)
+        self.assertEqual(canvis, [])  # moure el cursor no és cap canvi del text
+        self.assertFalse(self.ed.document().isModified())
+        self.assertEqual(self.ed.text_cru(), text)
+        # Retorn al final del títol: el cursor en surt i els `#` s'amaguen.
+        self.ves_a(self.titol, len("# Lorem ipsum"))
+        QTest.keyClick(self.ed, Qt.Key.Key_Return)
+        self.assertNotEqual(self.ed.textCursor().blockNumber(), self.titol)
+        self.assertEqual(self.amagat(self.titol), 2)
+        self.ed.undo()
+        self.assertEqual(self.ed.text_cru(), text)
+        self.f.accions["amaga_titols"].trigger()
+        self.assertEqual(self.amagat(self.titol), 0)
+        self.assertEqual(self.amagat(self.escena), 0)
+
+    def test_en_obrir_un_document(self):
+        self.f.accions["amaga_titols"].trigger()
+        self.f.obre_element(self.capitol("30-consectetur.md"))
+        doc = self.ed.document()
+        titols = [i for i in range(doc.blockCount()) if doc.findBlockByNumber(i).text().startswith("#")]
+        self.assertTrue(titols)
+        actual = self.ed.textCursor().blockNumber()
+        for i in titols:
+            self.assertEqual(self.amagat(i) > 0, i != actual, doc.findBlockByNumber(i).text())
+
+    def test_un_titol_sense_text_es_veu(self):
+        self.f.accions["amaga_titols"].trigger()
+        self.ves_a(self.titol, len("# Lorem ipsum"))
+        cursor = self.ed.textCursor()
+        cursor.insertText("\n\n#")
+        numero = cursor.blockNumber()
+        self.ves_a(self.titol)
+        self.assertEqual(self.amagat(numero), 0)  # només `#`: amagar-lo deixaria una línia buida
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class PosicioDelCursor(BaseFinestra):
     def posa_cursor(self, posicio):
         cursor = self.f.editor.textCursor()

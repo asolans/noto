@@ -87,6 +87,30 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     resum_tecles("escriure al mig, màquina d'escriure", escriu(app, finestra, frase))
     finestra.editor.posa_maquina_escriure(False)
 
+    # Els `#` dels títols amagats fora de la línia del cursor: activar-ho (es torna a ressaltar
+    # tot), baixar línia a línia (passant per títols) i escriure.
+    t, _ = cronometra(lambda: (editor.posa_amaga_titols(True), app.processEvents()))
+    print(f"  {'amagar els # dels títols':<38} {ms(t)}")
+    doc = editor.document()
+    titol = next((b for b in (doc.findBlockByNumber(i) for i in range(doc.blockCount()))
+                  if b.text().startswith("#")), doc.firstBlock())
+    cursor = editor.textCursor()
+    cursor.setPosition(titol.position())
+    editor.setTextCursor(cursor)
+    app.processEvents()
+    temps = []
+    for _ in range(60):
+        inici = time.perf_counter()
+        QTest.keyClick(editor, Qt.Key.Key_Down)
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    resum_tecles("baixar una línia, títols amagats", temps)
+    cursor.setPosition(doc.characterCount() // 2)
+    cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
+    editor.setTextCursor(cursor)
+    resum_tecles("escriure al mig, títols amagats", escriu(app, finestra, frase))
+    editor.posa_amaga_titols(False)
+
     t, _ = cronometra(finestra._recompta)
     print(f"  {'recompte (en aturar-se)':<38} {ms(t)}")
     t, _ = cronometra(finestra.guarda_recuperacio)
