@@ -9,7 +9,7 @@ import unittest
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint, Qt, QUrl
-    from PySide6.QtGui import QFontMetricsF, QKeySequence, QTextCursor
+    from PySide6.QtGui import QFontMetricsF, QKeySequence, QPalette, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
         QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QToolButton,
@@ -1590,6 +1590,28 @@ class NavegacioArbre(BaseFinestra):
         self.assertEqual(linia, "### Consectetur")
         self.prem(Qt.Key.Key_Up, 3)
         self.assertEqual(self.f.element.cami.name, "5-proleg.md")
+
+    def test_fletxa_gran_plega_i_desplega(self):
+        arbre = self.f.arbre
+        self.assertGreaterEqual(arbre.indentation(), arbre.fontMetrics().height())  # prou lloc per a la fletxa
+        font = arbre.font()
+        font.setPointSizeF(font.pointSizeF() * 2)
+        arbre.setFont(font)  # el sagnat segueix la lletra
+        self.assertGreaterEqual(arbre.indentation(), arbre.fontMetrics().height())
+        item = self.f._items[id(self.capitol("10-lorem-ipsum.md"))]
+        self.assertFalse(item.isExpanded())
+        rect = arbre.visualItemRect(item)
+        fletxa = QPoint(rect.left() - arbre.indentation() // 2, rect.center().y())
+        QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
+        self.assertTrue(item.isExpanded())
+        imatge = arbre.viewport().grab().toImage()
+        text = arbre.palette().color(QPalette.ColorRole.Text)
+        rect = arbre.visualItemRect(item)
+        columna = range(rect.left() - arbre.indentation(), rect.left())
+        self.assertTrue(any(imatge.pixelColor(x, y) == text for x in columna
+                            for y in range(rect.top(), rect.bottom())))  # la fletxa és pintada
+        QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
+        self.assertFalse(item.isExpanded())
 
     def test_escena_d_un_altre_capitol(self):
         lorem = self.capitol("10-lorem-ipsum.md")

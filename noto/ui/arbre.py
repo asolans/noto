@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
+from PySide6.QtCore import QEvent, QPointF, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import QAbstractItemView, QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
 
 from ..i18n import N_, _
 from ..nucli.vault import NOTA, Entrada
@@ -20,10 +20,12 @@ ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
 ROL_GRUP = Qt.ItemDataRole.UserRole + 3  # el nom del grup a l'element de capçalera
 ROL_VAULT = Qt.ItemDataRole.UserRole + 4  # l'entrada del vault de recerca (`vault.Entrada`)
 GRUP_MANUSCRIT = "\0manuscrit"
-# El camí (UTF-8) del fitxer del vault que s'arrossega, perquè l'editor hi pugui escriure l'enllaç.
+# El cami (UTF-8) del fitxer del vault que s'arrossega, perquè l'editor hi pugui escriure l'enllaç.
 MIME_VAULT = "application/x-noto-fitxer-vault"
 # Arrossegant, una carpeta plegada s'obre si s'hi para el cursor aquesta estona.
 ESPERA_OBRE_MS = 700
+# El sagnat de cada nivell, on va la fletxa de plegar, en fracció de l'alçada de la lletra.
+SAGNAT = 1.35
 
 
 
@@ -94,6 +96,72 @@ class ArbreProjecte(QTreeWidget):
         self.itemClicked.connect(lambda item, _col: self.plega_o_desplega(item))
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.menu_demanat.emit(self.viewport().mapToGlobal(pos)))
+        self._ajusta_sagnat()
+
+    # -- fletxes de plegar
+
+    def _ajusta_sagnat(self) -> None:
+        """Prou ample perquè la fletxa (`drawBranches`) es vegi bé, i que segueixi la lletra."""
+        self.setIndentation(max(20, round(self.fontMetrics().height() * SAGNAT)))
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._ajusta_sagnat()
+
+    def drawBranches(self, pintor, rect, index) -> None:
+        """Una fletxa `>` (plegat) o `v` (obert) prou gran, en lloc del triangle petit de l'estil.
+
+        Qt reserva a l'esquerra de cada fila un sagnat per nivell, i la fletxa va a la columna
+        del darrer. L'estil hi pinta igualment les línies dels nivells de sobre (si en té), però
+        no a aquesta columna. El fons de la fila (la selecció) ja l'ha pintat `drawRow`.
+        """
+        sagnat = self.indentation()
+        columna = QRect(rect.right() - sagnat + 1, rect.top(), sagnat, rect.height())
+        if self.isRightToLeft():
+            columna.moveLeft(rect.left())
+        if rect.width() > sagnat:
+            pintor.save()
+            pintor.setClipRect(QRect(rect.left() + (sagnat if self.isRightToLeft() else 0), rect.top(),
+                                     rect.width() - sagnat, rect.height()), Qt.ClipOperation.IntersectClip)
+            super().drawBranches(pintor, rect, index)
+            pintor.restore()
+        if not self.model().hasChildren(index):
+            return
+        self._pinta_fletxa(pintor, columna, self.isExpanded(index), self._seleccionada(index))
+
+    def _seleccionada(self, index) -> bool:
+        """Si la fletxa queda sobre el color de la selecció (els estils que l'estenen al sagnat)."""
+        if not self.selectionModel().isSelected(index):
+            return False
+        return bool(self.style().styleHint(QStyle.StyleHint.SH_ItemView_ShowDecorationSelected, None, self))
+
+    def _pinta_fletxa(self, pintor, columna: QRect, oberta: bool, seleccionada: bool) -> None:
+        pal = self.palette()
+        grup = (QPalette.ColorGroup.Disabled if not self.isEnabled()
+                else QPalette.ColorGroup.Active if self.hasFocus() else QPalette.ColorGroup.Inactive)
+        rol = QPalette.ColorRole.HighlightedText if seleccionada else QPalette.ColorRole.Text
+        color = pal.color(grup, rol)
+        costat = min(columna.width(), columna.height()) * 0.42  # el quadrat on s'inscriu la fletxa
+        meitat = costat / 2
+        centre = QPointF(columna.center()) + QPointF(0.5, 0.5)
+        cami = QPainterPath()
+        if oberta:  # v
+            cami.moveTo(centre + QPointF(-meitat, -meitat / 2))
+            cami.lineTo(centre + QPointF(0, meitat / 2))
+            cami.lineTo(centre + QPointF(meitat, -meitat / 2))
+        else:  # > (o < d'esquerra a dreta)
+            sentit = -1 if self.isRightToLeft() else 1
+            cami.moveTo(centre + QPointF(-meitat / 2 * sentit, -meitat))
+            cami.lineTo(centre + QPointF(meitat / 2 * sentit, 0))
+            cami.lineTo(centre + QPointF(-meitat / 2 * sentit, meitat))
+        pintor.save()
+        pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pintor.setPen(QPen(color, max(1.5, costat / 5), Qt.PenStyle.SolidLine,
+                           Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        pintor.setBrush(Qt.BrushStyle.NoBrush)
+        pintor.drawPath(cami)
+        pintor.restore()
 
     def keyPressEvent(self, event) -> None:
         actual = self.currentItem()
