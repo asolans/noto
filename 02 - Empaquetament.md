@@ -12,7 +12,7 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 
 ## Publicar una versió
 
-Les versions es publiquen com a *releases* del repositori privat [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`, i cada versió surt alhora per a Linux i per a Windows (decidit el 2026-11-23). La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/io.github.asolans.Noto.metainfo.xml`.
+Les versions es publiquen com a *releases* del repositori públic [asolans/noto](https://github.com/asolans/noto), amb l'etiqueta `vX.Y.Z`, i cada versió surt alhora per a Linux i per a Windows (decidit el 2026-11-23). La versió s'escriu a `pyproject.toml`, `noto/__init__.py`, `empaquetament/windows/noto.iss` i una línia nova a `empaquetament/linux/io.github.asolans.Noto.metainfo.xml`.
 
 Passos:
 1. Les proves passen a Linux i a Windows (a la màquina virtual, `proves.ps1`; vegeu *Provar a Windows*).
@@ -63,6 +63,7 @@ El paquet Flatpak s'instal·la amb `flatpak install --user noto-X.Y.Z-x86_64.fla
 | 0.12.0 | 2026-12-01 | Beta, la primera amb **paquet `.deb`** per a Debian 13 (amb el PySide6 de Debian). **Vista de lectura** al panell de consulta (Ctrl+Alt+L): un capítol com quedarà compilat, una fitxa o una nota formatada, amb enllaços que es poden seguir i **historial** (Enrere i Endavant). **Recerca**: citar el PDF a la nota (Ctrl+Alt+Q), cercar al panell de consulta (també dins dels PDF), cercar a Internet el text seleccionat, i l'arbre del vault es posa al dia sol. **Escriptura i compilació**: substituir a tot el projecte (Ctrl+Alt+H), triar quins capítols es compilen, salt de pàgina entre capítols, exportar només el document obert; l'estat de diverses files de l'outliner alhora. Tema Fosc més clar i tema nou Contrast alt; divisors més gruixuts; botó per tancar el document. |
 | 0.13.0 | 2026-12-02 | Beta, la primera **en castellà**: idioma de la interfície triable a Preferències → Aparença (el del sistema per defecte), amb la interfície, el manual i les plantilles traduïts; un projecte nou en castellà porta els estats i el primer capítol en castellà. **Panell de consulta**: *Veure* (abans *Llegeix el document al panell*) i *Obre a l'editor*, per anar i tornar entre l'editor i la visualització. Si el document obert canvia al disc, s'incorpora sense preguntar (el que no s'havia desat va a les instantànies). *Suprimeix* en lloc de *Retira a la paperera*; tancar el document des del botó dret; a l'arbre, una carpeta plegada s'obre si s'hi atura el cursor en arrossegar, i la selecció segueix el que s'ha mogut. |
 | 0.14.0 | 2026-12-03 | Beta. **Panell de consulta**: el mateix document a l'editor i al panell es desplacen junts, en mode text i en mode lectura (es pot desactivar amb el botó de la cadena); *Exporta el document…* al botó dret del panell; icones separades per al panell (el llibre), *Veure* (l'ull) i el mode del panell. **Editor**: el botó dret ja no tanca el document, sinó que tanca o obre el capítol (el candau); *Veure* a la barra del document; amb l'editor buit, un botó *Nota nova* per crear un capítol, una fitxa, una idea o una nota del vault. **Arbre**: un clic obre i tanca els grups i les carpetes del vault; *Veure* al menú del botó dret. Divisors més amples i fàcils d'agafar. |
+| 0.15.0 | 2026-12-05 | Beta, la darrera abans d'una temporada d'ús (sense funcions noves, només retocs). **Cercar a la vista de lectura** (Ctrl+F i F3 amb el teclat al panell). **Editor**: els `#` dels títols s'amaguen fora de la línia del cursor, com a Obsidian (facultatiu, actiu per defecte). **Arbre**: fletxes de plegar més grans. L'instal·lador de Windows demana com a mínim Windows 10 1809, el que necessita Qt 6. |
 
 **Per passar a beta** (decidit el 2026-11-21), la beta ha de fer tot el que diuen els principis i només li ha de faltar polir errors:
 
@@ -187,7 +188,7 @@ L'executable arrenca i s'hi pot obrir un projecte, escriure i desar (*verificat 
 
 Una tercera feina passa les proves en un contenidor Debian 13 amb el PySide6 del sistema (6.8), el que fa servir el `.deb` (pypdfium2, amb pip).
 
-No substitueix la màquina virtual: no prova la interfície a mà, ni el paquet, ni l'instal·lador. En un repositori privat, els minuts de Windows compten el doble dels 2.000 gratuïts al mes.
+No substitueix la màquina virtual: no prova la interfície a mà, ni el paquet, ni l'instal·lador.
 
 ## Provar a Windows
 
