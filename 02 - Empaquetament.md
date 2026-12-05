@@ -7,6 +7,7 @@ Com es construeix Noto per a cada sistema. Segueix P10: l'usuari no ha d'instal�
 | Linux | Flatpak (`io.github.asolans.Noto`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Linux | Carpeta de PyInstaller (`dist/noto/`) | Construït i provat a Debian 13 amb GNOME i Wayland. |
 | Debian 13 i derivades | Paquet `.deb` amb el PySide6 de Debian | Construït i provat el 2026-12-01 a Debian 13 amb GNOME i Wayland: proves amb el PySide6 6.8 de Debian, i instal·lat amb `apt`, arrencada amb el visor de PDF. |
+| Ubuntu 24.04, Linux Mint 22 i posteriors | Paquet `.deb` autònom, amb el seu PySide6 | Fet el 2026-12-05, perquè el `.deb` de Debian no s'instal·la a Mint 22 (Ubuntu 24.04 només té el PySide6 6.6). Instal·lat amb `apt` en una arrel d'Ubuntu 24.04 (arrencada amb el visor de PDF i les proves amb el Python 3.12) i a Linux Mint 22 (màquina virtual). |
 | Windows 10/11 | PyInstaller i instal·lador d'Inno Setup | Executable i instal·lador construïts i provats a Windows 11 (2026-11-23): proves, arrencada, ús bàsic, instal·lació, corrector (català i castellà) i compilació amb pandoc. Mínim: **Windows 10 versió 1809** o posterior, de 64 bits, el que demana Qt 6 (Windows 7 i 8.1 no hi arrenquen); l'instal·lador ho comprova (`MinVersion=10.0.17763` a `noto.iss`, des de la 0.15). A Windows 10 no s'ha provat. |
 | Qualsevol | Paquet de Python (`pip install .[gui]`) | Funciona: és el que fa servir `.venv/`. |
 
@@ -16,9 +17,9 @@ Les versions es publiquen com a *releases* del repositori públic [asolans/noto]
 
 Passos:
 1. Les proves passen a Linux i a Windows (a la màquina virtual, `proves.ps1`; vegeu *Provar a Windows*).
-2. Paquets de Linux: la carpeta de PyInstaller, el Flatpak i el `.deb` (ordres de sota), comprovats amb `--prova-arrencada`; el `.deb`, instal·lat (vegeu *Linux: paquet .deb*).
+2. Paquets de Linux: la carpeta de PyInstaller, el Flatpak i els dos `.deb` (ordres de sota), comprovats amb `--prova-arrencada`; els `.deb`, instal·lats (vegeu *Linux: paquet .deb*).
 3. Paquet de Windows: a la màquina virtual, `prepara.ps1 -AmbInstallador`, que fa l'executable, en comprova l'arrencada i fa l'instal·lador amb Inno Setup. Es prova d'instal·lar-lo, obrir-lo i desinstal·lar-lo.
-4. Es commit i etiqueta la versió, i s'adjunten a la *release* tots els paquets: `noto-X.Y.Z-linux-x86_64.tar.gz`, `noto-X.Y.Z-x86_64.flatpak`, `noto_X.Y.Z-1_amd64.deb` i `noto-X.Y.Z-windows-x64.exe` (de `dist\instal-lador\` de la màquina virtual).
+4. Es commit i etiqueta la versió, i s'adjunten a la *release* tots els paquets: `noto-X.Y.Z-linux-x86_64.tar.gz`, `noto-X.Y.Z-x86_64.flatpak`, `noto_X.Y.Z-1_amd64.deb`, `noto_X.Y.Z-1_amd64_autonom.deb` i `noto-X.Y.Z-windows-x64.exe` (de `dist\instal-lador\` de la màquina virtual).
 
 Paquets de Linux (x86_64):
 
@@ -29,6 +30,7 @@ flatpak run org.flatpak.Builder --user --force-clean --repo=build/flatpak-repo \
 flatpak build-bundle build/flatpak-repo dist/noto-X.Y.Z-x86_64.flatpak io.github.asolans.Noto \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 empaquetament/deb/construeix.sh
+empaquetament/deb/construeix.sh --autonom
 ```
 
 ### Versions locals
@@ -121,6 +123,8 @@ noto-gui --prova-arrencada
 - `/usr/bin/noto` i `/usr/bin/noto-gui` són el Python del sistema (`python3 -P`) amb `/usr/lib/noto` davant. En instal·lar-lo es compilen els `.py` (`postinst`) i en treure'l s'esborra la memòria cau (`prerm`).
 - També porta el `.desktop`, la icona, el metainfo (amb la versió local, si n'hi ha), la llicència i `copyright` amb les de pypdfium2 i PDFium.
 - `Maintainer` és el nom i el correu de `git config`; es pot canviar amb `NOTO_RESPONSABLE="Nom <correu>"`.
+- **Paquet autònom** (`construeix.sh --autonom`, `dist/noto_X.Y.Z-1_amd64_autonom.deb`), afegit el 2026-12-05: per a les distribucions sense PySide6 6.8, com Ubuntu 24.04 i Linux Mint 22 (que només tenen el 6.6). Porta, a `/usr/lib/noto/`, les rodes de PySide6-Essentials i shiboken6 del manifest del Flatpak (URL i `sha256`), podades amb `empaquetament/deb/poda_pyside.py`: només els mòduls que fa servir Noto (`MODULS`: QtCore, QtGui, QtWidgets, QtSvg i QtDBus), els connectors de la llista `CONNECTORS` (xcb, Wayland, offscreen, temes, mètodes d'entrada, formats d'imatge), les traduccions `qtbase_*` i les biblioteques de Qt que tot això necessita (`readelf`). De 246 MB queden en 107; el paquet fa 27 MB. Funciona amb el Python del sistema (les rodes són `abi3`, de Python 3.10 en amunt, i `manylinux_2_34`: glibc 2.34 o posterior). Els `Depends` són les biblioteques del sistema que fan servir les de Qt (trobades amb `ldd` en una arrel d'Ubuntu 24.04), amb noms que valen també a Debian 13; el connector del tema de GTK no hi és, perquè és opcional. Es diu `noto`, com l'altre: només se'n pot tenir un d'instal·lat. Un mòdul de Qt nou que faci servir Noto s'ha d'afegir a `MODULS`, i un connector nou, a `CONNECTORS`.
+- **Provar-lo a Ubuntu 24.04 sense màquina virtual**: una arrel de `ubuntu-base-24.04.*-base-amd64.tar.gz` (cdimage.ubuntu.com), desempaquetada i oberta amb `unshare --map-auto --map-root-user` i `chroot`. Dins s'hi pot fer `apt-get install ./noto_…_autonom.deb` i `QT_QPA_PLATFORM=offscreen noto-gui --prova-arrencada`.
 - **El codi ha de funcionar amb PySide6 6.8**, que és més antic que les rodes amb què es desenvolupa (6.12). Coses que van sortir en fer-lo: `QAction.menu()` lliga el menú a l'objecte Python de l'acció i, quan aquest desapareix, invalida el menú i els submenús (es fa servir `finestra.submenus`, també a les proves); `QSortFilterProxyModel.beginFilterChange` és de Qt 6.10 (a la 6.8, `invalidateFilter`). El CI ho comprova (vegeu *Proves a GitHub*). Per passar les proves aquí amb el PySide6 de Debian sense instal·lar-lo: `apt-get download` dels paquets `python3-pyside6.*` (també `.qttest`), `libpyside6-py3-6.8` i `libshiboken6-py3-6.8`, `dpkg-deb -x` a una carpeta i `PYTHONPATH=<carpeta>/usr/lib/python3/dist-packages LD_LIBRARY_PATH=<carpeta>/usr/lib/x86_64-linux-gnu python3 -m unittest …`.
 
 ## Corrector
