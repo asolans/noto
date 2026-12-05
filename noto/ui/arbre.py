@@ -130,6 +130,35 @@ class ArbreProjecte(QTreeWidget):
             return
         self._pinta_fletxa(pintor, columna, self.isExpanded(index), self._seleccionada(index))
 
+    def _fletxa_a(self, pos) -> QTreeWidgetItem | None:
+        """La fila amb fills de la qual hi ha la fletxa a `pos` (la columna de `drawBranches`).
+
+        No es pot deixar a Qt: decideix on és la fletxa amb `SE_TreeViewDisclosureItem` de
+        l'estil, i n'hi ha (el de Windows) que la fan més petita que la que es pinta."""
+        item = self.itemAt(pos)
+        if item is None or not item.childCount():
+            return None
+        rect = self.visualItemRect(item)
+        sagnat = self.indentation()
+        esquerra = rect.right() + 1 if self.isRightToLeft() else rect.left() - sagnat
+        return item if esquerra <= pos.x() < esquerra + sagnat else None
+
+    def mousePressEvent(self, event) -> None:
+        item = self._fletxa_a(event.position().toPoint()) if event.button() == Qt.MouseButton.LeftButton else None
+        if item is not None:
+            item.setExpanded(not item.isExpanded())
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        """Un doble clic a la fletxa no obre el document: el segon clic ja ha arribat com a
+        `mousePressEvent` (Qt 6 l'envia abans del doble clic) i ha tornat a canviar la fletxa."""
+        if event.button() == Qt.MouseButton.LeftButton and self._fletxa_a(event.position().toPoint()):
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
     def _seleccionada(self, index) -> bool:
         """Si la fletxa queda sobre el color de la selecció (els estils que l'estenen al sagnat)."""
         if not self.selectionModel().isSelected(index):

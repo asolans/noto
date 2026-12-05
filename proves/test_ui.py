@@ -1613,6 +1613,32 @@ class NavegacioArbre(BaseFinestra):
         QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
         self.assertFalse(item.isExpanded())
 
+    def test_fletxa_amb_un_estil_que_la_fa_petita(self):
+        """Com l'estil de Windows: per a Qt, la fletxa és un quadret a l'esquerra del sagnat."""
+        from PySide6.QtCore import QRect
+        from PySide6.QtWidgets import QProxyStyle, QStyle
+
+        class Petita(QProxyStyle):
+            def subElementRect(self, element, opcio, giny=None):
+                r = super().subElementRect(element, opcio, giny)
+                if element == QStyle.SubElement.SE_TreeViewDisclosureItem:
+                    return QRect(r.left(), r.top(), 4, 4)
+                return r
+
+        arbre = self.f.arbre
+        estil = Petita("Fusion")
+        arbre.setStyle(estil)
+        self.addCleanup(arbre.setStyle, None)
+        item = self.f._items[id(self.capitol("10-lorem-ipsum.md"))]
+        obert = self.f.element
+        rect = arbre.visualItemRect(item)
+        fletxa = QPoint(rect.left() - arbre.indentation() // 2, rect.center().y())
+        QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
+        self.assertTrue(item.isExpanded())
+        QTest.mouseDClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
+        self.assertTrue(item.isExpanded())  # dos clics més: tancada i oberta
+        self.assertIs(self.f.element, obert)  # la fletxa no obre el capítol
+
     def test_escena_d_un_altre_capitol(self):
         lorem = self.capitol("10-lorem-ipsum.md")
         self.f._items[id(lorem)].setExpanded(True)
