@@ -1605,11 +1605,15 @@ class NavegacioArbre(BaseFinestra):
         QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
         self.assertTrue(item.isExpanded())
         imatge = arbre.viewport().grab().toImage()
-        text = arbre.palette().color(QPalette.ColorRole.Text)
         rect = arbre.visualItemRect(item)
         columna = range(rect.left() - arbre.indentation(), rect.left())
-        self.assertTrue(any(imatge.pixelColor(x, y) == text for x in columna
-                            for y in range(rect.top(), rect.bottom())))  # la fletxa és pintada
+        fons = imatge.pixelColor(columna[0], rect.top())  # el racó: la fletxa va al mig
+        def diferencia(c):
+            return abs(c.red() - fons.red()) + abs(c.green() - fons.green()) + abs(c.blue() - fons.blue())
+        # La fletxa és pintada: amb l'antialiàsing (i el grup de la paleta, segons el focus) no
+        # hi ha cap píxel del color exacte del text, però n'hi ha de ben diferents del fons.
+        self.assertTrue(any(diferencia(imatge.pixelColor(x, y)) > 150 for x in columna
+                            for y in range(rect.top(), rect.bottom())))
         QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
         self.assertFalse(item.isExpanded())
 
