@@ -134,10 +134,13 @@ class PanellConsulta(QWidget):
         self.pila.addWidget(self.visor)
         self.lectura = VistaLectura()
         self.pila.addWidget(self.lectura)
-        # Ctrl+F amb el teclat al panell: la barra de cerca del text (el PDF en té una de seva).
+        # Ctrl+F amb el teclat al panell: la barra de cerca del text, una per a cada mode (el
+        # PDF en té una de seva).
         self.barra_cerca = BarraCerca(self.editor, substitucio=False)
+        self.barra_cerca_lectura = BarraCerca(self.lectura, substitucio=False)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.barra_cerca)
+        capsa.addWidget(self.barra_cerca_lectura)
         capsa.addWidget(self.pila, 1)
 
         self._vigilant = QFileSystemWatcher(self)
@@ -242,8 +245,7 @@ class PanellConsulta(QWidget):
         if actiu == self.mode_lectura:
             return
         self.mode_lectura = actiu
-        if actiu:
-            self._amaga_cerca_del_text()
+        self._amaga_cerca_del_text()  # la de l'altre mode cercava en un altre text
         if self.element is None or self.es_fitxer():
             return
         if actiu:
@@ -262,31 +264,37 @@ class PanellConsulta(QWidget):
         """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""
         if self.es_fitxer():
             return self.visor.mostra_cerca()
-        if self.element is None or self.mode_lectura:
+        if self.element is None:
             return False
-        self.barra_cerca.mostra()
+        self._barra_del_mode().mostra()
         return True
+
+    def _barra_del_mode(self) -> BarraCerca:
+        return self.barra_cerca_lectura if self.mode_lectura else self.barra_cerca
 
     def cerca_seguent(self, enrere: bool = False) -> None:
         """F3 (o Maj+F3) amb el teclat al panell."""
         if self.es_fitxer():
             self.visor.cerca_seguent(enrere)
-        elif self.element is not None and not self.mode_lectura:
-            self.barra_cerca.seguent(enrere)
+        elif self.element is not None:
+            self._barra_del_mode().seguent(enrere)
 
     def cerca_oberta(self) -> bool:
-        return self.barra_cerca.oberta or not self.visor.barra_cerca.isHidden()
+        return (self.barra_cerca.oberta or self.barra_cerca_lectura.oberta
+                or not self.visor.barra_cerca.isHidden())
 
     def amaga_cerca(self) -> None:
-        if self.barra_cerca.oberta:
-            self.barra_cerca.amaga()
+        for barra in (self.barra_cerca, self.barra_cerca_lectura):
+            if barra.oberta:
+                barra.amaga()
         if not self.visor.barra_cerca.isHidden():
             self.visor.amaga_cerca()
 
     def _amaga_cerca_del_text(self) -> None:
-        if self.barra_cerca.oberta:
-            self.barra_cerca.hide()
-            self.editor.posa_coincidencies([])
+        for barra, vista in ((self.barra_cerca, self.editor), (self.barra_cerca_lectura, self.lectura)):
+            if barra.oberta:
+                barra.hide()
+                vista.posa_coincidencies([])
 
     def es_fitxer(self) -> bool:
         return isinstance(self.element, FitxerConsultat)

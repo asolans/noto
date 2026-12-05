@@ -93,7 +93,7 @@ Para leer una ficha u otro capítulo mientras escribes: *Ir → Consultar un doc
 (Ctrl+Mayús+J), o *Ver* en el menú contextual del árbol, que lo muestra formateado. Se abre al lado
 del editor y es solo para leer: el documento que se edita sigue siendo el del editor. Si el
 archivo cambia, el panel se refresca sin perder el sitio. Ctrl+2 lleva allí el teclado y Esc
-vuelve al editor. Con el teclado en el panel, Ctrl+F busca en él (también en un PDF) y F3 va
+vuelve al editor. Con el teclado en el panel, Ctrl+F busca en él (también en un PDF y en modo lectura) y F3 va
 a la siguiente. Si el panel muestra el mismo documento que el editor, se desplazan juntos
 (también en modo lectura); el botón de la cadena de la cabecera lo desactiva, para leer otra
 parte del documento mientras escribes.

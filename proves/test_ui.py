@@ -2148,9 +2148,33 @@ class LecturaAlPanell(BaseFinestra):
         self.f.tanca_projecte()
         self.assertFalse(boto.isVisible())  # sense projecte, res a crear
 
-    def test_cerca_no_s_obre_a_la_lectura(self):
+    def test_cerca_a_la_lectura(self):
         self.f.llegeix_document()
-        self.assertFalse(self.f.consulta.mostra_cerca())
+        c = self.f.consulta
+        self.assertTrue(c.en_lectura())
+        self.assertTrue(c.mostra_cerca())
+        barra = c.barra_cerca_lectura
+        self.assertTrue(barra.oberta)
+        self.assertFalse(c.barra_cerca.oberta)
+        self.assertFalse(barra.substitucio.isVisible())  # és de lectura
+        paraula = max(c.lectura.text_cru().split(), key=len).strip(".,;:!?«»")
+        barra.cerca.setText(paraula)
+        self.assertTrue(barra.rangs)
+        a, b = barra.rangs[barra.actual]
+        cursor = c.lectura.textCursor()
+        self.assertEqual((cursor.selectionStart(), cursor.selectionEnd()), (a, b))
+        self.assertEqual(cursor.selectedText(), paraula)
+        self.assertEqual(len(c.lectura.extraSelections()), len(barra.rangs))
+        c.cerca_seguent()  # F3 cerca a la lectura, no al text del fitxer
+        self.assertEqual(c.lectura.textCursor().selectedText().casefold(), paraula.casefold())
+        self.assertTrue(c.cerca_oberta())
+        c.posa_lectura(False)  # l'altre mode té un altre text: la barra es tanca
+        self.assertFalse(barra.oberta)
+        self.assertEqual(c.lectura.extraSelections(), [])
+        self.assertTrue(c.mostra_cerca())
+        self.assertTrue(c.barra_cerca.oberta)
+        c.amaga_cerca()
+        self.assertFalse(c.cerca_oberta())
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")

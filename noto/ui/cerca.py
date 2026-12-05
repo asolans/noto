@@ -57,7 +57,9 @@ class BarraCerca(QWidget):
     missatge = Signal(str)  # per a la barra d'estat
 
     def __init__(self, editor: Editor, parent=None, substitucio: bool = True):
-        """Sense `substitucio`, només cerca (el panell de consulta, que és de lectura)."""
+        """Sense `substitucio`, només cerca (el panell de consulta, que és de lectura). Sense
+        substitució, `editor` també pot ser la vista de lectura (`VistaLectura`), que té
+        `text_cru` i `posa_coincidencies`."""
         super().__init__(parent)
         self.editor = editor
         self._amb_substitucio = substitucio

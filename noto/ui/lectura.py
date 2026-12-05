@@ -10,12 +10,13 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
-from PySide6.QtGui import QAction, QFont, QFontMetricsF, QGuiApplication, QTextBlockFormat, QTextCursor
-from PySide6.QtWidgets import QMenu, QTextBrowser
+from PySide6.QtGui import (QAction, QFont, QFontMetricsF, QGuiApplication, QPalette, QTextBlockFormat,
+                           QTextCursor)
+from PySide6.QtWidgets import QMenu, QTextBrowser, QTextEdit
 
 from ..nucli.lectura import ESQUEMA, Lectura
 from ..nucli.seccions import normalitza
-from .editor import MOSTRA_PROSA
+from .editor import MOSTRA_PROSA, _barreja
 
 INTERLINIAT = 135  # %: més aire que l'editor, per llegir
 MARGE = 16  # píxels al voltant del text, perquè no toqui la vora del panell
@@ -98,6 +99,34 @@ class VistaLectura(QTextBrowser):
                 return True
             bloc = bloc.next()
         return False
+
+    # -- cerca (Ctrl+F amb el teclat a la lectura: `BarraCerca` hi cerca com a l'editor)
+
+    def text_cru(self) -> str:
+        """El text que es veu, amb les mateixes posicions que el document (§24)."""
+        return self.document().toRawText().replace("\u2029", "\n")
+
+    def posa_coincidencies(self, rangs: list[tuple[int, int]], actual: int | None = None) -> None:
+        """Ressalta les coincidències, com `Editor.posa_coincidencies`: totes amb un fons
+        suau i la de l'índex `actual`, amb el color de selecció. Un document del panell és
+        prou petit per pintar-les totes."""
+        pal = self.palette()
+        marca = pal.color(QPalette.ColorRole.Highlight)
+        suau = _barreja(marca, pal.color(QPalette.ColorRole.Base), 0.7)
+        fi = self.document().characterCount() - 1
+        seleccions = []
+        for i, (a, b) in enumerate(rangs):
+            s = QTextEdit.ExtraSelection()
+            if i == actual:
+                s.format.setBackground(marca)
+                s.format.setForeground(pal.color(QPalette.ColorRole.HighlightedText))
+            else:
+                s.format.setBackground(suau)
+            s.cursor = QTextCursor(self.document())
+            s.cursor.setPosition(min(a, fi))
+            s.cursor.setPosition(min(b, fi), QTextCursor.MoveMode.KeepAnchor)
+            seleccions.append(s)
+        self.setExtraSelections(seleccions)
 
     # -- lletra i columna, com l'editor
 

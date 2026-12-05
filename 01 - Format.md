@@ -448,4 +448,5 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **Notes al peu** (§15): la marca es torna un número en superíndex, i les notes van al final, després d'una ratlla, en una llista numerada per l'ordre en què se citen (una nota citada dues vegades té un sol número). Una marca sense definició es deixa com és.
 - **Codi**: el codi en línia i els blocs de codi no es toquen.
 - **Aspecte**: la lletra i l'amplada de columna de l'editor (Preferències), un interlineat del 135 % i els colors del tema (la paleta). El Markdown el converteix Qt (`QTextDocument.setMarkdown`, CommonMark amb taules, ratllat i llistes de tasques de GitHub).
-- **Encara no**: cercar-hi (Ctrl+F no fa res en mode lectura; es cerca al mode del fitxer), anar a una escena des de l'arbre (s'obre a dalt) i veure-hi les imatges.
+- **Cercar-hi** (Ctrl+F i F3 amb el teclat al panell): com al mode del fitxer (§16, sense substituir), però en el text que es veu, sense els signes de Markdown ni el que la lectura treu. Cada mode té la seva barra de cerca, i canviar de mode tanca la que hi havia: cercaven en textos diferents.
+- **Encara no**: anar a una escena des de l'arbre (s'obre a dalt) i veure-hi les imatges.

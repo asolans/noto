@@ -90,7 +90,7 @@ Per llegir una fitxa o un altre capítol mentre escrius: *Ves → Consulta un do
 (Ctrl+Maj+J), o *Veure* al menú contextual de l'arbre, que el mostra formatat. S'obre al costat de
 l'editor i és només per llegir: el document que s'edita continua sent el de l'editor. Si
 el fitxer canvia, el panell es refresca sense perdre el lloc. Ctrl+2 hi porta el teclat i
-Esc torna a l'editor. Amb el teclat al panell, Ctrl+F hi cerca (també en un PDF) i F3 va a la
+Esc torna a l'editor. Amb el teclat al panell, Ctrl+F hi cerca (també en un PDF i en mode lectura) i F3 va a la
 següent. Si el panell mostra el mateix document que l'editor, es desplacen junts (també en
 mode lectura); el botó de la cadena de la capçalera ho desactiva, per llegir una altra part
 del document mentre escrius.
