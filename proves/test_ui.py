@@ -1612,8 +1612,10 @@ class NavegacioArbre(BaseFinestra):
             return abs(c.red() - fons.red()) + abs(c.green() - fons.green()) + abs(c.blue() - fons.blue())
         # La fletxa és pintada: amb l'antialiàsing (i el grup de la paleta, segons el focus) no
         # hi ha cap píxel del color exacte del text, però n'hi ha de ben diferents del fons.
-        self.assertTrue(any(diferencia(imatge.pixelColor(x, y)) > 150 for x in columna
-                            for y in range(rect.top(), rect.bottom())))
+        maxim = max(diferencia(imatge.pixelColor(x, y)) for x in columna
+                    for y in range(rect.top(), rect.bottom()))
+        self.assertGreater(maxim, 150, f"fila {rect}, imatge {imatge.size()}, sagnat {arbre.indentation()}, "
+                           f"fons {fons.name()}, estil {arbre.style().name()}")
         QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
         self.assertFalse(item.isExpanded())
 
