@@ -1592,6 +1592,10 @@ class NavegacioArbre(BaseFinestra):
         self.assertEqual(self.f.element.cami.name, "5-proleg.md")
 
     def test_fletxa_gran_plega_i_desplega(self):
+        # Una mida coneguda: amb la de per defecte del CI (Ubuntu), l'arbre feia 109 píxels
+        # d'amplada, desplaçat de costat, i la fletxa no quedava on la prova la buscava.
+        self.f.resize(1000, 600)
+        self.f.divisor.setSizes([300, 700, 0])
         arbre = self.f.arbre
         self.assertGreaterEqual(arbre.indentation(), arbre.fontMetrics().height())  # prou lloc per a la fletxa
         font = arbre.font()
@@ -1604,6 +1608,7 @@ class NavegacioArbre(BaseFinestra):
         fletxa = QPoint(rect.left() - arbre.indentation() // 2, rect.center().y())
         QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton, pos=fletxa)
         self.assertTrue(item.isExpanded())
+        arbre.horizontalScrollBar().setValue(0)
         imatge = arbre.viewport().grab().toImage()
         rect = arbre.visualItemRect(item)
         columna = range(rect.left() - arbre.indentation(), rect.left())
