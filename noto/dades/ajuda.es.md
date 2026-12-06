@@ -25,7 +25,10 @@ Si empiezas una línea con `1.-` o `1-`, al escribir el espacio se convierte en 
 como Markdown hace las listas numeradas (Ctrl+Z lo deshace). Las citas (`> `) también se
 continúan. Retroceso justo después de la marca la quita; Tab mete el elemento dentro del
 anterior y Mayús+Tab lo saca. Ctrl+B y Ctrl+I ponen o quitan la negrita (`**`) y la
-cursiva (`*`) en la selección o en la palabra del cursor.
+cursiva (`*`) en la selección o en la palabra del cursor. Con texto seleccionado, escribir
+`*`, `=`, `[`, `(` o `"` lo envuelve; `[[` se cierra solo, y pegar una dirección web sobre
+una selección la convierte en enlace. Fuera de la línea del cursor, los signos de formato
+(`**`, `*`, `==`) no se ven, como los `#` de los títulos (*Ver → Oculta los signos de formato*).
 
 ## Atajos principales
 

@@ -1,7 +1,10 @@
-"""Negreta i cursiva amb el teclat (Ctrl+B, Ctrl+I; `01 - Format.md`, §4 ter).
+"""Format amb el teclat (`01 - Format.md`, §4 ter): negreta i cursiva (Ctrl+B, Ctrl+I),
+signes que embolcallen la selecció, `[[` que es tanca sol, i un URL enganxat sobre una
+selecció, que en fa un enllaç.
 
 Sense Qt: rep el text d'una línia i la selecció, i diu quin tros s'ha de canviar. Posar i
-treure són la mateixa ordre: si el text ja hi és, entre `**` (o `*`), els treu.
+treure la negreta i la cursiva són la mateixa ordre: si el text ja hi és, entre `**` (o
+`*`), els treu.
 """
 
 from __future__ import annotations
@@ -58,3 +61,44 @@ def commuta(linia: str, inici: int, fi: int, signe: str) -> Canvi:
     if len(tros) > 2 * n and _te(dins, signe):
         return Canvi(inici, fi, tros[n:-n], inici, fi - 2 * n)
     return Canvi(inici, fi, signe + tros + signe, inici + n, fi + n)
+
+
+# Un d'aquests escrit amb text seleccionat l'embolcalla (la selecció es queda al text, i
+# tornar-lo a escriure l'embolcalla de nou: `*` dues vegades és negreta).
+PARELLES = {"*": "*", "_": "_", "=": "=", "~": "~", "`": "`", "[": "]", "(": ")", "«": "»", '"': '"'}
+
+SALTA = "salta"  # `]` davant d'un `]` d'un enllaç obert: el cursor hi passa per sobre
+
+_RE_URL = re.compile(r"(?:https?|ftp)://[^\s<>()\[\]]+|mailto:[^\s<>()\[\]]+", re.I)
+
+
+def embolcall(c: str, tipografia: bool = False) -> tuple[str, str] | None:
+    """Els signes que embolcallen la selecció quan s'escriu `c`; amb la tipografia, `"` fa « »."""
+    if c == '"' and tipografia:
+        return "«", "»"
+    tanca = PARELLES.get(c)
+    return (c, tanca) if tanca else None
+
+
+def tecla_enllac(abans: str, despres: str, c: str) -> str | None:
+    """Sense selecció: el segon `[` d'un `[[` escriu també `]]` (el text que s'hi insereix,
+    després del `[`), i `]` davant del `]` d'un enllaç obert hi passa per sobre (`SALTA`)."""
+    if c == "[" and abans.endswith("[") and not abans.endswith("[[") and not despres.startswith("]"):
+        return "[]]"
+    if c == "]" and despres.startswith("]") and abans.rfind("[[") > abans.rfind("]]"):
+        return SALTA
+    return None
+
+
+def esborra_parell_enllac(abans: str, despres: str) -> bool:
+    """Retrocés entre `[[` i `]]` buits: s'esborra un `[` i un `]` alhora."""
+    return abans.endswith("[[") and despres.startswith("]]")
+
+
+def es_url(text: str) -> bool:
+    return bool(_RE_URL.fullmatch(text.strip()))
+
+
+def enllac(text: str, url: str) -> str:
+    """L'enllaç Markdown del text seleccionat a l'URL enganxat."""
+    return f"[{text}]({url.strip()})"

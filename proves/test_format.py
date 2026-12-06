@@ -1,6 +1,6 @@
 import unittest
 
-from noto.nucli.format import CURSIVA, NEGRETA, commuta
+from noto.nucli.format import CURSIVA, NEGRETA, SALTA, commuta, embolcall, enllac, es_url, esborra_parell_enllac, tecla_enllac
 
 
 def aplica(linia, inici, fi, signe):
@@ -31,6 +31,31 @@ class Format(unittest.TestCase):
         nova, _sel = aplica("un ", 3, 3, NEGRETA)
         self.assertEqual(nova, "un ****")
         self.assertEqual(commuta("un ", 3, 3, NEGRETA).sel_inici, 5)  # el cursor, al mig
+
+
+    def test_embolcall(self):
+        self.assertEqual(embolcall("*"), ("*", "*"))
+        self.assertEqual(embolcall("["), ("[", "]"))
+        self.assertEqual(embolcall('"'), ('"', '"'))
+        self.assertEqual(embolcall('"', tipografia=True), ("«", "»"))
+        self.assertIsNone(embolcall("a"))
+
+    def test_enllac_que_es_tanca(self):
+        self.assertEqual(tecla_enllac("vegeu [", "", "["), "[]]")
+        self.assertIsNone(tecla_enllac("vegeu [[", "", "["))  # el tercer, no
+        self.assertIsNone(tecla_enllac("vegeu [", "]", "["))  # ja hi és
+        self.assertIsNone(tecla_enllac("vegeu ", "", "["))
+        self.assertEqual(tecla_enllac("[[nom", "]]", "]"), SALTA)
+        self.assertIsNone(tecla_enllac("[[nom]] i", "]", "]"))  # no hi ha cap enllaç obert
+        self.assertTrue(esborra_parell_enllac("a [[", "]] b"))
+        self.assertFalse(esborra_parell_enllac("a [[x", "]]"))
+
+    def test_url(self):
+        for si in ("https://exemple.cat/a?b=1", "http://x.y", "mailto:a@b.cat", "  https://x.cat \n"):
+            self.assertTrue(es_url(si), si)
+        for no in ("exemple.cat", "https://x.cat i més", "text", "https://"):
+            self.assertFalse(es_url(no), no)
+        self.assertEqual(enllac("Noto", "https://x.cat\n"), "[Noto](https://x.cat)")
 
 
 if __name__ == "__main__":

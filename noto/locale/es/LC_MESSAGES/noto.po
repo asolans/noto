@@ -1487,6 +1487,10 @@ msgid "Amaga els # dels &títols"
 msgstr "Oculta los # de los &títulos"
 
 #: noto/ui/finestra.py
+msgid "Amaga els signes de &format (** * ==)"
+msgstr "Oculta los signos de &formato (** * ==)"
+
+#: noto/ui/finestra.py
 msgid "Ple&ga-ho tot"
 msgstr "Ple&garlo todo"
 
@@ -3268,6 +3272,14 @@ msgstr "Oculta los # de los títulos fuera de la línea del cursor"
 #: noto/ui/preferencies.py
 msgid "Com a Obsidian: els # es tornen a veure quan el cursor és a la línia. El fitxer no canvia."
 msgstr "Como en Obsidian: los # vuelven a verse cuando el cursor está en la línea. El archivo no cambia."
+
+#: noto/ui/preferencies.py
+msgid "Amaga els signes de format (** * ==) fora de la línia del cursor"
+msgstr "Oculta los signos de formato (** * ==) fuera de la línea del cursor"
+
+#: noto/ui/preferencies.py
+msgid "Es veu la negreta, la cursiva i el ressaltat sense els signes; en entrar a la línia, hi tornen a ser. El fitxer no canvia."
+msgstr "Se ve la negrita, la cursiva y el resaltado sin los signos; al entrar en la línea, vuelven a aparecer. El archivo no cambia."
 
 #: noto/ui/preferencies.py
 msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."

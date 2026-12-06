@@ -111,6 +111,22 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     resum_tecles("escriure al mig, títols amagats", escriu(app, finestra, frase))
     editor.posa_amaga_titols(False)
 
+    # Els signes de format (`**`, `*`, `==`) amagats fora de la línia del cursor: el mateix.
+    editor.posa_amaga_format(False)
+    app.processEvents()
+    t, _ = cronometra(lambda: (editor.posa_amaga_format(True), app.processEvents()))
+    print(f"  {'amagar els signes de format':<38} {ms(t)}")
+    cursor.setPosition(titol.position())
+    editor.setTextCursor(cursor)
+    app.processEvents()
+    temps = []
+    for _ in range(60):
+        inici = time.perf_counter()
+        QTest.keyClick(editor, Qt.Key.Key_Down)
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    resum_tecles("baixar una línia, format amagat", temps)
+
     t, _ = cronometra(finestra._recompta)
     print(f"  {'recompte (en aturar-se)':<38} {ms(t)}")
     t, _ = cronometra(finestra.guarda_recuperacio)

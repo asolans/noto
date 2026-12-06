@@ -23,7 +23,10 @@ Si comences una línia amb `1.-` o `1-`, en escriure l'espai es torna `1. `, que
 Markdown fa les llistes numerades (Ctrl+Z ho desfà). Les cites (`> `) també es continuen.
 Retrocés just després de la marca la treu; Tab fica l'element dins de l'anterior i Maj+Tab
 el treu. Ctrl+B i Ctrl+I posen o treuen la negreta (`**`) i la cursiva (`*`) a la
-selecció o a la paraula del cursor.
+selecció o a la paraula del cursor. Amb text seleccionat, escriure `*`, `=`, `[`, `(` o `"`
+l'embolcalla; `[[` es tanca sol, i enganxar una adreça web sobre una selecció en fa un
+enllaç. Fora de la línia del cursor, els signes de format (`**`, `*`, `==`) no es veuen,
+com els `#` dels títols (*Visualitza → Amaga els signes de format*).
 
 ## Dreceres principals
 

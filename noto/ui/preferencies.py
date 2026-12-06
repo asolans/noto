@@ -64,6 +64,7 @@ class Preferencies:
     plega_capcalera: bool = False  # la capçalera YAML, plegada a l'editor (només la vista)
     mostra_imatges: bool = True  # les imatges ![[…]], sota la línia (només la vista)
     amaga_titols: bool = True  # els # dels títols, amagats fora de la línia del cursor (només la vista)
+    amaga_format: bool = True  # ** * _ ==, amagats fora de la línia del cursor (només la vista)
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -95,6 +96,7 @@ class Preferencies:
         "plega_capcalera": "editor/plega_capcalera",
         "mostra_imatges": "editor/mostra_imatges",
         "amaga_titols": "editor/amaga_titols",
+        "amaga_format": "editor/amaga_format",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "maquina_mode": "editor/maquina_mode",
@@ -227,6 +229,9 @@ class DialegPreferencies(QDialog):
         self.titols = QCheckBox(_("Amaga els # dels títols fora de la línia del cursor"))
         self.titols.setToolTip(_("Com a Obsidian: els # es tornen a veure quan el cursor és a la línia. El fitxer no canvia."))
         f.addRow(self.titols)
+        self.format_ = QCheckBox(_("Amaga els signes de format (** * ==) fora de la línia del cursor"))
+        self.format_.setToolTip(_("Es veu la negreta, la cursiva i el ressaltat sense els signes; en entrar a la línia, hi tornen a ser. El fitxer no canvia."))
+        f.addRow(self.format_)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -397,6 +402,7 @@ class DialegPreferencies(QDialog):
         self.plega.setChecked(p.plega_capcalera)
         self.imatges.setChecked(p.mostra_imatges)
         self.titols.setChecked(p.amaga_titols)
+        self.format_.setChecked(p.amaga_format)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.maquina_mode.setCurrentIndex(max(0, self.maquina_mode.findData(p.maquina_mode)))
@@ -474,6 +480,7 @@ class DialegPreferencies(QDialog):
             plega_capcalera=self.plega.isChecked(),
             mostra_imatges=self.imatges.isChecked(),
             amaga_titols=self.titols.isChecked(),
+            amaga_format=self.format_.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             maquina_mode=self.maquina_mode.currentData(),

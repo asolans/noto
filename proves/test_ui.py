@@ -8,7 +8,7 @@ import unittest
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QPoint, Qt, QUrl
+    from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
     from PySide6.QtGui import QFontMetricsF, QKeySequence, QPalette, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
@@ -811,6 +811,48 @@ class Finestra(BaseFinestra):
         f.accions["negreta"].trigger()
         QTest.keyClicks(e, "x")
         self.assertEqual(e.text_cru(), "Un ***dos*** tres. **x**")
+        e.document().setModified(False)
+
+    def test_parelles_i_enllacos(self):
+        """Un signe amb selecció l'embolcalla, `[[` es tanca sol i un URL enganxat fa l'enllaç (§4 ter)."""
+        e, f = self.f.editor, self.f
+        f.obre_element(self.capitol("40-sense-capcalera.md"))
+        tipografia = f.prefs.tipografia
+        self.addCleanup(f._canvia_preferencia, "tipografia", tipografia)
+        f._canvia_preferencia("tipografia", True)
+
+        def posa(text, inici, fi=None):
+            e.selectAll()
+            e.insertPlainText(text)
+            cursor = e.textCursor()
+            cursor.setPosition(inici)
+            cursor.setPosition(inici if fi is None else fi, cursor.MoveMode.KeepAnchor)
+            e.setTextCursor(cursor)
+
+        posa("Un dos tres.", 3, 6)
+        QTest.keyClicks(e, "**")
+        self.assertEqual(e.text_cru(), "Un **dos** tres.")
+        self.assertEqual(e.textCursor().selectedText(), "dos")
+        QTest.keyClicks(e, '"')
+        self.assertEqual(e.text_cru(), "Un **«dos»** tres.")  # amb la tipografia, « »
+        e.document().undo()
+        self.assertEqual(e.text_cru(), "Un **dos** tres.")
+        posa("Vegeu ", 6)
+        QTest.keyClicks(e, "[[Mas Roig]] i")
+        self.assertEqual(e.text_cru(), "Vegeu [[Mas Roig]] i")
+        posa("Vegeu ", 6)
+        QTest.keyClicks(e, "[[")
+        QTest.keyClick(e, Qt.Key.Key_Backspace)
+        self.assertEqual(e.text_cru(), "Vegeu []")  # se'n va un parell: [ i ]
+        # un URL enganxat sobre una selecció
+        posa("Mireu Noto ara.", 6, 10)
+        mime = QMimeData()
+        mime.setText("https://exemple.cat/noto")
+        e.insertFromMimeData(mime)
+        self.assertEqual(e.text_cru(), "Mireu [Noto](https://exemple.cat/noto) ara.")
+        posa("Mireu Noto ara.", 6)  # sense selecció, l'URL tal qual
+        e.insertFromMimeData(mime)
+        self.assertEqual(e.text_cru(), "Mireu https://exemple.cat/notoNoto ara.")
         e.document().setModified(False)
 
     def test_separa_paragrafs_del_projecte(self):
@@ -3791,6 +3833,54 @@ class TitolsSenseCoixinets(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class SignesDeFormatAmagats(BaseFinestra):
+    """`**`, `*`, `_` i `==` amagats fora de la línia del cursor (§4 ter, decisió del 2026-12-06)."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        self.ed = self.f.editor
+        self.ed.selectAll()
+        self.ed.insertPlainText("Un **dos** i *tres*, ***quatre*** i ==cinc==.\n\n{==revisió==} 2*3*4 snake_case.\n\nFi.")
+        self.ed.document().setModified(False)
+        self.f._canvia_preferencia("amaga_format", False)
+        self.addCleanup(self.f._canvia_preferencia, "amaga_format", True)
+        self.addCleanup(self.ed.document().setModified, False)
+
+    def amagats(self, numero: int) -> str:
+        """Els caràcters amagats de la línia, en ordre."""
+        from noto.ui.editor import MIDA_AMAGAT_FORMAT
+        bloc = self.ed.document().findBlockByNumber(numero)
+        return "".join(bloc.text()[r.start:r.start + r.length] for r in sorted(bloc.layout().formats(), key=lambda r: r.start)
+                       if r.format.fontPointSize() == MIDA_AMAGAT_FORMAT and r.format.foreground().color().alpha() == 0)
+
+    def ves_a(self, numero: int) -> None:
+        cursor = self.ed.textCursor()
+        cursor.setPosition(self.ed.document().findBlockByNumber(numero).position())
+        self.ed.setTextCursor(cursor)
+        self.app.processEvents()
+
+    def test_per_defecte_s_amaguen(self):
+        from noto.ui.preferencies import Preferencies
+        self.assertTrue(Preferencies().amaga_format)
+
+    def test_s_amaguen_fora_de_la_linia_del_cursor(self):
+        text = self.ed.text_cru()
+        self.ves_a(4)
+        self.assertEqual(self.amagats(0), "")
+        self.f.accions["amaga_format"].trigger()
+        self.assertEqual(self.amagats(0), "*" * 12 + "====")
+        self.assertEqual(self.amagats(2), "")  # CriticMarkup, multiplicacions i noms amb _, no
+        self.ves_a(0)
+        self.assertEqual(self.amagats(0), "")  # el cursor hi és: es veuen
+        self.ves_a(2)
+        self.assertEqual(self.amagats(0), "*" * 12 + "====")
+        self.assertEqual(self.ed.text_cru(), text)
+        self.assertFalse(self.ed.document().isModified())
+        self.f.accions["amaga_format"].trigger()
+        self.assertEqual(self.amagats(0), "")
+
+
 class PosicioDelCursor(BaseFinestra):
     def posa_cursor(self, posicio):
         cursor = self.f.editor.textCursor()

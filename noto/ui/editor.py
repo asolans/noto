@@ -1,8 +1,9 @@
 """Editor de prosa: `QPlainTextEdit` amb Markdown viu i una columna de text centrada.
 
 Markdown viu vol dir que els signes es veuen atenuats però no s'amaguen (P8):
-el text de la pantalla és exactament el del fitxer. L'excepció, que es pot apagar, són els `#`
-dels títols, que s'amaguen fora de la línia del cursor (`Editor.posa_amaga_titols`).
+el text de la pantalla és exactament el del fitxer. Les excepcions, que es poden apagar, són els `#`
+dels títols i els signes de format (`**`, `*`, `==`), que s'amaguen fora de la línia del cursor
+(`Editor.posa_amaga_titols` i `posa_amaga_format`).
 """
 
 from __future__ import annotations
@@ -71,6 +72,11 @@ _RE_BLOC_CODI = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _RE_TITOL = re.compile(r"^(#{1,6})([ \t].*|)$")
 _RE_CLAU_YAML = re.compile(r"^([^\s#:][^:]*:)")
 _RE_ADRECA = re.compile(r"\b[a-z][a-z0-9+.\-]*://\S+", re.I)
+# Negreta, cursiva, les dues (`***`) i ressaltat d'Obsidian (`==`, que no és el `{== ==}` de CriticMarkup).
+_RE_NEGRETA = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
+_RE_CURSIVA = re.compile(r"(?<![*\w])([*_])(?=\S)(.+?)(?<=\S)\1(?![*\w])")
+_RE_NEGRETA_CURSIVA = re.compile(r"(?<!\*)\*\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*\*(?!\*)")
+_RE_RESSALTAT = re.compile(r"(?<![{=])==(?=[^\s=])(.+?)(?<=[^\s=])==(?![}=])")
 _RE_PER_FER = re.compile(r"\bTODO\b|\[\?\]")  # els que avisa la compilació (§13)
 
 # Imatges `![[…]]` sota la línia (`01 - Format.md`, §6 bis): com a molt, aquesta part de
@@ -84,6 +90,9 @@ MAX_LINIES_CAPCALERA = 500
 
 # La mida dels `#` amagats dels títols: no ocupen gairebé gens, i el títol queda alineat a l'esquerra.
 MIDA_AMAGAT = 0.1
+# La dels signes de format amagats (`**`, `==`…), un píxel: per sota d'un píxel, Qt triga desenes
+# de segons a maquetar `==` i `--` (mesurat amb PySide6 6.12, 2026-12-06).
+MIDA_AMAGAT_FORMAT = 1.0
 
 # Propietat dels formats on el corrector no ha de mirar (codi, enllaços…).
 NO_CORREGIR = QTextFormat.Property.UserProperty + 1
@@ -104,6 +113,9 @@ class Ressaltador(QSyntaxHighlighter):
         self.corrector: Diccionari | None = None
         # Els `#` dels títols, amagats fora de la línia del cursor (la de `bloc_cursor`, que posa l'editor).
         self.amaga_titols = False
+        # Els signes de negreta, cursiva i ressaltat (`**`, `*`, `_`, `==`), igual.
+        self.amaga_format = False
+        self._signes: list[tuple[int, int]] = []  # els d'aquesta línia, que `_en_linia` apunta
         self.bloc_cursor = -1
         self.actualitza_colors()
 
@@ -162,6 +174,8 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_cursiva = fmt(propis.get("cursiva"), cursiva=True)
         self.f_amagat = fmt(QColor(0, 0, 0, 0), corregir=False)
         self.f_amagat.setFontPointSize(MIDA_AMAGAT)
+        self.f_amagat_format = fmt(QColor(0, 0, 0, 0), corregir=False)
+        self.f_amagat_format.setFontPointSize(MIDA_AMAGAT_FORMAT)
         self.rehighlight()
 
     # -- ressaltat per línia
@@ -207,11 +221,22 @@ class Ressaltador(QSyntaxHighlighter):
         if m and self.amaga_titols and bloc != self.bloc_cursor and m.group(2).strip():
             # Els `#` i l'espai que els separa del títol (si només hi ha `#`, es veuen).
             self.setFormat(0, len(m.group(1)) + 1, self.f_amagat)
+        if self.amaga_format and bloc != self.bloc_cursor:
+            for inici, llargada in self._signes:
+                self.setFormat(inici, llargada, self.f_amagat_format)
 
-    def te_titol_amagat(self, text: str) -> bool:
-        """Si la línia és un títol a qui s'amaguen els `#` quan el cursor no hi és."""
-        m = _RE_TITOL.match(text)
-        return bool(m and m.group(2).strip())
+    def pot_amagar(self, text: str, titols: bool = True, format_: bool = True) -> bool:
+        """Si la línia pot tenir signes que s'amaguen quan el cursor no hi és: els `#` d'un
+        títol (`titols`) o els de format (`format_`; una aproximació, de pressa)."""
+        if titols:
+            m = _RE_TITOL.match(text)
+            if m and m.group(2).strip():
+                return True
+        return format_ and ("*" in text or "_" in text or "==" in text)
+
+    def te_amagats(self, text: str) -> bool:
+        """`pot_amagar` amb el que ara s'amaga."""
+        return self.pot_amagar(text, self.amaga_titols, self.amaga_format)
 
     def _corregeix(self, text: str) -> None:
         if self.corrector is None:
@@ -249,10 +274,20 @@ class Ressaltador(QSyntaxHighlighter):
             self.setFormat(fi - signe_fi, signe_fi, self.f_signe)
 
     def _en_linia(self, text: str) -> None:
-        for m in re.finditer(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", text):
-            self._marca(m.start(), m.end(), self.f_negreta, 2, 2)
-        for m in re.finditer(r"(?<![*\w])([*_])(?=\S)(.+?)(?<=\S)\1(?![*\w])", text):
-            self._marca(m.start(), m.end(), self.f_cursiva, 1, 1)
+        signes = self._signes = []
+        if "*" in text or "_" in text:
+            for m in _RE_NEGRETA.finditer(text):
+                self._marca(m.start(), m.end(), self.f_negreta, 2, 2)
+                signes += ((m.start(), 2), (m.end() - 2, 2))
+            for m in _RE_CURSIVA.finditer(text):
+                self._marca(m.start(), m.end(), self.f_cursiva, 1, 1)
+                signes += ((m.start(), 1), (m.end() - 1, 1))
+            for m in _RE_NEGRETA_CURSIVA.finditer(text):
+                signes += ((m.start(), 3), (m.end() - 3, 3))
+        if "==" in text:
+            for m in _RE_RESSALTAT.finditer(text):
+                self._marca(m.start(), m.end(), self.f_ressalt, 2, 2)
+                signes += ((m.start(), 2), (m.end() - 2, 2))
         for m in re.finditer(r"(?<![\w#&])#[\w/\-]*[^\W\d_][\w/\-]*", text):
             if m.start() > 0 or not _RE_TITOL.match(text):
                 self.setFormat(m.start(), m.end() - m.start(), self.f_etiqueta)
@@ -660,13 +695,26 @@ class Editor(QPlainTextEdit):
         if r.amaga_titols == actiu:
             return
         r.amaga_titols = actiu
+        self._refa_amagats(titols=True, format_=False)
+
+    def posa_amaga_format(self, actiu: bool) -> None:
+        """Amaga els signes de negreta, cursiva i ressaltat (`**`, `*`, `_`, `==`) llevat de la
+        línia del cursor, com els `#` dels títols (`01 - Format.md`, §4 ter)."""
+        r = self.ressaltador
+        if r.amaga_format == actiu:
+            return
+        r.amaga_format = actiu
+        self._refa_amagats(titols=False, format_=True)
+
+    def _refa_amagats(self, titols: bool, format_: bool) -> None:
+        r = self.ressaltador
         r.bloc_cursor = self.textCursor().blockNumber()
-        bloc, titols = self.document().firstBlock(), []
+        bloc, blocs = self.document().firstBlock(), []
         while bloc.isValid():
-            if bloc.userState() not in (YAML, CODI) and r.te_titol_amagat(bloc.text()):
-                titols.append(bloc)
+            if bloc.userState() not in (YAML, CODI) and r.pot_amagar(bloc.text(), titols, format_):
+                blocs.append(bloc)
             bloc = bloc.next()
-        self._ressalta_sense_avisar(titols)
+        self._ressalta_sense_avisar(blocs)
 
     def _titol_del_cursor(self) -> None:
         """El cursor ha canviat de línia: els `#` de la que deixa s'amaguen i els de la nova es veuen.
@@ -682,7 +730,7 @@ class Editor(QPlainTextEdit):
             return
         doc = self.document()
         self._ressalta_sense_avisar([b for b in (doc.findBlockByNumber(anterior), doc.findBlockByNumber(nou))
-                                     if b.isValid() and r.te_titol_amagat(b.text())])
+                                     if b.isValid() and r.te_amagats(b.text())])
 
     def _ressalta_sense_avisar(self, blocs) -> None:
         """Torna a ressaltar aquests blocs (només el format, no el text) sense els senyals del document."""
@@ -901,7 +949,8 @@ class Editor(QPlainTextEdit):
 
     def insertFromMimeData(self, source) -> None:
         if self._deixable is None:
-            super().insertFromMimeData(source)
+            if not self._enganxa_enllac(source):
+                super().insertFromMimeData(source)
             return
         # QPlainTextEdit ja ha posat el cursor on s'ha deixat, dins d'un sol pas de desfer.
         cursor = self.textCursor()
@@ -909,6 +958,19 @@ class Editor(QPlainTextEdit):
         cursor.insertText(self._deixable)
         self.setTextCursor(cursor)
         self.setFocus()
+
+    def _enganxa_enllac(self, source) -> bool:
+        """Un URL enganxat sobre text seleccionat (d'una línia) en fa l'enllaç `[text](url)` (§4 ter)."""
+        cursor = self.textCursor()
+        if not cursor.hasSelection() or not source.hasText() or not fmt.es_url(source.text()) \
+                or self.document().findBlock(cursor.anchor()) != cursor.block() \
+                or cursor.block().userState() in (YAML, CODI) or fmt.es_url(cursor.selectedText()):
+            return False
+        cursor.beginEditBlock()
+        cursor.insertText(fmt.enllac(cursor.selectedText(), source.text()))
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)
+        return True
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -1274,6 +1336,52 @@ class Editor(QPlainTextEdit):
         self.setTextCursor(cursor)
         return True
 
+    def _parella(self, c: str) -> bool:
+        """Un signe de parella amb text seleccionat l'embolcalla; `[[` es tanca sol (§4 ter)."""
+        cursor = self.textCursor()
+        bloc = cursor.block()
+        if bloc.userState() in (YAML, CODI):
+            return False
+        if cursor.hasSelection():
+            parella = fmt.embolcall(c, self.tipografia)
+            if parella is None or self.document().findBlock(cursor.anchor()) != bloc:
+                return False
+            inici, fi = cursor.selectionStart(), cursor.selectionEnd()
+            text = cursor.selectedText()
+            obre, tanca = parella
+            cursor.beginEditBlock()
+            cursor.insertText(obre + text + tanca)
+            cursor.endEditBlock()
+            cursor.setPosition(inici + len(obre))
+            cursor.setPosition(fi + len(obre), QTextCursor.MoveMode.KeepAnchor)
+            self.setTextCursor(cursor)
+            return True
+        columna = cursor.positionInBlock()
+        accio = fmt.tecla_enllac(bloc.text()[:columna], bloc.text()[columna:], c)
+        if accio is None:
+            return False
+        if accio == fmt.SALTA:
+            cursor.movePosition(QTextCursor.MoveOperation.Right)
+        else:
+            cursor.insertText(accio)
+            cursor.movePosition(QTextCursor.MoveOperation.Left, n=len(accio) - 1)
+        self.setTextCursor(cursor)
+        return True
+
+    def _esborra_parell_enllac(self) -> bool:
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
+            return False
+        text, columna = cursor.block().text(), cursor.positionInBlock()
+        if not fmt.esborra_parell_enllac(text[:columna], text[columna:]):
+            return False
+        cursor.beginEditBlock()
+        cursor.deleteChar()
+        cursor.deletePreviousChar()
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)
+        return True
+
     def commuta_format(self, signe: str) -> None:
         """Ctrl+B i Ctrl+I: posa o treu `**` o `*` a la selecció (o a la paraula), en un pas de desfer."""
         if self.isReadOnly():
@@ -1383,7 +1491,7 @@ class Editor(QPlainTextEdit):
         if self._surt_de_la_separacio():
             return  # setTextCursor torna a cridar aquest mètode
         self._pos_anterior = self.textCursor().position()
-        if self.ressaltador.amaga_titols:
+        if self.ressaltador.amaga_titols or self.ressaltador.amaga_format:
             self._titol_del_cursor()
         if self.plega_capcalera or self._plegat is not None:
             self._actualitza_plegat()
@@ -1591,8 +1699,11 @@ class Editor(QPlainTextEdit):
                     and self._sagna(event.key() == Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
                 event.accept()
                 return
+            elif len(event.text()) == 1 and event.text() in "*_=~`[(«\"]" and self._parella(event.text()):
+                event.accept()
+                return
             elif event.key() == Qt.Key.Key_Backspace and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier \
-                    and self._treu_marca():
+                    and (self._treu_marca() or self._esborra_parell_enllac()):
                 event.accept()
                 return
             elif event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete) \
