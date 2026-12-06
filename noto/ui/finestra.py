@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 from .. import APP_ID
 from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
+from ..nucli import aparicions as apr
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
 from ..nucli import format as fmt
@@ -80,6 +81,7 @@ from .arbre import (
 from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
 from .revisio import PanellMarques
+from .aparicions import PanellAparicions
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -336,13 +338,21 @@ class FinestraPrincipal(QMainWindow):
         # Si es veu, la llista es refà quan s'atura d'escriure (es pot haver posat o tret una marca).
         self._t_marques = QTimer(self, singleShot=True, interval=ESPERA_MARQUES_MS)
         self._t_marques.timeout.connect(lambda: self._marques_visibles() and self.marques.refes())
+        self.aparicions = PanellAparicions()
+        self._cau_aparicions: dict[int, tuple] = {}  # id del capítol -> (fitxa, text, aparicions)
+        self.aparicions.font_aparicions = self._aparicions_de
+        self.aparicions.obre.connect(self._obre_aparicio)
+        self.aparicions.tanca.connect(self.tanca_cerca_projecte)
+        self._t_marques.timeout.connect(lambda: self._aparicions_visibles() and self.aparicions.refes())
         self.esquerra = QStackedWidget()
         self.esquerra.addWidget(self.arbre)
         self.esquerra.addWidget(self.cerca_projecte)
         self.esquerra.addWidget(self.marques)
+        self.esquerra.addWidget(self.aparicions)
         # La pila agafa l'amplada mínima de la pàgina més ampla, encara que no es vegi: les
         # amagades no compten (Ignored), i l'arbre es pot estrènyer fins on ell mateix permet.
-        self._politiques_esquerra = {id(p): p.sizePolicy() for p in (self.arbre, self.cerca_projecte, self.marques)}
+        self._politiques_esquerra = {id(p): p.sizePolicy() for p in (self.arbre, self.cerca_projecte, self.marques,
+                                                                 self.aparicions)}
         self.esquerra.currentChanged.connect(self._ajusta_mida_esquerra)
         self._ajusta_mida_esquerra()
 
@@ -663,6 +673,7 @@ class FinestraPrincipal(QMainWindow):
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
+            accio("aparicions", _("&On surt la fitxa…"), ["Ctrl+Alt+U"], lambda: self.mostra_aparicions(), projecte),
             accio("mou_amunt", _("Mou el capítol a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
             accio("mou_avall", _("Mou el capítol a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
             accio("retira", _("&Suprimeix…"), [], self.retira_element, projecte),
@@ -1495,6 +1506,65 @@ class FinestraPrincipal(QMainWindow):
         textos = self._textos_per_cercar(cp.MANUSCRIT)
         return [(c, t) for c, t in textos if c is self.element] if nomes_obert else textos
 
+    # ------------------------------------------------------------ aparicions d'una fitxa
+
+    def mostra_aparicions(self, fitxa: Element | None = None) -> PanellAparicions | None:
+        """Ctrl+Alt+U, o el botó dret d'una fitxa a l'arbre: on surt al manuscrit (§25), al
+        lateral esquerre. Sense `fitxa`, la seleccionada o, si no, l'oberta."""
+        if self.projecte is None:
+            return None
+        if fitxa is None:
+            seleccionat = self._element_seleccionat()
+            fitxa = seleccionat if isinstance(seleccionat, Fitxa) else self.element
+        if not isinstance(fitxa, Fitxa):
+            self.statusBar().showMessage(_("Per veure on surt, selecciona o obre una fitxa (un personatge, un lloc…)."),
+                                         5000)
+            return None
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        self.esquerra.setCurrentWidget(self.aparicions)
+        self._cau_aparicions.clear()  # els títols, els àlies o les metadades poden haver canviat
+        self.aparicions.comenca(fitxa)
+        return self.aparicions
+
+    def _aparicions_de(self, fitxa: Element) -> list:
+        """Capítol per capítol, amb memòria cau: mentre s'escriu, només canvia l'obert (un
+        llibre de 160.000 paraules sencer costa uns 70 ms). `mostra_aparicions` la buida."""
+        if self.projecte is None:
+            return []
+        resultat = []
+        for capitol, text in self._textos_per_cercar(cp.MANUSCRIT):
+            desat = self._cau_aparicions.get(id(capitol))
+            if desat is None or desat[0] is not fitxa or desat[1] != text:
+                desat = (fitxa, text, apr.troba(self.projecte, fitxa, [(capitol, text)]))
+                self._cau_aparicions[id(capitol)] = desat
+            resultat += desat[2]
+        return resultat
+
+    def _aparicions_visibles(self) -> bool:
+        return self.esquerra.currentWidget() is self.aparicions and self.aparicions.isVisible()
+
+    def _obre_aparicio(self, aparicio: "apr.Aparicio", ves: bool) -> bool:
+        """Obre el capítol (si cal) i hi selecciona la primera menció de la unitat o, si
+        només hi és per les metadades, el títol de l'escena."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        capitol = aparicio.capitol
+        if capitol is not self.element and not self.obre_element(capitol):
+            return False
+        text = self.editor.text_cru()
+        ara = [a for a in apr.troba(self.projecte, self.aparicions.fitxa, [(capitol, text)])
+               if a.ordinal == aparicio.ordinal]
+        if not ara:
+            self.statusBar().showMessage(_("Ja no hi és: el capítol ha canviat."), 4000)
+            return False
+        self._selecciona_rang(text, ara[0].inici, ara[0].fi)
+        if ves:
+            self.editor.setFocus()
+        return True
+
     def _marques_visibles(self) -> bool:
         return self.esquerra.currentWidget() is self.marques and self.marques.isVisible()
 
@@ -2142,6 +2212,8 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.oblida()
         self.cerca_projecte.posa_vault(self.vault)
         self.marques.oblida()
+        self.aparicions.oblida()
+        self._cau_aparicions.clear()
         self.consulta.buida()  # era d'un altre projecte
         self.consulta.buida_historial()
         self.consulta.hide()
@@ -3102,6 +3174,8 @@ class FinestraPrincipal(QMainWindow):
         self.panell.mostra(self.projecte, None, None, editable=False)
         if self._marques_visibles():
             self.marques.refes()
+        if self._aparicions_visibles():
+            self.aparicions.refes()
         self._ajusta_centre()
         self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
@@ -3145,6 +3219,8 @@ class FinestraPrincipal(QMainWindow):
         self.outliner.omple(None)
         self.cerca_projecte.oblida()
         self.marques.oblida()
+        self.aparicions.oblida()
+        self._cau_aparicions.clear()
         self.consulta.buida()
         self.consulta.buida_historial()
         self.consulta.hide()
@@ -4061,6 +4137,8 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self._icona_veure(), _("&Veure"), self._consulta_seleccionat)
             if element is self.element:  # el document obert: com la creu de la barra del document
                 menu.addAction(self.a_tanca_document)
+        if isinstance(element, Fitxa):
+            menu.addAction(_("On &surt al manuscrit…"), lambda: self.mostra_aparicions(element))
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
             # El document seleccionat o, des d'un grup, la seva carpeta.
             lloc = element.cami if element is not None and not grup and element.cami.exists() else carpeta
@@ -5455,7 +5533,7 @@ class FinestraPrincipal(QMainWindow):
             self._t_autodesat.start()
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
-        if self._marques_visibles():
+        if self._marques_visibles() or self._aparicions_visibles():
             self._t_marques.start()
         self._actualitza_titol()
 

@@ -3123,6 +3123,59 @@ class CercaAlProjecte(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class Aparicions(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.anna = next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig")
+
+    def test_llista_i_salta(self):
+        p = self.f.mostra_aparicions(self.anna)
+        self.assertIs(self.f.esquerra.currentWidget(), p)
+        self.assertTrue(p.llista.hasFocus())
+        self.assertIn("Anna Puig", p.titol.text())
+        self.assertEqual(p.resum.text(), "5 aparicions en 4 capítols · POV en 2")
+        capitols = [p.llista.topLevelItem(i).text(0) for i in range(p.llista.topLevelItemCount())]
+        self.assertEqual(capitols, ["Pròleg", "Lorem ipsum", "Dolor: sit amet", "consectetur"])
+        lorem = p.llista.topLevelItem(1)
+        self.assertEqual(lorem.child(1).text(0), "Consectetur — POV (del capítol) · personatge · 1 menció")
+        # Les fletxes porten l'editor a cada lloc sense treure el focus de la llista.
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(0))
+        QTest.keyClick(p.llista, Qt.Key.Key_Down)  # el pare de Lorem ipsum
+        QTest.keyClick(p.llista, Qt.Key.Key_Down)
+        self.assertEqual(self.f.element.titol, "Lorem ipsum")
+        self.assertTrue(self.f.editor.textCursor().block().text().startswith("### Dolor sit amet"))
+        self.assertTrue(p.llista.hasFocus())
+        p._ves(lorem.child(1), ves=True)
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "[[La Puig]]")
+        self.assertTrue(self.f.editor.hasFocus())
+        self.f.mostra_aparicions(self.anna)
+        QTest.keyClick(p.llista, Qt.Key.Key_Escape)
+        self.assertIs(self.f.esquerra.currentWidget(), self.f.arbre)
+
+    def test_el_text_sense_desar_compta(self):
+        self.f.obre_element(self.f.projecte.capitols[-1])
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " La Puig torna.")
+        p = self.f.mostra_aparicions(self.anna)
+        self.assertIn(self.f.element.titol, [p.llista.topLevelItem(i).text(0)
+                                             for i in range(p.llista.topLevelItemCount())])
+
+    def test_des_de_l_arbre_i_sense_fitxa(self):
+        self.f.obre_element(self.anna)
+        accio = next(a for a in self.f.menu_arbre().actions() if a.text() == "On &surt al manuscrit…")
+        accio.trigger()
+        self.assertIs(self.f.aparicions.fitxa, self.anna)
+        self.f.tanca_cerca_projecte()
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.assertFalse(any(a.text() == "On &surt al manuscrit…" for a in self.f.menu_arbre().actions()))
+        self.assertIsNone(self.f.mostra_aparicions())
+        self.assertIn("selecciona o obre una fitxa", self.f.statusBar().currentMessage())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class LlistaDeMarques(BaseFinestra):
     def setUp(self):
         super().setUp()

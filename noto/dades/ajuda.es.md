@@ -68,6 +68,15 @@ Si el proyecto tiene un objetivo de palabras (*Proyecto → Datos del proyecto�
 fecha límite, también cuántas palabras hacen falta cada día para llegar a tiempo y cuántas
 tocaban hoy. `noto resum` lo dice igual.
 
+## Dónde aparece una ficha
+
+El botón derecho sobre una ficha del árbol → *Dónde aparece en el manuscrito…*, o
+*Proyecto → Dónde aparece la ficha…* (Ctrl+Alt+U, con la ficha seleccionada o abierta), lista
+en el lateral izquierdo las escenas donde aparece un personaje, un lugar o cualquier ficha:
+porque es el POV, el lugar o uno de los personajes (también si lo dice el capítulo), por un
+enlace `[[…]]` o porque se menciona el título o un alias. Las flechas llevan el editor a cada
+lugar; Intro va, y Esc vuelve al árbol.
+
 ## Escenas
 
 Un título de tres almohadillas abre una escena, hasta el título siguiente:

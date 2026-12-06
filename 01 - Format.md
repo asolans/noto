@@ -475,3 +475,15 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **Aspecte**: la lletra i l'amplada de columna de l'editor (Preferències), un interlineat del 135 % i els colors del tema (la paleta). El Markdown el converteix Qt (`QTextDocument.setMarkdown`, CommonMark amb taules, ratllat i llistes de tasques de GitHub).
 - **Cercar-hi** (Ctrl+F i F3 amb el teclat al panell): com al mode del fitxer (§16, sense substituir), però en el text que es veu, sense els signes de Markdown ni el que la lectura treu. Cada mode té la seva barra de cerca, i canviar de mode tanca la que hi havia: cercaven en textos diferents.
 - **Encara no**: anar a una escena des de l'arbre (s'obre a dalt) i veure-hi les imatges.
+
+## 25. Aparicions d'una fitxa
+
+`noto/nucli/aparicions.py` i el panell `noto/ui/aparicions.py`, al lateral esquerre (botó dret sobre una fitxa de l'arbre → *On surt al manuscrit…*, o Projecte → *On surt la fitxa…*, Ctrl+Alt+U, amb la seleccionada o l'oberta). Només llegeix. Diu on surt un personatge, un lloc o qualsevol altra fitxa al **manuscrit**, amb el text que és a memòria (el que no s'ha desat també hi compta, §16).
+
+- **Unitats**: cada escena (§5) i el preàmbul del capítol, si té text o si el capítol no té escenes (aleshores el preàmbul és el capítol sencer). En l'ordre del manuscrit.
+- **Per les metadades**: `pov`, `lloc` i cada nom de `personatges` d'una escena, amb l'herència del capítol (§5): una escena que no diu `pov` pren el del capítol, i es marca com a *heretat*. El preàmbul pren les del capítol només si el capítol no té escenes. Un valor és de la fitxa si porta on portaria `[[valor]]` (§6: el nom del fitxer, el títol o un àlies, sense majúscules ni accents).
+- **Pels enllaços**: els `[[…]]` del text que porten a la fitxa.
+- **Per les mencions**: el títol i els àlies de la fitxa al text, com a paraula sencera i sense distingir majúscules ni accents (les regles de la cerca, §16). No compten les de la capçalera, el codi, els comentaris HTML (les metadades d'escena incloses), les notes `%% %%` ni les que són dins d'un enllaç (ja compten com a enllaç). Si un àlies és dins d'un altre nom (`Anna` dins d'`Anna Puig`), es compta una sola vegada.
+- **Resum**: quantes unitats i en quants capítols, i en quantes és el POV.
+- **Saltar-hi**: a la primera menció o enllaç de la unitat; si només hi és per les metadades, al títol de l'escena (o a l'inici del capítol).
+- **Encara no**: les aparicions a les altres fitxes i al vault de recerca.

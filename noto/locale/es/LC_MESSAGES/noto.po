@@ -500,6 +500,72 @@ msgstr "Licencia:"
 msgid "GNU GPL, versió 3 o posterior (GPL-3.0-or-later). És programari lliure: el pots fer servir, estudiar, canviar i redistribuir amb les condicions de la llicència. No té cap garantia."
 msgstr "GNU GPL, versión 3 o posterior (GPL-3.0-or-later). Es software libre: puedes usarlo, estudiarlo, cambiarlo y redistribuirlo con las condiciones de la licencia. No tiene ninguna garantía."
 
+#: noto/ui/aparicions.py noto/ui/outliner.py
+msgid "POV"
+msgstr "POV"
+
+#: noto/ui/aparicions.py
+msgid "lloc"
+msgstr "lugar"
+
+#: noto/ui/aparicions.py
+msgid "personatge"
+msgstr "personaje"
+
+#: noto/ui/aparicions.py
+#, python-brace-format
+msgid "{} (del capítol)"
+msgstr "{} (del capítulo)"
+
+#: noto/ui/aparicions.py
+#, python-brace-format
+msgid "{} menció"
+msgid_plural "{} mencions"
+msgstr[0] "{} mención"
+msgstr[1] "{} menciones"
+
+#: noto/ui/aparicions.py
+msgid "No surt enlloc del manuscrit."
+msgstr "No aparece en ningún lugar del manuscrito."
+
+#: noto/ui/aparicions.py
+#, python-brace-format
+msgid "{} aparició"
+msgid_plural "{} aparicions"
+msgstr[0] "{} aparición"
+msgstr[1] "{} apariciones"
+
+#: noto/ui/aparicions.py
+#, python-brace-format
+msgid "en {} capítol"
+msgid_plural "en {} capítols"
+msgstr[0] "en {} capítulo"
+msgstr[1] "en {} capítulos"
+
+#: noto/ui/aparicions.py
+#, python-brace-format
+msgid "POV en {}"
+msgid_plural "POV en {}"
+msgstr[0] "POV en {}"
+msgstr[1] "POV en {}"
+
+#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/revisio.py
+msgid "Torna a l'arbre del projecte (Esc)"
+msgstr "Vuelve al árbol del proyecto (Esc)"
+
+#: noto/ui/aparicions.py
+#, python-brace-format
+msgid "On surt «{}»"
+msgstr "Dónde aparece «{}»"
+
+#: noto/ui/aparicions.py
+msgid "(tot el capítol)"
+msgstr "(todo el capítulo)"
+
+#: noto/ui/aparicions.py
+msgid "(abans de la primera escena)"
+msgstr "(antes de la primera escena)"
+
 #: noto/ui/arbre.py noto/ui/outliner.py
 msgid "Personatges"
 msgstr "Personajes"
@@ -618,10 +684,6 @@ msgstr[1] "{} sustituciones"
 #: noto/ui/cerca_projecte.py
 msgid "Cerca a tot el projecte"
 msgstr "Buscar en todo el proyecto"
-
-#: noto/ui/cerca_projecte.py noto/ui/revisio.py
-msgid "Torna a l'arbre del projecte (Esc)"
-msgstr "Vuelve al árbol del proyecto (Esc)"
 
 #: noto/ui/cerca_projecte.py
 msgid "Cerca a capítols i fitxes"
@@ -1498,6 +1560,10 @@ msgid "Canvia el &títol…"
 msgstr "Cambiar el &título…"
 
 #: noto/ui/finestra.py
+msgid "&On surt la fitxa…"
+msgstr "&Dónde aparece la ficha…"
+
+#: noto/ui/finestra.py
 msgid "Mou el capítol a&munt"
 msgstr "Subir el &capítulo"
 
@@ -1815,6 +1881,10 @@ msgstr "no se ha podido: {}"
 #: noto/ui/finestra.py
 msgid "Ja no hi és: torna a cercar."
 msgstr "Ya no está: vuelve a buscar."
+
+#: noto/ui/finestra.py
+msgid "Per veure on surt, selecciona o obre una fitxa (un personatge, un lloc…)."
+msgstr "Para ver dónde aparece, selecciona o abre una ficha (un personaje, un lugar…)."
 
 #: noto/ui/finestra.py
 msgid "Ja no hi és: el capítol ha canviat."
@@ -2535,6 +2605,10 @@ msgid "Plantilla de {}: {{titol}} i {{data}} es canvien pel títol i la data de 
 msgstr "Plantilla de {}: {{titol}} y {{data}} se cambian por el título y la fecha de cada archivo nuevo."
 
 #: noto/ui/finestra.py
+msgid "On &surt al manuscrit…"
+msgstr "&Dónde aparece en el manuscrito…"
+
+#: noto/ui/finestra.py
 msgid "Mostra al &gestor de fitxers"
 msgstr "Mostrar en el &gestor de archivos"
 
@@ -3147,10 +3221,6 @@ msgstr "{} de {} palabras ({:.0f} %)"
 #: noto/ui/outliner.py
 msgid "Títol"
 msgstr "Título"
-
-#: noto/ui/outliner.py
-msgid "POV"
-msgstr "POV"
 
 #: noto/ui/outliner.py
 msgid "Lloc"

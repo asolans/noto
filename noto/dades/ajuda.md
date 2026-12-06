@@ -67,6 +67,15 @@ Si el projecte té un objectiu de paraules (*Projecte → Dades del projecte…*
 límit, també quantes paraules calen cada dia per arribar-hi a temps i quantes en tocaven
 avui. `noto resum` ho diu igual.
 
+## On surt una fitxa
+
+El botó dret sobre una fitxa de l'arbre → *On surt al manuscrit…*, o *Projecte → On surt la
+fitxa…* (Ctrl+Alt+U, amb la fitxa seleccionada o oberta), llista al lateral esquerre les
+escenes on surt un personatge, un lloc o qualsevol fitxa: perquè n'és el POV, el lloc o un
+dels personatges (també si ho diu el capítol), per un enllaç `[[…]]` o perquè s'hi menciona
+el títol o un àlies. Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna a
+l'arbre.
+
 ## Escenes
 
 Un títol de tres coixinets obre una escena, fins al títol següent:
