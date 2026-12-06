@@ -20,6 +20,11 @@ una carpeta de la ruta et porta a l'arbre, amb aquella carpeta oberta; el panell
 consulta té la mateixa ruta. El botó dret
 de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
 
+Un doble clic al divisor de l'arbre l'eixampla (o l'estreny) perquè s'hi llegeixi sencer
+el nom més llarg dels que es veuen; un altre doble clic el torna a l'amplada d'abans. Al
+divisor del panell de metadades, el doble clic li torna l'amplada de sempre, i al de
+l'editor i el panell de consulta, els reparteix a parts iguals.
+
 A les llistes, Retorn escriu la marca de l'element següent (`- `, o el número que toca:
 `2. `, `3. `…) i posa al dia els números de sota; en un element buit, la llista s'acaba.
 Si comences una línia amb `1.-` o `1-`, en escriure l'espai es torna `1. `, que és com

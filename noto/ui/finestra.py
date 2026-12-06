@@ -397,6 +397,11 @@ class FinestraPrincipal(QMainWindow):
         self.divisor.setSizes([AMPLADA_ARBRE, 820, AMPLADA_PANELL])
         # Arrossegar el divisor fins a plegar un lateral és com amagar-lo des del menú.
         self.divisor.splitterMoved.connect(lambda *_a: self._lateral_plegat())
+        # Doble clic a una nansa: l'arbre s'ajusta al text, el panell torna a la seva amplada, i
+        # l'editor i la consulta es reparteixen el lloc.
+        self.divisor.doble_clic.connect(self._doble_clic_divisor)
+        self.centre.doble_clic.connect(lambda _i: self.reparteix_centre())
+        self._amplada_abans_ajust: tuple[int, int] | None = None  # (abans, ajustada)
         self.setCentralWidget(self.divisor)
 
         self.l_paraules = QLabel()
@@ -2003,6 +2008,59 @@ class FinestraPrincipal(QMainWindow):
         c.show()
         c.visor.enfoca_pagina()
         return True
+
+    def _doble_clic_divisor(self, index: int) -> None:
+        if index == self.divisor.indexOf(self.centre):
+            self.ajusta_arbre()
+        elif index == self.divisor.indexOf(self.panell):
+            self._posa_amplada(self.panell, AMPLADA_PANELL)
+
+    def amplada_justa_arbre(self) -> int:
+        """L'amplada perquè hi càpiga la fila més llarga de les que es veuen (amb el sagnat) i
+        la columna de les paraules; com a molt, la meitat de la finestra."""
+        a = self.arbre
+        capcalera = a.header()
+        # Un sagnat de marge: amb la mida justa que diu Qt, l'arbre encara escurça el text.
+        necessaria = (a.sizeHintForColumn(0) + max(capcalera.sectionSizeHint(1), a.sizeHintForColumn(1))
+                      + 2 * a.frameWidth() + a.indentation())
+        barra = a.verticalScrollBar()
+        if barra.isVisible():
+            necessaria += barra.width()
+        return max(self.esquerra.minimumSizeHint().width(), min(necessaria, self.width() // 2))
+
+    def ajusta_arbre(self) -> None:
+        """Doble clic al divisor de l'arbre: l'amplada justa per al text que s'hi veu. Si ja la
+        té (d'un doble clic anterior), torna a la que tenia abans."""
+        if self.esquerra.currentWidget() is not self.arbre or not self.esquerra.isVisible():
+            return
+        actual = self.divisor.sizes()[self.divisor.indexOf(self.esquerra)]
+        if self._amplada_abans_ajust is not None and self._amplada_abans_ajust[1] == actual:
+            abans = self._amplada_abans_ajust[0]
+            self._amplada_abans_ajust = None
+            self._posa_amplada(self.esquerra, abans)
+            return
+        justa = self.amplada_justa_arbre()
+        self._posa_amplada(self.esquerra, justa)
+        self._amplada_abans_ajust = (actual, self.divisor.sizes()[self.divisor.indexOf(self.esquerra)])
+
+    def _posa_amplada(self, giny: QWidget, amplada: int) -> None:
+        """Una amplada per a un lateral: la diferència la posa o la treu el centre."""
+        if not giny.isVisible():
+            return
+        mides = self.divisor.sizes()
+        i, c = self.divisor.indexOf(giny), self.divisor.indexOf(self.centre)
+        delta = amplada - mides[i]
+        delta = min(delta, mides[c] - 200)  # el centre no es menja
+        mides[i] += delta
+        mides[c] -= delta
+        self.divisor.setSizes(mides)
+
+    def reparteix_centre(self) -> None:
+        """Doble clic al divisor de l'editor i la consulta: meitat i meitat."""
+        mides = self.centre.sizes()
+        total = sum(mides)
+        if len(mides) == 2 and all(mides):
+            self.centre.setSizes([total - total // 2, total // 2])
 
     def _lateral_plegat(self) -> None:
         mides = self.divisor.sizes()

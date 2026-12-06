@@ -3,11 +3,14 @@
 Tota la nansa (`GRUIX_DIVISOR` píxels) respon al ratolí, perquè s'encerti sense apuntar fi; en
 repòs només s'hi pinta una ratlla fina al mig (el color dels contorns, `Mid`), perquè la franja
 no pesi. Amb el cursor a sobre o arrossegant, tota la franja es pinta amb el color de selecció
-(`Highlight`), com a Obsidian. Tot de la paleta, perquè segueixi el tema."""
+(`Highlight`), com a Obsidian. Tot de la paleta, perquè segueixi el tema.
+
+Un doble clic a la nansa emet `doble_clic` amb el seu índex (el del panell que té a la
+dreta o a sota, com `QSplitter.indexOf`): què fa ho decideix la finestra."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPainter, QPalette
 from PySide6.QtWidgets import QSplitter, QSplitterHandle
 
@@ -43,6 +46,13 @@ class NansaDivisor(QSplitterHandle):
             self.update()
         super().mouseReleaseEvent(event)
 
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.splitter().doble_clic.emit(self.splitter().indexOf(self))
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
     def paintEvent(self, event) -> None:
         pintor = QPainter(self)
         if self.ressaltada():
@@ -58,6 +68,8 @@ class NansaDivisor(QSplitterHandle):
 
 
 class Divisor(QSplitter):
+    doble_clic = Signal(int)  # l'índex de la nansa (el del panell de després)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.setHandleWidth(GRUIX_DIVISOR)

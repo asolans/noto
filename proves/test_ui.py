@@ -4098,6 +4098,72 @@ class RutaDelDocument(BaseVault):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class DobleClicAlDivisor(BaseVault):
+    """Doble clic a una nansa: l'arbre s'ajusta al text, el panell torna a la seva amplada."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.resize(1400, 700)
+        self.f.show()
+        if not self.f.a_arbre.isChecked():
+            self.f.a_arbre.trigger()
+        if not self.f.a_panell.isChecked():
+            self.f.a_panell.trigger()
+        self.app.processEvents()
+
+    def amplada(self, giny):
+        return self.f.divisor.sizes()[self.f.divisor.indexOf(giny)]
+
+    def doble_clic(self, divisor, giny):
+        nansa = divisor.handle(divisor.indexOf(giny))
+        QTest.mouseDClick(nansa, Qt.MouseButton.LeftButton, pos=nansa.rect().center())
+        self.app.processEvents()
+
+    def test_l_arbre_s_ajusta_al_text_i_torna(self):
+        llarga = self.vault / "Una carpeta amb un nom prou llarg perquè no hi càpiga" / "Nota amb un títol encara més llarg.md"
+        llarga.parent.mkdir()
+        llarga.write_text("Text.\n", encoding="utf-8", newline="\n")
+        self.tria()
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(llarga)))  # desplega les carpetes
+        self.f._posa_amplada(self.f.esquerra, 200)
+        self.app.processEvents()
+        self.assertEqual(self.amplada(self.f.esquerra), 200)
+        self.doble_clic(self.f.divisor, self.f.centre)
+        justa = self.amplada(self.f.esquerra)
+        self.assertGreater(justa, 300)
+        self.assertEqual(justa, self.f.amplada_justa_arbre())
+        self.assertLessEqual(justa, self.f.width() // 2)
+        # l'element més llarg hi cap sencer
+        item = self.f.arbre.currentItem()
+        rect = self.f.arbre.visualItemRect(item)
+        text = self.f.arbre.fontMetrics().horizontalAdvance(item.text(0))
+        self.assertLessEqual(rect.left() + text, self.f.arbre.header().sectionSize(0))
+        self.doble_clic(self.f.divisor, self.f.centre)  # un altre: com abans
+        self.assertEqual(self.amplada(self.f.esquerra), 200)
+
+    def test_el_panell_torna_a_la_seva_amplada(self):
+        from noto.ui.finestra import AMPLADA_PANELL
+        self.f._posa_amplada(self.f.panell, 450)
+        self.app.processEvents()
+        self.doble_clic(self.f.divisor, self.f.panell)
+        self.assertEqual(self.amplada(self.f.panell), AMPLADA_PANELL)
+        self.assertTrue(self.f.panell.isVisible())  # no es tanca
+
+    def test_editor_i_consulta_a_meitats(self):
+        self.f.resize(2000, 700)  # perquè la meitat passi de l'amplada mínima de l'editor
+        self.f.obre_element(self.capitol("20-dolor-sit.md"))
+        self.f.consulta.mostra(self.capitol("10-lorem-ipsum.md"))
+        if not self.f.a_consulta.isChecked():
+            self.f.a_consulta.trigger()
+        self.app.processEvents()
+        total = sum(self.f.centre.sizes())
+        self.f.centre.setSizes([total - 150, 150])
+        self.doble_clic(self.f.centre, self.f.centre.widget(1))
+        a, b = self.f.centre.sizes()
+        self.assertLessEqual(abs(a - b), 1, (a, b, [w.minimumSizeHint().width() for w in (self.f.pila, self.f.consulta)]))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class VaultDeRecerca(BaseVault):
     """El grup Recerca mostra el vault d'Obsidian del projecte (`01 - Format.md`, §19)."""
 
