@@ -14,9 +14,11 @@ que el clic abre en el editor, se despliega con la flecha.
 
 Sin ningún documento abierto, en medio del editor está el botón *Nota nueva*: al pulsarlo,
 eliges qué creas (un capítulo, una ficha de un grupo, una idea o, si el proyecto tiene vault,
-una nota en la investigación). Sobre el editor, la barra del documento lleva el nombre y, a
-la derecha, *Ver* (el documento formateado en el panel de consulta), las imágenes y la cruz
-que lo cierra. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
+una nota en la investigación). Sobre el editor, la barra del documento lleva dónde está el
+documento (el grupo y, en el vault, las carpetas: *Investigación / Fuentes / Libro*) y, a la
+derecha, *Ver* (el documento formateado en el panel de consulta), las imágenes y la cruz que
+lo cierra. Un clic en un grupo o una carpeta de la ruta te lleva al árbol, con esa carpeta
+abierta; el panel de consulta tiene la misma ruta. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
 cerrar el documento.
 
 En las listas, Intro escribe la marca del elemento siguiente (`- `, o el número que toca:

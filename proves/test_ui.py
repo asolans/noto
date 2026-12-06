@@ -473,7 +473,7 @@ class Finestra(BaseFinestra):
             QApplication.processEvents()  # el canvi arriba als widgets amb un esdeveniment
             self.assertEqual(self.f.arbre.font().pointSize(), mida)
             self.assertEqual(self.f.consulta.titol.font().pointSize(), mida)  # en negreta, però la mateixa mida
-            self.assertTrue(self.f.consulta.titol.font().bold())
+            self.assertIn("font-weight: bold", self.f.consulta.titol.etiqueta.text())  # el títol de la ruta
             self.assertEqual(self.f.editor.font().pointSize(), editor)  # l'editor té la seva
             self.f.prefs.desa()
             self.assertEqual(Preferencies.llegeix().mida_interficie, mida)
@@ -4029,6 +4029,72 @@ class BaseVault(BaseFinestra):
     def tria(self):
         self.f.demana_vault = lambda: self.vault
         self.assertTrue(self.f.tria_vault())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class RutaDelDocument(BaseVault):
+    """La ruta clicable de la barra del document i del panell de consulta."""
+
+    def test_nota_del_vault(self):
+        self.tria()
+        ruta = self.f.barra_document.titol
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")))
+        self.assertEqual(ruta.segments(), ["Recerca", "Fonts", "Llibre"])
+        self.assertEqual(ruta.text(), "Llibre")
+        # Un clic a «Fonts»: l'arbre, a la carpeta, desplegada i amb el focus.
+        self.f.esquerra.setCurrentWidget(self.f.cerca_projecte)
+        self.f.a_arbre.trigger()  # amagat
+        self.assertFalse(self.f.a_arbre.isChecked())
+        ruta.seguit.emit(("vault", self.vault / "Fonts"))
+        self.assertTrue(self.f.a_arbre.isChecked())
+        self.assertIs(self.f.esquerra.currentWidget(), self.f.arbre)
+        item = self.f.arbre.currentItem()
+        self.assertEqual(item.text(0), "Fonts")
+        self.assertTrue(item.isExpanded())
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")  # el document no canvia
+        ruta.seguit.emit(("vault", self.vault))
+        self.assertIs(self.f.arbre.currentItem(), self.grup_recerca())
+
+    def test_els_enllacos_de_l_etiqueta(self):
+        self.tria()
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")))
+        ruta = self.f.barra_document.titol
+        destins = []
+        ruta.seguit.connect(destins.append)
+        ruta.etiqueta.linkActivated.emit("1")  # el segon segment
+        self.assertEqual(destins, [("vault", self.vault / "Fonts")])
+        self.assertEqual(self.f.arbre.currentItem().text(0), "Fonts")
+
+    def test_capitol_i_fitxa(self):
+        from noto.ui.arbre import ROL_ELEMENT
+        ruta = self.f.barra_document.titol
+        cap = self.capitol("20-dolor-sit.md")
+        self.f.obre_element(cap)
+        self.assertEqual(ruta.segments()[:1], ["Manuscrit"])
+        fitxa = next(iter(self.f.projecte.grups["personatges"]))
+        self.f.obre_element(fitxa)
+        self.assertEqual(ruta.segments(), ["Personatges", fitxa.titol])
+        ruta.seguit.emit(("grup", "personatges"))
+        self.assertEqual(self.f.arbre.currentItem().text(0), "Personatges")
+        ruta.seguit.emit(("element", fitxa))
+        self.assertIs(self.f.arbre.currentItem().data(0, ROL_ELEMENT), fitxa)
+
+    def test_panell_de_consulta(self):
+        self.tria()
+        self.assertTrue(self.f.consulta.mostra(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")))
+        self.assertEqual(self.f.consulta.titol.segments(), ["Recerca", "Fonts", "Llibre"])
+        self.f.consulta.titol.seguit.emit(("vault", self.vault / "Fonts"))
+        self.assertEqual(self.f.arbre.currentItem().text(0), "Fonts")
+        self.f.consulta.buida()
+        self.assertEqual(self.f.consulta.titol.segments(), ["(cap document)"])
+
+    def test_s_escurca_si_no_hi_cap(self):
+        from noto.ui.ruta import encaixa
+        self.assertEqual(encaixa([10, 10, 10], 20, 3, 3, 1000), ([0, 1, 2], False))
+        self.assertEqual(encaixa([10, 10, 10], 20, 3, 3, 55), ([0, 2], False))  # … al mig
+        self.assertEqual(encaixa([10, 10, 10], 20, 3, 3, 50), ([2], False))
+        self.assertEqual(encaixa([10, 10, 10], 20, 3, 3, 30), ([], False))
+        self.assertEqual(encaixa([10, 10, 10], 20, 3, 3, 10), ([], True))  # i el títol, escurçat
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")

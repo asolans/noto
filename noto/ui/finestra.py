@@ -764,6 +764,9 @@ class FinestraPrincipal(QMainWindow):
                                    self.a_consulta_costat, self.a_consulta_dalt_baix)
         self._actualitza_historial_consulta()
         self.consulta.canvia.connect(self._actualitza_obre_consulta)
+        self.consulta.canvia.connect(self._ruta_consulta)
+        self.consulta.titol.seguit.connect(self.ves_a_ruta)
+        self.barra_document.titol.seguit.connect(self.ves_a_ruta)
         self.consulta.canvia.connect(self._alinea_consulta)
         self._actualitza_obre_consulta()
         vista.addSection(_("Composició"))
@@ -4152,6 +4155,60 @@ class FinestraPrincipal(QMainWindow):
                 self.arbre.setCurrentItem(item)
         self.arbre.setFocus()
 
+    # ------------------------------------------------------------ ruta del document (barra i consulta)
+
+    def ruta(self, element) -> tuple[list[tuple[str, object]], object]:
+        """On és `element` a l'arbre, per a la ruta de la barra del document i del panell de
+        consulta: els segments d'abans del títol (text, destí) i el destí del títol. Un destí
+        és `("grup", nom)`, `("vault", camí)` o `("element", element)`; `ves_a_ruta` hi va."""
+        if element is None or self.projecte is None or getattr(element, "grup", None) == PLANTILLES:
+            return [], None
+        cami = getattr(element, "cami", None)
+        if self.vault is not None and isinstance(element, (vlt.NotaVault, FitxerConsultat)) \
+                and cami is not None and cami.is_relative_to(self.vault):
+            ancestres, carpeta = [(nom_visible(VAULT_GRUP), ("vault", self.vault))], self.vault
+            for part in cami.relative_to(self.vault).parts[:-1]:
+                carpeta = carpeta / part
+                ancestres.append((part, ("vault", carpeta)))
+            return ancestres, ("vault", cami)
+        if isinstance(element, Capitol) and element.grup == MANUSCRIT:
+            return [(_("Manuscrit"), ("grup", GRUP_MANUSCRIT))], ("element", element)
+        if isinstance(element, Fitxa) and element.grup in self.projecte.grups:
+            return [(nom_visible(element.grup), ("grup", element.grup))], ("element", element)
+        return [], None
+
+    def _ruta_consulta(self) -> None:
+        ancestres, desti = self.ruta(self.consulta.element)
+        self.consulta.titol.posa_ancestres(ancestres, desti)
+
+    def ves_a_ruta(self, desti) -> None:
+        """Un clic a un segment de la ruta: l'arbre es mostra amb aquell grup, carpeta o
+        document seleccionat (i el grup o la carpeta, desplegats), i el focus hi va."""
+        tipus, que = desti
+        item = None
+        if tipus == "grup":
+            item = next((self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())
+                         if self.arbre.topLevelItem(i).data(0, ROL_GRUP) == que), None)
+        elif tipus == "vault":
+            if que == self.vault:
+                item = next((self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())
+                             if self.arbre.topLevelItem(i).data(0, ROL_GRUP) == VAULT_GRUP), None)
+            else:
+                item = self._item_del_vault(que)
+        elif tipus == "element":
+            item = self._items.get(id(que))
+        if item is None:
+            return
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        self.esquerra.setCurrentWidget(self.arbre)
+        entrada = self._entrada_vault(item)
+        if tipus == "grup" or (entrada is not None and entrada.carpeta):
+            item.setExpanded(True)
+        self.arbre.setCurrentItem(item)
+        self.arbre.scrollToItem(item)
+        self.arbre.setFocus()
+
     def obre_seleccionat(self) -> bool:
         """Obre el capítol, l'escena o la fitxa seleccionats a l'arbre, sense treure-hi el focus.
         Amb l'outliner visible, un capítol o una escena s'hi seleccionen en lloc d'obrir-se."""
@@ -5591,7 +5648,8 @@ class FinestraPrincipal(QMainWindow):
         elif self.element.grup == PLANTILLES:
             self.barra_document.posa_titol(_("Plantilla {}").format(self.element.relatiu), self.element.relatiu)
         else:
-            self.barra_document.posa_titol(self.element.titol, self.element.relatiu)
+            ancestres, desti = self.ruta(self.element)
+            self.barra_document.posa_titol(self.element.titol, self.element.relatiu, ancestres, desti)
         self.barra_document.mostra_accions(self.element is not None)
         self.boto_nou.setVisible(self.projecte is not None and self.element is None)
         modificat = self.element is not None and self.editor.document().isModified()

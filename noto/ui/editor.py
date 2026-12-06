@@ -74,7 +74,8 @@ _RE_CLAU_YAML = re.compile(r"^([^\s#:][^:]*:)")
 _RE_ADRECA = re.compile(r"\b[a-z][a-z0-9+.\-]*://\S+", re.I)
 # Negreta, cursiva, les dues (`***`) i ressaltat d'Obsidian (`==`, que no és el `{== ==}` de CriticMarkup).
 _RE_NEGRETA = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
-_RE_CURSIVA = re.compile(r"(?<![*\w])([*_])(?=\S)(.+?)(?<=\S)\1(?![*\w])")
+# La cursiva és d'un sol signe: `**x**` no ho és (abans es pintava en cursiva en lloc de negreta).
+_RE_CURSIVA = re.compile(r"(?<![*_\w])([*_])(?![*_\s])(.+?)(?<![*_\s])\1(?![*_\w])")
 _RE_NEGRETA_CURSIVA = re.compile(r"(?<!\*)\*\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*\*(?!\*)")
 _RE_RESSALTAT = re.compile(r"(?<![{=])==(?=[^\s=])(.+?)(?<=[^\s=])==(?![}=])")
 _RE_PER_FER = re.compile(r"\bTODO\b|\[\?\]")  # els que avisa la compilació (§13)
@@ -172,6 +173,7 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_per_fer = fmt(self.vermell, negreta=True, corregir=False)  # TODO i [?]
         self.f_negreta = fmt(propis.get("negreta"), negreta=True)
         self.f_cursiva = fmt(propis.get("cursiva"), cursiva=True)
+        self.f_negreta_cursiva = fmt(propis.get("negreta"), negreta=True, cursiva=True)
         self.f_amagat = fmt(QColor(0, 0, 0, 0), corregir=False)
         self.f_amagat.setFontPointSize(MIDA_AMAGAT)
         self.f_amagat_format = fmt(QColor(0, 0, 0, 0), corregir=False)
@@ -276,13 +278,19 @@ class Ressaltador(QSyntaxHighlighter):
     def _en_linia(self, text: str) -> None:
         signes = self._signes = []
         if "*" in text or "_" in text:
+            negretes = []
             for m in _RE_NEGRETA.finditer(text):
                 self._marca(m.start(), m.end(), self.f_negreta, 2, 2)
                 signes += ((m.start(), 2), (m.end() - 2, 2))
+                negretes.append(m.span())
             for m in _RE_CURSIVA.finditer(text):
-                self._marca(m.start(), m.end(), self.f_cursiva, 1, 1)
+                if any(a < m.start() and m.end() < b for a, b in negretes):
+                    self._marca(m.start(), m.end(), self.f_negreta_cursiva, 1, 1)  # dins d'una negreta
+                else:
+                    self._marca(m.start(), m.end(), self.f_cursiva, 1, 1)
                 signes += ((m.start(), 1), (m.end() - 1, 1))
             for m in _RE_NEGRETA_CURSIVA.finditer(text):
+                self._marca(m.start(), m.end(), self.f_negreta_cursiva, 3, 3)
                 signes += ((m.start(), 3), (m.end() - 3, 3))
         if "==" in text:
             for m in _RE_RESSALTAT.finditer(text):

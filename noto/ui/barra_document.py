@@ -1,4 +1,4 @@
-"""La barra sobre l'editor: el nom del document obert i botons petits per a la vista.
+"""La barra sobre l'editor: la ruta del document obert i botons petits per a la vista.
 
 Com la capçalera del panell de consulta: el títol i, a la dreta, botons d'icona fets amb accions
 de la finestra (`posa_accions`), que així porten la seva drecera i el seu estat. A l'esquerra del
@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QAction, QFont, QPalette
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStyle, QToolButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QStyle, QToolButton, QWidget
 
 from . import icones
+from .ruta import RutaDocument
 
 
 class BarraDocument(QWidget):
@@ -20,14 +21,13 @@ class BarraDocument(QWidget):
         self._icones: dict[QToolButton, str] = {}
         self._originals: dict[QToolButton, QAction] = {}
         self._dreta: list[QToolButton] = []  # els de `posa_accions`, que van amb el document
-        self.titol = QLabel()
-        self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        f = QFont()  # la negreta i una mica més gran que la interfície, que se segueix
-        f.setBold(True)
+        # On és el document (`ruta.py`): el títol en negreta i una mica més gran que la
+        # interfície, que se segueix; abans, els grups i les carpetes, que porten a l'arbre.
+        self.titol = RutaDocument()
+        f = QFont()
         if f.pointSizeF() > 0:
             f.setPointSizeF(f.pointSizeF() * 1.1)
         self.titol.setFont(f)
-        self.titol.setMinimumWidth(1)  # un títol llarg no eixampla la finestra
         self._capsa = QHBoxLayout(self)
         # Els botons, de la mida dels de la barra d'eines: s'han de veure i encertar bé.
         mida = self.style().pixelMetric(QStyle.PixelMetric.PM_ToolBarIconSize)
@@ -36,8 +36,11 @@ class BarraDocument(QWidget):
         self._capsa.setSpacing(4)
         self._capsa.addWidget(self.titol, 1)
 
-    def posa_titol(self, titol: str, detall: str = "") -> None:
-        """El nom del document (buit si no n'hi ha cap d'obert) i, al consell, d'on és."""
+    def posa_titol(self, titol: str, detall: str = "", ancestres: list[tuple[str, object]] | None = None,
+                   desti_titol: object = None) -> None:
+        """El nom del document (buit si no n'hi ha cap d'obert), els segments de la ruta que
+        el precedeixen (text, destí) i, al consell, d'on és."""
+        self.titol.posa_ancestres(ancestres or [], desti_titol)
         self.titol.setText(titol)
         self.titol.setToolTip(detall)
 

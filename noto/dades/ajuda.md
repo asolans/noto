@@ -13,8 +13,11 @@ el clic obre a l'editor, es desplega amb la fletxa.
 
 Sense cap document obert, al mig de l'editor hi ha el botó *Nota nova*: en prémer-lo, tries
 què crees (un capítol, una fitxa d'un grup, una idea o, si el projecte té vault, una nota a
-la recerca). Sobre l'editor, la barra del document porta el nom i, a la dreta, *Veure* (el
-document formatat al panell de consulta), les imatges i la creu que el tanca. El botó dret
+la recerca). Sobre l'editor, la barra del document porta on és el document (el grup i, al
+vault, les carpetes: *Recerca / Fonts / Llibre*) i, a la dreta, *Veure* (el document
+formatat al panell de consulta), les imatges i la creu que el tanca. Un clic a un grup o a
+una carpeta de la ruta et porta a l'arbre, amb aquella carpeta oberta; el panell de
+consulta té la mateixa ruta. El botó dret
 de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
 
 A les llistes, Retorn escriu la marca de l'element següent (`- `, o el número que toca:

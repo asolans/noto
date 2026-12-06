@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QFont, QKeySequence, QPalette
+from PySide6.QtGui import QAction, QKeySequence, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import _
@@ -24,6 +24,7 @@ from ..nucli.escenes import analitza
 from ..nucli.projecte import Element
 from . import icones
 from .cerca import BarraCerca
+from .ruta import RutaDocument
 from .editor import Editor
 from .lectura import VistaLectura
 from .visor import NoEsPotMostrar, VisorPagines, obre
@@ -95,12 +96,8 @@ class PanellConsulta(QWidget):
         self._icones: dict[QToolButton, str] = {}
         self.botons: dict[str, QToolButton] = {}  # els de `posa_accions`, per l'identificador
 
-        self.titol = QLabel()
-        self.titol.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        self.titol.setFont(f)
-        self.titol.setMinimumWidth(1)  # un títol llarg no eixampla el panell
+        # La ruta del document (`ruta.py`): la finestra n'hi posa els segments quan canvia.
+        self.titol = RutaDocument()
         b_tanca = QToolButton()
         b_tanca.setText("✕")
         b_tanca.setAutoRaise(True)
