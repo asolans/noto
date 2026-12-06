@@ -3158,6 +3158,97 @@ class CercaAlProjecte(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class OperacionsEscena(BaseFinestra):
+    def setUp(self):
+        super().setUp()
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.lorem = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(self.lorem)
+        self.f.demana_titol_escena = lambda _t: "Nova"
+
+    def cursor_a(self, tros: str) -> None:
+        text = self.f.editor.text_cru()
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(text.index(tros))
+        self.f.editor.setTextCursor(cursor)
+        self.f.editor.setFocus()
+        QApplication.processEvents()
+
+    def escenes(self) -> list[str]:
+        return [e.titol for e in self.lorem.escenes]
+
+    def test_escena_nova_des_de_l_editor_i_es_desfa(self):
+        original = self.f.editor.text_cru()
+        self.cursor_a("Ut enim")
+        self.assertTrue(self.f.escena_nova())
+        self.assertEqual(self.escenes(), ["Dolor sit amet", "Nova", "Consectetur"])
+        self.assertTrue(self.f.editor.hasFocus())
+        item = self.f._items[id(self.lorem)]
+        self.assertEqual(item.child(1).text(0), "Nova")  # l'arbre, de seguida
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), original)
+
+    def test_divideix_l_escena(self):
+        self.cursor_a("Ut enim")
+        self.assertTrue(self.f.divideix_escena())
+        self.assertIn("magna\n{~~aliqua~>aliquam~~}. {>>Revisar aquesta frase.<<}\n\n### Nova\n\nUt enim",
+                      self.f.editor.text_cru())
+        self.cursor_a("Lorem ipsum dolor sit amet")  # el primer paràgraf: no es pot
+        demanat = []
+        self.f.demana_titol_escena = lambda t: demanat.append(t)
+        self.assertFalse(self.f.divideix_escena())
+        self.assertEqual(demanat, [])  # no es pregunta el títol si no es pot fer
+        self.assertIn("ja és l'inici de l'escena", self.f.statusBar().currentMessage())
+
+    def test_alt_maj_avall_a_l_editor_mou_l_escena(self):
+        original = self.f.editor.text_cru()
+        self.cursor_a("Ut enim")
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier)
+        self.assertEqual(self.escenes(), ["Consectetur", "Dolor sit amet"])
+        self.assertTrue(self.f.editor.textCursor().block().text().startswith("### Dolor sit amet"))
+        self.assertIs(self.f.projecte.capitols[1], self.lorem)  # el capítol no s'ha mogut
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier)
+        self.assertIn("última escena", self.f.statusBar().currentMessage())
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), original)
+
+    def test_des_de_l_arbre_i_l_outliner(self):
+        item = self.f._items[id(self.lorem)].child(1)
+        self.f.arbre.setCurrentItem(item)
+        self.f.arbre.setFocus()
+        QApplication.processEvents()
+        self.assertTrue(self.f.mou_capitol_pas(-1))
+        self.assertEqual(self.escenes(), ["Consectetur", "Dolor sit amet"])
+        self.assertEqual(self.f.arbre.currentItem().text(0), "Consectetur")
+        self.f.mostra_outliner(True)
+        self.f.outliner.selecciona(self.lorem, 0)
+        self.f.outliner.vista.setFocus()
+        QApplication.processEvents()
+        self.assertTrue(self.f.mou_capitol_pas(1))
+        self.assertEqual(self.escenes(), ["Dolor sit amet", "Consectetur"])
+        self.assertEqual(self.f.outliner.actual(), (self.lorem, 1))
+        # Amb el capítol seleccionat (no una escena), es mou el capítol, com sempre.
+        self.f.outliner.selecciona(self.lorem, None)
+        self.assertTrue(self.f.mou_capitol_pas(1))
+        self.assertIs(self.f.projecte.capitols[2], self.lorem)
+
+    def test_capitol_tancat(self):
+        tancat = self.capitol("20-dolor-sit.md")
+        self.f.arbre.setCurrentItem(self.f._items[id(tancat)])
+        self.f.arbre.setFocus()
+        QApplication.processEvents()
+        self.assertFalse(self.f.escena_nova())
+        self.assertIn("tancat", self.f.statusBar().currentMessage())
+
+    def test_al_menu_de_l_editor(self):
+        textos = [a.text() for a in self.f.editor.menu_contextual(self.f.editor.rect().center()).actions()]
+        self.assertIn("&Escena nova…", textos)
+        self.assertIn("&Divideix l'escena aquí…", textos)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class Aparicions(BaseFinestra):
     def setUp(self):
         super().setUp()
@@ -6153,7 +6244,7 @@ class GestioDelVault(BaseFinestra):
         n = self.f.accions
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
             "&Veure", self.f.a_tanca_document.text(), "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
-            n["nou_capitol"].text(), n["nova_fitxa"].text(), "—",
+            n["nou_capitol"].text(), n["escena_nova"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
             n["plega_tot"].text(), n["desplega_tot"].text()])

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMenu,
+    QMenuBar,
     QMessageBox,
     QSizePolicy,
     QStackedWidget,
@@ -39,6 +40,7 @@ from .. import APP_ID
 from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
 from ..nucli import aparicions as apr
+from ..nucli import escenes_ops as eo
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
 from ..nucli import format as fmt
@@ -561,6 +563,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_candau.setObjectName("candau")
         self.a_candau.triggered.connect(self.commuta_candau)
         self.editor.accio_candau = self._accio_candau
+        # On era el focus abans d'obrir un menú: les operacions d'escena (§27) actuen sobre el
+        # cursor de l'editor si hi era, i si no, sobre la selecció de l'arbre o de l'outliner.
+        self._focus_a_l_editor = False
+        QApplication.instance().focusChanged.connect(self._focus_canviat)
         fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
                                    lambda: self.desa_instantania(), fitxer)
@@ -670,12 +676,20 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.visor.accio_cita = accio(
             "cita_a_la_nota", _("Ci&ta el PDF a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
         edita.insertAction(seccio_escriptura, self.consulta.visor.accio_cita)
+        projecte.addSection(_("Escenes"))
+        self.accions_escena = [
+            accio("escena_nova", _("&Escena nova…"), [], lambda: self.escena_nova(), projecte),
+            accio("divideix_escena", _("&Divideix l'escena aquí…"), [], lambda: self.divideix_escena(), projecte),
+        ]
+        self.accions_projecte += self.accions_escena
+        self.editor.accions_escena = self.accions_escena
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
             accio("aparicions", _("&On surt la fitxa…"), ["Ctrl+Alt+U"], lambda: self.mostra_aparicions(), projecte),
-            accio("mou_amunt", _("Mou el capítol a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
-            accio("mou_avall", _("Mou el capítol a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
+            # Mouen l'escena seleccionada (o la del cursor, a l'editor) o, si no, el capítol (§27).
+            accio("mou_amunt", _("Mou a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
+            accio("mou_avall", _("Mou a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
             accio("retira", _("&Suprimeix…"), [], self.retira_element, projecte),
         ]
         projecte.addSection(_("Plantilles"))
@@ -3997,7 +4011,139 @@ class FinestraPrincipal(QMainWindow):
             self._actualitza_titol()
         return mogut
 
+    # ------------------------------------------------------------ escenes (§27)
+
+    def _focus_canviat(self, _abans, ara) -> None:
+        if ara is None or isinstance(ara, (QMenu, QMenuBar)) or not self.isAncestorOf(ara):
+            return  # un menú, un diàleg o una altra finestra: no canvia on es treballava
+        self._focus_a_l_editor = ara is self.editor or self.editor.isAncestorOf(ara)
+
+    @property
+    def _accio_de_l_editor(self) -> bool:
+        return self._focus_a_l_editor
+
+    def _escena_seleccionada(self) -> tuple[Capitol, int | None] | None:
+        """El capítol i l'escena sobre els quals actuen les operacions d'escena: amb el focus a
+        l'editor, l'escena del cursor; si no, la fila de l'outliner o de l'arbre (l'escena és
+        None si la fila és el capítol)."""
+        if self.projecte is None:
+            return None
+        if isinstance(self.element, Capitol) and (self.editor.hasFocus() or self._accio_de_l_editor):
+            text = self.editor.text_cru()
+            return self.element, eo.index_a(eo._estructura(text)[1], de_utf16(text, self.editor.textCursor().position()))
+        if self.outliner_visible() and (actual := self.outliner.actual()) is not None:
+            return actual
+        item = self._item_seleccionat()
+        element = item.data(0, ROL_ELEMENT) if item is not None else None
+        if isinstance(element, Capitol) and element in self.projecte.capitols:
+            return element, item.data(0, ROL_ESCENA)
+        return None
+
+    def _prepara_escena(self, capitol: Capitol) -> bool:
+        """Obre el capítol a l'editor (si cal); no es pot si és tancat."""
+        if capitol.tancat:
+            self.statusBar().showMessage(_("«{}» és tancat (tancat: si): obre'l abans.").format(capitol.titol), 6000)
+            return False
+        if capitol is not self.element and not self.obre_element(capitol):
+            return False
+        return not self.editor.isReadOnly()
+
+    def _aplica_escena(self, capitol: Capitol, resultat: "eo.Resultat") -> None:
+        """Posa el text nou a l'editor (un sol pas de desfer) i el cursor on toca."""
+        self._substitueix_text(resultat.text)
+        text = self.editor.text_cru()
+        (pos, _f), = a_utf16(text, [(resultat.cursor, resultat.cursor)])
+        cursor = self.editor.textCursor()
+        cursor.setPosition(pos)
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+        self._recompta()  # l'arbre i l'outliner, de seguida
+        escena = eo.index_a(eo._estructura(text)[1], resultat.cursor)
+        if self.outliner_visible():
+            self.outliner.omple(self.projecte)
+            self.outliner.selecciona(capitol, escena)
+        else:
+            self._selecciona_a_l_arbre(capitol, escena)
+
+    def _selecciona_a_l_arbre(self, capitol: Capitol, escena: int | None) -> None:
+        item = self._items.get(id(capitol))
+        if item is None:
+            return
+        if escena is not None and escena < item.childCount():
+            item.setExpanded(True)
+            item = item.child(escena)
+        self.arbre.blockSignals(True)
+        self.arbre.setCurrentItem(item)
+        self.arbre.blockSignals(False)
+
+    def demana_titol_escena(self, titol_finestra: str) -> str | None:
+        return self.demana_titol(titol_finestra, _("Títol de l'escena:"))
+
+    def _operacio_escena(self, nom: str, fer) -> bool:
+        lloc = self._escena_seleccionada()
+        if lloc is None:
+            self.statusBar().showMessage(_("Obre o selecciona un capítol del manuscrit."), 5000)
+            return False
+        capitol, escena = lloc
+        des_de_l_editor = capitol is self.element and (self.editor.hasFocus() or self._accio_de_l_editor)
+        if not self._prepara_escena(capitol):
+            return False
+        text = self.editor.text_cru()
+        if des_de_l_editor:
+            pos = de_utf16(text, self.editor.textCursor().position())
+        else:
+            escenes = eo._estructura(text)[1]
+            pos = escenes[escena].inici if escena is not None and escena < len(escenes) else len(text)
+        try:
+            resultat = fer(text, pos)
+            if resultat is None:
+                return False
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("{}: {}.").format(nom, _(str(e))), 6000)
+            return False
+        self._aplica_escena(capitol, resultat)
+        self.editor.setFocus()
+        return True
+
+    def escena_nova(self) -> bool:
+        """Projecte → Escena nova: després de l'escena del cursor (o de la seleccionada)."""
+        def fer(text, pos):
+            titol = self.demana_titol_escena(_("Escena nova"))
+            return eo.nova(text, pos, titol) if titol is not None else None
+        return self._operacio_escena(_("Escena nova"), fer)
+
+    def divideix_escena(self) -> bool:
+        """Projecte → Divideix l'escena aquí: una escena nova des del paràgraf del cursor."""
+        if not (isinstance(self.element, Capitol) and (self.editor.hasFocus() or self._accio_de_l_editor)):
+            self.statusBar().showMessage(_("Posa el cursor a l'editor, al paràgraf on ha de començar l'escena."), 6000)
+            return False
+
+        def fer(text, pos):
+            eo.divideix(text, pos, "x")  # abans de preguntar: si no es pot, no cal el títol
+            titol = self.demana_titol_escena(_("Divideix l'escena"))
+            return eo.divideix(text, pos, titol) if titol is not None else None
+        return self._operacio_escena(_("Divideix l'escena"), fer)
+
+    def mou_escena(self, capitol: Capitol, escena: int, pas: int) -> bool:
+        """Intercanvia l'escena amb la del costat, dins del capítol (com l'esquema de Phileas)."""
+        if not self._prepara_escena(capitol):
+            return False
+        try:
+            resultat = eo.mou(self.editor.text_cru(), escena, pas)
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("No s'ha mogut: {}.").format(_(str(e))), 5000)
+            return False
+        self._aplica_escena(capitol, resultat)
+        return True
+
     def mou_capitol_pas(self, pas: int) -> bool:
+        """Alt+Maj+↑/↓: l'escena seleccionada (o la del cursor, a l'editor) o, si no, el capítol."""
+        if (lloc := self._escena_seleccionada()) is not None and lloc[1] is not None:
+            focus_editor = self.editor.hasFocus()
+            fet = self.mou_escena(lloc[0], lloc[1], pas)
+            if focus_editor:
+                self.editor.setFocus()
+            return fet
         capitol = self._element_seleccionat()
         if not isinstance(capitol, Capitol) or capitol not in self.projecte.capitols:
             return False
@@ -4147,6 +4293,8 @@ class FinestraPrincipal(QMainWindow):
         # Crear
         menu.addSeparator()
         menu.addAction(self.accions["nou_capitol"])
+        if isinstance(element, Capitol) and element in (self.projecte.capitols if self.projecte else []):
+            menu.addAction(self.accions["escena_nova"])
         menu.addAction(self.accions["nova_fitxa"])
         if grup and self.projecte is not None:
             menu.addAction(_("Edita la plantilla ({})…").format(self.nom_plantilla(grup).lower()),
@@ -5309,10 +5457,11 @@ class FinestraPrincipal(QMainWindow):
         menu.addSeparator()
         menu.addAction(_("&Obre a l'editor"), lambda: self._obre_des_de_outliner(capitol, escena))
         menu.addAction(_("&Consulta al panell"), lambda: self.consulta_element(capitol, escena))
-        if escena is None:
-            menu.addSeparator()
-            for id_ in ("canvia_titol", "mou_amunt", "mou_avall", "retira"):
-                menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
+        menu.addSeparator()
+        ids = ("canvia_titol", "mou_amunt", "mou_avall", "escena_nova", "retira") if escena is None \
+            else ("mou_amunt", "mou_avall", "escena_nova")
+        for id_ in ids:
+            menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])

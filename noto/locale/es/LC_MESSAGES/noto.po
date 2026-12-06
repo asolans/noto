@@ -314,6 +314,42 @@ msgstr "el estado «{}» no está en la lista"
 msgid "l'estat nou «{}» no és a la llista nova"
 msgstr "el estado nuevo «{}» no está en la lista nueva"
 
+#: noto/nucli/escenes_ops.py noto/nucli/gestio.py
+msgid "cal un títol"
+msgstr "hace falta un título"
+
+#: noto/nucli/escenes_ops.py
+msgid "el cursor ha de ser en un paràgraf"
+msgstr "el cursor debe estar en un párrafo"
+
+#: noto/nucli/escenes_ops.py
+msgid "el cursor és a la capçalera"
+msgstr "el cursor está en la cabecera"
+
+#: noto/nucli/escenes_ops.py
+msgid "ja és l'inici de l'escena"
+msgstr "ya es el inicio de la escena"
+
+#: noto/nucli/escenes_ops.py
+msgid "no es pot dividir dins d'una llista, una cita, una taula, el codi o un títol"
+msgstr "no se puede dividir dentro de una lista, una cita, una tabla, el código o un título"
+
+#: noto/nucli/escenes_ops.py
+msgid "no es pot dividir dins del codi"
+msgstr "no se puede dividir dentro del código"
+
+#: noto/nucli/escenes_ops.py
+msgid "no hi ha cap escena"
+msgstr "no hay ninguna escena"
+
+#: noto/nucli/escenes_ops.py
+msgid "és la primera escena del capítol"
+msgstr "es la primera escena del capítulo"
+
+#: noto/nucli/escenes_ops.py
+msgid "és l'última escena del capítol"
+msgstr "es la última escena del capítulo"
+
 #: noto/nucli/estadistiques.py noto/ui/estadistiques.py
 msgid "%d/%m/%Y"
 msgstr "%d/%m/%Y"
@@ -380,10 +416,6 @@ msgstr "ya no está"
 #: noto/nucli/fitxer.py
 msgid "ha canviat al disc des que es va llegir"
 msgstr "ha cambiado en el disco desde que se leyó"
-
-#: noto/nucli/gestio.py
-msgid "cal un títol"
-msgstr "hace falta un título"
 
 #: noto/nucli/gestio.py
 #, python-brace-format
@@ -1552,6 +1584,18 @@ msgid "Ci&ta el PDF a la nota"
 msgstr "Ci&tar el PDF en la nota"
 
 #: noto/ui/finestra.py
+msgid "Escenes"
+msgstr "Escenas"
+
+#: noto/ui/finestra.py
+msgid "&Escena nova…"
+msgstr "&Escena nueva…"
+
+#: noto/ui/finestra.py
+msgid "&Divideix l'escena aquí…"
+msgstr "&Dividir la escena aquí…"
+
+#: noto/ui/finestra.py
 msgid "Capítol o fitxa seleccionats"
 msgstr "Capítulo o ficha seleccionados"
 
@@ -1564,12 +1608,12 @@ msgid "&On surt la fitxa…"
 msgstr "&Dónde aparece la ficha…"
 
 #: noto/ui/finestra.py
-msgid "Mou el capítol a&munt"
-msgstr "Subir el &capítulo"
+msgid "Mou a&munt"
+msgstr "Mover a&rriba"
 
 #: noto/ui/finestra.py
-msgid "Mou el capítol a&vall"
-msgstr "Ba&jar el capítulo"
+msgid "Mou a&vall"
+msgstr "Mover a&bajo"
 
 #: noto/ui/finestra.py
 msgid "&Suprimeix…"
@@ -2570,6 +2614,41 @@ msgstr "En Noto se verán igual. Antes de cambiarlos se guarda una instantánea 
 #: noto/ui/finestra.py
 msgid "No s'ha pogut reordenar"
 msgstr "No se ha podido reordenar"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és tancat (tancat: si): obre'l abans."
+msgstr "«{}» está cerrado (tancat: si): ábrelo antes."
+
+#: noto/ui/finestra.py
+msgid "Títol de l'escena:"
+msgstr "Título de la escena:"
+
+#: noto/ui/finestra.py
+msgid "Obre o selecciona un capítol del manuscrit."
+msgstr "Abre o selecciona un capítulo del manuscrito."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: {}."
+msgstr "{}: {}."
+
+#: noto/ui/finestra.py
+msgid "Escena nova"
+msgstr "Escena nueva"
+
+#: noto/ui/finestra.py
+msgid "Posa el cursor a l'editor, al paràgraf on ha de començar l'escena."
+msgstr "Pon el cursor en el editor, en el párrafo donde debe empezar la escena."
+
+#: noto/ui/finestra.py
+msgid "Divideix l'escena"
+msgstr "Dividir la escena"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No s'ha mogut: {}."
+msgstr "No se ha movido: {}."
 
 #: noto/ui/finestra.py
 msgid " Està tancat (tancat: si)."

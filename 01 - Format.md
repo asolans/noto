@@ -498,3 +498,31 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **Salt enrere** (↶): seguint el text, una unitat datada que s'acaba abans de l'inici més tardà de les anteriors. És on el lector torna enrere en el temps (un record, un flashback).
 - **Resum**: quantes tenen data, quantes no, i quants salts enrere.
 - A l'outliner (el botó *Línia temporal*, a sota de la taula), la línia temporal és una llista plana (una fila per unitat, amb el capítol i l'escena al títol), amb les mateixes columnes, filtres i edició. *Ordre del manuscrit* torna a l'arbre.
+
+## 27. Escenes i capítols: crear, moure, dividir i unir
+
+*Regles del 2026-12-06, escrites abans del codi i decidides amb l'usuari. Primera fase (feta el mateix dia): les operacions dins del document. **Encara no**: les que van entre fitxers.* `noto/nucli/escenes_ops.py` (sense Qt; `nova`, `divideix`, `mou`) i la interfície: menú Projecte → *Escenes*, botó dret de l'arbre, de l'outliner i de l'editor (`FinestraPrincipal.escena_nova`, `divideix_escena`, `mou_escena`). Sobre què actuen (`_escena_seleccionada`): si el focus era a l'editor abans d'obrir el menú, l'escena del cursor; si no, la fila de l'outliner o de l'arbre. Un capítol que no és l'obert s'obre abans; un de tancat, no es toca.
+
+**Què fa Fàbula** (contrastat el 2026-12-06 amb `fabula/fview.c` i Phileas, `src/outline.c`): Fàbula no té cap operació sobre escenes. Reanomenar o moure una escena ho deixa a Phileas («Les escenes es mouen a Phileas, Alt+↑/↓ a l'esquema»), que intercanvia dos blocs de línies del mateix nivell dins de la mateixa secció pare (`outline_move`), sense sortir del fitxer, i deixa al final les línies buides del final del document. Fàbula tampoc no divideix ni uneix capítols. Per això aquí no hi ha res a imitar més enllà de Phileas: el que diu aquesta secció és de Noto, i el resultat ha de ser un projecte que Fàbula llegeixi igual (§5, §11).
+
+**Un bloc d'escena** és del `###` fins al `###` següent o fins al final del capítol (§5), amb la línia de metadades a dins. El preàmbul no és cap escena i no es mou. Les línies buides del final del document no formen part de l'última escena (com a Phileas): s'hi queden.
+
+**Separació**: en posar un bloc darrere d'un altre, si el text d'abans no acaba amb una línia buida, se n'hi afegeix una (§4 bis), perquè el `###` no quedi enganxat al paràgraf anterior. No es toca res més del text dels blocs (P3).
+
+**Dins del document obert** (una sola operació de desfer, Ctrl+Z, com les metadades, §12):
+
+- **Escena nova…**: demana el títol i escriu `### Títol` després de l'escena on és el cursor (al final del capítol, si és l'última; si el cursor és al preàmbul, abans de la primera escena). El cursor queda a la línia buida de sota, a punt d'escriure. Sense metadades: el comentari es crea quan se'n posa alguna (§12).
+- **Divideix l'escena aquí…**: demana el títol i escriu `### Títol` davant del paràgraf on és el cursor. Si el cursor és al preàmbul, és la primera escena. No es pot fer al primer paràgraf d'una escena (ja és l'inici) ni dins d'una llista, una cita, una taula o el codi.
+- **Mou l'escena amunt / avall** dins del capítol: intercanvia el bloc amb el del costat, com Phileas. La primera no puja per sobre del preàmbul.
+
+**Entre fitxers** (s'escriuen fitxers: abans, una instantània de cada un, §9; P4. No es desfà amb Ctrl+Z, sinó amb les instantànies. Si hi ha canvis sense desar, primer es desen; un capítol tancat només es toca amb permís):
+
+- **Mou l'escena a un altre capítol…**: tria el capítol de la llista i hi va al final (darrere de l'última escena). Mou l'escena amunt/avall, si és la primera o l'última, passa al final del capítol anterior o al començament de les escenes del següent (després del preàmbul).
+- **Divideix el capítol aquí…** (a l'escena del cursor o de la fila): demana el títol del capítol nou (de partida, el de l'escena) i hi passen aquella escena i les següents. El capítol nou va just darrere (prefix entre els dos, §11), amb `id:` nou i la capçalera del de l'origen menys `id`, `titol`, `sinopsi`, `objectiu` i `tancat` (de manera que les escenes hereten el mateix que abans).
+- **Uneix amb el capítol següent…**: les escenes del següent passen al final d'aquest. El seu preàmbul, si té text, es torna una escena amb el títol del capítol. El fitxer del següent va a la paperera (§9), mai no s'esborra.
+
+**Metadades heretades en canviar de capítol** (decidit el 2026-12-06): l'escena no canvia de POV, lloc, data, personatges ni estat sense voler-ho. Els camps que heretava i que el capítol nou té diferents (o no té) s'escriuen al comentari de l'escena amb el valor d'abans (§5, §12). La sinopsi no, perquè la del capítol no és la de l'escena.
+
+**Tecles** (decidit el 2026-12-06): Alt+Maj+↑/↓ (avui, *Mou el capítol amunt/avall*, identificadors `mou_amunt`, `mou_avall`, que no canvien) mouen l'escena quan la selecció de l'arbre o de l'outliner és una escena, o quan el focus és a l'editor i el cursor és dins d'una escena. El text del menú passa a *Mou amunt / avall*. Escena nova i Divideix l'escena, sense tecla de partida (la paleta les troba).
+
+**Enllaços**: un `[[capítol#escena]]` (§19, seccions) que apunti a una escena que canvia de capítol deixaria de portar-hi. *Encara no*: reescriure'ls. De moment, abans de fer-ho, es diu quants n'hi ha i on.

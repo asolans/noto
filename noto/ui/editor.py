@@ -525,6 +525,7 @@ class Editor(QPlainTextEdit):
         self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
         # Si és activa, el menú contextual ofereix crear una idea (amb la selecció, si n'hi ha).
         self.accio_idea: QAction | None = None
+        self.accions_escena: list[QAction] = []  # Escena nova i Divideix l'escena (la finestra)
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
         self.accio_obre_editor: QAction | None = None  # al panell de consulta: el document, a l'editor
@@ -1039,6 +1040,11 @@ class Editor(QPlainTextEdit):
             menu.addAction(text, self.idea_demanada.emit)
         if self.textCursor().hasSelection() and self.pot_portar is not None and self.pot_portar():
             menu.addAction(_("&Porta la selecció al projecte…"), self.portar_demanat.emit)
+        # Escenes (§27): actuen sobre el cursor, com des del menú Projecte.
+        escenes = [a for a in self.accions_escena if a.isEnabled()] if not self.isReadOnly() else []
+        if escenes:
+            menu.addSeparator()
+            menu.addActions(escenes)
         # El document sencer: llegir-lo al panell de consulta i exportar-lo.
         sencer = [a for a in (self.accio_obre_editor, self.accio_lectura, self.accio_exporta)
                   if a is not None and a.isEnabled() and a.isVisible()]

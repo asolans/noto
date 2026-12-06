@@ -86,6 +86,14 @@ Fàbula.
 
 ## Escenes
 
+*Projecte → Escena nova…* (també al botó dret de l'editor, de l'arbre i de l'outliner) escriu
+`### Títol` després de l'escena on és el cursor. *Divideix l'escena aquí…* comença una escena
+nova al paràgraf del cursor. Alt+Maj+↑ i Alt+Maj+↓ mouen l'escena del cursor (o la
+seleccionada a l'arbre o a l'outliner) per sobre o per sota de la del costat, dins del
+capítol; amb un capítol seleccionat, mouen el capítol. Tot es desfà amb Ctrl+Z.
+
+## Escenes
+
 Un títol de tres coixinets obre una escena, fins al títol següent:
 
     ### La cuina
