@@ -85,14 +85,18 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
 
 **Conseqüència per a l'exportació**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. Per això la compilació (§13) posa una línia buida entre dues línies de text seguides quan el capítol és d'una línia per paràgraf, i no ho fa quan el capítol ja talla els paràgrafs en diverses línies. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula no hi afegeix cap línia buida (deixa les línies tal com són i pandoc les ajunta).
 
-## 4 ter. Llistes mentre s'escriu
+## 4 ter. Llistes, cites i format mentre s'escriu
 
-`noto/nucli/llistes.py`, aplicat per l'editor (`Editor._retorn_llista` i `_normalitza_llista`); fora de la capçalera YAML i del codi. Phileas no ho fa: és només de l'editor, i el fitxer és Markdown de sempre.
+`noto/nucli/llistes.py` i `noto/nucli/format.py`, aplicats per l'editor (`Editor._retorn_llista`, `_treu_marca`, `_sagna`, `_normalitza_llista` i `commuta_format`), cadascun en un pas de desfer; fora de la capçalera YAML i del codi. Phileas no ho fa: és només de l'editor, i el fitxer és Markdown de sempre.
 
 - **Element de llista**: sagnat, una vinyeta (`-`, `*`, `+`) o un número d'1 a 9 xifres amb `.` o `)`, un o més espais i, si n'hi ha, la casella `[ ]`/`[x]`.
 - **Retorn** després de la marca escriu un salt (sense separació: els elements van units, §4 bis) i la marca següent: el mateix sagnat, la mateixa vinyeta o el número següent amb el mateix signe, els mateixos espais, i la casella per fer (`[ ]`). Al mig del text, la resta passa a l'element nou. Dins de la marca (o abans), Retorn fa el de sempre.
 - **Renumerar**: després d'un element numerat nou, els de sota amb el mateix sagnat i el mateix signe prenen el número que els toca. Les línies més sagnades (elements de dins, continuacions) no tallen la llista; s'atura en una línia buida, en un element que ja té el número bo o en una línia que no és de la llista. Va en el mateix pas de desfer que el Retorn.
 - **Element buit** (només la marca): Retorn treu la marca i, si a sobre hi ha la llista, deixa una línia buida (la separació) i el cursor a sota, fora de la llista.
+- **Cites**: Retorn en una línia de cita (`> `, `>> `…) continua la cita amb el mateix prefix; una llista dins d'una cita es continua amb el prefix i la marca. En una línia de cita buida, Retorn acaba la cita (com un element buit); en un element buit d'una llista dins d'una cita, acaba la llista i deixa el prefix de la cita.
+- **Retrocés** just després de la marca d'un element (o del prefix d'una cita sense llista) la treu sencera, sagnat inclòs; en una cita amb llista, només la marca de la llista.
+- **Tab** en un element de llista (sense selecció de diverses línies) el fica dins de l'element anterior del mateix nivell, alineat amb el text d'aquell (com demana CommonMark: dos espais sota `- `, tres sota `1. `), amb els seus elements de dins. Si és numerat, pren el número que segueix els que ja hi ha dins (o l'1), i els de sota del nivell que deixa es renumeren. **Maj+Tab** el treu al nivell del seu pare: pren el número que segueix el del pare, els germans que el seguien queden dins seu (tornant a començar per 1) i els del nivell on va a parar es renumeren. Si no es pot (el primer element, o ja és a dins o a fora del tot), no fa res; fora d'una llista, Tab escriu la tabulació.
+- **Negreta i cursiva** (Edita → *Negreta*, Ctrl+B; *Cursiva*, Ctrl+I): posen `**` o `*` al voltant de la selecció, o de la paraula del cursor (sense paraula, el parell buit amb el cursor al mig), i els treuen si ja hi són, a fora o dins de la selecció. `***` porta tots dos formats. Els espais dels extrems de la selecció queden fora. Només dins d'una línia.
 - **`1.-` i `1-`** a l'inici de la línia (amb sagnat o sense), en escriure l'espai, es tornen `1. `: no són llistes de Markdown (ni per a pandoc, ni per a Obsidian, ni per a Phileas). Un pas de desfer propi: Ctrl+Z torna el que s'havia escrit.
 
 ## 5. Escenes

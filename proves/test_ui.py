@@ -723,7 +723,7 @@ class Finestra(BaseFinestra):
         prova("Un.\n\nDos.", "Un", [R], "Un\n\n.\n\nDos.", 2)  # partir un paràgraf
         prova("Un.\n\nDos.", "Un", [R], "\nUn.\n\nDos.")  # a l'inici: una línia buida
         prova("- a\n- b\n\nText.", "- b", [R, "c"], "- a\n- b\n- c\n\nText.", 3)  # llista (§4 ter)
-        prova("> a", "> a", [R, "> b"], "> a\n> b", 3)  # cita
+        prova("> a", "> a", [R, "b"], "> a\n> b", 3)  # cita (§4 ter)
         prova("Vers  \nb", "Vers", [R], "Vers  \n\nb", 6)  # salt dur
         prova("Un.\n\nDos.", "Dos", [B], "Un.Dos.")  # Retrocés ajunta, separació inclosa
         prova("Un.\n\nDos.", "Un.", [D], "Un.Dos.", 3)
@@ -760,10 +760,57 @@ class Finestra(BaseFinestra):
         prova("", "", ["1.- "], "1. ")  # Ctrl+Z la desfà
         e.document().undo()
         self.assertEqual(e.text_cru(), "1.- ")
+        # cites: es continuen i s'acaben com les llistes
+        prova("> a", "a", [R, "b", R, R, "Text."], "> a\n> b\n\nText.", 1)
+        prova("> - a", "a", [R, "b", R, R], "> - a\n> - b\n> ", 1)  # surt de la llista, no de la cita
+        # Retrocés just després de la marca la treu sencera
+        B = Qt.Key.Key_Backspace
+        prova("- a\n- b", "b", [B], "- a\nb")
+        prova("1. a\n2. ", "2. ", [B], "1. a\n", 3)
+        prova("> a", "a", [B], "a")
+        prova("- ab", "b", [B], "- b")  # més enllà, com sempre
+        # Tab i Maj+Tab: dins de l'anterior i fora, amb els números al dia
+        T, BT = Qt.Key.Key_Tab, Qt.Key.Key_Backtab
+        prova("1. a\n2. b\n3. c", "b", [T], "1. a\n   1. b\n2. c")
+        prova("1. a\n   1. b\n2. c", "b", [BT], "1. a\n2. b\n3. c")
+        prova("- a\n- b", "b", [T, "x"], "- a\n  - bx", 1)
+        prova("- a", "a", [T], "- a")  # el primer no es pot ficar enlloc
+        prova("Text", "Text", [T], "\tText")  # fora d'una llista, la tabulació
+        e.document().undo()
+        prova("1. a\n2. b\n3. c", "b", [T], "1. a\n   1. b\n2. c")
+        e.document().undo()  # tot d'un cop
+        self.assertEqual(e.text_cru(), "1. a\n2. b\n3. c")
         # Retorn i la renumeració, un sol pas de desfer
         prova("1. a\n2. b", "a", [R], "1. a\n2. \n3. b", 1)
         e.document().undo()
         self.assertEqual(e.text_cru(), "1. a\n2. b")
+        e.document().setModified(False)
+
+    def test_negreta_i_cursiva(self):
+        """Ctrl+B i Ctrl+I posen i treuen `**` i `*`, a la selecció o a la paraula (§4 ter)."""
+        e, f = self.f.editor, self.f
+        f.obre_element(self.capitol("40-sense-capcalera.md"))
+        e.selectAll()
+        e.insertPlainText("Un dos tres.")
+        cursor = e.textCursor()
+        cursor.setPosition(4)  # dins de «dos»
+        e.setTextCursor(cursor)
+        f.accions["negreta"].trigger()
+        self.assertEqual(e.text_cru(), "Un **dos** tres.")
+        self.assertEqual(e.textCursor().selectedText(), "dos")
+        f.accions["cursiva"].trigger()
+        self.assertEqual(e.text_cru(), "Un ***dos*** tres.")
+        f.accions["negreta"].trigger()
+        self.assertEqual(e.text_cru(), "Un *dos* tres.")
+        e.document().undo()
+        self.assertEqual(e.text_cru(), "Un ***dos*** tres.")
+        cursor = e.textCursor()
+        cursor.movePosition(cursor.MoveOperation.End)
+        e.setTextCursor(cursor)
+        QTest.keyClick(e, Qt.Key.Key_Space)
+        f.accions["negreta"].trigger()
+        QTest.keyClicks(e, "x")
+        self.assertEqual(e.text_cru(), "Un ***dos*** tres. **x**")
         e.document().setModified(False)
 
     def test_separa_paragrafs_del_projecte(self):

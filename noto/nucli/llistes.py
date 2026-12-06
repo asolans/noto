@@ -1,8 +1,9 @@
-"""Llistes mentre s'escriu (`01 - Format.md`, §4 ter): continuar-les amb Retorn i normalitzar la marca.
+"""Llistes i cites mentre s'escriu (`01 - Format.md`, §4 ter): continuar-les amb Retorn,
+treure la marca amb Retrocés, sagnar amb Tab i normalitzar `1.-` a `1.`.
 
-Sense Qt: reben el text d'una línia i diuen què cal fer. L'editor (`Editor._retorn` i
-`Editor._normalitza_llista`) les aplica en un sol pas de desfer, i no les fa servir dins
-de la capçalera YAML ni del codi.
+Sense Qt: reben el text de les línies i diuen què cal fer. L'editor (`Editor._retorn_llista`,
+`_treu_marca`, `_sagna` i `_normalitza_llista`) les aplica en un sol pas de desfer, i no les
+fa servir dins de la capçalera YAML ni del codi.
 """
 
 from __future__ import annotations
@@ -12,6 +13,8 @@ from dataclasses import dataclass
 
 # Sagnat, marca (vinyeta, o número i `.` o `)`), espais i, si n'hi ha, la casella `[ ]`.
 _RE_MARCA = re.compile(r"([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?")
+# El prefix d'una cita (`> `, `>> `, `> > `…), amb el sagnat.
+_RE_CITA = re.compile(r"[ \t]*(?:>[ \t]?)+")
 # `1.-` i `1-` a l'inici de la línia, just després d'escriure l'espai (no són llistes de Markdown).
 _RE_A_NORMALITZAR = re.compile(r"([ \t]*)(\d{1,9})(?:\.-|-) $")
 
@@ -49,24 +52,46 @@ def marca(linia: str) -> Marca | None:
 
 @dataclass(frozen=True)
 class Retorn:
-    """Què fa Retorn en un element de llista.
+    """Què fa Retorn en un element de llista o una línia de cita.
 
-    `acaba`: l'element és buit (només la marca); es treu la marca i la llista s'acaba.
+    `acaba`: l'element és buit (només la marca): la línia es torna `linia` (buida, o el
+    prefix de la cita si la llista era dins d'una cita) i la llista o la cita s'acaben.
     Si no, `insereix` és el que va al lloc del cursor: el salt i la marca següent."""
 
     acaba: bool
     insereix: str = ""
+    linia: str = ""
+
+
+def prefix_cita(linia: str) -> str:
+    """El prefix de cita de la línia (`> `, `>> `…), o buit."""
+    m = _RE_CITA.match(linia)
+    return m.group() if m and ">" in m.group() else ""
 
 
 def retorn(linia: str, posicio: int) -> Retorn | None:
-    """Retorn a la `posicio` de `linia`. None si no és un element de llista o el cursor és
-    dins de la marca (aleshores Retorn fa el de sempre)."""
-    m = marca(linia)
-    if m is None or posicio < m.llargada:
+    """Retorn a la `posicio` de `linia`. None si no és un element de llista ni una cita, o si
+    el cursor és dins de la marca (aleshores Retorn fa el de sempre)."""
+    cita = prefix_cita(linia)
+    m = marca(linia[len(cita):])
+    llargada = len(cita) + (m.llargada if m else 0)
+    if (m is None and not cita) or posicio < llargada:
         return None
-    if not linia[m.llargada:].strip():
-        return Retorn(acaba=True)
-    return Retorn(acaba=False, insereix="\n" + m.seguent())
+    if not linia[llargada:].strip():
+        return Retorn(acaba=True, linia=cita if m and cita else "")
+    return Retorn(acaba=False, insereix="\n" + cita + (m.seguent() if m else ""))
+
+
+def treu_marca(linia: str, posicio: int) -> tuple[int, int] | None:
+    """Retrocés just després de la marca d'un element o del prefix d'una cita: el tros que
+    s'esborra (inici, fi), la marca sencera. None si no s'hi és."""
+    cita = prefix_cita(linia)
+    m = marca(linia[len(cita):])
+    if m is not None and posicio == len(cita) + m.llargada:
+        return len(cita), posicio
+    if m is None and cita and posicio == len(cita):
+        return 0, posicio
+    return None
 
 
 def renumera(anterior: Marca, linies: list[str]) -> list[tuple[int, int, str]]:
@@ -109,3 +134,77 @@ def normalitza(linia: str) -> Normalitzacio | None:
         return None
     sagnat, numero = m.groups()
     return Normalitzacio(len(linia) - len(sagnat), f"{numero}. ")
+
+
+def _columna(m: Marca) -> int:
+    """On comença el text de l'element: un element de dins s'hi ha d'alinear."""
+    return m.llargada - len(m.casella)
+
+
+def _subarbre(linies: list[str], i: int, sagnat: int) -> int:
+    """La primera línia després de `i` que ja no és més sagnada que `sagnat`."""
+    j = i + 1
+    while j < len(linies) and linies[j].strip() and len(linies[j]) - len(linies[j].lstrip(" \t")) > sagnat:
+        j += 1
+    return j
+
+
+def _amb_sagnat(linia: str, sagnat: str) -> str:
+    return sagnat + linia.lstrip(" \t")
+
+
+def sagna(linies: list[str], i: int, enrere: bool = False) -> list[str] | None:
+    """Tab (o Maj+Tab, `enrere`) a l'element `i` d'una llista (`linies`, sense línies buides):
+    les línies noves, o None si no es pot. L'element es fica dins de l'anterior (alineat amb
+    el seu text) o en surt, amb els seus elements de dins; els números es posen al dia."""
+    m = marca(linies[i]) if 0 <= i < len(linies) else None
+    if m is None:
+        return None
+    noves = list(linies)
+    actual = len(m.sagnat)
+    fi = _subarbre(linies, i, actual)
+    if not enrere:
+        germa = next(((j, mj) for j in range(i - 1, -1, -1)
+                      if (mj := marca(linies[j])) is not None and len(mj.sagnat) <= actual), None)
+        if germa is None or len(germa[1].sagnat) != actual:
+            return None
+        nou = " " * _columna(germa[1])
+        delta = len(nou) - actual
+        # Els de dins de l'anterior, al nivell nou: el número continua el seu.
+        anteriors = [mj for j in range(germa[0] + 1, i) if (mj := marca(linies[j])) and mj.sagnat == nou]
+        numero = 1
+        if anteriors and anteriors[-1].numero is not None and anteriors[-1].signe == m.signe:
+            numero = anteriors[-1].numero + 1
+        noves[i] = _amb_sagnat(linies[i], nou)
+        if m.numero is not None:
+            noves[i] = marca(noves[i]).amb_numero(numero) + linies[i][m.llargada:]
+        for j in range(i + 1, fi):
+            noves[j] = " " * delta + linies[j]
+        for j, llargada, nova in renumera(germa[1], linies[fi:]):
+            noves[fi + j] = nova + linies[fi + j][llargada:]
+        return noves
+    if actual == 0:
+        return None
+    pare = next(((j, mj) for j in range(i - 1, -1, -1)
+                 if (mj := marca(linies[j])) is not None and len(mj.sagnat) < actual), None)
+    nou = pare[1].sagnat if pare else ""
+    delta = actual - len(nou)
+    noves[i] = _amb_sagnat(linies[i], nou)
+    if m.numero is not None:
+        numero = pare[1].numero + 1 if pare and pare[1].numero is not None else m.numero
+        noves[i] = marca(noves[i]).amb_numero(numero) + linies[i][m.llargada:]
+    for j in range(i + 1, fi):
+        noves[j] = linies[j][min(delta, len(linies[j]) - len(linies[j].lstrip(" \t"))):]
+    # Els germans que venien després queden dins d'aquest: tornen a començar per 1.
+    seguent = marca(linies[fi]) if fi < len(linies) else None
+    if seguent is not None and seguent.sagnat == m.sagnat and seguent.numero is not None:
+        zero = marca(f"{m.sagnat}0{seguent.signe} ")
+        for j, llargada, nova in renumera(zero, linies[fi:]):
+            noves[fi + j] = nova + linies[fi + j][llargada:]
+    # Al nivell on va a parar, els que el segueixen.
+    fi_germans = _subarbre(noves, i, len(nou))
+    nova_marca = marca(noves[i])
+    if nova_marca.numero is not None:
+        for j, llargada, nova in renumera(nova_marca, noves[fi_germans:]):
+            noves[fi_germans + j] = nova + noves[fi_germans + j][llargada:]
+    return noves

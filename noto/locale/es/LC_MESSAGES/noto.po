@@ -1282,6 +1282,14 @@ msgid "Substitueix a tot el pro&jecte…"
 msgstr "Reemplazar en todo el pro&yecto…"
 
 #: noto/ui/finestra.py
+msgid "&Negreta\t**"
+msgstr "&Negrita\t**"
+
+#: noto/ui/finestra.py
+msgid "C&ursiva\t*"
+msgstr "C&ursiva\t*"
+
+#: noto/ui/finestra.py
 msgid "&Tipografia automàtica (« » — … ’)"
 msgstr "&Tipografía automática (« » — … ’)"
 

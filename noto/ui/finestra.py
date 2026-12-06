@@ -40,6 +40,7 @@ from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
+from ..nucli import format as fmt
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
@@ -579,6 +580,8 @@ class FinestraPrincipal(QMainWindow):
             lambda: self.mostra_cerca_projecte(substitueix=True), edita)
         self.a_substitueix_projecte.setEnabled(False)
         seccio_escriptura = edita.addSection(_("Escriptura"))  # «Idea nova…» hi va al davant (es crea a Projecte)
+        accio("negreta", _("&Negreta\t**"), ["Ctrl+B"], lambda: self.editor.commuta_format(fmt.NEGRETA), edita)
+        accio("cursiva", _("C&ursiva\t*"), ["Ctrl+I"], lambda: self.editor.commuta_format(fmt.CURSIVA), edita)
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
             lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,

@@ -20,7 +20,10 @@ de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el docum
 A les llistes, Retorn escriu la marca de l'element següent (`- `, o el número que toca:
 `2. `, `3. `…) i posa al dia els números de sota; en un element buit, la llista s'acaba.
 Si comences una línia amb `1.-` o `1-`, en escriure l'espai es torna `1. `, que és com
-Markdown fa les llistes numerades (Ctrl+Z ho desfà).
+Markdown fa les llistes numerades (Ctrl+Z ho desfà). Les cites (`> `) també es continuen.
+Retrocés just després de la marca la treu; Tab fica l'element dins de l'anterior i Maj+Tab
+el treu. Ctrl+B i Ctrl+I posen o treuen la negreta (`**`) i la cursiva (`*`) a la
+selecció o a la paraula del cursor.
 
 ## Dreceres principals
 

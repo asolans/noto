@@ -40,6 +40,7 @@ from ..nucli import paragrafs as pg
 from ..nucli.enllacos import Enllac, a_la_columna, de_la_linia
 from ..nucli import imatges as img
 from ..nucli.vault import IMATGE, tipus_de
+from ..nucli import format as fmt
 from ..nucli import llistes
 from ..nucli.tipografia import substitucio
 from . import temes
@@ -1173,7 +1174,7 @@ class Editor(QPlainTextEdit):
         bloc = cursor.block()
         abans = bloc.text()[: cursor.positionInBlock()]
         tipus = _tipus_bloc(bloc)
-        if pg.base(tipus) == pg.LLISTA and self._retorn_llista(cursor):
+        if pg.base(tipus) in (pg.LLISTA, pg.CITA) and self._retorn_llista(cursor):
             cursor.endEditBlock()
             self.setTextCursor(cursor)
             self.ensureCursorVisible()
@@ -1191,8 +1192,8 @@ class Editor(QPlainTextEdit):
         return True
 
     def _retorn_llista(self, cursor: QTextCursor) -> bool:
-        """Retorn en un element de llista (`01 - Format.md`, §4 ter): l'element següent, amb la
-        marca (i els números de sota posats al dia); en un element buit, la llista s'acaba."""
+        """Retorn en un element de llista o una cita (`01 - Format.md`, §4 ter): l'element següent,
+        amb la marca (i els números de sota posats al dia); en un element buit, s'acaba."""
         bloc = cursor.block()
         r = llistes.retorn(bloc.text(), cursor.positionInBlock())
         if r is None:
@@ -1202,14 +1203,16 @@ class Editor(QPlainTextEdit):
             # segueix a sota, fora de la llista.
             cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
             cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
-            cursor.removeSelectedText()
-            if bloc.previous().isValid() and bloc.previous().text().strip():
+            cursor.insertText(r.linia)
+            if not r.linia and bloc.previous().isValid() and bloc.previous().text().strip():
                 cursor.insertText("\n")
                 self._posa_bloc_nou(cursor.blockNumber())
             return True
         cursor.insertText(r.insereix)
         nou = cursor.block()
         anterior = llistes.marca(nou.text())
+        if anterior is None:
+            return True  # una cita: no hi ha números
         linies, b = [], nou.next()
         while b.isValid() and b.text().strip():
             linies.append(b)
@@ -1219,6 +1222,78 @@ class Editor(QPlainTextEdit):
             c.setPosition(linies[i].position() + llargada, QTextCursor.MoveMode.KeepAnchor)
             c.insertText(marca)
         return True
+
+    def _treu_marca(self) -> bool:
+        """Retrocés just després de la marca d'un element o del prefix d'una cita la treu sencera (§4 ter)."""
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
+            return False
+        tros = llistes.treu_marca(cursor.block().text(), cursor.positionInBlock())
+        if tros is None:
+            return False
+        inici = cursor.block().position()
+        cursor.setPosition(inici + tros[0])
+        cursor.setPosition(inici + tros[1], QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+        self.setTextCursor(cursor)
+        return True
+
+    def _sagna(self, enrere: bool) -> bool:
+        """Tab i Maj+Tab en un element de llista: el fica dins de l'anterior o el treu (§4 ter)."""
+        cursor = self.textCursor()
+        bloc = cursor.block()
+        if bloc.userState() in (YAML, CODI) or llistes.marca(bloc.text()) is None \
+                or self.document().findBlock(cursor.anchor()) != bloc:
+            return False
+        primer = bloc
+        while primer.previous().isValid() and primer.previous().text().strip():
+            primer = primer.previous()
+        blocs, b = [], primer
+        while b.isValid() and b.text().strip():
+            blocs.append(b)
+            b = b.next()
+        i = bloc.blockNumber() - primer.blockNumber()
+        abans = [b.text() for b in blocs]
+        noves = llistes.sagna(abans, i, enrere)
+        if noves is None:
+            return True  # no es pot: el Tab no escriu cap tabulació enmig d'una llista
+        columna = cursor.positionInBlock()
+        marca_vella = llistes.marca(abans[i]).llargada
+        marca_nova = llistes.marca(noves[i]).llargada
+        nova_columna = max(marca_nova, columna + marca_nova - marca_vella)
+        c = QTextCursor(self.document())
+        c.beginEditBlock()
+        for b, vell, nou in zip(blocs, abans, noves):
+            if vell != nou:
+                c.setPosition(b.position())
+                c.setPosition(b.position() + len(vell), QTextCursor.MoveMode.KeepAnchor)
+                c.insertText(nou)
+        c.endEditBlock()
+        cursor = QTextCursor(self.document().findBlockByNumber(primer.blockNumber() + i))
+        cursor.setPosition(cursor.block().position() + nova_columna)
+        self.setTextCursor(cursor)
+        return True
+
+    def commuta_format(self, signe: str) -> None:
+        """Ctrl+B i Ctrl+I: posa o treu `**` o `*` a la selecció (o a la paraula), en un pas de desfer."""
+        if self.isReadOnly():
+            self.escriptura_bloquejada.emit()
+            return
+        cursor = self.textCursor()
+        bloc = cursor.block()
+        if self.document().findBlock(cursor.anchor()) != bloc or bloc.userState() in (YAML, CODI):
+            return  # d'una línia a una altra, el format no es pot partir bé
+        inici = min(cursor.anchor(), cursor.position()) - bloc.position()
+        fi = max(cursor.anchor(), cursor.position()) - bloc.position()
+        c = fmt.commuta(bloc.text(), inici, fi, signe)
+        cursor.beginEditBlock()
+        cursor.setPosition(bloc.position() + c.inici)
+        cursor.setPosition(bloc.position() + c.fi, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(c.text)
+        cursor.endEditBlock()
+        cursor.setPosition(bloc.position() + c.sel_inici)
+        cursor.setPosition(bloc.position() + c.sel_fi, QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(cursor)
 
     def _normalitza_llista(self) -> None:
         """`1.- ` i `1- ` a l'inici d'una línia es tornen `1. ` (§4 ter), en un pas de desfer propi."""
@@ -1511,6 +1586,15 @@ class Editor(QPlainTextEdit):
         if not self.isReadOnly():
             if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._retorn(event):
                 event.accept()
+            elif event.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) \
+                    and not event.modifiers() & ~(Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier) \
+                    and self._sagna(event.key() == Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+                event.accept()
+                return
+            elif event.key() == Qt.Key.Key_Backspace and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier \
+                    and self._treu_marca():
+                event.accept()
+                return
             elif event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete) \
                     and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier and self._esborra_separacio(event):
                 event.accept()
