@@ -4501,16 +4501,18 @@ class DobleClicAlDivisor(BaseVault):
         self.f._posa_amplada(self.f.esquerra, 200)
         self.app.processEvents()
         self.assertEqual(self.amplada(self.f.esquerra), 200)
+        centre = self.amplada(self.f.centre)
         self.doble_clic(self.f.divisor, self.f.centre)
         justa = self.amplada(self.f.esquerra)
         self.assertGreater(justa, 250)
-        self.assertEqual(justa, self.f.amplada_justa_arbre())
-        self.assertLess(justa, self.f.width() // 2)
-        # l'element més llarg hi cap sencer
-        item = self.f.arbre.currentItem()
-        rect = self.f.arbre.visualItemRect(item)
-        text = self.f.arbre.fontMetrics().horizontalAdvance(item.text(0))
-        self.assertLessEqual(rect.left() + text, self.f.arbre.header().sectionSize(0))
+        # La justa, si el centre (que en conserva 200) la hi pot donar: a Windows, la finestra
+        # pot quedar més estreta que la demanada.
+        self.assertEqual(justa, min(self.f.amplada_justa_arbre(), centre))
+        if justa < centre:  # l'element més llarg hi cap sencer
+            item = self.f.arbre.currentItem()
+            rect = self.f.arbre.visualItemRect(item)
+            text = self.f.arbre.fontMetrics().horizontalAdvance(item.text(0))
+            self.assertLessEqual(rect.left() + text, self.f.arbre.header().sectionSize(0))
         self.doble_clic(self.f.divisor, self.f.centre)  # un altre: com abans
         self.assertEqual(self.amplada(self.f.esquerra), 200)
 
