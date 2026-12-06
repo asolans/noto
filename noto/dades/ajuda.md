@@ -103,8 +103,9 @@ i les següents. *Uneix amb el capítol següent…* hi porta les escenes del se
 fitxer a la paperera. Aquestes tres escriuen fitxers: no es desfan amb Ctrl+Z, però abans es
 fa una instantània de cada un (*Fitxer → Versions anteriors…*). Si l'escena heretava del capítol el POV,
 el lloc, la data, els personatges o l'estat, s'hi escriuen perquè no canviïn. Un capítol
-tancat no es toca, i si hi ha enllaços `[[capítol#escena]]` que deixarien de portar-hi, Noto
-ho diu abans.
+tancat no es toca. Els enllaços `[[capítol#escena]]` que portaven a les escenes que canvien
+de capítol es reescriuen a tot el projecte perquè hi continuïn portant (els d'un capítol
+tancat no: Noto ho diu abans).
 
 ## Escenes
 

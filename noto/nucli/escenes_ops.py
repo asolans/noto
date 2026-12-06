@@ -11,11 +11,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import copy
+from pathlib import Path
+
 from ..i18n import N_
 from . import paragrafs as pg
 from .document import Document
+from .enllacos import troba as troba_enllacos
 from .escenes import Escena, analitza
 from .marques import zones
+from .seccions import normalitza
 
 class NoEsPot(ValueError):
     """L'operació no es pot fer aquí; el missatge diu per què."""
@@ -295,17 +300,115 @@ def uneix(capitol, seguent) -> str:
     return _amb_salt(capitol, _al_final(_text(capitol), blocs))
 
 
-def enllacos_a(projecte, capitol, titols: list[str]) -> list:
-    """Els `[[capítol#escena]]` del projecte (i els `[[#escena]]` del mateix capítol) que porten
-    a aquestes escenes de `capitol`: deixarien d'anar-hi si l'escena canvia de capítol.
-    [(element, enllaç)]."""
-    noms = {t.casefold() for t in titols}
-    trobats = []
+@dataclass
+class Trasllat:
+    """Escenes que passen d'un capítol a un altre (per reescriure els enllaços)."""
+
+    origen: object
+    desti: object  # també un `NouCapitol`, si encara no existeix
+    titols: set[str] | None  # les escenes (normalitzades, `seccions.normalitza`); None: totes
+    seccio_del_capitol: str | None = None  # en unir: on van els enllaços al capítol sense secció
+
+
+@dataclass(frozen=True, eq=False)
+class NouCapitol:
+    """El capítol que farà `divideix_capitol`, abans de crear-lo: només se'n sap el títol."""
+
+    titol: str
+
+
+def _nom(nom: str) -> str:
+    nom = nom.strip().rsplit("/", 1)[-1]
+    return normalitza(nom[:-3] if nom.casefold().endswith(".md") else nom)
+
+
+def _ref(cap, escrit: str, trasllat: Trasllat, resol) -> str:
+    """Com s'escriu el capítol `cap` a l'enllaç (`escrit` era el destí d'abans)."""
+    if isinstance(cap, NouCapitol):
+        return cap.titol
+    tija = cap.cami.stem
+    if escrit and _nom(escrit) == _nom(getattr(trasllat.origen, "cami", Path("")).stem):
+        return tija
+    return cap.titol if resol(cap.titol) is cap else tija
+
+
+def reescriu_enllacos(text: str, propi, trasllat: Trasllat, resol,
+                      rangs: list[tuple[int, int]] = ()) -> tuple[str, int]:
+    """El text (sencer, salts `\\n`) de l'element `propi` amb els `[[capítol#escena]]` que
+    porten a les escenes de `trasllat` reescrits (§27), i quants. `rangs`: on són, en aquest
+    text, les escenes que se'n van (els seus `[[#…]]` canvien de capítol)."""
+    desp = Document.de_text(text).desplacament
+    cos = text[desp:]
+    canvis = []
+    for l in troba_enllacos(cos):
+        sec = l.seccio
+        dins = any(a <= desp + l.inici < b for a, b in rangs)
+        propi_despres = trasllat.desti if dins else propi
+        abans = resol(l.desti) if l.desti else propi
+        if abans is not trasllat.origen:
+            continue  # (les escenes que es mouen sempre són de l'origen)
+        nova_seccio = None
+        if sec is None:
+            mogut = trasllat.titols is None
+            nova_seccio = trasllat.seccio_del_capitol if mogut else None
+        elif sec.startswith("^"):
+            mogut = trasllat.titols is None
+        else:
+            mogut = trasllat.titols is None or normalitza(sec.split("#")[-1]) in trasllat.titols
+        despres = trasllat.desti if mogut else abans
+        if despres is propi_despres and not l.desti and nova_seccio is None:
+            continue  # `[[#…]]` que continua al mateix capítol
+        if despres is abans and l.desti:
+            continue
+        desti = "" if (despres is propi_despres and not l.desti and nova_seccio is None) \
+            else _ref(despres, l.desti, trasllat, resol)
+        escrit = cos[l.inici:l.fi]
+        prefix = "!" if l.adjunt else ""
+        interior = escrit[len(prefix) + 2:-2]
+        talls = [i for i in (interior.find("#"), interior.find("|")) if i >= 0]
+        resta = interior[min(talls):] if talls else ""
+        if nova_seccio is not None:
+            resta = "#" + nova_seccio + (resta[resta.index("|"):] if "|" in resta else "")
+        canvis.append((l.inici, l.fi, f"{prefix}[[{desti}{resta}]]"))
+    for inici, fi, nou in sorted(canvis, reverse=True):
+        cos = cos[:inici] + nou + cos[fi:]
+    return text[:desp] + cos, len(canvis)
+
+
+def rangs_d_escenes(text: str, des_de: int, fins: int | None = None) -> list[tuple[int, int]]:
+    """On són, al text sencer, les escenes `des_de` … `fins` (sense incloure-la)."""
+    _desp, escenes, fi = _estructura(text)
+    triades = escenes[des_de:fins]
+    return [(triades[0].inici, triades[-1].fi)] if triades else []
+
+
+@dataclass
+class PlaEnllacos:
+    textos: dict  # element -> text nou (salts `\\n`), dels que canvien
+    reescrits: int
+    tancats: list  # capítols tancats amb enllaços que no es tocaran
+
+
+def planifica_enllacos(projecte, trasllat: Trasllat, rangs: dict | None = None) -> PlaEnllacos:
+    """Els enllaços del projecte que cal reescriure. Els capítols tancats no es toquen."""
+    rangs = rangs or {}
+    pla = PlaEnllacos({}, 0, [])
     for e in projecte.elements():
-        for enllac in e.enllacos:
-            if not enllac.seccio or enllac.seccio.casefold() not in noms:
-                continue
-            desti = projecte.resol(enllac.desti) if enllac.desti else e
-            if desti is capitol:
-                trobats.append((e, enllac))
-    return trobats
+        text = _text(e)
+        nou, n = reescriu_enllacos(text, e, trasllat, projecte.resol, rangs.get(e, ()))
+        if not n:
+            continue
+        if getattr(e, "tancat", False) and e is not trasllat.origen and e is not trasllat.desti:
+            pla.tancats.append(e)
+            continue
+        pla.textos[e] = nou
+        pla.reescrits += n
+    return pla
+
+
+def amb_text(c, text: str):
+    """Una còpia del capítol amb un altre text (per calcular-hi una operació sense tocar-lo)."""
+    copia = copy.copy(c)
+    copia.document = Document.de_text(_amb_salt(c, text))
+    copia._cau = None
+    return copia

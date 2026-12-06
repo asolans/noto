@@ -3361,7 +3361,14 @@ class EscenesEntreCapitols(OperacionsEscena):
         self.assertEqual([e.titol for e in proleg.escenes], ["Dolor sit amet"])
         self.assertEqual(self.escenes(), ["Consectetur"])
 
+    def enllaca(self, text):
+        anna = next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig")
+        anna.cami.write_text(anna.cami.read_text(encoding="utf-8") + text, encoding="utf-8", newline="")
+        anna.recarrega()
+        return anna
+
     def test_divideix_el_capitol(self):
+        anna = self.enllaca("\n[[Lorem ipsum#Consectetur]] i [[Lorem ipsum#Dolor sit amet]]\n")
         self.f.demana_titol = lambda t, e, v="": "Segona part"
         self.cursor_a("### Consectetur")
         self.assertTrue(self.f.divideix_capitol())
@@ -3374,8 +3381,10 @@ class EscenesEntreCapitols(OperacionsEscena):
         self.assertIsNone(nou.capcalera.text_de("sinopsi"))
         self.assertNotEqual(nou.id, self.lorem.id)
         self.assertEqual(nou.cami.read_text(encoding="utf-8"), nou.document.text())
+        self.assertIn("[[Segona part#Consectetur]] i [[Lorem ipsum#Dolor sit amet]]", anna.cami.read_text(encoding="utf-8"))
 
     def test_uneix_amb_el_seguent(self):
+        anna = self.enllaca("\n[[sense capcalera]]\n")
         cons = self.capitol("30-consectetur.md")
         self.f.obre_element(cons)
         self.cursor_a("Ut enim")
@@ -3385,19 +3394,32 @@ class EscenesEntreCapitols(OperacionsEscena):
         self.assertTrue(list((self.projecte / ".paperera").rglob("*sense-capcalera*")))
         self.assertEqual([e.titol for e in cons.escenes], ["Ut enim", "Quis autem", "sense capcalera"])
         self.assertTrue(self.f.editor.textCursor().block().text().startswith("### sense capcalera"))
+        self.assertIn("[[consectetur#sense capcalera]]", anna.cami.read_text(encoding="utf-8"))
 
-    def test_avisa_dels_enllacos(self):
+    def test_reescriu_els_enllacos(self):
         anna = next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig")
-        anna.cami.write_text(anna.cami.read_text(encoding="utf-8") + "\n[[Lorem ipsum#Consectetur]]\n",
+        anna.cami.write_text(anna.cami.read_text(encoding="utf-8") + "\n[[Lorem ipsum#Consectetur|aquí]]\n",
                              encoding="utf-8", newline="")
         anna.recarrega()
         self.f.demana_capitol = lambda t, caps: self.capitol("30-consectetur.md")
         self.cursor_a("### Consectetur")
-        self.f.pregunta_entre_capitols = lambda t, text: self.preguntes.append(text) or False
-        self.assertFalse(self.f.mou_escena_a_capitol())
-        self.assertIn("1 enllaç", self.preguntes[0])
-        self.assertEqual(self.escenes(), ["Dolor sit amet", "Consectetur"])
+        self.assertTrue(self.f.mou_escena_a_capitol())
+        self.assertIn("[[consectetur#Consectetur|aquí]]", anna.cami.read_text(encoding="utf-8"))
+        self.assertIn("1 enllaç reescrit", self.f.statusBar().currentMessage())
+        self.assertEqual(self.preguntes, [])
 
+    def test_un_capitol_tancat_no_es_toca(self):
+        dolor = self.capitol("20-dolor-sit.md")
+        abans = dolor.cami.read_bytes()
+        text = dolor.cami.read_text(encoding="utf-8").replace("[[Mas Roig#Història]]", "[[Lorem ipsum#Consectetur]]")
+        dolor.cami.write_text(text, encoding="utf-8", newline="")
+        dolor.recarrega()
+        abans = dolor.cami.read_bytes()
+        self.f.demana_capitol = lambda t, caps: self.capitol("30-consectetur.md")
+        self.cursor_a("### Consectetur")
+        self.assertTrue(self.f.mou_escena_a_capitol())
+        self.assertIn("tancat", self.preguntes[0])
+        self.assertEqual(dolor.cami.read_bytes(), abans)
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class Aparicions(BaseFinestra):

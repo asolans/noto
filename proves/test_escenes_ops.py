@@ -154,3 +154,50 @@ class Uneix(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Fals:
+    """Un element amb camí, títol i text, per resoldre enllaços sense projecte."""
+
+    def __init__(self, tija, titol):
+        from pathlib import Path
+        self.cami = Path(f"/p/manuscrit/{tija}.md")
+        self.titol = titol
+
+
+class ReescriuEnllacos(unittest.TestCase):
+    def setUp(self):
+        self.u, self.d, self.f = Fals("10-u", "U"), Fals("20-d", "D"), Fals("anna", "Anna")
+        noms = {"u": self.u, "10-u": self.u, "d": self.d, "20-d": self.d, "anna": self.f}
+        self.resol = lambda desti: noms.get(desti.strip().lower())
+        self.t = eo.Trasllat(self.u, self.d, {"b"})
+
+    def r(self, text, propi, rangs=()):
+        return eo.reescriu_enllacos(text, propi, self.t, self.resol, rangs)
+
+    def test_d_una_fitxa(self):
+        text = "---\ntitol: Anna\n---\n[[U#B]], [[10-u#B|aquí]], [[U#A]], ![[U#B]] i [[U#^bloc]].\n"
+        nou, n = self.r(text, self.f)
+        self.assertEqual(nou, "---\ntitol: Anna\n---\n[[D#B]], [[20-d#B|aquí]], [[U#A]], ![[D#B]] i [[U#^bloc]].\n")
+        self.assertEqual(n, 3)
+
+    def test_dins_del_capitol_d_origen(self):
+        text = "### A\n\n[[#B]] i [[#A]].\n\n### B\n\n[[#A]] i [[#B]].\n"
+        rangs = eo.rangs_d_escenes(text, 1, 2)
+        nou, n = self.r(text, self.u, rangs)
+        # Al que es queda, [[#B]] porta a D; a la que se'n va, [[#A]] porta a U i [[#B]] no canvia.
+        self.assertEqual(nou, "### A\n\n[[D#B]] i [[#A]].\n\n### B\n\n[[U#A]] i [[#B]].\n")
+        self.assertEqual(n, 2)
+
+    def test_en_unir(self):
+        t = eo.Trasllat(self.u, self.d, None, seccio_del_capitol="U")
+        text = "[[U]], [[U|el primer]], [[U#B]] i [[d#X]].\n"
+        nou, n = eo.reescriu_enllacos(text, self.f, t, self.resol)
+        self.assertEqual(nou, "[[D#U]], [[D#U|el primer]], [[D#B]] i [[d#X]].\n")
+        sense = eo.Trasllat(self.u, self.d, None)
+        self.assertEqual(eo.reescriu_enllacos("[[U]]\n", self.f, sense, self.resol)[0], "[[D]]\n")
+
+    def test_capitol_nou(self):
+        nou = eo.NouCapitol("Segona part")
+        t = eo.Trasllat(self.u, nou, {"b"})
+        self.assertEqual(eo.reescriu_enllacos("[[u#B]]\n", self.f, t, self.resol)[0], "[[Segona part#B]]\n")

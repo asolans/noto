@@ -2765,10 +2765,17 @@ msgstr "Capítulo:"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "Hi ha {} enllaç [[capítol#escena]] que hi porta: s'haurà de canviar a mà."
-msgid_plural "Hi ha {} enllaços [[capítol#escena]] que hi porten: s'hauran de canviar a mà."
-msgstr[0] "Hay {} enlace [[capítol#escena]] que lleva allí: habrá que cambiarlo a mano."
-msgstr[1] "Hay {} enlaces [[capítol#escena]] que llevan allí: habrá que cambiarlos a mano."
+msgid "Un capítol tancat ({}) té enllaços [[capítol#escena]] que hi porten: no es tocaran."
+msgid_plural "{} capítols tancats tenen enllaços [[capítol#escena]] que hi porten: no es tocaran."
+msgstr[0] "Un capítulo cerrado ({}) tiene enlaces [[capítol#escena]] que llevan allí: no se tocarán."
+msgstr[1] "{} capítulos cerrados tienen enlaces [[capítol#escena]] que llevan allí: no se tocarán."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{} enllaç reescrit."
+msgid_plural "{} enllaços reescrits."
+msgstr[0] "{} enlace reescrito."
+msgstr[1] "{} enlaces reescritos."
 
 #: noto/ui/finestra.py
 msgid "Mou l'escena"

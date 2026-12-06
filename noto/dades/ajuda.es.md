@@ -105,8 +105,9 @@ las siguientes. *Unir con el capítulo siguiente…* trae las escenas del siguie
 archivo en la papelera. Estas tres escriben archivos: no se deshacen con Ctrl+Z, pero antes se
 hace una instantánea de cada uno (*Archivo → Versiones anteriores…*). Si la escena heredaba del capítulo
 el POV, el lugar, la fecha, los personajes o el estado, se escriben en ella para que no
-cambien. Un capítulo cerrado no se toca, y si hay enlaces `[[capítol#escena]]` que dejarían de
-llevar a ella, Noto lo dice antes.
+cambien. Un capítulo cerrado no se toca. Los enlaces `[[capítol#escena]]` que llevaban a las
+escenas que cambian de capítulo se reescriben en todo el proyecto para que sigan llevando a
+ellas (los de un capítulo cerrado no: Noto lo dice antes).
 
 ## Escenas
 

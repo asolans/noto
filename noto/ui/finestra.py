@@ -4191,15 +4191,28 @@ class FinestraPrincipal(QMainWindow):
     def pregunta_entre_capitols(self, titol_finestra: str, text: str) -> bool:
         return QMessageBox.question(self, titol_finestra, text) == QMessageBox.StandardButton.Yes
 
-    def _avis_enllacos(self, capitol: Capitol, titols: list[str]) -> str:
-        n = len(eo.enllacos_a(self.projecte, capitol, titols))
+    def _avis_tancats(self, pla: "eo.PlaEnllacos") -> str:
+        n = len(pla.tancats)
         if not n:
             return ""
         return " " + ngettext(
-            "Hi ha {} enllaç [[capítol#escena]] que hi porta: s'haurà de canviar a mà.",
-            "Hi ha {} enllaços [[capítol#escena]] que hi porten: s'hauran de canviar a mà.", n).format(n)
+            "Un capítol tancat ({}) té enllaços [[capítol#escena]] que hi porten: no es tocaran.",
+            "{} capítols tancats tenen enllaços [[capítol#escena]] que hi porten: no es tocaran.", n
+        ).format(pla.tancats[0].titol if n == 1 else n)
 
-    def _escriu_capitols(self, nom: str, textos: list[tuple[Capitol, str]]) -> bool:
+    @staticmethod
+    def _amb_enllacos(missatge: str, pla: "eo.PlaEnllacos") -> str:
+        if not pla.reescrits:
+            return missatge
+        return missatge + " " + ngettext("{} enllaç reescrit.", "{} enllaços reescrits.", pla.reescrits).format(
+            pla.reescrits)
+
+    @staticmethod
+    def _altres(pla: "eo.PlaEnllacos", *fora) -> list[tuple[Element, str]]:
+        """Els textos nous dels elements que només canvien pels enllaços."""
+        return [(e, eo._amb_salt(e, t)) for e, t in pla.textos.items() if all(e is not f for f in fora)]
+
+    def _escriu_capitols(self, nom: str, textos: list[tuple[Element, str]]) -> bool:
         """Desa els textos nous, en aquest ordre (el destí abans que l'origen: si falla a mig
         camí, una escena queda repetida, no perduda). Cada fitxer, amb la seva instantània (P4)."""
         for c, text in textos:
@@ -4211,6 +4224,8 @@ class FinestraPrincipal(QMainWindow):
                 c.document = abans
                 QMessageBox.warning(self, nom, f"{c.relatiu}: {e}")
                 return False
+            if c is self.element:
+                self._mostra_text(conserva_posicio=True)  # que l'editor no hi torni a desar el d'abans
         self.projecte.invalida_index()
         self._cau_aparicions.clear()
         return True
@@ -4239,20 +4254,27 @@ class FinestraPrincipal(QMainWindow):
         if self._cap_tancat(nom, origen, desti) or not self._prepara_operacio():
             return False
         titol = origen.escenes[escena].titol
-        avis = self._avis_enllacos(origen, [titol])
+        text = eo._text(origen)
+        pla = eo.planifica_enllacos(self.projecte, eo.Trasllat(origen, desti, {eo.normalitza(titol)}),
+                                    {origen: eo.rangs_d_escenes(text, escena, escena + 1)})
+        avis = self._avis_tancats(pla)
         if (pregunta or avis) and not self.pregunta_entre_capitols(
                 nom, (_("L'escena «{}» passarà al principi de «{}».") if al_principi
                      else _("L'escena «{}» passarà al final de «{}».")).format(titol, desti.titol) + avis):
             return False
+        o = eo.amb_text(origen, pla.textos.get(origen, text))
+        d = eo.amb_text(desti, pla.textos.get(desti, eo._text(desti)))
         try:
-            textos = eo.mou_a_capitol(origen, escena, desti, al_principi)
+            textos = eo.mou_a_capitol(o, escena, d, al_principi)
         except eo.NoEsPot as e:
             self.statusBar().showMessage(_("{}: {}.").format(nom, _(str(e))), 6000)
             return False
-        if not self._escriu_capitols(nom, [(desti, textos[desti]), (origen, textos[origen])]):
+        if not self._escriu_capitols(nom, [(desti, textos[d]), (origen, textos[o])]
+                                     + self._altres(pla, origen, desti)):
             return False
         index = 0 if al_principi else len(desti.escenes) - 1
-        self._despres_entre_capitols(desti, index, _("«{}» és ara a «{}».").format(titol, desti.titol))
+        self._despres_entre_capitols(desti, index, self._amb_enllacos(
+            _("«{}» és ara a «{}».").format(titol, desti.titol), pla))
         return True
 
     def mou_escena_a_capitol(self) -> bool:
@@ -4289,23 +4311,32 @@ class FinestraPrincipal(QMainWindow):
         titol = self.demana_titol(nom, _("Títol del capítol nou, que comença a «{}»:").format(titols[0]), titols[0])
         if titol is None:
             return False
-        avis = self._avis_enllacos(capitol, titols)
+        moguts = {eo.normalitza(t) for t in titols}
+        text = eo._text(capitol)
+        rangs = {capitol: eo.rangs_d_escenes(text, escena)}
+        # El text del capítol nou, amb els enllaços de les escenes que hi van; el de la resta,
+        # quan ja existeix (el títol podria portar a un altre document).
+        pla = eo.planifica_enllacos(self.projecte, eo.Trasllat(capitol, eo.NouCapitol(titol), moguts), rangs)
+        avis = self._avis_tancats(pla)
         if avis and not self.pregunta_entre_capitols(nom, avis.strip()):
             return False
+        reescrit = eo.amb_text(capitol, pla.textos.get(capitol, text))
         textos: dict[str, str] = {}
 
         def text_de(id_: str) -> str:
-            textos["vell"], nou = eo.divideix_capitol(capitol, escena, titol, id_)
-            return nou
+            _vell, textos["nou"] = eo.divideix_capitol(reescrit, escena, titol, id_)
+            return textos["nou"]
         try:
             nou = gestio.nou_capitol(self.projecte, titol, self.projecte.capitols.index(capitol) + 1,
                                      text_de=text_de)
         except (OSError, ValueError) as e:
             self._error_operacio(nom, e)
             return False
-        if not self._escriu_capitols(nom, [(capitol, textos["vell"])]):
+        pla = eo.planifica_enllacos(self.projecte, eo.Trasllat(capitol, nou, moguts), rangs)
+        vell, _nou = eo.divideix_capitol(eo.amb_text(capitol, pla.textos.get(capitol, text)), escena, titol, "x")
+        if not self._escriu_capitols(nom, [(capitol, vell)] + self._altres(pla, capitol, nou)):
             return False
-        self._despres_entre_capitols(nou, None, _("Capítol nou: «{}».").format(nou.titol))
+        self._despres_entre_capitols(nou, None, self._amb_enllacos(_("Capítol nou: «{}».").format(nou.titol), pla))
         return True
 
     def uneix_capitol(self) -> bool:
@@ -4322,20 +4353,24 @@ class FinestraPrincipal(QMainWindow):
         seguent = caps[caps.index(capitol) + 1]
         if self._cap_tancat(nom, capitol, seguent) or not self._prepara_operacio():
             return False
-        avis = self._avis_enllacos(seguent, [e.titol for e in seguent.escenes])
+        text_s = eo._text(seguent)
+        preambul = eo._preambul(Document.de_text(text_s)).strip()
+        trasllat = eo.Trasllat(seguent, capitol, None, " ".join(seguent.titol.split()) if preambul else None)
+        pla = eo.planifica_enllacos(self.projecte, trasllat, {seguent: [(0, len(text_s))]})
         if not self.pregunta_entre_capitols(nom, _(
                 "Les escenes de «{}» passaran al final de «{}», i el seu fitxer ({}) anirà a "
-                ".paperera/.").format(seguent.titol, capitol.titol, seguent.relatiu) + avis):
+                ".paperera/.").format(seguent.titol, capitol.titol, seguent.relatiu) + self._avis_tancats(pla)):
             return False
         if seguent is self.element and not self.obre_element(capitol):
             return False
         try:
-            text = eo.uneix(capitol, seguent)
+            text = eo.uneix(eo.amb_text(capitol, pla.textos.get(capitol, eo._text(capitol))),
+                            eo.amb_text(seguent, pla.textos.get(seguent, text_s)))
         except eo.NoEsPot as e:
             self.statusBar().showMessage(_("{}: {}.").format(nom, _(str(e))), 6000)
             return False
         primera = len(capitol.escenes)
-        if not self._escriu_capitols(nom, [(capitol, text)]):
+        if not self._escriu_capitols(nom, [(capitol, text)] + self._altres(pla, capitol, seguent)):
             return False
         if seguent is self.consulta.element:
             self.consulta.buida()
@@ -4343,7 +4378,8 @@ class FinestraPrincipal(QMainWindow):
             gestio.retira(self.projecte, seguent)
         except (OSError, ValueError) as e:
             self._error_operacio(_("No s'ha pogut retirar"), e)
-        self._despres_entre_capitols(capitol, primera, _("«{}» s'ha unit a «{}».").format(seguent.titol, capitol.titol))
+        self._despres_entre_capitols(capitol, primera, self._amb_enllacos(
+            _("«{}» s'ha unit a «{}».").format(seguent.titol, capitol.titol), pla))
         return True
 
     def retira_element(self) -> bool:
