@@ -77,6 +77,14 @@ porque es el POV, el lugar o uno de los personajes (también si lo dice el capí
 enlace `[[…]]` o porque se menciona el título o un alias. Las flechas llevan el editor a cada
 lugar; Intro va, y Esc vuelve al árbol.
 
+## Línea temporal
+
+En el outliner, el botón *Línea temporal* pone las escenas por la fecha de la historia (el
+metadato `data`, o el del capítulo), no por el orden del texto: primero las que tienen fecha
+y, al final, las que no. ↶ marca un salto atrás, donde el texto vuelve a un momento anterior
+(un recuerdo, un flashback). *Orden del manuscrito* vuelve a él. Es la misma línea temporal
+de Fàbula.
+
 ## Escenas
 
 Un título de tres almohadillas abre una escena, hasta el título siguiente:

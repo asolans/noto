@@ -2506,6 +2506,41 @@ class OutlinerUI(BaseFinestra):
         self.assertEqual(self.cel("10-lorem-ipsum.md", self.o.COL_POV, escena=0).data(), "Neus")
         self.assertIn("5 capítols", self.ol.resum.text())
 
+    def files_planes(self):
+        return [self.ol.filtre.index(i, 0).data() for i in range(self.ol.filtre.rowCount())]
+
+    def test_linia_temporal(self):
+        self.ol.b_temps.click()
+        self.assertTrue(self.ol.cronologia)
+        self.assertEqual(self.files_planes()[:3], [
+            "↶ Lorem ipsum · Consectetur",  # 1936-07-18, del capítol, però el text hi arriba després
+            "Lorem ipsum · Dolor sit amet",  # 1936-07-19
+            "consectetur · Quis autem",  # 1936-08
+        ])
+        self.assertEqual(self.files_planes()[3], "Pròleg")  # sense data, en l'ordre del text
+        self.assertEqual(self.ol.resum.text(), "Línia temporal: 3 amb data · 4 sense · 1 salt enrere")
+        self.assertTrue(self.ol.b_ordre.isEnabled())
+        # Ordenar per data, a la inversa, i tornar-hi; els filtres també hi van.
+        self.ol.ordena((self.o.COL_DATA, Qt.SortOrder.DescendingOrder))
+        self.assertEqual(self.ol.filtre.index(4, 0).data(), "consectetur · Quis autem")  # les 4 sense data, primer
+        self.ol.ordena(None)
+        self.ol.f_pov.setCurrentIndex(self.ol.f_pov.findData("Neus"))
+        self.assertEqual(self.files_planes(), ["Lorem ipsum · Dolor sit amet"])
+        self.ol.f_pov.setCurrentIndex(0)
+        # Seleccionar i editar: la mateixa escena.
+        lorem = self.capitol("10-lorem-ipsum.md")
+        self.assertTrue(self.ol.selecciona(lorem, 0))
+        self.assertEqual(self.ol.actual(), (lorem, 0))
+        self.ol.edita(self.ol.vista.currentIndex().siblingAtColumn(self.o.COL_DATA), "1936-09-01")
+        self.assertEqual(self.files_planes()[2], "Lorem ipsum · Dolor sit amet")
+        self.assertEqual(self.ol.actual(), (lorem, 0))
+        # Ordre del manuscrit torna a l'arbre, amb la fila.
+        self.ol.b_ordre.click()
+        self.assertFalse(self.ol.cronologia)
+        self.assertFalse(self.ol.b_temps.isChecked())
+        self.assertEqual(self.titols()[0], "5-proleg.md")
+        self.assertEqual(self.ol.actual(), (lorem, 0))
+
     def test_edita_un_capitol_que_no_es_obert(self):
         c = self.capitol("30-consectetur.md")
         self.assertIsNot(c, self.f.element)

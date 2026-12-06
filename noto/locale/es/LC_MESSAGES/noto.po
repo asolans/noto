@@ -3255,12 +3255,33 @@ msgid "Torna a l'ordre dels capítols i les escenes al manuscrit"
 msgstr "Vuelve al orden de los capítulos y las escenas en el manuscrito"
 
 #: noto/ui/outliner.py
+msgid "Línia &temporal"
+msgstr "Línea &temporal"
+
+#: noto/ui/outliner.py
+msgid "Les escenes per la data de la història (la metadada «data»), no per l'ordre del text. ↶ marca on el text torna enrere en el temps."
+msgstr "Las escenas por la fecha de la historia (el metadato «data»), no por el orden del texto. ↶ marca dónde el texto vuelve atrás en el tiempo."
+
+#: noto/ui/outliner.py
 msgid "Estat:"
 msgstr "Estado:"
 
 #: noto/ui/outliner.py
 msgid "POV:"
 msgstr "POV:"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "{}. a l'ordre del text: {}"
+msgstr "{}.º en el orden del texto: {}"
+
+#: noto/ui/outliner.py
+msgid "↶ Salt enrere: el text hi arriba després d'una escena posterior."
+msgstr "↶ Salto atrás: el texto llega después de una escena posterior."
+
+#: noto/ui/outliner.py
+msgid "Data no vàlida: ha de ser AAAA, AAAA-MM o AAAA-MM-DD"
+msgstr "Fecha no válida: debe ser AAAA, AAAA-MM o AAAA-MM-DD"
 
 #: noto/ui/outliner.py
 msgid "Heretat del capítol"
@@ -3295,6 +3316,43 @@ msgstr[1] "{} escenas"
 #, python-brace-format
 msgid "filtrat: es veuen {} de {} capítols"
 msgstr "filtrado: se ven {} de {} capítulos"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "{} amb data"
+msgid_plural "{} amb data"
+msgstr[0] "{} con fecha"
+msgstr[1] "{} con fecha"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "{} sense"
+msgid_plural "{} sense"
+msgstr[0] "{} sin"
+msgstr[1] "{} sin"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "({} no vàlida)"
+msgid_plural "({} no vàlides)"
+msgstr[0] "({} no válida)"
+msgstr[1] "({} no válidas)"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "{} salt enrere"
+msgid_plural "{} salts enrere"
+msgstr[0] "{} salto atrás"
+msgstr[1] "{} saltos atrás"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "filtrat: es veuen {} de {}"
+msgstr "filtrado: se ven {} de {}"
+
+#: noto/ui/outliner.py
+msgid "Línia temporal"
+msgstr "Línea temporal"
 
 #: noto/ui/paleta.py
 msgid "Paleta d'ordres"

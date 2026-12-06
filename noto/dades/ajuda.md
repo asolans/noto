@@ -76,6 +76,14 @@ dels personatges (també si ho diu el capítol), per un enllaç `[[…]]` o perq
 el títol o un àlies. Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna a
 l'arbre.
 
+## Línia temporal
+
+A l'outliner, el botó *Línia temporal* posa les escenes per la data de la història (la
+metadada `data`, o la del capítol), no per l'ordre del text: primer les que tenen data i,
+al final, les que no. ↶ marca un salt enrere, on el text torna a un moment anterior (un
+record, un flashback). *Ordre del manuscrit* hi torna. És la mateixa línia temporal de
+Fàbula.
+
 ## Escenes
 
 Un títol de tres coixinets obre una escena, fins al títol següent:

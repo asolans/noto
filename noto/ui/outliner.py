@@ -2,7 +2,8 @@
 
 Les columnes són el títol, les metadades (`01 - Format.md`, §12), les paraules,
 l'objectiu i si el capítol és tancat. Les escenes mostren en gris el que
-hereten del capítol. Es pot filtrar (text, estat, POV), ordenar per qualsevol
+hereten del capítol. La *línia temporal* (§26) mostra les escenes en una llista
+plana, per la data de la història (`noto.nucli.cronologia`). Es pot filtrar (text, estat, POV), ordenar per qualsevol
 columna (i tornar a l'ordre del manuscrit) i editar cada cel·la: el canvi no
 s'escriu aquí, sinó que s'emet amb `canvi` perquè la finestra l'apliqui.
 """
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QStyledItemDelegate,
     QTreeView,
     QVBoxLayout,
@@ -27,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import cronologia as cr
 from ..nucli import metadades as md
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
@@ -201,6 +204,9 @@ class Outliner(QWidget):
         self.titols: dict[str, list[str]] = {"personatges": [], "llocs": []}  # per als desplegables
         self._omplint = False
         self._ordre: tuple[int, Qt.SortOrder] | None = None
+        self.cronologia = False  # la línia temporal: una fila per escena, per data (§26)
+        self._plana = False  # el model d'ara és la llista plana
+        self._resum_temps: cr.Resum | None = None
 
         self.cerca = QLineEdit(placeholderText=_("Filtra (títol, metadades)…"))
         self.cerca.setClearButtonEnabled(True)
@@ -208,7 +214,11 @@ class Outliner(QWidget):
         self.f_pov = QComboBox()
         self.b_ordre = QPushButton(_("Ordre del &manuscrit"))
         self.b_ordre.setToolTip(_("Torna a l'ordre dels capítols i les escenes al manuscrit"))
-        self.b_ordre.clicked.connect(lambda: self.ordena(None))
+        self.b_ordre.clicked.connect(self.ordre_del_manuscrit)
+        self.b_temps = QPushButton(_("Línia &temporal"), checkable=True)
+        self.b_temps.setToolTip(_("Les escenes per la data de la història (la metadada «data»), no per "
+                                  "l'ordre del text. ↶ marca on el text torna enrere en el temps."))
+        self.b_temps.toggled.connect(self.posa_cronologia)
         self.b_ordre.setEnabled(False)  # ja és l'ordre del manuscrit
         barra = QHBoxLayout()
         barra.addWidget(self.cerca, 2)
@@ -244,11 +254,16 @@ class Outliner(QWidget):
         capcalera.setStretchLastSection(False)
 
         self.resum = QLabel()
+        # El resum no fixa l'amplada mínima (l'outliner comparteix el lloc amb l'editor).
+        self.resum.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        peu = QHBoxLayout()
+        peu.addWidget(self.resum, 1)
+        peu.addWidget(self.b_temps)
         capsa = QVBoxLayout(self)
         capsa.setContentsMargins(6, 6, 6, 6)
         capsa.addLayout(barra)
         capsa.addWidget(self.vista, 1)
-        capsa.addWidget(self.resum)
+        capsa.addLayout(peu)
 
         self.cerca.textChanged.connect(self._filtra)
         self.f_estat.currentIndexChanged.connect(self._filtra)
@@ -271,7 +286,7 @@ class Outliner(QWidget):
         """Torna a construir la taula. Conserva la fila actual, què és plegat i l'ordenació."""
         actual = self.actual()
         columna = self.vista.currentIndex().column()
-        plegats = {
+        plegats = set() if self._plana else {
             id(self._capitol_de_font(self.model.index(i, 0)))
             for i in range(self.model.rowCount())
             if not self.vista.isExpanded(self.filtre.mapFromSource(self.model.index(i, 0)))
@@ -289,7 +304,12 @@ class Outliner(QWidget):
         self._omplint = True
         try:
             self.model.removeRows(0, self.model.rowCount())
-            if projecte is not None:
+            self._plana = self.cronologia
+            self.vista.setRootIsDecorated(not self._plana)  # la llista plana, sense el sagnat de l'arbre
+            self._resum_temps = None
+            if projecte is not None and self.cronologia:
+                self._omple_cronologia(projecte)
+            elif projecte is not None:
                 for c in projecte.capitols:
                     total, per_escena = c.recompte()
                     fila = self._fila(c, None, total)
@@ -307,6 +327,54 @@ class Outliner(QWidget):
         if actual is not None:
             self.selecciona(*actual, columna=max(columna, 0))
         self._actualitza_resum()
+
+    def _omple_cronologia(self, projecte: Projecte) -> None:
+        """Una fila per escena (o capítol sense escenes), en ordre cronològic (§26)."""
+        moments = cr.moments(projecte)
+        self._resum_temps = cr.resum(moments)
+        for m in moments:
+            c = m.capitol
+            total, per_escena = c.recompte()
+            if m.escena is None:
+                fila = self._fila(c, None, total)
+                lloc = c.titol
+            else:
+                fila = self._fila(c, m.escena, per_escena[m.escena] if m.escena < len(per_escena) else 0)
+                lloc = f"{c.titol} · {c.escenes[m.escena].titol}"
+            titol = fila[COL_TITOL]
+            titol.setText(("↶ " if m.salt_enrere else "") + lloc)
+            titol.setData(m.ordre, ROL_ORDENA)
+            consell = _("{}. a l'ordre del text: {}").format(m.ordre + 1, lloc)
+            if m.salt_enrere:
+                consell += "\n" + _("↶ Salt enrere: el text hi arriba després d'una escena posterior.")
+            titol.setToolTip(consell)
+            data = fila[COL_DATA]
+            # Text, perquè el model ho pugui comparar: inici, fi i ordre; les sense data, al final.
+            data.setData(f"{m.inici:08d}{m.fi:08d}{m.ordre:06d}" if m.datat else f"9{m.ordre:021d}", ROL_ORDENA)
+            if m.no_valida:
+                data.setToolTip(_("Data no vàlida: ha de ser AAAA, AAAA-MM o AAAA-MM-DD"))
+                font = data.font()
+                font.setUnderline(True)
+                data.setFont(font)
+            self.model.appendRow(fila)
+
+    def posa_cronologia(self, activa: bool) -> None:
+        """El botó *Línia temporal*: la llista plana per data, o l'arbre del manuscrit."""
+        if self.b_temps.isChecked() != activa:
+            self.b_temps.setChecked(activa)  # torna a cridar-ho
+            return
+        actual = self.actual()
+        self.cronologia = activa
+        self.ordena(None)
+        self.omple(self.projecte)
+        if actual is not None:
+            self.selecciona(*actual)
+
+    def ordre_del_manuscrit(self) -> None:
+        if self.cronologia:
+            self.posa_cronologia(False)
+        else:
+            self.ordena(None)
 
     def _item(self, text: str = "", propi: str | None = None, efectiu: str | None = None, ordena=None,
                editable: bool = False, heretat: bool = False) -> QStandardItem:
@@ -428,9 +496,12 @@ class Outliner(QWidget):
             self.filtre.sort(*ordre)
             h.setSortIndicatorShown(True)
             h.setSortIndicator(*ordre)
-        self.b_ordre.setEnabled(ordre is not None)
+        self.b_ordre.setEnabled(ordre is not None or self.cronologia)
 
     def _actualitza_resum(self) -> None:
+        if self._plana:
+            self._actualitza_resum_temps()
+            return
         capitols = escenes = paraules = 0
         for i in range(self.filtre.rowCount()):
             index = self.filtre.index(i, 0)
@@ -447,6 +518,17 @@ class Outliner(QWidget):
         if capitols != total:
             parts.append(_("filtrat: es veuen {} de {} capítols").format(capitols, total))
         self.resum.setText(" · ".join(parts))
+
+    def _actualitza_resum_temps(self) -> None:
+        r = self._resum_temps or cr.Resum(0, 0, 0, 0)
+        parts = [ngettext("{} amb data", "{} amb data", r.datats).format(r.datats),
+                 ngettext("{} sense", "{} sense", r.sense_data).format(r.sense_data)]
+        if r.no_valides:
+            parts[-1] += " " + ngettext("({} no vàlida)", "({} no vàlides)", r.no_valides).format(r.no_valides)
+        parts.append(ngettext("{} salt enrere", "{} salts enrere", r.salts).format(r.salts))
+        if self.filtre.rowCount() != self.model.rowCount():
+            parts.append(_("filtrat: es veuen {} de {}").format(self.filtre.rowCount(), self.model.rowCount()))
+        self.resum.setText(_("Línia temporal") + ": " + " · ".join(parts))
 
     # ------------------------------------------------------------ selecció i edició
 
@@ -486,8 +568,21 @@ class Outliner(QWidget):
         for index in indexs[1:]:
             model.select(index, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
 
+    def _font_plana(self, capitol: Capitol, escena: int | None):
+        """A la línia temporal, la fila (del model) d'una escena; per al capítol, la primera
+        de les seves."""
+        for i in range(self.model.rowCount()):
+            index = self.model.index(i, 0)
+            if index.data(ROL_CAPITOL) is capitol and (escena is None or index.data(ROL_ESCENA) == escena):
+                return index
+        return None
+
     def _index_de(self, capitol: Capitol, escena: int | None):
         """L'índex de la vista (columna 0) d'una fila, o None si no hi és o no es veu."""
+        if self._plana:
+            index = self._font_plana(capitol, escena)
+            vista = self.filtre.mapFromSource(index) if index is not None else None
+            return vista if vista is not None and vista.isValid() else None
         for i in range(self.model.rowCount()):
             index = self.model.index(i, 0)
             if index.data(ROL_CAPITOL) is capitol:
@@ -500,6 +595,14 @@ class Outliner(QWidget):
         return None
 
     def selecciona(self, capitol: Capitol, escena: int | None = None, columna: int = 0) -> bool:
+        if self._plana:
+            index = self._font_plana(capitol, escena)
+            vista = self.filtre.mapFromSource(index.siblingAtColumn(columna)) if index is not None else None
+            if vista is None or not vista.isValid():
+                return False
+            self.vista.setCurrentIndex(vista)
+            self.vista.scrollTo(vista)
+            return True
         for i in range(self.model.rowCount()):
             index = self.model.index(i, 0)
             if index.data(ROL_CAPITOL) is capitol:

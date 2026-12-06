@@ -487,3 +487,14 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **Resum**: quantes unitats i en quants capítols, i en quantes és el POV.
 - **Saltar-hi**: a la primera menció o enllaç de la unitat; si només hi és per les metadades, al títol de l'escena (o a l'inici del capítol).
 - **Encara no**: les aparicions a les altres fitxes i al vault de recerca.
+
+## 26. Línia temporal
+
+`noto/nucli/cronologia.py` i l'outliner (`noto/ui/outliner.py`, botó *Línia &temporal*). Només llegeix. Les mateixes regles que Fàbula (`fabula/timeline.c`, `timeline_build`; a Fàbula, l'acció de la línia temporal de la vista del projecte), contrastades el 2026-12-06:
+
+- **Unitats**: cada escena del manuscrit i, si un capítol no en té, el capítol. Es numeren en l'ordre del text.
+- **Data**: la metadada `data` de l'escena o, si no en diu, la del capítol (§5). `AAAA`, `AAAA-MM` o `AAAA-MM-DD` és un interval de dies: tot l'any, tot el mes o el dia. Una data que no s'entén (o un dia que no existeix, com el 30 de febrer) es marca com a no vàlida i va amb les que no en tenen.
+- **Ordre**: primer les que tenen data, per l'inici de l'interval; si comencen el mateix dia, primer la que acaba abans (`1936-07-01` va abans que `1936-07`); si és igual, en l'ordre del text. Al final, les que no tenen data (o no vàlida), en l'ordre del text.
+- **Salt enrere** (↶): seguint el text, una unitat datada que s'acaba abans de l'inici més tardà de les anteriors. És on el lector torna enrere en el temps (un record, un flashback).
+- **Resum**: quantes tenen data, quantes no, i quants salts enrere.
+- A l'outliner (el botó *Línia temporal*, a sota de la taula), la línia temporal és una llista plana (una fila per unitat, amb el capítol i l'escena al títol), amb les mateixes columnes, filtres i edició. *Ordre del manuscrit* torna a l'arbre.
