@@ -4505,10 +4505,12 @@ class DobleClicAlDivisor(BaseVault):
         self.doble_clic(self.f.divisor, self.f.centre)
         justa = self.amplada(self.f.esquerra)
         self.assertGreater(justa, 250)
-        # La justa, si el centre (que en conserva 200) la hi pot donar: a Windows, la finestra
-        # pot quedar més estreta que la demanada.
-        self.assertEqual(justa, min(self.f.amplada_justa_arbre(), centre))
-        if justa < centre:  # l'element més llarg hi cap sencer
+        # La justa, si el centre la hi pot donar: no es fa més estret que 200 ni que la seva
+        # amplada mínima (a Windows, amb la lletra més gran, l'editor en demana més).
+        minim = max(200, self.f.centre.minimumWidth(), self.f.centre.minimumSizeHint().width())
+        pot = 200 + centre - minim
+        self.assertEqual(justa, min(self.f.amplada_justa_arbre(), pot))
+        if justa < pot:  # l'element més llarg hi cap sencer
             item = self.f.arbre.currentItem()
             rect = self.f.arbre.visualItemRect(item)
             text = self.f.arbre.fontMetrics().horizontalAdvance(item.text(0))
