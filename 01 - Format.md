@@ -78,12 +78,22 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
 - **Tipus de línia** (el `md_kind` de Phileas): buida, text, títol, llista, cita, taula, HTML, sagnada (4 espais), subratllat (`===`, `---`), tanca de codi, codi i capçalera YAML. Una línia acabada amb dos espais o `\` té un salt dur.
 - **Línies unides** (`md_tight`): elements seguits d'una llista (també amb una línia sagnada), línies d'una cita, files d'una taula, línies HTML seguides, el codi, la capçalera YAML, un salt dur amb el text que el continua, i un text amb el seu subratllat. Van amb un sol salt de línia.
 - **Separació**: la primera línia buida entre dos blocs que no van units. L'editor no la mostra com a línia: hi posa l'espai entre paràgrafs (Preferències → Editor, del 0 al 200 % d'una línia, per defecte el 50 %) i el cursor hi passa per sobre. Les altres línies buides d'una tirada, i les que hi ha entre blocs units, són línies buides de debò i es veuen. Les línies buides del final del document no són separació.
-- **Retorn** al final o al mig d'un paràgraf escriu la separació (dos salts de línia). A l'inici d'una línia, en una línia buida, en una llista, una cita, una taula, una línia sagnada, el codi, la capçalera YAML o darrere d'un salt dur, n'escriu un de sol. Maj+Retorn, com sempre.
+- **Retorn** al final o al mig d'un paràgraf escriu la separació (dos salts de línia). A l'inici d'una línia, en una línia buida, en una llista (on, a més, continua la llista: §4 ter), una cita, una taula, una línia sagnada, el codi, la capçalera YAML o darrere d'un salt dur, n'escriu un de sol. Maj+Retorn, com sempre.
 - **Retrocés** a l'inici d'un paràgraf (o **Supr** al final) l'ajunta amb l'altre, separació inclosa, com a Phileas.
 - **Retorn sense escriure res**: si se surt de la línia nova sense escriure-hi, en queda una línia buida (com a Phileas), i al final del document el text torna a ser com abans del Retorn. Va en el mateix pas de desfer que el Retorn.
 - **Fitxers d'una línia per paràgraf** (els que escrivia Noto abans): es veuen igual que sempre (entre dues línies de text seguides hi ha l'espai) i no es canvien sols (P3). Projecte → *Separa els paràgrafs amb una línia buida…* hi posa la separació a tots els capítols i fitxes que cal, amb una instantània de cada fitxer abans (P4). No toca els que tallen els paràgrafs en diverses línies (Markdown estricte), on una línia buida partiria el paràgraf: un fitxer ho és si ho diu la regla de la compilació (§13) o si almenys un terç de les línies de text seguides d'una altra no acaben amb un signe de final de frase. Tampoc no separa el comentari de metadades del títol de l'escena (§5).
 
 **Conseqüència per a l'exportació**: en Markdown estricte, un sol salt de línia **no** separa paràgrafs, i pandoc ajunta les línies seguides en un de sol. Per això la compilació (§13) posa una línia buida entre dues línies de text seguides quan el capítol és d'una línia per paràgraf, i no ho fa quan el capítol ja talla els paràgrafs en diverses línies. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula no hi afegeix cap línia buida (deixa les línies tal com són i pandoc les ajunta).
+
+## 4 ter. Llistes mentre s'escriu
+
+`noto/nucli/llistes.py`, aplicat per l'editor (`Editor._retorn_llista` i `_normalitza_llista`); fora de la capçalera YAML i del codi. Phileas no ho fa: és només de l'editor, i el fitxer és Markdown de sempre.
+
+- **Element de llista**: sagnat, una vinyeta (`-`, `*`, `+`) o un número d'1 a 9 xifres amb `.` o `)`, un o més espais i, si n'hi ha, la casella `[ ]`/`[x]`.
+- **Retorn** després de la marca escriu un salt (sense separació: els elements van units, §4 bis) i la marca següent: el mateix sagnat, la mateixa vinyeta o el número següent amb el mateix signe, els mateixos espais, i la casella per fer (`[ ]`). Al mig del text, la resta passa a l'element nou. Dins de la marca (o abans), Retorn fa el de sempre.
+- **Renumerar**: després d'un element numerat nou, els de sota amb el mateix sagnat i el mateix signe prenen el número que els toca. Les línies més sagnades (elements de dins, continuacions) no tallen la llista; s'atura en una línia buida, en un element que ja té el número bo o en una línia que no és de la llista. Va en el mateix pas de desfer que el Retorn.
+- **Element buit** (només la marca): Retorn treu la marca i, si a sobre hi ha la llista, deixa una línia buida (la separació) i el cursor a sota, fora de la llista.
+- **`1.-` i `1-`** a l'inici de la línia (amb sagnat o sense), en escriure l'espai, es tornen `1. `: no són llistes de Markdown (ni per a pandoc, ni per a Obsidian, ni per a Phileas). Un pas de desfer propi: Ctrl+Z torna el que s'havia escrit.
 
 ## 5. Escenes
 

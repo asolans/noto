@@ -40,6 +40,7 @@ from ..nucli import paragrafs as pg
 from ..nucli.enllacos import Enllac, a_la_columna, de_la_linia
 from ..nucli import imatges as img
 from ..nucli.vault import IMATGE, tipus_de
+from ..nucli import llistes
 from ..nucli.tipografia import substitucio
 from . import temes
 
@@ -1172,6 +1173,11 @@ class Editor(QPlainTextEdit):
         bloc = cursor.block()
         abans = bloc.text()[: cursor.positionInBlock()]
         tipus = _tipus_bloc(bloc)
+        if pg.base(tipus) == pg.LLISTA and self._retorn_llista(cursor):
+            cursor.endEditBlock()
+            self.setTextCursor(cursor)
+            self.ensureCursorVisible()
+            return True
         units = pg.base(tipus) in (pg.META, pg.CODI, pg.OBRE_CODI, pg.LLISTA, pg.CITA, pg.TAULA, pg.SAGNAT) \
             or tipus & pg.SALT_DUR and cursor.atBlockEnd()
         salt = "\n" if units or not abans.strip() else "\n\n"
@@ -1183,6 +1189,50 @@ class Editor(QPlainTextEdit):
         self.setTextCursor(cursor)
         self.ensureCursorVisible()
         return True
+
+    def _retorn_llista(self, cursor: QTextCursor) -> bool:
+        """Retorn en un element de llista (`01 - Format.md`, §4 ter): l'element següent, amb la
+        marca (i els números de sota posats al dia); en un element buit, la llista s'acaba."""
+        bloc = cursor.block()
+        r = llistes.retorn(bloc.text(), cursor.positionInBlock())
+        if r is None:
+            return False
+        if r.acaba:
+            # Es treu la marca; si hi havia llista a sobre, la línia buida és la separació i se
+            # segueix a sota, fora de la llista.
+            cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
+            cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+            if bloc.previous().isValid() and bloc.previous().text().strip():
+                cursor.insertText("\n")
+                self._posa_bloc_nou(cursor.blockNumber())
+            return True
+        cursor.insertText(r.insereix)
+        nou = cursor.block()
+        anterior = llistes.marca(nou.text())
+        linies, b = [], nou.next()
+        while b.isValid() and b.text().strip():
+            linies.append(b)
+            b = b.next()
+        for i, llargada, marca in llistes.renumera(anterior, [b.text() for b in linies]):
+            c = QTextCursor(linies[i])
+            c.setPosition(linies[i].position() + llargada, QTextCursor.MoveMode.KeepAnchor)
+            c.insertText(marca)
+        return True
+
+    def _normalitza_llista(self) -> None:
+        """`1.- ` i `1- ` a l'inici d'una línia es tornen `1. ` (§4 ter), en un pas de desfer propi."""
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
+            return
+        n = llistes.normalitza(cursor.block().text()[: cursor.positionInBlock()])
+        if n is None:
+            return
+        cursor.beginEditBlock()
+        cursor.movePosition(QTextCursor.MoveOperation.Left, QTextCursor.MoveMode.KeepAnchor, n.llargada)
+        cursor.insertText(n.text)
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)
 
     def _esborra_separacio(self, event: QKeyEvent) -> bool:
         """Retrocés a l'inici d'un paràgraf (o Supr al final) l'ajunta amb l'altre, separació inclosa."""
@@ -1475,6 +1525,8 @@ class Editor(QPlainTextEdit):
             and not self.textCursor().block().text().strip()
         ):
             self._posa_bloc_nou(self.textCursor().blockNumber())
+        if not self.isReadOnly() and event.text() == " ":
+            self._normalitza_llista()
         if self.tipografia and len(event.text()) == 1 and event.text().isprintable():
             self._tipografia()
 

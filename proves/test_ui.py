@@ -722,7 +722,7 @@ class Finestra(BaseFinestra):
         R, B, D, U = Qt.Key.Key_Return, Qt.Key.Key_Backspace, Qt.Key.Key_Delete, Qt.Key.Key_Up
         prova("Un.\n\nDos.", "Un", [R], "Un\n\n.\n\nDos.", 2)  # partir un paràgraf
         prova("Un.\n\nDos.", "Un", [R], "\nUn.\n\nDos.")  # a l'inici: una línia buida
-        prova("- a\n- b\n\nText.", "- b", [R, "- c"], "- a\n- b\n- c\n\nText.", 3)  # llista
+        prova("- a\n- b\n\nText.", "- b", [R, "c"], "- a\n- b\n- c\n\nText.", 3)  # llista (§4 ter)
         prova("> a", "> a", [R, "> b"], "> a\n> b", 3)  # cita
         prova("Vers  \nb", "Vers", [R], "Vers  \n\nb", 6)  # salt dur
         prova("Un.\n\nDos.", "Dos", [B], "Un.Dos.")  # Retrocés ajunta, separació inclosa
@@ -730,6 +730,41 @@ class Finestra(BaseFinestra):
         prova("Un.\n\nDos.", "Un.", [R, B], "Un.\n\nDos.", 3)
         prova("Un.\nDos.", "Dos.", [R, U], "Un.\nDos.", 4)  # al final, sense escriure: com abans
         prova("```\nx", "x", [R, "y"], "```\nx\ny", 1)  # codi
+
+    def test_retorn_a_les_llistes(self):
+        """Retorn continua la llista, renumera la de sota i l'acaba en un element buit (§4 ter)."""
+        e = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        R = Qt.Key.Key_Return
+
+        def prova(text, on, tecles, esperat, desplacament=0):
+            e.selectAll()
+            e.insertPlainText(text)
+            e.document().clearUndoRedoStacks()
+            cursor = e.textCursor()
+            cursor.setPosition(text.index(on) + desplacament)
+            e.setTextCursor(cursor)
+            for t in tecles:
+                QTest.keyClicks(e, t) if isinstance(t, str) else QTest.keyClick(e, t)
+            self.app.processEvents()
+            self.assertEqual(e.text_cru(), esperat, (text, on, tecles))
+
+        prova("1. a", "a", [R, "b"], "1. a\n2. b", 1)
+        prova("1. a\n2. b\n3. c\n\nText.", "a", [R, "x"], "1. a\n2. x\n3. b\n4. c\n\nText.", 1)
+        prova("- [x] a", "a", [R, "b"], "- [x] a\n- [ ] b", 1)
+        prova("- ab", "b", [R], "- a\n- b")  # al mig: la resta va a l'element nou
+        prova("- a", "a", [R, R, "Text."], "- a\n\nText.", 1)  # element buit: s'acaba la llista
+        prova("- a", "- a", [R], "\n- a")  # abans de la marca: com sempre
+        prova("1.", "1.", ["- x"], "1. x", 2)  # 1.- es torna 1.
+        prova("", "", ["3- x"], "3. x")
+        prova("", "", ["1.- "], "1. ")  # Ctrl+Z la desfà
+        e.document().undo()
+        self.assertEqual(e.text_cru(), "1.- ")
+        # Retorn i la renumeració, un sol pas de desfer
+        prova("1. a\n2. b", "a", [R], "1. a\n2. \n3. b", 1)
+        e.document().undo()
+        self.assertEqual(e.text_cru(), "1. a\n2. b")
+        e.document().setModified(False)
 
     def test_separa_paragrafs_del_projecte(self):
         """Projecte → Separa els paràgrafs: el capítol obert es torna a mostrar i es pot desfer amb .versions/."""

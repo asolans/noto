@@ -17,6 +17,11 @@ la recerca). Sobre l'editor, la barra del document porta el nom i, a la dreta, *
 document formatat al panell de consulta), les imatges i la creu que el tanca. El botó dret
 de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
 
+A les llistes, Retorn escriu la marca de l'element següent (`- `, o el número que toca:
+`2. `, `3. `…) i posa al dia els números de sota; en un element buit, la llista s'acaba.
+Si comences una línia amb `1.-` o `1-`, en escriure l'espai es torna `1. `, que és com
+Markdown fa les llistes numerades (Ctrl+Z ho desfà).
+
 ## Dreceres principals
 
 {{dreceres}}

@@ -19,6 +19,11 @@ la derecha, *Ver* (el documento formateado en el panel de consulta), las imágen
 que lo cierra. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
 cerrar el documento.
 
+En las listas, Intro escribe la marca del elemento siguiente (`- `, o el número que toca:
+`2. `, `3. `…) y actualiza los números de debajo; en un elemento vacío, la lista se acaba.
+Si empiezas una línea con `1.-` o `1-`, al escribir el espacio se convierte en `1. `, que es
+como Markdown hace las listas numeradas (Ctrl+Z lo deshace).
+
 ## Atajos principales
 
 {{dreceres}}
