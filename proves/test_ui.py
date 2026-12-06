@@ -4488,7 +4488,12 @@ class DobleClicAlDivisor(BaseVault):
         self.app.processEvents()
 
     def test_l_arbre_s_ajusta_al_text_i_torna(self):
-        llarga = self.vault / "Una carpeta amb un nom prou llarg perquè no hi càpiga" / "Nota amb un títol encara més llarg.md"
+        # La pantalla del CI de Windows fa 1024 píxels: una finestra que hi càpiga, sense el
+        # panell, i un text que no arribi a la meitat de la finestra (el límit), amb cap lletra.
+        self.f.resize(1000, 700)
+        self.f.a_panell.trigger()
+        self.app.processEvents()
+        llarga = self.vault / "Una carpeta amb un nom llarg" / "Nota amb un títol llarg.md"
         llarga.parent.mkdir()
         llarga.write_text("Text.\n", encoding="utf-8", newline="\n")
         self.tria()
@@ -4498,9 +4503,9 @@ class DobleClicAlDivisor(BaseVault):
         self.assertEqual(self.amplada(self.f.esquerra), 200)
         self.doble_clic(self.f.divisor, self.f.centre)
         justa = self.amplada(self.f.esquerra)
-        self.assertGreater(justa, 300)
+        self.assertGreater(justa, 250)
         self.assertEqual(justa, self.f.amplada_justa_arbre())
-        self.assertLessEqual(justa, self.f.width() // 2)
+        self.assertLess(justa, self.f.width() // 2)
         # l'element més llarg hi cap sencer
         item = self.f.arbre.currentItem()
         rect = self.f.arbre.visualItemRect(item)
