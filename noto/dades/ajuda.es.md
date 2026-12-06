@@ -63,6 +63,11 @@ las palabras de cada día y la tabla de los días. En la pestaña *Manuscrito*, 
 capítulos y palabras hay en cada estado, y cada capítulo con sus palabras y su objetivo. El
 diario es `.fabula/diari.csv`, el mismo de Fàbula.
 
+Si el proyecto tiene un objetivo de palabras (*Proyecto → Datos del proyecto…*), la pestaña
+*Diario* dice cuántas faltan y, al ritmo de los últimos 30 días, cuándo se llega. Con una
+fecha límite, también cuántas palabras hacen falta cada día para llegar a tiempo y cuántas
+tocaban hoy. `noto resum` lo dice igual.
+
 ## Escenas
 
 Un título de tres almohadillas abre una escena, hasta el título siguiente:

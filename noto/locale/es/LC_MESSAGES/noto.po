@@ -314,6 +314,61 @@ msgstr "el estado «{}» no está en la lista"
 msgid "l'estat nou «{}» no és a la llista nova"
 msgstr "el estado nuevo «{}» no está en la lista nueva"
 
+#: noto/nucli/estadistiques.py noto/ui/estadistiques.py
+msgid "%d/%m/%Y"
+msgstr "%d/%m/%Y"
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "Objectiu assolit: {} paraules de {}."
+msgstr "Objetivo alcanzado: {} palabras de {}."
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "Falta {} paraula per a l'objectiu de {} ({} %)."
+msgid_plural "Falten {} paraules per a l'objectiu de {} ({} %)."
+msgstr[0] "Falta {} palabra para el objetivo de {} ({} %)."
+msgstr[1] "Faltan {} palabras para el objetivo de {} ({} %)."
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "Al ritme dels darrers 30 dies ({} paraules al dia), s'hi arriba el {} (d'aquí a {} dia)."
+msgid_plural "Al ritme dels darrers 30 dies ({} paraules al dia), s'hi arriba el {} (d'aquí a {} dies)."
+msgstr[0] "Al ritmo de los últimos 30 días ({} palabras al día), se llega el {} (dentro de {} día)."
+msgstr[1] "Al ritmo de los últimos 30 días ({} palabras al día), se llega el {} (dentro de {} días)."
+
+#: noto/nucli/estadistiques.py
+msgid "Sense paraules de més els darrers 30 dies, no es pot preveure quan s'hi arriba."
+msgstr "Sin palabras de más en los últimos 30 días, no se puede prever cuándo se llega."
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "La data límit ({}) ja ha passat."
+msgstr "La fecha límite ({}) ya ha pasado."
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "Data límit: {}. Queda {} dia, avui inclòs: calen {} paraules al dia."
+msgid_plural "Data límit: {}. Queden {} dies, avui inclòs: calen {} paraules al dia."
+msgstr[0] "Fecha límite: {}. Queda {} día, hoy incluido: hacen falta {} palabras al día."
+msgstr[1] "Fecha límite: {}. Quedan {} días, hoy incluido: hacen falta {} palabras al día."
+
+#: noto/nucli/estadistiques.py
+msgid "Al ritme actual s'hi arriba a temps."
+msgstr "Al ritmo actual se llega a tiempo."
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "Al ritme actual s'hi arriba {} dia tard."
+msgid_plural "Al ritme actual s'hi arriba {} dies tard."
+msgstr[0] "Al ritmo actual se llega {} día tarde."
+msgstr[1] "Al ritmo actual se llega {} días tarde."
+
+#: noto/nucli/estadistiques.py
+#, python-brace-format
+msgid "Avui: {} de les {} paraules que tocaven en començar el dia."
+msgstr "Hoy: {} de las {} palabras que tocaban al empezar el día."
+
 #: noto/nucli/fitxer.py
 msgid "ja existeix"
 msgstr "ya existe"
@@ -950,10 +1005,6 @@ msgstr[0] "{}: {} palabra"
 msgstr[1] "{}: {} palabras"
 
 #: noto/ui/estadistiques.py
-msgid "%d/%m/%Y"
-msgstr "%d/%m/%Y"
-
-#: noto/ui/estadistiques.py
 #, python-brace-format
 msgid "Estadístiques de «{}»"
 msgstr "Estadísticas de «{}»"
@@ -1012,6 +1063,10 @@ msgstr "Palabras"
 #: noto/ui/estadistiques.py
 msgid "Total al final del dia"
 msgstr "Total al final del día"
+
+#: noto/ui/estadistiques.py
+msgid "Sense objectiu de paraules: es posa a Projecte → Dades del projecte…"
+msgstr "Sin objetivo de palabras: se pone en Proyecto → Datos del proyecto…"
 
 #: noto/ui/estadistiques.py
 msgid "Noto (i Fàbula) apunten cada dia les paraules del manuscrit a .fabula/diari.csv. Encara no n'hi ha cap."

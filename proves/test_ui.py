@@ -3267,6 +3267,22 @@ class Estadistiques(BaseFinestra):
         self.assertIn("capítols", d.l_total.text())
         d.close()
 
+    def test_objectiu_i_data_limit(self):
+        # El projecte de prova té objectiu: 80000 i data-limit: 2027-06-30.
+        d = self.f.mostra_estadistiques()
+        self.assertIn("per a l'objectiu de 80.000", d.l_objectiu.text())
+        self.assertIn("Data límit: 30/06/2027", d.l_objectiu.text())
+        d.close()
+        cami = self.projecte / "projecte.md"
+        cami.write_text(cami.read_text(encoding="utf-8").replace("objectiu: 80000\n", ""),
+                        encoding="utf-8", newline="")
+        from noto.nucli.projecte import Projecte
+        from noto.ui.estadistiques import DialegEstadistiques
+
+        sense = DialegEstadistiques(Projecte.obre(self.projecte))
+        self.assertIn("Dades del projecte", sense.l_objectiu.text())
+        sense.close()
+
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class Instantanies(BaseFinestra):

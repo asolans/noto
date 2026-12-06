@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import i18n
 from .i18n import _, ngettext
-from .nucli import cerca_projecte, compilacio, fitxer, gestio
+from .nucli import cerca_projecte, compilacio, estadistiques, fitxer, gestio
 from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
@@ -48,6 +48,9 @@ def _resum(args: argparse.Namespace) -> int:
     if p.objectiu:
         linia += f" ({100 * total / p.objectiu:.1f} %)"
     print(linia)
+    previsio = estadistiques.previsio(p.objectiu, total, p.data_limit, p.diari)
+    for text in estadistiques.linies_previsio(previsio) if previsio else []:
+        print(text)
 
     print()
     print(ngettext("Manuscrit: {} capítol", "Manuscrit: {} capítols", len(p.capitols)).format(len(p.capitols)))

@@ -6,8 +6,10 @@ Només llegeix: el diari és `.fabula/diari.csv` (§9) i el manuscrit, el model.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import calendar
 from datetime import date, timedelta
 
+from ..i18n import _, ngettext
 from .projecte import DiaDiari, Projecte
 
 SENSE_ESTAT = ""
@@ -105,6 +107,133 @@ def resum(diari: list[DiaDiari], avui: date | None = None) -> ResumDiari:
         darrers_7=darrers(7),
         darrers_30=darrers(30),
     )
+
+
+@dataclass(frozen=True)
+class Previsio:
+    """L'objectiu del projecte i la data límit, amb els càlculs de Fàbula (§18)."""
+
+    objectiu: int
+    total: int  # les paraules del manuscrit
+    falten: int  # 0 si s'ha assolit
+    ritme: int  # paraules al dia dels darrers 30 dies (comptant també els dies sense escriure)
+    dies_per_acabar: int | None  # al ritme actual; None si no es pot preveure
+    final_previst: date | None
+    data_limit: date | None
+    vencuda: bool  # la data límit ja ha passat
+    dies_queden: int | None  # fins a la data límit, avui i el dia límit inclosos
+    per_dia: int | None  # paraules al dia que calen per arribar-hi a temps
+    avui: int  # paraules d'avui
+    toquen_avui: int | None  # les que tocaven avui, amb el total del començament del dia
+
+    @property
+    def assolit(self) -> bool:
+        return self.falten == 0
+
+    @property
+    def a_temps(self) -> bool | None:
+        """Si al ritme actual s'arriba a la data límit; None si no es pot dir."""
+        if self.data_limit is None or self.vencuda or self.final_previst is None:
+            return None
+        return self.final_previst <= self.data_limit
+
+
+def data_limit(text: str | None) -> date | None:
+    """`AAAA-MM-DD`; `AAAA-MM`, el darrer dia del mes; `AAAA`, el 31 de desembre."""
+    text = (text or "").strip()
+    try:
+        if len(text) == 10:
+            return date.fromisoformat(text)
+        if len(text) == 7 and text[4] == "-":
+            any_, mes = int(text[:4]), int(text[5:])
+            return date(any_, mes, calendar.monthrange(any_, mes)[1])
+        if len(text) == 4 and text.isdigit():
+            return date(int(text), 12, 31)
+    except ValueError:
+        pass
+    return None
+
+
+def ritme(diari: list[DiaDiari], avui: date | None = None) -> int:
+    """Com `diary_stats` de Fàbula: les paraules de més dels darrers 30 dies (avui
+    inclòs), dividides per 30 o pels dies des del primer del diari, si són menys."""
+    avui = avui or date.today()
+    per_data: dict[date, int] = {}
+    for d in diari:
+        if (dt := _data(d.data)) is not None:
+            per_data[dt] = per_data.get(dt, 0) + d.paraules
+    if not per_data:
+        return 0
+    suma = sum(p for dt, p in per_data.items() if 0 <= (avui - dt).days < 30 and p > 0)
+    finestra = min(max((avui - min(per_data)).days + 1, 1), 30)
+    return suma // finestra
+
+
+def _amunt(a: int, b: int) -> int:
+    return -(-a // b)
+
+
+def previsio(objectiu: int | None, total: int, limit: str | None, diari: list[DiaDiari],
+             avui: date | None = None) -> Previsio | None:
+    """None si el projecte no té objectiu."""
+    if not objectiu or objectiu <= 0:
+        return None
+    avui = avui or date.today()
+    falten = max(objectiu - total, 0)
+    r = ritme(diari, avui)
+    if falten == 0:
+        dies_per_acabar: int | None = 0
+    else:
+        dies_per_acabar = _amunt(falten, r) if r > 0 else None
+    final = avui + timedelta(days=dies_per_acabar) if dies_per_acabar is not None else None
+    limit_d = data_limit(limit)
+    vencuda = limit_d is not None and limit_d < avui
+    dies_queden = per_dia = toquen = None
+    d_avui = sum(d.paraules for d in diari if _data(d.data) == avui)
+    if limit_d is not None and not vencuda:
+        dies_queden = (limit_d - avui).days + 1
+        per_dia = _amunt(falten, dies_queden)
+        falten_al_mati = max(objectiu - (total - d_avui), 0)
+        toquen = _amunt(falten_al_mati, dies_queden)
+    return Previsio(objectiu, total, falten, r, dies_per_acabar, final, limit_d, vencuda,
+                    dies_queden, per_dia, d_avui, toquen)
+
+
+def _n(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def linies_previsio(p: Previsio) -> list[str]:
+    """La previsió en frases, per al diàleg i per a `noto resum`."""
+    data = lambda d: d.strftime(_("%d/%m/%Y"))  # noqa: E731
+    if p.assolit:
+        return [_("Objectiu assolit: {} paraules de {}.").format(_n(p.total), _n(p.objectiu))]
+    linies = [ngettext("Falta {} paraula per a l'objectiu de {} ({} %).",
+                       "Falten {} paraules per a l'objectiu de {} ({} %).", p.falten).format(
+        _n(p.falten), _n(p.objectiu), round(100 * p.total / p.objectiu))]
+    if p.final_previst is not None:
+        linies.append(ngettext(
+            "Al ritme dels darrers 30 dies ({} paraules al dia), s'hi arriba el {} (d'aquí a {} dia).",
+            "Al ritme dels darrers 30 dies ({} paraules al dia), s'hi arriba el {} (d'aquí a {} dies).",
+            p.dies_per_acabar).format(_n(p.ritme), data(p.final_previst), p.dies_per_acabar))
+    else:
+        linies.append(_("Sense paraules de més els darrers 30 dies, no es pot preveure quan s'hi arriba."))
+    if p.vencuda:
+        linies.append(_("La data límit ({}) ja ha passat.").format(data(p.data_limit)))
+    elif p.data_limit is not None:
+        linia = ngettext("Data límit: {}. Queda {} dia, avui inclòs: calen {} paraules al dia.",
+                         "Data límit: {}. Queden {} dies, avui inclòs: calen {} paraules al dia.",
+                         p.dies_queden).format(data(p.data_limit), p.dies_queden, _n(p.per_dia))
+        if p.a_temps is True:
+            linia += " " + _("Al ritme actual s'hi arriba a temps.")
+        elif p.a_temps is False:
+            tard = (p.final_previst - p.data_limit).days
+            linia += " " + ngettext("Al ritme actual s'hi arriba {} dia tard.",
+                                    "Al ritme actual s'hi arriba {} dies tard.", tard).format(tard)
+        linies.append(linia)
+        linies.append(_("Avui: {} de les {} paraules que tocaven en començar el dia.").format(
+            _n(p.avui), _n(p.toquen_avui)))
+    return linies
 
 
 def capitols(projecte: Projecte) -> list[FilaCapitol]:

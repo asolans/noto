@@ -323,6 +323,14 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Per estat**: primer els estats de la llista del projecte, en el seu ordre (també els que no fa servir cap capítol); després els estats que no hi són i, al final, els capítols sense estat. El percentatge és sobre les paraules del manuscrit.
 - **Per capítol**: les paraules (§7) i, si en té, l'objectiu del capítol (`objectiu:`, §12) amb el percentatge.
 
+**Objectiu i data límit** (`estadistiques.previsio`; pestanya *Diari*, i `noto resum`). Només si `projecte.md` té `objectiu:` (§3 bis); sense, el diàleg diu on es posa. Fa els càlculs de Fàbula (`fabula/diary.c`, `diary_stats` i `diary_report`; `project.c`, `project_daily_needed`), contrastats el 2026-12-06:
+
+- **Falten**: `objectiu − paraules del manuscrit`, o 0 (assolit).
+- **Ritme**: la suma de les paraules dels dies amb paraules de més dels darrers 30 dies (avui inclòs), dividida pels dies de calendari d'aquest tros: 30 o, si el diari comença més tard, des del primer dia del diari fins avui. No és la *mitjana per dia escrit*: compten també els dies que no s'escriu.
+- **Previsió**: amb ritme, `falten / ritme` dies arrodonits amunt, comptats des d'avui; sense ritme (cap paraula en 30 dies), no es pot preveure.
+- **Data límit** (`data-limit:`): `AAAA-MM-DD`, i també `AAAA-MM` (el darrer dia del mes) i `AAAA` (el 31 de desembre), que Fàbula accepta en desar però no fa servir per calcular. Els **dies que queden** compten avui i el dia límit, com la capçalera de Fàbula. Les **paraules al dia** que calen són `falten / dies que queden`, arrodonides amunt. Una data límit passada es diu, sense ritme. Si hi ha previsió, es diu si s'hi arriba a temps o quants dies tard.
+- **Avui** (Noto; Fàbula no ho té): les paraules que tocaven avui es calculen amb el total del començament del dia (el d'ara menys les paraules d'avui, §18), perquè no baixin mentre s'escriu. Al començament del dia és la xifra de la capçalera de Fàbula.
+
 ## 19. Recerca: el vault
 
 `noto/nucli/vault.py` i, a la interfície, el grup Recerca de l'arbre (Projecte → *Vault de recerca…*).

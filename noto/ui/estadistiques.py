@@ -1,6 +1,6 @@
 """Projecte → Estadístiques…: el diari d'escriptura i el manuscrit (`noto/nucli/estadistiques.py`).
 
-Pestanya *Diari*: un resum, les paraules de cada dia en un gràfic de barres i la
+Pestanya *Diari*: un resum, l'objectiu amb la data límit (la previsió), les paraules de cada dia en un gràfic de barres i la
 taula dels dies apuntats. Pestanya *Manuscrit*: capítols i paraules per estat, i
 cada capítol amb les seves paraules i el seu objectiu. Els colors surten de la
 paleta, perquè segueixin el tema.
@@ -241,6 +241,15 @@ class DialegEstadistiques(QDialog):
         w = QWidget()
         capsa = QVBoxLayout(w)
         capsa.addLayout(graella)
+        previsio = est.previsio(self.projecte.objectiu, self.projecte.paraules, self.projecte.data_limit,
+                                self.diari, self.avui)
+        self.l_objectiu = QLabel("\n".join(est.linies_previsio(previsio)) if previsio else
+                                 _("Sense objectiu de paraules: es posa a Projecte → Dades del projecte…"))
+        self.l_objectiu.setWordWrap(True)
+        self.l_objectiu.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        if previsio is None:
+            self.l_objectiu.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        capsa.addWidget(self.l_objectiu)
         capsa.addLayout(fila)
         capsa.addWidget(divisor, 1)
         self.l_buit = QLabel(_("Noto (i Fàbula) apunten cada dia les paraules del manuscrit a "

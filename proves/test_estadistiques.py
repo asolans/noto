@@ -48,6 +48,53 @@ class Diari(unittest.TestCase):
         self.assertEqual(ds[0].paraules, 150)
 
 
+class Previsio(unittest.TestCase):
+    def test_ritme_com_fabula(self):
+        # 500 + 600 + 300 de més en 8 dies de calendari (des del 15): el -100 no resta.
+        self.assertEqual(est.ritme(DIARI, AVUI), 175)
+        self.assertEqual(est.ritme([], AVUI), 0)
+        vell = [DiaDiari("2026-01-01", 0, 100), DiaDiari("2026-11-22", 100, 400)]
+        self.assertEqual(est.ritme(vell, AVUI), 10)  # finestra de 30 dies
+
+    def test_data_limit(self):
+        self.assertEqual(est.data_limit("2026-11-25"), date(2026, 11, 25))
+        self.assertEqual(est.data_limit("2027-02"), date(2027, 2, 28))
+        self.assertEqual(est.data_limit("2026"), date(2026, 12, 31))
+        for dolent in ("2026-13", "2026-02-30", "aviat", "", None):
+            self.assertIsNone(est.data_limit(dolent))
+
+    def test_previsio(self):
+        p = est.previsio(3000, 2300, "2026-11-25", DIARI, AVUI)
+        self.assertEqual((p.falten, p.ritme, p.dies_per_acabar), (700, 175, 4))
+        self.assertEqual(p.final_previst, date(2026, 11, 26))
+        self.assertEqual((p.dies_queden, p.per_dia), (4, 175))  # el 22, 23, 24 i 25
+        self.assertIs(p.a_temps, False)
+        self.assertEqual((p.avui, p.toquen_avui), (0, 175))
+
+    def test_les_d_avui_no_baixen_mentre_s_escriu(self):
+        diari = DIARI + [DiaDiari("2026-11-22", 2300, 2400)]
+        p = est.previsio(3000, 2400, "2026-11-25", diari, AVUI)
+        self.assertEqual((p.falten, p.per_dia), (600, 150))
+        self.assertEqual((p.avui, p.toquen_avui), (100, 175))
+
+    def test_casos_limit(self):
+        self.assertIsNone(est.previsio(None, 100, "2026-12-01", DIARI, AVUI))
+        self.assertIsNone(est.previsio(0, 100, None, DIARI, AVUI))
+        assolit = est.previsio(2000, 2300, "2026-11-25", DIARI, AVUI)
+        self.assertTrue(assolit.assolit)
+        self.assertEqual((assolit.dies_per_acabar, assolit.per_dia), (0, 0))
+        vencuda = est.previsio(3000, 2300, "2026-11-21", DIARI, AVUI)
+        self.assertTrue(vencuda.vencuda)
+        self.assertIsNone(vencuda.per_dia)
+        self.assertIsNone(vencuda.a_temps)
+        avui = est.previsio(3000, 2300, "2026-11-22", DIARI, AVUI)
+        self.assertEqual((avui.dies_queden, avui.per_dia), (1, 700))
+        sense_ritme = est.previsio(3000, 2300, None, [], AVUI)
+        self.assertIsNone(sense_ritme.dies_per_acabar)
+        self.assertIsNone(sense_ritme.final_previst)
+        self.assertIsNone(sense_ritme.toquen_avui)
+
+
 class Manuscrit(AmbCopia):
     def test_capitols_i_estats(self):
         p = Projecte.obre(self.projecte)

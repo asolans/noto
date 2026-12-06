@@ -62,6 +62,11 @@ paraules de cada dia i la taula dels dies. A la pestanya *Manuscrit*, quants cap
 paraules hi ha en cada estat, i cada capítol amb les paraules i el seu objectiu. El diari
 és `.fabula/diari.csv`, el mateix de Fàbula.
 
+Si el projecte té un objectiu de paraules (*Projecte → Dades del projecte…*), la pestanya
+*Diari* diu quantes en falten i, al ritme dels darrers 30 dies, quan s'hi arriba. Amb una data
+límit, també quantes paraules calen cada dia per arribar-hi a temps i quantes en tocaven
+avui. `noto resum` ho diu igual.
+
 ## Escenes
 
 Un títol de tres coixinets obre una escena, fins al títol següent:
