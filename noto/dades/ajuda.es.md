@@ -94,6 +94,16 @@ del cursor (o la seleccionada en el árbol o en el outliner) por encima o por de
 lado, dentro del capítulo; con un capítulo seleccionado, mueven el capítulo. Todo se deshace
 con Ctrl+Z.
 
+*Mover la escena a otro capítulo…* la lleva al final del capítulo que se elige; Alt+Mayús+↑/↓
+en la primera o la última escena, después de preguntarlo, la pasan al capítulo de al lado.
+*Dividir el capítulo en esta escena…* hace un capítulo nuevo, justo detrás, con esa escena y
+las siguientes. *Unir con el capítulo siguiente…* trae las escenas del siguiente y deja su
+archivo en la papelera. Estas tres escriben archivos: no se deshacen con Ctrl+Z, pero antes se
+hace una instantánea de cada uno (*Archivo → Versiones anteriores…*). Si la escena heredaba del capítulo
+el POV, el lugar, la fecha, los personajes o el estado, se escriben en ella para que no
+cambien. Un capítulo cerrado no se toca, y si hay enlaces `[[capítol#escena]]` que dejarían de
+llevar a ella, Noto lo dice antes.
+
 ## Escenas
 
 Un título de tres almohadillas abre una escena, hasta el título siguiente:

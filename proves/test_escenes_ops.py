@@ -1,6 +1,7 @@
 import unittest
 
 from noto.nucli import escenes_ops as eo
+from noto.nucli.document import Document
 from noto.nucli.escenes import analitza
 
 TEXT = ("---\ntitol: X\n---\n\n# X\n\nPreàmbul.\n\n### A\n<!-- pov: Anna -->\n\nUn.\n\nDos.\n\n"
@@ -74,6 +75,81 @@ class Mou(unittest.TestCase):
         for index, pas in ((0, -1), (1, 1), (5, 1)):
             with self.assertRaises(eo.NoEsPot):
                 eo.mou(TEXT, index, pas)
+
+
+class Cap:
+    """Prou de capítol per a les operacions entre fitxers."""
+
+    def __init__(self, text: str):
+        self.document = Document.de_text(text)
+
+    @property
+    def capcalera(self):
+        return self.document.capcalera
+
+    @property
+    def titol(self):
+        return self.capcalera.text_de("titol")
+
+
+U = "---\ntitol: U\npov: Anna\nlloc: Casa\n---\n\n# U\n\n### A\n\nUn.\n\n### B\n<!-- lloc: Port -->\n\nDos.\n"
+D = "---\ntitol: D\npov: Anna\n---\n\n# D\n\nIntro.\n\n### C\n\nTres.\n"
+
+
+class MouACapitol(unittest.TestCase):
+    def test_al_final_amb_l_heretat_explicit(self):
+        u, d = Cap(U), Cap(D)
+        r = eo.mou_a_capitol(u, 0, d)
+        self.assertEqual(r[u], "---\ntitol: U\npov: Anna\nlloc: Casa\n---\n\n# U\n\n### B\n<!-- lloc: Port -->\n\nDos.\n")
+        # el POV és el mateix als dos capítols: no cal escriure'l; el lloc, sí
+        self.assertTrue(r[d].endswith("Tres.\n\n### A\n<!-- lloc: Casa -->\n\nUn.\n"), r[d])
+
+    def test_l_ultima_i_al_principi(self):
+        u, d = Cap(U), Cap(D)
+        r = eo.mou_a_capitol(u, 1, d, al_principi=True)
+        self.assertTrue(r[u].endswith("Un.\n"), r[u])
+        self.assertIn("Intro.\n\n### B\n<!-- lloc: Port -->\n\nDos.\n\n### C", r[d])
+
+    def test_a_un_capitol_buit_i_amb_crlf(self):
+        u, buit = Cap(U.replace("\n", "\r\n")), Cap("---\ntitol: E\n---\n")
+        r = eo.mou_a_capitol(u, 1, buit)
+        self.assertEqual(r[buit], "---\ntitol: E\n---\n\n### B\n<!-- lloc: Port; pov: Anna -->\n\nDos.\n")
+        self.assertTrue(r[u].endswith("\r\n\r\nUn.\r\n"), r[u])
+        sense = Cap("")
+        self.assertEqual(eo.mou_a_capitol(Cap(U), 0, sense)[sense], "### A\n<!-- pov: Anna; lloc: Casa -->\n\nUn.\n")
+
+    def test_el_mateix_capitol(self):
+        u = Cap(U)
+        with self.assertRaises(eo.NoEsPot):
+            eo.mou_a_capitol(u, 0, u)
+
+
+class DivideixCapitol(unittest.TestCase):
+    def test_les_escenes_al_nou(self):
+        u = Cap(U.replace("titol: U\n", "id: u1\ntitol: U\nsinopsi: S\n"))
+        vell, nou = eo.divideix_capitol(u, 1, "Nou", "n2")
+        self.assertTrue(vell.endswith("### A\n\nUn.\n"), vell)
+        self.assertEqual(nou, "---\nid: n2\ntitol: Nou\npov: Anna\nlloc: Casa\n---\n\n# Nou\n\n### B\n<!-- lloc: Port -->\n\nDos.\n")
+
+    def test_no_s_hi_endu_tot(self):
+        with self.assertRaises(eo.NoEsPot):
+            eo.divideix_capitol(Cap(U), 0, "Nou", "n2")
+        vell, _nou = eo.divideix_capitol(Cap(D), 0, "Nou", "n2")
+        self.assertTrue(vell.endswith("# D\n\nIntro.\n"), vell)
+
+
+class Uneix(unittest.TestCase):
+    def test_el_preambul_es_torna_escena(self):
+        u, d = Cap(U), Cap(D)
+        text = eo.uneix(u, d)
+        self.assertTrue(text.endswith("Dos.\n\n### D\n\nIntro.\n\n### C\n\nTres.\n"), text)
+        # al revés, les escenes de U heretaven un lloc que D no té
+        text = eo.uneix(d, u)
+        self.assertTrue(text.endswith("Tres.\n\n### A\n<!-- lloc: Casa -->\n\nUn.\n\n### B\n<!-- lloc: Port -->\n\nDos.\n"), text)
+
+    def test_buit(self):
+        with self.assertRaises(eo.NoEsPot):
+            eo.uneix(Cap(U), Cap("---\ntitol: E\n---\n\n# E\n"))
 
 
 if __name__ == "__main__":

@@ -92,6 +92,16 @@ nova al paràgraf del cursor. Alt+Maj+↑ i Alt+Maj+↓ mouen l'escena del curso
 seleccionada a l'arbre o a l'outliner) per sobre o per sota de la del costat, dins del
 capítol; amb un capítol seleccionat, mouen el capítol. Tot es desfà amb Ctrl+Z.
 
+*Mou l'escena a un altre capítol…* la porta al final del capítol que es tria; Alt+Maj+↑/↓ a
+la primera o l'última escena, després de preguntar-ho, la passen al capítol del costat.
+*Divideix el capítol en aquesta escena…* en fa un capítol nou, just darrere, amb aquella escena
+i les següents. *Uneix amb el capítol següent…* hi porta les escenes del següent i deixa el seu
+fitxer a la paperera. Aquestes tres escriuen fitxers: no es desfan amb Ctrl+Z, però abans es
+fa una instantània de cada un (*Fitxer → Versions anteriors…*). Si l'escena heretava del capítol el POV,
+el lloc, la data, els personatges o l'estat, s'hi escriuen perquè no canviïn. Un capítol
+tancat no es toca, i si hi ha enllaços `[[capítol#escena]]` que deixarien de portar-hi, Noto
+ho diu abans.
+
 ## Escenes
 
 Un títol de tres coixinets obre una escena, fins al títol següent:

@@ -525,7 +525,7 @@ class Editor(QPlainTextEdit):
         self.menu_marques: QMenu | None = None  # el menú Marques, també al menú contextual
         # Si és activa, el menú contextual ofereix crear una idea (amb la selecció, si n'hi ha).
         self.accio_idea: QAction | None = None
-        self.accions_escena: list[QAction] = []  # Escena nova i Divideix l'escena (la finestra)
+        self.accions_escena: list[QAction] = []  # Escena nova, Divideix l'escena… (la finestra)
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
         self.accio_obre_editor: QAction | None = None  # al panell de consulta: el document, a l'editor

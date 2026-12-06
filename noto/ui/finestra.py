@@ -680,9 +680,14 @@ class FinestraPrincipal(QMainWindow):
         self.accions_escena = [
             accio("escena_nova", _("&Escena nova…"), [], lambda: self.escena_nova(), projecte),
             accio("divideix_escena", _("&Divideix l'escena aquí…"), [], lambda: self.divideix_escena(), projecte),
+            accio("mou_escena_capitol", _("Mou l'escena a un &altre capítol…"), [],
+                  lambda: self.mou_escena_a_capitol(), projecte),
+            accio("divideix_capitol", _("Divideix el &capítol en aquesta escena…"), [],
+                  lambda: self.divideix_capitol(), projecte),
+            accio("uneix_capitol", _("&Uneix amb el capítol següent…"), [], lambda: self.uneix_capitol(), projecte),
         ]
         self.accions_projecte += self.accions_escena
-        self.editor.accions_escena = self.accions_escena
+        self.editor.accions_escena = self.accions_escena[:3]  # les que actuen sobre l'escena del cursor
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
@@ -4131,6 +4136,10 @@ class FinestraPrincipal(QMainWindow):
         try:
             resultat = eo.mou(self.editor.text_cru(), escena, pas)
         except eo.NoEsPot as e:
+            caps = self.projecte.capitols
+            vei = caps.index(capitol) + pas if capitol in caps else -1
+            if 0 <= escena < len(capitol.escenes) and 0 <= vei < len(caps):
+                return self._mou_a_capitol(capitol, escena, caps[vei], al_principi=pas > 0, pregunta=True)
             self.statusBar().showMessage(_("No s'ha mogut: {}.").format(_(str(e))), 5000)
             return False
         self._aplica_escena(capitol, resultat)
@@ -4151,6 +4160,188 @@ class FinestraPrincipal(QMainWindow):
         if nova < 0 or nova >= len(self.projecte.capitols):
             return False
         return self.mou_capitol(capitol, nova)
+
+    # -- entre capítols (§27, segona fase): es desa als fitxers, amb instantània, sense Ctrl+Z
+
+    def _lloc_d_escena(self, nom: str, cal_escena: bool = True) -> tuple[Capitol, int | None] | None:
+        lloc = self._escena_seleccionada()
+        if lloc is None or (cal_escena and lloc[1] is None):
+            self.statusBar().showMessage(
+                _("{}: posa el cursor en una escena o selecciona-la.").format(nom) if cal_escena
+                else _("Obre o selecciona un capítol del manuscrit."), 6000)
+            return None
+        return lloc
+
+    def _cap_tancat(self, nom: str, *capitols: Capitol) -> bool:
+        for c in capitols:
+            if c.tancat:
+                self.statusBar().showMessage(
+                    _("{}: «{}» és tancat (tancat: si); obre'l abans.").format(nom, c.titol), 8000)
+                return True
+        return False
+
+    def demana_capitol(self, titol_finestra: str, capitols: list[Capitol]) -> Capitol | None:
+        noms = [c.titol for c in capitols]
+        text, ok = QInputDialog.getItem(self, titol_finestra, _("Capítol:"), noms, 0, False)
+        return capitols[noms.index(text)] if ok and text in noms else None
+
+    def pregunta_entre_capitols(self, titol_finestra: str, text: str) -> bool:
+        return QMessageBox.question(self, titol_finestra, text) == QMessageBox.StandardButton.Yes
+
+    def _avis_enllacos(self, capitol: Capitol, titols: list[str]) -> str:
+        n = len(eo.enllacos_a(self.projecte, capitol, titols))
+        if not n:
+            return ""
+        return " " + ngettext(
+            "Hi ha {} enllaç [[capítol#escena]] que hi porta: s'haurà de canviar a mà.",
+            "Hi ha {} enllaços [[capítol#escena]] que hi porten: s'hauran de canviar a mà.", n).format(n)
+
+    def _escriu_capitols(self, nom: str, textos: list[tuple[Capitol, str]]) -> bool:
+        """Desa els textos nous, en aquest ordre (el destí abans que l'origen: si falla a mig
+        camí, una escena queda repetida, no perduda). Cada fitxer, amb la seva instantània (P4)."""
+        for c, text in textos:
+            abans = c.document
+            c.document = Document.de_text(text)
+            try:
+                c.desa()
+            except (OSError, ConflicteExtern) as e:
+                c.document = abans
+                QMessageBox.warning(self, nom, f"{c.relatiu}: {e}")
+                return False
+        self.projecte.invalida_index()
+        self._cau_aparicions.clear()
+        return True
+
+    def _despres_entre_capitols(self, capitol: Capitol, escena: int | None, missatge: str) -> None:
+        """Mostra el resultat: el capítol obert a l'escena, l'arbre i l'outliner al dia."""
+        if capitol is self.element:
+            self._mostra_text()
+        else:
+            self.obre_element(capitol)
+        self._refresca_arbre(selecciona=capitol)
+        self._recompte_manuscrit()
+        self._recompta()
+        if escena is not None:
+            self._ves_a_escena(escena)
+        if self.outliner_visible():
+            self.outliner.omple(self.projecte)
+            self.outliner.selecciona(capitol, escena)
+        else:
+            self._selecciona_a_l_arbre(capitol, escena)
+        self.statusBar().showMessage(missatge, 8000)
+
+    def _mou_a_capitol(self, origen: Capitol, escena: int, desti: Capitol, al_principi: bool = False,
+                       pregunta: bool = False) -> bool:
+        nom = _("Mou l'escena")
+        if self._cap_tancat(nom, origen, desti) or not self._prepara_operacio():
+            return False
+        titol = origen.escenes[escena].titol
+        avis = self._avis_enllacos(origen, [titol])
+        if (pregunta or avis) and not self.pregunta_entre_capitols(
+                nom, (_("L'escena «{}» passarà al principi de «{}».") if al_principi
+                     else _("L'escena «{}» passarà al final de «{}».")).format(titol, desti.titol) + avis):
+            return False
+        try:
+            textos = eo.mou_a_capitol(origen, escena, desti, al_principi)
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("{}: {}.").format(nom, _(str(e))), 6000)
+            return False
+        if not self._escriu_capitols(nom, [(desti, textos[desti]), (origen, textos[origen])]):
+            return False
+        index = 0 if al_principi else len(desti.escenes) - 1
+        self._despres_entre_capitols(desti, index, _("«{}» és ara a «{}».").format(titol, desti.titol))
+        return True
+
+    def mou_escena_a_capitol(self) -> bool:
+        """Projecte → Mou l'escena a un altre capítol: al final del que es tria."""
+        nom = _("Mou l'escena")
+        if (lloc := self._lloc_d_escena(nom)) is None:
+            return False
+        origen, escena = lloc
+        altres = [c for c in self.projecte.capitols if c is not origen]
+        if not altres:
+            self.statusBar().showMessage(_("{}: no hi ha cap altre capítol.").format(nom), 6000)
+            return False
+        if self._cap_tancat(nom, origen):
+            return False
+        desti = self.demana_capitol(nom, altres)
+        if desti is None:
+            return False
+        return self._mou_a_capitol(origen, escena, desti)
+
+    def divideix_capitol(self) -> bool:
+        """Projecte → Divideix el capítol en aquesta escena: d'aquí al final, un capítol nou."""
+        nom = _("Divideix el capítol")
+        if (lloc := self._lloc_d_escena(nom)) is None:
+            return False
+        capitol, escena = lloc
+        if self._cap_tancat(nom, capitol) or not self._prepara_operacio():
+            return False
+        try:
+            eo.divideix_capitol(capitol, escena, "x", "x")  # abans de preguntar el títol
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("{}: {}.").format(nom, _(str(e))), 6000)
+            return False
+        titols = [e.titol for e in capitol.escenes[escena:]]
+        titol = self.demana_titol(nom, _("Títol del capítol nou, que comença a «{}»:").format(titols[0]), titols[0])
+        if titol is None:
+            return False
+        avis = self._avis_enllacos(capitol, titols)
+        if avis and not self.pregunta_entre_capitols(nom, avis.strip()):
+            return False
+        textos: dict[str, str] = {}
+
+        def text_de(id_: str) -> str:
+            textos["vell"], nou = eo.divideix_capitol(capitol, escena, titol, id_)
+            return nou
+        try:
+            nou = gestio.nou_capitol(self.projecte, titol, self.projecte.capitols.index(capitol) + 1,
+                                     text_de=text_de)
+        except (OSError, ValueError) as e:
+            self._error_operacio(nom, e)
+            return False
+        if not self._escriu_capitols(nom, [(capitol, textos["vell"])]):
+            return False
+        self._despres_entre_capitols(nou, None, _("Capítol nou: «{}».").format(nou.titol))
+        return True
+
+    def uneix_capitol(self) -> bool:
+        """Projecte → Uneix amb el capítol següent: les seves escenes, al final d'aquest; el
+        fitxer, a la paperera."""
+        nom = _("Uneix els capítols")
+        if (lloc := self._lloc_d_escena(nom, cal_escena=False)) is None:
+            return False
+        capitol = lloc[0]
+        caps = self.projecte.capitols
+        if caps.index(capitol) + 1 >= len(caps):
+            self.statusBar().showMessage(_("{}: és l'últim capítol.").format(nom), 6000)
+            return False
+        seguent = caps[caps.index(capitol) + 1]
+        if self._cap_tancat(nom, capitol, seguent) or not self._prepara_operacio():
+            return False
+        avis = self._avis_enllacos(seguent, [e.titol for e in seguent.escenes])
+        if not self.pregunta_entre_capitols(nom, _(
+                "Les escenes de «{}» passaran al final de «{}», i el seu fitxer ({}) anirà a "
+                ".paperera/.").format(seguent.titol, capitol.titol, seguent.relatiu) + avis):
+            return False
+        if seguent is self.element and not self.obre_element(capitol):
+            return False
+        try:
+            text = eo.uneix(capitol, seguent)
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("{}: {}.").format(nom, _(str(e))), 6000)
+            return False
+        primera = len(capitol.escenes)
+        if not self._escriu_capitols(nom, [(capitol, text)]):
+            return False
+        if seguent is self.consulta.element:
+            self.consulta.buida()
+        try:
+            gestio.retira(self.projecte, seguent)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut retirar"), e)
+        self._despres_entre_capitols(capitol, primera, _("«{}» s'ha unit a «{}».").format(seguent.titol, capitol.titol))
+        return True
 
     def retira_element(self) -> bool:
         """Mou el capítol o la fitxa seleccionats a .paperera/ (P4). Un fitxer del vault va a la
@@ -5458,8 +5649,8 @@ class FinestraPrincipal(QMainWindow):
         menu.addAction(_("&Obre a l'editor"), lambda: self._obre_des_de_outliner(capitol, escena))
         menu.addAction(_("&Consulta al panell"), lambda: self.consulta_element(capitol, escena))
         menu.addSeparator()
-        ids = ("canvia_titol", "mou_amunt", "mou_avall", "escena_nova", "retira") if escena is None \
-            else ("mou_amunt", "mou_avall", "escena_nova")
+        ids = ("canvia_titol", "mou_amunt", "mou_avall", "escena_nova", "uneix_capitol", "retira") if escena is None \
+            else ("mou_amunt", "mou_avall", "escena_nova", "mou_escena_capitol", "divideix_capitol")
         for id_ in ids:
             menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
         menu.addSeparator()

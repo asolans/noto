@@ -3209,8 +3209,9 @@ class OperacionsEscena(BaseFinestra):
         self.assertEqual(self.escenes(), ["Consectetur", "Dolor sit amet"])
         self.assertTrue(self.f.editor.textCursor().block().text().startswith("### Dolor sit amet"))
         self.assertIs(self.f.projecte.capitols[1], self.lorem)  # el capítol no s'ha mogut
+        # A l'última escena passaria al capítol següent, però és tancat.
         QTest.keyClick(self.f.editor, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier)
-        self.assertIn("última escena", self.f.statusBar().currentMessage())
+        self.assertIn("tancat", self.f.statusBar().currentMessage())
         self.f.editor.undo()
         self.assertEqual(self.f.editor.text_cru(), original)
 
@@ -3246,6 +3247,78 @@ class OperacionsEscena(BaseFinestra):
         textos = [a.text() for a in self.f.editor.menu_contextual(self.f.editor.rect().center()).actions()]
         self.assertIn("&Escena nova…", textos)
         self.assertIn("&Divideix l'escena aquí…", textos)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class EscenesEntreCapitols(OperacionsEscena):
+    def setUp(self):
+        super().setUp()
+        self.preguntes = []
+        self.f.pregunta_entre_capitols = lambda t, text: self.preguntes.append(text) or True
+
+    def llegeix(self, nom: str) -> str:
+        return (self.projecte / "manuscrit" / nom).read_text(encoding="utf-8")
+
+    def test_mou_a_un_altre_capitol(self):
+        cons = self.capitol("30-consectetur.md")
+        self.f.demana_capitol = lambda t, caps: cons
+        self.cursor_a("Ut enim")  # la primera escena, «Dolor sit amet»
+        self.assertTrue(self.f.mou_escena_a_capitol())
+        self.assertEqual(self.escenes(), ["Consectetur"])
+        self.assertNotIn("### Dolor sit amet", self.llegeix("10-lorem-ipsum.md"))
+        text = self.llegeix("30-consectetur.md")
+        # el que heretava (els personatges del capítol), escrit a l'escena
+        self.assertTrue(text[text.index("### Dolor sit amet"):].split("\n")[1].endswith("; personatges: Anna, Neus -->"))
+        self.assertIs(self.f.element, cons)
+        self.assertTrue(self.f.editor.textCursor().block().text().startswith("### Dolor sit amet"))
+        self.assertEqual(self.preguntes, [])  # s'ha triat el capítol: no cal preguntar més
+        self.assertTrue(list((self.projecte / ".versions").rglob("*lorem*")))  # instantània (P4)
+
+    def test_alt_maj_amunt_a_la_primera_escena_va_al_capitol_d_abans(self):
+        self.cursor_a("Ut enim")
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier)
+        self.assertEqual(len(self.preguntes), 1)
+        self.assertIn("Pròleg", self.preguntes[0])
+        proleg = self.capitol("5-proleg.md")
+        self.assertEqual([e.titol for e in proleg.escenes], ["Dolor sit amet"])
+        self.assertEqual(self.escenes(), ["Consectetur"])
+
+    def test_divideix_el_capitol(self):
+        self.f.demana_titol = lambda t, e, v="": "Segona part"
+        self.cursor_a("### Consectetur")
+        self.assertTrue(self.f.divideix_capitol())
+        self.assertEqual(self.escenes(), ["Dolor sit amet"])
+        nou = self.f.projecte.capitols[2]
+        self.assertEqual(nou.titol, "Segona part")
+        self.assertIs(self.f.element, nou)
+        self.assertEqual([e.titol for e in nou.escenes], ["Consectetur"])
+        self.assertEqual(nou.capcalera.text_de("pov"), "Anna")  # les escenes hereten el mateix
+        self.assertIsNone(nou.capcalera.text_de("sinopsi"))
+        self.assertNotEqual(nou.id, self.lorem.id)
+        self.assertEqual(nou.cami.read_text(encoding="utf-8"), nou.document.text())
+
+    def test_uneix_amb_el_seguent(self):
+        cons = self.capitol("30-consectetur.md")
+        self.f.obre_element(cons)
+        self.cursor_a("Ut enim")
+        self.assertTrue(self.f.uneix_capitol())
+        self.assertIn("sense", self.preguntes[0])
+        self.assertNotIn("40-sense-capcalera.md", [c.cami.name for c in self.f.projecte.capitols])
+        self.assertTrue(list((self.projecte / ".paperera").rglob("*sense-capcalera*")))
+        self.assertEqual([e.titol for e in cons.escenes], ["Ut enim", "Quis autem", "sense capcalera"])
+        self.assertTrue(self.f.editor.textCursor().block().text().startswith("### sense capcalera"))
+
+    def test_avisa_dels_enllacos(self):
+        anna = next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig")
+        anna.cami.write_text(anna.cami.read_text(encoding="utf-8") + "\n[[Lorem ipsum#Consectetur]]\n",
+                             encoding="utf-8", newline="")
+        anna.recarrega()
+        self.f.demana_capitol = lambda t, caps: self.capitol("30-consectetur.md")
+        self.cursor_a("### Consectetur")
+        self.f.pregunta_entre_capitols = lambda t, text: self.preguntes.append(text) or False
+        self.assertFalse(self.f.mou_escena_a_capitol())
+        self.assertIn("1 enllaç", self.preguntes[0])
+        self.assertEqual(self.escenes(), ["Dolor sit amet", "Consectetur"])
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")

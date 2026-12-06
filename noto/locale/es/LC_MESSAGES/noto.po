@@ -350,6 +350,18 @@ msgstr "es la primera escena del capítulo"
 msgid "és l'última escena del capítol"
 msgstr "es la última escena del capítulo"
 
+#: noto/nucli/escenes_ops.py
+msgid "és el mateix capítol"
+msgstr "es el mismo capítulo"
+
+#: noto/nucli/escenes_ops.py
+msgid "hi aniria tot el capítol: n'hi ha prou de canviar-li el títol"
+msgstr "iría todo el capítulo: basta con cambiarle el título"
+
+#: noto/nucli/escenes_ops.py
+msgid "el capítol següent és buit"
+msgstr "el capítulo siguiente está vacío"
+
 #: noto/nucli/estadistiques.py noto/ui/estadistiques.py
 msgid "%d/%m/%Y"
 msgstr "%d/%m/%Y"
@@ -1596,6 +1608,18 @@ msgid "&Divideix l'escena aquí…"
 msgstr "&Dividir la escena aquí…"
 
 #: noto/ui/finestra.py
+msgid "Mou l'escena a un &altre capítol…"
+msgstr "Mover la escena a &otro capítulo…"
+
+#: noto/ui/finestra.py
+msgid "Divideix el &capítol en aquesta escena…"
+msgstr "Dividir el &capítulo en esta escena…"
+
+#: noto/ui/finestra.py
+msgid "&Uneix amb el capítol següent…"
+msgstr "&Unir con el capítulo siguiente…"
+
+#: noto/ui/finestra.py
 msgid "Capítol o fitxa seleccionats"
 msgstr "Capítulo o ficha seleccionados"
 
@@ -2649,6 +2673,84 @@ msgstr "Dividir la escena"
 #, python-brace-format
 msgid "No s'ha mogut: {}."
 msgstr "No se ha movido: {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: posa el cursor en una escena o selecciona-la."
+msgstr "{}: pon el cursor en una escena o selecciónala."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: «{}» és tancat (tancat: si); obre'l abans."
+msgstr "{}: «{}» está cerrado (tancat: si); ábrelo antes."
+
+#: noto/ui/finestra.py
+msgid "Capítol:"
+msgstr "Capítulo:"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Hi ha {} enllaç [[capítol#escena]] que hi porta: s'haurà de canviar a mà."
+msgid_plural "Hi ha {} enllaços [[capítol#escena]] que hi porten: s'hauran de canviar a mà."
+msgstr[0] "Hay {} enlace [[capítol#escena]] que lleva allí: habrá que cambiarlo a mano."
+msgstr[1] "Hay {} enlaces [[capítol#escena]] que llevan allí: habrá que cambiarlos a mano."
+
+#: noto/ui/finestra.py
+msgid "Mou l'escena"
+msgstr "Mover la escena"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "L'escena «{}» passarà al principi de «{}»."
+msgstr "La escena «{}» pasará al principio de «{}»."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "L'escena «{}» passarà al final de «{}»."
+msgstr "La escena «{}» pasará al final de «{}»."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és ara a «{}»."
+msgstr "«{}» está ahora en «{}»."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: no hi ha cap altre capítol."
+msgstr "{}: no hay ningún otro capítulo."
+
+#: noto/ui/finestra.py
+msgid "Divideix el capítol"
+msgstr "Dividir el capítulo"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Títol del capítol nou, que comença a «{}»:"
+msgstr "Título del capítulo nuevo, que empieza en «{}»:"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Capítol nou: «{}»."
+msgstr "Capítulo nuevo: «{}»."
+
+#: noto/ui/finestra.py
+msgid "Uneix els capítols"
+msgstr "Unir los capítulos"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: és l'últim capítol."
+msgstr "{}: es el último capítulo."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Les escenes de «{}» passaran al final de «{}», i el seu fitxer ({}) anirà a .paperera/."
+msgstr "Las escenas de «{}» pasarán al final de «{}», y su archivo ({}) irá a .paperera/."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» s'ha unit a «{}»."
+msgstr "«{}» se ha unido a «{}»."
 
 #: noto/ui/finestra.py
 msgid " Està tancat (tancat: si)."

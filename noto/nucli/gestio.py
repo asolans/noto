@@ -352,8 +352,10 @@ def _prefix_entre(anterior: int, seguent: int | None) -> int | None:
 
 
 def nou_capitol(p: Projecte, titol: str, posicio: int | None = None, cos: dict[str, str] | None = None,
-                afegits: dict[str, str] | None = None) -> Capitol:
+                afegits: dict[str, str] | None = None, text_de=None) -> Capitol:
     """Crea un capítol a `posicio` (per defecte, al final) i el torna.
+
+    Amb `text_de` (una funció de l'id nou), el text del fitxer és el que torna, no la plantilla.
 
     El prefix és un número lliure entre els capítols veïns. Si no n'hi ha cap,
     primer es renumera el manuscrit de 10 en 10.
@@ -377,7 +379,9 @@ def nou_capitol(p: Projecte, titol: str, posicio: int | None = None, cos: dict[s
     carpeta = p.arrel / MANUSCRIT
     carpeta.mkdir(exist_ok=True)
     cami = nom_lliure(carpeta, f"{n}-{slug(titol)}")
-    fitxer.desa(cami, text_nou(p, MANUSCRIT, titol, p.nou_id(), cos=cos, afegits=afegits), empremta=None)
+    id_ = p.nou_id()
+    text = text_de(id_) if text_de is not None else text_nou(p, MANUSCRIT, titol, id_, cos=cos, afegits=afegits)
+    fitxer.desa(cami, text, empremta=None)
     capitol = Capitol.llegeix(cami, p.arrel, MANUSCRIT)
     p.capitols.insert(posicio, capitol)
     p.invalida_index()
