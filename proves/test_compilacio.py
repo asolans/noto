@@ -298,3 +298,68 @@ class Document(AmbProjecte):
         self.assertEqual(r.text, '---\ntitle: "El mas"\nauthor: "Anna"\nlang: "ca"\n---\n\n'
                                  "Va ser de l'Anna.\n\n(imatge: foto.png)\n")
 
+
+
+class PerRevisar(AmbProjecte):
+    TEXT = "Un {++dos++} {~~tres~>quatre~~}{>>per què?<<} %%nota TODO%% cinc.\n<!-- x -->\n"
+
+    def test_per_defecte_es_treuen(self):
+        self.assertEqual(self.cos(self.TEXT), "Un dos quatre cinc.")
+
+    def test_es_conserven(self):
+        self.assertEqual(self.cos(self.TEXT, conserva_marques=True),
+                         "Un {++dos++} {~~tres~>quatre~~}{>>per què?<<} cinc.")
+        self.assertEqual(self.cos(self.TEXT, conserva_notes=True), "Un dos quatre %%nota TODO%% cinc.")
+        p = self.capitols(self.TEXT)
+        r = comp.compila(p, comp.Opcions(conserva_marques=True, conserva_notes=True))
+        self.assertTrue(r.marques)
+        self.assertEqual(r.compte("todo"), 0)  # el de la nota, no
+
+    def test_en_una_fitxa(self):
+        p = self.capitols("Text.\n")
+        (self.arrel / "llocs").mkdir()
+        (self.arrel / "llocs" / "mas.md").write_text("---\ntitol: El mas\n---\nUn {++a++} %%b%%.\n",
+                                                     encoding="utf-8", newline="\n")
+        mas = next(f for f in Projecte.obre(self.arrel).fitxes if f.cami.name == "mas.md")
+        r = comp.compila_document(mas, comp.Opcions(conserva_marques=True, conserva_notes=True), p)
+        self.assertTrue(r.text.endswith("Un {++a++} %%b%%.\n"))
+        self.assertTrue(r.marques)
+
+    @unittest.skipIf(comp.pandoc() is None, "pandoc no hi és")
+    def test_pandoc_no_les_ratlla(self):
+        p = self.capitols("Un {~~a~>b~~} i ~~c~~.\n")
+        r = comp.compila(p, comp.Opcions(conserva_marques=True))
+        html = comp.exporta(r, self.tmp / "s.html").read_text(encoding="utf-8")
+        self.assertIn("{~~a~&gt;b~~}", html)
+        self.assertNotIn("<del>", html)
+
+    def test_linia_d_ordres(self):
+        self.capitols(self.TEXT)
+        sortida = io.StringIO()
+        with contextlib.redirect_stdout(sortida), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["compila", str(self.arrel), "--conserva-marques", "--conserva-notes"]), 0)
+        self.assertIn("{++dos++}", sortida.getvalue())
+        self.assertIn("%%nota TODO%%", sortida.getvalue())
+
+
+class Perfils(unittest.TestCase):
+    def test_anada_i_tornada(self):
+        o = comp.Opcions(escenes=comp.ESCENES_TITOLS, salt_de_pagina=True, conserva_notes=True)
+        dades = comp.perfil_a_dict("docx", o)
+        self.assertEqual(comp.perfil_de_dict(dades), ("docx", o))
+        text = comp.escriu_perfils({"Editorial": dades})
+        self.assertEqual(comp.llegeix_perfils(text), {"Editorial": dades})
+
+    def test_el_que_falta_o_no_s_enten(self):
+        self.assertEqual(comp.perfil_de_dict({"format": "docx", "escenes": "cap", "salt_de_pagina": "si"}),
+                         ("docx", comp.Opcions()))
+        self.assertEqual(comp.perfil_de_dict({"format": "docx"}, te_pandoc=False)[0], "md")
+        self.assertEqual(comp.perfil_de_dict({"format": "xyz"})[0], "md")
+        self.assertEqual(comp.perfil_de_dict(None), ("md", comp.Opcions()))
+
+    def test_ordre_i_desats_dolents(self):
+        text = comp.escriu_perfils({"zeta": {}, "Alfa": {}, "beta": {}})
+        self.assertEqual(list(comp.llegeix_perfils(text)), ["Alfa", "beta", "zeta"])
+        for dolent in ("", "no és json", "[1, 2]", None):
+            self.assertEqual(comp.llegeix_perfils(dolent), {})
+        self.assertEqual(comp.llegeix_perfils('{"a": 1, " ": {}, "b": {}}'), {"b": {}})

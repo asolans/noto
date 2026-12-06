@@ -247,6 +247,19 @@ comentario, un resaltado, una nota, un `TODO` o un `[?]` se cierran con *Cerrar*
 editor, Ctrl+Alt+N y Ctrl+Alt+P van a la marca siguiente y a la anterior, y Ctrl+Alt+A y
 Ctrl+Alt+R aceptan o rechazan la marca donde está el cursor. Todo se puede deshacer con Ctrl+Z.
 
+## Compilar
+
+*Archivo → Compilar el manuscrito…* (Ctrl+Mayús+X) hace un solo documento con los capítulos
+que se marcan, en Markdown o, si hay pandoc, en Word, OpenDocument, EPUB, HTML o PDF. Las
+marcas de revisión se aceptan y las notas para ti se quitan, salvo que se marque *Conservar
+las marcas de revisión* o *Conservar las notas para mí*: para un documento que ha de leer
+quien te ayuda a revisar.
+
+Un **perfil** es un nombre para un juego de opciones (el formato, las escenas, los párrafos,
+los títulos, el salto de página y las dos de revisión): elige las opciones y *Guardar como
+perfil…*. Después basta con elegirlo en *Perfil*. Los perfiles sirven para todos los libros;
+los capítulos marcados se recuerdan para cada uno.
+
 ## Guardado y copias
 
 Archivo → *Guardar una instantánea* (Ctrl+Alt+S) guarda una copia del capítulo o la ficha

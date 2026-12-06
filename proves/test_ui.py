@@ -2787,6 +2787,46 @@ class CompilacioUI(BaseFinestra):
     def test_l_accio_es_a_la_paleta_i_actiu_amb_projecte(self):
         self.assertTrue(self.f.accions["compila"].isEnabled())
 
+    def test_perfils(self):
+        from noto.nucli import compilacio as comp
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        d = DialegCompila("La casa del pou", self.tmp, config())
+        self.assertFalse(d.c_perfil.isEnabled())  # encara no n'hi ha cap
+        d._tria_dades(d.c_escenes, comp.ESCENES_TITOLS)
+        d.x_notes.setChecked(True)
+        d.demana_nom_perfil = lambda nom: "Per revisar"
+        self.assertTrue(d.desa_perfil())
+        self.assertEqual(d.perfil(), "Per revisar")
+        self.assertEqual(d.l_modificat.text(), "")
+        d.x_notes.setChecked(False)
+        self.assertEqual(d.l_modificat.text(), "(modificat)")
+        d.c_perfil.setCurrentIndex(0)
+        d.aplica_perfil(None)  # (cap): les opcions es queden com són
+        self.assertFalse(d.x_notes.isChecked())
+        d._tria_dades(d.c_perfil, "Per revisar")
+        d.aplica_perfil("Per revisar")
+        self.assertTrue(d.x_notes.isChecked())
+        self.assertEqual(d.c_escenes.currentData(), comp.ESCENES_TITOLS)
+        d.valors()  # es recorda el perfil triat
+
+        # Un altre diàleg (un altre projecte): el perfil hi és, i el darrer, triat.
+        d2 = DialegCompila("Un altre llibre", self.tmp, config())
+        self.assertEqual(d2.perfil(), "Per revisar")
+        self.assertTrue(d2.opcions().conserva_notes)
+        # Desar amb el nom d'un altre perfil pregunta; suprimir, també.
+        d2.demana_nom_perfil = lambda nom: "Editorial"
+        self.assertTrue(d2.desa_perfil())
+        d2.demana_nom_perfil = lambda nom: "Per revisar"
+        preguntes = []
+        d2.pregunta_sobreescriu_perfil = lambda nom: preguntes.append(nom) or False
+        self.assertFalse(d2.desa_perfil())
+        self.assertEqual(preguntes, ["Per revisar"])
+        d2.pregunta_suprimeix_perfil = lambda nom: True
+        self.assertTrue(d2.suprimeix_perfil())
+        self.assertEqual(list(comp.llegeix_perfils(config().value("compilacio/perfils"))), ["Per revisar"])
+        self.assertIsNone(d2.perfil())
+
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class DadesDelProjecte(BaseFinestra):

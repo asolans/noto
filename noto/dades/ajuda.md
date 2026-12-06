@@ -238,6 +238,19 @@ una nota, un `TODO` o un `[?]` es tanquen amb *Tanca*. Des de l'editor, Ctrl+Alt
 Ctrl+Alt+P van a la marca següent i a l'anterior, i Ctrl+Alt+A i Ctrl+Alt+R accepten o
 rebutgen la marca on és el cursor. Tot es pot desfer amb Ctrl+Z.
 
+## Compilar
+
+*Fitxer → Compila el manuscrit…* (Ctrl+Maj+X) fa un sol document amb els capítols que es
+marquen, en Markdown o, si hi ha pandoc, en Word, OpenDocument, EPUB, HTML o PDF. Les
+marques de revisió s'accepten i les notes per a tu es treuen, tret que es marqui *Conserva
+les marques de revisió* o *Conserva les notes per a mi*: per a un document que ha de llegir
+qui t'ajuda a revisar.
+
+Un **perfil** és un nom per a un joc d'opcions (el format, les escenes, els paràgrafs, els
+títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa com a perfil…*.
+Després n'hi ha prou de triar-lo a *Perfil*. Els perfils serveixen per a tots els llibres;
+els capítols marcats es recorden per a cada un.
+
 ## Desat i còpies
 
 Fitxer → *Desa una instantània* (Ctrl+Alt+S) guarda una còpia del capítol o la fitxa a

@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Callable
 
@@ -98,6 +98,52 @@ class Opcions:
     paragrafs: str = PARAGRAFS_AUTO
     titols_capitol: bool = True  # cada capítol comença amb `# títol`
     salt_de_pagina: bool = False  # cada capítol (menys el primer) comença en una pàgina nova
+    conserva_marques: bool = False  # les marques de revisió, tal com són (per revisar)
+    conserva_notes: bool = False  # les notes `%% %%`, tal com són (per revisar)
+
+
+# ------------------------------------------------------------ perfils (§13)
+
+def perfil_a_dict(format_: str, opcions: Opcions) -> dict:
+    """Un perfil, com es desa (JSON a `noto.ini`)."""
+    return {"format": format_, **{f.name: getattr(opcions, f.name) for f in fields(Opcions)}}
+
+
+def perfil_de_dict(dades, te_pandoc: bool = True) -> tuple[str, Opcions]:
+    """(format, opcions) d'un perfil desat. El que no hi és o no s'entén, el valor per defecte;
+    un format desconegut, o que necessita pandoc sense pandoc, Markdown."""
+    dades = dades if isinstance(dades, dict) else {}
+    defecte = Opcions()
+    valors = {}
+    valids = {"escenes": (ESCENES_SEPARADOR, ESCENES_TITOLS, ESCENES_RES),
+              "paragrafs": (PARAGRAFS_AUTO, PARAGRAFS_LINIA, PARAGRAFS_MARKDOWN)}
+    for f in fields(Opcions):
+        v = dades.get(f.name, getattr(defecte, f.name))
+        if f.name in valids:
+            v = v if v in valids[f.name] else getattr(defecte, f.name)
+        else:
+            v = v if isinstance(v, bool) else getattr(defecte, f.name)
+        valors[f.name] = v
+    format_ = dades.get("format", "md")
+    if format_ not in FORMATS or (format_ != "md" and not te_pandoc):
+        format_ = "md"
+    return format_, Opcions(**valors)
+
+
+def llegeix_perfils(text: str | None) -> dict[str, dict]:
+    """Els perfils desats (`{nom: dades}`), en ordre alfabètic; si no s'entén, cap."""
+    try:
+        dades = json.loads(text) if text else {}
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(dades, dict):
+        return {}
+    return {k: v for k, v in sorted(dades.items(), key=lambda kv: kv[0].casefold())
+            if isinstance(k, str) and k.strip() and isinstance(v, dict)}
+
+
+def escriu_perfils(perfils: dict[str, dict]) -> str:
+    return json.dumps(perfils, ensure_ascii=False, sort_keys=True)
 
 
 @dataclass
@@ -114,6 +160,7 @@ class Resultat:
     capitols: int
     avisos: list[Avis] = field(default_factory=list)
     salts_de_pagina: bool = False  # el text porta `SALT_DE_PAGINA` (per a l'ODT, cal l'estil)
+    marques: bool = False  # porta marques de revisió: pandoc no les ha de llegir com a ratllat
 
     def compte(self, tipus: str) -> int:
         return sum(1 for a in self.avisos if a.tipus == tipus)
@@ -135,7 +182,7 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
                 trossos.append(SALT_DE_PAGINA)
                 salts = True
             trossos.append(cos)
-    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos, salts)
+    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos, salts, opcions.conserva_marques)
 
 
 def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
@@ -183,7 +230,7 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
         fi = e.meta_fi if e.meta_fi is not None else _fi_de_linia(cos, e.inici)
         canvis.append((e.inici, fi, _ESCENA + _sense_enllacos(e.titol) + "\n"))
     for z in zones:
-        if z.tipus in (COMENTARI, NOTA):
+        if z.tipus == COMENTARI or (z.tipus == NOTA and not opcions.conserva_notes):
             canvis.append(_linia_sencera(cos, z.inici, z.fi, ""))
         elif z.tipus in (CODI, BLOC_CODI):
             tros = cos[z.inici : z.fi]
@@ -198,8 +245,9 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
             canvis.append((l.inici, l.fi, l.visible))
     text = _aplica(cos, canvis)
 
-    # 2. Revisió acceptada (el codi ja no hi és).
-    text = _RE_CRITIC.sub(_accepta, text)
+    # 2. Revisió acceptada (el codi ja no hi és), si no s'ha de conservar.
+    if not opcions.conserva_marques:
+        text = _RE_CRITIC.sub(_accepta, text)
     if notes is not None:
         text = _numera_notes(text, notes)
 
@@ -237,17 +285,19 @@ def compila_document(element: Element, opcions: Opcions | None = None,
     opcions = opcions or Opcions()
     avisos: list[Avis] = []
     if isinstance(element, Capitol):
-        sense_titol = Opcions(opcions.escenes, opcions.paragrafs, titols_capitol=False)
+        sense_titol = replace(opcions, titols_capitol=False, salt_de_pagina=False)
         cos = compila_capitol(element, sense_titol, avisos, notes=[0])
     else:
-        cos = compila_nota(element, element.document.text(), titol=False)
+        cos = compila_nota(element, element.document.text(), titol=False,
+                           marques=opcions.conserva_marques, notes=opcions.conserva_notes)
     camps = [("title", element.titol)]
     if projecte is not None and projecte.autor:
         camps.append(("author", projecte.autor))
     if projecte is not None and projecte.idioma:
         camps.append(("lang", projecte.idioma))
     capcalera = "---\n" + "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in camps) + "\n---"
-    return Resultat(capcalera + "\n\n" + cos + "\n", 1 if isinstance(element, Capitol) else 0, avisos)
+    return Resultat(capcalera + "\n\n" + cos + "\n", 1 if isinstance(element, Capitol) else 0, avisos,
+                    marques=opcions.conserva_marques)
 
 
 _RE_TITOL_1 = re.compile(r"^[ \t]{0,3}#[ \t]")
@@ -259,18 +309,20 @@ def _imatge(desti: str) -> str:
 
 
 def compila_nota(element: Element, text: str, titol: bool = True,
-                 enllac: Callable[[Enllac], str] | None = None) -> str:
+                 enllac: Callable[[Enllac], str] | None = None, marques: bool = False,
+                 notes: bool = False) -> str:
     """Una fitxa, una nota del vault o `projecte.md` (el contingut `text`) amb la neteja d'un
     capítol, sense escenes: sense capçalera YAML, comentaris ni notes `%% %%`, les marques de
     revisió acceptades, els adjunts com a `(imatge: nom)` i els paràgrafs de manera
     automàtica. Els enllaços, el text que es veu o el que torni `enllac`. Amb `titol`, el
-    títol del document va a dalt com a `#` si el cos no comença amb una capçalera `#`."""
+    títol del document va a dalt com a `#` si el cos no comença amb una capçalera `#`. Amb
+    `marques` i `notes`, les marques de revisió i les notes `%% %%` es conserven (§13)."""
     cos = Document.de_text(text).cos.replace("\r\n", "\n")
     zones = calcula_zones(cos)
     canvis: list[tuple[int, int, str]] = []
     codi: list[str] = []
     for z in zones:
-        if z.tipus in (COMENTARI, NOTA):
+        if z.tipus == COMENTARI or (z.tipus == NOTA and not notes):
             canvis.append(_linia_sencera(cos, z.inici, z.fi, ""))
         elif z.tipus in (CODI, BLOC_CODI):
             tros = cos[z.inici : z.fi]
@@ -282,7 +334,9 @@ def compila_nota(element: Element, text: str, titol: bool = True,
             canvis.append((l.inici, l.fi, _imatge(l.desti)))
         else:
             canvis.append((l.inici, l.fi, enllac(l) if enllac is not None else l.visible))
-    nou = _RE_CRITIC.sub(_accepta, _aplica(cos, canvis))
+    nou = _aplica(cos, canvis)
+    if not marques:
+        nou = _RE_CRITIC.sub(_accepta, nou)
     linies = nou.split("\n")
     if not linies_tallades(linies):
         linies = _cada_linia_un_paragraf(linies)
@@ -521,7 +575,8 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
         raise ErrorExportacio(_("cal pandoc per exportar en aquest format"))
     if desti.exists() and not sobreescriu:
         raise ErrorExportacio(_("ja existeix: {}").format(desti))
-    ordre = [cami_pandoc, "--from", "markdown-smart", "--standalone", "--output", str(desti)]
+    entrada = "markdown-smart" + ("-strikeout-subscript" if resultat.marques else "")
+    ordre = [cami_pandoc, "--from", entrada, "--standalone", "--output", str(desti)]
     with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
         if format_ == "odt" and resultat.salts_de_pagina:
             ordre += ["--reference-doc", str(_referencia_odt(cami_pandoc, Path(temporal)))]

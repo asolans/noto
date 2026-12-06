@@ -174,6 +174,14 @@ msgid "cada capítol comença en una pàgina nova"
 msgstr "cada capítulo empieza en una página nueva"
 
 #: noto/cli.py
+msgid "deixa les marques de revisió tal com són"
+msgstr "deja las marcas de revisión tal como están"
+
+#: noto/cli.py
+msgid "deixa les notes %%%% %%%% tal com són"
+msgstr "deja las notas %%%% %%%% tal como están"
+
+#: noto/cli.py
 msgid "només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"
 msgstr "solo estos capítulos (posiciones desde 1, en el orden del manuscrito)"
 
@@ -830,9 +838,42 @@ msgstr "Cada capítulo empieza en una página &nueva"
 msgid "Un salt de pàgina abans de cada capítol (menys el primer): Word, OpenDocument, PDF, HTML i EPUB. En Markdown hi queden uns blocs que pandoc entén."
 msgstr "Un salto de página antes de cada capítulo (salvo el primero): Word, OpenDocument, PDF, HTML y EPUB. En Markdown quedan unos bloques que pandoc entiende."
 
+#: noto/ui/compilacio.py
+msgid "Conserva les &marques de revisió"
+msgstr "Conservar las &marcas de revisión"
+
+#: noto/ui/compilacio.py
+#, python-brace-format
+msgid "Per revisar: {++…++}, {--…--}, {~~…~>…~~}, {==…==} i {>>…<<} hi queden tal com són, en lloc d'acceptar-les."
+msgstr "Para revisar: {++…++}, {--…--}, {~~…~>…~~}, {==…==} y {>>…<<} quedan tal como están, en lugar de aceptarlas."
+
+#: noto/ui/compilacio.py
+msgid "Conserva les notes per &a mi (%% %%)"
+msgstr "Conservar las notas p&ara mí (%% %%)"
+
+#: noto/ui/compilacio.py
+msgid "Per revisar: les notes %%…%% hi queden tal com són, en lloc de treure-les."
+msgstr "Para revisar: las notas %%…%% quedan tal como están, en lugar de quitarlas."
+
+#: noto/ui/compilacio.py
+msgid "Desa com a perfi&l…"
+msgstr "Guardar como perfi&l…"
+
+#: noto/ui/compilacio.py
+msgid "S&uprimeix"
+msgstr "S&uprimir"
+
+#: noto/ui/compilacio.py
+msgid "Esborra el perfil triat"
+msgstr "Borra el perfil elegido"
+
 #: noto/ui/compilacio.py noto/ui/projectes.py
 msgid "&Tria…"
 msgstr "&Elegir…"
+
+#: noto/ui/compilacio.py
+msgid "Pe&rfil:"
+msgstr "Pe&rfil:"
 
 #: noto/ui/compilacio.py
 msgid "&Format:"
@@ -877,6 +918,36 @@ msgstr "&Exportar"
 #: noto/ui/compilacio.py
 msgid "&Compila"
 msgstr "&Compilar"
+
+#: noto/ui/compilacio.py noto/ui/finestra.py
+msgid "(cap)"
+msgstr "(ninguno)"
+
+#: noto/ui/compilacio.py
+msgid "(modificat)"
+msgstr "(modificado)"
+
+#: noto/ui/compilacio.py
+msgid "Desa com a perfil"
+msgstr "Guardar como perfil"
+
+#: noto/ui/compilacio.py
+msgid "Nom del perfil:"
+msgstr "Nombre del perfil:"
+
+#: noto/ui/compilacio.py
+#, python-brace-format
+msgid "Ja hi ha un perfil «{}». Vols posar-hi aquestes opcions?"
+msgstr "Ya hay un perfil «{}». ¿Quieres ponerle estas opciones?"
+
+#: noto/ui/compilacio.py
+msgid "Suprimeix el perfil"
+msgstr "Suprimir el perfil"
+
+#: noto/ui/compilacio.py
+#, python-brace-format
+msgid "Vols esborrar el perfil «{}»? Les opcions del diàleg no canvien."
+msgstr "¿Quieres borrar el perfil «{}»? Las opciones del diálogo no cambian."
 
 #: noto/ui/compilacio.py noto/ui/finestra.py
 #, python-brace-format
@@ -2274,10 +2345,6 @@ msgstr "Retirada a {}"
 #: noto/ui/finestra.py noto/ui/projectes.py
 msgid "(no es troba)"
 msgstr "(no se encuentra)"
-
-#: noto/ui/finestra.py
-msgid "(cap)"
-msgstr "(ninguno)"
 
 #: noto/ui/finestra.py
 #, python-brace-format
