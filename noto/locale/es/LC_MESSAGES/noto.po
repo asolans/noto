@@ -1522,6 +1522,14 @@ msgid "C&ursiva\t*"
 msgstr "C&ursiva\t*"
 
 #: noto/ui/finestra.py
+msgid "&Mou el paràgraf amunt"
+msgstr "&Mover el párrafo arriba"
+
+#: noto/ui/finestra.py
+msgid "Mou el paràgraf a&vall"
+msgstr "Mover el párrafo a&bajo"
+
+#: noto/ui/finestra.py
 msgid "&Tipografia automàtica (« » — … ’)"
 msgstr "&Tipografía automática (« » — … ’)"
 

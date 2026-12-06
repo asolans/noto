@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QKeySequence, QPalette
+from PySide6.QtGui import QAction, QKeySequence, QPalette, QTextFormat
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import _
@@ -26,6 +26,7 @@ from . import icones
 from .cerca import BarraCerca
 from .ruta import RutaDocument
 from .editor import Editor
+from . import sincronia
 from .lectura import VistaLectura
 from .visor import NoEsPotMostrar, VisorPagines, obre
 
@@ -255,7 +256,7 @@ class PanellConsulta(QWidget):
         if self._text is None or self.element is None or self.es_fitxer():
             self.lectura.posa(None)
             return
-        self.lectura.posa(nucli_lectura.prepara(self.element, self._text), conserva_posicio)
+        self.lectura.posa(nucli_lectura.prepara(self.element, self._text, self.editor.resol_imatge), conserva_posicio)
 
     def mostra_cerca(self) -> bool:
         """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""
@@ -424,6 +425,35 @@ class PanellConsulta(QWidget):
         cursor.setPosition(doc.desplacament + escenes[index].inici)
         self.editor.setTextCursor(cursor)
         self.editor.mostra_cursor_a_dalt()
+        if self.en_lectura():
+            self._ves_a_escena_lectura(doc, escenes, index)
+
+    def _ves_a_escena_lectura(self, doc: Document, escenes, index: int) -> bool:
+        """A la lectura, l'escena no té títol: el seu primer paràgraf que hi és, a dalt, amb el
+        separador de sobre (§24)."""
+        text = self.editor.document()
+        inici = text.findBlock(doc.desplacament + escenes[index].inici).blockNumber()
+        fi = (text.findBlock(doc.desplacament + escenes[index + 1].inici).blockNumber()
+              if index + 1 < len(escenes) else text.blockCount())
+        lectura = self.lectura.document()
+        bloc = sincronia.correspon_endavant(sincronia.Index(text), sincronia.Index(lectura), inici + 1, fi)
+        if bloc is None:
+            return False
+        b = lectura.findBlockByNumber(bloc)
+        anterior = b.previous()
+        if anterior.isValid() and anterior.blockFormat().hasProperty(
+                QTextFormat.Property.BlockTrailingHorizontalRulerWidth):
+            b = anterior
+        numero, pintada = b.blockNumber(), self.lectura.text_markdown()
+
+        def posa() -> None:
+            if self.lectura.text_markdown() != pintada:
+                return  # s'ha tornat a pintar amb un altre text
+            y = lectura.documentLayout().blockBoundingRect(lectura.findBlockByNumber(numero)).top()
+            self.lectura.verticalScrollBar().setValue(int(y))
+        posa()
+        QTimer.singleShot(0, posa)  # si el panell s'acaba de mostrar, quan ja té la mida
+        return True
 
     def _vigila(self) -> None:
         if vigilats := self._vigilant.files() + self._vigilant.directories():

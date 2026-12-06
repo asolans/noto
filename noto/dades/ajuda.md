@@ -36,6 +36,10 @@ l'embolcalla; `[[` es tanca sol, i enganxar una adreça web sobre una selecció 
 enllaç. Fora de la línia del cursor, els signes de format (`**`, `*`, `==`) no es veuen,
 com els `#` dels títols (*Visualitza → Amaga els signes de format*).
 
+Alt+↑ i Alt+↓ mouen el paràgraf del cursor per sobre o per sota de l'altre (amb una
+selecció, tots els que toca). Un element d'una llista es mou sol, i un bloc de codi,
+sencer. Es desfà amb Ctrl+Z.
+
 ## Dreceres principals
 
 {{dreceres}}
@@ -153,6 +157,9 @@ Esc torna a l'editor. Amb el teclat al panell, Ctrl+F hi cerca (també en un PDF
 següent. Si el panell mostra el mateix document que l'editor, es desplacen junts (també en
 mode lectura); el botó de la cadena de la capçalera ho desactiva, per llegir una altra part
 del document mentre escrius.
+
+En mode lectura, les imatges `![[…]]` es veuen al seu lloc, i *Veure* sobre una escena de
+l'arbre hi va (la lectura no en mostra el títol: s'hi va pel primer paràgraf).
 
 El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, ⇄
 el porta a l'altre costat de l'editor (esquerra o dreta) i ⇅, a dalt o a baix: si era al

@@ -2101,6 +2101,25 @@ class LecturaAlPanell(BaseFinestra):
         self.assertNotIn("{==", text)
         self.assertEqual(self.bytes_(), abans)
 
+    def test_veure_una_escena_hi_va(self):
+        from PySide6.QtGui import QTextFormat
+        lorem = self.capitol("10-lorem-ipsum.md")
+        self.f.a_consulta_lectura.trigger()
+        c = self.f.consulta
+        c.resize(400, 120)  # que la lectura s'hagi de desplaçar
+        self.assertTrue(self.f.consulta_element(lorem, 1))
+        self.app.processEvents()
+        doc = c.lectura.document()
+        b = doc.firstBlock()
+        while b.isValid() and not b.text().startswith("Duis aute"):
+            b = b.next()
+        self.assertTrue(b.isValid())
+        self.assertTrue(b.previous().blockFormat().hasProperty(QTextFormat.Property.BlockTrailingHorizontalRulerWidth))
+        y = int(doc.documentLayout().blockBoundingRect(b.previous()).top())
+        barra = c.lectura.verticalScrollBar()
+        self.assertGreater(barra.maximum(), 0)
+        self.assertEqual(barra.value(), min(y, barra.maximum()))
+
     def test_torna_al_text_del_fitxer(self):
         self.f.llegeix_document()
         self.f.a_consulta_lectura.trigger()
@@ -3282,6 +3301,25 @@ class OperacionsEscena(BaseFinestra):
         QApplication.processEvents()
         self.assertFalse(self.f.escena_nova())
         self.assertIn("tancat", self.f.statusBar().currentMessage())
+
+    def test_alt_amunt_i_avall_mouen_el_paragraf(self):
+        original = self.f.editor.text_cru()
+        self.cursor_a("Ut enim")
+        alt = Qt.KeyboardModifier.AltModifier
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Up, alt)
+        text = self.f.editor.text_cru()
+        self.assertNotEqual(text, original)
+        self.assertLess(text.index("Ut enim"), text.index("{~~aliqua~>aliquam~~}"))
+        self.assertTrue(self.f.editor.textCursor().block().text().startswith("Ut enim"))
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Down, alt)
+        self.assertEqual(self.f.editor.text_cru(), original)
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Up, alt)
+        self.f.editor.undo()  # un sol pas de desfer
+        self.assertEqual(self.f.editor.text_cru(), original)
+        # Amb el focus a l'arbre, no toca res.
+        self.f.arbre.setFocus()
+        QApplication.processEvents()
+        self.assertFalse(self.f.mou_paragraf(-1))
 
     def test_al_menu_de_l_editor(self):
         textos = [a.text() for a in self.f.editor.menu_contextual(self.f.editor.rect().center()).actions()]
@@ -4824,6 +4862,30 @@ class ImatgesAlEditor(BaseVault):
         ed = self.f.editor
         bloc = self.bloc(6)
         self.assertEqual(ed.mides_imatges(bloc, 470), [(300, 200)])  # ni la nota ni la que falta
+
+    def test_a_la_lectura(self):
+        from noto.ui.lectura import MARGE
+        self.assertTrue(self.f.llegeix_document())
+        vista = self.f.consulta.lectura
+        self.app.processEvents()
+        self.assertEqual([c.name for c, _m in vista._lectura.imatges], ["ampla.png", "petita.png"])
+        self.assertIn("(imatge: no-hi-es.png)", vista.toPlainText())
+        mides = []
+        bloc = vista.document().firstBlock()
+        while bloc.isValid():
+            it = bloc.begin()
+            while not it.atEnd():
+                f = it.fragment().charFormat()
+                if f.isImageFormat():
+                    mides.append((f.toImageFormat().width(), f.toImageFormat().height()))
+                it += 1
+            bloc = bloc.next()
+        self.assertEqual(len(mides), 2)
+        (w, h), petita = mides
+        self.assertLessEqual(w, vista.viewport().width() - 2 * MARGE)
+        self.assertEqual(round(w / h), 4)
+        self.assertEqual(round(petita[0] / petita[1], 1), 1.5)  # |300, si hi cap
+        self.assertFalse(self.f.editor.document().isModified())
 
     def test_facultatiu_i_sense_tocar_el_text(self):
         ed = self.f.editor

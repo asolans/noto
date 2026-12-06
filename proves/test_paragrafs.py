@@ -85,5 +85,39 @@ class Projecte_(AmbCopia):
             pg.aplica(p, permet_tancat=True)
 
 
+class MouParagraf(unittest.TestCase):
+    T = "---\ntitol: X\n---\n\nU.\n\nDos.\n\nTres.\n"
+
+    def test_intercanvia_i_les_separacions_es_queden(self):
+        p = self.T.index("Dos") + 2
+        nou, a, b = pg.mou(self.T, p, p, -1)
+        self.assertEqual(nou, "---\ntitol: X\n---\n\nDos.\n\nU.\n\nTres.\n")
+        self.assertEqual((a, b), (nou.index("Dos") + 2,) * 2)  # el mateix lloc del paràgraf
+        self.assertEqual(pg.mou(nou, a, b, 1)[0], self.T)
+        text = "A.\nB.\n\nC.\n"  # una línia per paràgraf: el salt de línia també es queda
+        self.assertEqual(pg.mou(text, 0, 0, 1)[0], "B.\nA.\n\nC.\n")
+
+    def test_als_extrems_i_la_capcalera(self):
+        self.assertIsNone(pg.mou(self.T, self.T.index("U."), self.T.index("U."), -1))
+        self.assertIsNone(pg.mou(self.T, self.T.index("Tres"), self.T.index("Tres"), 1))
+        self.assertIsNone(pg.mou(self.T, 2, 2, 1))  # a la capçalera
+        self.assertIsNone(pg.mou(self.T, self.T.index("\n\nDos") + 1, self.T.index("\n\nDos") + 1, 1))
+
+    def test_amb_seleccio(self):
+        a, b = self.T.index("U."), self.T.index("Dos") + 1
+        nou, x, y = pg.mou(self.T, a, b, 1)
+        self.assertEqual(nou, "---\ntitol: X\n---\n\nTres.\n\nU.\n\nDos.\n")
+        self.assertEqual(nou[x:y], "U.\n\nDos.")  # seleccionats, per tornar-los a moure
+        # Una selecció de línies senceres acaba a l'inici de la següent: aquesta no hi compta.
+        nou = pg.mou(self.T, self.T.index("U."), self.T.index("Dos"), 1)[0]
+        self.assertTrue(nou.endswith("\n\nDos.\n\nU.\n\nTres.\n"))
+
+    def test_blocs(self):
+        text = "- a\n- b\n    segueix\n\n```\nx\n\ny\n```\n\n### E\n<!-- pov: A -->\n\n> c\n> d\n"
+        trossos = [text[a:b] for a, b in pg.blocs(text)]
+        self.assertEqual(trossos, ["- a", "- b\n    segueix", "```\nx\n\ny\n```", "### E\n<!-- pov: A -->", "> c\n> d"])
+        self.assertEqual(pg.mou(text, 0, 0, 1)[0][:22], "- b\n    segueix\n- a\n\n`")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,17 +8,20 @@ l'editor (la paleta), i es torna a pintar si canvia el tema.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
-from PySide6.QtGui import (QAction, QFont, QFontMetricsF, QGuiApplication, QPalette, QTextBlockFormat,
-                           QTextCursor)
+from PySide6.QtGui import (QAction, QFont, QFontMetricsF, QGuiApplication, QImage, QImageReader, QPalette,
+                           QTextBlockFormat, QTextCursor, QTextDocument, QTextFormat)
 from PySide6.QtWidgets import QMenu, QTextBrowser, QTextEdit
 
-from ..nucli.lectura import ESQUEMA, Lectura
+from ..nucli import imatges as nucli_imatges
+from ..nucli.lectura import ESQUEMA, ESQUEMA_IMATGE, Lectura
 from ..nucli.seccions import normalitza
 from .editor import MOSTRA_PROSA, _barreja
 
 INTERLINIAT = 135  # %: més aire que l'editor, per llegir
+ALCADA_IMATGES = 0.6  # una imatge, com a molt, aquesta part de l'alçada del panell (§6 bis)
 MARGE = 16  # píxels al voltant del text, perquè no toqui la vora del panell
 
 
@@ -36,6 +39,8 @@ class VistaLectura(QTextBrowser):
         self.document().setDocumentMargin(MARGE)
         self.accio_obre_editor: QAction | None = None  # el document, a l'editor (al botó dret)
         self.accio_exporta: QAction | None = None  # exportar el document (al botó dret)
+        self._naturals: dict[str, tuple[int, int]] = {}  # la mida de cada imatge llegida
+        self._amplada_imatges = (0, 0)  # el lloc amb què s'han encaixat
 
     def contextMenuEvent(self, event) -> None:
         self.menu_contextual(event.pos()).exec(event.globalPos())
@@ -65,6 +70,8 @@ class VistaLectura(QTextBrowser):
 
     def _pinta(self) -> None:
         doc = self.document()
+        doc.setUndoRedoEnabled(False)  # només es llegeix: cap pas de desfer que s'acumuli
+        self._naturals = {}
         doc.setMarkdown(self._lectura.text if self._lectura is not None else "")
         doc.setDocumentMargin(MARGE)
         cursor = QTextCursor(doc)
@@ -72,6 +79,67 @@ class VistaLectura(QTextBrowser):
         f = QTextBlockFormat()
         f.setLineHeight(INTERLINIAT, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
         cursor.mergeBlockFormat(f)
+        self._amplada_imatges = (0, 0)
+        self._ajusta_imatges()
+
+    # -- imatges (§24): Qt les demana a `loadResource`; la mida, com a l'editor (§6 bis)
+
+    def loadResource(self, tipus: int, nom: QUrl):
+        if nom.scheme() != ESQUEMA_IMATGE:
+            return super().loadResource(tipus, nom)
+        dades = self._imatge(nom)
+        if dades is None:
+            return None
+        imatge = QImageReader(str(dades[0])).read()
+        if imatge.isNull():
+            return None
+        self._naturals[nom.toString()] = (imatge.width(), imatge.height())
+        return imatge
+
+    def _imatge(self, nom: QUrl) -> tuple[Path, str | None] | None:
+        try:
+            return self._lectura.imatges[int(nom.path())] if self._lectura is not None else None
+        except (ValueError, IndexError):
+            return None
+
+    def _ajusta_imatges(self) -> None:
+        """Encaixa cada imatge a la columna i a l'alçada del panell (es torna a fer si canvien)."""
+        if self._lectura is None or not self._lectura.imatges:
+            return
+        lloc = (max(1, self.viewport().width() - 2 * MARGE), max(1, int(self.viewport().height() * ALCADA_IMATGES)))
+        if lloc == self._amplada_imatges:
+            return
+        self._amplada_imatges = lloc
+        doc = self.document()
+        bloc = doc.firstBlock()
+        while bloc.isValid():
+            it = bloc.begin()
+            while not it.atEnd():
+                fragment = it.fragment()
+                it += 1
+                f = fragment.charFormat()
+                if not f.isImageFormat():
+                    continue
+                imatge = f.toImageFormat()
+                nom = imatge.name()
+                if not nom.startswith(ESQUEMA_IMATGE + ":"):
+                    continue
+                if nom not in self._naturals:  # Qt encara no l'ha demanada
+                    doc.resource(QTextDocument.ResourceType.ImageResource.value, QUrl(nom))
+                natural = self._naturals.get(nom)
+                dades = self._imatge(QUrl(nom))
+                if natural is None or dades is None:
+                    continue
+                mida = nucli_imatges.encaixa(natural, nucli_imatges.mida_demanada(dades[1]), *lloc)
+                if mida is None:
+                    continue
+                imatge.setWidth(mida[0])
+                imatge.setHeight(mida[1])
+                cursor = QTextCursor(doc)
+                cursor.setPosition(fragment.position())
+                cursor.setPosition(fragment.position() + fragment.length(), QTextCursor.MoveMode.KeepAnchor)
+                cursor.setCharFormat(imatge)
+            bloc = bloc.next()
 
     def _clic(self, url: QUrl) -> None:
         if url.scheme() != ESQUEMA or self._lectura is None:
@@ -159,6 +227,7 @@ class VistaLectura(QTextBrowser):
     def resizeEvent(self, event) -> None:
         self._ajusta_marges()
         super().resizeEvent(event)
+        self._ajusta_imatges()
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

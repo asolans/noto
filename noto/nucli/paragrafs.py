@@ -225,3 +225,74 @@ def aplica(projecte, permet_tancat: bool = False) -> list:
         else:
             e.desa()
     return pla.canvien
+
+
+# ------------------------------------------------------------ moure paràgrafs (§4 bis)
+
+def _mateix_bloc(linies: list[str], tipus_: list[int], j: int) -> bool:
+    """Si la línia `j` va al bloc de la `j - 1` (en moure paràgrafs)."""
+    anterior, actual = base(tipus_[j - 1]), base(tipus_[j])
+    if actual == BUIDA:
+        return False
+    if metadades_escena(linies[j - 1], linies[j]):
+        return True
+    if actual == LLISTA and anterior in (LLISTA, SAGNAT):
+        return False  # cada element de la llista és un bloc
+    return unides(tipus_[j - 1], tipus_[j])
+
+
+def blocs(text: str) -> list[tuple[int, int]]:
+    """Els blocs que es mouen (inici i fi de línia, sense el salt final), en ordre. Sense la
+    capçalera YAML ni les línies buides."""
+    linies = text.split("\n")
+    tipus_ = tipus_de(linies)
+    inicis, p = [], 0
+    for l in linies:
+        inicis.append(p)
+        p += len(l) + 1
+    resultat = []
+    i, n = 0, len(linies)
+    while i < n:
+        b = base(tipus_[i])
+        if b in (BUIDA, META):
+            i += 1
+            continue
+        j = i + 1
+        if b == OBRE_CODI:  # sencer, fins a la tanca (amb les línies buides de dins)
+            while j < n and base(tipus_[j - 1]) != TANCA_CODI:
+                j += 1
+        else:
+            while j < n and _mateix_bloc(linies, tipus_, j):
+                j += 1
+        resultat.append((inicis[i], inicis[j - 1] + len(linies[j - 1])))
+        i = j
+    return resultat
+
+
+def mou(text: str, inici: int, fi: int, pas: int) -> tuple[str, int, int] | None:
+    """Mou el bloc on és el cursor (o els que toca la selecció [inici, fi]) per sobre (pas -1)
+    o per sota (1) del bloc del costat; les separacions es queden al seu lloc. Torna el text
+    nou i la selecció nova (amb selecció, els blocs moguts; sense, el cursor al mateix lloc del
+    bloc), o None si no es pot."""
+    bs = blocs(text)
+    if fi > inici and fi > 0 and text[fi - 1] == "\n":
+        fi -= 1  # una selecció de línies senceres acaba a l'inici de la següent
+    tocats = [k for k, (a, b) in enumerate(bs) if a <= fi and b >= inici]
+    if not tocats:
+        return None
+    k0, k1 = tocats[0], tocats[-1]
+    altre = k0 - 1 if pas < 0 else k1 + 1
+    if not 0 <= altre < len(bs):
+        return None
+    sa, ea = bs[k0][0], bs[k1][1]
+    sb, eb = bs[altre]
+    bloc, altre_text = text[sa:ea], text[sb:eb]
+    if pas < 0:
+        nou = text[:sb] + bloc + text[eb:sa] + altre_text + text[ea:]
+        nou_inici = sb
+    else:
+        nou = text[:sa] + altre_text + text[ea:sb] + bloc + text[eb:]
+        nou_inici = sa + (eb - sb) + (sb - ea)
+    if fi > inici:
+        return nou, nou_inici, nou_inici + len(bloc)
+    return nou, inici + nou_inici - sa, inici + nou_inici - sa

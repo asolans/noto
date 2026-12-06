@@ -37,6 +37,10 @@ cursiva (`*`) en la selección o en la palabra del cursor. Con texto seleccionad
 una selección la convierte en enlace. Fuera de la línea del cursor, los signos de formato
 (`**`, `*`, `==`) no se ven, como los `#` de los títulos (*Ver → Oculta los signos de formato*).
 
+Alt+↑ y Alt+↓ mueven el párrafo del cursor por encima o por debajo del otro (con una
+selección, todos los que toca). Un elemento de una lista se mueve solo, y un bloque de
+código, entero. Se deshace con Ctrl+Z.
+
 ## Atajos principales
 
 {{dreceres}}
@@ -156,6 +160,9 @@ vuelve al editor. Con el teclado en el panel, Ctrl+F busca en él (también en u
 a la siguiente. Si el panel muestra el mismo documento que el editor, se desplazan juntos
 (también en modo lectura); el botón de la cadena de la cabecera lo desactiva, para leer otra
 parte del documento mientras escribes.
+
+En modo lectura, las imágenes `![[…]]` se ven en su sitio, y *Ver* sobre una escena del
+árbol va a ella (la lectura no muestra su título: se va por el primer párrafo).
 
 El botón del panel en la barra de herramientas lo muestra y lo oculta. En la cabecera del
 panel, ⇄ lo lleva al otro lado del editor (izquierda o derecha) y ⇅, arriba o abajo: si

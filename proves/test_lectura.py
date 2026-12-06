@@ -76,6 +76,22 @@ class Nota(AmbProjecte):
         self.assertIn(r"[\*b\*]", l.text)
 
 
+class Imatges(AmbProjecte):
+    def resol(self, desti):
+        return Path("/imatges") / desti if desti.endswith(".png") else None
+
+    def test_al_capitol(self):
+        text = "---\ntitol: El pou\n---\nAbans ![[a.png|300]] i ![[doc.pdf]] i ![[b.png#x]].\n"
+        l = lectura.prepara(self.capitol, text, self.resol)
+        self.assertEqual(l.text, f"# El pou\n\nAbans ![a.png]({lectura.ESQUEMA_IMATGE}:0) i i .")
+        self.assertEqual(l.imatges, [(Path("/imatges/a.png"), "300")])
+
+    def test_a_la_nota(self):
+        l = lectura.prepara(self.fitxa, "![[a.png]] ![[no.jpg]]\n", self.resol)
+        self.assertEqual(l.text, f"# Anna Puig\n\n![a.png]({lectura.ESQUEMA_IMATGE}:0) (imatge: no.jpg)")
+        self.assertEqual(lectura.prepara(self.fitxa, "![[a.png]]\n").imatges, [])  # sense resoldre
+
+
 class NotesAlFinal(unittest.TestCase):
     def test_sense_definicions_no_canvia(self):
         self.assertEqual(lectura.notes_al_final("Text[^1]."), "Text[^1].")

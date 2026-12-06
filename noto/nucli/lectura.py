@@ -18,6 +18,8 @@ from __future__ import annotations
 import copy
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
 
 from . import notes_peu
 from .compilacio import Opcions, _aplica, compila_capitol, compila_nota
@@ -27,6 +29,11 @@ from .projecte import Capitol, Element
 
 # Els enllaços que es poden seguir: `noto-enllac:<n>`, l'enllaç n de `Lectura.enllacos`.
 ESQUEMA = "noto-enllac"
+# Les imatges: `noto-imatge:<n>`, la n de `Lectura.imatges` (la vista les llegeix i les encaixa).
+ESQUEMA_IMATGE = "noto-imatge"
+
+# Resol un adjunt `![[…]]`: el fitxer d'imatge on porta, o None (§6 bis).
+Resolutor = Callable[[str], "Path | None"]
 
 _RE_ESPECIALS = re.compile(r"([\\\[\]*_`<>])")
 
@@ -35,33 +42,55 @@ _RE_ESPECIALS = re.compile(r"([\\\[\]*_`<>])")
 class Lectura:
     text: str  # Markdown per a Qt
     enllacos: list[Enllac] = field(default_factory=list)  # els que es poden seguir
+    imatges: list[tuple[Path, str | None]] = field(default_factory=list)  # (fitxer, mida demanada)
 
 
-def prepara(element: Element, text: str) -> Lectura:
-    """El document `element` amb el contingut `text` (el del disc), a punt per llegir."""
+def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str | None] | None:
+    """El text d'un adjunt que es veu com a imatge (`![](noto-imatge:<n>)`), o None."""
+    if resol is None:
+        return None
+
+    def adjunt(l: Enllac) -> str | None:
+        if l.seccio:
+            return None  # un adjunt amb secció no es mostra (§6 bis)
+        cami = resol(l.desti)
+        if cami is None:
+            return None
+        imatges.append((Path(cami), l.text))
+        return f"![{_escapa(Path(cami).name)}]({ESQUEMA_IMATGE}:{len(imatges) - 1})"
+    return adjunt
+
+
+def prepara(element: Element, text: str, resol: Resolutor | None = None) -> Lectura:
+    """El document `element` amb el contingut `text` (el del disc), a punt per llegir. Amb
+    `resol`, les imatges `![[…]]` que es troben s'hi veuen."""
     if isinstance(element, Capitol):
-        return de_capitol(element, text)
-    return de_nota(element, text)
+        return de_capitol(element, text, resol)
+    return de_nota(element, text, resol)
 
 
-def de_capitol(capitol: Capitol, text: str) -> Lectura:
+def de_capitol(capitol: Capitol, text: str, resol: Resolutor | None = None) -> Lectura:
     """Com quedarà compilat (§13), amb el títol del capítol i les notes al final."""
     copia = copy.copy(capitol)  # el model no es toca: el text pot ser el del disc
     copia.document = Document.de_text(text)
     copia._cau = None
-    return Lectura(notes_al_final(compila_capitol(copia, Opcions(), notes=[0])))
+    imatges: list = []
+    cos = compila_capitol(copia, Opcions(), notes=[0], adjunt=_imatges(resol, imatges))
+    return Lectura(notes_al_final(cos), imatges=imatges)
 
 
-def de_nota(element: Element, text: str) -> Lectura:
+def de_nota(element: Element, text: str, resol: Resolutor | None = None) -> Lectura:
     """Una fitxa o una nota: la neteja de la compilació (`compila_nota`), amb el títol si el
     cos no en porta cap i els enllaços `[[…]]` que es poden seguir."""
     enllacos: list[Enllac] = []
+    imatges: list = []
 
     def enllac(l: Enllac) -> str:
         enllacos.append(l)
         return f"[{_escapa(l.visible)}]({ESQUEMA}:{len(enllacos) - 1})"
 
-    return Lectura(notes_al_final(compila_nota(element, text, enllac=enllac)), enllacos)
+    cos = compila_nota(element, text, enllac=enllac, adjunt=_imatges(resol, imatges))
+    return Lectura(notes_al_final(cos), enllacos, imatges)
 
 
 def notes_al_final(text: str) -> str:

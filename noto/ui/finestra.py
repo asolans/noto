@@ -603,6 +603,9 @@ class FinestraPrincipal(QMainWindow):
         seccio_escriptura = edita.addSection(_("Escriptura"))  # «Idea nova…» hi va al davant (es crea a Projecte)
         accio("negreta", _("&Negreta\t**"), ["Ctrl+B"], lambda: self.editor.commuta_format(fmt.NEGRETA), edita)
         accio("cursiva", _("C&ursiva\t*"), ["Ctrl+I"], lambda: self.editor.commuta_format(fmt.CURSIVA), edita)
+        # Com Phileas (`ed_move_par`): el paràgraf del cursor, o els de la selecció (§4 bis).
+        accio("mou_paragraf_amunt", _("&Mou el paràgraf amunt"), ["Alt+Up"], lambda: self.mou_paragraf(-1), edita)
+        accio("mou_paragraf_avall", _("Mou el paràgraf a&vall"), ["Alt+Down"], lambda: self.mou_paragraf(1), edita)
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
             lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,
@@ -5514,6 +5517,29 @@ class FinestraPrincipal(QMainWindow):
         cursor.setPosition(inici)
         cursor.setPosition(fi, QTextCursor.MoveMode.KeepAnchor)
         cursor.insertText(nou[i:len(nou) - j])
+
+    def mou_paragraf(self, pas: int) -> bool:
+        """Alt+↑/↓: el paràgraf del cursor (o els de la selecció) per sobre o per sota del del
+        costat, en un sol pas de desfer (§4 bis). Només amb el focus a l'editor."""
+        if self.element is None or self.editor.isReadOnly() or not (
+                self.editor.hasFocus() or self._accio_de_l_editor):
+            return False
+        text = self.editor.text_cru()
+        c = self.editor.textCursor()
+        inici, fi = de_utf16(text, c.selectionStart()), de_utf16(text, c.selectionEnd())
+        resultat = paragrafs.mou(text, inici, fi, pas)
+        if resultat is None:
+            return False
+        nou, a, b = resultat
+        self._substitueix_text(nou)
+        (a16, b16), = a_utf16(nou, [(a, b)])
+        c = self.editor.textCursor()
+        c.setPosition(a16)
+        if b16 != a16:
+            c.setPosition(b16, QTextCursor.MoveMode.KeepAnchor)
+        self.editor.setTextCursor(c)
+        self.editor.ensureCursorVisible()
+        return True
 
     def aplica_metadada(self, ambit, camp: str, valor) -> bool:
         """Escriu un camp del panell al capítol obert (CAPITOL) o a una escena (el seu índex) i desa."""

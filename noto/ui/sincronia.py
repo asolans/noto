@@ -91,6 +91,17 @@ def correspon(origen: Index, desti: Index, bloc: int, fraccio: float) -> tuple[i
     return 0, 0.0
 
 
+def correspon_endavant(origen: Index, desti: Index, des_de: int, fins: int) -> int | None:
+    """El bloc de `desti` del primer bloc d'`origen` entre `des_de` i `fins` (sense incloure'l)
+    que hi té parella, o None (anar a una escena a la lectura, §24)."""
+    for i in range(max(0, des_de), min(fins, len(origen.claus))):
+        k = origen.claus[i]
+        if k and k in desti.blocs:
+            llista = desti.blocs[k]
+            return llista[min(origen.ocurrencia[i], len(llista) - 1)]
+    return None
+
+
 def lloc(vista: QAbstractScrollArea) -> tuple[int, float]:
     """El bloc de dalt de tot de la vista i quina part n'ha passat (0 a 1)."""
     doc = vista.document()

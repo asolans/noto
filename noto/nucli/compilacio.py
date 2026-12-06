@@ -210,10 +210,12 @@ def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
 
 
 def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
-                    avisos: list[Avis] | None = None, notes: list[int] | None = None) -> str:
+                    avisos: list[Avis] | None = None, notes: list[int] | None = None,
+                    adjunt: Callable[[Enllac], str | None] | None = None) -> str:
     """Un capítol compilat. Amb `notes` (el nombre de notes al peu dels capítols
     anteriors), les notes es tornen a numerar a partir d'aquí: cada capítol té les
-    seves `[^1]`, i pandoc només en faria servir una."""
+    seves `[^1]`, i pandoc només en faria servir una. Un adjunt `![[…]]` es treu i se
+    n'avisa, si `adjunt` (la vista de lectura, §24) no en dona el text que hi va."""
     opcions = opcions or Opcions()
     avisos = avisos if avisos is not None else []
     cos = capitol.document.cos
@@ -238,7 +240,9 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
             salt = "\n" if tros.endswith("\n") else ""  # un bloc acaba amb el salt de línia
             canvis.append((z.inici, z.fi, _MARCADOR.format(len(codi) - 1) + salt))
     for l in capitol.enllacos:
-        if l.adjunt:
+        if l.adjunt and adjunt is not None and (propi := adjunt(l)) is not None:
+            canvis.append((l.inici, l.fi, propi))
+        elif l.adjunt:
             avisos.append(Avis(capitol.relatiu, _num_linia(cos, l.inici), "adjunt", cos[l.inici : l.fi]))
             canvis.append((l.inici, l.fi, ""))
         else:
@@ -310,7 +314,7 @@ def _imatge(desti: str) -> str:
 
 def compila_nota(element: Element, text: str, titol: bool = True,
                  enllac: Callable[[Enllac], str] | None = None, marques: bool = False,
-                 notes: bool = False) -> str:
+                 notes: bool = False, adjunt: Callable[[Enllac], str | None] | None = None) -> str:
     """Una fitxa, una nota del vault o `projecte.md` (el contingut `text`) amb la neteja d'un
     capítol, sense escenes: sense capçalera YAML, comentaris ni notes `%% %%`, les marques de
     revisió acceptades, els adjunts com a `(imatge: nom)` i els paràgrafs de manera
@@ -331,7 +335,8 @@ def compila_nota(element: Element, text: str, titol: bool = True,
             canvis.append((z.inici, z.fi, _MARCADOR.format(len(codi) - 1) + salt))
     for l in troba_enllacos(cos, zones):
         if l.adjunt:
-            canvis.append((l.inici, l.fi, _imatge(l.desti)))
+            propi = adjunt(l) if adjunt is not None else None
+            canvis.append((l.inici, l.fi, propi if propi is not None else _imatge(l.desti)))
         else:
             canvis.append((l.inici, l.fi, enllac(l) if enllac is not None else l.visible))
     nou = _aplica(cos, canvis)
