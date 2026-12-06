@@ -1,6 +1,6 @@
 """Noto: escriure, organitzar llibres i fer recerca, en una sola aplicació."""
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 
 # Una instal·lació d'aquest ordinador entre dues versions publicades porta la seva
 # pròpia versió (0.11.1, 0.11.2…), que escriu `empaquetament/linux/instal-la-local.sh`
