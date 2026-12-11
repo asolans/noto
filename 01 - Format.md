@@ -345,16 +345,30 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 ## 18 bis. Personatges, llocs i temps
 
-`noto/nucli/historia.py` i les pestanyes *Personatges*, *Llocs* i *Temps* del mateix diàleg (§18); a `noto resum`, un bloc breu. Només llegeix les metadades del model (`pov`, `lloc`, `data`, `personatges`), no el text: les mencions són a §25. Fàbula no en té (contrastat el 2026-12-11: només la taula i la línia temporal).
+`noto/nucli/historia.py` (`Historia`) i les pestanyes *Personatges*, *Llocs*, *Temps* i *Revisa* del mateix diàleg (§18); a `noto resum`, un bloc breu. Només llegeix: les metadades (`pov`, `lloc`, `data`, `personatges`) i, per a les mencions, el text. Fàbula no en té (contrastat el 2026-12-11: només la taula i la línia temporal).
 
+- **Text**: el de l'editor per al document obert, també el que no s'ha desat, i el del model per als altres (com la cerca, §16). Un capítol amb canvis sense desar s'analitza amb aquest text, sense tocar el model.
 - **Unitats**: les de la línia temporal (§26): cada escena i, si un capítol no en té, el capítol, en l'ordre del text. Cada camp de l'escena o, si no el diu, el del capítol (§5). Les paraules són les de l'escena (§7) o del capítol; el preàmbul d'un capítol amb escenes no és de cap unitat. Els percentatges són sobre les paraules del manuscrit.
 - **De quina fitxa és un nom**: com un `[[enllaç]]` (§6: nom del fitxer, títol o àlies, sense majúscules ni accents, i la mateixa prioritat), però només entre les fitxes del grup: `personatges/` per a `pov` i `personatges`, `llocs/` per a `lloc`. Un nom que no és de cap fitxa compta pel seu compte (els que només es diferencien en majúscules o accents són el mateix) i es mostra amb el text de la primera vegada, marcat *sense fitxa*.
 - **Cobertura**: a quantes unitats hi ha `pov`, `personatges`, `lloc` i `data` (propis o heretats).
 - **Personatges**: totes les fitxes del grup (també les que no surten enlloc) i els noms sense fitxa. Un personatge surt en una unitat si n'és el `pov` o és a `personatges` (una sola vegada encara que sigui a tots dos). Escenes, capítols, escenes com a POV i paraules d'aquestes; la primera i la darrera unitat on surt; l'**absència més llarga**, les unitats seguides on no surt entre la primera i la darrera. Primer els que surten en més unitats; a igualtat, pel nom.
 - **Llocs**: el mateix amb `lloc`, i **qui hi surt**: els personatges de les unitats del lloc (pel mateix criteri), els que hi surten més vegades primer.
+- **Mencions** (personatges i llocs): les de §25 dins de cada unitat (el títol i els àlies com a paraula sencera, sense majúscules ni accents, fora de les zones que §25 exclou; els enllaços que porten a la fitxa). Un nom sense fitxa es busca tal com s'escriu. Es diuen les mencions i en quantes unitats.
+- **Franja del POV**: les unitats en l'ordre del text, cadascuna tan ampla com les seves paraules (com a mínim un píxel), del color del seu POV, amb una ratlla entre capítols. Els colors giren la tonalitat del ressaltat del tema; la llegenda va del POV amb més paraules al que menys.
+- **Qui coincideix amb qui**: cada parella de personatges que surten en alguna unitat, amb les unitats on surten tots dos (també zero). Les que més primer.
+- **Revisa** (només personatges), en l'ordre del text:
+  - un nom de `personatges` (propi o heretat, i es diu quin) que el text de la unitat no esmenta, si no n'és el POV (un narrador en primera persona no es diu pel nom);
+  - un personatge que el text de la unitat esmenta almenys dues vegades (`MIN_MENCIONS`) i no n'és el POV ni és a `personatges`;
+  - les incoherències de sota (`Historia.incoherencies`), barrejades en l'ordre del text; les de les fitxes, al final. També surten a *Avisos* de `noto resum`.
+- **Coherència** (només personatges, per les metadades: on surten, el POV o `personatges`):
+  - **Dos llocs el mateix dia**: un personatge en unitats amb una data d'un dia exacte (`AAAA-MM-DD`) i amb `lloc`, el mateix dia en llocs diferents (els llocs es comparen com a la taula: la fitxa o el nom). Un avís a la primera unitat de cada lloc nou d'aquell dia, que diu el primer lloc i la seva unitat. Un mes o un any no és prou precís per avisar.
+  - **Naixement i mort**: claus opcionals de la capçalera de la fitxa del personatge, `naixement:` i `mort:`, amb el format de `data` (`AAAA`, `AAAA-MM` o `AAAA-MM-DD`). Noto només les llegeix (no les escriu ni són a la plantilla). Totes les dates són intervals (§26): una unitat és **abans de néixer** si s'acaba abans que comenci el naixement, i **després de morir** si comença després que s'acabi la mort. Així, una escena de `1936-08` amb `mort: 1936-08-15` no avisa.
+  - **Data de la fitxa que no s'entén**: `naixement` o `mort` que no és cap d'aquestes formes.
+  - **Edat** (columna de la taula de personatges, amagada si cap fitxa no té `naixement`): els anys complerts (`anys`), la mínima i la màxima a les unitats datades on surt, amb els intervals: la mínima, del naixement més tardà a l'inici de la unitat (mai per sota de zero); la màxima, del naixement més primerenc al final de la unitat.
+- **Anar-hi**: amb doble clic a una escena de les taules (o a una fila de *Revisa*) i amb un clic a la franja, l'editor obre el capítol i hi posa el cursor al títol de l'escena (`FinestraPrincipal.ves_a_unitat`). El diàleg es queda obert.
 - **Temps**: només les unitats amb una data vàlida (§26, *Data*); les no vàlides es compten a part.
   - **Abast**: de l'inici de l'interval més primerenc al final del més tardà, en dies (tots dos inclosos). Com a l'ordre de §26: si dues comencen el mateix dia, la que acaba abans i, si també, la primera del text. Si dues acaben el mateix dia, la darrera és la primera del text.
-  - **Salts enrere**: els de §26.
+  - **Salts enrere**: els de §26, amb el mateix text que les altres xifres.
   - **El·lipsis**: seguint el text, els dies de la història entre el final més tardà a què s'havia arribat i l'inici de la unitat següent, sense comptar-ne cap dels dos extrems. Un salt enrere no és cap el·lipsi, i en tornar d'un record es compta des d'on la història havia arribat. Les cinc més llargues.
   - **Paraules per període**: per mesos si l'abast és de 731 dies o menys (dos anys); si no, per anys. Cada unitat compta al període on comença el seu interval (`1936` compta al gener de 1936).
 

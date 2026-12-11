@@ -1,5 +1,7 @@
 import io
 import os
+import shutil
+import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
@@ -179,6 +181,17 @@ class LiniaDOrdres(unittest.TestCase):
         self.assertIn("[[Inexistent]]", text)
         self.assertIn("Anna Puig  4 escenes · POV a 2 (48 paraules)", text)
         self.assertIn("Temps: de 1936-07-18 a 1936-08 (45 dies)", text)
+
+    def test_resum_avisa_de_les_incoherencies(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        copia = Path(tmp.name) / "p"
+        shutil.copytree(FABULA_LOREM, copia)
+        cami = copia / "personatges" / "anna-puig.md"
+        cami.write_text(cami.read_text(encoding="utf-8").replace("---\n", "---\nmort: 1936-07-01\n", 1),
+                        encoding="utf-8", newline="")
+        _codi, text = self.executa("resum", str(copia))
+        self.assertIn("Anna Puig surt després de morir (1936-07-01): Lorem ipsum › Dolor sit amet", text)
 
     def test_comprova(self):
         codi, text = self.executa("comprova", str(FABULA_LOREM))

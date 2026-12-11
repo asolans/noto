@@ -3,16 +3,16 @@
 Pestanya *Diari*: un resum, l'objectiu amb la data límit (la previsió), les paraules de cada dia en un gràfic de barres i la
 taula dels dies apuntats. Pestanya *Manuscrit*: capítols i paraules per estat, i
 cada capítol amb les seves paraules i el seu objectiu. Pestanyes *Personatges*, *Llocs*
-i *Temps*: el que diuen les metadades (`noto/nucli/historia.py`). Els colors surten de la
-paleta, perquè segueixin el tema.
+i *Temps*: el que diuen les metadades, i *Revisa*, on no lliguen amb el text
+(`noto/nucli/historia.py`). Els colors surten de la paleta, perquè segueixin el tema.
 """
 
 from __future__ import annotations
 
 from datetime import date
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QPainter, QPalette, QPen
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -170,6 +170,24 @@ def _text(text: str) -> QTableWidgetItem:
     return item
 
 
+def _edat(edat: tuple[int, int] | None) -> QTableWidgetItem:
+    if edat is None:
+        return _Nombre(None)
+    a, b = edat
+    return _Nombre(a, str(a) if a == b else f"{a}–{b}")
+
+
+def _amb_titol(titol: str | None, giny: QWidget) -> QWidget:
+    if titol is None:
+        return giny
+    bloc = QWidget()
+    b = QVBoxLayout(bloc)
+    b.setContentsMargins(0, 0, 0, 0)
+    b.addWidget(QLabel(titol))
+    b.addWidget(giny, 1)
+    return bloc
+
+
 def _taula_noms(capcaleres: list[str], escenes: tuple[int, ...], consells: dict[int, str]) -> QTableWidget:
     """Com `_taula`, però el nom a la seva mida, les columnes d'una escena (`escenes`) d'una
     amplada que es pot canviar i la darrera estirada. `consells`: per a les capçaleres curtes."""
@@ -178,7 +196,7 @@ def _taula_noms(capcaleres: list[str], escenes: tuple[int, ...], consells: dict[
     capcalera.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
     for i in escenes:
         capcalera.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
-        capcalera.resizeSection(i, t.fontMetrics().horizontalAdvance("x" * 20))
+        capcalera.resizeSection(i, t.fontMetrics().horizontalAdvance("x" * 18))
     capcalera.setSectionResizeMode(len(capcaleres) - 1, QHeaderView.ResizeMode.Stretch)
     for i, text in consells.items():
         t.horizontalHeaderItem(i).setToolTip(text)
@@ -195,23 +213,120 @@ def _omple(t: QTableWidget, files: list[list[QTableWidgetItem]]) -> None:
     t.setSortingEnabled(True)
 
 
+def colors_pov(paleta: QPalette, n: int) -> list[QColor]:
+    """`n` colors ben diferents, amb la saturació i la lluminositat del ressaltat del tema
+    (perquè es llegeixin igual en un tema clar i en un de fosc): la tonalitat va girant."""
+    base = paleta.color(QPalette.ColorRole.Highlight)
+    s, v = max(base.hsvSaturation(), 110), min(max(base.value(), 150), 230)
+    return [QColor.fromHsv((base.hsvHue() + i * 137) % 360, s, v) for i in range(n)]
+
+
+class FranjaPov(QWidget):
+    """El llibre d'esquerra a dreta, un tram per escena (ample segons les paraules) del color
+    del seu POV, amb una ratlla entre capítols i la llegenda a sota. Un clic hi porta."""
+
+    triada = Signal(object)  # historia.Unitat
+
+    ALCADA = 22
+
+    def __init__(self, trams: list, parent=None):
+        super().__init__(parent)
+        self.trams = trams
+        pov = {}
+        for t in trams:
+            if t.pov:
+                pov[t.pov] = pov.get(t.pov, 0) + t.unitat.paraules
+        self.llegenda = sorted(pov, key=lambda n: (-pov[n], n.casefold()))
+        self.colors = dict(zip(self.llegenda, colors_pov(self.palette(), len(self.llegenda))))
+        self.total = sum(t.unitat.paraules for t in trams)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(self.ALCADA + self.fontMetrics().height() * 2 + 12)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def _rectangles(self) -> list[tuple[QRectF, object]]:
+        """Cada tram amb el seu rectangle. Una escena sense paraules té un píxel."""
+        amplada = max(self.width() - 2, 1)
+        pes = [max(t.unitat.paraules, 0) for t in self.trams]
+        total = sum(pes) or 1
+        x, resultat = 1.0, []
+        for t, w in zip(self.trams, pes):
+            dx = max(w / total * amplada, 1.0)
+            resultat.append((QRectF(x, 1, dx, self.ALCADA), t))
+            x += dx
+        return resultat
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        pal = self.palette()
+        p.setPen(Qt.PenStyle.NoPen)
+        anterior = None
+        for r, t in self._rectangles():
+            p.setBrush(self.colors.get(t.pov, pal.color(QPalette.ColorRole.Midlight)))
+            p.drawRect(r)
+            if anterior is not None and t.unitat.capitol is not anterior:
+                p.setPen(QPen(pal.color(QPalette.ColorRole.Window), 2))
+                p.drawLine(QPointF(r.left(), r.top()), QPointF(r.left(), r.bottom()))
+                p.setPen(Qt.PenStyle.NoPen)
+            anterior = t.unitat.capitol
+        # Llegenda: un quadrat i el nom de cada POV, del que té més paraules al que menys.
+        fm = self.fontMetrics()
+        x, y = 1.0, self.ALCADA + 8
+        costat = fm.height() - 4
+        for nom in self.llegenda + [""]:
+            text = nom or _("Sense POV")
+            amplada = costat + 6 + fm.horizontalAdvance(text) + 16
+            if x + amplada > self.width() and x > 1:
+                x, y = 1.0, y + fm.height() + 2
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.colors.get(nom, pal.color(QPalette.ColorRole.Midlight)))
+            p.drawRect(QRectF(x, y + 2, costat, costat))
+            p.setPen(pal.color(QPalette.ColorRole.WindowText))
+            p.drawText(QRectF(x + costat + 6, y, amplada, fm.height()), Qt.AlignmentFlag.AlignLeft, text)
+            x += amplada
+
+    def tram_a(self, x: float, y: float):
+        if y > self.ALCADA + 1:
+            return None
+        return next((t for r, t in self._rectangles() if r.left() <= x < r.right()), None)
+
+    def mouseMoveEvent(self, event) -> None:
+        t = self.tram_a(event.position().x(), event.position().y())
+        if t is None:
+            QToolTip.hideText()
+            return
+        text = "\n".join([t.unitat.nom, _("POV: {}").format(t.pov or "—"),
+                           ngettext("{} paraula", "{} paraules", t.unitat.paraules).format(nombre(t.unitat.paraules))])
+        QToolTip.showText(event.globalPosition().toPoint(), text, self)
+
+    def mousePressEvent(self, event) -> None:
+        t = self.tram_a(event.position().x(), event.position().y())
+        if t is not None:
+            self.triada.emit(t.unitat)
+
+
 class DialegEstadistiques(QDialog):
-    def __init__(self, projecte: Projecte, parent=None, avui: date | None = None):
+    """`textos`: (capítol, text) del manuscrit, amb el de l'editor (§16); si no, el del model.
+    `unitat_triada` demana anar a una escena (capítol, índex o None)."""
+
+    unitat_triada = Signal(object, object)
+
+    def __init__(self, projecte: Projecte, parent=None, avui: date | None = None, textos: list | None = None):
         super().__init__(parent)
         self.setWindowTitle(_("Estadístiques de «{}»").format(projecte.titol))
         self.projecte = projecte
         self.avui = avui or date.today()
         self.diari = projecte.diari
-        self.resize(880, 620)
+        self.resize(960, 640)
 
         self.pestanyes = QTabWidget()
         self.pestanyes.addTab(self._pestanya_diari(), _("&Diari"))
         self.pestanyes.addTab(self._pestanya_manuscrit(), _("&Manuscrit"))
-        self.unitats = historia.unitats(projecte)
-        self.cobertura = historia.cobertura(self.unitats)
+        self.historia = historia.Historia(projecte, textos)
+        self.cobertura = self.historia.cobertura()
         self.pestanyes.addTab(self._pestanya_personatges(), _("&Personatges"))
         self.pestanyes.addTab(self._pestanya_llocs(), _("&Llocs"))
         self.pestanyes.addTab(self._pestanya_temps(), _("&Temps"))
+        self.pestanyes.addTab(self._pestanya_revisa(), _("&Revisa"))
         botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         botons.rejected.connect(self.reject)
         capsa = QVBoxLayout(self)
@@ -357,14 +472,35 @@ class DialegEstadistiques(QDialog):
 
     @staticmethod
     def _unitat(u: historia.Unitat | None) -> QTableWidgetItem:
+        """Una escena: es pot ordenar per l'ordre del text, i amb doble clic s'hi va."""
         item = _Nombre(None if u is None else u.ordre, "—" if u is None else u.nom)
         if u is not None:
             item.setToolTip(u.nom)
+            item.setData(Qt.ItemDataRole.UserRole, u)
         item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         return item
 
+    def _amb_escenes(self, t: QTableWidget) -> QTableWidget:
+        """Doble clic a una cel·la d'escena (o, si no, a la primera escena de la fila): hi va."""
+        t.itemDoubleClicked.connect(lambda item: self._ves_a_fila(t, item))
+        return t
+
+    def _ves_a_fila(self, t: QTableWidget, item: QTableWidgetItem) -> None:
+        u = item.data(Qt.ItemDataRole.UserRole)
+        if u is None:
+            fila = (t.item(item.row(), c) for c in range(t.columnCount()))
+            u = next((i.data(Qt.ItemDataRole.UserRole) for i in fila if i is not None
+                      and i.data(Qt.ItemDataRole.UserRole) is not None), None)
+        if isinstance(u, historia.Unitat):
+            self.ves_a(u)
+        elif u is not None:  # una fitxa: s'obre
+            self.unitat_triada.emit(u, None)
+
+    def ves_a(self, u: historia.Unitat) -> None:
+        self.unitat_triada.emit(u.capitol, u.escena)
+
     def _pct(self, paraules: int) -> _Nombre:
-        total = self.projecte.paraules
+        total = self.historia.paraules
         pct = round(100 * paraules / total) if total else 0
         return _Nombre(pct, f"{pct} %")
 
@@ -374,38 +510,57 @@ class DialegEstadistiques(QDialog):
         return l
 
     def _pestanya_personatges(self) -> QWidget:
-        files = historia.personatges(self.projecte, self.unitats)
+        files = self.historia.personatges()
         c = self.cobertura
         self.l_personatges = self._nota(" ".join([
             self._quantes(c.pov, _("El POV")), self._quantes(c.personatges, _("La llista de personatges"))]))
-        self.t_personatges = _taula_noms(
-            [_("Personatge"), _("Escenes"), _("Capítols"), _("POV"), _("Paraules en POV"), "%", _("Absència"),
-             _("Primer cop"), _("Darrer cop")], (7,),
-            {3: _("Escenes on és el punt de vista"),
-             5: _("Les paraules en el seu punt de vista, en percentatge del manuscrit"),
-             6: _("L'absència més llarga: escenes seguides on no surt, entre la primera i la darrera on surt")})
+        self.franja = FranjaPov(self.historia.franja_pov())
+        self.franja.setToolTip(_("El punt de vista al llarg del llibre: cada tram és una escena, tan ample com "
+                                 "les seves paraules. Un clic hi porta."))
+        self.franja.triada.connect(self.ves_a)
+        self.t_personatges = self._amb_escenes(_taula_noms(
+            [_("Personatge"), _("Escenes"), _("Capítols"), _("Mencions"), _("POV"), _("Paraules en POV"), "%",
+             _("Absència"), _("Edat"), _("Primer cop"), _("Darrer cop")], (9,),
+            {3: _("Vegades que el text l'esmenta pel títol o un àlies, o hi enllaça"),
+             4: _("Escenes on és el punt de vista"),
+             6: _("Les paraules en el seu punt de vista, en percentatge del manuscrit"),
+             7: _("L'absència més llarga: escenes seguides on no surt, entre la primera i la darrera on surt"),
+             8: _("Els anys que té a les escenes amb data on surt, segons «naixement:» a la seva fitxa")}))
         _omple(self.t_personatges, [
-            [self._nom(f), _Nombre(f.escenes), _Nombre(f.capitols), _Nombre(f.pov), _Nombre(f.paraules_pov),
-             self._pct(f.paraules_pov), _Nombre(f.absencia if f.escenes else None), self._unitat(f.primer),
-             self._unitat(f.darrer)] for f in files])
+            [self._nom(f), _Nombre(f.escenes), _Nombre(f.capitols), self._mencions(f), _Nombre(f.pov),
+             _Nombre(f.paraules_pov), self._pct(f.paraules_pov), _Nombre(f.absencia if f.escenes else None),
+             _edat(f.edat), self._unitat(f.primer), self._unitat(f.darrer)] for f in files])
+        self.t_personatges.setColumnHidden(8, not any(f.edat for f in files))
+
+        self.t_parelles = _taula([_("Personatge"), _("Amb"), _("Escenes juntes")])
+        self.t_parelles.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        _omple(self.t_parelles, [[QTableWidgetItem(p.a), QTableWidgetItem(p.b), _Nombre(p.escenes)]
+                                 for p in self.historia.coincidencies()])
+        divisor = Divisor(Qt.Orientation.Vertical)
+        for titol, taula in ((None, self.t_personatges), (_("Qui coincideix amb qui"), self.t_parelles)):
+            divisor.addWidget(_amb_titol(titol, taula))
+        divisor.setSizes([300, 160])
         w = QWidget()
         capsa = QVBoxLayout(w)
         capsa.addWidget(self.l_personatges)
-        capsa.addWidget(self.t_personatges, 1)
+        capsa.addWidget(self.franja)
+        capsa.addWidget(divisor, 1)
         capsa.addWidget(self._sense(_("Un personatge surt a una escena si n'és el POV o és a la llista de personatges, "
                                       "seus o heretats del capítol.")))
         return w
 
     def _pestanya_llocs(self) -> QWidget:
-        files = historia.llocs(self.projecte, self.unitats)
+        files = self.historia.llocs()
         self.l_llocs = self._nota(self._quantes(self.cobertura.lloc, _("El lloc")))
-        self.t_llocs = _taula_noms([_("Lloc"), _("Escenes"), _("Capítols"), _("Paraules"), "%",
-                                    _("Primer cop"), _("Darrer cop"), _("Qui hi surt")], (5, 6),
-                                   {4: _("En percentatge del manuscrit"),
-                                    7: _("Els personatges que hi surten, els que més primer")})
+        self.t_llocs = self._amb_escenes(_taula_noms(
+            [_("Lloc"), _("Escenes"), _("Capítols"), _("Mencions"), _("Paraules"), "%", _("Primer cop"),
+             _("Darrer cop"), _("Qui hi surt")], (6, 7),
+            {3: _("Vegades que el text l'esmenta pel títol o un àlies, o hi enllaça"),
+             5: _("En percentatge del manuscrit"),
+             8: _("Els personatges que hi surten, els que més primer")}))
         _omple(self.t_llocs, [
-            [self._nom(f), _Nombre(f.escenes), _Nombre(f.capitols), _Nombre(f.paraules), self._pct(f.paraules),
-             self._unitat(f.primer), self._unitat(f.darrer), _text(", ".join(f.qui) or "—")]
+            [self._nom(f), _Nombre(f.escenes), _Nombre(f.capitols), self._mencions(f), _Nombre(f.paraules),
+             self._pct(f.paraules), self._unitat(f.primer), self._unitat(f.darrer), _text(", ".join(f.qui) or "—")]
             for f in files])
         w = QWidget()
         capsa = QVBoxLayout(w)
@@ -414,7 +569,7 @@ class DialegEstadistiques(QDialog):
         return w
 
     def _pestanya_temps(self) -> QWidget:
-        t = historia.temps(self.projecte, self.unitats)
+        t = self.historia.temps()
         linies = [self._quantes(self.cobertura.data, _("La data"))]
         if t.no_valides:
             linies[0] += " " + ngettext("{} no s'entén i no compta.", "{} no s'entenen i no compten.",
@@ -427,11 +582,15 @@ class DialegEstadistiques(QDialog):
                           + (": " + ", ".join(u.nom for u in t.salts) if t.salts else "."))
         self.l_temps = self._nota("\n".join(linies))
 
-        self.t_elipsis = _taula([_("Des de"), _("Fins a"), _("Dies que se salten")])
+        self.t_elipsis = self._amb_escenes(_taula([_("Des de"), _("Fins a"), _("Dies que se salten")]))
         self.t_elipsis.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        _omple(self.t_elipsis, [
-            [QTableWidgetItem(f"{e.abans.nom} ({e.abans.data})"), QTableWidgetItem(f"{e.despres.nom} ({e.despres.data})"),
-             _Nombre(e.dies)] for e in t.elipsis])
+        files = []
+        for e in t.elipsis:
+            abans, despres = self._unitat(e.abans), self._unitat(e.despres)
+            abans.setText(f"{e.abans.nom} ({e.abans.data})")
+            despres.setText(f"{e.despres.nom} ({e.despres.data})")
+            files.append([abans, despres, _Nombre(e.dies)])
+        _omple(self.t_elipsis, files)
         self.t_periodes = _taula([_("Mes de la història") if t.per_mes else _("Any de la història"),
                                   _("Escenes"), _("Paraules"), _("% del manuscrit")])
         _omple(self.t_periodes, [[QTableWidgetItem(p.nom), _Nombre(p.escenes), _Nombre(p.paraules),
@@ -440,12 +599,7 @@ class DialegEstadistiques(QDialog):
         divisor = Divisor(Qt.Orientation.Vertical)
         for titol, taula in ((_("Les el·lipsis més llargues"), self.t_elipsis),
                              (_("On es concentra el text"), self.t_periodes)):
-            bloc = QWidget()
-            b = QVBoxLayout(bloc)
-            b.setContentsMargins(0, 0, 0, 0)
-            b.addWidget(QLabel(titol))
-            b.addWidget(taula, 1)
-            divisor.addWidget(bloc)
+            divisor.addWidget(_amb_titol(titol, taula))
         divisor.setSizes([180, 260])
         w = QWidget()
         capsa = QVBoxLayout(w)
@@ -454,3 +608,60 @@ class DialegEstadistiques(QDialog):
         capsa.addWidget(self._sense(_("Una el·lipsi és el temps de la història que se salta entre una escena i la "
                                       "següent amb data. Cada escena compta al mes (o a l'any) on comença.")))
         return w
+
+    @staticmethod
+    def _mencions(f: historia.Fila) -> _Nombre:
+        item = _Nombre(f.mencions)
+        item.setToolTip(ngettext("En {} escena", "En {} escenes", f.escenes_mencio).format(f.escenes_mencio))
+        return item
+
+    def _pestanya_revisa(self) -> QWidget:
+        avisos = self.historia.discrepancies() + self.historia.incoherencies()
+        avisos.sort(key=lambda d: d.unitat.ordre if d.unitat is not None else len(self.historia.unitats))
+        self.l_revisa = self._nota(
+            ngettext("{} cosa a revisar.", "{} coses a revisar.", len(avisos)).format(len(avisos)) if avisos else
+            _("Res a revisar: les metadades de les escenes lliguen amb el text, i els llocs i les dates no es "
+              "contradiuen."))
+        self.t_revisa = self._amb_escenes(_taula([_("Escena"), _("Personatge"), _("Què hi passa")]))
+        capcalera = self.t_revisa.horizontalHeader()
+        capcalera.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        capcalera.resizeSection(0, self.fontMetrics().horizontalAdvance("x" * 32))
+        capcalera.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        files = []
+        for d in avisos:
+            if d.unitat is not None:
+                escena = self._unitat(d.unitat)
+            else:
+                escena = _Nombre(None, _("(la fitxa)"))
+                escena.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                escena.setData(Qt.ItemDataRole.UserRole, d.fitxa)
+            files.append([escena, QTableWidgetItem(d.nom), _text(self._que_hi_passa(d))])
+        _omple(self.t_revisa, files)
+        w = QWidget()
+        capsa = QVBoxLayout(w)
+        capsa.addWidget(self.l_revisa)
+        capsa.addWidget(self.t_revisa, 1)
+        capsa.addWidget(self._sense(_(
+            "Només els personatges. Un personatge que és el POV de l'escena pot no dir-se pel nom. Amb «naixement:» "
+            "i «mort:» a la fitxa (AAAA, AAAA-MM o AAAA-MM-DD), també on surt abans de néixer o després de morir. "
+            "Doble clic: hi va.")))
+        return w
+
+    @staticmethod
+    def _que_hi_passa(d: historia.Discrepancia) -> str:
+        if d.tipus == historia.SENSE_MENCIO:
+            return (_("És a la llista de personatges del capítol, però l'escena no l'esmenta") if d.heretat else
+                    _("És a la llista de personatges, però el text no l'esmenta"))
+        if d.tipus == historia.SENSE_METADADA:
+            return ngettext("El text l'esmenta {} vegada, però no és el POV ni a la llista de personatges",
+                            "El text l'esmenta {} vegades, però no és el POV ni a la llista de personatges",
+                            d.mencions).format(d.mencions)
+        if d.tipus == historia.DOS_LLOCS:
+            return _("El {data} és a {lloc}, però el mateix dia també és a {altre} ({escena})").format(
+                data=d.data, lloc=d.lloc, altre=d.altre_lloc, escena=d.altra.nom)
+        if d.tipus == historia.ABANS_DE_NEIXER:
+            return _("Hi surt abans de néixer (naixement: {})").format(d.data)
+        if d.tipus == historia.DESPRES_DE_MORIR:
+            return _("Hi surt després de morir (mort: {})").format(d.data)
+        return _("La fitxa diu «{clau}: {valor}», que no és una data (AAAA, AAAA-MM o AAAA-MM-DD)").format(
+            clau=d.lloc, valor=d.data)

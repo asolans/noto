@@ -26,11 +26,11 @@ from .nucli.projecte import NoEsProjecte, Projecte
 
 def _resum_historia(p: Projecte) -> None:
     """Personatges, llocs i temps, si les metadades en diuen res (`historia`, §18 bis)."""
-    us = historia.unitats(p)
-    cob = historia.cobertura(us)
+    h = historia.Historia(p)
+    cob = h.cobertura()
     if not (cob.pov or cob.personatges or cob.lloc or cob.data):
         return
-    for titol, files in ((_("Personatges"), historia.personatges(p, us)), (_("Llocs"), historia.llocs(p, us))):
+    for titol, files in ((_("Personatges"), h.personatges()), (_("Llocs"), h.llocs())):
         files = [f for f in files if f.escenes]
         if not files:
             continue
@@ -42,12 +42,28 @@ def _resum_historia(p: Projecte) -> None:
             if f.pov:
                 linia += " · " + _("POV a {} ({} paraules)").format(f.pov, f.paraules_pov)
             print(f"  {f.nom:<{amplada}}  {linia}" + ("" if f.fitxa else "  " + _("(sense fitxa)")))
-    t = historia.temps(p, us)
+    t = h.temps()
     if t.primera is not None:
         print()
         print(_("Temps: de {} a {} ({}) · data a {} de {} escenes · {}").format(
             t.primera.data, t.darrera.data, ngettext("{} dia", "{} dies", t.dies).format(t.dies), cob.data, cob.unitats,
             ngettext("{} salt enrere", "{} salts enrere", len(t.salts)).format(len(t.salts))))
+
+
+def _avisos_coherencia(p: Projecte) -> list[str]:
+    """Les incoherències de les metadades dels personatges (§18 bis)."""
+    avisos = []
+    for d in historia.Historia(p).incoherencies():
+        if d.tipus == historia.DOS_LLOCS:
+            avisos.append(_("{nom} és a dos llocs el {data}: {lloc} ({escena}) i {altre} ({altra})").format(
+                nom=d.nom, data=d.data, lloc=d.lloc, escena=d.unitat.nom, altre=d.altre_lloc, altra=d.altra.nom))
+        elif d.tipus == historia.ABANS_DE_NEIXER:
+            avisos.append(_("{} surt abans de néixer ({}): {}").format(d.nom, d.data, d.unitat.nom))
+        elif d.tipus == historia.DESPRES_DE_MORIR:
+            avisos.append(_("{} surt després de morir ({}): {}").format(d.nom, d.data, d.unitat.nom))
+        else:
+            avisos.append(_("data que no s'entén a la fitxa de {}: {}: {}").format(d.nom, d.lloc, d.data))
+    return avisos
 
 
 def _resum(args: argparse.Namespace) -> int:
@@ -113,6 +129,7 @@ def _resum(args: argparse.Namespace) -> int:
         avisos.append(_("marques de conflicte de git a {}").format(e.relatiu))
     for err in p.errors:
         avisos.append(_("no s'ha pogut llegir {}: {}").format(err.relatiu, err.missatge))
+    avisos += _avisos_coherencia(p)
     if avisos:
         print()
         print(_("Avisos"))

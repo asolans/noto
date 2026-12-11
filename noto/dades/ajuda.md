@@ -74,16 +74,26 @@ avui. `noto resum` ho diu igual.
 Les pestanyes *Personatges*, *Llocs* i *Temps* fan servir les metadades de les escenes (POV,
 lloc, data i personatges, també les que hereten del capítol):
 
-- **Personatges**: en quantes escenes i capítols surt cadascun (si n'és el POV o és a la
-  llista de personatges), en quantes és el POV i quina part del llibre s'explica des del seu
-  punt de vista, la primera i la darrera escena on surt, i l'absència més llarga (escenes
-  seguides on no hi és). També hi surten les fitxes que no es fan servir i, en gris, els noms
-  que no tenen fitxa.
-- **Llocs**: escenes, capítols i paraules de cada lloc, la primera i la darrera escena, i qui
-  hi surt.
+- **Personatges**: una franja amb el punt de vista al llarg del llibre (un tram per escena, del
+  color del seu POV); en quantes escenes i capítols surt cadascun (si n'és el POV o és a la
+  llista de personatges), quantes vegades l'esmenta el text, en quantes és el POV i quina part
+  del llibre s'explica des del seu punt de vista, la primera i la darrera escena on surt, i
+  l'absència més llarga (escenes seguides on no hi és). També hi surten les fitxes que no es
+  fan servir i, en gris, els noms que no tenen fitxa. A sota, quantes escenes comparteix cada
+  parella de personatges.
+- **Llocs**: escenes, capítols, mencions i paraules de cada lloc, la primera i la darrera
+  escena, i qui hi surt.
 - **Temps**: de quina data a quina va la història, els salts enrere, les el·lipsis més
   llargues (el temps que se salta entre una escena i la següent) i les paraules de cada mes (o
   de cada any, si la història dura més de dos anys).
+
+La pestanya **Revisa** diu on les metadades i el text no lliguen: un personatge de la llista
+que l'escena no esmenta (si no n'és el POV), o un que el text esmenta diverses vegades i no hi
+és. També les incoherències: un personatge a dos llocs el mateix dia (amb dates d'un dia
+exacte) i, si la seva fitxa diu `naixement:` o `mort:` (per exemple, `naixement: 1915-07-20`),
+on surt abans de néixer o després de morir. Amb el naixement, la taula de personatges en diu
+l'edat. Amb doble clic a una escena de qualsevol taula, o un clic a la franja, l'editor hi va.
+`noto resum` també avisa de les incoherències.
 
 A dalt de cada pestanya es diu quantes escenes tenen el camp: si en són poques, les xifres
 diuen poca cosa. `noto resum` en dona un resum.

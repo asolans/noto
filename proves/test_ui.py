@@ -3772,13 +3772,33 @@ class Estadistiques(BaseFinestra):
         d = self.f.mostra_estadistiques()
         t = d.t_personatges
         self.assertEqual([t.item(i, 0).text() for i in range(t.rowCount())], ["Anna Puig", "Neus Roig"])
-        self.assertEqual(t.item(0, 3).text(), "2")  # POV a dues escenes
-        self.assertEqual(t.item(0, 8).text(), "consectetur › Quis autem")
+        self.assertEqual(t.item(0, 3).text(), "3")  # mencions
+        self.assertEqual(t.item(0, 4).text(), "2")  # POV a dues escenes
+        self.assertEqual(t.item(0, 10).text(), "consectetur › Quis autem")
+        self.assertTrue(t.isColumnHidden(8))  # cap fitxa no té naixement: sense edat
         self.assertIn("El POV és a 3 de 7 escenes", d.l_personatges.text())
-        self.assertEqual(d.t_llocs.item(0, 7).text(), "Anna Puig, Neus Roig")
+        self.assertEqual(d.t_llocs.item(0, 8).text(), "Anna Puig, Neus Roig")
+        self.assertEqual(d.t_parelles.item(0, 2).text(), "3")
+        self.assertEqual(d.franja.llegenda, ["Anna Puig", "Neus Roig"])
+        self.assertEqual(d.t_revisa.rowCount(), 4)
         self.assertIn("La història va de 1936-07-18", d.l_temps.text())
         self.assertEqual(d.t_elipsis.item(0, 2).text(), "12")
         self.assertEqual(d.t_periodes.rowCount(), 2)
+        d.close()
+
+    def test_el_text_de_l_editor_i_anar_a_l_escena(self):
+        consectetur = self.capitol("30-consectetur.md")
+        self.f.obre_element(consectetur)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " La Neus i la Neus.")  # sense desar
+        d = self.f.mostra_estadistiques()
+        revisa = [(d.t_revisa.item(i, 0).text(), d.t_revisa.item(i, 1).text()) for i in range(d.t_revisa.rowCount())]
+        self.assertIn(("consectetur › Quis autem", "Neus Roig"), revisa)
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        fila = revisa.index(("consectetur › Quis autem", "Neus Roig"))
+        d.t_revisa.itemDoubleClicked.emit(d.t_revisa.item(fila, 2))
+        self.assertIs(self.f.element, consectetur)
+        self.assertIn("### Quis autem", self.f.editor.textCursor().block().text())
         d.close()
 
 

@@ -3864,10 +3864,21 @@ class FinestraPrincipal(QMainWindow):
         if self.projecte is None:
             return None
         self.apunta_diari()
-        dialeg = DialegEstadistiques(self.projecte, self)
+        dialeg = DialegEstadistiques(self.projecte, self, textos=self._textos_per_cercar(cp.MANUSCRIT))
+        dialeg.unitat_triada.connect(self.ves_a_unitat)
         dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialeg.open()
         return dialeg
+
+    def ves_a_unitat(self, capitol: Capitol, escena: int | None) -> bool:
+        """Des de les estadístiques: obre el capítol (si cal) i hi posa el cursor a l'escena."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        if capitol is not self.element and not self.obre_element(capitol):
+            return False
+        if escena is not None:
+            self._ves_a_escena(escena)
+        return True
 
     def dades_projecte(self) -> bool:
         """Projecte → Dades del projecte: els camps de `projecte.md` i la llista d'estats."""

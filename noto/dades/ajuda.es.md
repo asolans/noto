@@ -75,16 +75,27 @@ tocaban hoy. `noto resum` lo dice igual.
 Las pestañas *Personajes*, *Lugares* y *Tiempo* usan los metadatos de las escenas (POV,
 lugar, fecha y personajes, también los que heredan del capítulo):
 
-- **Personajes**: en cuántas escenas y capítulos aparece cada uno (si es el POV o está en la
-  lista de personajes), en cuántas es el POV y qué parte del libro se cuenta desde su punto de
-  vista, la primera y la última escena en que aparece, y la ausencia más larga (escenas
-  seguidas en que no está). También aparecen las fichas que no se usan y, en gris, los nombres
-  que no tienen ficha.
-- **Lugares**: escenas, capítulos y palabras de cada lugar, la primera y la última escena, y
-  quién aparece en él.
+- **Personajes**: una franja con el punto de vista a lo largo del libro (un tramo por escena,
+  del color de su POV); en cuántas escenas y capítulos aparece cada uno (si es el POV o está en
+  la lista de personajes), cuántas veces lo menciona el texto, en cuántas es el POV y qué parte
+  del libro se cuenta desde su punto de vista, la primera y la última escena en que aparece, y
+  la ausencia más larga (escenas seguidas en que no está). También aparecen las fichas que no
+  se usan y, en gris, los nombres que no tienen ficha. Debajo, cuántas escenas comparte cada
+  pareja de personajes.
+- **Lugares**: escenas, capítulos, menciones y palabras de cada lugar, la primera y la última
+  escena, y quién aparece en él.
 - **Tiempo**: de qué fecha a cuál va la historia, los saltos atrás, las elipsis más largas (el
   tiempo que se salta entre una escena y la siguiente) y las palabras de cada mes (o de cada
   año, si la historia dura más de dos años).
+
+La pestaña **Revisar** dice dónde los metadatos y el texto no coinciden: un personaje de la
+lista que la escena no menciona (si no es su POV), o uno que el texto menciona varias veces y
+no está. También las incoherencias: un personaje en dos lugares el mismo día (con fechas de un
+día exacto) y, si su ficha dice `naixement:` o `mort:` (por ejemplo, `naixement: 1915-07-20`;
+las claves van en catalán, como las demás del formato), dónde aparece antes de nacer o después
+de morir. Con el nacimiento, la tabla de personajes da su edad. Con doble clic en una escena de
+cualquier tabla, o un clic en la franja, el editor va allí. `noto resum` también avisa de las
+incoherencias.
 
 Arriba de cada pestaña se dice cuántas escenas tienen el campo: si son pocas, las cifras dicen
 poco. `noto resum` da un resumen.

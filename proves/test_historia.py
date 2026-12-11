@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
 
+from noto.nucli import cronologia as cr
 from noto.nucli import historia as h
 from noto.nucli.projecte import Projecte
 
@@ -10,7 +11,8 @@ from .base import AmbCopia, FABULA_LOREM
 class ProjecteDeProva(unittest.TestCase):
     def setUp(self):
         self.p = Projecte.obre(FABULA_LOREM)
-        self.us = h.unitats(self.p)
+        self.h = h.Historia(self.p)
+        self.us = self.h.unitats
 
     def test_unitats_amb_herencia(self):
         self.assertEqual(len(self.us), 7)  # com la línia temporal
@@ -19,10 +21,10 @@ class ProjecteDeProva(unittest.TestCase):
         self.assertEqual(consectetur.nom, "Lorem ipsum › Consectetur")
         self.assertEqual(self.us[0].nom, "Pròleg")
         self.assertEqual(sum(u.paraules for u in self.us), self.p.paraules - 9)  # sense el preàmbul de «consectetur»
-        self.assertEqual(h.cobertura(self.us), h.Cobertura(7, 3, 2, 3, 3))
+        self.assertEqual(self.h.cobertura(), h.Cobertura(7, 3, 2, 3, 3))
 
     def test_personatges(self):
-        files = {f.nom: f for f in h.personatges(self.p, self.us)}
+        files = {f.nom: f for f in self.h.personatges()}
         self.assertEqual(list(files), ["Anna Puig", "Neus Roig"])  # els àlies van a la fitxa
         anna = files["Anna Puig"]
         self.assertEqual((anna.escenes, anna.capitols, anna.pov, anna.paraules_pov), (4, 3, 2, 48))
@@ -32,12 +34,12 @@ class ProjecteDeProva(unittest.TestCase):
         self.assertEqual(files["Neus Roig"].absencia, 0)
 
     def test_llocs(self):
-        files = h.llocs(self.p, self.us)
+        files = self.h.llocs()
         self.assertEqual([(f.nom, f.escenes, f.paraules) for f in files], [("El pou", 1, 41), ("Mas Roig", 1, 27)])
         self.assertEqual(files[0].qui, ("Anna Puig", "Neus Roig"))
 
     def test_temps(self):
-        t = h.temps(self.p, self.us)
+        t = self.h.temps()
         self.assertEqual((t.datades, t.no_valides), (3, 0))
         self.assertEqual(t.primera.data, "1936-07-18")
         self.assertEqual(t.darrera.data, "1936-08")
@@ -48,6 +50,28 @@ class ProjecteDeProva(unittest.TestCase):
         self.assertTrue(t.per_mes)
         self.assertEqual(t.periodes, (h.Periode("1936-07", 2, 68), h.Periode("1936-08", 1, 21)))
 
+    def test_mencions(self):
+        files = {f.nom: f for f in self.h.personatges() + self.h.llocs()}
+        # Anna: l'enllaç del pròleg, «Anna» a «Consectetur» i a «Quis autem»; Mas Roig, l'enllaç amb secció.
+        self.assertEqual((files["Anna Puig"].mencions, files["Anna Puig"].escenes_mencio), (3, 3))
+        self.assertEqual(files["Neus Roig"].mencions, 2)  # l'enllaç amb text i «la Neus»
+        self.assertEqual(files["Mas Roig"].mencions, 1)
+        self.assertEqual(files["El pou"].mencions, 1)
+
+    def test_discrepancies(self):
+        vist = [(d.unitat.nom, d.nom, d.tipus, d.heretat) for d in self.h.discrepancies()]
+        self.assertEqual(vist, [
+            ("Lorem ipsum › Dolor sit amet", "Anna Puig", h.SENSE_MENCIO, True),
+            ("Lorem ipsum › Consectetur", "Neus Roig", h.SENSE_MENCIO, False),  # l'Anna n'és el POV
+            ("Dolor: sit amet › Sed ut perspiciatis", "Anna Puig", h.SENSE_MENCIO, True),
+            ("Dolor: sit amet › Sed ut perspiciatis", "Neus Roig", h.SENSE_MENCIO, True),
+        ])  # «la Neus» de «Quis autem» és una sola menció: no n'hi ha prou per avisar
+
+    def test_coincidencies_i_franja(self):
+        self.assertEqual(self.h.coincidencies(), [h.Parella("Anna Puig", "Neus Roig", 3)])
+        self.assertEqual([t.pov for t in self.h.franja_pov()],
+                         ["", "Neus Roig", "Anna Puig", "", "", "Anna Puig", ""])  # l'àlies es veu amb el títol
+
 
 class Casos(AmbCopia):
     def escriu(self, text):
@@ -57,29 +81,78 @@ class Casos(AmbCopia):
     def test_noms_sense_fitxa_fitxes_sense_us_i_accents(self):
         p = self.escriu("# S\n\n### A\n<!-- pov: Joan; personatges: joan, NEUS; lloc: el pou -->\n\nx\n\n"
                         "### B\n<!-- pov: Joan; lloc: Cala Fosca -->\n\ny\n")
-        files = {f.nom: f for f in h.personatges(p)}
+        files = {f.nom: f for f in h.Historia(p).personatges()}
         self.assertEqual(files["Joan"].fitxa, None)
         self.assertEqual((files["Joan"].escenes, files["Joan"].pov), (2, 2))  # POV i personatge alhora compten un cop
         self.assertEqual(files["Neus Roig"].escenes, 4)
-        llocs = {f.nom: f for f in h.llocs(p)}
+        llocs = {f.nom: f for f in h.Historia(p).llocs()}
         self.assertEqual(llocs["El pou"].escenes, 2)  # sense majúscules
         self.assertIsNone(llocs["Cala Fosca"].fitxa)
         self.assertEqual(llocs["El pou"].qui, ("Neus Roig", "Anna Puig", "Joan"))
         (self.projecte / "personatges" / "pere.md").write_text("---\ntitol: Pere\n---\n", encoding="utf-8", newline="")
-        files = h.personatges(Projecte.obre(self.projecte))
+        files = h.Historia(Projecte.obre(self.projecte)).personatges()
         self.assertEqual((files[-1].nom, files[-1].escenes, files[-1].primer), ("Pere", 0, None))
 
     def test_historia_llarga_per_anys_i_dates_no_valides(self):
         p = self.escriu("# S\n\n### A\n<!-- data: 1940 -->\n\nx\n\n### B\n<!-- data: 1936-02-30 -->\n\ny\n")
-        t = h.temps(p)
+        t = h.Historia(p).temps()
         self.assertEqual(t.no_valides, 1)
         self.assertFalse(t.per_mes)
         self.assertEqual([x.nom for x in t.periodes], ["1936", "1940"])
         self.assertEqual(t.elipsis[0].dies, (date(1940, 1, 1) - date(1936, 8, 31)).days - 1)
 
-    def test_sense_dates(self):
+    def test_text_de_l_editor_i_avis_de_menció(self):
         p = Projecte.obre(self.projecte)
-        buit = h.temps(p, [u for u in h.unitats(p) if not u.data])
+        consectetur = next(c for c in p.capitols if c.cami.name == "30-consectetur.md")
+        text = consectetur.document.text().replace("L'Anna i la Neus", "L'Anna, la Neus, en Joan i la Neus")
+        hi = h.Historia(p, [(consectetur, text)])
+        avisos = [(d.unitat.nom, d.nom, d.tipus, d.mencions) for d in hi.discrepancies() if d.tipus == h.SENSE_METADADA]
+        self.assertEqual(avisos, [("consectetur › Quis autem", "Neus Roig", h.SENSE_METADADA, 2)])
+        self.assertIs(hi.unitats[-2].capitol, consectetur)  # el del model, encara que s'analitzi el text
+        self.assertNotIn("Joan", consectetur.document.text())  # el model no canvia
+        trios = h.Historia(p, [(consectetur, text.replace("### Quis autem", "### Quis autem\n\nx\n\n### Nova"))])
+        self.assertEqual(len(trios.unitats), 8)
+
+    def fitxa(self, nom, afegit):
+        cami = self.projecte / "personatges" / nom
+        text = cami.read_text(encoding="utf-8")
+        cami.write_text(text.replace("---\n", "---\n" + afegit, 1), encoding="utf-8", newline="")
+
+    def test_edat_i_vida(self):
+        self.fitxa("anna-puig.md", "naixement: 1915-07-20\nmort: 1936-08-15\n")
+        p = self.escriu("# S\n\n### A\n<!-- data: 1936-09-02; personatges: Anna -->\n\nx\n\n"
+                        "### B\n<!-- data: 1915; personatges: Anna -->\n\ny\n")
+        hi = h.Historia(p)
+        anna = next(f for f in hi.personatges() if f.nom == "Anna Puig")
+        self.assertEqual(anna.edat, (0, 21))  # de 1915 (encara no o just nascuda) a l'agost de 1936
+        vist = [(d.unitat.nom, d.tipus, d.data) for d in hi.incoherencies()]
+        # El mes d'agost de «Quis autem» inclou el 15: no avisa. Tot el 1915 tampoc és abans de néixer.
+        self.assertEqual(vist, [("S › A", h.DESPRES_DE_MORIR, "1936-08-15")])
+        self.assertEqual(h.anys(cr.interval("1915-07-20")[0], cr.interval("1936-07-19")[0]), 20)
+
+    def test_abans_de_neixer_i_data_de_fitxa_no_valida(self):
+        self.fitxa("anna-puig.md", "naixement: 1937\n")
+        self.fitxa("neus-roig.md", "mort: a la guerra\n")
+        vist = [(d.unitat.nom if d.unitat else None, d.nom, d.tipus) for d in h.Historia(Projecte.obre(self.projecte)).incoherencies()]
+        self.assertEqual(vist, [
+            ("Lorem ipsum › Dolor sit amet", "Anna Puig", h.ABANS_DE_NEIXER),
+            ("Lorem ipsum › Consectetur", "Anna Puig", h.ABANS_DE_NEIXER),
+            ("consectetur › Quis autem", "Anna Puig", h.ABANS_DE_NEIXER),
+            (None, "Neus Roig", h.DATA_FITXA),
+        ])
+
+    def test_dos_llocs_el_mateix_dia(self):
+        p = self.escriu("# S\n\n### A\n<!-- data: 1936-07-19; lloc: Mas Roig; personatges: Neus -->\n\nx\n\n"
+                        "### B\n<!-- data: 1936-07-19; lloc: pou vell; personatges: Neus -->\n\ny\n\n"
+                        "### C\n<!-- data: 1936-07; lloc: Cala Fosca; personatges: Neus -->\n\nz\n")
+        vist = [(d.unitat.nom, d.nom, d.lloc, d.altra.nom, d.altre_lloc) for d in h.Historia(p).incoherencies()]
+        # «Dolor sit amet» és el 19 a El pou; «B» hi torna (pel seu àlies); «C» no és d'un dia exacte.
+        self.assertEqual(vist, [("S › A", "Neus Roig", "Mas Roig", "Lorem ipsum › Dolor sit amet", "El pou")])
+
+    def test_sense_dates(self):
+        hi = h.Historia(Projecte.obre(self.projecte))
+        hi.unitats = [u for u in hi.unitats if not u.data]
+        buit = hi.temps()
         self.assertEqual((buit.datades, buit.primera, buit.elipsis, buit.periodes), (0, None, (), ()))
 
 
