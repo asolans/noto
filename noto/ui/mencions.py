@@ -3,7 +3,8 @@
 Com el panell *Backlinks* d'Obsidian: els enllaços que hi porten i, a sota, les mencions
 sense enllaç, de tot el projecte i del vault, agrupades per document. Moure-s'hi amb les
 fletxes porta l'editor a cada lloc sense treure el focus de la llista; Retorn hi va i Esc torna
-a l'editor. El panell es queda amb el document que s'hi ha posat; ↻ hi posa l'obert. Amb el
+a l'editor. El panell segueix el document obert, llevat dels que s'obren des del mateix panell
+(per recórrer-ne les mencions); ↻ hi torna i també torna a mirar el vault. Amb el
 botó dret, una menció sense enllaç (o totes les d'un document, o totes) es converteix en
 enllaç. El nucli és `noto.nucli.mencions`.
 """
@@ -105,11 +106,11 @@ class PanellMencions(QWidget):
         self.titol.clear()
         self.resum.clear()
 
-    def posa(self, objectiu, titol: str) -> None:
+    def posa(self, objectiu, titol: str, rellegeix: bool = True) -> None:
         self.objectiu, self.titol_objectiu = objectiu, titol
         self.resultat = mn.Resultat()
         self.llista.clear()
-        self.refes(rellegeix=True)
+        self.refes(rellegeix=rellegeix)
 
     def refes(self, rellegeix: bool = False) -> None:
         """Torna a cercar-les; si n'hi havia una de seleccionada, deixa la del mateix lloc.

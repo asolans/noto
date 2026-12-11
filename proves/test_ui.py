@@ -7458,6 +7458,34 @@ class MencionsDelDocument(BaseVault):
         self.assertEqual(d.actual(), "metadades")
         self.assertTrue(d.botons["metadades"].isChecked())
 
+    def test_segueix_el_document_obert(self):
+        """Amb les mencions a la vista, el panell passa al document que s'obre, però no als que
+        s'obren des del mateix panell (per recórrer-ne les mencions)."""
+        self.f.show()
+        p = self.f.mostra_mencions(self.anna)
+        neus = next(f for f in self.f.projecte.fitxes if f.titol == "Neus Roig")
+        self.f.obre_element(neus)
+        self.assertTrue(self.f._t_mencions.isActive())  # un moment després
+        self.assertIs(p.objectiu, self.anna)
+        self.f._t_mencions.stop()
+        self.f._t_mencions.timeout.emit()
+        self.assertIs(p.objectiu, neus)
+        self.assertEqual(p.titol.text(), "Mencions de «Neus Roig»")
+        # Anar a una menció obre un altre document: el panell s'hi queda.
+        primer = p.llista.topLevelItem(0).child(0).child(0)
+        p._ves(primer, ves=False)
+        self.assertIsNot(self.f.element, neus)
+        self.assertFalse(self.f._t_mencions.isActive())
+        self.assertIs(p.objectiu, neus)
+        # Una nota del vault, pel camí; amb el panell amagat, no es fa res.
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
+        self.f._t_mencions.stop()
+        self.f._t_mencions.timeout.emit()
+        self.assertEqual(p.objectiu, self.vault / "Idea.md")
+        self.f.mostra_panell_dret("metadades")
+        self.f.obre_element(self.anna)
+        self.assertFalse(self.f._t_mencions.isActive())
+
     def test_totes_pregunta_i_nota_del_vault(self):
         preguntes = []
         self.f.pregunta_enllaca_mencions = lambda n, d: preguntes.append((n, d)) or False

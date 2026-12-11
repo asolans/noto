@@ -129,8 +129,8 @@ document a tot el projecte i al vault: a dalt, els **enllaços** `[[…]]` que h
 nom del fitxer, el títol o un àlies); a sota, les **mencions sense enllaç**, on el text en diu
 el títol o un àlies sense enllaçar-hi (sense majúscules ni accents; no compten la capçalera,
 el codi ni els comentaris). Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna
-a l'editor. El panell es queda amb el document que hi has posat encara que n'obris d'altres;
-↻ hi posa el que tens obert. Amb el botó dret, una menció sense enllaç (o les d'un document, o totes) es
+a l'editor. El panell segueix el document que obres, llevat dels que obres des del mateix
+panell (per recórrer-ne les mencions); ↻ hi torna i també mira si hi ha notes noves al vault. Amb el botó dret, una menció sense enllaç (o les d'un document, o totes) es
 converteix en enllaç: la del document obert, a l'editor (es desfà amb Ctrl+Z); les altres,
 al fitxer, amb una còpia a les instantànies. El primer cop es prepara el text de tot el
 projecte i el vault, i amb un vault gran triga una mica.

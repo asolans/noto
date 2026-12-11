@@ -131,8 +131,9 @@ desde dónde se habla de ese documento en todo el proyecto y en el vault: arriba
 **enlaces** `[[…]]` que llevan a él (por el nombre del archivo, el título o un alias); abajo,
 las **menciones sin enlace**, donde el texto dice el título o un alias sin enlazarlo (sin
 mayúsculas ni acentos; no cuentan la cabecera, el código ni los comentarios). Las flechas
-llevan el editor a cada lugar; Intro va, y Esc vuelve al editor. El panel se queda con el
-documento que le has puesto aunque abras otros; ↻ pone el que tienes abierto. Con el botón derecho, una
+llevan el editor a cada lugar; Intro va, y Esc vuelve al editor. El panel sigue el documento
+que abres, salvo los que abres desde el mismo panel (para recorrer sus menciones); ↻ vuelve a él
+y también mira si hay notas nuevas en el vault. Con el botón derecho, una
 mención sin enlace (o las de un documento, o todas) se convierte en enlace: la del documento
 abierto, en el editor (se deshace con Ctrl+Z); las demás, en el archivo, con una copia en las
 instantáneas. La primera vez se prepara el texto de todo el proyecto y el vault, y con un

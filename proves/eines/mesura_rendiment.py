@@ -212,6 +212,13 @@ def mesura_mencions(app, finestra, vault: Path) -> None:
     t, _ = cronometra(lambda: (finestra.mostra_mencions(nota), app.processEvents()))
     r = finestra.mencions.resultat
     print(f"  {'una nota del vault':<38} {ms(t)}  ({r.total_enllacos} enllaços, {r.total_sense_enllac} sense)")
+    # Seguir el document obert (sense tornar a mirar el vault): un capítol i una altra fitxa.
+    for nom, element in (("seguir un capítol obert", finestra.projecte.capitols[2]),
+                         ("seguir una fitxa oberta", fitxes[2])):
+        finestra.obre_element(element)
+        finestra._t_mencions.stop()
+        t, _ = cronometra(lambda: (finestra._segueix_document(), app.processEvents()))
+        print(f"  {nom:<38} {ms(t)}")
     finestra.obre_element(finestra.projecte.capitols[0])
     finestra.mostra_mencions(fitxes[0])
     escriu(app, finestra, " i ara")

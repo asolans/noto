@@ -127,6 +127,7 @@ VIGILA_VAULT = sys.platform != "win32"
 ESPERA_DIARI_MS = 30_000
 # La llista de marques, si es veu, es refà quan fa aquesta estona que no s'escriu.
 ESPERA_MARQUES_MS = 800
+ESPERA_MENCIONS_MS = 250  # en canviar de document, abans que el panell de mencions el segueixi
 # Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
 ESPERA_SINCRONIA_MS = 300
 
@@ -356,6 +357,11 @@ class FinestraPrincipal(QMainWindow):
         self._t_marques.timeout.connect(lambda: self._aparicions_visibles() and self.aparicions.refes())
         self.mencions = PanellMencions()
         self._posant_mencions = False
+        self._obrint_mencio = False  # s'obre un document des del panell: no el segueix
+        # El panell segueix el document obert, un moment després (les fletxes de l'arbre en
+        # poden obrir molts seguits: només compta el darrer).
+        self._t_mencions = QTimer(self, singleShot=True, interval=ESPERA_MENCIONS_MS)
+        self._t_mencions.timeout.connect(self._segueix_document)
         self._mencions = mn.Mencions()  # cada document preparat, mentre no canvia
         self._vault_mencions: list = []  # les notes del vault de la darrera vegada que s'han llegit
         self.mencions.font_mencions = self._mencions_de
@@ -1653,6 +1659,16 @@ class FinestraPrincipal(QMainWindow):
             QApplication.restoreOverrideCursor()
         return self.mencions
 
+    def _segueix_document(self) -> None:
+        """S'ha obert un altre document amb les mencions a la vista: hi passen, sense treure el
+        teclat d'on és ni tornar a mirar el vault (ja ho fa ↻ o Ctrl+Alt+B)."""
+        if not self._mencions_visibles() or self.element is None or self.projecte is None:
+            return
+        objectiu = self.element.cami if isinstance(self.element, vlt.NotaVault) else self.element
+        if isinstance(objectiu, CopiaEnConflicte) or objectiu == self.mencions.objectiu:
+            return
+        self.mencions.posa(objectiu, self._nom_de_font(objectiu), rellegeix=False)
+
     def _nom_de_font(self, font: "Element | Path") -> str:
         if isinstance(font, Path):
             nom = font.name
@@ -1730,8 +1746,13 @@ class FinestraPrincipal(QMainWindow):
         element = self.nota_del_vault(font) if isinstance(font, Path) else font
         if element is None:
             return False
-        if element is not self.element and not self.obre_element(element):
-            return False
+        if element is not self.element:
+            self._obrint_mencio = True
+            try:
+                if not self.obre_element(element):
+                    return False
+            finally:
+                self._obrint_mencio = False
         text = self.editor.text_cru()
         if text[mencio.inici:mencio.fi] != mencio.context.trobat:
             self.statusBar().showMessage(_("Ja no hi és: el document ha canviat."), 4000)
@@ -5125,6 +5146,8 @@ class FinestraPrincipal(QMainWindow):
         self._recompta()
         self._actualitza_titol()
         self.actualitza_panell()
+        if self._mencions_visibles() and not self._obrint_mencio:
+            self._t_mencions.start()
         if d_on is not None and not self._per_historial:
             self._enrere.append(d_on)
             del self._enrere[:-MAX_HISTORIAL]
