@@ -56,13 +56,18 @@ class Capitol(unittest.TestCase):
     def test_valida(self):
         doc = llegeix("10-lorem-ipsum.md")
         abans = doc.text()
-        for camp, valor in (("data", "18/07/1936"), ("data", "1936-13"), ("objectiu", "molt"), ("objectiu", "0"),
+        for camp, valor in (("data", "18/07/36"), ("data", "1936-13"), ("objectiu", "molt"), ("objectiu", "0"),
                             ("titol", "x"), ("id", "x")):
             with self.assertRaises(md.ValorNoValid, msg=(camp, valor)):
                 md.posa_capitol(doc, camp, valor)
         self.assertEqual(doc.text(), abans)
         md.posa_capitol(doc, "data", "1936-07")
         md.posa_capitol(doc, "objectiu", "05000")
+        self.assertIn("data: 1936-07\n", doc.text())
+        # Una altra forma de data s'escriu a la del fitxer (§5 bis).
+        md.posa_capitol(doc, "data", "18/07/1936")
+        self.assertIn("data: 1936-07-18\n", doc.text())
+        md.posa_capitol(doc, "data", "juliol de 1936")
         self.assertIn("data: 1936-07\n", doc.text())
         self.assertIn("objectiu: 5000\n", doc.text())
 

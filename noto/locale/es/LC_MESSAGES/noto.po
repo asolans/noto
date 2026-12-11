@@ -52,6 +52,16 @@ msgstr[1] "{} saltos atrás"
 
 #: noto/cli.py
 #, python-brace-format
+msgid "al capítol {}"
+msgstr "en el capítulo {}"
+
+#: noto/cli.py
+#, python-brace-format
+msgid "a {}"
+msgstr "en {}"
+
+#: noto/cli.py
+#, python-brace-format
 msgid "{nom} és a dos llocs el {data}: {lloc} ({escena}) i {altre} ({altra})"
 msgstr "{nom} está en dos lugares el {data}: {lloc} ({escena}) y {altre} ({altra})"
 
@@ -59,6 +69,16 @@ msgstr "{nom} está en dos lugares el {data}: {lloc} ({escena}) y {altre} ({altr
 #, python-brace-format
 msgid "{} surt abans de néixer ({}): {}"
 msgstr "{} aparece antes de nacer ({}): {}"
+
+#: noto/cli.py
+#, python-brace-format
+msgid "data que Fàbula no entén {}: «{}» (escriu {})"
+msgstr "fecha que Fàbula no entiende {}: «{}» (escribe {})"
+
+#: noto/cli.py
+#, python-brace-format
+msgid "data que no s'entén {}: «{}»"
+msgstr "fecha que no se entiende {}: «{}»"
 
 #: noto/cli.py
 #, python-brace-format
@@ -356,10 +376,10 @@ msgstr "el idioma debe ser un código como «ca», «es» o «en-GB»: {}"
 msgid "l'objectiu ha de ser un nombre de paraules: {}"
 msgstr "el objetivo debe ser un número de palabras: {}"
 
-#: noto/nucli/dades_projecte.py noto/nucli/metadades.py
+#: noto/nucli/dades_projecte.py
 #, python-brace-format
-msgid "la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}"
-msgstr "la fecha debe ser AAAA, AAAA-MM o AAAA-MM-DD: {}"
+msgid "no és una data: {} (escriu-la com 2027-06-30, 30/06/2027 o 30 de juny de 2027; o només el mes o l'any)"
+msgstr "no es una fecha: {} (escríbela como 2027-06-30, 30/06/2027 o 30 de junio de 2027; o solo el mes o el año)"
 
 #: noto/nucli/dades_projecte.py
 #, python-brace-format
@@ -521,6 +541,11 @@ msgstr "la idea está vacía"
 #: noto/nucli/metadades.py
 msgid "una escena no es pot tancar"
 msgstr "una escena no se puede cerrar"
+
+#: noto/nucli/metadades.py
+#, python-brace-format
+msgid "no és una data: {} (escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657; o només el mes o l'any)"
+msgstr "no es una fecha: {} (escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657; o solo el mes o el año)"
 
 #: noto/nucli/metadades.py
 #, python-brace-format
@@ -1604,8 +1629,8 @@ msgid "(la fitxa)"
 msgstr "(la ficha)"
 
 #: noto/ui/estadistiques.py
-msgid "Només els personatges. Un personatge que és el POV de l'escena pot no dir-se pel nom. Amb «naixement:» i «mort:» a la fitxa (AAAA, AAAA-MM o AAAA-MM-DD), també on surt abans de néixer o després de morir. Doble clic: hi va."
-msgstr "Solo los personajes. Un personaje que es el POV de la escena puede no nombrarse. Con «naixement:» y «mort:» en la ficha (AAAA, AAAA-MM o AAAA-MM-DD), también dónde aparece antes de nacer o después de morir. Doble clic: va allí."
+msgid "Un personatge que és el POV de l'escena pot no dir-se pel nom. Amb «naixement:» i «mort:» a la fitxa, també on surt abans de néixer o després de morir. I les dates de les escenes i dels capítols que Fàbula no entendria. Doble clic: hi va."
+msgstr "Un personaje que es el POV de la escena puede no nombrarse. Con «naixement:» y «mort:» en la ficha, también dónde aparece antes de nacer o después de morir. Y las fechas de las escenas y los capítulos que Fàbula no entendería. Doble clic: va allí."
 
 #: noto/ui/estadistiques.py
 msgid "És a la llista de personatges del capítol, però l'escena no l'esmenta"
@@ -1628,6 +1653,20 @@ msgid "El {data} és a {lloc}, però el mateix dia també és a {altre} ({escena
 msgstr "El {data} está en {lloc}, pero el mismo día también está en {altre} ({escena})"
 
 #: noto/ui/estadistiques.py
+msgid "La data del capítol"
+msgstr "La fecha del capítulo"
+
+#: noto/ui/estadistiques.py
+#, python-brace-format
+msgid "{de}, «{data}», Noto l'entén, però Fàbula no: escriu-la {forma}"
+msgstr "{de}, «{data}», Noto la entiende, pero Fàbula no: escríbela {forma}"
+
+#: noto/ui/estadistiques.py
+#, python-brace-format
+msgid "{de}, «{data}», no és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657"
+msgstr "{de}, «{data}», no es una fecha: escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657"
+
+#: noto/ui/estadistiques.py
 #, python-brace-format
 msgid "Hi surt abans de néixer (naixement: {})"
 msgstr "Aparece antes de nacer (naixement: {})"
@@ -1639,8 +1678,8 @@ msgstr "Aparece después de morir (mort: {})"
 
 #: noto/ui/estadistiques.py
 #, python-brace-format
-msgid "La fitxa diu «{clau}: {valor}», que no és una data (AAAA, AAAA-MM o AAAA-MM-DD)"
-msgstr "La ficha dice «{clau}: {valor}», que no es una fecha (AAAA, AAAA-MM o AAAA-MM-DD)"
+msgid "La fitxa diu «{clau}: {valor}», que no és una data (escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657)"
+msgstr "La ficha dice «{clau}: {valor}», que no es una fecha (escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657)"
 
 #: noto/ui/finestra.py
 msgid "Lateral esquerre"
@@ -3818,8 +3857,8 @@ msgid "No hi ha cap fitxa a Personatges"
 msgstr "No hay ninguna ficha en Personajes"
 
 #: noto/ui/metadades.py
-msgid "Ha de ser AAAA, AAAA-MM o AAAA-MM-DD (o tria-la al calendari)."
-msgstr "Debe ser AAAA, AAAA-MM o AAAA-MM-DD (o elígela en el calendario)."
+msgid "No és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657, només el mes o l'any, o tria-la al calendari."
+msgstr "No es una fecha: escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657, solo el mes o el año, o elígela en el calendario."
 
 #: noto/ui/metadades.py
 #, python-brace-format
@@ -3910,8 +3949,8 @@ msgid "↶ Salt enrere: el text hi arriba després d'una escena posterior."
 msgstr "↶ Salto atrás: el texto llega después de una escena posterior."
 
 #: noto/ui/outliner.py
-msgid "Data no vàlida: ha de ser AAAA, AAAA-MM o AAAA-MM-DD"
-msgstr "Fecha no válida: debe ser AAAA, AAAA-MM o AAAA-MM-DD"
+msgid "No és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657"
+msgstr "No es una fecha: escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657"
 
 #: noto/ui/outliner.py
 #, python-brace-format

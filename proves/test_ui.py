@@ -1712,13 +1712,20 @@ class PanellDeMetadades(BaseFinestra):
         w = self.p.c["data"]
         w.setFocus()
         w.selectAll()
-        QTest.keyClicks(w, "1936-1")  # mentre s'escriu, diu com ha de ser
-        self.assertIn("AAAA-MM", avis.text())
-        QTest.keyClicks(w, "0")
+        QTest.keyClicks(w, "1936-")  # mentre s'escriu, diu com ha de ser
+        self.assertIn("01/10/1657", avis.text())
+        QTest.keyClicks(w, "10")
         self.assertTrue(avis.isHidden())
         QTest.keyClick(w, Qt.Key.Key_Return)
         self.assertIn("data: 1936-10\n", self.c.cami.read_text(encoding="utf-8"))
         self.assertTrue(avis.isHidden())
+
+    def test_data_escrita_a_l_espanyola(self):
+        self.escriu_camp(self.p.c["data"], "01/10/1657")  # §5 bis: al fitxer, la forma de Fàbula
+        self.assertIn("data: 1657-10-01\n", self.c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(self.p.c["data"].text(), "1657-10-01")
+        self.escriu_camp(self.p.c["data"], "octubre de 1657")
+        self.assertIn("data: 1657-10\n", self.c.cami.read_text(encoding="utf-8"))
 
     def test_sense_escena_ho_explica(self):
         self.assertFalse(self.p.sense_escena.isHidden())

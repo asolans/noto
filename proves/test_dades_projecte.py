@@ -19,8 +19,9 @@ class Camps(unittest.TestCase):
         self.assertEqual(dp.normalitza("objectiu", "080000"), "80000")
         self.assertEqual(dp.normalitza("idioma", "en-GB"), "en-GB")
         self.assertEqual(dp.normalitza("autor", "  "), "")
+        self.assertEqual(dp.normalitza("data-limit", "30/06/2027"), "2027-06-30")
         for camp, valor in (("titol", " "), ("objectiu", "molt"), ("objectiu", "0"), ("idioma", "català"),
-                            ("data-limit", "30/06/2027"), ("estats", "x"), ("id", "x")):
+                            ("data-limit", "30/06/27"), ("estats", "x"), ("id", "x")):
             with self.subTest(camp=camp, valor=valor), self.assertRaises(ValorNoValid):
                 dp.normalitza(camp, valor)
 

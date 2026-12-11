@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import N_, _
-from ..nucli.escenes import data_valida
+from ..nucli import dates
 from ..nucli.metadades import llista_de_text
 from . import icones
 
@@ -39,15 +39,15 @@ _FORMATS = {DIA: "yyyy-MM-dd", MES: "yyyy-MM", ANY: "yyyy"}
 
 
 def precisio_de(valor: str) -> str:
-    """La precisió d'una data escrita: `1936` → any, `1936-07` → mes, la resta, dia."""
-    valor = valor.strip()
+    """La precisió d'una data escrita: `1936` → any, `1936-07` (o `juliol de 1936`) → mes, la resta, dia."""
+    valor = dates.iso(valor) or valor.strip()
     return ANY if len(valor) == 4 else MES if len(valor) == 7 else DIA
 
 
 def data_de(valor: str) -> QDate | None:
-    """`1936-07` → 1 de juliol de 1936. None si no és una data vàlida."""
-    valor = valor.strip()
-    if not data_valida(valor):
+    """`1936-07` (o `07/1936`…) → 1 de juliol de 1936. None si no és una data vàlida."""
+    valor = dates.iso(valor)
+    if valor is None:
         return None
     parts = [int(p) for p in valor.split("-")] + [1, 1]
     data = QDate(parts[0], parts[1], parts[2])

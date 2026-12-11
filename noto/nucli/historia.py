@@ -12,7 +12,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from datetime import date
 
-from . import cronologia
+from . import cronologia, dates
 from .aparicions import noms as noms_de_fitxa
 from .cerca import Cercador, Opcions
 from .document import Document
@@ -26,6 +26,8 @@ SENSE_MENCIO, SENSE_METADADA = "sense_mencio", "sense_metadada"
 # Coherència (§18 bis): el mateix dia en dos llocs, abans de néixer, després de morir, i una
 # data de la fitxa que no s'entén.
 DOS_LLOCS, ABANS_DE_NEIXER, DESPRES_DE_MORIR, DATA_FITXA = "dos_llocs", "abans_de_neixer", "despres_de_morir", "data_fitxa"
+# Dates de les metadades: una que Fàbula no entén (però Noto sí, §5 bis) i una que no s'entén.
+FORMAT_DATA, DATA_NO_VALIDA = "format_data", "data_no_valida"
 NAIXEMENT, MORT = "naixement", "mort"  # claus de la capçalera de la fitxa d'un personatge
 _OPCIONS = Opcions(majuscules=False, accents=False, paraula=True)
 
@@ -42,6 +44,7 @@ class Unitat:
     data: str
     titol_escena: str | None = None
     personatges_heretats: bool = False  # la llista ve del capítol
+    data_heretada: bool = False  # la data ve del capítol
 
     @property
     def nom(self) -> str:
@@ -135,6 +138,7 @@ class Discrepancia:
     altra: Unitat | None = None  # DOS_LLOCS: la primera unitat d'aquell dia en un altre lloc
     altre_lloc: str = ""
     fitxa: Element | None = None
+    forma: str = ""  # FORMAT_DATA: la data a la forma del fitxer
 
 
 class Historia:
@@ -170,7 +174,7 @@ class Historia:
                     c, i, len(resultat), paraules[i], (a.valor_escena(e, "pov") or "").strip(),
                     (a.valor_escena(e, "lloc") or "").strip(), tuple(_neta(a.valor_escena(e, "personatges") or [])),
                     (a.valor_escena(e, "data") or "").strip(), e.titol,
-                    "personatges" not in (e.metadades or {})))
+                    "personatges" not in (e.metadades or {}), "data" not in (e.metadades or {})))
         return resultat
 
     def _qui(self, u: Unitat) -> tuple:
@@ -339,6 +343,10 @@ class Historia:
           s'acabi la mort (amb els intervals de §26, perquè `1936` no doni avisos de més).
         - **Data de la fitxa** que no s'entén.
 
+        - **Dates de les metadades** (`data`, de l'escena o del capítol, una vegada a la primera
+          unitat del capítol): una que Noto entén però no és a la forma del fitxer, que Fàbula no
+          entendria (`FORMAT_DATA`, amb la forma bona), i una que no s'entén (`DATA_NO_VALIDA`).
+
         Les de les unitats, en l'ordre del text; les de les fitxes, al final."""
         noms, llocs = self.noms_personatges, self.noms_llocs
         resultat: list[Discrepancia] = []
@@ -351,7 +359,15 @@ class Historia:
                     fitxa_dolenta.append(Discrepancia(None, f.titol, DATA_FITXA, data=text, lloc=clau, fitxa=f))
             vida[id(f)] = (_interval_fitxa(f, NAIXEMENT), _interval_fitxa(f, MORT))
         primer_lloc: dict = {}  # (personatge, dia) → {lloc: primera unitat}
+        analitzats = {id(c): a for c, a in self._capitols}
+        capitols_vists: set = set()
         for u, presents in zip(self.unitats, self._presencia):
+            if id(u.capitol) not in capitols_vists:  # la del capítol, una vegada
+                capitols_vists.add(id(u.capitol))
+                del_capitol = (analitzats[id(u.capitol)].capcalera.text_de("data") or "").strip()
+                resultat += _avis_data(u, del_capitol, u.escena is not None)
+            if u.escena is not None and not u.data_heretada:
+                resultat += _avis_data(u, u.data, False)
             iv = cronologia.interval(u.data) if u.data else None
             if iv is None:
                 continue
@@ -416,6 +432,17 @@ class Historia:
         return Temps(len(datades), no_valides, primera, darrera, fi - inici + 1, tuple(salts),
                      tuple(elipsis[:MAX_ELIPSIS]), per_mes,
                      tuple(Periode(k, len(v), sum(u.paraules for u in v)) for k, v in sorted(periodes.items())))
+
+
+def _avis_data(u: Unitat, text: str, del_capitol: bool) -> list[Discrepancia]:
+    if not text:
+        return []
+    forma = dates.iso(text)
+    if forma is None:
+        return [Discrepancia(u, "", DATA_NO_VALIDA, data=text, heretat=del_capitol)]
+    if not dates.es_del_fitxer(text):
+        return [Discrepancia(u, "", FORMAT_DATA, data=text, heretat=del_capitol, forma=forma)]
+    return []
 
 
 def anys(naixement: int, dia: int) -> int:

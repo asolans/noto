@@ -16,7 +16,8 @@ from dataclasses import dataclass, field
 from ..i18n import _
 from . import fitxer, versions
 from .document import Document
-from .escenes import analitza, data_valida
+from . import dates
+from .escenes import analitza
 from .gestio import CalDesar
 from .metadades import ValorNoValid, posa_escena
 from .projecte import VALORS_SI, Capitol, CapitolTancat, Element, Projecte
@@ -45,8 +46,11 @@ def normalitza(camp: str, valor: str) -> str:
         if not valor.isdigit() or int(valor) <= 0:
             raise ValorNoValid(_("l'objectiu ha de ser un nombre de paraules: {}").format(valor))
         valor = str(int(valor))
-    if camp == "data-limit" and not data_valida(valor):
-        raise ValorNoValid(_("la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}").format(valor))
+    if camp == "data-limit":
+        if dates.iso(valor) is None:
+            raise ValorNoValid(_("no és una data: {} (escriu-la com 2027-06-30, 30/06/2027 o 30 de juny de 2027; "
+                                 "o només el mes o l'any)").format(valor))
+        valor = dates.iso(valor)
     return valor
 
 

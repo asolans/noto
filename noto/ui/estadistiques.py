@@ -635,16 +635,16 @@ class DialegEstadistiques(QDialog):
                 escena = _Nombre(None, _("(la fitxa)"))
                 escena.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
                 escena.setData(Qt.ItemDataRole.UserRole, d.fitxa)
-            files.append([escena, QTableWidgetItem(d.nom), _text(self._que_hi_passa(d))])
+            files.append([escena, QTableWidgetItem(d.nom or "—"), _text(self._que_hi_passa(d))])
         _omple(self.t_revisa, files)
         w = QWidget()
         capsa = QVBoxLayout(w)
         capsa.addWidget(self.l_revisa)
         capsa.addWidget(self.t_revisa, 1)
         capsa.addWidget(self._sense(_(
-            "Només els personatges. Un personatge que és el POV de l'escena pot no dir-se pel nom. Amb «naixement:» "
-            "i «mort:» a la fitxa (AAAA, AAAA-MM o AAAA-MM-DD), també on surt abans de néixer o després de morir. "
-            "Doble clic: hi va.")))
+            "Un personatge que és el POV de l'escena pot no dir-se pel nom. Amb «naixement:» "
+            "i «mort:» a la fitxa, també on surt abans de néixer o després de morir. I les dates de les escenes i "
+            "dels capítols que Fàbula no entendria. Doble clic: hi va.")))
         return w
 
     @staticmethod
@@ -659,9 +659,18 @@ class DialegEstadistiques(QDialog):
         if d.tipus == historia.DOS_LLOCS:
             return _("El {data} és a {lloc}, però el mateix dia també és a {altre} ({escena})").format(
                 data=d.data, lloc=d.lloc, altre=d.altre_lloc, escena=d.altra.nom)
+        if d.tipus == historia.FORMAT_DATA:
+            de = _("La data del capítol") if d.heretat else _("La data")
+            return _("{de}, «{data}», Noto l'entén, però Fàbula no: escriu-la {forma}").format(
+                de=de, data=d.data, forma=d.forma)
+        if d.tipus == historia.DATA_NO_VALIDA:
+            de = _("La data del capítol") if d.heretat else _("La data")
+            return _("{de}, «{data}», no és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657").format(
+                de=de, data=d.data)
         if d.tipus == historia.ABANS_DE_NEIXER:
             return _("Hi surt abans de néixer (naixement: {})").format(d.data)
         if d.tipus == historia.DESPRES_DE_MORIR:
             return _("Hi surt després de morir (mort: {})").format(d.data)
-        return _("La fitxa diu «{clau}: {valor}», que no és una data (AAAA, AAAA-MM o AAAA-MM-DD)").format(
+        return _("La fitxa diu «{clau}: {valor}», que no és una data (escriu-la com 1657-10-01, 01/10/1657 o 1 "
+                 "d'octubre de 1657)").format(
             clau=d.lloc, valor=d.data)

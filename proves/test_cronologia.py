@@ -14,8 +14,11 @@ class Interval(unittest.TestCase):
         self.assertEqual(cr.interval("1936-07"), (date(1936, 7, 1).toordinal(), date(1936, 7, 31).toordinal()))
         self.assertEqual(cr.interval("1936"), (date(1936, 1, 1).toordinal(), date(1936, 12, 31).toordinal()))
         self.assertEqual(cr.interval("2024-02")[1], date(2024, 2, 29).toordinal())  # any de traspàs
-        for dolenta in ("1936-02-30", "1936-13", "0000", "estiu", "1936-7-1", ""):
+        for dolenta in ("1936-02-30", "1936-13", "0000", "estiu", "19-07-36", ""):
             self.assertIsNone(cr.interval(dolenta), dolenta)
+        # Les altres formes que entén Noto (§5 bis), que Fàbula no.
+        for altra in ("1936-7-19", "19-07-1936", "19/7/1936", "19 de juliol de 1936"):
+            self.assertEqual(cr.interval(altra), (dia, dia), altra)
 
 
 class Moments(unittest.TestCase):

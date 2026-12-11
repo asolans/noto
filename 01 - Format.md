@@ -58,7 +58,7 @@ Fàbula (Phileas, `fabula/project.c`, tecla `D`) fa la mateixa operació amb les
 
 - Canviar un camp reescriu només la seva línia (§2); un de nou va al final de la capçalera. Buidar-lo **treu la clau**, llevat del títol, que no pot quedar buit. Les claus que Noto no coneix es conserven.
 - Tots els valors són d'una sola línia (P2): els salts de la sinopsi es converteixen en espais.
-- `idioma`: un codi (`ca`, `es`, `en-GB`, `ca_ES`). Sense `idioma:`, Fàbula fa servir `ca` i Noto, el de les preferències. `objectiu`: un nombre de paraules més gran que zero. `data-limit`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Un valor que no ho compleix no s'escriu, i no s'escriu res més.
+- `idioma`: un codi (`ca`, `es`, `en-GB`, `ca_ES`). Sense `idioma:`, Fàbula fa servir `ca` i Noto, el de les preferències. `objectiu`: un nombre de paraules més gran que zero. `data-limit`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD` (les altres formes de §5 bis s'escriuen així). Un valor que no ho compleix no s'escriu, i no s'escriu res més.
 - `estats`: com a mínim un, sense repetits ni buits, i sense `,`, `;`, `-->`, `[` o `]`, que trencarien la llista o el comentari d'una escena. La llista **no es pot buidar**: sense `estats:`, Fàbula fa servir `[esborrany, revisat, final]`. Noto conserva l'estil en bloc si hi era; Fàbula encara no llegeix les llistes en bloc (hi veu els estats de fàbrica), però en escriure-hi la reescriu sencera en línia.
 - **Canvi de nom d'un estat**: es reescriu l'`estat:` dels capítols, de les **fitxes** (Fàbula també els en posa) i de les escenes que l'escriuen (no on s'hereta), amb una instantània de cada fitxer abans (P4). Els canvis de nom s'apliquen tots alhora: `a → b` i `b → a` els intercanvien. Un fitxer tancat (`tancat: si`, també en una fitxa) només es toca amb permís, i un fitxer amb canvis sense desar atura l'operació. Tot això es comprova abans d'escriure res; després s'escriuen els fitxers i, al final, `projecte.md`, de manera que repetir una operació interrompuda l'acaba.
 - **Treure un estat** de la llista no toca cap fitxer: el que el fa servir el conserva, i es mostra com a desconegut (§3). La interfície avisa de quants el fan servir.
@@ -110,8 +110,19 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
 - El text abans de la primera escena és el **preàmbul** del capítol. El títol del capítol (`#`/`##`) no en forma part com a prosa.
 - **Metadades d'escena**: la línia immediatament sota el títol (o la següent, si entremig hi ha una sola línia buida), si és un comentari complet `<!-- … -->` d'una línia i **tots** els trossos separats per `;` són `clau: valor`. Si un tros no ho és, el comentari no són metadades i es respecta com a text. *Verificat amb Fàbula el 2026-11-20: el comentari de l'escena «Ut enim» es mostra com a text de l'escena.* *La línia buida, contrastada amb el codi el 2026-11-26*: Fàbula llegeix el capítol amb el buffer de Phileas, que treu la separació, i Phileas, en desar, posa una línia buida entre el títol i el comentari (no van units). Amb dues línies buides, la segona és una línia buida de debò i el comentari ja no són metadades.
 - Camps: `pov`, `lloc`, `data`, `personatges`, `sinopsi`, `estat`. `personatges` és una llista separada per comes (vegeu §2; contrastat amb Fàbula el 2026-11-23). Les claus desconegudes es conserven.
-- `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Una altra forma es conserva com a text i es marca com a no vàlida.
+- `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. Una altra forma es conserva com a text. Noto entén també les de §5 bis; la resta es marca com a no vàlida.
 - **Herència**: una escena pren del capítol els camps que no diu.
+
+## 5 bis. Dates escrites a mà
+
+`noto/nucli/dates.py` (`iso`, `es_del_fitxer`). El format del fitxer és el de Fàbula: `AAAA`, `AAAA-MM` o `AAAA-MM-DD` (**la forma del fitxer**). Noto entén també les formes habituals a Catalunya i a Espanya (demanat per l'usuari el 2026-12-11):
+
+- El dia primer, amb `-`, `/` o `.` i amb zeros o sense: `01-10-1657`, `1/10/1657`, `1.10.1657`; el mes i l'any: `10/1657`, `10-1657`.
+- L'any primer amb `/` o `.`, o amb `-` sense zeros: `1657/10/01`, `1657-1-1`.
+- Amb paraules, en català o castellà, amb majúscules o sense i amb accents o sense: `1 d'octubre de 1657`, `1r d'octubre del 1657`, `1.º de octubre de 1657`, `octubre de 1657`, `oct. 1657` (els noms dels mesos i les abreviatures habituals: `gen.`, `febr.`, `set.`, `des.`, `ene.`, `sept.`, `dic.`…).
+- L'any ha de tenir quatre xifres (`01-10-57` no s'entén: no se sap el segle), i el dia ha d'existir.
+
+**On**: en llegir, tot Noto les entén (la línia temporal, les estadístiques, la data límit, `naixement` i `mort`, les notes del vault que es porten). **En escriure** (el panell de metadades, l'outliner, *Dades del projecte*, portar una nota), es desen a la forma del fitxer: el que s'escriu `01/10/1657` queda `1657-10-01`, perquè Fàbula l'entengui. Les que ja són al fitxer d'una altra manera no es canvien soles: *Revisa* (§18 bis) i `noto resum` en diuen la forma bona. **Divergeix de Fàbula**, que les marca com a no vàlides (`timeline.c`).
 
 ## 6. Enllaços
 
@@ -224,7 +235,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - Canviar un camp reescriu només la seva línia (§2); un camp que no hi era va al final de la capçalera. Buidar-lo **treu la clau**, en lloc de deixar-la buida.
 - `personatges` és una llista: s'escriu en línia o en bloc segons com ja hi fos (en línia si és nova). Al panell, separats per comes.
 - Tots els valors són d'una sola línia (P2): els espais i els salts de línia de la sinopsi es redueixen a un espai.
-- `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. `objectiu`: un nombre de paraules més gran que zero. Un valor que no ho compleix no s'escriu.
+- `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`; una altra forma que Noto entén (§5 bis) s'escriu així (`01/10/1657` → `1657-10-01`). `objectiu`: un nombre de paraules més gran que zero. Un valor que no ho compleix no s'escriu.
 - `tancat`: tancar-lo escriu `tancat: si`; obrir-lo **treu la clau**. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula hi escriu `tancat: no`; tots dos ho llegeixen igual (només `si`, `sí`, `yes`, `true` i `1` tanquen). Obrir-lo des del panell demana confirmació, com escriure-hi.
 - Una clau que Noto no interpreta (amb una estructura niada, §2) no es canvia: s'avisa i no s'escriu res.
 
@@ -359,7 +370,8 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Revisa** (només personatges), en l'ordre del text:
   - un nom de `personatges` (propi o heretat, i es diu quin) que el text de la unitat no esmenta, si no n'és el POV (un narrador en primera persona no es diu pel nom);
   - un personatge que el text de la unitat esmenta almenys dues vegades (`MIN_MENCIONS`) i no n'és el POV ni és a `personatges`;
-  - les incoherències de sota (`Historia.incoherencies`), barrejades en l'ordre del text; les de les fitxes, al final. També surten a *Avisos* de `noto resum`.
+  - les incoherències de sota (`Historia.incoherencies`), barrejades en l'ordre del text; les de les fitxes, al final. També surten a *Avisos* de `noto resum`;
+  - les dates de les metadades (`data` de cada escena que en diu i la de cada capítol, aquesta a la seva primera unitat): una que Noto entén però no és a la forma del fitxer, amb la forma bona (`FORMAT_DATA`: Fàbula no l'entendria), i una que no s'entén (`DATA_NO_VALIDA`).
 - **Coherència** (només personatges, per les metadades: on surten, el POV o `personatges`):
   - **Dos llocs el mateix dia**: un personatge en unitats amb una data d'un dia exacte (`AAAA-MM-DD`) i amb `lloc`, el mateix dia en llocs diferents (els llocs es comparen com a la taula: la fitxa o el nom). Un avís a la primera unitat de cada lloc nou d'aquell dia, que diu el primer lloc i la seva unitat. Un mes o un any no és prou precís per avisar.
   - **Naixement i mort**: claus opcionals de la capçalera de la fitxa del personatge, `naixement:` i `mort:`, amb el format de `data` (`AAAA`, `AAAA-MM` o `AAAA-MM-DD`). Noto només les llegeix; la plantilla de fàbrica del personatge (`personatge.md`, també la castellana) les porta buides, i buides no compten (2026-12-11, demanat per l'usuari). Totes les dates són intervals (§26): una unitat és **abans de néixer** si s'acaba abans que comenci el naixement, i **després de morir** si comença després que s'acabi la mort. Així, una escena de `1936-08` amb `mort: 1936-08-15` no avisa.
@@ -535,7 +547,7 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 `noto/nucli/cronologia.py` i l'outliner (`noto/ui/outliner.py`, botó *Línia &temporal*). Només llegeix. Les mateixes regles que Fàbula (`fabula/timeline.c`, `timeline_build`; a Fàbula, l'acció de la línia temporal de la vista del projecte), contrastades el 2026-12-06:
 
 - **Unitats**: cada escena del manuscrit i, si un capítol no en té, el capítol. Es numeren en l'ordre del text.
-- **Data**: la metadada `data` de l'escena o, si no en diu, la del capítol (§5). `AAAA`, `AAAA-MM` o `AAAA-MM-DD` és un interval de dies: tot l'any, tot el mes o el dia. Una data que no s'entén (o un dia que no existeix, com el 30 de febrer) es marca com a no vàlida i va amb les que no en tenen.
+- **Data**: la metadada `data` de l'escena o, si no en diu, la del capítol (§5). `AAAA`, `AAAA-MM` o `AAAA-MM-DD` és un interval de dies: tot l'any, tot el mes o el dia. Una data que no s'entén (o un dia que no existeix, com el 30 de febrer) es marca com a no vàlida i va amb les que no en tenen. Noto entén també les formes de §5 bis (Fàbula no: hi divergeix).
 - **Ordre**: primer les que tenen data, per l'inici de l'interval; si comencen el mateix dia, primer la que acaba abans (`1936-07-01` va abans que `1936-07`); si és igual, en l'ordre del text. Al final, les que no tenen data (o no vàlida), en l'ordre del text.
 - **Salt enrere** (↶): seguint el text, una unitat datada que s'acaba abans de l'inici més tardà de les anteriors. És on el lector torna enrere en el temps (un record, un flashback).
 - **Resum**: quantes tenen data, quantes no, i quants salts enrere.

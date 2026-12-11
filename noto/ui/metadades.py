@@ -35,8 +35,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import dates
 from ..nucli import metadades as md
-from ..nucli.escenes import data_valida
 from ..nucli.projecte import Capitol, Projecte
 from .camps import CampLlista, TriaData
 
@@ -299,9 +299,10 @@ class PanellMetadades(QScrollArea):
 
     @staticmethod
     def _avis_data(valor: str) -> str:
-        if not valor.strip() or data_valida(valor):
+        if not valor.strip() or dates.iso(valor) is not None:
             return ""
-        return "⚠ " + html.escape(_("Ha de ser AAAA, AAAA-MM o AAAA-MM-DD (o tria-la al calendari)."), quote=False)
+        return "⚠ " + html.escape(_("No és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657, "
+                                    "només el mes o l'any, o tria-la al calendari."), quote=False)
 
     def _avis_fitxa(self, camp: str, valor: str) -> str:
         """`«Joan» no té fitxa. Crea-la`, si el POV o el lloc no és cap fitxa del projecte."""

@@ -10,6 +10,7 @@ import calendar
 from datetime import date, timedelta
 
 from ..i18n import _, ngettext
+from . import dates
 from .projecte import DiaDiari, Projecte
 
 SENSE_ESTAT = ""
@@ -139,8 +140,9 @@ class Previsio:
 
 
 def data_limit(text: str | None) -> date | None:
-    """`AAAA-MM-DD`; `AAAA-MM`, el darrer dia del mes; `AAAA`, el 31 de desembre."""
-    text = (text or "").strip()
+    """`AAAA-MM-DD`; `AAAA-MM`, el darrer dia del mes; `AAAA`, el 31 de desembre (i les altres
+    formes de `dates.iso`)."""
+    text = dates.iso(text or "") or ""
     try:
         if len(text) == 10:
             return date.fromisoformat(text)

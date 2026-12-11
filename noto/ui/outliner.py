@@ -352,7 +352,7 @@ class Outliner(QWidget):
             # Text, perquè el model ho pugui comparar: inici, fi i ordre; les sense data, al final.
             data.setData(f"{m.inici:08d}{m.fi:08d}{m.ordre:06d}" if m.datat else f"9{m.ordre:021d}", ROL_ORDENA)
             if m.no_valida:
-                data.setToolTip(_("Data no vàlida: ha de ser AAAA, AAAA-MM o AAAA-MM-DD"))
+                data.setToolTip(_("No és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657"))
                 font = data.font()
                 font.setUnderline(True)
                 data.setFont(font)

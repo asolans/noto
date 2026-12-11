@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import cronologia, enllacos, gestio, vault
+from . import dates, enllacos, gestio, vault
 from .document import Document
 from .gestio import CalDesar
 from .marques import zones as calcula_zones
@@ -119,8 +119,9 @@ def text_portat(text: str, nom: str, titol: str, sencera: bool = True) -> tuple[
 
 def dates_de_vida(text: str) -> dict[str, str]:
     """`naixement` i `mort` de la capçalera d'una nota (§22): la primera clau de `CLAUS_VIDA` que
-    hi és (sense majúscules ni accents) i comença amb una data (`AAAA`, `AAAA-MM` o `AAAA-MM-DD`;
-    la resta, com l'hora d'una data d'Obsidian, se'n va). També dins de `[[…]]`."""
+    hi és (sense majúscules ni accents) i és una data que entén Noto (`dates.iso`: `1657-10-01`,
+    `01/10/1657`, `1 d'octubre de 1657`…) o comença amb `AAAA-MM-DD` (l'hora d'una data
+    d'Obsidian se'n va). També dins de `[[…]]`. S'escriu a la forma del fitxer."""
     cap = Document.de_text(text).capcalera
     if not cap.existeix:
         return {}
@@ -132,10 +133,12 @@ def dates_de_vida(text: str) -> dict[str, str]:
         for c in claus:
             if c not in per_slug:
                 continue
-            valor = (cap.text_de(per_slug[c]) or "").strip().removeprefix("[[").strip()
-            m = _RE_DATA.match(valor)
-            if m and cronologia.interval(m.group()) is not None:
-                resultat[desti] = m.group()
+            valor = (cap.text_de(per_slug[c]) or "").strip().removeprefix("[[").removesuffix("]]").strip()
+            data = dates.iso(valor)
+            if data is None and (m := _RE_DATA.match(valor)):
+                data = dates.iso(m.group())  # una data amb hora: 1915-07-20T10:00
+            if data is not None:
+                resultat[desti] = data
                 break
     return resultat
 

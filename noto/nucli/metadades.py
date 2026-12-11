@@ -14,7 +14,8 @@ from ..i18n import _
 from . import fitxer, versions
 from .document import Document
 from .escenes import CAMPS as CAMPS_ESCENA
-from .escenes import Escena, analitza, data_valida
+from . import dates
+from .escenes import Escena, analitza
 from .gestio import CalDesar
 from .projecte import CapitolTancat
 from .text import salt_de
@@ -52,8 +53,12 @@ def normalitza(camp: str, valor, escena: bool = False):
     valor = " ".join(str(valor).split())
     if not valor:
         return ""
-    if camp == "data" and not data_valida(valor):
-        raise ValorNoValid(_("la data ha de ser AAAA, AAAA-MM o AAAA-MM-DD: {}").format(valor))
+    if camp == "data":
+        # S'escriu a la forma del fitxer, la que entén Fàbula (§5 bis), encara que s'escrigui d'una altra manera.
+        if dates.iso(valor) is None:
+            raise ValorNoValid(_("no és una data: {} (escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657; "
+                                 "o només el mes o l'any)").format(valor))
+        valor = dates.iso(valor)
     if camp == "objectiu":
         if not valor.isdigit() or int(valor) <= 0:
             raise ValorNoValid(_("l'objectiu ha de ser un nombre de paraules: {}").format(valor))

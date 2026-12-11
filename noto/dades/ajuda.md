@@ -149,7 +149,10 @@ Metadades de l'escena…*, o el botó dret de l'editor dins d'una escena, l'obre
 del cursor. Al panell:
 
 - La **data** es pot triar al calendari (el botó del costat). A sota hi tries quina part se'n
-  vol: el dia, només el mes o només l'any, si no se sap exactament quan passa.
+  vol: el dia, només el mes o només l'any, si no se sap exactament quan passa. També es pot
+  escriure com vulguis: `01/10/1657`, `1-10-1657`, `1 d'octubre de 1657`, `octubre de 1657`…
+  Al fitxer es desa com `1657-10-01`, la forma que entén Fàbula. Noto també entén les que ja
+  hi són d'una altra manera; *Revisa*, a les estadístiques, diu quines són.
 - Els **personatges** són etiquetes. La creu en treu un; per afegir-ne, escriu el nom al
   final (es completa amb les fitxes) i prem Retorn o escriu una coma. Retrocés, amb el camp
   buit, treu l'últim. La fletxa del costat té la llista de fitxes per marcar-les.

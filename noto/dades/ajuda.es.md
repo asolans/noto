@@ -154,6 +154,10 @@ cursor. En el panel:
 
 - La **fecha** se puede elegir en el calendario (el botón de al lado). Debajo eliges qué
   parte se quiere: el día, solo el mes o solo el año, si no se sabe exactamente cuándo pasa.
+  También se puede escribir como quieras: `01/10/1657`, `1-10-1657`, `1 de octubre de 1657`,
+  `octubre de 1657`… En el fichero se guarda como `1657-10-01`, la forma que entiende Fàbula.
+  Noto también entiende las que ya están de otra manera; *Revisar*, en las estadísticas, dice
+  cuáles son.
 - Los **personajes** son etiquetas. La cruz quita uno; para añadir otro, escribe el nombre al
   final (se completa con las fichas) y pulsa Intro o escribe una coma. Retroceso, con el
   campo vacío, quita el último. La flecha de al lado tiene la lista de fichas para marcarlas.

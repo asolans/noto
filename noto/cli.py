@@ -50,6 +50,11 @@ def _resum_historia(p: Projecte) -> None:
             ngettext("{} salt enrere", "{} salts enrere", len(t.salts)).format(len(t.salts))))
 
 
+def _on_es(d: "historia.Discrepancia") -> str:
+    """L'escena o, si la data és del capítol, el capítol."""
+    return _("al capítol {}").format(d.unitat.capitol.titol) if d.heretat else _("a {}").format(d.unitat.nom)
+
+
 def _avisos_coherencia(p: Projecte) -> list[str]:
     """Les incoherències de les metadades dels personatges (§18 bis)."""
     avisos = []
@@ -59,6 +64,10 @@ def _avisos_coherencia(p: Projecte) -> list[str]:
                 nom=d.nom, data=d.data, lloc=d.lloc, escena=d.unitat.nom, altre=d.altre_lloc, altra=d.altra.nom))
         elif d.tipus == historia.ABANS_DE_NEIXER:
             avisos.append(_("{} surt abans de néixer ({}): {}").format(d.nom, d.data, d.unitat.nom))
+        elif d.tipus == historia.FORMAT_DATA:
+            avisos.append(_("data que Fàbula no entén {}: «{}» (escriu {})").format(_on_es(d), d.data, d.forma))
+        elif d.tipus == historia.DATA_NO_VALIDA:
+            avisos.append(_("data que no s'entén {}: «{}»").format(_on_es(d), d.data))
         elif d.tipus == historia.DESPRES_DE_MORIR:
             avisos.append(_("{} surt després de morir ({}): {}").format(d.nom, d.data, d.unitat.nom))
         else:

@@ -149,6 +149,20 @@ class Casos(AmbCopia):
         # «Dolor sit amet» és el 19 a El pou; «B» hi torna (pel seu àlies); «C» no és d'un dia exacte.
         self.assertEqual(vist, [("S › A", "Neus Roig", "Mas Roig", "Lorem ipsum › Dolor sit amet", "El pou")])
 
+    def test_dates_que_fabula_no_entén(self):
+        p = self.escriu("---\ndata: juliol de 1936\n---\n# S\n\n### A\n<!-- data: 19/07/1936 -->\n\nx\n\n"
+                        "### B\n\ny\n\n### C\n<!-- data: l'estiu -->\n\nz\n")
+        hi = h.Historia(p)
+        vist = [(d.unitat.nom, d.tipus, d.data, d.forma, d.heretat) for d in hi.incoherencies()
+                if d.tipus in (h.FORMAT_DATA, h.DATA_NO_VALIDA)]
+        self.assertEqual(vist, [
+            ("S › A", h.FORMAT_DATA, "juliol de 1936", "1936-07", True),  # la del capítol, una vegada
+            ("S › A", h.FORMAT_DATA, "19/07/1936", "1936-07-19", False),
+            ("S › C", h.DATA_NO_VALIDA, "l'estiu", "", False),
+        ])
+        # Noto les fa servir igualment: B hereta el juliol del capítol.
+        self.assertEqual(hi.temps().no_valides, 1)
+
     def test_sense_dates(self):
         hi = h.Historia(Projecte.obre(self.projecte))
         hi.unitats = [u for u in hi.unitats if not u.data]

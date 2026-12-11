@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from .dates import iso
 from .projecte import Capitol, Projecte
 
 _RE = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
@@ -45,8 +46,10 @@ class Resum:
 
 
 def interval(text: str) -> tuple[int, int] | None:
-    """`AAAA`, `AAAA-MM` o `AAAA-MM-DD` com a interval de dies (ordinals); None si no s'entén."""
-    m = _RE.fullmatch(text.strip())
+    """`AAAA`, `AAAA-MM` o `AAAA-MM-DD` com a interval de dies (ordinals); None si no s'entén.
+    També les altres formes que entén Noto (`dates.iso`: `01-10-1657`, `1 d'octubre de 1657`…)."""
+    text = iso(text) or ""
+    m = _RE.fullmatch(text)
     if not m:
         return None
     try:
