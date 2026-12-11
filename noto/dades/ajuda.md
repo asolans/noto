@@ -91,7 +91,9 @@ La pestanya **Revisa** diu on les metadades i el text no lliguen: un personatge 
 que l'escena no esmenta (si no n'és el POV), o un que el text esmenta diverses vegades i no hi
 és. També les incoherències: un personatge a dos llocs el mateix dia (amb dates d'un dia
 exacte) i, si la seva fitxa diu `naixement:` o `mort:` (per exemple, `naixement: 1915-07-20`),
-on surt abans de néixer o després de morir. Amb el naixement, la taula de personatges en diu
+on surt abans de néixer o després de morir. La plantilla de personatge ja hi porta les dues
+claus buides, i en portar una nota del vault a Personatges s'omplen amb les dates de la seva
+capçalera (`naixement`, `born`, `birth date`, `mort`, `death`, `defunció`…). Amb el naixement, la taula de personatges en diu
 l'edat. Amb doble clic a una escena de qualsevol taula, o un clic a la franja, l'editor hi va.
 `noto resum` també avisa de les incoherències.
 

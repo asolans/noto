@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import enllacos, gestio, vault
+from . import cronologia, enllacos, gestio, vault
 from .document import Document
 from .gestio import CalDesar
 from .marques import zones as calcula_zones
@@ -20,12 +20,21 @@ from .projecte import MANUSCRIT, ORDRE_GRUPS, Capitol, Element, Fitxa, Projecte
 
 CLAU_ORIGEN = "origen"
 GRUP_PER_DEFECTE = "notes"
+GRUP_PERSONATGES = "personatges"
 # La primera carpeta de la nota (amb `slug`) → el grup on es proposa portar-la.
 GRUPS_PER_CARPETA = {
     "persones": "personatges", "persona": "personatges", "personatges": "personatges", "personatge": "personatges",
     "llocs": "llocs", "lloc": "llocs",
 }
 
+# Les claus de la nota (amb `slug`) d'on es treuen el naixement i la mort d'un personatge (§18 bis).
+CLAUS_VIDA = {
+    "naixement": ("naixement", "data-de-naixement", "nascut", "nascuda", "nacimiento", "fecha-de-nacimiento",
+                  "birth", "born", "birthdate", "birth-date", "date-of-birth", "dateofbirth"),
+    "mort": ("mort", "data-de-mort", "defuncio", "data-de-defuncio", "muerte", "fecha-de-muerte", "fallecimiento",
+             "death", "died", "deathdate", "death-date", "date-of-death", "dateofdeath"),
+}
+_RE_DATA = re.compile(r"\d{4}(?:-\d{2}(?:-\d{2})?)?")
 _RE_MD = re.compile(r"(?P<imatge>!?)\[(?P<text>[^\]\n]*)\]\((?P<desti><[^>\n]*>|[^)\s]*)(?:\s+\"[^\"\n]*\")?\)")
 _RE_ESQUEMA = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 _RE_TITOL = re.compile(r"\A(?:[ \t]*\r?\n)*#[ \t]+(?P<titol>[^\r\n]*?)[ \t#]*(?:\r?\n|\Z)(?:[ \t]*\r?\n)*")
@@ -108,6 +117,29 @@ def text_portat(text: str, nom: str, titol: str, sencera: bool = True) -> tuple[
     return cos, [a for a in alies if a.strip()], [t for t in etiquetes if t.strip()]
 
 
+def dates_de_vida(text: str) -> dict[str, str]:
+    """`naixement` i `mort` de la capçalera d'una nota (§22): la primera clau de `CLAUS_VIDA` que
+    hi és (sense majúscules ni accents) i comença amb una data (`AAAA`, `AAAA-MM` o `AAAA-MM-DD`;
+    la resta, com l'hora d'una data d'Obsidian, se'n va). També dins de `[[…]]`."""
+    cap = Document.de_text(text).capcalera
+    if not cap.existeix:
+        return {}
+    per_slug: dict[str, str] = {}
+    for clau in cap.claus():
+        per_slug.setdefault(slug(clau), clau)
+    resultat = {}
+    for desti, claus in CLAUS_VIDA.items():
+        for c in claus:
+            if c not in per_slug:
+                continue
+            valor = (cap.text_de(per_slug[c]) or "").strip().removeprefix("[[").strip()
+            m = _RE_DATA.match(valor)
+            if m and cronologia.interval(m.group()) is not None:
+                resultat[desti] = m.group()
+                break
+    return resultat
+
+
 def elements(p: Projecte) -> list[Element]:
     return [*p.capitols, *(f for fitxes in p.grups.values() for f in fitxes)]
 
@@ -136,6 +168,8 @@ def porta(p: Projecte, grup: str, titol: str, text: str, nom: str, origen: str,
     if grup == MANUSCRIT:
         return gestio.nou_capitol(p, titol, cos={"text": cos}, afegits=afegits)
     camps = {"alies": alies, "etiquetes": etiquetes}
+    if grup == GRUP_PERSONATGES and sencera:
+        afegits.update(dates_de_vida(text))  # al seu lloc si la plantilla les té; si no, al final
     return gestio.nova_fitxa(p, grup, titol, camps=camps, cos={"text": cos}, avui=avui, afegits=afegits)
 
 

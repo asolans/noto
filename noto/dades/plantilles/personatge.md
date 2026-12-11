@@ -1,6 +1,8 @@
 ---
 tipus: personatge
 alies: []
+naixement:
+mort:
 etiquetes: []
 ---
 

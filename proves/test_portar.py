@@ -69,6 +69,19 @@ class Text(unittest.TestCase):
         self.assertEqual(portar.sense_enllacos(text), text)
 
 
+class DatesDeVida(unittest.TestCase):
+    def test_claus_i_valors(self):
+        d = portar.dates_de_vida
+        self.assertEqual(d("---\nBorn: 1915-07-20\nDeath: \"[[1936-08-15]]\"\n---\nx"),
+                         {"naixement": "1915-07-20", "mort": "1936-08-15"})
+        # L'hora se'n va; una clau sense data es deixa i es mira la següent.
+        self.assertEqual(d("---\nDefunció: 1936-08-15T10:00\nnaixement: Londres, 1890\nbirth: 1890\n---\n"),
+                         {"naixement": "1890", "mort": "1936-08-15"})
+        self.assertEqual(d("---\nData de naixement: 1915-07\n---\n"), {"naixement": "1915-07"})
+        self.assertEqual(d("---\nmort: 1936-02-30\n---\n"), {})  # no és cap dia
+        self.assertEqual(d("Sense capçalera\n"), {})
+
+
 class Porta(AmbCopia):
     ORIGEN = "Persones/Barentsdr van der Maes, Barbertje.md"
 
@@ -78,6 +91,20 @@ class Porta(AmbCopia):
 
     def text(self, element):
         return element.cami.read_text(encoding="utf-8")
+
+    def test_naixement_i_mort(self):
+        nota = NOTA.replace("cssclass: ample\n", "born: 1610-03-02\nmort: 1667\n")
+        f = portar.porta(self.p, "personatges", "Barbertje", nota, "Barbertje", self.ORIGEN)
+        cap = f.capcalera
+        self.assertEqual((cap.text_de("naixement"), cap.text_de("mort")), ("1610-03-02", "1667"))
+        self.assertIn("naixement: 1610-03-02\nmort: 1667\netiquetes:", self.text(f))  # al lloc de la plantilla
+        # A un altre grup no hi van; i amb una plantilla del projecte que no les té, al final.
+        lloc = portar.porta(self.p, "llocs", "Delft", nota, "Delft", "Llocs/Delft.md")
+        self.assertIsNone(lloc.capcalera.text_de("naixement"))
+        (self.projecte / "plantilles" / "personatge.md").write_text(
+            "---\ntipus: personatge\n---\n\n# {{titol}}\n", encoding="utf-8", newline="")
+        f = portar.porta(self.p, "personatges", "Altra", nota, "Altra", "Persones/Altra.md")
+        self.assertRegex(self.text(f), r"origen: Persones/Altra.md\nnaixement: 1610-03-02\nmort: 1667\n---")
 
     def test_fitxa_de_personatge(self):
         f = portar.porta(self.p, "personatges", "Barbertje Barentsdr", NOTA,
@@ -90,6 +117,8 @@ class Porta(AmbCopia):
             f"id: {id_}\n"
             "tipus: personatge\n"
             "alies: [Bàrbara]\n"
+            "naixement:\n"  # la plantilla les porta buides
+            "mort:\n"
             "etiquetes: [dona, partera]\n"
             f"origen: {self.ORIGEN}\n"
             "---\n"

@@ -92,8 +92,10 @@ La pestaña **Revisar** dice dónde los metadatos y el texto no coinciden: un pe
 lista que la escena no menciona (si no es su POV), o uno que el texto menciona varias veces y
 no está. También las incoherencias: un personaje en dos lugares el mismo día (con fechas de un
 día exacto) y, si su ficha dice `naixement:` o `mort:` (por ejemplo, `naixement: 1915-07-20`;
-las claves van en catalán, como las demás del formato), dónde aparece antes de nacer o después
-de morir. Con el nacimiento, la tabla de personajes da su edad. Con doble clic en una escena de
+las claves van en catalán, como las demás del formato), dónde aparece antes de nacer o
+después de morir. La plantilla de personaje ya trae las dos claves vacías, y al llevar una nota
+del vault a Personajes se rellenan con las fechas de su cabecera (`nacimiento`, `born`,
+`birth date`, `muerte`, `death`…). Con el nacimiento, la tabla de personajes da su edad. Con doble clic en una escena de
 cualquier tabla, o un clic en la franja, el editor va allí. `noto resum` también avisa de las
 incoherencias.
 
