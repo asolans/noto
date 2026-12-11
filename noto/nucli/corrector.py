@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import functools
 import os
 import re
 import sys
@@ -100,15 +101,67 @@ def carpetes_diccionaris() -> list[Path]:
 
 def troba_diccionari(idioma: str) -> tuple[Path, Path] | None:
     """Els fitxers `.aff` i `.dic` d'un idioma (`ca`, `es`, `ca_ES`…)."""
-    idioma = idioma.strip().replace("-", "_")
-    base = idioma.split("_")[0].lower()
-    noms = list(dict.fromkeys([idioma, *_ALTERNATIVES.get(base, [])]))
+    idioma = idioma.strip()
+    base = idioma.replace("-", "_").split("_")[0].lower()
+    # Tal com és primer (`ca_ES-valencia`), després amb `_` (`en-GB` → `en_GB`).
+    noms = list(dict.fromkeys([idioma, idioma.replace("-", "_"), *_ALTERNATIVES.get(base, [])]))
     for carpeta in carpetes_diccionaris():
         for nom in noms:
             aff, dic = carpeta / f"{nom}.aff", carpeta / f"{nom}.dic"
             if aff.is_file() and dic.is_file():
                 return aff, dic
     return None
+
+
+def _real(cami: Path) -> Path:
+    try:
+        return cami.resolve()
+    except OSError:
+        return cami
+
+
+@functools.cache
+def disponibles() -> tuple[str, ...]:
+    """`idiomes_disponibles`, mirat un sol cop per sessió (`disponibles.cache_clear()` el refà)."""
+    return tuple(idiomes_disponibles())
+
+
+def idiomes_disponibles() -> list[str]:
+    """Els idiomes que tenen diccionari, un per fitxer: els noms que apunten al mateix
+    diccionari (`ca_ES` → `ca`, `es_MX` → `es_ES`) en surten una sola vegada, amb el nom del
+    fitxer real. Un nom d'una carpeta que té prioritat amaga el mateix nom de les altres."""
+    trobats: dict[Path, str] = {}
+    vistos: set[str] = set()
+    for carpeta in carpetes_diccionaris():
+        for aff in sorted(carpeta.glob("*.aff")):
+            nom = aff.stem
+            if nom in vistos or not aff.is_file() or not aff.with_suffix(".dic").is_file():
+                continue
+            vistos.add(nom)
+            real = _real(aff)
+            if real not in trobats or nom == real.stem:
+                trobats[real] = nom
+    return sorted(set(trobats.values()), key=str.lower)
+
+
+def mateix_diccionari(a: str, b: str) -> bool:
+    """Si els dos idiomes fan servir el mateix diccionari (`ca` i `ca_ES`), o si són el mateix
+    codi i no n'hi ha cap."""
+    da, db = troba_diccionari(a), troba_diccionari(b)
+    if da is None or db is None:
+        return a.strip() == b.strip()
+    return _real(da[0]) == _real(db[0])
+
+
+def idioma_seguent(actual: str, disponibles: list[str]) -> str | None:
+    """El que ve després d'`actual` a `disponibles` (en cercle), o el primer si `actual` no hi
+    és. None si no n'hi ha cap."""
+    if not disponibles:
+        return None
+    for i, nom in enumerate(disponibles):
+        if mateix_diccionari(nom, actual):
+            return disponibles[(i + 1) % len(disponibles)]
+    return disponibles[0]
 
 
 class Diccionari:

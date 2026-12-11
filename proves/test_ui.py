@@ -356,6 +356,43 @@ class Finestra(BaseFinestra):
         self.f._afegeix_al_diccionari("canço")
         self.assertEqual((self.projecte / "diccionari.txt").read_text(encoding="utf-8"), "canço\n")
 
+    def test_llengua_del_corrector_a_la_barra(self):
+        """Un clic al botó de la llengua (o Maj+F7) passa al diccionari següent i l'escriu a la
+        capçalera; la del projecte en treu la clau. Ctrl+Z la torna."""
+        from unittest import mock
+
+        from noto.nucli.document import Document
+
+        if corrector.troba_diccionari("ca") is None or corrector.troba_diccionari("es_ES") is None:
+            self.skipTest("no hi ha els diccionaris")
+        self.f._canvia_preferencia("corrector", True)
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        original = self.f.editor.text_cru()
+        b = self.f.b_idioma
+        self.assertTrue(b.isVisibleTo(self.f))
+        self.assertTrue(b.text().startswith("ca"))
+        with mock.patch.object(corrector, "disponibles", lambda: ("ca", "es_ES")):
+            b.click()
+            self.assertEqual(Document.de_text(self.f.editor.text_cru()).capcalera.text_de("idioma"), "es_ES")
+            self.assertTrue(b.text().startswith("es_ES"))
+            self.assertIs(self.f.editor.ressaltador.corrector, self.f._diccionaris["es_ES"])
+            self.f.accions["idioma_corrector"].trigger()  # torna al del projecte: sense clau
+            self.assertEqual(self.f.editor.text_cru(), original)
+            self.assertTrue(b.text().startswith("ca"))
+            self.f.editor.undo()  # Ctrl+Z: el corrector la segueix en el recompte
+            self.f._recompta()
+            self.assertTrue(b.text().startswith("es_ES"))
+            self.assertIs(self.f.editor.ressaltador.corrector, self.f._diccionaris["es_ES"])
+            # un capítol tancat no es toca
+            self.f.editor.setReadOnly(True)
+            text = self.f.editor.text_cru()
+            self.assertFalse(self.f.canvia_idioma_corrector())
+            self.assertEqual(self.f.editor.text_cru(), text)
+            self.f.editor.setReadOnly(False)
+        self.f._canvia_preferencia("corrector", False)
+        self.assertFalse(b.isVisibleTo(self.f))
+
     def test_menu_marques(self):
         c = self.capitol("5-proleg.md")
         self.f.obre_element(c)
@@ -3806,6 +3843,26 @@ class Estadistiques(BaseFinestra):
         self.assertIn("La història va de 1936-07-18", d.l_temps.text())
         self.assertEqual(d.t_elipsis.item(0, 2).text(), "12")
         self.assertEqual(d.t_periodes.rowCount(), 2)
+        d.close()
+
+    def test_edat_en_una_data(self):
+        d = self.f.mostra_estadistiques()
+        self.assertFalse(hasattr(d, "t_edats"))  # cap fitxa no té naixement
+        d.close()
+        cami = self.projecte / "personatges" / "anna-puig.md"
+        cami.write_text(cami.read_text(encoding="utf-8").replace("---\n", "---\nnaixement: 1915-07-20\n", 1),
+                        encoding="utf-8", newline="")
+        self.f.obre_projecte(self.projecte)
+        d = self.f.mostra_estadistiques()
+        self.assertEqual(d.e_data_edat.text(), "1936-07-18")  # la primera data de la història
+        self.assertEqual([(d.t_edats.item(0, 0).text(), d.t_edats.item(0, 1).text())], [("Anna Puig", "20")])
+        d.e_data_edat.setText("1910")
+        self.assertEqual(d.t_edats.item(0, 2).text(), "encara no ha nascut")
+        d.e_data_edat.setText("1 d'octubre de 1950")
+        self.assertEqual(d.t_edats.item(0, 1).text(), "35")
+        d.e_data_edat.setText("algun dia")
+        self.assertEqual(d.t_edats.rowCount(), 0)
+        self.assertEqual(d.l_data_edat.text(), "Aquesta data no s'entén.")
         d.close()
 
     def test_el_text_de_l_editor_i_anar_a_l_escena(self):

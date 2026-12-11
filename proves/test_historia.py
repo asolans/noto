@@ -130,6 +130,25 @@ class Casos(AmbCopia):
         self.assertEqual(vist, [("S › A", h.DESPRES_DE_MORIR, "1936-08-15")])
         self.assertEqual(h.anys(cr.interval("1915-07-20")[0], cr.interval("1936-07-19")[0]), 20)
 
+    def test_edat_en_una_data(self):
+        self.fitxa("anna-puig.md", "naixement: 1915-07-20\nmort: 1936-08-15\n")
+        self.fitxa("neus-roig.md", "naixement: 1920\n")
+        hi = h.Historia(Projecte.obre(self.projecte))
+
+        def edats(data):
+            return [(e.nom, e.estat, e.edat) for e in hi.edats_en(data)]
+
+        self.assertEqual(edats("1936-07-19"), [("Anna Puig", h.VIU, (20, 20)), ("Neus Roig", h.VIU, (15, 16))])
+        self.assertEqual(edats("19/07/1936"), edats("1936-07-19"))  # les formes de §5 bis
+        # Tot el 1936: abans o després de l'aniversari; la Neus, de 15 a 16 anys.
+        self.assertEqual(edats("1936")[1], ("Neus Roig", h.VIU, (15, 16)))
+        self.assertEqual(edats("1940"), [("Anna Puig", h.MORT_JA, (21, 21)), ("Neus Roig", h.VIU, (19, 20))])
+        self.assertEqual(edats("1918"), [("Anna Puig", h.VIU, (2, 3)), ("Neus Roig", h.NO_NASCUT, None)])
+        self.assertEqual(edats("1920-01")[1], ("Neus Roig", h.VIU, (0, 0)))  # pot ser que no hagi nascut
+        self.assertIsNone(hi.edats_en("demà"))
+        self.assertIsNone(hi.edats_en(""))
+        self.assertEqual(hi.data_inicial(), "1936-07-18")
+
     def test_abans_de_neixer_i_data_de_fitxa_no_valida(self):
         self.fitxa("anna-puig.md", "naixement: 1937\n")
         self.fitxa("neus-roig.md", "mort: a la guerra\n")

@@ -59,6 +59,11 @@ confirmarlo y con una copia de cada archivo en `.versions/`. Quitar un estado de
 no cambia ningún archivo: lo que lo usaba lo conserva y se muestra como desconocido. La
 lista no puede quedar vacía. Fàbula hace lo mismo con la tecla D.
 
+Un documento puede tener otro idioma para el corrector: lo dice el botón de la barra de estado
+(`ca`, `es_ES`…). Un clic (o Mayús+F7) pasa al diccionario siguiente de los instalados y lo
+escribe en la cabecera del documento (`idioma: es_ES`); cuando vuelve al del proyecto, la clave
+desaparece. Se deshace con Ctrl+Z.
+
 ## Estadísticas
 
 *Proyecto → Estadísticas…* muestra el diario de escritura: las palabras de hoy, de los
@@ -95,7 +100,8 @@ día exacto) y, si su ficha dice `naixement:` o `mort:` (por ejemplo, `naixement
 las claves van en catalán, como las demás del formato), dónde aparece antes de nacer o
 después de morir. La plantilla de personaje ya trae las dos claves vacías, y al llevar una nota
 del vault a Personajes se rellenan con las fechas de su cabecera (`nacimiento`, `born`,
-`birth date`, `muerte`, `death`…). Con el nacimiento, la tabla de personajes da su edad. Con doble clic en una escena de
+`birth date`, `muerte`, `death`…). Con el nacimiento, la tabla de personajes da su edad, y debajo, en *Qué edad tienen*, se escribe (o se elige en el calendario) una fecha y
+se ve la edad de cada uno, si aún no ha nacido o si ya ha muerto. Con doble clic en una escena de
 cualquier tabla, o un clic en la franja, el editor va allí. `noto resum` también avisa de las
 incoherencias.
 

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
@@ -35,6 +36,7 @@ from ..i18n import N_, _, ngettext
 from ..nucli import estadistiques as est
 from ..nucli import historia
 from ..nucli.projecte import Projecte
+from .camps import TriaData
 from .divisor import Divisor
 
 PERIODES = ((30, N_("Els darrers 30 dies")), (90, N_("Els darrers 90 dies")), (365, N_("El darrer any")),
@@ -539,7 +541,12 @@ class DialegEstadistiques(QDialog):
         divisor = Divisor(Qt.Orientation.Vertical)
         for titol, taula in ((None, self.t_personatges), (_("Qui coincideix amb qui"), self.t_parelles)):
             divisor.addWidget(_amb_titol(titol, taula))
-        divisor.setSizes([300, 160])
+        mides = [300, 160]
+        if any(f.fitxa is not None and f.fitxa.capcalera.text_de(historia.NAIXEMENT)
+               for f in files):
+            divisor.addWidget(_amb_titol(_("Quina edat tenen"), self._edats_en_data()))
+            mides.append(160)
+        divisor.setSizes(mides)
         w = QWidget()
         capsa = QVBoxLayout(w)
         capsa.addWidget(self.l_personatges)
@@ -548,6 +555,43 @@ class DialegEstadistiques(QDialog):
         capsa.addWidget(self._sense(_("Un personatge surt a una escena si n'és el POV o és a la llista de personatges, "
                                       "seus o heretats del capítol.")))
         return w
+
+    def _edats_en_data(self) -> QWidget:
+        """Una data (escrita, o triada al calendari) i l'edat que hi té cada personatge amb
+        `naixement:` a la fitxa (§18 bis)."""
+        self.e_data_edat = QLineEdit(self.historia.data_inicial())
+        self.e_data_edat.setPlaceholderText(_("1936-07-18, 07/1936, 1936…"))
+        self.e_data_edat.setToolTip(_("La data en què es vol saber l'edat dels personatges: un dia, un mes o un any"))
+        tria = TriaData(self.e_data_edat)
+        tria.triada.connect(self.e_data_edat.setText)
+        self.l_data_edat = QLabel()
+        self.l_data_edat.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        self.t_edats = _taula_noms([_("Personatge"), _("Edat"), ""], (), {})
+        self.e_data_edat.textChanged.connect(self.mostra_edats)
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel(_("En la data:")))
+        fila.addWidget(self.e_data_edat)
+        fila.addWidget(tria)
+        fila.addWidget(self.l_data_edat, 1)
+        w = QWidget()
+        capsa = QVBoxLayout(w)
+        capsa.setContentsMargins(0, 0, 0, 0)
+        capsa.addLayout(fila)
+        capsa.addWidget(self.t_edats, 1)
+        self.mostra_edats()
+        return w
+
+    def mostra_edats(self) -> None:
+        text = self.e_data_edat.text()
+        edats = self.historia.edats_en(text)
+        if edats is None:
+            self.l_data_edat.setText(_("Aquesta data no s'entén.") if text.strip() else "")
+            _omple(self.t_edats, [])
+            return
+        self.l_data_edat.setText("")
+        estats = {historia.NO_NASCUT: _("encara no ha nascut"), historia.MORT_JA: _("ja és mort (l'edat, en morir)"),
+                  historia.VIU: ""}
+        _omple(self.t_edats, [[QTableWidgetItem(e.nom), _edat(e.edat), _text(estats[e.estat])] for e in edats])
 
     def _pestanya_llocs(self) -> QWidget:
         files = self.historia.llocs()

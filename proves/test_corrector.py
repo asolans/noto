@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from noto.nucli import corrector
@@ -53,6 +54,46 @@ class DiccionarisPropis(unittest.TestCase):
                                      corrector.DICCIONARIS_PROPIS / f"{nom}.dic")
             self.assertTrue(d.es_correcta(bona), nom)
             self.assertFalse(d.es_correcta(dolenta), nom)
+
+
+class Disponibles(unittest.TestCase):
+    """Els idiomes que es poden triar a la barra d'estat: un per diccionari."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        d = Path(self.tmp.name)
+        for nom in ("ca", "es_ES", "en_US"):
+            for ext in (".aff", ".dic"):
+                (d / f"{nom}{ext}").write_text("", encoding="utf-8", newline="\n")
+        for nom, real in (("ca_ES", "ca"), ("es_MX", "es_ES"), ("es_AR", "es_ES")):
+            for ext in (".aff", ".dic"):
+                try:
+                    (d / f"{nom}{ext}").symlink_to(d / f"{real}{ext}")
+                except OSError:
+                    self.skipTest("sense enllaços simbòlics")
+        (d / "fr.aff").write_text("", encoding="utf-8", newline="\n")  # sense .dic: no compta
+        self.carpetes = mock.patch.object(corrector, "carpetes_diccionaris", lambda: [d])
+        self.carpetes.start()
+        self.addCleanup(self.carpetes.stop)
+
+    def test_un_per_fitxer(self):
+        self.assertEqual(corrector.idiomes_disponibles(), ["ca", "en_US", "es_ES"])
+
+    def test_seguent(self):
+        disp = corrector.idiomes_disponibles()
+        self.assertEqual(corrector.idioma_seguent("ca", disp), "en_US")
+        self.assertEqual(corrector.idioma_seguent("ca_ES", disp), "en_US")  # el mateix diccionari
+        self.assertEqual(corrector.idioma_seguent("es", disp), "ca")  # `es` → es_ES, el darrer
+        self.assertEqual(corrector.idioma_seguent("eo", disp), "ca")  # no n'hi ha: el primer
+        self.assertIsNone(corrector.idioma_seguent("ca", []))
+
+    def test_nom_amb_guionet(self):
+        d = corrector.carpetes_diccionaris()[0]
+        for ext in (".aff", ".dic"):
+            (d / f"ca_ES-valencia{ext}").write_text("", encoding="utf-8", newline="\n")
+        self.assertEqual(corrector.troba_diccionari("ca_ES-valencia")[0].name, "ca_ES-valencia.aff")
+        self.assertIn("ca_ES-valencia", corrector.idiomes_disponibles())
 
 
 @unittest.skipIf(CATALA is None, "no hi ha Hunspell o el diccionari català")

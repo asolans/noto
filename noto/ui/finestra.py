@@ -421,12 +421,15 @@ class FinestraPrincipal(QMainWindow):
         self.l_paraules.setMinimumWidth(self.fontMetrics().horizontalAdvance("000.000 paraules") + 16)
         self.l_paraules.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.l_estat = QLabel()
-        self.l_idioma = QLabel()
+        # La llengua del corrector; un clic passa a la del diccionari següent (`idioma:` a la capçalera).
+        self.b_idioma = QToolButton(autoRaise=True, focusPolicy=Qt.FocusPolicy.NoFocus)
+        self.b_idioma.clicked.connect(self.canvia_idioma_corrector)
+        self.b_idioma.hide()
         # El desplaçament de la màquina d'escriure, com a Phileas; un clic el canvia.
         self.b_maquina = QToolButton(autoRaise=True, focusPolicy=Qt.FocusPolicy.NoFocus)
         self.b_maquina.clicked.connect(self.canvia_maquina_mode)
         self.statusBar().addPermanentWidget(self.b_maquina)
-        self.statusBar().addPermanentWidget(self.l_idioma)
+        self.statusBar().addPermanentWidget(self.b_idioma)
         self.statusBar().addPermanentWidget(self.l_estat)
         self.statusBar().addPermanentWidget(self.l_paraules)
 
@@ -614,6 +617,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_corrector = accio(
             "corrector", _("Corrector &ortogràfic"), ["F7"],
             lambda v: self._canvia_preferencia("corrector", v), edita, checkable=True,
+        )
+        self.a_idioma_corrector = accio(
+            "idioma_corrector", _("Canvia la &llengua del corrector"), ["Shift+F7"],
+            self.canvia_idioma_corrector, edita,
         )
         self.a_tancat = accio("edita_tancat", _("Perm&et editar el capítol tancat…"), [],
                               self._demana_editar_tancat, edita)
@@ -5920,13 +5927,17 @@ class FinestraPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ corrector
 
+    def _idioma_heretat(self) -> str:
+        """L'idioma del document que no en diu cap: el del projecte o el de les preferències."""
+        return ((self.projecte.idioma if self.projecte else None) or self.prefs.idioma_per_defecte()).strip()
+
     def _idioma(self) -> str:
         propi = self.element.capcalera.text_de("idioma") if self.element else None
-        return (propi or (self.projecte.idioma if self.projecte else None) or self.prefs.idioma_per_defecte()).strip()
+        return (propi or "").strip() or self._idioma_heretat()
 
     def _corrector(self) -> corr.Diccionari | None:
         if self.element is None or not self.prefs.corrector:
-            self.l_idioma.clear()
+            self.b_idioma.hide()
             return None
         idioma = self._idioma()
         if idioma not in self._diccionaris:
@@ -5939,8 +5950,41 @@ class FinestraPrincipal(QMainWindow):
                 self.statusBar().showMessage(_("Corrector no disponible: {}").format(e), 8000)
             self._diccionaris[idioma] = d
         d = self._diccionaris[idioma]
-        self.l_idioma.setText(idioma if d else f"{idioma} ✗")
+        self.b_idioma.setText(idioma if d else f"{idioma} ✗")
+        self.b_idioma.setToolTip(_("Llengua del corrector. Un clic (o Maj+F7) passa a la del diccionari "
+                                   "següent ({}) i l'escriu a la capçalera del document (idioma:).").format(
+            ", ".join(corr.disponibles())))
+        self.b_idioma.show()
         return d
+
+    def _pot_canviar_idioma(self) -> bool:
+        return (self.element is not None and self.prefs.corrector and not self.editor.isReadOnly()
+                and self.projecte is not None)
+
+    def canvia_idioma_corrector(self) -> bool:
+        """Posa a la capçalera del document (`idioma:`) la llengua del diccionari següent, en un
+        sol pas de desfer. Si és la del projecte, en treu la clau: el document la torna a heretar."""
+        if not self._pot_canviar_idioma():
+            return False
+        nou = corr.idioma_seguent(self._idioma(), list(corr.disponibles()))
+        if nou is None:
+            self.statusBar().showMessage(_("No hi ha cap diccionari instal·lat."), 8000)
+            return False
+        doc = Document.de_text(self.editor.text_cru())
+        try:
+            if corr.mateix_diccionari(nou, self._idioma_heretat()):
+                doc.capcalera.treu("idioma")
+            else:
+                doc.capcalera.posa("idioma", nou)
+        except (ValueError, ClauNoInterpretada) as e:
+            if isinstance(e, ClauNoInterpretada):
+                e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
+            self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
+            return False
+        self._substitueix_text(doc.text())
+        self._sincronitza_model()
+        self.editor.posa_corrector(self._corrector())
+        return True
 
     def _afegeix_al_diccionari(self, paraula: str) -> None:
         if self.projecte is None:
@@ -6006,6 +6050,7 @@ class FinestraPrincipal(QMainWindow):
             return
         if self.editor.document().isModified():
             self._sincronitza_model()
+            self.editor.posa_corrector(self._corrector())  # per si ha canviat `idioma:` (Ctrl+Z)
         if isinstance(self.element, Capitol):
             recompte = self.element.recompte()
             n = recompte[0]

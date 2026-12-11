@@ -1527,8 +1527,36 @@ msgid "Qui coincideix amb qui"
 msgstr "Quién coincide con quién"
 
 #: noto/ui/estadistiques.py
+msgid "Quina edat tenen"
+msgstr "Qué edad tienen"
+
+#: noto/ui/estadistiques.py
 msgid "Un personatge surt a una escena si n'és el POV o és a la llista de personatges, seus o heretats del capítol."
 msgstr "Un personaje aparece en una escena si es su POV o está en la lista de personajes, propios o heredados del capítulo."
+
+#: noto/ui/estadistiques.py
+msgid "1936-07-18, 07/1936, 1936…"
+msgstr "1936-07-18, 07/1936, 1936…"
+
+#: noto/ui/estadistiques.py
+msgid "La data en què es vol saber l'edat dels personatges: un dia, un mes o un any"
+msgstr "La fecha en la que se quiere saber la edad de los personajes: un día, un mes o un año"
+
+#: noto/ui/estadistiques.py
+msgid "En la data:"
+msgstr "En la fecha:"
+
+#: noto/ui/estadistiques.py
+msgid "Aquesta data no s'entén."
+msgstr "Esta fecha no se entiende."
+
+#: noto/ui/estadistiques.py
+msgid "encara no ha nascut"
+msgstr "aún no ha nacido"
+
+#: noto/ui/estadistiques.py
+msgid "ja és mort (l'edat, en morir)"
+msgstr "ya ha muerto (la edad, al morir)"
 
 #: noto/ui/estadistiques.py
 msgid "El lloc"
@@ -1924,6 +1952,10 @@ msgstr "&Tipografía automática (« » — … ’)"
 #: noto/ui/finestra.py
 msgid "Corrector &ortogràfic"
 msgstr "Corrector &ortográfico"
+
+#: noto/ui/finestra.py
+msgid "Canvia la &llengua del corrector"
+msgstr "Cambia el &idioma del corrector"
 
 #: noto/ui/finestra.py
 msgid "Perm&et editar el capítol tancat…"
@@ -3629,6 +3661,15 @@ msgstr "&Abrir el capítulo…"
 #, python-brace-format
 msgid "Corrector no disponible: {}"
 msgstr "Corrector no disponible: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Llengua del corrector. Un clic (o Maj+F7) passa a la del diccionari següent ({}) i l'escriu a la capçalera del document (idioma:)."
+msgstr "Idioma del corrector. Un clic (o Mayús+F7) pasa al del diccionario siguiente ({}) y lo escribe en la cabecera del documento (idioma:)."
+
+#: noto/ui/finestra.py
+msgid "No hi ha cap diccionari instal·lat."
+msgstr "No hay ningún diccionario instalado."
 
 #: noto/ui/finestra.py
 msgid "No s'ha pogut afegir la paraula"

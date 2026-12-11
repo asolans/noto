@@ -29,6 +29,8 @@ DOS_LLOCS, ABANS_DE_NEIXER, DESPRES_DE_MORIR, DATA_FITXA = "dos_llocs", "abans_d
 # Dates de les metadades: una que Fàbula no entén (però Noto sí, §5 bis) i una que no s'entén.
 FORMAT_DATA, DATA_NO_VALIDA = "format_data", "data_no_valida"
 NAIXEMENT, MORT = "naixement", "mort"  # claus de la capçalera de la fitxa d'un personatge
+# L'edat en una data (§18 bis): encara no ha nascut, viu, o ja és mort (l'edat, la de morir).
+NO_NASCUT, VIU, MORT_JA = "no_nascut", "viu", "mort"
 _OPCIONS = Opcions(majuscules=False, accents=False, paraula=True)
 
 
@@ -72,6 +74,17 @@ class Fila:
     escenes_mencio: int = 0  # unitats on s'esmenta
     clau: object = field(default=None, compare=False, repr=False)  # la de `_Noms`
     edat: tuple[int, int] | None = None  # la mínima i la màxima a les unitats datades (amb `naixement`)
+
+
+@dataclass(frozen=True)
+class EdatEnData:
+    """L'edat d'un personatge (amb `naixement:`) en una data: la mínima i la màxima, perquè les
+    dates són intervals. Si ja és mort, la que tenia en morir; si no ha nascut, cap."""
+
+    nom: str
+    fitxa: Element
+    estat: str  # NO_NASCUT, VIU o MORT_JA
+    edat: tuple[int, int] | None
 
 
 @dataclass(frozen=True)
@@ -220,6 +233,36 @@ class Historia:
             if iv is not None:
                 edats += [anys(naix[1], iv[0]), anys(naix[0], iv[1])]
         return (max(min(edats), 0), max(edats)) if edats else None
+
+    def edats_en(self, data: str) -> list[EdatEnData] | None:
+        """L'edat de cada personatge amb `naixement:` a la fitxa en una data (qualsevol forma de
+        §5 bis), pel títol. None si la data no s'entén. Ja és mort si la data comença després que
+        s'acabi `mort:`; no ha nascut si s'acaba abans que comenci el naixement."""
+        iv = cronologia.interval(data) if data and data.strip() else None
+        if iv is None:
+            return None
+        files = []
+        for fitxa in self.noms_personatges.fitxes:
+            naix = _interval_fitxa(fitxa, NAIXEMENT)
+            if naix is None:
+                continue
+            mort = _interval_fitxa(fitxa, MORT)
+            if iv[1] < naix[0]:
+                estat, fins = NO_NASCUT, None
+            elif mort is not None and iv[0] > mort[1]:
+                estat, fins = MORT_JA, mort
+            else:
+                estat, fins = VIU, iv
+            edat = None if fins is None else (max(anys(naix[1], fins[0]), 0), max(anys(naix[0], fins[1]), 0))
+            files.append(EdatEnData(fitxa.titol, fitxa, estat, edat))
+        return sorted(files, key=lambda f: normalitza(f.nom))
+
+    def data_inicial(self) -> str:
+        """La data per començar a preguntar edats: la de la primera unitat datada en ordre
+        cronològic, o buida."""
+        datades = [(iv, u.data) for u in self.unitats if u.data
+                   for iv in [cronologia.interval(u.data)] if iv is not None]
+        return dates.iso(min(datades)[1]) or "" if datades else ""
 
     def llocs(self) -> list[Fila]:
         """Cada fitxa de `llocs/` i cada `lloc` que no en té, amb els personatges que hi surten."""

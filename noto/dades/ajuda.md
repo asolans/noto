@@ -58,6 +58,11 @@ de confirmar-ho i amb una còpia de cada fitxer a `.versions/`. Treure un estat 
 no canvia cap fitxer: el que el feia servir el conserva i es mostra com a desconegut. La
 llista no pot quedar buida. Fàbula fa el mateix amb la tecla D.
 
+Un document pot tenir una altra llengua per al corrector: la diu el botó de la barra d'estat
+(`ca`, `es_ES`…). Un clic (o Maj+F7) passa al diccionari següent dels que hi ha instal·lats i
+l'escriu a la capçalera del document (`idioma: es_ES`); quan torna a la del projecte, la clau
+se'n va. Es desfà amb Ctrl+Z.
+
 ## Estadístiques
 
 *Projecte → Estadístiques…* mostra el diari d'escriptura: les paraules d'avui, dels darrers 7
@@ -94,7 +99,8 @@ exacte) i, si la seva fitxa diu `naixement:` o `mort:` (per exemple, `naixement:
 on surt abans de néixer o després de morir. La plantilla de personatge ja hi porta les dues
 claus buides, i en portar una nota del vault a Personatges s'omplen amb les dates de la seva
 capçalera (`naixement`, `born`, `birth date`, `mort`, `death`, `defunció`…). Amb el naixement, la taula de personatges en diu
-l'edat. Amb doble clic a una escena de qualsevol taula, o un clic a la franja, l'editor hi va.
+l'edat, i a sota, a *Quina edat tenen*, s'escriu (o es tria al calendari) una data i
+s'hi veu l'edat de cadascun, si encara no ha nascut o si ja és mort. Amb doble clic a una escena de qualsevol taula, o un clic a la franja, l'editor hi va.
 `noto resum` també avisa de les incoherències.
 
 A dalt de cada pestanya es diu quantes escenes tenen el camp: si en són poques, les xifres
