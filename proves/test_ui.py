@@ -1852,7 +1852,7 @@ class Laterals(BaseFinestra):
     def test_a_la_paleta(self):
         titols = [e.titol for e in self.f._entrades_accions()]
         self.assertIn("Arbre del projecte  ✓", titols)
-        self.assertIn("Panell de metadades  ✓", titols)
+        self.assertIn("Panell lateral dret (metadades, mencions)  ✓", titols)
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -4774,10 +4774,10 @@ class DobleClicAlDivisor(BaseVault):
 
     def test_el_panell_torna_a_la_seva_amplada(self):
         from noto.ui.finestra import AMPLADA_PANELL
-        self.f._posa_amplada(self.f.panell, 450)
+        self.f._posa_amplada(self.f.dret, 450)
         self.app.processEvents()
-        self.doble_clic(self.f.divisor, self.f.panell)
-        self.assertEqual(self.amplada(self.f.panell), AMPLADA_PANELL)
+        self.doble_clic(self.f.divisor, self.f.dret)
+        self.assertEqual(self.amplada(self.f.dret), AMPLADA_PANELL)
         self.assertTrue(self.f.panell.isVisible())  # no es tanca
 
     def test_editor_i_consulta_a_meitats(self):
@@ -7396,7 +7396,8 @@ class MencionsDelDocument(BaseVault):
 
     def test_llista_salta_i_converteix(self):
         p = self.f.mostra_mencions(self.anna)
-        self.assertIs(self.f.esquerra.currentWidget(), p)
+        self.assertEqual(self.f.dret.actual(), "mencions")  # al lateral dret
+        self.assertTrue(p.isVisibleTo(self.f))
         self.assertEqual(p.titol.text(), "Mencions de «Anna Puig»")
         self.assertEqual(p.resum.text(), "3 enllaços · 2 mencions sense enllaç")
         self.assertEqual(self.files(p, 0), [
@@ -7425,6 +7426,37 @@ class MencionsDelDocument(BaseVault):
         cami = self.projecte / "manuscrit" / "30-consectetur.md"
         self.assertIn("L'[[Anna]] i la Neus", cami.read_text(encoding="utf-8"))
         self.assertEqual(p.resum.text(), "5 enllaços · 0 mencions sense enllaç")
+
+    def test_lateral_dret_amb_botons(self):
+        """La barra del lateral dret tria entre metadades i mencions; F9 l'amaga i el torna a
+        mostrar amb el mateix panell, i en tornar a obrir Noto es recorda quin era."""
+        from noto.ui.config import config
+
+        d = self.f.dret
+        self.f.show()
+        self.assertEqual(list(d.botons), ["metadades", "mencions"])
+        self.f.mostra_panell_dret("metadades")
+        self.assertTrue(self.f.panell.isVisible())
+        self.assertIsNone(self.f.mencions.objectiu)
+        self.f.obre_element(self.anna)
+        d.botons["mencions"].click()  # sense document al panell: el de l'editor
+        self.assertTrue(self.f.mencions.isVisible())
+        self.assertFalse(self.f.panell.isVisible())
+        self.assertIs(self.f.mencions.objectiu, self.anna)
+        self.assertEqual(config().value("finestra/panell_dret"), "mencions")
+        self.f.a_panell.trigger()  # F9: s'amaga tot el lateral
+        self.assertFalse(d.isVisible())
+        self.f.a_panell.trigger()
+        self.assertTrue(self.f.mencions.isVisible())
+        # ↻: les del document obert.
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
+        self.f.mencions.b_document.click()
+        self.assertEqual(self.f.mencions.objectiu, self.vault / "Idea.md")
+        # Les metadades de l'escena hi tornen.
+        self.f.obre_element(self.f.projecte.capitols[1])
+        self.f.mostra_metadades_escena()
+        self.assertEqual(d.actual(), "metadades")
+        self.assertTrue(d.botons["metadades"].isChecked())
 
     def test_totes_pregunta_i_nota_del_vault(self):
         preguntes = []

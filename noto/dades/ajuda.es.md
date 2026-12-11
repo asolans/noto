@@ -21,9 +21,13 @@ lo cierra. Un clic en un grupo o una carpeta de la ruta te lleva al árbol, con 
 abierta; el panel de consulta tiene la misma ruta. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
 cerrar el documento.
 
+El lateral derecho (F9) tiene una barra de botones arriba para elegir el panel: los metadatos
+del capítulo y de la escena, o las menciones del documento. F9 lo oculta y lo vuelve a mostrar
+con el mismo panel, y Noto recuerda cuál era.
+
 Un doble clic en el divisor del árbol lo ensancha (o lo estrecha) para que se lea entero el
 nombre más largo de los que se ven; otro doble clic lo devuelve a la anchura de antes. En el
-divisor del panel de metadatos, el doble clic le devuelve la anchura de siempre, y en el del
+divisor del lateral derecho, el doble clic le devuelve la anchura de siempre, y en el del
 editor y el panel de consulta, los reparte a partes iguales.
 
 En las listas, Intro escribe la marca del elemento siguiente (`- `, o el número que toca:
@@ -122,12 +126,13 @@ lugar; Intro va, y Esc vuelve al árbol.
 
 *Proyecto → Menciones del documento…* (Ctrl+Alt+B, con el documento seleccionado o abierto),
 o el botón derecho sobre un documento del árbol o una nota de la investigación →
-*Menciones…*, lista en el lateral izquierdo, como el panel de enlaces entrantes de Obsidian,
+*Menciones…*, lista en el lateral derecho, como el panel de enlaces entrantes de Obsidian,
 desde dónde se habla de ese documento en todo el proyecto y en el vault: arriba, los
 **enlaces** `[[…]]` que llevan a él (por el nombre del archivo, el título o un alias); abajo,
 las **menciones sin enlace**, donde el texto dice el título o un alias sin enlazarlo (sin
 mayúsculas ni acentos; no cuentan la cabecera, el código ni los comentarios). Las flechas
-llevan el editor a cada lugar; Intro va, y Esc vuelve al árbol. Con el botón derecho, una
+llevan el editor a cada lugar; Intro va, y Esc vuelve al editor. El panel se queda con el
+documento que le has puesto aunque abras otros; ↻ pone el que tienes abierto. Con el botón derecho, una
 mención sin enlace (o las de un documento, o todas) se convierte en enlace: la del documento
 abierto, en el editor (se deshace con Ctrl+Z); las demás, en el archivo, con una copia en las
 instantáneas. La primera vez se prepara el texto de todo el proyecto y el vault, y con un

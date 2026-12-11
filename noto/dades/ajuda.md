@@ -20,9 +20,13 @@ una carpeta de la ruta et porta a l'arbre, amb aquella carpeta oberta; el panell
 consulta té la mateixa ruta. El botó dret
 de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
 
+El lateral dret (F9) té una barra de botons a dalt per triar-hi el panell: les metadades del
+capítol i de l'escena, o les mencions del document. F9 l'amaga i el torna a mostrar amb el
+mateix panell, i Noto recorda quin era.
+
 Un doble clic al divisor de l'arbre l'eixampla (o l'estreny) perquè s'hi llegeixi sencer
 el nom més llarg dels que es veuen; un altre doble clic el torna a l'amplada d'abans. Al
-divisor del panell de metadades, el doble clic li torna l'amplada de sempre, i al de
+divisor del lateral dret, el doble clic li torna l'amplada de sempre, i al de
 l'editor i el panell de consulta, els reparteix a parts iguals.
 
 A les llistes, Retorn escriu la marca de l'element següent (`- `, o el número que toca:
@@ -120,12 +124,13 @@ l'arbre.
 
 *Projecte → Mencions del document…* (Ctrl+Alt+B, amb el document seleccionat o obert), o el
 botó dret sobre un document de l'arbre o una nota de la recerca → *Mencions…*, llista al
-lateral esquerre, com el panell d'enllaços entrants d'Obsidian, d'on es parla d'aquell
+lateral dret, com el panell d'enllaços entrants d'Obsidian, d'on es parla d'aquell
 document a tot el projecte i al vault: a dalt, els **enllaços** `[[…]]` que hi porten (pel
 nom del fitxer, el títol o un àlies); a sota, les **mencions sense enllaç**, on el text en diu
 el títol o un àlies sense enllaçar-hi (sense majúscules ni accents; no compten la capçalera,
 el codi ni els comentaris). Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna
-a l'arbre. Amb el botó dret, una menció sense enllaç (o les d'un document, o totes) es
+a l'editor. El panell es queda amb el document que hi has posat encara que n'obris d'altres;
+↻ hi posa el que tens obert. Amb el botó dret, una menció sense enllaç (o les d'un document, o totes) es
 converteix en enllaç: la del document obert, a l'editor (es desfà amb Ctrl+Z); les altres,
 al fitxer, amb una còpia a les instantànies. El primer cop es prepara el text de tot el
 projecte i el vault, i amb un vault gran triga una mica.

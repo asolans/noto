@@ -689,7 +689,7 @@ msgid_plural "POV en {}"
 msgstr[0] "POV en {}"
 msgstr[1] "POV en {}"
 
-#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/mencions.py noto/ui/revisio.py
+#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/revisio.py
 msgid "Torna a l'arbre del projecte (Esc)"
 msgstr "Vuelve al árbol del proyecto (Esc)"
 
@@ -1754,8 +1754,8 @@ msgid "Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"
 msgstr "Muestra u oculta el lateral izquierdo, con los capítulos y las fichas"
 
 #: noto/ui/finestra.py
-msgid "Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"
-msgstr "Muestra u oculta el lateral derecho, con los metadatos del capítulo y de la escena"
+msgid "Mostra o amaga el lateral dret: les metadades del capítol i de l'escena, les mencions…"
+msgstr "Muestra u oculta el lateral derecho: los metadatos del capítulo y de la escena, las menciones…"
 
 #: noto/ui/finestra.py
 msgid "Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"
@@ -1816,6 +1816,14 @@ msgstr "Proyecto"
 #: noto/ui/finestra.py
 msgid "El panell de consulta és només per llegir: s'escriu a l'editor."
 msgstr "El panel de consulta es solo para leer: se escribe en el editor."
+
+#: noto/ui/finestra.py
+msgid "Metadades del capítol i de l'escena"
+msgstr "Metadatos del capítulo y de la escena"
+
+#: noto/ui/finestra.py
+msgid "Mencions: els enllaços que porten al document i on se'n parla sense enllaç"
+msgstr "Menciones: los enlaces que llevan al documento y dónde se habla de él sin enlace"
 
 #: noto/ui/finestra.py
 msgid "&Fitxer"
@@ -2203,8 +2211,8 @@ msgid "&Arbre del projecte"
 msgstr "Á&rbol del proyecto"
 
 #: noto/ui/finestra.py
-msgid "&Panell de metadades"
-msgstr "&Panel de metadatos"
+msgid "&Panell lateral dret (metadades, mencions)"
+msgstr "&Panel lateral derecho (metadatos, menciones)"
 
 #: noto/ui/finestra.py
 msgid "Panell de co&nsulta"
@@ -3940,6 +3948,10 @@ msgid "{} menció sense enllaç"
 msgid_plural "{} mencions sense enllaç"
 msgstr[0] "{} mención sin enlace"
 msgstr[1] "{} menciones sin enlace"
+
+#: noto/ui/mencions.py
+msgid "Les mencions del document obert"
+msgstr "Las menciones del documento abierto"
 
 #: noto/ui/mencions.py
 #, python-brace-format

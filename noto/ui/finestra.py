@@ -87,6 +87,7 @@ from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
 from .revisio import PanellMarques
 from .aparicions import PanellAparicions
+from .lateral_dret import LateralDret
 from .mencions import PanellMencions
 from .config import carpeta_dades, config
 from . import editor as editor_mod
@@ -154,6 +155,8 @@ AMPLADA_PANELL = 300
 # cap a la dreta. Els botons dels laterals van a cada extrem, al costat del panell que
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
+# Els panells del lateral dret (la clau també es desa a `finestra/panell_dret`).
+PANELL_METADADES, PANELL_MENCIONS = "metadades", "mencions"
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
@@ -177,7 +180,7 @@ CONSELLS_BARRA = {
     "restaura_composicio": N_("Torna a la composició desada: el document i el panell de consulta, on eres, i les "
                              "mides dels panells"),
     "arbre": N_("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
-    "metadades": N_("Mostra o amaga el lateral dret, amb les metadades del capítol i de l'escena"),
+    "metadades": N_("Mostra o amaga el lateral dret: les metadades del capítol i de l'escena, les mencions…"),
     "enrere": N_("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
     "endavant": N_("Desfà l'últim Enrere; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
     "nou_capitol": N_("Crea un capítol després del seleccionat"),
@@ -352,13 +355,15 @@ class FinestraPrincipal(QMainWindow):
         self.aparicions.tanca.connect(self.tanca_cerca_projecte)
         self._t_marques.timeout.connect(lambda: self._aparicions_visibles() and self.aparicions.refes())
         self.mencions = PanellMencions()
+        self._posant_mencions = False
         self._mencions = mn.Mencions()  # cada document preparat, mentre no canvia
         self._vault_mencions: list = []  # les notes del vault de la darrera vegada que s'han llegit
         self.mencions.font_mencions = self._mencions_de
         self.mencions.nom_de = self._nom_de_font
         self.mencions.obre.connect(self._obre_mencio)
         self.mencions.enllaca.connect(self.enllaca_mencions)
-        self.mencions.tanca.connect(self.tanca_cerca_projecte)
+        self.mencions.tanca.connect(self.editor.setFocus)
+        self.mencions.del_document.connect(lambda: self.mostra_mencions(self.element))
         # Mentre s'escriu, només canvia el document obert: el vault no es torna a mirar.
         self._t_marques.timeout.connect(lambda: self._mencions_visibles() and self.mencions.refes())
         self.esquerra = QStackedWidget()
@@ -366,11 +371,10 @@ class FinestraPrincipal(QMainWindow):
         self.esquerra.addWidget(self.cerca_projecte)
         self.esquerra.addWidget(self.marques)
         self.esquerra.addWidget(self.aparicions)
-        self.esquerra.addWidget(self.mencions)
         # La pila agafa l'amplada mínima de la pàgina més ampla, encara que no es vegi: les
         # amagades no compten (Ignored), i l'arbre es pot estrènyer fins on ell mateix permet.
         self._politiques_esquerra = {id(p): p.sizePolicy() for p in (self.arbre, self.cerca_projecte, self.marques,
-                                                                 self.aparicions, self.mencions)}
+                                                                 self.aparicions)}
         self.esquerra.currentChanged.connect(self._ajusta_mida_esquerra)
         self._ajusta_mida_esquerra()
 
@@ -419,7 +423,14 @@ class FinestraPrincipal(QMainWindow):
         self._ordena_centre(False)
         self.consulta.hide()
         self.divisor.addWidget(self.centre)
-        self.divisor.addWidget(self.panell)
+        # El lateral dret: una barra de botons i, a sota, el panell triat (metadades, mencions…).
+        self.dret = LateralDret()
+        self.dret.afegeix(PANELL_METADADES, self.panell, "panell_metadades", _("Metadades del capítol i de l'escena"))
+        self.dret.afegeix(PANELL_MENCIONS, self.mencions, "mencions",
+                          _("Mencions: els enllaços que porten al document i on se'n parla sense enllaç"))
+        self.dret.posa(config().value("finestra/panell_dret", PANELL_METADADES, str) or PANELL_METADADES)
+        self.dret.canviat.connect(self._panell_dret_canviat)
+        self.divisor.addWidget(self.dret)
         self.divisor.setStretchFactor(1, 1)
         self.divisor.setCollapsible(1, False)
         self.divisor.setSizes([AMPLADA_ARBRE, 820, AMPLADA_PANELL])
@@ -774,7 +785,7 @@ class FinestraPrincipal(QMainWindow):
             "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
         )
         self.a_panell = accio(
-            "metadades", _("&Panell de metadades"), ["F9"], self._mostra_panell, vista, checkable=True
+            "metadades", _("&Panell lateral dret (metadades, mencions)"), ["F9"], self._mostra_panell, vista, checkable=True
         )
         self.a_consulta = accio(
             "consulta", _("Panell de co&nsulta"), [], self._mostra_consulta, vista, checkable=True
@@ -1323,7 +1334,7 @@ class FinestraPrincipal(QMainWindow):
         elif self._en_consulta() and self.consulta.cerca_oberta():
             self.consulta.amaga_cerca()  # primer la barra de cerca del panell; després, a l'editor
         elif focus is not None and (
-            focus is self.arbre or self.panell.isAncestorOf(focus) or self.consulta.isAncestorOf(focus)
+            focus is self.arbre or self.dret.isAncestorOf(focus) or self.consulta.isAncestorOf(focus)
         ):
             self.editor.setFocus()
         elif self.barra_cerca.oberta:
@@ -1344,7 +1355,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _laterals(self):
         """(acció, clau de configuració, giny) de cada lateral, d'esquerra a dreta."""
-        return [(self.a_arbre, "finestra/arbre", self.esquerra), (self.a_panell, "finestra/metadades", self.panell)]
+        return [(self.a_arbre, "finestra/arbre", self.esquerra), (self.a_panell, "finestra/metadades", self.dret)]
 
     def _mostra_lateral(self, giny: QWidget, clau: str, visible: bool) -> None:
         config().setValue(clau, visible)
@@ -1372,12 +1383,32 @@ class FinestraPrincipal(QMainWindow):
             self.editor.setFocus()
 
     def _mostra_panell(self, visible: bool) -> None:
-        """F9: amaga o mostra el panell de metadades (el lateral dret)."""
-        self._mostra_lateral(self.panell, "finestra/metadades", visible)
+        """F9: amaga o mostra el lateral dret (el panell que hi hagi triat: metadades, mencions…)."""
+        self._mostra_lateral(self.dret, "finestra/metadades", visible)
         if visible:
-            self.actualitza_panell()
-        elif self.panell.isAncestorOf(QApplication.focusWidget()):
+            self._panell_dret_canviat(self.dret.actual())
+        elif self.dret.isAncestorOf(QApplication.focusWidget()):
             self.editor.setFocus()
+
+    def mostra_panell_dret(self, clau: str) -> None:
+        """Mostra el lateral dret (si era amagat, o en mode concentració) amb el panell `clau`."""
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        self.dret.posa(clau)
+        if not self.a_panell.isChecked():
+            self.a_panell.trigger()
+
+    def _panell_dret_canviat(self, clau: str | None) -> None:
+        """S'ha triat un altre panell a la barra del lateral dret: es posa al dia. Les mencions,
+        si encara no en tenen cap, les del document obert."""
+        config().setValue("finestra/panell_dret", clau)
+        if clau == PANELL_METADADES:
+            self.actualitza_panell()
+        elif clau == PANELL_MENCIONS and self.dret.isVisible() and not self._posant_mencions:
+            if self.mencions.objectiu is None and self.element is not None and self.projecte is not None:
+                self.mostra_mencions(self.element)
+            else:
+                self.mencions.refes(rellegeix=True)
 
     # ------------------------------------------------------------ cerca a tot el projecte
 
@@ -1597,7 +1628,7 @@ class FinestraPrincipal(QMainWindow):
 
     def mostra_mencions(self, objectiu: "Element | Path | None" = None) -> PanellMencions | None:
         """Ctrl+Alt+B, o el botó dret de l'arbre: els enllaços que porten al document i les
-        mencions sense enllaç, a tot el projecte i al vault (§28), al lateral esquerre. Sense
+        mencions sense enllaç, a tot el projecte i al vault (§28), al lateral dret. Sense
         `objectiu`, el seleccionat a l'arbre o, si no, l'obert. Una nota del vault, pel camí."""
         if self.projecte is None:
             return None
@@ -1609,11 +1640,11 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(objectiu, CopiaEnConflicte) or not isinstance(objectiu, (Element, Path)):
             self.statusBar().showMessage(_("Per veure'n les mencions, obre o selecciona un document."), 5000)
             return None
-        if self.a_concentracio.isChecked():
-            self.a_concentracio.trigger()
-        if not self.a_arbre.isChecked():
-            self.a_arbre.trigger()
-        self.esquerra.setCurrentWidget(self.mencions)
+        self._posant_mencions = True  # que el canvi de panell no les calculi abans
+        try:
+            self.mostra_panell_dret(PANELL_MENCIONS)
+        finally:
+            self._posant_mencions = False
         # El primer cop es prepara el text de tot el projecte i el vault (~1 s amb 3.000 notes).
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -1629,7 +1660,7 @@ class FinestraPrincipal(QMainWindow):
         return font.titol
 
     def _mencions_visibles(self) -> bool:
-        return self.esquerra.currentWidget() is self.mencions and self.mencions.isVisible()
+        return self.dret.actual() == PANELL_MENCIONS and self.mencions.isVisible()
 
     def _textos_de_mencions(self, rellegeix: bool) -> list:
         """El projecte (amb el text de l'editor) i el vault. Sense `rellegeix`, les notes del
@@ -2337,8 +2368,8 @@ class FinestraPrincipal(QMainWindow):
     def _doble_clic_divisor(self, index: int) -> None:
         if index == self.divisor.indexOf(self.centre):
             self.ajusta_arbre()
-        elif index == self.divisor.indexOf(self.panell):
-            self._posa_amplada(self.panell, AMPLADA_PANELL)
+        elif index == self.divisor.indexOf(self.dret):
+            self._posa_amplada(self.dret, AMPLADA_PANELL)
 
     def amplada_justa_arbre(self) -> int:
         """L'amplada perquè hi càpiga la fila més llarga de les que es veuen (amb el sagnat) i
@@ -2399,7 +2430,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _concentracio(self, actiu: bool) -> None:
         self.esquerra.setVisible(not actiu and self.a_arbre.isChecked())
-        self.panell.setVisible(not actiu and self.a_panell.isChecked())
+        self.dret.setVisible(not actiu and self.a_panell.isChecked())
         self.consulta.setVisible(not actiu and self.a_consulta.isChecked())
         self._ajusta_centre()
         for accio_, _clau, giny in self._laterals():
@@ -5700,8 +5731,7 @@ class FinestraPrincipal(QMainWindow):
         if not isinstance(self.element, Capitol):
             self.statusBar().showMessage(_("Les metadades d'escena són dels capítols: obre'n un."), 6000)
             return False
-        if not self.a_panell.isChecked():
-            self.a_panell.trigger()
+        self.mostra_panell_dret(PANELL_METADADES)
         self.actualitza_panell()
         if self.panell.escena is None:
             self.statusBar().showMessage(_("Posa el cursor dins d'una escena (després d'un títol ###)."), 6000)

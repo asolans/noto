@@ -1,8 +1,9 @@
-"""Mencions d'un document (Ctrl+Alt+B, i el botó dret de l'arbre), al lateral esquerre.
+"""Mencions d'un document (Ctrl+Alt+B, i el botó dret de l'arbre), un panell del lateral dret.
 
 Com el panell *Backlinks* d'Obsidian: els enllaços que hi porten i, a sota, les mencions
 sense enllaç, de tot el projecte i del vault, agrupades per document. Moure-s'hi amb les
-fletxes porta l'editor a cada lloc sense treure el focus de la llista; Retorn hi va. Amb el
+fletxes porta l'editor a cada lloc sense treure el focus de la llista; Retorn hi va i Esc torna
+a l'editor. El panell es queda amb el document que s'hi ha posat; ↻ hi posa l'obert. Amb el
 botó dret, una menció sense enllaç (o totes les d'un document, o totes) es converteix en
 enllaç. El nucli és `noto.nucli.mencions`.
 """
@@ -52,7 +53,8 @@ def text_mencio(m: mn.Mencio) -> str:
 class PanellMencions(QWidget):
     obre = Signal(object, bool)  # la menció, i si s'hi ha d'anar (focus a l'editor)
     enllaca = Signal(list)  # les mencions sense enllaç que s'han de convertir
-    tanca = Signal()
+    tanca = Signal()  # Esc: el teclat torna a l'editor
+    del_document = Signal()  # ↻: les del document obert
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,12 +69,12 @@ class PanellMencions(QWidget):
         f = QFont()  # només la negreta: la mida segueix la de la interfície
         f.setBold(True)
         self.titol.setFont(f)
-        b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))
-        b_tanca.clicked.connect(self.tanca)
+        self.b_document = QToolButton(text="↻", autoRaise=True, toolTip=_("Les mencions del document obert"))
+        self.b_document.clicked.connect(self.del_document)
         capcalera = QHBoxLayout()
         capcalera.setContentsMargins(0, 0, 0, 0)
         capcalera.addWidget(self.titol, 1)
-        capcalera.addWidget(b_tanca)
+        capcalera.addWidget(self.b_document)
         self.resum = QLabel()
         self.resum.setWordWrap(True)
 
