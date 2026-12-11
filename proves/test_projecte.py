@@ -177,6 +177,8 @@ class LiniaDOrdres(unittest.TestCase):
         self.assertIn("Lorem ipsum — Autoria de prova", text)
         self.assertIn("174 paraules", text)
         self.assertIn("[[Inexistent]]", text)
+        self.assertIn("Anna Puig  4 escenes · POV a 2 (48 paraules)", text)
+        self.assertIn("Temps: de 1936-07-18 a 1936-08 (45 dies)", text)
 
     def test_comprova(self):
         codi, text = self.executa("comprova", str(FABULA_LOREM))

@@ -2,7 +2,8 @@
 
 Pestanya *Diari*: un resum, l'objectiu amb la data límit (la previsió), les paraules de cada dia en un gràfic de barres i la
 taula dels dies apuntats. Pestanya *Manuscrit*: capítols i paraules per estat, i
-cada capítol amb les seves paraules i el seu objectiu. Els colors surten de la
+cada capítol amb les seves paraules i el seu objectiu. Pestanyes *Personatges*, *Llocs*
+i *Temps*: el que diuen les metadades (`noto/nucli/historia.py`). Els colors surten de la
 paleta, perquè segueixin el tema.
 """
 
@@ -32,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import N_, _, ngettext
 from ..nucli import estadistiques as est
+from ..nucli import historia
 from ..nucli.projecte import Projecte
 from .divisor import Divisor
 
@@ -161,6 +163,28 @@ class _Nombre(QTableWidgetItem):
         return self.valor < getattr(altre, "valor", 0)
 
 
+def _text(text: str) -> QTableWidgetItem:
+    """Una cel·la de text que pot no cabre: el consell la diu sencera."""
+    item = QTableWidgetItem(text)
+    item.setToolTip(text)
+    return item
+
+
+def _taula_noms(capcaleres: list[str], escenes: tuple[int, ...], consells: dict[int, str]) -> QTableWidget:
+    """Com `_taula`, però el nom a la seva mida, les columnes d'una escena (`escenes`) d'una
+    amplada que es pot canviar i la darrera estirada. `consells`: per a les capçaleres curtes."""
+    t = _taula(capcaleres)
+    capcalera = t.horizontalHeader()
+    capcalera.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+    for i in escenes:
+        capcalera.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
+        capcalera.resizeSection(i, t.fontMetrics().horizontalAdvance("x" * 20))
+    capcalera.setSectionResizeMode(len(capcaleres) - 1, QHeaderView.ResizeMode.Stretch)
+    for i, text in consells.items():
+        t.horizontalHeaderItem(i).setToolTip(text)
+    return t
+
+
 def _omple(t: QTableWidget, files: list[list[QTableWidgetItem]]) -> None:
     t.setSortingEnabled(False)
     t.setRowCount(len(files))
@@ -178,11 +202,16 @@ class DialegEstadistiques(QDialog):
         self.projecte = projecte
         self.avui = avui or date.today()
         self.diari = projecte.diari
-        self.resize(760, 620)
+        self.resize(880, 620)
 
         self.pestanyes = QTabWidget()
         self.pestanyes.addTab(self._pestanya_diari(), _("&Diari"))
         self.pestanyes.addTab(self._pestanya_manuscrit(), _("&Manuscrit"))
+        self.unitats = historia.unitats(projecte)
+        self.cobertura = historia.cobertura(self.unitats)
+        self.pestanyes.addTab(self._pestanya_personatges(), _("&Personatges"))
+        self.pestanyes.addTab(self._pestanya_llocs(), _("&Llocs"))
+        self.pestanyes.addTab(self._pestanya_temps(), _("&Temps"))
         botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         botons.rejected.connect(self.reject)
         capsa = QVBoxLayout(self)
@@ -302,4 +331,126 @@ class DialegEstadistiques(QDialog):
         capsa = QVBoxLayout(w)
         capsa.addWidget(self.l_total)
         capsa.addWidget(divisor, 1)
+        return w
+
+    # -- personatges, llocs i temps (les metadades)
+
+    def _quantes(self, n: int, que: str) -> str:
+        """«El POV és a 3 de 7 escenes.»: quantes unitats tenen el camp."""
+        total = self.cobertura.unitats
+        return ngettext("{que} és a {n} de {total} escena.", "{que} és a {n} de {total} escenes.", total).format(
+            que=que, n=nombre(n), total=nombre(total))
+
+    def _nota(self, text: str) -> QLabel:
+        l = QLabel(text)
+        l.setWordWrap(True)
+        l.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        return l
+
+    def _nom(self, f: historia.Fila) -> QTableWidgetItem:
+        if f.fitxa is not None:
+            return QTableWidgetItem(f.nom)
+        item = QTableWidgetItem(_("{} (sense fitxa)").format(f.nom))
+        item.setToolTip(_("Surt a les metadades, però no és el títol ni un àlies de cap fitxa."))
+        item.setForeground(self.palette().color(QPalette.ColorRole.PlaceholderText))
+        return item
+
+    @staticmethod
+    def _unitat(u: historia.Unitat | None) -> QTableWidgetItem:
+        item = _Nombre(None if u is None else u.ordre, "—" if u is None else u.nom)
+        if u is not None:
+            item.setToolTip(u.nom)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        return item
+
+    def _pct(self, paraules: int) -> _Nombre:
+        total = self.projecte.paraules
+        pct = round(100 * paraules / total) if total else 0
+        return _Nombre(pct, f"{pct} %")
+
+    def _sense(self, text: str) -> QLabel:
+        l = self._nota(text)
+        l.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        return l
+
+    def _pestanya_personatges(self) -> QWidget:
+        files = historia.personatges(self.projecte, self.unitats)
+        c = self.cobertura
+        self.l_personatges = self._nota(" ".join([
+            self._quantes(c.pov, _("El POV")), self._quantes(c.personatges, _("La llista de personatges"))]))
+        self.t_personatges = _taula_noms(
+            [_("Personatge"), _("Escenes"), _("Capítols"), _("POV"), _("Paraules en POV"), "%", _("Absència"),
+             _("Primer cop"), _("Darrer cop")], (7,),
+            {3: _("Escenes on és el punt de vista"),
+             5: _("Les paraules en el seu punt de vista, en percentatge del manuscrit"),
+             6: _("L'absència més llarga: escenes seguides on no surt, entre la primera i la darrera on surt")})
+        _omple(self.t_personatges, [
+            [self._nom(f), _Nombre(f.escenes), _Nombre(f.capitols), _Nombre(f.pov), _Nombre(f.paraules_pov),
+             self._pct(f.paraules_pov), _Nombre(f.absencia if f.escenes else None), self._unitat(f.primer),
+             self._unitat(f.darrer)] for f in files])
+        w = QWidget()
+        capsa = QVBoxLayout(w)
+        capsa.addWidget(self.l_personatges)
+        capsa.addWidget(self.t_personatges, 1)
+        capsa.addWidget(self._sense(_("Un personatge surt a una escena si n'és el POV o és a la llista de personatges, "
+                                      "seus o heretats del capítol.")))
+        return w
+
+    def _pestanya_llocs(self) -> QWidget:
+        files = historia.llocs(self.projecte, self.unitats)
+        self.l_llocs = self._nota(self._quantes(self.cobertura.lloc, _("El lloc")))
+        self.t_llocs = _taula_noms([_("Lloc"), _("Escenes"), _("Capítols"), _("Paraules"), "%",
+                                    _("Primer cop"), _("Darrer cop"), _("Qui hi surt")], (5, 6),
+                                   {4: _("En percentatge del manuscrit"),
+                                    7: _("Els personatges que hi surten, els que més primer")})
+        _omple(self.t_llocs, [
+            [self._nom(f), _Nombre(f.escenes), _Nombre(f.capitols), _Nombre(f.paraules), self._pct(f.paraules),
+             self._unitat(f.primer), self._unitat(f.darrer), _text(", ".join(f.qui) or "—")]
+            for f in files])
+        w = QWidget()
+        capsa = QVBoxLayout(w)
+        capsa.addWidget(self.l_llocs)
+        capsa.addWidget(self.t_llocs, 1)
+        return w
+
+    def _pestanya_temps(self) -> QWidget:
+        t = historia.temps(self.projecte, self.unitats)
+        linies = [self._quantes(self.cobertura.data, _("La data"))]
+        if t.no_valides:
+            linies[0] += " " + ngettext("{} no s'entén i no compta.", "{} no s'entenen i no compten.",
+                                        t.no_valides).format(t.no_valides)
+        if t.primera is not None:
+            linies.append(_("La història va de {} ({}) a {} ({}): {}.").format(
+                t.primera.data, t.primera.nom, t.darrera.data, t.darrera.nom,
+                ngettext("{} dia", "{} dies", t.dies).format(nombre(t.dies))))
+            linies.append(ngettext("{} salt enrere", "{} salts enrere", len(t.salts)).format(len(t.salts))
+                          + (": " + ", ".join(u.nom for u in t.salts) if t.salts else "."))
+        self.l_temps = self._nota("\n".join(linies))
+
+        self.t_elipsis = _taula([_("Des de"), _("Fins a"), _("Dies que se salten")])
+        self.t_elipsis.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        _omple(self.t_elipsis, [
+            [QTableWidgetItem(f"{e.abans.nom} ({e.abans.data})"), QTableWidgetItem(f"{e.despres.nom} ({e.despres.data})"),
+             _Nombre(e.dies)] for e in t.elipsis])
+        self.t_periodes = _taula([_("Mes de la història") if t.per_mes else _("Any de la història"),
+                                  _("Escenes"), _("Paraules"), _("% del manuscrit")])
+        _omple(self.t_periodes, [[QTableWidgetItem(p.nom), _Nombre(p.escenes), _Nombre(p.paraules),
+                                  self._pct(p.paraules)] for p in t.periodes])
+
+        divisor = Divisor(Qt.Orientation.Vertical)
+        for titol, taula in ((_("Les el·lipsis més llargues"), self.t_elipsis),
+                             (_("On es concentra el text"), self.t_periodes)):
+            bloc = QWidget()
+            b = QVBoxLayout(bloc)
+            b.setContentsMargins(0, 0, 0, 0)
+            b.addWidget(QLabel(titol))
+            b.addWidget(taula, 1)
+            divisor.addWidget(bloc)
+        divisor.setSizes([180, 260])
+        w = QWidget()
+        capsa = QVBoxLayout(w)
+        capsa.addWidget(self.l_temps)
+        capsa.addWidget(divisor, 1)
+        capsa.addWidget(self._sense(_("Una el·lipsi és el temps de la història que se salta entre una escena i la "
+                                      "següent amb data. Cada escena compta al mes (o a l'any) on comença.")))
         return w

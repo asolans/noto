@@ -3768,6 +3768,19 @@ class Estadistiques(BaseFinestra):
         self.assertIn("Dades del projecte", sense.l_objectiu.text())
         sense.close()
 
+    def test_personatges_llocs_i_temps(self):
+        d = self.f.mostra_estadistiques()
+        t = d.t_personatges
+        self.assertEqual([t.item(i, 0).text() for i in range(t.rowCount())], ["Anna Puig", "Neus Roig"])
+        self.assertEqual(t.item(0, 3).text(), "2")  # POV a dues escenes
+        self.assertEqual(t.item(0, 8).text(), "consectetur › Quis autem")
+        self.assertIn("El POV és a 3 de 7 escenes", d.l_personatges.text())
+        self.assertEqual(d.t_llocs.item(0, 7).text(), "Anna Puig, Neus Roig")
+        self.assertIn("La història va de 1936-07-18", d.l_temps.text())
+        self.assertEqual(d.t_elipsis.item(0, 2).text(), "12")
+        self.assertEqual(d.t_periodes.rowCount(), 2)
+        d.close()
+
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class Instantanies(BaseFinestra):

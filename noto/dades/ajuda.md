@@ -71,6 +71,23 @@ Si el projecte té un objectiu de paraules (*Projecte → Dades del projecte…*
 límit, també quantes paraules calen cada dia per arribar-hi a temps i quantes en tocaven
 avui. `noto resum` ho diu igual.
 
+Les pestanyes *Personatges*, *Llocs* i *Temps* fan servir les metadades de les escenes (POV,
+lloc, data i personatges, també les que hereten del capítol):
+
+- **Personatges**: en quantes escenes i capítols surt cadascun (si n'és el POV o és a la
+  llista de personatges), en quantes és el POV i quina part del llibre s'explica des del seu
+  punt de vista, la primera i la darrera escena on surt, i l'absència més llarga (escenes
+  seguides on no hi és). També hi surten les fitxes que no es fan servir i, en gris, els noms
+  que no tenen fitxa.
+- **Llocs**: escenes, capítols i paraules de cada lloc, la primera i la darrera escena, i qui
+  hi surt.
+- **Temps**: de quina data a quina va la història, els salts enrere, les el·lipsis més
+  llargues (el temps que se salta entre una escena i la següent) i les paraules de cada mes (o
+  de cada any, si la història dura més de dos anys).
+
+A dalt de cada pestanya es diu quantes escenes tenen el camp: si en són poques, les xifres
+diuen poca cosa. `noto resum` en dona un resum.
+
 ## On surt una fitxa
 
 El botó dret sobre una fitxa de l'arbre → *On surt al manuscrit…*, o *Projecte → On surt la

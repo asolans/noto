@@ -18,10 +18,36 @@ from pathlib import Path
 from . import __version__
 from . import i18n
 from .i18n import _, ngettext
-from .nucli import cerca_projecte, compilacio, estadistiques, fitxer, gestio
+from .nucli import cerca_projecte, compilacio, estadistiques, fitxer, gestio, historia
 from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
+
+
+def _resum_historia(p: Projecte) -> None:
+    """Personatges, llocs i temps, si les metadades en diuen res (`historia`, §18 bis)."""
+    us = historia.unitats(p)
+    cob = historia.cobertura(us)
+    if not (cob.pov or cob.personatges or cob.lloc or cob.data):
+        return
+    for titol, files in ((_("Personatges"), historia.personatges(p, us)), (_("Llocs"), historia.llocs(p, us))):
+        files = [f for f in files if f.escenes]
+        if not files:
+            continue
+        print()
+        print(titol)
+        amplada = max(len(f.nom) for f in files)
+        for f in files:
+            linia = ngettext("{} escena", "{} escenes", f.escenes).format(f.escenes)
+            if f.pov:
+                linia += " · " + _("POV a {} ({} paraules)").format(f.pov, f.paraules_pov)
+            print(f"  {f.nom:<{amplada}}  {linia}" + ("" if f.fitxa else "  " + _("(sense fitxa)")))
+    t = historia.temps(p, us)
+    if t.primera is not None:
+        print()
+        print(_("Temps: de {} a {} ({}) · data a {} de {} escenes · {}").format(
+            t.primera.data, t.darrera.data, ngettext("{} dia", "{} dies", t.dies).format(t.dies), cob.data, cob.unitats,
+            ngettext("{} salt enrere", "{} salts enrere", len(t.salts)).format(len(t.salts))))
 
 
 def _resum(args: argparse.Namespace) -> int:
@@ -71,6 +97,7 @@ def _resum(args: argparse.Namespace) -> int:
     print(_("Fitxes"))
     for grup, fitxes in p.grups.items():
         print(f"  {grup}: {len(fitxes)}")
+    _resum_historia(p)
 
     avisos = []
     for e, l in p.enllacos_trencats():

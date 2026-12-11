@@ -343,6 +343,21 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Data límit** (`data-limit:`): `AAAA-MM-DD`, i també `AAAA-MM` (el darrer dia del mes) i `AAAA` (el 31 de desembre), que Fàbula accepta en desar però no fa servir per calcular. Els **dies que queden** compten avui i el dia límit, com la capçalera de Fàbula. Les **paraules al dia** que calen són `falten / dies que queden`, arrodonides amunt. Una data límit passada es diu, sense ritme. Si hi ha previsió, es diu si s'hi arriba a temps o quants dies tard.
 - **Avui** (Noto; Fàbula no ho té): les paraules que tocaven avui es calculen amb el total del començament del dia (el d'ara menys les paraules d'avui, §18), perquè no baixin mentre s'escriu. Al començament del dia és la xifra de la capçalera de Fàbula.
 
+## 18 bis. Personatges, llocs i temps
+
+`noto/nucli/historia.py` i les pestanyes *Personatges*, *Llocs* i *Temps* del mateix diàleg (§18); a `noto resum`, un bloc breu. Només llegeix les metadades del model (`pov`, `lloc`, `data`, `personatges`), no el text: les mencions són a §25. Fàbula no en té (contrastat el 2026-12-11: només la taula i la línia temporal).
+
+- **Unitats**: les de la línia temporal (§26): cada escena i, si un capítol no en té, el capítol, en l'ordre del text. Cada camp de l'escena o, si no el diu, el del capítol (§5). Les paraules són les de l'escena (§7) o del capítol; el preàmbul d'un capítol amb escenes no és de cap unitat. Els percentatges són sobre les paraules del manuscrit.
+- **De quina fitxa és un nom**: com un `[[enllaç]]` (§6: nom del fitxer, títol o àlies, sense majúscules ni accents, i la mateixa prioritat), però només entre les fitxes del grup: `personatges/` per a `pov` i `personatges`, `llocs/` per a `lloc`. Un nom que no és de cap fitxa compta pel seu compte (els que només es diferencien en majúscules o accents són el mateix) i es mostra amb el text de la primera vegada, marcat *sense fitxa*.
+- **Cobertura**: a quantes unitats hi ha `pov`, `personatges`, `lloc` i `data` (propis o heretats).
+- **Personatges**: totes les fitxes del grup (també les que no surten enlloc) i els noms sense fitxa. Un personatge surt en una unitat si n'és el `pov` o és a `personatges` (una sola vegada encara que sigui a tots dos). Escenes, capítols, escenes com a POV i paraules d'aquestes; la primera i la darrera unitat on surt; l'**absència més llarga**, les unitats seguides on no surt entre la primera i la darrera. Primer els que surten en més unitats; a igualtat, pel nom.
+- **Llocs**: el mateix amb `lloc`, i **qui hi surt**: els personatges de les unitats del lloc (pel mateix criteri), els que hi surten més vegades primer.
+- **Temps**: només les unitats amb una data vàlida (§26, *Data*); les no vàlides es compten a part.
+  - **Abast**: de l'inici de l'interval més primerenc al final del més tardà, en dies (tots dos inclosos). Com a l'ordre de §26: si dues comencen el mateix dia, la que acaba abans i, si també, la primera del text. Si dues acaben el mateix dia, la darrera és la primera del text.
+  - **Salts enrere**: els de §26.
+  - **El·lipsis**: seguint el text, els dies de la història entre el final més tardà a què s'havia arribat i l'inici de la unitat següent, sense comptar-ne cap dels dos extrems. Un salt enrere no és cap el·lipsi, i en tornar d'un record es compta des d'on la història havia arribat. Les cinc més llargues.
+  - **Paraules per període**: per mesos si l'abast és de 731 dies o menys (dos anys); si no, per anys. Cada unitat compta al període on comença el seu interval (`1936` compta al gener de 1936).
+
 ## 19. Recerca: el vault
 
 `noto/nucli/vault.py` i, a la interfície, el grup Recerca de l'arbre (Projecte → *Vault de recerca…*).

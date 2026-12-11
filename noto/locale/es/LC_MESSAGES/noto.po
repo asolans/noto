@@ -7,6 +7,49 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: noto/cli.py noto/ui/arbre.py noto/ui/outliner.py
+msgid "Personatges"
+msgstr "Personajes"
+
+#: noto/cli.py noto/ui/arbre.py noto/ui/finestra.py
+msgid "Llocs"
+msgstr "Lugares"
+
+#: noto/cli.py noto/ui/outliner.py
+#, python-brace-format
+msgid "{} escena"
+msgid_plural "{} escenes"
+msgstr[0] "{} escena"
+msgstr[1] "{} escenas"
+
+#: noto/cli.py
+#, python-brace-format
+msgid "POV a {} ({} paraules)"
+msgstr "POV en {} ({} palabras)"
+
+#: noto/cli.py
+msgid "(sense fitxa)"
+msgstr "(sin ficha)"
+
+#: noto/cli.py
+#, python-brace-format
+msgid "Temps: de {} a {} ({}) · data a {} de {} escenes · {}"
+msgstr "Tiempo: de {} a {} ({}) · fecha en {} de {} escenas · {}"
+
+#: noto/cli.py noto/ui/estadistiques.py
+#, python-brace-format
+msgid "{} dia"
+msgid_plural "{} dies"
+msgstr[0] "{} día"
+msgstr[1] "{} días"
+
+#: noto/cli.py noto/ui/estadistiques.py noto/ui/outliner.py
+#, python-brace-format
+msgid "{} salt enrere"
+msgid_plural "{} salts enrere"
+msgstr[0] "{} salto atrás"
+msgstr[1] "{} saltos atrás"
+
 #: noto/cli.py
 #, python-brace-format
 msgid "No és un projecte Fàbula (no hi ha projecte.md): {}"
@@ -552,7 +595,7 @@ msgstr "Licencia:"
 msgid "GNU GPL, versió 3 o posterior (GPL-3.0-or-later). És programari lliure: el pots fer servir, estudiar, canviar i redistribuir amb les condicions de la llicència. No té cap garantia."
 msgstr "GNU GPL, versión 3 o posterior (GPL-3.0-or-later). Es software libre: puedes usarlo, estudiarlo, cambiarlo y redistribuirlo con las condiciones de la licencia. No tiene ninguna garantía."
 
-#: noto/ui/aparicions.py noto/ui/outliner.py
+#: noto/ui/aparicions.py noto/ui/estadistiques.py noto/ui/outliner.py
 msgid "POV"
 msgstr "POV"
 
@@ -617,14 +660,6 @@ msgstr "(todo el capítulo)"
 #: noto/ui/aparicions.py
 msgid "(abans de la primera escena)"
 msgstr "(antes de la primera escena)"
-
-#: noto/ui/arbre.py noto/ui/outliner.py
-msgid "Personatges"
-msgstr "Personajes"
-
-#: noto/ui/arbre.py noto/ui/finestra.py
-msgid "Llocs"
-msgstr "Lugares"
 
 #: noto/ui/arbre.py
 msgid "Notes"
@@ -1238,6 +1273,18 @@ msgid "&Manuscrit"
 msgstr "&Manuscrito"
 
 #: noto/ui/estadistiques.py
+msgid "&Personatges"
+msgstr "&Personajes"
+
+#: noto/ui/estadistiques.py
+msgid "&Llocs"
+msgstr "&Lugares"
+
+#: noto/ui/estadistiques.py
+msgid "&Temps"
+msgstr "&Tiempo"
+
+#: noto/ui/estadistiques.py
 msgid "Avui"
 msgstr "Hoy"
 
@@ -1252,13 +1299,6 @@ msgstr "Últimos 30 días"
 #: noto/ui/estadistiques.py
 msgid "Ratxa"
 msgstr "Racha"
-
-#: noto/ui/estadistiques.py
-#, python-brace-format
-msgid "{} dia"
-msgid_plural "{} dies"
-msgstr[0] "{} día"
-msgstr[1] "{} días"
 
 #: noto/ui/estadistiques.py
 msgid "Mitjana per dia escrit"
@@ -1335,6 +1375,138 @@ msgstr "Objetivo"
 #: noto/ui/estadistiques.py
 msgid "% de l'objectiu"
 msgstr "% del objetivo"
+
+#: noto/ui/estadistiques.py
+#, python-brace-format
+msgid "{que} és a {n} de {total} escena."
+msgid_plural "{que} és a {n} de {total} escenes."
+msgstr[0] "{que} está en {n} de {total} escena."
+msgstr[1] "{que} está en {n} de {total} escenas."
+
+#: noto/ui/estadistiques.py
+#, python-brace-format
+msgid "{} (sense fitxa)"
+msgstr "{} (sin ficha)"
+
+#: noto/ui/estadistiques.py
+msgid "Surt a les metadades, però no és el títol ni un àlies de cap fitxa."
+msgstr "Aparece en los metadatos, pero no es el título ni un alias de ninguna ficha."
+
+#: noto/ui/estadistiques.py
+msgid "El POV"
+msgstr "El POV"
+
+#: noto/ui/estadistiques.py
+msgid "La llista de personatges"
+msgstr "La lista de personajes"
+
+#: noto/ui/estadistiques.py
+msgid "Personatge"
+msgstr "Personaje"
+
+#: noto/ui/estadistiques.py noto/ui/finestra.py
+msgid "Escenes"
+msgstr "Escenas"
+
+#: noto/ui/estadistiques.py
+msgid "Paraules en POV"
+msgstr "Palabras en POV"
+
+#: noto/ui/estadistiques.py
+msgid "Absència"
+msgstr "Ausencia"
+
+#: noto/ui/estadistiques.py
+msgid "Primer cop"
+msgstr "Primera vez"
+
+#: noto/ui/estadistiques.py
+msgid "Darrer cop"
+msgstr "Última vez"
+
+#: noto/ui/estadistiques.py
+msgid "Escenes on és el punt de vista"
+msgstr "Escenas en que es el punto de vista"
+
+#: noto/ui/estadistiques.py
+msgid "Les paraules en el seu punt de vista, en percentatge del manuscrit"
+msgstr "Las palabras desde su punto de vista, en porcentaje del manuscrito"
+
+#: noto/ui/estadistiques.py
+msgid "L'absència més llarga: escenes seguides on no surt, entre la primera i la darrera on surt"
+msgstr "La ausencia más larga: escenas seguidas en que no aparece, entre la primera y la última en que aparece"
+
+#: noto/ui/estadistiques.py
+msgid "Un personatge surt a una escena si n'és el POV o és a la llista de personatges, seus o heretats del capítol."
+msgstr "Un personaje aparece en una escena si es su POV o está en la lista de personajes, propios o heredados del capítulo."
+
+#: noto/ui/estadistiques.py
+msgid "El lloc"
+msgstr "El lugar"
+
+#: noto/ui/estadistiques.py noto/ui/outliner.py
+msgid "Lloc"
+msgstr "Lugar"
+
+#: noto/ui/estadistiques.py
+msgid "Qui hi surt"
+msgstr "Quién aparece"
+
+#: noto/ui/estadistiques.py
+msgid "En percentatge del manuscrit"
+msgstr "En porcentaje del manuscrito"
+
+#: noto/ui/estadistiques.py
+msgid "Els personatges que hi surten, els que més primer"
+msgstr "Los personajes que aparecen, los que más primero"
+
+#: noto/ui/estadistiques.py
+msgid "La data"
+msgstr "La fecha"
+
+#: noto/ui/estadistiques.py
+#, python-brace-format
+msgid "{} no s'entén i no compta."
+msgid_plural "{} no s'entenen i no compten."
+msgstr[0] "{} no se entiende y no cuenta."
+msgstr[1] "{} no se entienden y no cuentan."
+
+#: noto/ui/estadistiques.py
+#, python-brace-format
+msgid "La història va de {} ({}) a {} ({}): {}."
+msgstr "La historia va de {} ({}) a {} ({}): {}."
+
+#: noto/ui/estadistiques.py
+msgid "Des de"
+msgstr "Desde"
+
+#: noto/ui/estadistiques.py
+msgid "Fins a"
+msgstr "Hasta"
+
+#: noto/ui/estadistiques.py
+msgid "Dies que se salten"
+msgstr "Días que se saltan"
+
+#: noto/ui/estadistiques.py
+msgid "Mes de la història"
+msgstr "Mes de la historia"
+
+#: noto/ui/estadistiques.py
+msgid "Any de la història"
+msgstr "Año de la historia"
+
+#: noto/ui/estadistiques.py
+msgid "Les el·lipsis més llargues"
+msgstr "Las elipsis más largas"
+
+#: noto/ui/estadistiques.py
+msgid "On es concentra el text"
+msgstr "Dónde se concentra el texto"
+
+#: noto/ui/estadistiques.py
+msgid "Una el·lipsi és el temps de la història que se salta entre una escena i la següent amb data. Cada escena compta al mes (o a l'any) on comença."
+msgstr "Una elipsis es el tiempo de la historia que se salta entre una escena y la siguiente con fecha. Cada escena cuenta en el mes (o el año) en que empieza."
 
 #: noto/ui/finestra.py
 msgid "Lateral esquerre"
@@ -1716,10 +1888,6 @@ msgstr "&Idea nueva…"
 #: noto/ui/finestra.py
 msgid "Ci&ta el PDF a la nota"
 msgstr "Ci&tar el PDF en la nota"
-
-#: noto/ui/finestra.py
-msgid "Escenes"
-msgstr "Escenas"
 
 #: noto/ui/finestra.py
 msgid "&Escena nova…"
@@ -3559,10 +3727,6 @@ msgid "Títol"
 msgstr "Título"
 
 #: noto/ui/outliner.py
-msgid "Lloc"
-msgstr "Lugar"
-
-#: noto/ui/outliner.py
 msgid "Data"
 msgstr "Fecha"
 
@@ -3639,13 +3803,6 @@ msgstr "(sin)"
 
 #: noto/ui/outliner.py
 #, python-brace-format
-msgid "{} escena"
-msgid_plural "{} escenes"
-msgstr[0] "{} escena"
-msgstr[1] "{} escenas"
-
-#: noto/ui/outliner.py
-#, python-brace-format
 msgid "filtrat: es veuen {} de {} capítols"
 msgstr "filtrado: se ven {} de {} capítulos"
 
@@ -3669,13 +3826,6 @@ msgid "({} no vàlida)"
 msgid_plural "({} no vàlides)"
 msgstr[0] "({} no válida)"
 msgstr[1] "({} no válidas)"
-
-#: noto/ui/outliner.py
-#, python-brace-format
-msgid "{} salt enrere"
-msgid_plural "{} salts enrere"
-msgstr[0] "{} salto atrás"
-msgstr[1] "{} saltos atrás"
 
 #: noto/ui/outliner.py
 #, python-brace-format
