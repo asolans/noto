@@ -2744,6 +2744,27 @@ class CompilacioUI(BaseFinestra):
         self.assertIn("Anna", desti.read_text(encoding="utf-8"))
         self.assertIsNot(self.f.element, anna)
 
+    def test_exporta_des_de_l_arbre(self):
+        """Botó dret de l'arbre: el document seleccionat, encara que no sigui l'obert."""
+        from noto.nucli import compilacio as comp
+        anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")
+        self.f.obre_element(anna)
+        item = self.f.arbre.currentItem()
+        self.f.obre_element(self.capitol("5-proleg.md"))
+        self.f.arbre.setCurrentItem(item)
+        exporta = next(a for a in self.f.menu_arbre().actions() if a.text() == "E&xporta el document…")
+        desti = self.tmp / "anna-arbre.md"
+        demanat = []
+        self.f.demana_exportacio = lambda e: demanat.append(e) or (comp.Opcions(), desti)
+        exporta.trigger()
+        self.assertEqual(demanat, [anna])
+        self.assertIn("Germana de Neus Roig.", desti.read_text(encoding="utf-8"))
+        self.assertIsNot(self.f.element, anna)
+        # Un grup, sense cap document obert, no té res per exportar (amb un d'obert, és aquest).
+        self.f.a_tanca_document.trigger()
+        self.f.arbre.setCurrentItem(self.f.arbre.topLevelItem(1))  # «llocs»
+        self.assertNotIn("E&xporta el document…", [a.text() for a in self.f.menu_arbre().actions()])
+
     def test_exporta_una_fitxa(self):
         from noto.nucli import compilacio as comp
         anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")
@@ -6436,7 +6457,7 @@ class GestioDelVault(BaseFinestra):
     def test_el_menu_va_per_conceptes(self):
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Obre a l'&editor", "&Veure", "Mostra al &gestor de fitxers",
+            "Obre a l'&editor", "&Veure", "E&xporta el document…", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
             "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
             "&Suprimeix…", "—",
@@ -6449,7 +6470,7 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
-            "&Veure", self.f.a_tanca_document.text(), "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
+            "&Veure", self.f.a_tanca_document.text(), "E&xporta el document…", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
             n["nou_capitol"].text(), n["escena_nova"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
@@ -6873,9 +6894,18 @@ class PortarAlProjecte(BaseVault):
         menu = QMenu()
         self.f._menu_vault(menu, self.entrada("Persones/Roig, Neus.md"))
         self.assertIn("&Porta al projecte…", [a.text() for a in menu.actions()])
+        exporta = next(a for a in menu.actions() if a.text() == "E&xporta el document…")
+        from noto.nucli import compilacio as comp
+        desti = self.tmp / "neus.md"
+        demanat = []
+        self.f.demana_exportacio = lambda e: demanat.append(e) or (comp.Opcions(), desti)
+        exporta.trigger()
+        self.assertEqual([e.cami.name for e in demanat], ["Roig, Neus.md"])
+        self.assertTrue(desti.exists())
         menu = QMenu()
         self.f._menu_vault(menu, self.entrada("Fonts/sub/foto.png"))
         self.assertNotIn("&Porta al projecte…", [a.text() for a in menu.actions()])
+        self.assertNotIn("E&xporta el document…", [a.text() for a in menu.actions()])
         # Arrossegar la nota sobre un grup del projecte (o una fitxa del grup) la hi porta.
         from noto.ui.arbre import ROL_GRUP
         arbre = self.f.arbre

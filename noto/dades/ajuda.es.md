@@ -268,6 +268,10 @@ los títulos, el salto de página y las dos de revisión): elige las opciones y 
 perfil…*. Después basta con elegirlo en *Perfil*. Los perfiles sirven para todos los libros;
 los capítulos marcados se recuerdan para cada uno.
 
+*Archivo → Exportar el documento…* hace lo mismo con un solo documento: el capítulo, la ficha
+o la nota abierta. También está en el botón derecho del editor, del panel de consulta y del
+árbol, con el documento sobre el que se hace clic.
+
 ## Guardado y copias
 
 Archivo → *Guardar una instantánea* (Ctrl+Alt+S) guarda una copia del capítulo o la ficha

@@ -2429,6 +2429,11 @@ class FinestraPrincipal(QMainWindow):
         self._posa_mode_lectura(True)
         return self.consulta_element(nota)
 
+    def _exporta_del_vault(self, entrada: "vlt.Entrada") -> bool:
+        """Botó dret del vault → Exporta el document: la nota, com des del panell de consulta."""
+        nota = self.nota_del_vault(entrada.cami)
+        return nota is not None and self.exporta_document(nota)
+
     def nota_del_vault(self, cami: Path) -> "vlt.NotaVault | None":
         """La nota del vault, sempre el mateix objecte per a un mateix fitxer (com els elements
         del projecte): així es conserva què s'ha desat i la instantània de la sessió."""
@@ -3357,7 +3362,7 @@ class FinestraPrincipal(QMainWindow):
     def exporta_document(self, element: Element | None = None) -> bool:
         """Fitxer → Exporta el document (i el menú del botó dret de l'editor): el document de
         l'editor, sol, en el format que es triï (§13). Amb `element` (el botó dret del panell de
-        consulta), aquest: el del disc, o el de l'editor si és el mateix. No desa ni toca cap
+        consulta o de l'arbre), aquest: el del disc, o el de l'editor si és el mateix. No desa ni toca cap
         fitxer (P3)."""
         element = element or self.element
         if element is None:
@@ -4513,6 +4518,8 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self._icona_veure(), _("&Veure"), self._consulta_seleccionat)
             if element is self.element:  # el document obert: com la creu de la barra del document
                 menu.addAction(self.a_tanca_document)
+        if element is not None and not isinstance(element, CopiaEnConflicte):
+            menu.addAction(_("E&xporta el document…"), lambda: self.exporta_document(element))
         if isinstance(element, Fitxa):
             menu.addAction(_("On &surt al manuscrit…"), lambda: self.mostra_aparicions(element))
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
@@ -4568,6 +4575,7 @@ class FinestraPrincipal(QMainWindow):
                 if self.element is not None and isinstance(self.element, vlt.NotaVault) \
                         and self.element.cami == entrada.cami:
                     menu.addAction(self.a_tanca_document)
+                menu.addAction(_("E&xporta el document…"), lambda: self._exporta_del_vault(entrada))
             else:
                 if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))

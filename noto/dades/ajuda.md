@@ -259,6 +259,10 @@ títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa co
 Després n'hi ha prou de triar-lo a *Perfil*. Els perfils serveixen per a tots els llibres;
 els capítols marcats es recorden per a cada un.
 
+*Fitxer → Exporta el document…* fa el mateix amb un sol document: el capítol, la fitxa o la
+nota oberta. També hi és al botó dret de l'editor, del panell de consulta i de l'arbre,
+amb el document sobre el qual es fa clic.
+
 ## Desat i còpies
 
 Fitxer → *Desa una instantània* (Ctrl+Alt+S) guarda una còpia del capítol o la fitxa a
