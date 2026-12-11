@@ -115,7 +115,25 @@ Un títol de tres coixinets obre una escena, fins al títol següent:
     <!-- pov: Anna; lloc: el mas; data: 1936-07 -->
 
 La línia de comentari just a sota, si n'hi ha, són les metadades de l'escena. També es
-poden canviar al panell de metadades (F9).
+poden canviar al panell de metadades (F9), sense haver de saber com s'escriuen: *Projecte →
+Metadades de l'escena…*, o el botó dret de l'editor dins d'una escena, l'obre amb l'escena
+del cursor. Al panell:
+
+- La **data** es pot triar al calendari (el botó del costat). A sota hi tries quina part se'n
+  vol: el dia, només el mes o només l'any, si no se sap exactament quan passa.
+- Els **personatges** són etiquetes. La creu en treu un; per afegir-ne, escriu el nom al
+  final (es completa amb les fitxes) i prem Retorn o escriu una coma. Retrocés, amb el camp
+  buit, treu l'últim. La fletxa del costat té la llista de fitxes per marcar-les.
+- Un **nom que no té fitxa** (al POV, al lloc o als personatges) es marca: a sota del camp
+  hi ha *Crea-la*, i les etiquetes tenen la vora puntejada i un menú per crear-la. La fitxa
+  es crea al grup que toca i no s'obre: continues al capítol.
+- Si un valor **no es pot escriure** (una data que no és vàlida, un `;`), es diu a sota del
+  camp, i el fitxer no canvia.
+- El que l'escena no diu, ho hereta del capítol, i es veu en gris. Treure o afegir un
+  personatge a una escena que els heretava parteix dels del capítol.
+
+El panell només és una manera de veure i d'escriure aquesta línia: tot el que s'hi canvia va
+al fitxer, com si ho haguessis escrit tu, i es desfà amb Ctrl+Z.
 
 L'editor amaga els `#` dels títols, com Obsidian, i només els mostra quan el
 cursor és a la línia del títol (*Visualitza → Amaga els # dels títols*, o a Preferències →
@@ -261,7 +279,7 @@ els capítols marcats es recorden per a cada un.
 
 *Fitxer → Exporta el document…* fa el mateix amb un sol document: el capítol, la fitxa o la
 nota oberta. També hi és al botó dret de l'editor, del panell de consulta i de l'arbre,
-amb el document sobre el qual es fa clic.
+amb el document sobre el qual es fa clic (sobre el Manuscrit, *Compila el manuscrit…*).
 
 ## Desat i còpies
 

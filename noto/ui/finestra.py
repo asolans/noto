@@ -324,6 +324,7 @@ class FinestraPrincipal(QMainWindow):
         self.panell = PanellMetadades()
         self.panell.canvi.connect(self.aplica_metadada)
         self.panell.obre_tancat.connect(self._obre_tancat)
+        self.panell.crea_fitxa.connect(self.crea_fitxa_del_panell)
 
         # El lateral esquerre: l'arbre o, mentre es fa servir, la cerca a tot el projecte.
         self.cerca_projecte = PanellCercaProjecte()
@@ -688,9 +689,13 @@ class FinestraPrincipal(QMainWindow):
             accio("divideix_capitol", _("Divideix el &capítol en aquesta escena…"), [],
                   lambda: self.divideix_capitol(), projecte),
             accio("uneix_capitol", _("&Uneix amb el capítol següent…"), [], lambda: self.uneix_capitol(), projecte),
+            accio("metadades_escena", _("Metadades de &l'escena…"), [], lambda: self.mostra_metadades_escena(),
+                  projecte),
         ]
         self.accions_projecte += self.accions_escena
-        self.editor.accions_escena = self.accions_escena[:3]  # les que actuen sobre l'escena del cursor
+        # Les que actuen sobre l'escena del cursor, al menú del botó dret de l'editor.
+        self.editor.accions_escena = [self.accions[i] for i in (
+            "escena_nova", "divideix_escena", "mou_escena_capitol", "metadades_escena")]
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
@@ -3423,6 +3428,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _refresca_arbre(self, selecciona: Element | None = None) -> None:
         """Torna a omplir l'arbre i en conserva què era desplegat."""
+        self.panell.oblida_llistes()  # potser hi ha fitxes noves per als desplegables
         plegats = set()
         for i in range(self.arbre.topLevelItemCount()):
             g = self.arbre.topLevelItem(i)
@@ -4518,7 +4524,10 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self._icona_veure(), _("&Veure"), self._consulta_seleccionat)
             if element is self.element:  # el document obert: com la creu de la barra del document
                 menu.addAction(self.a_tanca_document)
-        if element is not None and not isinstance(element, CopiaEnConflicte):
+        # Exportar: el document de la fila, no l'obert (sobre un grup); el Manuscrit, compilar-lo.
+        if grup == MANUSCRIT:
+            menu.addAction(self.a_compila)
+        elif element is not None and not grup and not isinstance(element, CopiaEnConflicte):
             menu.addAction(_("E&xporta el document…"), lambda: self.exporta_document(element))
         if isinstance(element, Fitxa):
             menu.addAction(_("On &surt al manuscrit…"), lambda: self.mostra_aparicions(element))
@@ -5422,6 +5431,38 @@ class FinestraPrincipal(QMainWindow):
         self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._es_tancat(),
                            paraules=recompte)
 
+    def mostra_metadades_escena(self) -> bool:
+        """Projecte → Metadades de l'escena (i el botó dret de l'editor): obre el panell de
+        metadades (F9) amb l'escena del cursor i hi porta el teclat."""
+        if not isinstance(self.element, Capitol):
+            self.statusBar().showMessage(_("Les metadades d'escena són dels capítols: obre'n un."), 6000)
+            return False
+        if not self.a_panell.isChecked():
+            self.a_panell.trigger()
+        self.actualitza_panell()
+        if self.panell.escena is None:
+            self.statusBar().showMessage(_("Posa el cursor dins d'una escena (després d'un títol ###)."), 6000)
+            return False
+        self.panell.e["estat"].setFocus()
+        return True
+
+    def crea_fitxa_del_panell(self, grup: str, titol: str) -> Fitxa | None:
+        """El panell de metadades: la fitxa d'un personatge o d'un lloc que encara no en té.
+        No s'obre: es continua al capítol, com amb les idees."""
+        if self.projecte is None:
+            return None
+        try:
+            fitxa = gestio.nova_fitxa(self.projecte, grup, titol)
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut crear la fitxa"), e)
+            return None
+        self._paraules_projecte |= corr.paraules_de_noms([fitxa.titol])
+        self._diccionaris.clear()
+        self._refresca_arbre()
+        self.actualitza_panell()
+        self.statusBar().showMessage(_("Fitxa creada: {}").format(fitxa.relatiu), 5000)
+        return fitxa
+
     def marca(self, tipus: str) -> bool:
         """Menú Marques: posa la marca `tipus` a la selecció (o al cursor) de l'editor,
         en un sol pas de desfer."""
@@ -5609,6 +5650,7 @@ class FinestraPrincipal(QMainWindow):
             self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
             self.panell.mostra(self.projecte, None)  # torna a mostrar el que hi ha
             self.actualitza_panell()
+            self.panell.mostra_error(ambit, camp, str(e))  # i, sota el camp, per què
             return False
         if not canviat:
             return False

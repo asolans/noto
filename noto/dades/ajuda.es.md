@@ -118,7 +118,25 @@ Un título de tres almohadillas abre una escena, hasta el título siguiente:
 
 La línea de comentario justo debajo, si la hay, son los metadatos de la escena. Las claves
 (`pov`, `lloc`, `data`…) son las del formato y van en catalán. También se pueden cambiar en
-el panel de metadatos (F9).
+el panel de metadatos (F9), sin tener que saber cómo se escriben: *Proyecto → Metadatos de
+la escena…*, o el botón derecho del editor dentro de una escena, lo abre con la escena del
+cursor. En el panel:
+
+- La **fecha** se puede elegir en el calendario (el botón de al lado). Debajo eliges qué
+  parte se quiere: el día, solo el mes o solo el año, si no se sabe exactamente cuándo pasa.
+- Los **personajes** son etiquetas. La cruz quita uno; para añadir otro, escribe el nombre al
+  final (se completa con las fichas) y pulsa Intro o escribe una coma. Retroceso, con el
+  campo vacío, quita el último. La flecha de al lado tiene la lista de fichas para marcarlas.
+- Un **nombre que no tiene ficha** (en el POV, el lugar o los personajes) se marca: debajo del
+  campo está *Créala*, y las etiquetas tienen el borde punteado y un menú para crearla. La
+  ficha se crea en el grupo que corresponde y no se abre: sigues en el capítulo.
+- Si un valor **no se puede escribir** (una fecha que no es válida, un `;`), se dice debajo
+  del campo, y el archivo no cambia.
+- Lo que la escena no dice, lo hereda del capítulo, y se ve en gris. Quitar o añadir un
+  personaje a una escena que los heredaba parte de los del capítulo.
+
+El panel solo es una manera de ver y escribir esta línea: todo lo que se cambia en él va al
+archivo, como si lo hubieras escrito tú, y se deshace con Ctrl+Z.
 
 El editor oculta los `#` de los títulos, como Obsidian, y solo los muestra
 cuando el cursor está en la línea del título (*Ver → Oculta los # de los títulos*, o en
@@ -270,7 +288,7 @@ los capítulos marcados se recuerdan para cada uno.
 
 *Archivo → Exportar el documento…* hace lo mismo con un solo documento: el capítulo, la ficha
 o la nota abierta. También está en el botón derecho del editor, del panel de consulta y del
-árbol, con el documento sobre el que se hace clic.
+árbol, con el documento sobre el que se hace clic (sobre el Manuscrito, *Compilar el manuscrito…*).
 
 ## Guardado y copias
 

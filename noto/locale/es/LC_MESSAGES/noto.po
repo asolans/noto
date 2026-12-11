@@ -646,6 +646,49 @@ msgstr "Nota nueva"
 msgid "Crea un document: un capítol, una fitxa, una idea o una nota a la recerca"
 msgstr "Crea un documento: un capítulo, una ficha, una idea o una nota en la investigación"
 
+#: noto/ui/camps.py
+msgid "Dia, mes i any"
+msgstr "Día, mes y año"
+
+#: noto/ui/camps.py
+msgid "Només el mes i l'any"
+msgstr "Solo el mes y el año"
+
+#: noto/ui/camps.py
+msgid "Només l'any"
+msgstr "Solo el año"
+
+#: noto/ui/camps.py
+msgid "Tria la data al calendari"
+msgstr "Elige la fecha en el calendario"
+
+#: noto/ui/camps.py
+msgid "Precisió:"
+msgstr "Precisión:"
+
+#: noto/ui/camps.py noto/ui/outliner.py
+msgid "Heretat del capítol"
+msgstr "Heredado del capítulo"
+
+#: noto/ui/camps.py
+#, python-brace-format
+msgid "«{}» no té fitxa: clica-hi per crear-la"
+msgstr "«{}» no tiene ficha: haz clic para crearla"
+
+#: noto/ui/camps.py
+#, python-brace-format
+msgid "&Crea la fitxa «{}»"
+msgstr "&Crea la ficha «{}»"
+
+#: noto/ui/camps.py
+#, python-brace-format
+msgid "Treu «{}»"
+msgstr "Quita «{}»"
+
+#: noto/ui/camps.py
+msgid "Afegeix…"
+msgstr "Añade…"
+
 #: noto/ui/cerca.py noto/ui/finestra.py
 msgid "Cerca"
 msgstr "Buscar"
@@ -1697,6 +1740,10 @@ msgstr "Dividir el &capítulo en esta escena…"
 #: noto/ui/finestra.py
 msgid "&Uneix amb el capítol següent…"
 msgstr "&Unir con el capítulo siguiente…"
+
+#: noto/ui/finestra.py
+msgid "Metadades de &l'escena…"
+msgstr "Metadatos de &la escena…"
 
 #: noto/ui/finestra.py
 msgid "Capítol o fitxa seleccionats"
@@ -3093,6 +3140,19 @@ msgid "&Decideix-ho més tard"
 msgstr "&Decidirlo más tarde"
 
 #: noto/ui/finestra.py
+msgid "Les metadades d'escena són dels capítols: obre'n un."
+msgstr "Los metadatos de escena son de los capítulos: abre uno."
+
+#: noto/ui/finestra.py
+msgid "Posa el cursor dins d'una escena (després d'un títol ###)."
+msgstr "Pon el cursor dentro de una escena (después de un título ###)."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Fitxa creada: {}"
+msgstr "Ficha creada: {}"
+
+#: noto/ui/finestra.py
 msgid "Una marca no pot passar d'un paràgraf a un altre."
 msgstr "Una marca no puede pasar de un párrafo a otro."
 
@@ -3122,7 +3182,7 @@ msgstr "Notas renumeradas."
 msgid "la clau «{}» té una forma que Noto no canvia (P3)"
 msgstr "la clave «{}» tiene una forma que Noto no cambia (P3)"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/metadades.py
 #, python-brace-format
 msgid "No s'ha canviat: {}"
 msgstr "No se ha cambiado: {}"
@@ -3420,10 +3480,6 @@ msgid "Les metadades són dels capítols. Obre'n un per veure-les."
 msgstr "Los metadatos son de los capítulos. Abre uno para verlos."
 
 #: noto/ui/metadades.py
-msgid "Anna, Neus"
-msgstr "Anna, Neus"
-
-#: noto/ui/metadades.py
 msgid "Escena"
 msgstr "Escena"
 
@@ -3464,12 +3520,29 @@ msgid "No hi ha cap fitxa a Personatges"
 msgstr "No hay ninguna ficha en Personajes"
 
 #: noto/ui/metadades.py
+msgid "Ha de ser AAAA, AAAA-MM o AAAA-MM-DD (o tria-la al calendari)."
+msgstr "Debe ser AAAA, AAAA-MM o AAAA-MM-DD (o elígela en el calendario)."
+
+#: noto/ui/metadades.py
+#, python-brace-format
+msgid "«{nom}» no té fitxa. <a href=\"{href}\">Crea-la</a>"
+msgstr "«{nom}» no tiene ficha. <a href=\"{href}\">Créala</a>"
+
+#: noto/ui/metadades.py
 msgid "&Tancat"
 msgstr "&Cerrado"
 
 #: noto/ui/metadades.py
 msgid "Un capítol tancat (tancat: si) no es pot canviar sense confirmar-ho"
 msgstr "Un capítulo cerrado (tancat: si) no se puede cambiar sin confirmarlo"
+
+#: noto/ui/metadades.py
+msgid "Posa el cursor dins d'una escena per veure'n i canviar-ne les metadades."
+msgstr "Pon el cursor dentro de una escena para ver y cambiar sus metadatos."
+
+#: noto/ui/metadades.py
+msgid "Aquest capítol no té escenes. Les escenes comencen amb un títol ### (Projecte → Escena nova…)."
+msgstr "Este capítulo no tiene escenas. Las escenas empiezan con un título ### (Proyecto → Escena nueva…)."
 
 #: noto/ui/metadades.py noto/ui/outliner.py
 #, python-brace-format
@@ -3545,10 +3618,6 @@ msgstr "↶ Salto atrás: el texto llega después de una escena posterior."
 #: noto/ui/outliner.py
 msgid "Data no vàlida: ha de ser AAAA, AAAA-MM o AAAA-MM-DD"
 msgstr "Fecha no válida: debe ser AAAA, AAAA-MM o AAAA-MM-DD"
-
-#: noto/ui/outliner.py
-msgid "Heretat del capítol"
-msgstr "Heredado del capítulo"
 
 #: noto/ui/outliner.py
 #, python-brace-format

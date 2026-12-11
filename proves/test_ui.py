@@ -1630,6 +1630,113 @@ class PanellDeMetadades(BaseFinestra):
         self.escriu_camp(self.p.c["lloc"], "El pou")
         self.assertEqual(len(list(carpeta.glob("10-lorem-ipsum.*"))), n + 1)
 
+    # -- més fàcil per a qui no coneix el format (00 - Principis.md, 2026-12-11)
+
+    def test_data_del_calendari_amb_precisio(self):
+        from PySide6.QtCore import QDate
+        from noto.ui.camps import TriaData
+        self.cursor_a("Duis aute")
+        boto = self.p.findChild(TriaData, "escena_data_tria")
+        boto.prepara()
+        self.assertEqual(boto.calendari.selectedDate(), QDate(1936, 7, 18))  # la que hereta del capítol
+        self.assertEqual(boto.precisio_triada(), "dia")
+        boto.posa_precisio("mes")
+        self.assertEqual(boto.tria(QDate(1937, 3, 5)), "1937-03")
+        self.assertIn("pov propi; data: 1937-03 -->", self.c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(self.p.e["data"].text(), "1937-03")
+        boto.prepara()  # torna a obrir-lo: la precisió és la de la data que hi ha
+        self.assertEqual(boto.precisio_triada(), "mes")
+        self.assertEqual(boto.calendari.selectedDate(), QDate(1937, 3, 1))
+        boto.posa_precisio("any")
+        boto.tria(QDate(1938, 1, 1))
+        self.assertIn("data: 1938 -->", self.c.cami.read_text(encoding="utf-8"))
+
+    def test_personatges_en_etiquetes(self):
+        w = self.p.c["personatges"]
+        self.assertEqual([e.nom for e in w.etiquetes()], ["Anna", "Neus"])
+        w.etiquetes()[0].treu.click()
+        self.assertIn("personatges: [Neus]\n", self.c.cami.read_text(encoding="utf-8"))
+        w.entrada.setFocus()
+        QTest.keyClicks(w.entrada, "Anna Puig")
+        QTest.keyClick(w.entrada, Qt.Key.Key_Return)
+        self.assertIn("personatges: [Neus, Anna Puig]\n", self.c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(w.entrada.text(), "")
+        QTest.keyClicks(w.entrada, "Joan, Pe")  # la coma tanca el nom
+        self.assertIn("personatges: [Neus, Anna Puig, Joan]\n", self.c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(w.entrada.text(), "Pe")
+        w.entrada.clear()
+        QTest.keyClick(w.entrada, Qt.Key.Key_Backspace)  # amb el camp buit, treu l'últim
+        self.assertIn("personatges: [Neus, Anna Puig]\n", self.c.cami.read_text(encoding="utf-8"))
+        self.f.editor.undo()  # cada canvi és una edició de l'editor
+        self.assertIn("personatges: [Neus, Anna Puig, Joan]", self.f.editor.text_cru())
+
+    def test_l_escena_parteix_dels_heretats(self):
+        self.cursor_a("Lorem ipsum dolor sit amet, consectetur")
+        w = self.p.e["personatges"]
+        self.assertEqual(w.text(), "")
+        self.assertEqual([e.nom for e in w.etiquetes()], ["Anna", "Neus"])  # en gris, del capítol
+        w.etiquetes()[1].treu.click()
+        self.assertIn("estat: esborrany; personatges: Anna -->", self.c.cami.read_text(encoding="utf-8"))
+        self.assertIn("personatges: [Anna, Neus]\n", self.c.cami.read_text(encoding="utf-8"))  # el capítol, igual
+
+    def test_nom_sense_fitxa_es_pot_crear(self):
+        self.cursor_a("Duis aute")
+        self.escriu_camp(self.p.e["pov"], "Joan")
+        avis = self.p.avisos[("escena", "pov")]
+        self.assertFalse(avis.isHidden())
+        self.assertIn("Joan", avis.text())
+        avis.linkActivated.emit("Joan")
+        self.assertIn("Joan", [f.titol for f in self.f.projecte.grups["personatges"]])
+        self.assertIs(self.f.element, self.c)  # no se'n va del capítol
+        self.assertTrue(avis.isHidden())
+        pov = self.p.e["pov"]
+        self.assertIn("Joan", [pov.itemText(i) for i in range(pov.count())])
+        # Una etiqueta sense fitxa: vora puntejada i el menú per crear-la.
+        w = self.p.e["personatges"]
+        w.afegeix(["Pere"])
+        pere = w.etiquetes()[-1]
+        self.assertEqual(pere.nom, "Pere")
+        self.assertIsNotNone(pere.boto.menu())
+        self.assertIsNone(w.etiquetes()[0].boto.menu())  # l'Anna sí que en té (un àlies)
+        pere.boto.menu().actions()[0].trigger()
+        self.assertIn("Pere", [f.titol for f in self.f.projecte.grups["personatges"]])
+        self.assertIsNone(w.etiquetes()[-1].boto.menu())
+
+    def test_error_sota_el_camp(self):
+        self.escriu_camp(self.p.c["data"], "ahir")
+        avis = self.p.avisos[("capitol", "data")]
+        self.assertFalse(avis.isHidden())
+        self.assertIn("No s'ha canviat", avis.text())
+        self.f.actualitza_panell()  # el panell es refà (el recompte): l'avís es queda
+        self.assertFalse(avis.isHidden())
+        w = self.p.c["data"]
+        w.setFocus()
+        w.selectAll()
+        QTest.keyClicks(w, "1936-1")  # mentre s'escriu, diu com ha de ser
+        self.assertIn("AAAA-MM", avis.text())
+        QTest.keyClicks(w, "0")
+        self.assertTrue(avis.isHidden())
+        QTest.keyClick(w, Qt.Key.Key_Return)
+        self.assertIn("data: 1936-10\n", self.c.cami.read_text(encoding="utf-8"))
+        self.assertTrue(avis.isHidden())
+
+    def test_sense_escena_ho_explica(self):
+        self.assertFalse(self.p.sense_escena.isHidden())
+        self.assertIn("escena", self.p.sense_escena.text())
+        self.cursor_a("Duis aute")
+        self.assertTrue(self.p.sense_escena.isHidden())
+
+    def test_metadades_de_l_escena(self):
+        self.f.a_panell.trigger()
+        self.assertFalse(self.p.isVisible())
+        self.cursor_a("Duis aute")
+        accio = self.f.accions["metadades_escena"]
+        menu = self.f.editor.menu_contextual(self.f.editor.cursorRect().center())
+        self.assertIn(accio, menu.actions())
+        accio.trigger()
+        self.assertTrue(self.p.isVisible())
+        self.assertEqual(self.p.escena, 1)
+
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class Laterals(BaseFinestra):
@@ -2760,10 +2867,15 @@ class CompilacioUI(BaseFinestra):
         self.assertEqual(demanat, [anna])
         self.assertIn("Germana de Neus Roig.", desti.read_text(encoding="utf-8"))
         self.assertIsNot(self.f.element, anna)
-        # Un grup, sense cap document obert, no té res per exportar (amb un d'obert, és aquest).
-        self.f.a_tanca_document.trigger()
+        # Un grup no exporta el document obert; el Manuscrit es compila.
         self.f.arbre.setCurrentItem(self.f.arbre.topLevelItem(1))  # «llocs»
-        self.assertNotIn("E&xporta el document…", [a.text() for a in self.f.menu_arbre().actions()])
+        textos = [a.text() for a in self.f.menu_arbre().actions()]
+        self.assertNotIn("E&xporta el document…", textos)
+        self.assertNotIn(self.f.a_compila.text(), textos)
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit())
+        accions = self.f.menu_arbre().actions()
+        self.assertIn(self.f.a_compila, accions)
+        self.assertNotIn("E&xporta el document…", [a.text() for a in accions])
 
     def test_exporta_una_fitxa(self):
         from noto.nucli import compilacio as comp

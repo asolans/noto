@@ -1,11 +1,18 @@
 """Panell de metadades: el capítol obert i l'escena on és el cursor (P7).
 
 El panell només mostra i recull valors: quan se'n canvia un, emet `canvi` i la
-finestra l'escriu al text (com una edició més, que es pot desfer) i el desa.
+finestra l'escriu al text (com una edició més, que es pot desfer) i el desa. El
+document mana (P1): el panell no guarda res que no sigui al fitxer.
 Un camp s'aplica en sortir-ne o amb Retorn, no a cada tecla.
+
+Per a qui no coneix el format: la data es pot triar al calendari (amb la precisió
+que calgui), els personatges són etiquetes, un nom sense fitxa es pot crear des
+d'aquí, i un valor que no es pot escriure ho diu sota el mateix camp.
 """
 
 from __future__ import annotations
+
+import html
 
 from PySide6.QtCore import QEvent, QLocale, QObject, Qt, Signal
 from PySide6.QtGui import QFont
@@ -29,9 +36,13 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import metadades as md
+from ..nucli.escenes import data_valida
 from ..nucli.projecte import Capitol, Projecte
+from .camps import CampLlista, TriaData
 
 CAPITOL = "capitol"  # l'àmbit d'un canvi; el d'una escena és el seu índex
+ESCENA = "escena"  # el grup de camps de l'escena (l'àmbit del canvi és l'índex)
+GRUP_DE_CAMP = {"pov": "personatges", "lloc": "llocs", "personatges": "personatges"}
 
 
 class _SortidaDeFocus(QObject):
@@ -63,6 +74,7 @@ class _SeguixActivat(QObject):
 class PanellMetadades(QScrollArea):
     canvi = Signal(object, str, object)  # àmbit (CAPITOL o índex d'escena), camp, valor
     obre_tancat = Signal()  # vol desmarcar «tancat»: la finestra ho ha de confirmar
+    crea_fitxa = Signal(str, str)  # grup, títol: un personatge o un lloc que encara no té fitxa
 
     def __init__(self, pare: QWidget | None = None):
         super().__init__(pare)
@@ -74,6 +86,9 @@ class PanellMetadades(QScrollArea):
         self.capitol: Capitol | None = None
         self.escena: int | None = None
         self._personatges: list[str] = []
+        self._coneguts: dict[str, set[str]] | None = None  # grup → títols i àlies, en minúscules
+        self._error: tuple | None = None  # (capítol, escena, grup de camps, camp, missatge)
+        self.avisos: dict[tuple[str, str], QLabel] = {}
 
         contingut = QWidget()
         capsa = QVBoxLayout(contingut)
@@ -95,7 +110,7 @@ class PanellMetadades(QScrollArea):
             "pov": self._desplegable(CAPITOL, "pov"),
             "lloc": self._desplegable(CAPITOL, "lloc"),
             "data": self._linia(CAPITOL, "data", _("AAAA-MM-DD")),
-            "personatges": self._linia(CAPITOL, "personatges", _("Anna, Neus")),
+            "personatges": self._llista(CAPITOL),
             "sinopsi": self._sinopsi(),
             "objectiu": self._objectiu(),
             "tancat": self._tancat(),
@@ -103,10 +118,15 @@ class PanellMetadades(QScrollArea):
         for camp, etiqueta in self._etiquetes():
             f.addRow(etiqueta, fila := self._amb_tria(CAPITOL, camp, self.c[camp]))
             f.labelForField(fila).setBuddy(self.c[camp])  # els personatges van dins d'un contenidor
+            f.addRow(self._avis(CAPITOL, camp))
         self.c_progres = QLabel()
         f.addRow(self.c_progres)
         f.addRow(self.c["tancat"])
         capsa.addWidget(self.g_capitol)
+        # Sense escena: on són les seves metadades (per a qui no sap què és una escena `###`).
+        self.sense_escena = QLabel(wordWrap=True)
+        self.sense_escena.setEnabled(False)
+        capsa.addWidget(self.sense_escena)
 
         # -- escena
         self.g_escena = QGroupBox(_("Escena"))
@@ -115,17 +135,18 @@ class PanellMetadades(QScrollArea):
         self.e_titol.setFont(font)
         f.addRow(self.e_titol)
         self.e = {
-            "estat": self._estat("escena"),
-            "pov": self._desplegable("escena", "pov"),
-            "lloc": self._desplegable("escena", "lloc"),
-            "data": self._linia("escena", "data"),
-            "personatges": self._linia("escena", "personatges"),
-            "sinopsi": self._linia("escena", "sinopsi"),
+            "estat": self._estat(ESCENA),
+            "pov": self._desplegable(ESCENA, "pov"),
+            "lloc": self._desplegable(ESCENA, "lloc"),
+            "data": self._linia(ESCENA, "data"),
+            "personatges": self._llista(ESCENA),
+            "sinopsi": self._linia(ESCENA, "sinopsi"),
         }
         for camp, etiqueta in self._etiquetes():
             if camp in self.e:
-                f.addRow(etiqueta, fila := self._amb_tria("escena", camp, self.e[camp]))
+                f.addRow(etiqueta, fila := self._amb_tria(ESCENA, camp, self.e[camp]))
                 f.labelForField(fila).setBuddy(self.e[camp])
+                f.addRow(self._avis(ESCENA, camp))
         self.e_herencia = QLabel(_("En gris, el que l'escena hereta del capítol."), wordWrap=True)
         self.e_herencia.setEnabled(False)
         f.addRow(self.e_herencia)
@@ -163,10 +184,15 @@ class PanellMetadades(QScrollArea):
         w.lineEdit().editingFinished.connect(
             lambda: w.lineEdit().isModified() and self._emet(ambit, camp, w.currentText())
         )
+        # Mentre s'hi escriu un nom, l'avís de «no té fitxa» espera que se n'acabi.
+        w.lineEdit().textEdited.connect(lambda _t: self._mostra_avis(ambit, camp, ""))
         return w
 
     def _amb_tria(self, ambit, camp: str, w: QWidget) -> QWidget:
-        """Els personatges: el camp de text i, al costat, un menú per marcar-los de la llista."""
+        """Els personatges: el camp i, al costat, un menú per marcar-los de la llista. La data:
+        el camp i el calendari."""
+        if camp == "data":
+            return self._amb_calendari(ambit, w)
         if camp != "personatges":
             return w
         boto = QToolButton()
@@ -180,13 +206,49 @@ class PanellMetadades(QScrollArea):
         boto.setMenu(menu)
         boto.setEnabled(w.isEnabled())
         w.installEventFilter(_SeguixActivat(boto, self))
+        return self._amb_boto(w, boto, Qt.AlignmentFlag.AlignTop)
+
+    @staticmethod
+    def _amb_boto(w: QWidget, boto: QWidget, alineacio=Qt.AlignmentFlag(0)) -> QWidget:
         capsa = QWidget()
         h = QHBoxLayout(capsa)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(2)
         h.addWidget(w, 1)
-        h.addWidget(boto)
+        h.addWidget(boto, 0, alineacio)
         return capsa
+
+    def _amb_calendari(self, ambit, w: QLineEdit) -> QWidget:
+        boto = TriaData(w)
+        boto.setObjectName(f"{ambit}_data_tria")
+        boto.setEnabled(w.isEnabled())
+        w.installEventFilter(_SeguixActivat(boto, self))
+
+        def triada(text: str) -> None:
+            w.setText(text)
+            self._emet(ambit, "data", text)
+        boto.triada.connect(triada)
+        # Mentre s'escriu, si la data encara no és vàlida, es diu a sota (sense escriure res).
+        w.textEdited.connect(lambda text: self._mostra_avis(ambit, "data", self._avis_data(text)))
+        return self._amb_boto(w, boto)
+
+    def _llista(self, ambit) -> CampLlista:
+        """Els personatges, en etiquetes: es treuen amb la creu i s'afegeixen escrivint al final."""
+        w = CampLlista()
+        w.setObjectName(f"{ambit}_personatges")
+        w.canviat.connect(lambda text: self._emet(ambit, "personatges", text))
+        w.crea.connect(lambda nom: self.crea_fitxa.emit("personatges", nom))
+        return w
+
+    def _avis(self, ambit, camp: str) -> QLabel:
+        """Sota cada camp: per què no s'ha escrit un valor, o que un nom no té fitxa (amb l'enllaç per crear-la)."""
+        w = QLabel(wordWrap=True)
+        w.setObjectName(f"{ambit}_{camp}_avis")
+        w.setTextFormat(Qt.TextFormat.RichText)
+        w.setVisible(False)
+        w.linkActivated.connect(lambda href: self._crea_de_l_avis(camp, href))
+        self.avisos[(ambit, camp)] = w
+        return w
 
     def _omple_tria(self, menu: QMenu, ambit, w: QLineEdit) -> None:
         menu.clear()
@@ -218,7 +280,55 @@ class PanellMetadades(QScrollArea):
         if not self._omplint and self.capitol is not None:
             a = self._ambit(ambit)
             if a is not None:
+                self._error = None
                 self.canvi.emit(a, camp, valor)
+
+    # -- avisos sota els camps
+
+    def mostra_error(self, ambit, camp: str, missatge: str) -> None:
+        """La finestra no ha pogut escriure el valor: es diu sota el camp, fins que es canviï."""
+        grup = CAPITOL if ambit == CAPITOL else ESCENA
+        self._error = (self.capitol, self.escena, grup, camp, missatge)
+        self._mostra_avis(grup, camp, "⚠ " + html.escape(_("No s'ha canviat: {}").format(missatge), quote=False))
+
+    def _mostra_avis(self, grup: str, camp: str, text: str) -> None:
+        w = self.avisos.get((grup, camp))
+        if w is not None:
+            w.setText(text)
+            w.setVisible(bool(text))
+
+    @staticmethod
+    def _avis_data(valor: str) -> str:
+        if not valor.strip() or data_valida(valor):
+            return ""
+        return "⚠ " + html.escape(_("Ha de ser AAAA, AAAA-MM o AAAA-MM-DD (o tria-la al calendari)."), quote=False)
+
+    def _avis_fitxa(self, camp: str, valor: str) -> str:
+        """`«Joan» no té fitxa. Crea-la`, si el POV o el lloc no és cap fitxa del projecte."""
+        grup = GRUP_DE_CAMP.get(camp)
+        if not valor.strip() or self._coneguts is None or grup is None \
+                or valor.strip().casefold() in self._coneguts.get(grup, set()):
+            return ""
+        nom = valor.strip()
+        return _("«{nom}» no té fitxa. <a href=\"{href}\">Crea-la</a>").format(
+            nom=html.escape(nom, quote=False), href=html.escape(nom))
+
+    def _crea_de_l_avis(self, camp: str, nom: str) -> None:
+        if (grup := GRUP_DE_CAMP.get(camp)) is not None:
+            self.crea_fitxa.emit(grup, html.unescape(nom))
+
+    def _posa_avisos(self, grup: str, valors: dict[str, str]) -> None:
+        """Els avisos d'un grup de camps per als valors que hi ha al document."""
+        for camp in ("pov", "lloc", "data"):
+            valor = valors.get(camp, "")
+            self._mostra_avis(grup, camp, self._avis_data(valor) if camp == "data" else self._avis_fitxa(camp, valor))
+        for camp in self.c if grup == CAPITOL else self.e:
+            if camp not in ("pov", "lloc", "data"):
+                self._mostra_avis(grup, camp, "")
+        if self._error is not None:
+            capitol, escena, g, camp, missatge = self._error
+            if capitol is self.capitol and g == grup and (g == CAPITOL or escena == self.escena):
+                self._mostra_avis(g, camp, "⚠ " + html.escape(_("No s'ha canviat: {}").format(missatge), quote=False))
 
     def _linia(self, ambit, camp: str, guia: str = "") -> QLineEdit:
         w = QLineEdit(placeholderText=guia)
@@ -288,6 +398,12 @@ class PanellMetadades(QScrollArea):
         self.buit.setVisible(capitol is None)
         self.g_capitol.setVisible(capitol is not None)
         self.g_escena.setVisible(self.escena is not None)
+        self.sense_escena.setVisible(capitol is not None and self.escena is None)
+        if capitol is not None and self.escena is None:
+            self.sense_escena.setText(
+                _("Posa el cursor dins d'una escena per veure'n i canviar-ne les metadades.") if escenes
+                else _("Aquest capítol no té escenes. Les escenes comencen amb un títol ### "
+                       "(Projecte → Escena nova…)."))
         if capitol is None:
             return
         if paraules is None:
@@ -301,6 +417,9 @@ class PanellMetadades(QScrollArea):
             self._omplint = False
 
     def _posa(self, w, valor) -> None:
+        if isinstance(w, CampLlista):  # les etiquetes, sempre; el que s'hi escriu no es toca
+            w.setText(valor)
+            return
         if w.hasFocus() or (isinstance(w, QComboBox) and w.lineEdit().hasFocus()):
             return
         if isinstance(w, QLineEdit):
@@ -329,6 +448,10 @@ class PanellMetadades(QScrollArea):
         conegut = projecte is None or projecte.estat_conegut(actual or None)
         w.setToolTip("" if conegut else _("«{}» no és a la llista d'estats del projecte").format(actual))
 
+    def oblida_llistes(self) -> None:
+        """Hi ha fitxes noves: les llistes (i els avisos de «no té fitxa») s'han de tornar a fer."""
+        self._completat = None
+
     def _completa(self, projecte: Projecte | None) -> None:
         """Les llistes de POV, lloc i personatges: els títols de les fitxes (i els àlies, per completar)."""
         if projecte is None:
@@ -337,6 +460,10 @@ class PanellMetadades(QScrollArea):
         titols = lambda grup: sorted({f.titol for f in grups.get(grup, [])}, key=str.casefold)
         noms = lambda grup: sorted({n for f in grups.get(grup, []) for n in (f.titol, *f.alies)}, key=str.casefold)
         self._personatges = titols("personatges")
+        self._coneguts = {grup: {n.casefold() for n in noms(grup)} for grup in ("personatges", "llocs")}
+        for w in (self.c["personatges"], self.e["personatges"]):
+            w.posa_coneguts(self._coneguts["personatges"])
+            w.posa_completador(noms("personatges"))
         for camps in (self.c, self.e):
             for camp, grup in (("pov", "personatges"), ("lloc", "llocs")):
                 w = camps[camp]
@@ -362,6 +489,7 @@ class PanellMetadades(QScrollArea):
             self._posa(self.c[camp], cap.text_de(camp) or "")
         self._posa(self.c["personatges"], ", ".join(cap.llista("personatges")))
         self._posa(self.c["tancat"], capitol.tancat)
+        self._posa_avisos(CAPITOL, {camp: cap.text_de(camp) or "" for camp in ("pov", "lloc", "data")})
         for camp, w in self.c.items():
             w.setEnabled(editable or camp == "tancat")
         total = paraules[0]
@@ -388,3 +516,4 @@ class PanellMetadades(QScrollArea):
             self._posa(w, propis.get(camp, ""))
             w.setEnabled(editable)
         self.e_herencia.setVisible(hereta)
+        self._posa_avisos(ESCENA, propis)
