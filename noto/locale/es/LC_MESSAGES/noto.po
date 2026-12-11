@@ -3721,13 +3721,21 @@ msgstr "&Abrir el capítulo…"
 
 #: noto/ui/finestra.py
 #, python-brace-format
+msgid "Un clic (o Maj+F7) passa a la del diccionari següent ({}) i l'escriu a la capçalera del document (idioma:)."
+msgstr "Un clic (o Mayús+F7) pasa al del diccionario siguiente ({}) y lo escribe en la cabecera del documento (idioma:)."
+
+#: noto/ui/finestra.py
+msgid "Llengua del document. El corrector és apagat (F7)."
+msgstr "Idioma del documento. El corrector está desactivado (F7)."
+
+#: noto/ui/finestra.py
+#, python-brace-format
 msgid "Corrector no disponible: {}"
 msgstr "Corrector no disponible: {}"
 
 #: noto/ui/finestra.py
-#, python-brace-format
-msgid "Llengua del corrector. Un clic (o Maj+F7) passa a la del diccionari següent ({}) i l'escriu a la capçalera del document (idioma:)."
-msgstr "Idioma del corrector. Un clic (o Mayús+F7) pasa al del diccionario siguiente ({}) y lo escribe en la cabecera del documento (idioma:)."
+msgid "Llengua del corrector."
+msgstr "Idioma del corrector."
 
 #: noto/ui/finestra.py
 msgid "No hi ha cap diccionari instal·lat."

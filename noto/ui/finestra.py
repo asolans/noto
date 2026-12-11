@@ -3432,6 +3432,7 @@ class FinestraPrincipal(QMainWindow):
         self._endavant.clear()
         self._actualitza_historial()
         self.l_paraules.clear()
+        self.b_idioma.hide()
         self.setWindowModified(False)
         self._actualitza_titol()
         self.panell.mostra(self.projecte, None, None, editable=False)
@@ -3506,6 +3507,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_preferit.setChecked(False)
         self.m_plantilles.setEnabled(False)
         self.l_paraules.clear()
+        self.b_idioma.hide()
         self.l_estat.clear()
         config().remove("projecte/darrer")  # en tornar a obrir Noto, la llista de projectes
         self.setWindowModified(False)
@@ -4685,6 +4687,7 @@ class FinestraPrincipal(QMainWindow):
             else:
                 self.editor.posa_text("")
                 self.l_paraules.clear()
+                self.b_idioma.hide()
                 self._actualitza_titol()
         self.statusBar().showMessage(
             _("Retirat a {}").format(desti.relative_to(self.projecte.arrel).as_posix()), 8000
@@ -6178,10 +6181,23 @@ class FinestraPrincipal(QMainWindow):
         return (propi or "").strip() or self._idioma_heretat()
 
     def _corrector(self) -> corr.Diccionari | None:
-        if self.element is None or not self.prefs.corrector:
+        """El diccionari del document obert, o None. També posa el botó de la llengua a la barra
+        d'estat: sempre que hi ha un document, en gris si el corrector és apagat."""
+        if self.element is None:
             self.b_idioma.hide()
             return None
         idioma = self._idioma()
+        consell = _("Un clic (o Maj+F7) passa a la del diccionari següent ({}) i l'escriu a la capçalera "
+                    "del document (idioma:).").format(", ".join(corr.disponibles()))
+        self.b_idioma.show()
+        if not self.prefs.corrector:
+            self.b_idioma.setText(idioma)
+            paleta = QPalette(self.palette())
+            paleta.setColor(QPalette.ColorRole.ButtonText, self.palette().color(QPalette.ColorRole.PlaceholderText))
+            self.b_idioma.setPalette(paleta)
+            self.b_idioma.setToolTip(_("Llengua del document. El corrector és apagat (F7).") + " " + consell)
+            return None
+        self.b_idioma.setPalette(self.palette())
         if idioma not in self._diccionaris:
             try:
                 d = corr.Diccionari.per_idioma(idioma)
@@ -6193,15 +6209,11 @@ class FinestraPrincipal(QMainWindow):
             self._diccionaris[idioma] = d
         d = self._diccionaris[idioma]
         self.b_idioma.setText(idioma if d else f"{idioma} ✗")
-        self.b_idioma.setToolTip(_("Llengua del corrector. Un clic (o Maj+F7) passa a la del diccionari "
-                                   "següent ({}) i l'escriu a la capçalera del document (idioma:).").format(
-            ", ".join(corr.disponibles())))
-        self.b_idioma.show()
+        self.b_idioma.setToolTip(_("Llengua del corrector.") + " " + consell)
         return d
 
     def _pot_canviar_idioma(self) -> bool:
-        return (self.element is not None and self.prefs.corrector and not self.editor.isReadOnly()
-                and self.projecte is not None)
+        return self.element is not None and not self.editor.isReadOnly() and self.projecte is not None
 
     def canvia_idioma_corrector(self) -> bool:
         """Posa a la capçalera del document (`idioma:`) la llengua del diccionari següent, en un
@@ -6289,6 +6301,7 @@ class FinestraPrincipal(QMainWindow):
     def _recompta(self) -> None:
         if self.element is None:
             self.l_paraules.clear()
+            self.b_idioma.hide()
             return
         if self.editor.document().isModified():
             self._sincronitza_model()

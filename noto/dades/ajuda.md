@@ -61,7 +61,8 @@ llista no pot quedar buida. Fàbula fa el mateix amb la tecla D.
 Un document pot tenir una altra llengua per al corrector: la diu el botó de la barra d'estat
 (`ca`, `es_ES`…). Un clic (o Maj+F7) passa al diccionari següent dels que hi ha instal·lats i
 l'escriu a la capçalera del document (`idioma: es_ES`); quan torna a la del projecte, la clau
-se'n va. Es desfà amb Ctrl+Z.
+se'n va. Es desfà amb Ctrl+Z. Amb el corrector apagat (F7), el botó surt en gris i també
+funciona.
 
 ## Estadístiques
 

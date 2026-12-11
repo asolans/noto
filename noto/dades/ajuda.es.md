@@ -62,7 +62,8 @@ lista no puede quedar vacía. Fàbula hace lo mismo con la tecla D.
 Un documento puede tener otro idioma para el corrector: lo dice el botón de la barra de estado
 (`ca`, `es_ES`…). Un clic (o Mayús+F7) pasa al diccionario siguiente de los instalados y lo
 escribe en la cabecera del documento (`idioma: es_ES`); cuando vuelve al del proyecto, la clave
-desaparece. Se deshace con Ctrl+Z.
+desaparece. Se deshace con Ctrl+Z. Con el corrector desactivado (F7), el botón sale en gris y
+también funciona.
 
 ## Estadísticas
 

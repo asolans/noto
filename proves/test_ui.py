@@ -390,7 +390,16 @@ class Finestra(BaseFinestra):
             self.assertFalse(self.f.canvia_idioma_corrector())
             self.assertEqual(self.f.editor.text_cru(), text)
             self.f.editor.setReadOnly(False)
+        # Amb el corrector apagat, el botó hi és (en gris) i també canvia la llengua.
         self.f._canvia_preferencia("corrector", False)
+        self.assertTrue(b.isVisibleTo(self.f))
+        self.assertIn("apagat", b.toolTip())
+        self.assertIsNone(self.f.editor.ressaltador.corrector)
+        with mock.patch.object(corrector, "disponibles", lambda: ("ca", "es_ES")):
+            b.click()
+        self.assertEqual(b.text(), "ca")
+        self.assertEqual(self.f.editor.text_cru(), original)
+        self.f.tanca_document()
         self.assertFalse(b.isVisibleTo(self.f))
 
     def test_menu_marques(self):
