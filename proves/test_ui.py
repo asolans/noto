@@ -8,7 +8,7 @@ import unittest
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
+    from PySide6.QtCore import QEvent, QMimeData, QPoint, Qt, QUrl
     from PySide6.QtGui import QFontMetricsF, QKeySequence, QPalette, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
@@ -25,6 +25,17 @@ except ImportError:  # pragma: no cover
     VIGILA_VAULT = False
 
 from .base import AmbCopia
+
+
+def elimina_finestres_tancades() -> None:
+    """Les finestres de les proves es tanquen però no s'eliminen (n'hi ha proves que les fan
+    servir després), i cada canvi de tema torna a polir tots els ginys vius: a Windows, amb
+    centenars de finestres, minuts per prova. Per a les proves que canvien el tema."""
+    QApplication.processEvents()  # els temporitzadors de 0 ms, abans que no hi siguin els ginys
+    for w in QApplication.topLevelWidgets():
+        if isinstance(w, FinestraPrincipal) and not w.isVisible():
+            w.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 class BaseFinestra(AmbCopia):
@@ -2473,6 +2484,10 @@ class LecturaAlPanell(BaseFinestra):
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class Temes(BaseFinestra):
+    def setUp(self):
+        elimina_finestres_tancades()
+        super().setUp()
+
     def tearDown(self):
         self.f.accions["tema_sistema"].trigger()  # la paleta és de tota l'aplicació
         super().tearDown()
