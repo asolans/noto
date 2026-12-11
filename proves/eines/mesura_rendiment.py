@@ -173,6 +173,56 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     finestra.desa(autodesat=True)
 
 
+def genera_vault(carpeta: Path, notes: int) -> None:
+    """Un vault de `notes` notes d'unes 300 paraules, en 30 carpetes, amb enllaços entre elles
+    i al projecte, i noms dels personatges."""
+    import random
+
+    from proves.eines.genera_llibre_gran import PERSONATGES
+
+    r = random.Random(7)
+    mots = "casa mar camí llibre carta guerra poble font aigua terra nit dia veu mà porta".split()
+    for i in range(notes):
+        cami = carpeta / f"Carpeta {i % 30}" / f"Nota {i}.md"
+        cami.parent.mkdir(parents=True, exist_ok=True)
+        cos = []
+        for _ in range(300):
+            x = r.random()
+            cos.append(f"[[Nota {r.randrange(notes)}]]" if x < 0.02 else
+                       f"[[{r.choice(PERSONATGES)}]]" if x < 0.025 else
+                       r.choice(PERSONATGES) if x < 0.035 else r.choice(mots))
+        cami.write_text(f"---\ntags: [prova]\n---\n# Nota {i}\n\n" + " ".join(cos) + "\n",
+                        encoding="utf-8", newline="\n")
+
+
+def mesura_mencions(app, finestra, vault: Path) -> None:
+    """Mencions d'un document (§28): el primer cop (es prepara tot), un altre document (ja és
+    preparat), mentre s'escriu (només l'obert) i tornant a mirar el vault."""
+    print(f"\nMencions, amb el vault ({sum(1 for _ in vault.rglob('*.md'))} notes)")
+    finestra.demana_vault = lambda: vault
+    finestra.tria_vault()
+    fitxes = finestra.projecte.fitxes
+    t, _ = cronometra(lambda: (finestra.mostra_mencions(fitxes[0]), app.processEvents()))
+    r = finestra.mencions.resultat
+    print(f"  {'el primer cop (es prepara tot)':<38} {ms(t)}  ({r.total_enllacos} enllaços, "
+          f"{r.total_sense_enllac} sense)")
+    t, _ = cronometra(lambda: (finestra.mostra_mencions(fitxes[1]), app.processEvents()))
+    print(f"  {'un altre document':<38} {ms(t)}")
+    nota = vault / "Carpeta 3" / "Nota 3.md"
+    t, _ = cronometra(lambda: (finestra.mostra_mencions(nota), app.processEvents()))
+    r = finestra.mencions.resultat
+    print(f"  {'una nota del vault':<38} {ms(t)}  ({r.total_enllacos} enllaços, {r.total_sense_enllac} sense)")
+    finestra.obre_element(finestra.projecte.capitols[0])
+    finestra.mostra_mencions(fitxes[0])
+    escriu(app, finestra, " i ara")
+    t, _ = cronometra(lambda: (finestra.mencions.refes(), app.processEvents()))
+    print(f"  {'en aturar-se (només l’obert)':<38} {ms(t)}")
+    t, _ = cronometra(lambda: (finestra.mencions.refes(rellegeix=True), app.processEvents()))
+    print(f"  {'tornant a mirar el vault':<38} {ms(t)}")
+    finestra.tanca_cerca_projecte()
+    finestra.desa(autodesat=True)
+
+
 def main() -> None:
     paraules = int(sys.argv[1]) if len(sys.argv) > 1 else 160_000
     app = QApplication.instance() or QApplication([])
@@ -199,6 +249,9 @@ def main() -> None:
         llarg = max(finestra.projecte.capitols, key=lambda c: len(c.document.text()))
         mesura_capitol(app, finestra, finestra.projecte.capitols[0], "Capítol normal")
         mesura_capitol(app, finestra, llarg, "Capítol llarg")
+        vault = Path(tmp) / "vault"
+        genera_vault(vault, int(os.environ.get("NOTO_NOTES_VAULT", "3000")))
+        mesura_mencions(app, finestra, vault)
 
         t, _ = cronometra(lambda: (finestra.obre_projecte(un_fitxer), app.processEvents()))
         print(f"\nInterfície: obrir el llibre d'un sol fitxer {ms(t)}")

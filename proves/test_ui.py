@@ -6681,7 +6681,7 @@ class GestioDelVault(BaseFinestra):
     def test_el_menu_va_per_conceptes(self):
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Obre a l'&editor", "&Veure", "E&xporta el document…", "Mostra al &gestor de fitxers",
+            "Obre a l'&editor", "&Veure", "E&xporta el document…", "Me&ncions…", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
             "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
             "&Suprimeix…", "—",
@@ -6694,7 +6694,7 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
-            "&Veure", self.f.a_tanca_document.text(), "E&xporta el document…", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
+            "&Veure", self.f.a_tanca_document.text(), "E&xporta el document…", "Me&ncions…", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
             n["nou_capitol"].text(), n["escena_nova"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
@@ -7367,3 +7367,72 @@ class ClausDeSincronia(unittest.TestCase):
                          "lorem anna puig dolor sit amet")
         self.assertEqual(clau("## Títol"), "títol")
         self.assertEqual(clau("---"), "")
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class MencionsDelDocument(BaseVault):
+    """Enllaços que porten al document i mencions sense enllaç, al projecte i al vault (§28)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Idea.md").write_text("# Idea\n\nParla de [[Anna Puig]].\nI l'Anna hi torna.\n",
+                                            encoding="utf-8", newline="\n")
+        self.tria()
+        self.anna = next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig")
+
+    def files(self, p, seccio):
+        s = p.llista.topLevelItem(seccio)
+        return [(s.child(i).text(0), [s.child(i).child(j).text(0) for j in range(s.child(i).childCount())])
+                for i in range(s.childCount())]
+
+    def test_llista_salta_i_converteix(self):
+        p = self.f.mostra_mencions(self.anna)
+        self.assertIs(self.f.esquerra.currentWidget(), p)
+        self.assertEqual(p.titol.text(), "Mencions de «Anna Puig»")
+        self.assertEqual(p.resum.text(), "3 enllaços · 2 mencions sense enllaç")
+        self.assertEqual(self.files(p, 0), [
+            ("Pròleg", ["7: Lorem ipsum dolor sit amet, [[Anna Puig]] consectetur adipiscing elit. Sed do"]),
+            ("Lorem ipsum", ["28: Duis aute irure dolor in reprehenderit [[La Puig]] in voluptate velit esse."]),  # un àlies
+            ("Idea", ["3: Parla de [[Anna Puig]]."])])
+        self.assertEqual(self.files(p, 1), [("consectetur", ["20: nihil molestiae. L'Anna i la Neus, per-què no?"]),
+                                            ("Idea", ["4: I l'Anna hi torna."])])
+        # Anar-hi obre el document i selecciona la menció; el panell continua amb l'Anna.
+        idea = p.llista.topLevelItem(1).child(1).child(0)
+        p._ves(idea, ves=False)
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "Anna")
+        self.assertIs(p.objectiu, self.anna)
+        # Convertir la del document obert: a l'editor, i es pot desfer.
+        p.enllaca.emit(p.sense_enllac_de(idea))
+        self.assertIn("I l'[[Anna]] hi torna.", self.f.editor.text_cru())
+        self.assertEqual(p.resum.text(), "4 enllaços · 1 menció sense enllaç")
+        self.f.editor.undo()
+        self.assertIn("I l'Anna hi torna.", self.f.editor.text_cru())
+        self.f.editor.redo()
+        self.f.desa()
+        # La d'un capítol que no és obert: al fitxer, amb instantània.
+        cons = p.llista.topLevelItem(1).child(0)
+        self.assertEqual(self.f.enllaca_mencions(p.sense_enllac_de(cons)), 1)
+        cami = self.projecte / "manuscrit" / "30-consectetur.md"
+        self.assertIn("L'[[Anna]] i la Neus", cami.read_text(encoding="utf-8"))
+        self.assertEqual(p.resum.text(), "5 enllaços · 0 mencions sense enllaç")
+
+    def test_totes_pregunta_i_nota_del_vault(self):
+        preguntes = []
+        self.f.pregunta_enllaca_mencions = lambda n, d: preguntes.append((n, d)) or False
+        p = self.f.mostra_mencions(self.anna)
+        self.assertEqual(self.f.enllaca_mencions(p.sense_enllac_de(p.llista.topLevelItem(1))), 0)
+        self.assertEqual(preguntes, [(2, 2)])
+        # Una nota del vault com a objectiu: el text que hi enllaça, amb el camí curt.
+        (self.vault / "Fonts" / "Llibre.md").write_text("# Llibre\n\nVeg. [[Llibre]] i Llibre.\n",
+                                                         encoding="utf-8", newline="\n")
+        (self.projecte / "notes" / "sobre.md").write_text("Del [[Llibre]] i el llibre.\n",
+                                                          encoding="utf-8", newline="\n")
+        self.f.obre_projecte(self.projecte)
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
+        p = self.f.mostra_mencions(self.vault / "Fonts" / "Llibre.md")
+        self.assertEqual(p.titol.text(), "Mencions de «Llibre»")
+        self.assertEqual([s[0] for s in self.files(p, 0)], ["sobre"])  # el Llibre mateix no compta
+        self.f.pregunta_enllaca_mencions = lambda n, d: True
+        self.assertEqual(self.f.enllaca_mencions(p.sense_enllac_de(p.llista.topLevelItem(1))), 1)
+        self.assertIn("i el [[llibre]].", (self.projecte / "notes" / "sobre.md").read_text(encoding="utf-8"))

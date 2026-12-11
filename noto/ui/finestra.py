@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import posixpath
 import sys
 from datetime import date
 from pathlib import Path, PurePosixPath
@@ -40,6 +41,7 @@ from .. import APP_ID
 from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
 from ..nucli import aparicions as apr
+from ..nucli import mencions as mn
 from ..nucli import escenes_ops as eo
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
@@ -59,6 +61,7 @@ from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
 from ..nucli.fitxer import codifica as fitxer_codifica
+from ..nucli.noms import normalitza
 from ..nucli.projecte import (
     MANUSCRIT,
     PLANTILLES,
@@ -84,6 +87,7 @@ from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
 from .revisio import PanellMarques
 from .aparicions import PanellAparicions
+from .mencions import PanellMencions
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -347,15 +351,26 @@ class FinestraPrincipal(QMainWindow):
         self.aparicions.obre.connect(self._obre_aparicio)
         self.aparicions.tanca.connect(self.tanca_cerca_projecte)
         self._t_marques.timeout.connect(lambda: self._aparicions_visibles() and self.aparicions.refes())
+        self.mencions = PanellMencions()
+        self._mencions = mn.Mencions()  # cada document preparat, mentre no canvia
+        self._vault_mencions: list = []  # les notes del vault de la darrera vegada que s'han llegit
+        self.mencions.font_mencions = self._mencions_de
+        self.mencions.nom_de = self._nom_de_font
+        self.mencions.obre.connect(self._obre_mencio)
+        self.mencions.enllaca.connect(self.enllaca_mencions)
+        self.mencions.tanca.connect(self.tanca_cerca_projecte)
+        # Mentre s'escriu, només canvia el document obert: el vault no es torna a mirar.
+        self._t_marques.timeout.connect(lambda: self._mencions_visibles() and self.mencions.refes())
         self.esquerra = QStackedWidget()
         self.esquerra.addWidget(self.arbre)
         self.esquerra.addWidget(self.cerca_projecte)
         self.esquerra.addWidget(self.marques)
         self.esquerra.addWidget(self.aparicions)
+        self.esquerra.addWidget(self.mencions)
         # La pila agafa l'amplada mínima de la pàgina més ampla, encara que no es vegi: les
         # amagades no compten (Ignored), i l'arbre es pot estrènyer fins on ell mateix permet.
         self._politiques_esquerra = {id(p): p.sizePolicy() for p in (self.arbre, self.cerca_projecte, self.marques,
-                                                                 self.aparicions)}
+                                                                 self.aparicions, self.mencions)}
         self.esquerra.currentChanged.connect(self._ajusta_mida_esquerra)
         self._ajusta_mida_esquerra()
 
@@ -707,6 +722,7 @@ class FinestraPrincipal(QMainWindow):
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
             accio("aparicions", _("&On surt la fitxa…"), ["Ctrl+Alt+U"], lambda: self.mostra_aparicions(), projecte),
+            accio("mencions", _("Me&ncions del document…"), ["Ctrl+Alt+B"], lambda: self.mostra_mencions(), projecte),
             # Mouen l'escena seleccionada (o la del cursor, a l'editor) o, si no, el capítol (§27).
             accio("mou_amunt", _("Mou a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
             accio("mou_avall", _("Mou a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
@@ -1577,6 +1593,211 @@ class FinestraPrincipal(QMainWindow):
             resultat += desat[2]
         return resultat
 
+    # ------------------------------------------------------------ mencions d'un document
+
+    def mostra_mencions(self, objectiu: "Element | Path | None" = None) -> PanellMencions | None:
+        """Ctrl+Alt+B, o el botó dret de l'arbre: els enllaços que porten al document i les
+        mencions sense enllaç, a tot el projecte i al vault (§28), al lateral esquerre. Sense
+        `objectiu`, el seleccionat a l'arbre o, si no, l'obert. Una nota del vault, pel camí."""
+        if self.projecte is None:
+            return None
+        if objectiu is None:
+            seleccionat = self._element_seleccionat()
+            objectiu = seleccionat if isinstance(seleccionat, Element) else self.element
+        if isinstance(objectiu, vlt.NotaVault):
+            objectiu = objectiu.cami
+        if isinstance(objectiu, CopiaEnConflicte) or not isinstance(objectiu, (Element, Path)):
+            self.statusBar().showMessage(_("Per veure'n les mencions, obre o selecciona un document."), 5000)
+            return None
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        self.esquerra.setCurrentWidget(self.mencions)
+        # El primer cop es prepara el text de tot el projecte i el vault (~1 s amb 3.000 notes).
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.mencions.comenca(objectiu, self._nom_de_font(objectiu))
+        finally:
+            QApplication.restoreOverrideCursor()
+        return self.mencions
+
+    def _nom_de_font(self, font: "Element | Path") -> str:
+        if isinstance(font, Path):
+            nom = font.name
+            return nom[:-3] if nom[-3:].lower() == ".md" else nom
+        return font.titol
+
+    def _mencions_visibles(self) -> bool:
+        return self.esquerra.currentWidget() is self.mencions and self.mencions.isVisible()
+
+    def _textos_de_mencions(self, rellegeix: bool) -> list:
+        """El projecte (amb el text de l'editor) i el vault. Sense `rellegeix`, les notes del
+        vault són les de la darrera vegada (mentre s'escriu, només canvia l'obert)."""
+        obert = self.editor.text_cru() if self.element is not None else None
+        textos = cp.textos(self.projecte, cp.TOT, self.element, obert)
+        if rellegeix or not self._vault_mencions:
+            self._vault_mencions = self._textos_del_vault(None)
+            if self._index_vault is not None:
+                self._index_vault.invalida()  # els fitxers nous, una sola vegada
+            self._mencions.oblida([e for e, _t in textos] + [c for c, _t in self._vault_mencions])
+        vault = self._vault_mencions
+        if isinstance(self.element, vlt.NotaVault) and obert is not None:
+            vault = [(c, obert if c == self.element.cami else t) for c, t in vault]
+        return textos + vault
+
+    def _noms_i_clau(self, objectiu: "Element | Path") -> tuple[list[str], list[str], object]:
+        """Els noms per cercar-lo, els noms per escriure un enllaç que hi porti (a part del
+        que es menciona) i el filtre ràpid dels enllaços (`mencions.Mencions.troba`)."""
+        if isinstance(objectiu, Path):
+            nota = self._notes_vault.get(objectiu)
+            alies = nota.alies if nota is not None else []
+            if nota is None:
+                try:
+                    alies = vlt.NotaVault.llegeix(objectiu, self.vault or objectiu.parent, "").alies
+                except (OSError, UnicodeDecodeError):
+                    alies = []
+            nom = objectiu.name.casefold()
+            es_nota = vlt.tipus_de(objectiu.name) == vlt.NOTA
+
+            def clau(desti: str) -> bool:
+                d = posixpath.basename(posixpath.normpath(desti.strip().replace("\\", "/")))
+                if vlt.tipus_de(d) is None:
+                    d += ".md"
+                return d.casefold() == nom
+
+            try:
+                sencer = objectiu.relative_to(self.vault).as_posix() if self.vault else objectiu.name
+            except ValueError:
+                sencer = objectiu.name
+            per_enllac = [objectiu.stem if es_nota else objectiu.name, sencer[:-3] if es_nota else sencer]
+            return (mn.noms(objectiu.stem, alies) if es_nota else []), per_enllac, clau
+        claus = {normalitza(n) for n in [objectiu.cami.stem, objectiu.titol, *objectiu.alies] if n}
+
+        def clau(desti: str) -> bool:
+            nom = desti.strip().rsplit("/", 1)[-1]
+            if nom.casefold().endswith(".md"):
+                nom = nom[:-3]
+            return normalitza(nom) in claus
+
+        return mn.noms(objectiu.titol, objectiu.alies), [objectiu.titol, objectiu.cami.stem], clau
+
+    def _resol_de(self, desti: str, font: "Element | Path"):
+        return self._destinacio(desti, font if isinstance(font, Path) else None, refresca=False)
+
+    def _mencions_de(self, objectiu: "Element | Path", rellegeix: bool) -> mn.Resultat:
+        if self.projecte is None:
+            return mn.Resultat()
+        noms_, _per_enllac, clau = self._noms_i_clau(objectiu)
+        return self._mencions.troba(objectiu, noms_, self._textos_de_mencions(rellegeix), clau, self._resol_de)
+
+    def _obre_mencio(self, mencio: mn.Mencio, ves: bool) -> bool:
+        """Obre el document on és (si cal) i hi selecciona la menció o l'enllaç."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        font = mencio.font
+        element = self.nota_del_vault(font) if isinstance(font, Path) else font
+        if element is None:
+            return False
+        if element is not self.element and not self.obre_element(element):
+            return False
+        text = self.editor.text_cru()
+        if text[mencio.inici:mencio.fi] != mencio.context.trobat:
+            self.statusBar().showMessage(_("Ja no hi és: el document ha canviat."), 4000)
+            return False
+        self._selecciona_rang(text, mencio.inici, mencio.fi)
+        if ves:
+            self.editor.setFocus()
+        return True
+
+    def pregunta_enllaca_mencions(self, mencions: int, documents: int) -> bool:
+        resposta = QMessageBox.question(
+            self, _("Converteix en enllaç"),
+            ngettext("Es convertirà {} menció en enllaç", "Es convertiran {} mencions en enllaç", mencions).format(mencions)
+            + " " + ngettext("en {} document.", "en {} documents.", documents).format(documents) + "\n\n"
+            + _("Abans es desa una còpia de cada document a les instantànies."))
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def enllaca_mencions(self, mencions: list) -> int:
+        """Converteix les mencions sense enllaç en `[[…]]` que porten al document del panell
+        (§28). La del document obert, a l'editor (un sol pas de desfer); les altres, al fitxer,
+        amb instantània (P4). Un capítol tancat o un document amb canvis per desar es deixen.
+        Si n'hi ha més d'una, abans es pregunta. Torna quantes s'han convertit."""
+        objectiu = self.mencions.objectiu
+        mencions = [m for m in mencions if not m.enllac]
+        if objectiu is None or not mencions or self.projecte is None:
+            return 0
+        _noms, per_enllac, _clau = self._noms_i_clau(objectiu)
+        per_font: dict = {}
+        sense = []
+        for m in mencions:
+            nou = mn.enllac_per(m.context.trobat, per_enllac,
+                                lambda c, f=m.font: self._resol_de(c, f) == objectiu)
+            if nou is None:
+                sense.append(m)
+                continue
+            per_font.setdefault(m.font, []).append((m.inici, m.fi, m.context.trobat, nou))
+        fonts = list(per_font)
+        n_total = sum(len(v) for v in per_font.values())
+        if n_total > 1 and not self.pregunta_enllaca_mencions(n_total, len(fonts)):
+            return 0
+        fetes, errors = 0, []
+        for font in fonts:
+            canvis = per_font[font]
+            obert = self.element is not None and (
+                font is self.element or (isinstance(font, Path) and isinstance(self.element, vlt.NotaVault)
+                                         and self.element.cami == font))
+            try:
+                if obert:
+                    if self.editor.isReadOnly():
+                        raise cp.NoEsPotSubstituir(self._nom_de_font(font))
+                    nou, n = mn.enllaca(self.editor.text_cru(), canvis)
+                    if n:
+                        self._substitueix_text(nou)
+                elif isinstance(font, Path):
+                    llegit = fitxer.llegeix(font)
+                    crlf = "\r\n" in llegit.text
+                    nou, n = mn.enllaca(llegit.text.replace("\r\n", "\n"), canvis)
+                    if n:
+                        relatiu = font.relative_to(self.vault).as_posix()
+                        versions.desa(self.vault, relatiu, fitxer.codifica(llegit.text, llegit.bom))
+                        fitxer.desa(font, nou.replace("\n", "\r\n") if crlf else nou,
+                                    empremta=llegit.empremta, bom=llegit.bom)
+                        self._notes_vault.pop(font, None)  # la d'abans ja no hi és
+                else:
+                    if font.modificat:
+                        raise cp.NoEsPotSubstituir(font.relatiu)
+                    if font.ha_canviat_al_disc():
+                        font.recarrega()
+                    if isinstance(font, Capitol) and font.tancat:
+                        raise CapitolTancat(font.relatiu)
+                    actual = font.document.text()
+                    crlf = "\r\n" in actual
+                    nou, n = mn.enllaca(actual.replace("\r\n", "\n") if crlf else actual, canvis)
+                    if n:
+                        font.document = Document.de_text(nou.replace("\n", "\r\n") if crlf else nou)
+                        font.desa()
+            except cp.NoEsPotSubstituir:
+                errors.append(_("{}: té canvis sense desar o és tancat").format(self._nom_de_font(font)))
+                continue
+            except (ConflicteExtern, CapitolTancat, OSError, UnicodeDecodeError, ValueError) as err:
+                errors.append(f"{self._nom_de_font(font)}: {err}")
+                continue
+            fetes += n
+            if n < len(canvis):
+                errors.append(_("{}: el text ha canviat").format(self._nom_de_font(font)))
+        if sense:
+            errors.append(ngettext("{} no té cap enllaç que hi porti", "{} no tenen cap enllaç que hi porti",
+                                   len(sense)).format(len(sense)))
+        if self.consulta.element is not None:
+            self.consulta.refresca()
+        self.mencions.refes(rellegeix=True)
+        missatge = ngettext("{} menció convertida en enllaç", "{} mencions convertides en enllaç", fetes).format(fetes)
+        if errors:
+            missatge += " · " + _("no s'ha pogut: {}").format("; ".join(errors))
+        self.statusBar().showMessage(missatge, 10000)
+        return fetes
+
     def _aparicions_visibles(self) -> bool:
         return self.esquerra.currentWidget() is self.aparicions and self.aparicions.isVisible()
 
@@ -2248,6 +2469,9 @@ class FinestraPrincipal(QMainWindow):
         self.marques.oblida()
         self.aparicions.oblida()
         self._cau_aparicions.clear()
+        self.mencions.oblida()
+        self._mencions.oblida()
+        self._vault_mencions = []
         self.consulta.buida()  # era d'un altre projecte
         self.consulta.buida_historial()
         self.consulta.hide()
@@ -3215,6 +3439,8 @@ class FinestraPrincipal(QMainWindow):
             self.marques.refes()
         if self._aparicions_visibles():
             self.aparicions.refes()
+        if self._mencions_visibles():
+            self.mencions.refes()
         self._ajusta_centre()
         self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
@@ -3260,6 +3486,9 @@ class FinestraPrincipal(QMainWindow):
         self.marques.oblida()
         self.aparicions.oblida()
         self._cau_aparicions.clear()
+        self.mencions.oblida()
+        self._mencions.oblida()
+        self._vault_mencions = []
         self.consulta.buida()
         self.consulta.buida_historial()
         self.consulta.hide()
@@ -4549,6 +4778,8 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(_("E&xporta el document…"), lambda: self.exporta_document(element))
         if isinstance(element, Fitxa):
             menu.addAction(_("On &surt al manuscrit…"), lambda: self.mostra_aparicions(element))
+        if element is not None and not grup and not isinstance(element, CopiaEnConflicte):
+            menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(element))
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
             # El document seleccionat o, des d'un grup, la seva carpeta.
             lloc = element.cami if element is not None and not grup and element.cami.exists() else carpeta
@@ -4603,6 +4834,8 @@ class FinestraPrincipal(QMainWindow):
                         and self.element.cami == entrada.cami:
                     menu.addAction(self.a_tanca_document)
                 menu.addAction(_("E&xporta el document…"), lambda: self._exporta_del_vault(entrada))
+                if self.projecte is not None:
+                    menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(entrada.cami))
             else:
                 if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
@@ -4872,9 +5105,15 @@ class FinestraPrincipal(QMainWindow):
 
         Des del projecte, primer el projecte (§6) i després el vault; des d'una nota del vault,
         al revés, i dins del vault com a Obsidian."""
+        return self._destinacio(desti, origen.cami if isinstance(origen, vlt.NotaVault) else None)
+
+    def _destinacio(self, desti: str, nota_vault: Path | None, refresca: bool = True) -> "Element | Path | None":
+        """`destinacio`, amb `nota_vault`, el camí de la nota del vault on és l'enllaç (o None,
+        si és del projecte). Sense `refresca`, un enllaç que no es troba al vault no en fa
+        tornar a llegir la llista de fitxers (per resoldre'n molts de cop)."""
         if not desti.strip():
             return None
-        del_vault = isinstance(origen, vlt.NotaVault)
+        del_vault = nota_vault is not None
 
         def al_projecte():
             return self.projecte.resol(desti) if self.projecte is not None else None
@@ -4884,7 +5123,10 @@ class FinestraPrincipal(QMainWindow):
                 return None
             if self._index_vault is None:
                 self._index_vault = vlt.Index(self.vault)
-            return self._index_vault.resol(desti, origen.cami if del_vault else None)
+            if not refresca:
+                trobat = self._index_vault._resol(desti, nota_vault)
+                return None if trobat is None else self._index_vault.arrel / trobat
+            return self._index_vault.resol(desti, nota_vault)
 
         for busca in ((al_vault, al_projecte) if del_vault else (al_projecte, al_vault)):
             if (trobat := busca()) is not None:
@@ -6040,7 +6282,7 @@ class FinestraPrincipal(QMainWindow):
             self._t_autodesat.start()
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
-        if self._marques_visibles() or self._aparicions_visibles():
+        if self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles():
             self._t_marques.start()
         self._actualitza_titol()
 

@@ -117,6 +117,21 @@ porque es el POV, el lugar o uno de los personajes (también si lo dice el capí
 enlace `[[…]]` o porque se menciona el título o un alias. Las flechas llevan el editor a cada
 lugar; Intro va, y Esc vuelve al árbol.
 
+## Menciones de un documento
+
+*Proyecto → Menciones del documento…* (Ctrl+Alt+B, con el documento seleccionado o abierto),
+o el botón derecho sobre un documento del árbol o una nota de la investigación →
+*Menciones…*, lista en el lateral izquierdo, como el panel de enlaces entrantes de Obsidian,
+desde dónde se habla de ese documento en todo el proyecto y en el vault: arriba, los
+**enlaces** `[[…]]` que llevan a él (por el nombre del archivo, el título o un alias); abajo,
+las **menciones sin enlace**, donde el texto dice el título o un alias sin enlazarlo (sin
+mayúsculas ni acentos; no cuentan la cabecera, el código ni los comentarios). Las flechas
+llevan el editor a cada lugar; Intro va, y Esc vuelve al árbol. Con el botón derecho, una
+mención sin enlace (o las de un documento, o todas) se convierte en enlace: la del documento
+abierto, en el editor (se deshace con Ctrl+Z); las demás, en el archivo, con una copia en las
+instantáneas. La primera vez se prepara el texto de todo el proyecto y el vault, y con un
+vault grande tarda un poco.
+
 ## Línea temporal
 
 En el outliner, el botón *Línea temporal* pone las escenas por la fecha de la historia (el

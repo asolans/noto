@@ -115,6 +115,20 @@ dels personatges (també si ho diu el capítol), per un enllaç `[[…]]` o perq
 el títol o un àlies. Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna a
 l'arbre.
 
+## Mencions d'un document
+
+*Projecte → Mencions del document…* (Ctrl+Alt+B, amb el document seleccionat o obert), o el
+botó dret sobre un document de l'arbre o una nota de la recerca → *Mencions…*, llista al
+lateral esquerre, com el panell d'enllaços entrants d'Obsidian, d'on es parla d'aquell
+document a tot el projecte i al vault: a dalt, els **enllaços** `[[…]]` que hi porten (pel
+nom del fitxer, el títol o un àlies); a sota, les **mencions sense enllaç**, on el text en diu
+el títol o un àlies sense enllaçar-hi (sense majúscules ni accents; no compten la capçalera,
+el codi ni els comentaris). Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna
+a l'arbre. Amb el botó dret, una menció sense enllaç (o les d'un document, o totes) es
+converteix en enllaç: la del document obert, a l'editor (es desfà amb Ctrl+Z); les altres,
+al fitxer, amb una còpia a les instantànies. El primer cop es prepara el text de tot el
+projecte i el vault, i amb un vault gran triga una mica.
+
 ## Línia temporal
 
 A l'outliner, el botó *Línia temporal* posa les escenes per la data de la història (la

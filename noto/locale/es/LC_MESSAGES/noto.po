@@ -689,7 +689,7 @@ msgid_plural "POV en {}"
 msgstr[0] "POV en {}"
 msgstr[1] "POV en {}"
 
-#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/revisio.py
+#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/mencions.py noto/ui/revisio.py
 msgid "Torna a l'arbre del projecte (Esc)"
 msgstr "Vuelve al árbol del proyecto (Esc)"
 
@@ -1072,7 +1072,7 @@ msgstr "Suprimir el perfil"
 msgid "Vols esborrar el perfil «{}»? Les opcions del diàleg no canvien."
 msgstr "¿Quieres borrar el perfil «{}»? Las opciones del diálogo no cambian."
 
-#: noto/ui/compilacio.py noto/ui/finestra.py
+#: noto/ui/compilacio.py noto/ui/finestra.py noto/ui/mencions.py
 #, python-brace-format
 msgid "… i {} més"
 msgstr "… y {} más"
@@ -2131,6 +2131,10 @@ msgid "&On surt la fitxa…"
 msgstr "&Dónde aparece la ficha…"
 
 #: noto/ui/finestra.py
+msgid "Me&ncions del document…"
+msgstr "Me&nciones del documento…"
+
+#: noto/ui/finestra.py
 msgid "Mou a&munt"
 msgstr "Mover a&rriba"
 
@@ -2314,7 +2318,7 @@ msgstr "Ir al panel de c&onsulta"
 msgid "Ves a la &pàgina del PDF…"
 msgstr "Ir a la &página del PDF…"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/mencions.py
 msgid "Enllaços"
 msgstr "Enlaces"
 
@@ -2452,6 +2456,60 @@ msgstr "Ya no está: vuelve a buscar."
 #: noto/ui/finestra.py
 msgid "Per veure on surt, selecciona o obre una fitxa (un personatge, un lloc…)."
 msgstr "Para ver dónde aparece, selecciona o abre una ficha (un personaje, un lugar…)."
+
+#: noto/ui/finestra.py
+msgid "Per veure'n les mencions, obre o selecciona un document."
+msgstr "Para ver sus menciones, abre o selecciona un documento."
+
+#: noto/ui/finestra.py
+msgid "Ja no hi és: el document ha canviat."
+msgstr "Ya no está: el documento ha cambiado."
+
+#: noto/ui/finestra.py
+msgid "Converteix en enllaç"
+msgstr "Convierte en enlace"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Es convertirà {} menció en enllaç"
+msgid_plural "Es convertiran {} mencions en enllaç"
+msgstr[0] "Se convertirá {} mención en enlace"
+msgstr[1] "Se convertirán {} menciones en enlace"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "en {} document."
+msgid_plural "en {} documents."
+msgstr[0] "en {} documento."
+msgstr[1] "en {} documentos."
+
+#: noto/ui/finestra.py
+msgid "Abans es desa una còpia de cada document a les instantànies."
+msgstr "Antes se guarda una copia de cada documento en las instantáneas."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: té canvis sense desar o és tancat"
+msgstr "{}: tiene cambios sin guardar o está cerrado"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: el text ha canviat"
+msgstr "{}: el texto ha cambiado"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{} no té cap enllaç que hi porti"
+msgid_plural "{} no tenen cap enllaç que hi porti"
+msgstr[0] "{} no tiene ningún enlace que lleve allí"
+msgstr[1] "{} no tienen ningún enlace que lleve allí"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{} menció convertida en enllaç"
+msgid_plural "{} mencions convertides en enllaç"
+msgstr[0] "{} mención convertida en enlace"
+msgstr[1] "{} menciones convertidas en enlace"
 
 #: noto/ui/finestra.py
 msgid "Ja no hi és: el capítol ha canviat."
@@ -3292,6 +3350,10 @@ msgid "On &surt al manuscrit…"
 msgstr "&Dónde aparece en el manuscrito…"
 
 #: noto/ui/finestra.py
+msgid "Me&ncions…"
+msgstr "Me&nciones…"
+
+#: noto/ui/finestra.py
 msgid "Mostra al &gestor de fitxers"
 msgstr "Mostrar en el &gestor de archivos"
 
@@ -3856,6 +3918,45 @@ msgstr "&Etiquetas:"
 #: noto/ui/idees.py
 msgid "(el principi de la idea)"
 msgstr "(el principio de la idea)"
+
+#: noto/ui/mencions.py
+#, python-brace-format
+msgid "{} enllaç"
+msgid_plural "{} enllaços"
+msgstr[0] "{} enlace"
+msgstr[1] "{} enlaces"
+
+#: noto/ui/mencions.py
+#, python-brace-format
+msgid "{} menció sense enllaç"
+msgid_plural "{} mencions sense enllaç"
+msgstr[0] "{} mención sin enlace"
+msgstr[1] "{} menciones sin enlace"
+
+#: noto/ui/mencions.py
+#, python-brace-format
+msgid "Mencions de «{}»"
+msgstr "Menciones de «{}»"
+
+#: noto/ui/mencions.py
+msgid "Mencions sense enllaç"
+msgstr "Menciones sin enlace"
+
+#: noto/ui/mencions.py
+msgid "&Ves-hi"
+msgstr "&Ir allí"
+
+#: noto/ui/mencions.py
+msgid "Converteix en &enllaç"
+msgstr "Convierte en &enlace"
+
+#: noto/ui/mencions.py
+msgid "Converteix-les &totes en enllaç"
+msgstr "Convierte &todas en enlace"
+
+#: noto/ui/mencions.py
+msgid "Converteix en &enllaç les d'aquest document"
+msgstr "Convierte en &enlace las de este documento"
 
 #: noto/ui/metadades.py
 msgid "Les metadades són dels capítols. Obre'n un per veure-les."
