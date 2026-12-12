@@ -1451,6 +1451,10 @@ msgid "Surt a les metadades, però no és el títol ni un àlies de cap fitxa."
 msgstr "Aparece en los metadatos, pero no es el título ni un alias de ninguna ficha."
 
 #: noto/ui/estadistiques.py
+msgid "Doble clic: obre la fitxa"
+msgstr "Doble clic: abre la ficha"
+
+#: noto/ui/estadistiques.py
 msgid "El POV"
 msgstr "El POV"
 
@@ -1531,8 +1535,8 @@ msgid "Quina edat tenen"
 msgstr "Qué edad tienen"
 
 #: noto/ui/estadistiques.py
-msgid "Un personatge surt a una escena si n'és el POV o és a la llista de personatges, seus o heretats del capítol."
-msgstr "Un personaje aparece en una escena si es su POV o está en la lista de personajes, propios o heredados del capítulo."
+msgid "Un personatge surt a una escena si n'és el POV o és a la llista de personatges, seus o heretats del capítol. Doble clic al nom: obre la fitxa."
+msgstr "Un personaje aparece en una escena si es su POV o está en la lista de personajes, propios o heredados del capítulo. Doble clic en el nombre: abre la ficha."
 
 #: noto/ui/estadistiques.py
 msgid "1936-07-18, 07/1936, 1936…"

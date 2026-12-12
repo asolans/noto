@@ -107,7 +107,7 @@ después de morir. La plantilla de personaje ya trae las dos claves vacías, y a
 del vault a Personajes se rellenan con las fechas de su cabecera (`nacimiento`, `born`,
 `birth date`, `muerte`, `death`…). Con el nacimiento, la tabla de personajes da su edad, y debajo, en *Qué edad tienen*, se escribe (o se elige en el calendario) una fecha y
 se ve la edad de cada uno, si aún no ha nacido o si ya ha muerto. Con doble clic en una escena de
-cualquier tabla, o un clic en la franja, el editor va allí. `noto resum` también avisa de las
+cualquier tabla, o un clic en la franja, el editor va allí; en un nombre de personaje o de lugar (en el color de los enlaces), abre su ficha. `noto resum` también avisa de las
 incoherencias.
 
 Arriba de cada pestaña se dice cuántas escenas tienen el campo: si son pocas, las cifras dicen

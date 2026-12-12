@@ -105,7 +105,7 @@ on surt abans de néixer o després de morir. La plantilla de personatge ja hi p
 claus buides, i en portar una nota del vault a Personatges s'omplen amb les dates de la seva
 capçalera (`naixement`, `born`, `birth date`, `mort`, `death`, `defunció`…). Amb el naixement, la taula de personatges en diu
 l'edat, i a sota, a *Quina edat tenen*, s'escriu (o es tria al calendari) una data i
-s'hi veu l'edat de cadascun, si encara no ha nascut o si ja és mort. Amb doble clic a una escena de qualsevol taula, o un clic a la franja, l'editor hi va.
+s'hi veu l'edat de cadascun, si encara no ha nascut o si ja és mort. Amb doble clic a una escena de qualsevol taula, o un clic a la franja, l'editor hi va; a un nom de personatge o de lloc (en el color dels enllaços), obre la seva fitxa.
 `noto resum` també avisa de les incoherències.
 
 A dalt de cada pestanya es diu quantes escenes tenen el camp: si en són poques, les xifres

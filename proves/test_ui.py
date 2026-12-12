@@ -3854,6 +3854,23 @@ class Estadistiques(BaseFinestra):
         self.assertEqual(d.t_periodes.rowCount(), 2)
         d.close()
 
+    def test_doble_clic_al_nom_obre_la_fitxa(self):
+        lorem = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(lorem)
+        d = self.f.mostra_estadistiques()
+        t = d.t_personatges
+        t.itemDoubleClicked.emit(t.item(0, 0))
+        self.assertEqual(self.f.element.titol, "Anna Puig")
+        t.itemDoubleClicked.emit(t.item(0, 1))  # una xifra: la primera escena, no la fitxa
+        self.assertIs(self.f.element, lorem)
+        p = d.t_parelles
+        p.itemDoubleClicked.emit(p.item(0, 1))
+        self.assertEqual(self.f.element.titol, p.item(0, 1).text())
+        self.f.obre_element(lorem)
+        p.itemDoubleClicked.emit(p.item(0, 2))  # el nombre d'escenes no porta enlloc
+        self.assertIs(self.f.element, lorem)
+        d.close()
+
     def test_edat_en_una_data(self):
         d = self.f.mostra_estadistiques()
         self.assertFalse(hasattr(d, "t_edats"))  # cap fitxa no té naixement
@@ -3872,6 +3889,9 @@ class Estadistiques(BaseFinestra):
         d.e_data_edat.setText("algun dia")
         self.assertEqual(d.t_edats.rowCount(), 0)
         self.assertEqual(d.l_data_edat.text(), "Aquesta data no s'entén.")
+        d.e_data_edat.setText("1936")
+        d.t_edats.itemDoubleClicked.emit(d.t_edats.item(0, 0))
+        self.assertEqual(self.f.element.titol, "Anna Puig")
         d.close()
 
     def test_el_text_de_l_editor_i_anar_a_l_escena(self):

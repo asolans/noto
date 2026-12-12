@@ -466,10 +466,20 @@ class DialegEstadistiques(QDialog):
 
     def _nom(self, f: historia.Fila) -> QTableWidgetItem:
         if f.fitxa is not None:
-            return QTableWidgetItem(f.nom)
+            return self._a_fitxa(f.nom, f.fitxa)
         item = QTableWidgetItem(_("{} (sense fitxa)").format(f.nom))
         item.setToolTip(_("Surt a les metadades, però no és el títol ni un àlies de cap fitxa."))
         item.setForeground(self.palette().color(QPalette.ColorRole.PlaceholderText))
+        return item
+
+    def _a_fitxa(self, nom: str, fitxa) -> QTableWidgetItem:
+        """Un nom amb fitxa: amb el color dels enllaços, i amb doble clic s'obre la fitxa
+        (la taula ha de passar per `_amb_escenes`)."""
+        item = QTableWidgetItem(nom)
+        if fitxa is not None:
+            item.setData(Qt.ItemDataRole.UserRole, fitxa)
+            item.setForeground(self.palette().color(QPalette.ColorRole.Link))
+            item.setToolTip(_("Doble clic: obre la fitxa"))
         return item
 
     @staticmethod
@@ -483,7 +493,8 @@ class DialegEstadistiques(QDialog):
         return item
 
     def _amb_escenes(self, t: QTableWidget) -> QTableWidget:
-        """Doble clic a una cel·la d'escena (o, si no, a la primera escena de la fila): hi va."""
+        """Doble clic a una cel·la d'escena (o, si no, a la primera escena de la fila): hi va.
+        A un nom amb fitxa: l'obre."""
         t.itemDoubleClicked.connect(lambda item: self._ves_a_fila(t, item))
         return t
 
@@ -492,7 +503,7 @@ class DialegEstadistiques(QDialog):
         if u is None:
             fila = (t.item(item.row(), c) for c in range(t.columnCount()))
             u = next((i.data(Qt.ItemDataRole.UserRole) for i in fila if i is not None
-                      and i.data(Qt.ItemDataRole.UserRole) is not None), None)
+                      and isinstance(i.data(Qt.ItemDataRole.UserRole), historia.Unitat)), None)
         if isinstance(u, historia.Unitat):
             self.ves_a(u)
         elif u is not None:  # una fitxa: s'obre
@@ -534,10 +545,11 @@ class DialegEstadistiques(QDialog):
              _edat(f.edat), self._unitat(f.primer), self._unitat(f.darrer)] for f in files])
         self.t_personatges.setColumnHidden(8, not any(f.edat for f in files))
 
-        self.t_parelles = _taula([_("Personatge"), _("Amb"), _("Escenes juntes")])
+        self.t_parelles = self._amb_escenes(_taula([_("Personatge"), _("Amb"), _("Escenes juntes")]))
         self.t_parelles.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        _omple(self.t_parelles, [[QTableWidgetItem(p.a), QTableWidgetItem(p.b), _Nombre(p.escenes)]
-                                 for p in self.historia.coincidencies()])
+        fitxes = {f.nom: f.fitxa for f in files}
+        _omple(self.t_parelles, [[self._a_fitxa(p.a, fitxes.get(p.a)), self._a_fitxa(p.b, fitxes.get(p.b)),
+                                  _Nombre(p.escenes)] for p in self.historia.coincidencies()])
         divisor = Divisor(Qt.Orientation.Vertical)
         for titol, taula in ((None, self.t_personatges), (_("Qui coincideix amb qui"), self.t_parelles)):
             divisor.addWidget(_amb_titol(titol, taula))
@@ -553,7 +565,7 @@ class DialegEstadistiques(QDialog):
         capsa.addWidget(self.franja)
         capsa.addWidget(divisor, 1)
         capsa.addWidget(self._sense(_("Un personatge surt a una escena si n'és el POV o és a la llista de personatges, "
-                                      "seus o heretats del capítol.")))
+                                      "seus o heretats del capítol. Doble clic al nom: obre la fitxa.")))
         return w
 
     def _edats_en_data(self) -> QWidget:
@@ -566,7 +578,7 @@ class DialegEstadistiques(QDialog):
         tria.triada.connect(self.e_data_edat.setText)
         self.l_data_edat = QLabel()
         self.l_data_edat.setForegroundRole(QPalette.ColorRole.PlaceholderText)
-        self.t_edats = _taula_noms([_("Personatge"), _("Edat"), ""], (), {})
+        self.t_edats = self._amb_escenes(_taula_noms([_("Personatge"), _("Edat"), ""], (), {}))
         self.e_data_edat.textChanged.connect(self.mostra_edats)
         fila = QHBoxLayout()
         fila.addWidget(QLabel(_("En la data:")))
@@ -591,7 +603,7 @@ class DialegEstadistiques(QDialog):
         self.l_data_edat.setText("")
         estats = {historia.NO_NASCUT: _("encara no ha nascut"), historia.MORT_JA: _("ja és mort (l'edat, en morir)"),
                   historia.VIU: ""}
-        _omple(self.t_edats, [[QTableWidgetItem(e.nom), _edat(e.edat), _text(estats[e.estat])] for e in edats])
+        _omple(self.t_edats, [[self._a_fitxa(e.nom, e.fitxa), _edat(e.edat), _text(estats[e.estat])] for e in edats])
 
     def _pestanya_llocs(self) -> QWidget:
         files = self.historia.llocs()
