@@ -3854,6 +3854,22 @@ class Estadistiques(BaseFinestra):
         self.assertEqual(d.t_periodes.rowCount(), 2)
         d.close()
 
+    def test_no_es_modal_i_nomes_n_hi_ha_una(self):
+        d = self.f.mostra_estadistiques()
+        self.assertFalse(d.isModal())
+        self.assertIsNone(QApplication.activeModalWidget())  # l'editor es pot fer servir
+        d.pestanyes.setCurrentIndex(2)
+        d.move(d.x() + 40, d.y())
+        lloc = d.geometry()
+        d2 = self.f.mostra_estadistiques()  # la refà, al mateix lloc i pestanya
+        self.assertEqual([w for w in QApplication.topLevelWidgets()
+                          if isinstance(w, type(d2)) and w.isVisible()], [d2])
+        self.assertEqual((d2.geometry(), d2.pestanyes.currentIndex()), (lloc, 2))
+        self.assertIs(self.f._estadistiques, d2)
+        self.assertTrue(self.f.tanca_projecte())  # és del projecte: es tanca amb ell
+        self.assertFalse(d2.isVisible())
+        self.assertIsNone(self.f._estadistiques)
+
     def test_doble_clic_al_nom_obre_la_fitxa(self):
         lorem = self.capitol("10-lorem-ipsum.md")
         self.f.obre_element(lorem)

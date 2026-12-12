@@ -339,7 +339,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 ## 18. Estadístiques
 
-`noto/nucli/estadistiques.py` i el diàleg `noto/ui/estadistiques.py` (Projecte → *Estadístiques…*). Només llegeix el diari (§9) i el manuscrit.
+`noto/nucli/estadistiques.py` i el diàleg `noto/ui/estadistiques.py` (Projecte → *Estadístiques…*). Només llegeix el diari (§9) i el manuscrit. La finestra no és modal (queda damunt de la principal): només n'hi ha una, tornar-la a demanar la refà amb les dades d'ara, i es tanca en deixar el projecte.
 
 - **Paraules d'un dia**: `final − inici` de la seva línia del diari; poden ser negatives. Un dia sense línia val 0. Si una data surt dues vegades, se sumen. Les línies que no s'entenen (data no vàlida) no compten.
 - **Ratxa**: dies seguits amb paraules de més, comptant enrere des d'avui; si avui encara no se n'ha escrit cap, des d'ahir.

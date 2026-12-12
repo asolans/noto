@@ -265,6 +265,7 @@ class FinestraPrincipal(QMainWindow):
         self._diccionaris: dict[str, corr.Diccionari | None] = {}
         self._paraules_projecte: set[str] = set()
         self._permet_tancat = False
+        self._estadistiques: DialegEstadistiques | None = None  # no modal: només una
         self._avisat_conflicte = False
         self._resolent = False
         self._tancada = False
@@ -2485,6 +2486,7 @@ class FinestraPrincipal(QMainWindow):
                 _("{} no és un projecte Fàbula: no hi ha cap projecte.md.").format(arrel),
             )
             return False
+        self._tanca_estadistiques()
         self.projecte = projecte
         self.element = None
         self.vault = self.vaults.de(arrel)
@@ -3514,6 +3516,7 @@ class FinestraPrincipal(QMainWindow):
         if self.barra_cerca.oberta:
             self.barra_cerca.amaga()
         self.esquerra.setCurrentWidget(self.arbre)
+        self._tanca_estadistiques()
         self.projecte = None
         self.element = None
         self.vault = None
@@ -4150,15 +4153,38 @@ class FinestraPrincipal(QMainWindow):
         return True
 
     def mostra_estadistiques(self) -> DialegEstadistiques | None:
-        """Projecte → Estadístiques: el diari (abans s'hi apunta el d'avui) i el manuscrit."""
+        """Projecte → Estadístiques: el diari (abans s'hi apunta el d'avui) i el manuscrit.
+        No és modal: queda damunt de la finestra i s'hi pot continuar escrivint (la fitxa o
+        l'escena que s'hi obre). Només n'hi ha una: tornar-la a demanar la refà amb les dades
+        d'ara, al mateix lloc i a la mateixa pestanya."""
         if self.projecte is None:
             return None
         self.apunta_diari()
+        abans = self._estadistiques
         dialeg = DialegEstadistiques(self.projecte, self, textos=self._textos_per_cercar(cp.MANUSCRIT))
         dialeg.unitat_triada.connect(self.ves_a_unitat)
         dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialeg.open()
+        dialeg.setModal(False)
+        if abans is not None:
+            dialeg.setGeometry(abans.geometry())
+            dialeg.pestanyes.setCurrentIndex(abans.pestanyes.currentIndex())
+            abans.close()
+        self._estadistiques = dialeg
+        dialeg.finished.connect(lambda _r: self._oblida_estadistiques(dialeg))
+        dialeg.show()
+        dialeg.raise_()
+        dialeg.activateWindow()
         return dialeg
+
+    def _oblida_estadistiques(self, dialeg: DialegEstadistiques) -> None:
+        if self._estadistiques is dialeg:
+            self._estadistiques = None
+
+    def _tanca_estadistiques(self) -> None:
+        """Les estadístiques són d'un projecte: es tanquen en deixar-lo."""
+        if self._estadistiques is not None:
+            dialeg, self._estadistiques = self._estadistiques, None
+            dialeg.close()
 
     def ves_a_unitat(self, capitol: Capitol, escena: int | None) -> bool:
         """Des de les estadístiques: obre el capítol (si cal) i hi posa el cursor a l'escena."""

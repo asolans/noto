@@ -70,7 +70,8 @@ funciona.
 
 ## Estadístiques
 
-*Projecte → Estadístiques…* mostra el diari d'escriptura: les paraules d'avui, dels darrers 7
+*Projecte → Estadístiques…* (una finestra que queda damunt de l'editor i es pot apartar,
+mentre s'hi continua escrivint) mostra el diari d'escriptura: les paraules d'avui, dels darrers 7
 i 30 dies, la ratxa de dies seguits, la mitjana i el millor dia, amb un gràfic de les
 paraules de cada dia i la taula dels dies. A la pestanya *Manuscrit*, quants capítols i
 paraules hi ha en cada estat, i cada capítol amb les paraules i el seu objectiu. El diari

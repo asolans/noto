@@ -71,7 +71,8 @@ también funciona.
 
 ## Estadísticas
 
-*Proyecto → Estadísticas…* muestra el diario de escritura: las palabras de hoy, de los
+*Proyecto → Estadísticas…* (una ventana que queda encima del editor y se puede apartar,
+mientras se sigue escribiendo) muestra el diario de escritura: las palabras de hoy, de los
 últimos 7 y 30 días, la racha de días seguidos, la media y el mejor día, con un gráfico de
 las palabras de cada día y la tabla de los días. En la pestaña *Manuscrito*, cuántos
 capítulos y palabras hay en cada estado, y cada capítulo con sus palabras y su objetivo. El
