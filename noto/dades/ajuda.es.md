@@ -164,7 +164,8 @@ documento abierto (`#`, `##`, `###`…), anidados, con las palabras de cada secc
 capítulo, las escenas (`###`) también salen. La sección donde está el cursor queda marcada.
 Un clic lleva el editor al título (con las flechas recorres el documento sin salir de la
 lista); el doble clic o Intro van allí. ⊞ y ⊟ despliegan y pliegan todo el árbol, y la
-casilla de arriba filtra los títulos.
+casilla de arriba filtra los títulos. Alt+↑ y Alt+↓ mueven la sección elegida, con las de
+dentro, por encima o por debajo de la de al lado del mismo nivel; Ctrl+Z lo deshace.
 
 ## Línea temporal
 

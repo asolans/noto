@@ -396,6 +396,7 @@ class FinestraPrincipal(QMainWindow):
         self._cau_esquema: tuple[str, esq.Esquema] | None = None  # (text, esquema) del document obert
         self.esquema.font_esquema = self._esquema_de
         self.esquema.ves.connect(self._ves_a_linia)
+        self.esquema.mou.connect(self.mou_seccio)
         self.esquema.tanca.connect(self.editor.setFocus)
         self._t_marques.timeout.connect(lambda: self._esquema_visible() and self._refes_esquema())
         self.esquerra = QStackedWidget()
@@ -1785,6 +1786,41 @@ class FinestraPrincipal(QMainWindow):
         """La secció on és el cursor, marcada al panell."""
         if self._esquema_visible() and self.element is not None:
             self.esquema.marca_linia(self.editor.textCursor().blockNumber())
+
+    def mou_seccio(self, k: int, direccio: int) -> bool:
+        """Alt+↑/↓ a l'esquema: la secció `k` (amb les subseccions) per sobre de l'anterior del
+        mateix nivell o per sota de la següent, a l'editor i en un sol pas de desfer (§31). El
+        teclat es queda a l'esquema, amb la secció moguda triada."""
+        if self.element is None:
+            return False
+        if self.editor.isReadOnly():
+            self.statusBar().showMessage(_("Aquest document no es pot canviar."), 4000)
+            return False
+        text = self.editor.text_cru()
+        esquema = esq.troba(text)
+        if not 0 <= k < len(esquema.titols):
+            return False
+        m = esq.mou(text, esquema, k, direccio)
+        if m is None:
+            self.statusBar().showMessage(_("Ja és la primera secció del seu nivell.") if direccio < 0
+                                         else _("Ja és la darrera secció del seu nivell."), 4000)
+            return False
+        (a, b), = a_utf16(text, [(m.inici, m.fi)])
+        cursor = QTextCursor(self.editor.document())
+        cursor.beginEditBlock()
+        cursor.setPosition(a)
+        cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(m.nou)
+        cursor.endEditBlock()
+        nou = self.editor.text_cru()
+        (t, _t), = a_utf16(nou, [(m.titol, m.titol)])
+        cursor = self.editor.textCursor()
+        cursor.setPosition(t)
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+        self._refes_esquema()
+        self.statusBar().showMessage(_("Secció moguda (Ctrl+Z, a l'editor, ho desfà)."), 4000)
+        return True
 
     def _ves_a_linia(self, linia: int, focus: bool) -> None:
         """Porta l'editor a l'inici de la línia `linia` (un títol de l'esquema)."""

@@ -3,8 +3,9 @@
 Els títols del document de l'editor (un capítol, una fitxa o una nota del vault), niats, amb
 les paraules de cada secció (amb les subseccions). Segueix el cursor: la secció on és queda
 marcada. Un clic porta l'editor al títol sense treure el teclat de la llista (es pot recórrer
-amb les fletxes); el doble clic o Retorn hi van. Es pot filtrar i plegar o desplegar tot. El
-nucli és `noto.nucli.esquema`.
+amb les fletxes); el doble clic o Retorn hi van. Es pot filtrar i plegar o desplegar tot.
+Alt+↑/↓ mouen la secció triada (amb les subseccions) per sobre o per sota de la germana, a
+l'editor, en un sol pas de desfer. El nucli és `noto.nucli.esquema`.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ def _paraules(n: int) -> str:
 class PanellEsquema(QWidget):
     ves = Signal(int, bool)  # la línia del títol, i si el teclat ha d'anar a l'editor
     tanca = Signal()  # Esc: el teclat torna a l'editor
+    mou = Signal(int, int)  # l'índex del títol i la direcció (-1 amunt, 1 avall): Alt+↑/↓
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -231,8 +233,22 @@ class PanellEsquema(QWidget):
         self.refes()
         self.llista.setFocus()
 
+    def _es_moure(self, event) -> int:
+        """-1 o 1 si la tecla és Alt+↑ o Alt+↓ (moure la secció), 0 si no."""
+        if event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier != Qt.KeyboardModifier.AltModifier:
+            return 0
+        return {Qt.Key.Key_Up: -1, Qt.Key.Key_Down: 1}.get(event.key(), 0)
+
     def eventFilter(self, objecte, event) -> bool:
+        if objecte is self.llista and event.type() == QEvent.Type.ShortcutOverride and self._es_moure(event):
+            event.accept()  # Alt+↑/↓ és aquí moure la secció, no el paràgraf de l'editor
+            return True
         if event.type() == QEvent.Type.KeyPress:
+            if objecte is self.llista and (direccio := self._es_moure(event)):
+                item = self.llista.currentItem()
+                if item is not None and item.data(0, ROL) is not None:
+                    self.mou.emit(item.data(0, ROL), direccio)
+                return True
             tecla = event.key()
             if tecla == Qt.Key.Key_Escape:
                 self.tanca.emit()

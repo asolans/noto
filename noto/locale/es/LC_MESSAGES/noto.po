@@ -2654,6 +2654,22 @@ msgid "Per veure'n les mencions, obre o selecciona un document."
 msgstr "Para ver sus menciones, abre o selecciona un documento."
 
 #: noto/ui/finestra.py
+msgid "Aquest document no es pot canviar."
+msgstr "Este documento no se puede cambiar."
+
+#: noto/ui/finestra.py
+msgid "Ja és la primera secció del seu nivell."
+msgstr "Ya es la primera sección de su nivel."
+
+#: noto/ui/finestra.py
+msgid "Ja és la darrera secció del seu nivell."
+msgstr "Ya es la última sección de su nivel."
+
+#: noto/ui/finestra.py
+msgid "Secció moguda (Ctrl+Z, a l'editor, ho desfà)."
+msgstr "Sección movida (Ctrl+Z, en el editor, lo deshace)."
+
+#: noto/ui/finestra.py
 msgid "Ja no hi és: el document ha canviat."
 msgstr "Ya no está: el documento ha cambiado."
 

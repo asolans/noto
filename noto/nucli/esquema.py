@@ -90,3 +90,57 @@ def troba(text: str) -> Esquema:
             paraules += propies[j]
         titols.append(Titol(nivell, titol, primera_linia + l, desp + p, paraules))
     return Esquema(titols, abans, abans + sum(propies))
+
+
+# ------------------------------------------------------------ moure seccions
+
+@dataclass(frozen=True)
+class Moviment:
+    """Un canvi al text: `text[inici:fi]` passa a ser `nou`; el títol mogut comença a `titol`."""
+    inici: int
+    fi: int
+    nou: str
+    titol: int  # posició al text nou
+
+
+def _fi(esquema: Esquema, k: int, nlinies: int) -> int:
+    """La línia on acaba la secció `k` (amb les subseccions): el títol següent del mateix
+    nivell o de més amunt, o el final."""
+    nivell = esquema.titols[k].nivell
+    for t in esquema.titols[k + 1:]:
+        if t.nivell <= nivell:
+            return t.linia
+    return nlinies
+
+
+def mou(text: str, esquema: Esquema, k: int, direccio: int) -> Moviment | None:
+    """Mou la secció `k` (amb les subseccions) per sobre de l'anterior del mateix nivell
+    (`direccio` < 0) o per sota de la següent, sense sortir de la secció pare, com
+    `outline_move` de Phileas. None si ja és la primera o la darrera del seu nivell. Les línies
+    buides del final del text s'hi queden."""
+    linies = text.splitlines(keepends=True)
+    nlinies = len(linies)
+    while nlinies > 1 and not linies[nlinies - 1].strip("\r\n"):
+        nlinies -= 1
+    titols, nivell = esquema.titols, esquema.titols[k].nivell
+    if direccio < 0:
+        j = k
+        while j > 0 and titols[j - 1].nivell > nivell:
+            j -= 1
+        if j == 0 or titols[j - 1].nivell != nivell:
+            return None
+        a, b, c = titols[j - 1].linia, titols[k].linia, _fi(esquema, k, nlinies)
+    else:
+        b = _fi(esquema, k, nlinies)
+        j = next((i for i in range(k + 1, len(titols)) if titols[i].linia == b), None)
+        if j is None or titols[j].nivell != nivell:
+            return None
+        a, c = titols[k].linia, _fi(esquema, j, nlinies)
+    primer, segon = "".join(linies[a:b]), "".join(linies[b:c])
+    if not segon.endswith("\n"):  # el darrer tros del text, sense salt de línia al final
+        salt = "\r\n" if primer.endswith("\r\n") else "\n"
+        segon, primer = segon + salt, primer[: -len(salt)]
+    inici = sum(len(l) for l in linies[:a])
+    fi = inici + len("".join(linies[a:c]))
+    titol = inici if direccio < 0 else inici + len(segon)
+    return Moviment(inici, fi, segon + primer, titol)

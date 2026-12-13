@@ -159,7 +159,8 @@ document obert (`#`, `##`, `###`…), niats, amb les paraules de cada secció. E
 escenes (`###`) també hi surten. La secció on és el cursor queda marcada. Un clic porta
 l'editor al títol (amb les fletxes recorres el document sense sortir de la llista); el doble
 clic o Retorn hi van. ⊞ i ⊟ despleguen i pleguen tot l'arbre, i la casella de dalt filtra els
-títols.
+títols. Alt+↑ i Alt+↓ mouen la secció triada, amb les de dins, per sobre o per sota de la del
+costat del mateix nivell; Ctrl+Z ho desfà.
 
 ## Línia temporal
 

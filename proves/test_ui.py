@@ -7502,6 +7502,34 @@ class EsquemaDelDocument(BaseVault):
         p.aplica_filtre()
         self.assertEqual([f[0] for f in self.files(p)], ["Consectetur adipiscing", "  Quis autem"])
 
+    def test_alt_fletxes_mouen_la_seccio(self):
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        c = self.capitol("30-consectetur.md")
+        self.f.obre_element(c)
+        abans = self.f.editor.text_cru()
+        p = self.f.mostra_esquema()
+        p.llista.setFocus()
+        p.llista.setCurrentItem(p.item_de(2))  # «Quis autem»
+        QTest.keyClick(p.llista, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+        self.assertEqual([f[0] for f in self.files(p)], ["Consectetur adipiscing", "  Quis autem", "  Ut enim"])
+        self.assertEqual(p.llista.currentItem().text(0), "Quis autem")  # la moguda, triada
+        self.assertTrue(p.llista.hasFocus())
+        self.assertEqual(self.f.editor.textCursor().block().text(), "### Quis autem")
+        text = self.f.editor.text_cru()
+        self.assertLess(text.index("### Quis autem"), text.index("### Ut enim"))
+        self.assertEqual(sorted(text.split("\n")), sorted(abans.split("\n")))  # cap línia perduda
+        # Ja és la primera del seu nivell: no es mou. Ctrl+Z ho desfà d'un sol cop.
+        QTest.keyClick(p.llista, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+        self.assertLess(self.f.editor.text_cru().index("### Quis autem"), self.f.editor.text_cru().index("### Ut enim"))
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), abans)
+        # Un capítol tancat no es toca.
+        self.f.editor.setReadOnly(True)
+        self.assertFalse(self.f.mou_seccio(1, 1))
+        self.assertEqual(self.f.editor.text_cru(), abans)
+
     def test_nota_del_vault_i_sense_document(self):
         self.f.show()
         (self.vault / "Idea.md").write_text("# Idea\n\nU.\n\n## Dues\n\nDos tres.\n", encoding="utf-8", newline="\n")
