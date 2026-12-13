@@ -223,6 +223,12 @@ class ServidorFals:
                 c.sendall(self.salutacio)
 
     def tanca(self):
+        # A Linux, `close()` no desperta l'`accept()` del fil, que encara acceptaria una connexió
+        # (la cerca hi trobaria la Pi); `shutdown()` sí. A Windows, falla en un socket que escolta.
+        try:
+            self.s.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.s.close()
 
 
@@ -313,6 +319,12 @@ class PiQueAparella:
                     pass
 
     def tanca(self):
+        # A Linux, `close()` no desperta l'`accept()` del fil, que encara acceptaria una connexió
+        # (la cerca hi trobaria la Pi); `shutdown()` sí. A Windows, falla en un socket que escolta.
+        try:
+            self.s.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.s.close()
 
 
