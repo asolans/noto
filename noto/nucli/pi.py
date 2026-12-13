@@ -16,7 +16,12 @@ les executen amb `sh -c` en una carpeta temporal):
   `esclau` crea `tancat` i el bucle escriu `NOTO-FI`. Cada `VIU_S` segons escriu
   `NOTO-VIU`: si Noto ja no hi és, l'escriptura falla i el bucle s'acaba (no en queden
   d'orfes a la Pi).
-- `ordre_recull`: torna el document tal com és ara a la Pi.
+- `ordre_recull`: torna el document tal com és ara a la Pi. Si Phileas el té obert
+  (`esclau` n'apunta el pid a `.phileas.pid`), primer el tanca amb SIGTERM: Phileas desa
+  i surt, i a la Pi no s'hi continua escrivint un document que ja ha tornat.
+
+De cada document, `.<nom>.vist` és el darrer que ha arribat a Noto. En enviar, si a la Pi hi
+ha una versió diferent que no ha arribat mai (`CanvisALaPi`), no es trepitja.
 
 El document s'edita en un sol lloc alhora: mentre és a la Pi, l'editor de Noto no
 deixa escriure-hi. Per això no hi ha fusió ni conflictes.
@@ -49,11 +54,33 @@ class ErrorPi(Exception):
     """No s'ha pogut parlar amb la Pi; el missatge és per a l'usuari.
 
     `sense_connexio`: no s'hi ha arribat (el nom no es resol, ningú no respon a l'adreça…):
-    val la pena buscar-la a la xarxa (`cerca`)."""
+    val la pena buscar-la a la xarxa (`cerca`). `codi`: amb què ha sortit l'ordre remota."""
 
-    def __init__(self, missatge: str, sense_connexio: bool = False) -> None:
+    def __init__(self, missatge: str, sense_connexio: bool = False, codi: int | None = None) -> None:
         super().__init__(missatge)
         self.sense_connexio = sense_connexio
+        self.codi = codi
+
+
+class CanvisALaPi(ErrorPi):
+    """A la Pi hi ha una versió del document que no ha arribat a Noto: no s'hi envia."""
+
+
+class ObertALaPi(ErrorPi):
+    """A la Pi, Phileas té obert un document (`nom`): fins que no se'n surt, no se n'hi envia cap."""
+
+    def __init__(self, missatge: str, nom: str) -> None:
+        super().__init__(missatge)
+        self.nom = nom
+
+
+# Codis de sortida de les ordres remotes (els de la shell i ssh són 1, 2, 126, 127, 255…).
+CODI_CANVIS = 73
+CODI_OBERT = 74
+
+# Si Phileas (el que ha obert `esclau`) encara és viu: el pid pot ser d'un altre procés
+# després d'arrencar la Pi.
+_PHILEAS_VIU = 'p=$(cat .phileas.pid 2>/dev/null); [ -n "$p" ] && grep -q phileas "/proc/$p/cmdline" 2>/dev/null'
 
 
 # ssh surt amb 255 quan l'error és seu (connexió, clau), no de l'ordre remota.
@@ -93,30 +120,45 @@ def nom_remot(nom: str) -> str:
     return "document" + (nom or ".md") if not nom or nom.startswith(".") else nom
 
 
+def _vist(nom: str) -> str:
+    """El darrer que ha arribat a Noto del document `nom` (`nom_remot`, que no comença per punt)."""
+    return shlex.quote(f".{nom}.vist")
+
+
 def ordre_envia(carpeta: str, nom: str) -> str:
-    """Desa l'entrada estàndard com a `carpeta/nom` i demana a `esclau` que l'obri."""
-    c, n = shlex.quote(carpeta), shlex.quote(nom)
+    """Desa l'entrada estàndard com a `carpeta/nom` i demana a `esclau` que l'obri.
+
+    No ho fa (surt amb `CODI_OBERT` i el nom) si Phileas encara té un document obert a la Pi,
+    ni (`CODI_CANVIS`) si la Pi en té una versió diferent de l'enviada que no ha arribat a Noto."""
+    c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
     return (
-        f"set -e; mkdir -p {c}; cd {c}; cat > .rebut.tmp; mv .rebut.tmp {n}; "
-        f"cp {n} .vist; rm -f tancat; printf '%s\\n' {n} > .obre.tmp; mv .obre.tmp obre"
+        f"set -e; mkdir -p {c}; cd {c}; cat > .rebut.tmp; "
+        f"if {_PHILEAS_VIU}; then rm -f .rebut.tmp; cat .phileas.nom 2>/dev/null || true; exit {CODI_OBERT}; fi; "
+        f"if [ -f {n} ] && ! cmp -s {n} .rebut.tmp && {{ [ ! -f {v} ] || ! cmp -s {n} {v}; }}; then "
+        f"rm -f .rebut.tmp; exit {CODI_CANVIS}; fi; "
+        f"mv .rebut.tmp {n}; cp {n} {v}; rm -f tancat; printf '%s\\n' {n} > .obre.tmp; mv .obre.tmp obre"
     )
 
 
-def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S) -> str:
-    """Escriu el document cada vegada que canvia, i `NOTO-FI` quan Phileas acaba."""
-    c, n = shlex.quote(carpeta), shlex.quote(nom)
+def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S, des_de_zero: bool = False) -> str:
+    """Escriu el document cada vegada que canvia, i `NOTO-FI` quan Phileas acaba.
+
+    `des_de_zero`: l'escriu de seguida, encara que no hagi canviat (Noto es va tancar malament
+    i potser el darrer desat no hi va arribar)."""
+    c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
     return (
         f"cd {c} || exit 1; "
+        + (f"rm -f {v}; " if des_de_zero else "") +
         # Un bucle d'abans (Noto s'ha tancat malament) plega; només si el pid encara és un
         # bucle: després d'arrencar la Pi, el número pot ser d'un altre procés.
         "p=$(cat .vigila.pid 2>/dev/null); "
         "[ -n \"$p\" ] && grep -q NOTO-VIU \"/proc/$p/cmdline\" 2>/dev/null && kill \"$p\"; "
         "echo $$ > .vigila.pid; "
-        f"f={n}; n=0; "
+        f"f={n}; v={v}; n=0; "
         "while :; do "
-        "if [ -f \"$f\" ] && ! cmp -s \"$f\" .vist; then "
-        "cp \"$f\" .vist.tmp && mv .vist.tmp .vist || exit 1; "
-        "echo \"NOTO-DOC $(($(wc -c < .vist)))\" && cat .vist || exit 0; "
+        "if [ -f \"$f\" ] && ! cmp -s \"$f\" \"$v\"; then "
+        "cp \"$f\" .vist.tmp && mv .vist.tmp \"$v\" || exit 1; "
+        "echo \"NOTO-DOC $(($(wc -c < \"$v\")))\" && cat \"$v\" || exit 0; "
         "fi; "
         "if [ -f tancat ]; then echo NOTO-FI; exit 0; fi; "
         "n=$((n + 1)); "
@@ -126,10 +168,18 @@ def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S) -> str:
     )
 
 
-def ordre_recull(carpeta: str, nom: str) -> str:
-    """Escriu el document tal com és a la Pi; `esclau` ja no l'ha d'obrir."""
-    c, n = shlex.quote(carpeta), shlex.quote(nom)
-    return f"cd {c} && rm -f obre && cat {n}"
+def ordre_recull(carpeta: str, nom: str, espera_s: int = 15) -> str:
+    """Escriu el document tal com és a la Pi; `esclau` ja no l'ha d'obrir. Si Phileas el té
+    obert, primer el tanca (SIGTERM: desa i surt) i n'espera el darrer desat."""
+    c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
+    return (
+        f"cd {c} || exit 1; rm -f obre; "
+        f"if {_PHILEAS_VIU} && [ \"$(cat .phileas.nom 2>/dev/null)\" = {n} ]; then "
+        "kill -TERM \"$p\" 2>/dev/null; i=0; "
+        f"while grep -q phileas \"/proc/$p/cmdline\" 2>/dev/null && [ $i -lt {int(espera_s) * 5} ]; do "
+        "sleep 0.2 2>/dev/null || sleep 1; i=$((i + 1)); done; fi; "
+        f"cat {n} && cp {n} {v}"
+    )
 
 
 @dataclass
@@ -187,14 +237,21 @@ def executa(base: list[str], remota: str, entrada: bytes = b"", espera_s: float 
         raise ErrorPi(_("No s'ha trobat l'ordre «{}». Cal un client SSH a l'ordinador.").format(base[0]))
     except subprocess.TimeoutExpired:
         raise ErrorPi(_("La Pi no ha respost en {} s.").format(int(espera_s)), sense_connexio=True)
+    if r.returncode == CODI_OBERT:
+        obert = r.stdout.decode("utf-8", "replace").strip()
+        raise ObertALaPi(_("A la Pi, Phileas encara té obert «{}». Surt-ne a la Pi (o recupera'l) i "
+                           "torna-ho a provar.").format(obert), obert)
+    if r.returncode == CODI_CANVIS:
+        raise CanvisALaPi(_("A la Pi hi ha una versió del document que no ha arribat aquí."), codi=CODI_CANVIS)
     if r.returncode != 0:
         detall = r.stderr.decode("utf-8", "replace").strip().splitlines()
         raise ErrorPi(detall[-1] if detall else _("L'ordre ha acabat amb l'error {}.").format(r.returncode),
-                      sense_connexio=r.returncode == ERROR_SSH)
+                      sense_connexio=r.returncode == ERROR_SSH, codi=r.returncode)
     return r.stdout
 
 
 def envia(base: list[str], carpeta: str, nom: str, dades: bytes) -> None:
+    """`CanvisALaPi` o `ObertALaPi` si no s'hi pot enviar sense trepitjar res."""
     executa(base, ordre_envia(carpeta, nom), dades)
 
 

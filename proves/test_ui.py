@@ -7593,8 +7593,75 @@ class ModeEsclau(BaseFinestra):
         if self.f._pi is not None:
             self.f._pi.atura()
         self.f._pi_cami = None
+        self.f.posicions.recorda_a_la_pi(None)
         super().tearDown()
         self._pi.cleanup()
+
+    def sense_la_pi(self):
+        """Com ssh quan no hi arriba; i a la xarxa tampoc no se'n troba cap."""
+        self.f.base_pi = [shutil.which("sh"), "-c", "echo 'ssh: connect to host pi1b: No route to host' >&2; exit 255"]
+        self.f.cerca_la_pi = lambda: None
+
+    def test_si_no_es_pot_recollir_en_tancar_es_queda_a_la_pi(self):
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        self.sense_la_pi()
+        self.assertTrue(self.f.tanca_projecte())  # no es queda encallat
+        self.assertIn("Es queda a la Pi", avisos[-1])
+        self.assertIsNone(self.f._pi_cami)
+        self.assertEqual(self.f.posicions.a_la_pi()["cami"], str(self.c.cami))
+
+        # Mentrestant, a la Pi s'hi continua escrivint; en tornar a obrir el projecte, arriba.
+        remot.write_bytes(remot.read_bytes() + b"Escrit amb Noto tancat.\n")
+        self.f.base_pi = [shutil.which("sh"), "-c"]
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertEqual(self.f._pi_cami, self.c.cami)
+        self.espera(lambda: b"Escrit amb Noto tancat." in self.c.cami.read_bytes())
+        self.f.obre_element(next(c for c in self.f.projecte.capitols if c.cami == self.c.cami))
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertTrue(self.f.recupera_de_la_pi())
+        self.assertIsNone(self.f.posicions.a_la_pi())
+        self.assertFalse(self.f.editor.isReadOnly())
+
+    def test_si_noto_es_tanca_malament_es_recull_en_tornar(self):
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        self.f._deixa_la_pi(oblida=False)  # l'ordinador s'apaga: la connexió es talla, sense recollir-lo
+        remot.write_bytes(remot.read_bytes() + b"Escrit amb l'ordinador apagat.\n")
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertTrue(self.f.a_la_pi())
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.espera(lambda: "ordinador apagat" in self.f.editor.toPlainText())
+        self.assertFalse(self.f.a_envia_pi.isEnabled())
+
+    def test_no_trepitja_una_versio_de_la_pi_que_no_ha_arribat(self):
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.pi.mkdir(parents=True)
+        remot = self.pi / self.c.cami.name
+        remot.write_bytes(b"Escrit a la Pi i mai recollit.\n")
+        local = self.c.cami.read_bytes()
+        self.assertFalse(self.f.envia_a_la_pi())
+        self.assertFalse(self.f.a_la_pi())
+        self.assertEqual(remot.read_bytes(), b"Escrit a la Pi i mai recollit.\n")
+        self.assertEqual(self.c.cami.read_bytes(), local)
+        copies = [c for c in self.f.projecte.conflictes if "de la Pi" in c.cami.name]
+        self.assertEqual(len(copies), 1)
+        self.assertEqual(copies[0].cami.read_bytes(), b"Escrit a la Pi i mai recollit.\n")
+        self.assertIn(copies[0].cami.name, avisos[-1])
+        # Ja ha arribat aquí: ara sí que s'hi envia.
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertEqual(remot.read_bytes(), self.c.cami.read_bytes())
+
+    def test_un_document_d_un_altre_projecte_a_la_pi(self):
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.f.posicions.recorda_a_la_pi({"projecte": "/un/altre", "cami": "/un/altre/x.md", "titol": "Equis"})
+        self.assertFalse(self.f.envia_a_la_pi())
+        self.assertIn("Equis", avisos[-1])
+        self.assertFalse(self.f.a_la_pi())
 
     def espera(self, condicio, ms=8000):
         for _ in range(ms // 50):

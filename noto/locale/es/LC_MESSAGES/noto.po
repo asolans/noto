@@ -579,6 +579,15 @@ msgstr "La Pi no ha respondido en {} s."
 
 #: noto/nucli/pi.py
 #, python-brace-format
+msgid "A la Pi, Phileas encara té obert «{}». Surt-ne a la Pi (o recupera'l) i torna-ho a provar."
+msgstr "En la Pi, Phileas todavía tiene abierto «{}». Sal de él en la Pi (o recupéralo) y vuelve a intentarlo."
+
+#: noto/nucli/pi.py
+msgid "A la Pi hi ha una versió del document que no ha arribat aquí."
+msgstr "En la Pi hay una versión del documento que no ha llegado aquí."
+
+#: noto/nucli/pi.py
+#, python-brace-format
 msgid "L'ordre ha acabat amb l'error {}."
 msgstr "La orden ha terminado con el error {}."
 
@@ -3854,6 +3863,11 @@ msgid "«{}» ja és a la Pi. Recupera'l abans d'enviar-n'hi un altre."
 msgstr "«{}» ya está en la Pi. Recupéralo antes de enviar otro."
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}», del projecte {}, encara és a la Pi. Obre aquell projecte: Noto el recollirà."
+msgstr "«{}», del proyecto {}, todavía está en la Pi. Abre ese proyecto: Noto lo recogerá."
+
+#: noto/ui/finestra.py
 msgid "En aquest document no s'hi pot escriure: no s'envia a la Pi."
 msgstr "En este documento no se puede escribir: no se envía a la Pi."
 
@@ -3896,6 +3910,31 @@ msgstr "(La Pi está en {}: se ha guardado en Preferencias → BYOK.)"
 
 #: noto/ui/finestra.py
 #, python-brace-format
+msgid "«{}» és a la Pi: el que s'hi ha escrit arriba aquí. Per escriure-hi aquí, Fitxer → Recupera de la Pi."
+msgstr "«{}» está en la Pi: lo que se escribe allí llega aquí. Para escribir aquí, Archivo → Recuperar de la Pi."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"A la Pi hi ha una versió de «{}» que no ha arribat aquí, i no s'ha pogut portar:\n"
+"\n"
+"{}\n"
+"\n"
+"No s'hi ha enviat res."
+msgstr ""
+"En la Pi hay una versión de «{}» que no ha llegado aquí, y no se ha podido traer:\n"
+"\n"
+"{}\n"
+"\n"
+"No se ha enviado nada."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "A la Pi hi havia una versió de «{}» que no havia arribat aquí. No s'ha enviat: s'ha desat al costat com a «{}». Passa'n el que calgui al document i torna'l a enviar."
+msgstr "En la Pi había una versión de «{}» que no había llegado aquí. No se ha enviado: se ha guardado al lado como «{}». Pasa lo que haga falta al documento y vuelve a enviarlo."
+
+#: noto/ui/finestra.py
+#, python-brace-format
 msgid "No s'ha pogut desar el que arriba de la Pi: {}"
 msgstr "No se ha podido guardar lo que llega de la Pi: {}"
 
@@ -3918,6 +3957,21 @@ msgstr ""
 "{}\n"
 "\n"
 "«{}» sigue en la Pi. Cuando vuelva a haber conexión, Archivo → Recuperar de la Pi lo trae aquí."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"No s'ha pogut recollir «{}» de la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"Es queda a la Pi, i aquí no s'hi escriurà fins que torni: quan tornis a obrir aquest projecte, Noto el recollirà."
+msgstr ""
+"No se ha podido recoger «{}» de la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"Se queda en la Pi, y aquí no se escribirá en él hasta que vuelva: cuando vuelvas a abrir este proyecto, Noto lo recogerá."
 
 #: noto/ui/finestra.py
 #, python-brace-format

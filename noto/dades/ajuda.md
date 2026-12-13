@@ -365,7 +365,14 @@ document obert. A la Pi, tria *esclau* al menú BYOK de Phileas: el document s'h
 Mentre és a la Pi, a Noto no s'hi pot escriure (la barra d'estat diu «a la Pi»), però cada
 vegada que Phileas desa, el text arriba a Noto i es veu a l'editor. Quan surts de Phileas a
 la Pi, el document torna i s'hi pot tornar a escriure aquí. *Fitxer → Recupera de la Pi* el
-fa tornar sense esperar.
+fa tornar sense esperar: a la Pi, Phileas el desa i se'n surt. Tancar Noto o el projecte també
+el fa tornar.
+
+Res del que s'escriu a la Pi no es perd. Si en tancar Noto no s'hi arriba, o l'ordinador
+s'apaga de cop, el document es queda a la Pi, i s'hi pot continuar escrivint: en tornar a
+obrir el projecte, Noto hi torna a connectar, porta el que s'hi ha escrit i el document
+continua bloquejat aquí fins que torna. Si a la Pi hi ha una versió que no ha arribat mai a
+Noto, no s'hi envia res al damunt: es desa al costat com una còpia en conflicte.
 
 La connexió és per SSH, amb les claus de l'ordinador. Si Noto no troba la Pi a l'adreça de
 *Preferències → BYOK* (per defecte, `pi1b`), la busca a la xarxa local i se'n desa l'adreça.

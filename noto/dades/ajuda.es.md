@@ -379,7 +379,14 @@ documento abierto. En la Pi, elige *esclau* en el menú BYOK de Phileas: el docu
 solo. Mientras está en la Pi, en Noto no se puede escribir (la barra de estado dice «en la
 Pi»), pero cada vez que Phileas guarda, el texto llega a Noto y se ve en el editor. Cuando
 sales de Phileas en la Pi, el documento vuelve y se puede volver a escribir aquí.
-*Archivo → Recuperar de la Pi* lo hace volver sin esperar.
+*Archivo → Recuperar de la Pi* lo hace volver sin esperar: en la Pi, Phileas lo guarda y se
+cierra. Cerrar Noto o el proyecto también lo hace volver.
+
+Nada de lo que se escribe en la Pi se pierde. Si al cerrar Noto no se llega a ella, o el
+ordenador se apaga de golpe, el documento se queda en la Pi, y se puede seguir escribiendo
+allí: al volver a abrir el proyecto, Noto se vuelve a conectar, trae lo que se ha escrito y el
+documento sigue bloqueado aquí hasta que vuelve. Si en la Pi hay una versión que nunca ha
+llegado a Noto, no se envía nada encima: se guarda al lado como una copia en conflicto.
 
 La conexión es por SSH, con las claves del ordenador. Si Noto no encuentra la Pi en la
 dirección de *Preferencias → BYOK* (por defecto, `pi1b`), la busca en la red local y guarda su

@@ -73,6 +73,61 @@ class AmbUnaPiDeProva(unittest.TestCase):
         self.assertEqual(pi.recull(self.base, str(self.pi), "01-Cap u.md"), text + b"I un altre.\n")
         self.assertFalse((self.pi / "obre").exists())
 
+    def test_no_trepitja_el_que_no_ha_tornat(self):
+        nom = "a.md"
+        pi.envia(self.base, str(self.pi), nom, b"u\n")
+        pi.envia(self.base, str(self.pi), nom, b"u\ndos\n")  # la Pi tenia el que s'hi havia enviat
+        (self.pi / nom).write_bytes(b"u\ndos\nescrit a la Pi\n")  # i no ha arribat a Noto
+        with self.assertRaises(pi.CanvisALaPi):
+            pi.envia(self.base, str(self.pi), nom, b"u\ndos\ntres\n")
+        self.assertEqual((self.pi / nom).read_bytes(), b"u\ndos\nescrit a la Pi\n")
+        pi.envia(self.base, str(self.pi), nom, b"u\ndos\nescrit a la Pi\n")  # el mateix: cap problema
+        (self.pi / nom).write_bytes(b"x\n")
+        self.assertEqual(pi.recull(self.base, str(self.pi), nom), b"x\n")  # ara ja ha arribat
+        pi.envia(self.base, str(self.pi), nom, b"y\n")
+        self.assertEqual((self.pi / nom).read_bytes(), b"y\n")
+        # Un fitxer de la Pi que Noto no hi ha enviat mai (o d'abans d'apuntar-ho), tampoc.
+        (self.pi / "b.md").write_bytes(b"de la Pi\n")
+        with self.assertRaises(pi.CanvisALaPi):
+            pi.envia(self.base, str(self.pi), "b.md", b"d'aqu\xc3\xad\n")
+
+    def _phileas(self, nom):
+        """Un «phileas» fals, com el que obre `esclau`: amb SIGTERM, desa (afegeix una línia) i surt."""
+        self.pi.mkdir(parents=True, exist_ok=True)
+        script = Path(self.tmp.name) / "phileas"
+        script.write_text(
+            "#!/bin/sh\n"
+            f"trap 'echo desat en sortir >> \"{self.pi / nom}\"; exit 143' TERM\n"
+            "while :; do sleep 0.1; done\n", encoding="utf-8", newline="\n")
+        script.chmod(0o755)
+        proces = subprocess.Popen([str(script)])
+        self.addCleanup(lambda: (proces.kill(), proces.wait()))
+        (self.pi / ".phileas.pid").write_text(f"{proces.pid}\n", encoding="utf-8", newline="\n")
+        (self.pi / ".phileas.nom").write_text(f"{nom}\n", encoding="utf-8", newline="\n")
+        limit = time.monotonic() + 5
+        while b"phileas" not in Path(f"/proc/{proces.pid}/cmdline").read_bytes() and time.monotonic() < limit:
+            time.sleep(0.05)
+        return proces
+
+    @unittest.skipUnless(Path("/proc/self/cmdline").exists(), "cal /proc")
+    def test_recull_tanca_phileas_i_porta_el_darrer_desat(self):
+        nom = "c.md"
+        pi.envia(self.base, str(self.pi), nom, b"u\n")
+        proces = self._phileas(nom)
+        with self.assertRaises(pi.ObertALaPi) as e:  # mentre s'hi escriu, no se n'hi envia cap altre
+            pi.envia(self.base, str(self.pi), "altre.md", b"x\n")
+        self.assertEqual(e.exception.nom, nom)
+        self.assertIn(nom, str(e.exception))
+        self.assertEqual(pi.recull(self.base, str(self.pi), nom), b"u\ndesat en sortir\n")
+        self.assertEqual(proces.wait(5), 143)
+
+    @unittest.skipUnless(Path("/proc/self/cmdline").exists(), "cal /proc")
+    def test_recull_no_tanca_un_altre_document(self):
+        pi.envia(self.base, str(self.pi), "d.md", b"d\n")
+        proces = self._phileas("altre.md")
+        self.assertEqual(pi.recull(self.base, str(self.pi), "d.md"), b"d\n")
+        self.assertIsNone(proces.poll())
+
     def test_un_error_diu_que_ha_passat(self):
         with self.assertRaises(pi.ErrorPi) as e:
             pi.recull(self.base, str(self.pi), "no-hi-es.md")
@@ -110,6 +165,19 @@ class AmbUnaPiDeProva(unittest.TestCase):
             self.assertEqual([e.tipus for e in rebuts if e.tipus != "viu"], ["document", "fi"])
             self.assertEqual(rebuts[[e.tipus for e in rebuts].index("document")].dades, b"u\ndos\ntres\n")
             self.assertEqual(proces.wait(5), 0)
+        finally:
+            proces.kill()
+            proces.wait()
+            proces.stdout.close()
+
+    def test_des_de_zero_el_torna_a_escriure(self):
+        nom = "e.md"
+        pi.envia(self.base, str(self.pi), nom, b"enviat\n")
+        proces = subprocess.Popen(self.base + [pi.ordre_vigila(str(self.pi), nom, viu_s=1, des_de_zero=True)],
+                                  stdout=subprocess.PIPE)
+        try:
+            rebuts = self._llegeix(proces, pi.Lector(), lambda r: any(e.tipus == "document" for e in r))
+            self.assertEqual([e.dades for e in rebuts if e.tipus == "document"], [b"enviat\n"])
         finally:
             proces.kill()
             proces.wait()

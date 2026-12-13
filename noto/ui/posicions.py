@@ -173,6 +173,28 @@ class Posicions:
         self._per_escriure(projecte)["compilacio_exclosos"] = sorted(ids)
         self._desa()
 
+    def a_la_pi(self) -> dict | None:
+        """El document que és a la Pi (mode esclau, `01 - Format.md`, §29), si Noto es va tancar
+        sense recollir-lo: {"projecte", "cami", "titol"}, amb camins absoluts."""
+        d = self._dades_pi()
+        if not isinstance(d, dict) or not all(isinstance(d.get(k), str) for k in ("projecte", "cami", "titol")):
+            return None
+        return {k: d[k] for k in ("projecte", "cami", "titol")}
+
+    def _dades_pi(self):
+        self._projectes()
+        return self._dades.get("pi")
+
+    def recorda_a_la_pi(self, dades: dict | None) -> None:
+        """`dades` com les torna `a_la_pi`; None, ja no n'hi ha cap."""
+        if dades is None and self._dades_pi() is None:
+            return
+        if dades is None:
+            self._dades.pop("pi", None)
+        else:
+            self._dades["pi"] = {k: str(dades[k]) for k in ("projecte", "cami", "titol")}
+        self._desa()
+
     def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:
         """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
         fitxers que s'hi han mogut els segueixen, en el mateix ordre. Amb `projecte` (`arrel`

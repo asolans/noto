@@ -17,9 +17,12 @@ class VigilantPi(QObject):
     acabat = Signal()  # s'ha sortit de Phileas a la Pi
     perdut = Signal(str)  # la connexió s'ha tallat sense acabar
 
-    def __init__(self, base: list[str], carpeta: str, nom: str, parent: QObject | None = None) -> None:
+    def __init__(self, base: list[str], carpeta: str, nom: str, parent: QObject | None = None,
+                 des_de_zero: bool = False) -> None:
+        """`des_de_zero`: el document arriba de seguida, encara que no hagi canviat a la Pi."""
         super().__init__(parent)
         self.base, self.carpeta, self.nom = base, carpeta, nom
+        self.des_de_zero = des_de_zero
         self._lector = pi.Lector()
         self._acabat = False
         self._aturat = False
@@ -30,7 +33,7 @@ class VigilantPi(QObject):
         self._proces.errorOccurred.connect(self._error)
 
     def comenca(self) -> None:
-        self._proces.start(self.base[0], self.base[1:] + [pi.ordre_vigila(self.carpeta, self.nom)])
+        self._proces.start(self.base[0], self.base[1:] + [pi.ordre_vigila(self.carpeta, self.nom, des_de_zero=self.des_de_zero)])
 
     def atura(self) -> None:
         """Talla la connexió; a la Pi, el bucle plega tot sol (`NOTO-VIU`)."""
