@@ -5,8 +5,10 @@ Les ordres remotes s'executen amb `sh -c` en una carpeta temporal, que fa de Pi.
 import os
 import select
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -24,6 +26,10 @@ class Ordres(unittest.TestCase):
         self.assertIn("BatchMode=yes", ordre)
         self.assertEqual(pi.ordre_ssh("10.0.0.5", "")[-1], "10.0.0.5")
         self.assertEqual(pi.ordre_ssh("pi1b", flatpak=True)[:3], ["flatpak-spawn", "--host", "ssh"])
+        prova = pi.ordre_ssh("192.168.1.9", de_prova=True)
+        self.assertIn("StrictHostKeyChecking=no", prova)  # cap clau a known_hosts
+        self.assertNotIn("StrictHostKeyChecking=accept-new", prova)
+        self.assertEqual(prova[-1], "root@192.168.1.9")
 
     def test_nom_remot(self):
         self.assertEqual(pi.nom_remot("03-La fugida.md"), "03-La fugida.md")
@@ -125,6 +131,74 @@ class AmbUnaPiDeProva(unittest.TestCase):
                     p.kill()
                     p.wait()
                     p.stdout.close()
+
+
+class ServidorFals:
+    """Un servidor TCP a 127.0.0.1 que saluda com un servidor SSH."""
+
+    def __init__(self, salutacio: bytes):
+        self.s = socket.socket()
+        self.s.bind(("127.0.0.1", 0))
+        self.s.listen(8)
+        self.port = self.s.getsockname()[1]
+        self.salutacio = salutacio
+        self.fil = threading.Thread(target=self._serveix, daemon=True)
+        self.fil.start()
+
+    def _serveix(self):
+        while True:
+            try:
+                c, _ = self.s.accept()
+            except OSError:
+                return
+            with c:
+                c.sendall(self.salutacio)
+
+    def tanca(self):
+        self.s.close()
+
+
+class CercaLaPi(unittest.TestCase):
+    def test_xarxes_locals(self):
+        for prefix in pi.xarxes_locals():
+            self.assertRegex(prefix, r"^\d+\.\d+\.\d+\.$")
+            self.assertFalse(prefix.startswith("127."))
+
+    def test_candidats_nomes_amb_dropbear(self):
+        for salutacio, esperat in ((b"SSH-2.0-dropbear_2026.91\r\n", ["127.0.0.1"]),
+                                   (b"SSH-2.0-OpenSSH_10.0p2\r\n", []), (b"HTTP/1.1 400\r\n", [])):
+            servidor = ServidorFals(salutacio)
+            try:
+                self.assertEqual(pi.candidats(["127.0.0."], port=servidor.port, amfitrions=range(1, 4)), esperat)
+            finally:
+                servidor.tanca()
+
+    @unittest.skipUnless(SH and os.name == "posix", "cal una shell POSIX")
+    def test_es_byok_i_cerca(self):
+        byok = [SH, "-c", 'echo "BYOK Phileas 2.12.1 (phileas-v2.12.1)"']
+        altre = [SH, "-c", "echo Debian"]
+        self.assertTrue(pi.es_byok(byok))
+        self.assertFalse(pi.es_byok(altre))
+        self.assertFalse(pi.es_byok([SH, "-c", "exit 255"]))
+        servidor = ServidorFals(b"SSH-2.0-dropbear_2019.78\r\n")
+        try:
+            vistes = []
+            ordre = lambda a: vistes.append(a) or (byok if a == "127.0.0.1" else altre)
+            self.assertEqual(pi.cerca(ordre, ["127.0.0."], port=servidor.port, amfitrions=range(1, 3)), "127.0.0.1")
+            self.assertEqual(vistes, ["127.0.0.1"])
+            self.assertIsNone(pi.cerca(lambda a: altre, ["127.0.0."], port=servidor.port, amfitrions=range(1, 3)))
+        finally:
+            servidor.tanca()
+
+    @unittest.skipUnless(SH and os.name == "posix", "cal una shell POSIX")
+    def test_quan_val_la_pena_buscar_la(self):
+        with self.assertRaises(pi.ErrorPi) as e:
+            pi.executa([SH, "-c", "echo 'ssh: Could not resolve hostname pi1b' >&2; exit 255"], "true")
+        self.assertTrue(e.exception.sense_connexio)
+        self.assertIn("Could not resolve", str(e.exception))
+        with self.assertRaises(pi.ErrorPi) as e:
+            pi.executa([SH, "-c", "exit 1"], "true")
+        self.assertFalse(e.exception.sense_connexio)
 
 
 if __name__ == "__main__":

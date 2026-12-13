@@ -6424,6 +6424,34 @@ class FinestraPrincipal(QMainWindow):
             return list(self.base_pi)
         return pi.ordre_ssh(self.prefs.pi_adreca or pi.ADRECA, self.prefs.pi_usuari, flatpak=terminal.a_flatpak())
 
+    def cerca_la_pi(self) -> str | None:
+        """L'adreça d'una BYOK de la xarxa local, o None (les proves la substitueixen)."""
+        flatpak = terminal.a_flatpak()
+        return pi.cerca(lambda a: pi.ordre_ssh(a, self.prefs.pi_usuari, flatpak=flatpak, de_prova=True))
+
+    def _amb_la_pi(self, fes):
+        """Fa `fes(ordre ssh)`; si no s'arriba a la Pi, la busca a la xarxa local, en desa
+        l'adreça a les preferències i ho torna a provar. Si no la troba, `ErrorPi`."""
+        try:
+            return fes(self._ordre_pi())
+        except pi.ErrorPi as err:
+            if not err.sense_connexio:
+                raise
+            abans = self.prefs.pi_adreca
+            self.statusBar().showMessage(_("No es troba la Pi a {}: cercant-la a la xarxa local…").format(abans))
+            QApplication.processEvents()
+            trobada = self.cerca_la_pi()
+            if trobada is None:
+                raise pi.ErrorPi(_("{}\n\nTampoc no s'ha trobat cap Pi de BYOK a la xarxa local. És engegada "
+                                   "i a la mateixa xarxa que l'ordinador?").format(err))
+            if trobada == abans:
+                raise
+            self.prefs.pi_adreca = trobada
+            self.prefs.desa()
+            self.statusBar().showMessage(
+                _("La Pi és a {}: s'ha desat a Preferències → BYOK.").format(trobada), 8000)
+            return fes(self._ordre_pi())
+
     def avisa_pi(self, text: str) -> None:
         QMessageBox.warning(self, _("Pi de BYOK"), text)
 
@@ -6469,10 +6497,10 @@ class FinestraPrincipal(QMainWindow):
         except OSError as err:
             self.avisa_pi(_("No s'ha pogut llegir {}: {}").format(e.relatiu, err))
             return False
-        base, nom = self._ordre_pi(), pi.nom_remot(e.cami.name)
+        nom, adreca = pi.nom_remot(e.cami.name), self.prefs.pi_adreca
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            pi.envia(base, self.carpeta_pi, nom, dades)
+            self._amb_la_pi(lambda base: pi.envia(base, self.carpeta_pi, nom, dades))
         except pi.ErrorPi as err:
             self.avisa_pi(_("No s'ha pogut enviar «{}» a la Pi ({}):\n\n{}").format(
                 e.titol, self.prefs.pi_adreca, err))
@@ -6480,14 +6508,16 @@ class FinestraPrincipal(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
         self._pi_cami, self._pi_titol = e.cami, e.titol
-        self._pi = VigilantPi(base, self.carpeta_pi, nom, self)
+        self._pi = VigilantPi(self._ordre_pi(), self.carpeta_pi, nom, self)
         self._pi.document.connect(self._rebut_de_la_pi)
         self._pi.acabat.connect(self._tornat_de_la_pi)
         self._pi.perdut.connect(self._perduda_la_pi)
         self._pi.comenca()
         self._actualitza_pi()
-        self.statusBar().showMessage(
-            _("«{}» és a la Pi: s'hi escriu allà, i els desats arriben aquí sols.").format(e.titol), 8000)
+        missatge = _("«{}» és a la Pi: s'hi escriu allà, i els desats arriben aquí sols.").format(e.titol)
+        if self.prefs.pi_adreca != adreca:
+            missatge += " " + _("(La Pi és a {}: s'ha desat a Preferències → BYOK.)").format(self.prefs.pi_adreca)
+        self.statusBar().showMessage(missatge, 10000)
         return True
 
     def _rebut_de_la_pi(self, dades: bytes) -> None:
@@ -6535,7 +6565,7 @@ class FinestraPrincipal(QMainWindow):
         nom = self._pi.nom if self._pi is not None else pi.nom_remot(self._pi_cami.name)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            dades = pi.recull(self._ordre_pi(), self.carpeta_pi, nom)
+            dades = self._amb_la_pi(lambda base: pi.recull(base, self.carpeta_pi, nom))
         except pi.ErrorPi as err:
             QApplication.restoreOverrideCursor()
             if not self.pregunta_deixa_la_pi(self._pi_titol, str(err)):

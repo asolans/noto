@@ -25,9 +25,12 @@ deixa escriure-hi. Per això no hi ha fusió ni conflictes.
 from __future__ import annotations
 
 import shlex
+import socket
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Callable, Iterable
 
 from ..i18n import _
 
@@ -43,20 +46,39 @@ VIU = b"NOTO-VIU"
 
 
 class ErrorPi(Exception):
-    """No s'ha pogut parlar amb la Pi; el missatge és per a l'usuari."""
+    """No s'ha pogut parlar amb la Pi; el missatge és per a l'usuari.
+
+    `sense_connexio`: no s'hi ha arribat (el nom no es resol, ningú no respon a l'adreça…):
+    val la pena buscar-la a la xarxa (`cerca`)."""
+
+    def __init__(self, missatge: str, sense_connexio: bool = False) -> None:
+        super().__init__(missatge)
+        self.sense_connexio = sense_connexio
 
 
-def ordre_ssh(adreca: str, usuari: str = USUARI, *, flatpak: bool = False) -> list[str]:
+# ssh surt amb 255 quan l'error és seu (connexió, clau), no de l'ordre remota.
+ERROR_SSH = 255
+
+
+def ordre_ssh(adreca: str, usuari: str = USUARI, *, flatpak: bool = False, de_prova: bool = False) -> list[str]:
     """L'ordre per executar una ordre remota a la Pi: s'hi afegeix el text de l'ordre.
 
     BatchMode: sense contrasenya (si la clau no hi entra, falla en lloc de quedar-se
     esperant). accept-new: la primera vegada s'accepta la clau de la Pi; si després
-    canvia (una targeta nova), ssh s'hi nega i ho diu."""
+    canvia (una targeta nova), ssh s'hi nega i ho diu.
+
+    `de_prova`: per mirar si a l'adreça hi ha una BYOK (`cerca`), sense apuntar la clau de cap
+    aparell a `known_hosts` (el router també pot tenir dropbear)."""
+    if de_prova:
+        nul = "NUL" if sys.platform == "win32" else "/dev/null"
+        prova = ["-o", f"UserKnownHostsFile={nul}", "-o", "StrictHostKeyChecking=no", "-o", "LogLevel=ERROR"]
+    else:
+        prova = ["-o", "StrictHostKeyChecking=accept-new"]
     ordre = [
         "ssh",
         "-o", "BatchMode=yes",
         "-o", "ConnectTimeout=8",
-        "-o", "StrictHostKeyChecking=accept-new",
+        *prova,
         "-o", "ServerAliveInterval=10",
         "-o", "ServerAliveCountMax=3",
         f"{usuari}@{adreca}" if usuari else adreca,
@@ -164,10 +186,11 @@ def executa(base: list[str], remota: str, entrada: bytes = b"", espera_s: float 
     except FileNotFoundError:
         raise ErrorPi(_("No s'ha trobat l'ordre «{}». Cal un client SSH a l'ordinador.").format(base[0]))
     except subprocess.TimeoutExpired:
-        raise ErrorPi(_("La Pi no ha respost en {} s.").format(int(espera_s)))
+        raise ErrorPi(_("La Pi no ha respost en {} s.").format(int(espera_s)), sense_connexio=True)
     if r.returncode != 0:
         detall = r.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise ErrorPi(detall[-1] if detall else _("L'ordre ha acabat amb l'error {}.").format(r.returncode))
+        raise ErrorPi(detall[-1] if detall else _("L'ordre ha acabat amb l'error {}.").format(r.returncode),
+                      sense_connexio=r.returncode == ERROR_SSH)
     return r.stdout
 
 
@@ -177,3 +200,71 @@ def envia(base: list[str], carpeta: str, nom: str, dades: bytes) -> None:
 
 def recull(base: list[str], carpeta: str, nom: str) -> bytes:
     return executa(base, ordre_recull(carpeta, nom))
+
+
+# ------------------------------------------------------------ trobar la Pi a la xarxa
+
+ORDRE_VERSIO = "cat /etc/byok-version"  # «BYOK Phileas 2.12.1 (…)»
+SERVIDOR = b"dropbear"  # el servidor SSH de la imatge de BYOK
+ESPERA_PORT_S = 0.6
+
+
+def xarxes_locals() -> list[str]:
+    """Els prefixos /24 («192.168.1.») de la xarxa local per on surt l'ordinador.
+
+    Un socket UDP «connectat» diu quina adreça faria servir l'ordinador per sortir, sense
+    enviar res. Si no n'hi ha (sense xarxa), les adreces del nom de l'ordinador."""
+    adreces = []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # TEST-NET-1: no s'hi envia res
+            adreces.append(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        adreces += socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        pass
+    prefixos = []
+    for a in adreces:
+        prefix = a.rsplit(".", 1)[0] + "."
+        if not a.startswith("127.") and prefix not in prefixos:
+            prefixos.append(prefix)
+    return prefixos
+
+
+def _servidor_ssh(adreca: str, port: int, espera_s: float) -> bytes | None:
+    try:
+        with socket.create_connection((adreca, port), timeout=espera_s) as s:
+            s.settimeout(espera_s * 2)
+            return s.recv(64)
+    except OSError:
+        return None
+
+
+def candidats(prefixos: Iterable[str], port: int = 22, amfitrions: Iterable[int] = range(1, 255),
+              espera_s: float = ESPERA_PORT_S) -> list[str]:
+    """Les adreces de la xarxa que tenen un servidor SSH dropbear, en ordre."""
+    adreces = [f"{p}{i}" for p in prefixos for i in amfitrions]
+    with ThreadPoolExecutor(64) as fils:
+        respostes = list(fils.map(lambda a: _servidor_ssh(a, port, espera_s), adreces))
+    return [a for a, r in zip(adreces, respostes) if r and r.startswith(b"SSH-") and SERVIDOR in r.lower()]
+
+
+def es_byok(base: list[str]) -> bool:
+    """Si l'ordre ssh `base` entra en una BYOK (`/etc/byok-version`)."""
+    try:
+        return executa(base, ORDRE_VERSIO, espera_s=10).startswith(b"BYOK")
+    except ErrorPi:
+        return False
+
+
+def cerca(ordre_per: Callable[[str], list[str]], prefixos: Iterable[str] | None = None,
+          **opcions) -> str | None:
+    """L'adreça de la primera BYOK de la xarxa local on entra l'ssh, o None.
+
+    `ordre_per(adreca)` és l'ordre ssh per a aquella adreça (`ordre_ssh(…, de_prova=True)`)."""
+    for adreca in candidats(xarxes_locals() if prefixos is None else prefixos, **opcions):
+        if es_byok(ordre_per(adreca)):
+            return adreca
+    return None

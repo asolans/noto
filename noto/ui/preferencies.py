@@ -359,7 +359,8 @@ class DialegPreferencies(QDialog):
         nota = QLabel(_(
             "Fitxer → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa "
             "xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en "
-            "el mode esclau. La connexió és per SSH, amb les claus d'aquest ordinador."
+            "el mode esclau; si no la troba, Noto la busca a la xarxa local i la desa aquí. La "
+            "connexió és per SSH, amb les claus d'aquest ordinador."
         ))
         nota.setWordWrap(True)
         f.addRow(nota)

@@ -381,6 +381,6 @@ Pi»), pero cada vez que Phileas guarda, el texto llega a Noto y se ve en el edi
 sales de Phileas en la Pi, el documento vuelve y se puede volver a escribir aquí.
 *Archivo → Recuperar de la Pi* lo hace volver sin esperar.
 
-La conexión es por SSH, con las claves del ordenador. La dirección de la Pi se cambia en
-*Preferencias → BYOK* (por defecto, `pi1b`; si no la encuentra, pon la IP que muestra la Pi
-en el modo esclavo).
+La conexión es por SSH, con las claves del ordenador. Si Noto no encuentra la Pi en la
+dirección de *Preferencias → BYOK* (por defecto, `pi1b`), la busca en la red local y guarda su
+dirección. También se puede poner a mano la IP que muestra la Pi en el modo esclavo.

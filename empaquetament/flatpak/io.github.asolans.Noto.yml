@@ -18,17 +18,18 @@ finish-args:
   # Els projectes Fàbula i els vaults d'Obsidian són carpetes normals en
   # qualsevol lloc de l'ordinador (també discos externs, a /media o /mnt), i
   # Noto les ha de poder llegir senceres (P1, P6, `01 - Format.md`, §19).
-  # Sense xarxa (P11).
   - --filesystem=host
   # Botó dret de l'arbre → Obre un terminal aquí: el terminal és el de l'ordinador,
   # amb `flatpak-spawn --host` (`noto/ui/terminal.py`). Deixa executar programes
   # fora del paquet; decidit el 2026-11-28 (`02 - Empaquetament.md`).
-  # També l'ssh de l'ordinador per al mode esclau (Envia a la Pi, §29): el paquet
-  # continua sense xarxa pròpia.
+  # També l'ssh de l'ordinador per al mode esclau (Envia a la Pi, §29).
   - --talk-name=org.freedesktop.Flatpak
   # Botó dret de l'arbre → Mostra al gestor de fitxers: el gestor de l'ordinador,
   # amb el fitxer seleccionat (`noto/ui/gestor_fitxers.py`). Sense, només s'obre la carpeta.
   - --talk-name=org.freedesktop.FileManager1
+  # Xarxa: només per buscar la Pi de BYOK a la xarxa local quan no s'hi arriba (mode
+  # esclau, §29; P11, excepció del 2026-12-13). Noto no fa cap altra connexió.
+  - --share=network
   - --env=QT_QPA_PLATFORM=wayland;xcb
 modules:
   - name: pyside6

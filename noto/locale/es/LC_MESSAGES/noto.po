@@ -3809,6 +3809,27 @@ msgid "No s'ha pogut afegir la paraula"
 msgstr "No se ha podido añadir la palabra"
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "No es troba la Pi a {}: cercant-la a la xarxa local…"
+msgstr "No se encuentra la Pi en {}: buscándola en la red local…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"{}\n"
+"\n"
+"Tampoc no s'ha trobat cap Pi de BYOK a la xarxa local. És engegada i a la mateixa xarxa que l'ordinador?"
+msgstr ""
+"{}\n"
+"\n"
+"Tampoco se ha encontrado ninguna Pi de BYOK en la red local. ¿Está encendida y en la misma red que el ordenador?"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La Pi és a {}: s'ha desat a Preferències → BYOK."
+msgstr "La Pi está en {}: se ha guardado en Preferencias → BYOK."
+
+#: noto/ui/finestra.py
 msgid "Pi de BYOK"
 msgstr "Pi de BYOK"
 
@@ -3867,6 +3888,11 @@ msgstr ""
 #, python-brace-format
 msgid "«{}» és a la Pi: s'hi escriu allà, i els desats arriben aquí sols."
 msgstr "«{}» está en la Pi: se escribe allí, y los guardados llegan aquí solos."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "(La Pi és a {}: s'ha desat a Preferències → BYOK.)"
+msgstr "(La Pi está en {}: se ha guardado en Preferencias → BYOK.)"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -4559,8 +4585,8 @@ msgid "Usuari:"
 msgstr "Usuario:"
 
 #: noto/ui/preferencies.py
-msgid "Fitxer → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en el mode esclau. La connexió és per SSH, amb les claus d'aquest ordinador."
-msgstr "Archivo → Enviar a la Pi permite escribir el documento abierto en la Pi de BYOK, en la misma red. La dirección es el nombre de la Pi (si el router lo conoce) o la IP que muestra la Pi en el modo esclavo. La conexión es por SSH, con las claves de este ordenador."
+msgid "Fitxer → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en el mode esclau; si no la troba, Noto la busca a la xarxa local i la desa aquí. La connexió és per SSH, amb les claus d'aquest ordinador."
+msgstr "Archivo → Enviar a la Pi permite escribir el documento abierto en la Pi de BYOK, en la misma red. La dirección es el nombre de la Pi (si el router lo conoce) o la IP que muestra la Pi en el modo esclavo; si no la encuentra, Noto la busca en la red local y la guarda aquí. La conexión es por SSH, con las claves de este ordenador."
 
 #: noto/ui/preferencies.py
 msgid "BYOK"

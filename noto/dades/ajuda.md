@@ -367,6 +367,6 @@ vegada que Phileas desa, el text arriba a Noto i es veu a l'editor. Quan surts d
 la Pi, el document torna i s'hi pot tornar a escriure aquí. *Fitxer → Recupera de la Pi* el
 fa tornar sense esperar.
 
-La connexió és per SSH, amb les claus de l'ordinador. L'adreça de la Pi es canvia a
-*Preferències → BYOK* (per defecte, `pi1b`; si no la troba, posa-hi la IP que mostra la Pi
-en el mode esclau).
+La connexió és per SSH, amb les claus de l'ordinador. Si Noto no troba la Pi a l'adreça de
+*Preferències → BYOK* (per defecte, `pi1b`), la busca a la xarxa local i se'n desa l'adreça.
+També s'hi pot posar a mà la IP que mostra la Pi en el mode esclau.

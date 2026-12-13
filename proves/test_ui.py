@@ -7685,3 +7685,40 @@ class ModeEsclau(BaseFinestra):
         self.assertTrue(self.f.editor.isReadOnly())
         self.assertTrue(self.f.recupera_de_la_pi())
         self.assertFalse(self.f.a_la_pi())
+
+    def test_si_no_la_troba_la_busca_i_en_desa_l_adreca(self):
+        sh = shutil.which("sh")
+        bona = [sh, "-c"]
+        # A «pi1b» no s'hi arriba (com ssh quan el nom no es resol); a la 192.168.1.173, sí.
+        self.f._ordre_pi = lambda: bona if self.f.prefs.pi_adreca == "192.168.1.173" else [
+            sh, "-c", "echo 'ssh: Could not resolve hostname pi1b' >&2; exit 255"]
+        cerques = []
+        self.f.cerca_la_pi = lambda: cerques.append(1) or "192.168.1.173"
+        self.f.prefs.pi_adreca = "pi1b"
+        try:
+            self.assertTrue(self.f.envia_a_la_pi())
+            self.assertEqual(cerques, [1])
+            self.assertEqual(self.f.prefs.pi_adreca, "192.168.1.173")
+            from noto.ui.preferencies import Preferencies
+            self.assertEqual(Preferencies.llegeix().pi_adreca, "192.168.1.173")
+            self.assertIn("192.168.1.173", self.f.statusBar().currentMessage())
+            self.assertTrue(self.f.recupera_de_la_pi())
+            self.assertEqual(cerques, [1])  # ja la té: no la torna a buscar
+
+            # No hi és enlloc: es diu, i el document no queda bloquejat.
+            avisos = []
+            self.f.avisa_pi = avisos.append
+            self.f.prefs.pi_adreca = "pi1b"
+            self.f.cerca_la_pi = lambda: None
+            self.assertFalse(self.f.envia_a_la_pi())
+            self.assertIn("Could not resolve", avisos[-1])
+            self.assertIn("Tampoc no s'ha trobat", avisos[-1])
+            self.assertFalse(self.f.a_la_pi())
+            # Un error que no és de connexió (l'ordre remota falla) no fa buscar.
+            self.f.cerca_la_pi = lambda: self.fail("no l'havia de buscar")
+            self.f._ordre_pi = lambda: [sh, "-c", "echo 'cat: no hi és' >&2; exit 1"]
+            self.assertFalse(self.f.envia_a_la_pi())
+        finally:
+            from noto.ui.preferencies import Preferencies
+            self.f.prefs.pi_adreca = Preferencies.pi_adreca
+            self.f.prefs.desa()
