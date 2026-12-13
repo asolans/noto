@@ -29,12 +29,16 @@ deixa escriure-hi. Per això no hi ha fusió ni conflictes.
 
 from __future__ import annotations
 
+import os
+import re
 import shlex
 import socket
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Iterable
 
 from ..i18n import _
@@ -56,10 +60,12 @@ class ErrorPi(Exception):
     `sense_connexio`: no s'hi ha arribat (el nom no es resol, ningú no respon a l'adreça…):
     val la pena buscar-la a la xarxa (`cerca`). `codi`: amb què ha sortit l'ordre remota."""
 
-    def __init__(self, missatge: str, sense_connexio: bool = False, codi: int | None = None) -> None:
+    def __init__(self, missatge: str, sense_connexio: bool = False, codi: int | None = None,
+                 sense_permis: bool = False) -> None:
         super().__init__(missatge)
         self.sense_connexio = sense_connexio
         self.codi = codi
+        self.sense_permis = sense_permis  # la Pi no accepta la clau: cal aparellar l'ordinador
 
 
 class CanvisALaPi(ErrorPi):
@@ -245,8 +251,11 @@ def executa(base: list[str], remota: str, entrada: bytes = b"", espera_s: float 
         raise CanvisALaPi(_("A la Pi hi ha una versió del document que no ha arribat aquí."), codi=CODI_CANVIS)
     if r.returncode != 0:
         detall = r.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise ErrorPi(detall[-1] if detall else _("L'ordre ha acabat amb l'error {}.").format(r.returncode),
-                      sense_connexio=r.returncode == ERROR_SSH, codi=r.returncode)
+        missatge = detall[-1] if detall else _("L'ordre ha acabat amb l'error {}.").format(r.returncode)
+        # «Permission denied»: s'hi arriba, però la Pi no accepta la clau. No cal buscar-la.
+        sense_permis = r.returncode == ERROR_SSH and "permission denied" in missatge.lower()
+        raise ErrorPi(missatge, sense_connexio=r.returncode == ERROR_SSH and not sense_permis,
+                      codi=r.returncode, sense_permis=sense_permis)
     return r.stdout
 
 
@@ -325,3 +334,170 @@ def cerca(ordre_per: Callable[[str], list[str]], prefixos: Iterable[str] | None 
         if es_byok(ordre_per(adreca)):
             return adreca
     return None
+
+
+# ------------------------------------------------------------ aparellar un ordinador nou
+
+# A la Pi, «aparella» (menú BYOK de Phileas) escolta en aquest port i mostra un codi de 6
+# xifres; Noto hi envia la clau pública de l'ordinador amb el codi. El protocol, a
+# /usr/lib/byok/aparella-rep de la imatge:
+#   Pi → «BYOK-APARELLA 1 <nom>»; Noto → «NOTO-APARELLA 1», el codi i la clau (una línia
+#   cadascun); Pi → «OK <nom>», «ERR codi», «ERR clau»…
+# La clau pública no és secreta; el codi, que només es veu a la pantalla de la Pi, fa que un
+# altre aparell de la xarxa no hi pugui colar la seva.
+PORT_APARELLA = 2223
+SALUTACIO = b"BYOK-APARELLA 1"
+PETICIO = "NOTO-APARELLA 1"
+# Les claus que ssh prova per defecte, en l'ordre que les prova.
+CLAUS = ("id_ed25519", "id_ecdsa", "id_rsa")
+
+
+class ErrorAparella(ErrorPi):
+    """L'aparellament no ha anat bé; el missatge és per a l'usuari. `codi_incorrecte`: la Pi
+    no ha acceptat el codi."""
+
+    def __init__(self, missatge: str, codi_incorrecte: bool = False, sense_connexio: bool = False) -> None:
+        super().__init__(missatge, sense_connexio=sense_connexio)
+        self.codi_incorrecte = codi_incorrecte
+
+
+def normalitza_codi(text: str) -> str:
+    """Les xifres del codi («123 456» → «123456»)."""
+    return re.sub(r"\D", "", text)
+
+
+def comentari_clau() -> str:
+    """El comentari d'una clau nova («noto@nom-de-l-ordinador»): la Pi el mostra en aparellar."""
+    nom = re.sub(r"[^A-Za-z0-9._-]", "", socket.gethostname()) or "ordinador"
+    return f"noto@{nom}"
+
+
+def ordre_crea_clau(fitxer: str, comentari: str) -> list[str]:
+    """Una clau ed25519 sense contrasenya (Noto no la pot demanar: BatchMode)."""
+    return ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comentari, "-f", fitxer]
+
+
+def _keygen(ordre: list[str]) -> bytes:
+    try:
+        r = subprocess.run(ordre, capture_output=True, stdin=subprocess.DEVNULL, timeout=30,
+                           **_opcions_proces())
+    except FileNotFoundError:
+        raise ErrorAparella(_("No s'ha trobat l'ordre «ssh-keygen». Cal un client SSH a l'ordinador "
+                              "(a Linux, el paquet openssh-client; a Windows, el Client OpenSSH)."))
+    except subprocess.TimeoutExpired:
+        raise ErrorAparella(_("«ssh-keygen» no ha acabat."))
+    if r.returncode != 0:
+        detall = r.stderr.decode("utf-8", "replace").strip()
+        raise ErrorAparella(_("No s'ha pogut crear la clau SSH: {}").format(detall or r.returncode))
+    return r.stdout
+
+
+def clau_publica(carpeta: Path | None = None, keygen: Callable[[list[str]], bytes] = _keygen) -> str:
+    """La clau pública de l'ordinador (la que ssh farà servir per entrar a la Pi). Si no en té
+    cap, en crea una (`~/.ssh/id_ed25519`); si en té la privada sense la pública, la treu."""
+    carpeta = Path.home() / ".ssh" if carpeta is None else carpeta
+    for nom in CLAUS:
+        publica = carpeta / f"{nom}.pub"
+        if publica.is_file():
+            return publica.read_text(encoding="utf-8").strip()
+    for nom in CLAUS:
+        privada = carpeta / nom
+        if privada.is_file():
+            text = keygen(["ssh-keygen", "-y", "-f", str(privada)]).decode("utf-8", "replace").strip()
+            if text:
+                return text
+    carpeta.mkdir(parents=True, exist_ok=True)
+    if os.name == "posix":
+        carpeta.chmod(0o700)
+    privada = carpeta / CLAUS[0]
+    keygen(ordre_crea_clau(str(privada), comentari_clau()))
+    return (carpeta / f"{CLAUS[0]}.pub").read_text(encoding="utf-8").strip()
+
+
+# Dins d'un Flatpak, les claus són les de l'ordinador: es llegeixen (o es creen) amb la shell
+# de fora, amb la mateixa lògica que `clau_publica`.
+ORDRE_CLAU_FLATPAK = (
+    'cd "$HOME" || exit 1; '
+    'for n in id_ed25519 id_ecdsa id_rsa; do [ -f ".ssh/$n.pub" ] && exec cat ".ssh/$n.pub"; done; '
+    'for n in id_ed25519 id_ecdsa id_rsa; do [ -f ".ssh/$n" ] && exec ssh-keygen -y -f ".ssh/$n"; done; '
+    'mkdir -p .ssh && chmod 700 .ssh && ssh-keygen -q -t ed25519 -N "" -C "$1" -f .ssh/id_ed25519 '
+    '</dev/null && cat .ssh/id_ed25519.pub'
+)
+
+
+def clau_publica_flatpak(keygen: Callable[[list[str]], bytes] = _keygen) -> str:
+    ordre = ["flatpak-spawn", "--host", "sh", "-c", ORDRE_CLAU_FLATPAK, "noto", comentari_clau()]
+    return keygen(ordre).decode("utf-8", "replace").strip()
+
+
+def _saluda(adreca: str, port: int, espera_s: float) -> bool:
+    try:
+        with socket.create_connection((adreca, port), timeout=espera_s) as s:
+            s.settimeout(espera_s * 2)
+            return s.recv(64).startswith(SALUTACIO)
+    except OSError:
+        return False
+
+
+def aparellants(prefixos: Iterable[str] | None = None, port: int = PORT_APARELLA,
+                amfitrions: Iterable[int] = range(1, 255), espera_s: float = ESPERA_PORT_S) -> list[str]:
+    """Les adreces de la xarxa local on una Pi espera per aparellar-se, en ordre."""
+    prefixos = xarxes_locals() if prefixos is None else prefixos
+    adreces = [f"{p}{i}" for p in prefixos for i in amfitrions]
+    with ThreadPoolExecutor(64) as fils:
+        respostes = list(fils.map(lambda a: _saluda(a, port, espera_s), adreces))
+    return [a for a, r in zip(adreces, respostes) if r]
+
+
+def espera_aparellar(adreca: str, port: int = PORT_APARELLA, espera_s: float = 2.0) -> bool:
+    """Si a `adreca` hi ha una Pi esperant per aparellar-se."""
+    return _saluda(adreca, port, espera_s)
+
+
+def aparella(adreca: str, codi: str, clau: str, port: int = PORT_APARELLA, espera_s: float = 10.0) -> str:
+    """Envia la clau a la Pi que espera a `adreca` i en torna el nom; si no, `ErrorAparella`."""
+    clau = " ".join(clau.split())
+    try:
+        with socket.create_connection((adreca, port), timeout=espera_s) as s:
+            s.settimeout(espera_s)
+            f = s.makefile("rwb")
+            if not f.readline().startswith(SALUTACIO):
+                raise ErrorAparella(_("A {} no hi ha cap Pi de BYOK esperant per aparellar-se.").format(adreca))
+            f.write(f"{PETICIO}\n{normalitza_codi(codi)}\n{clau}\n".encode("utf-8"))
+            f.flush()
+            resposta = f.readline().decode("utf-8", "replace").strip()
+    except OSError as err:
+        raise ErrorAparella(_("No s'ha pogut parlar amb la Pi ({}): {}").format(adreca, err), sense_connexio=True)
+    if resposta.startswith("OK"):
+        return resposta[2:].strip() or adreca
+    if resposta == "ERR codi":
+        raise ErrorAparella(_("La Pi no ha acceptat el codi. Comprova'l a la pantalla de la Pi i torna-ho "
+                              "a provar (després de tres codis incorrectes, la Pi s'atura: torna a triar-hi «aparella»)."),
+                            codi_incorrecte=True)
+    if resposta == "ERR clau":
+        raise ErrorAparella(_("La Pi no ha acceptat la clau de l'ordinador."))
+    raise ErrorAparella(_("La Pi ha respost «{}».").format(resposta or _("res")))
+
+
+def troba_i_aparella(codi: str, clau: str, preferida: str | None = None, port: int = PORT_APARELLA,
+                     prefixos: Iterable[str] | None = None, reintenta_s: float = 3.0) -> tuple[str, str]:
+    """Busca la Pi que espera (primer a `preferida`, després a la xarxa local) i s'hi aparella.
+    Torna (adreça, nom de la Pi). Si no en troba cap, `ErrorAparella`."""
+    if preferida and espera_aparellar(preferida, port):
+        adreca = preferida
+    else:
+        trobades = aparellants(prefixos, port)
+        if not trobades:
+            raise ErrorAparella(_("No s'ha trobat cap Pi de BYOK esperant per aparellar-se a la xarxa local. "
+                                  "A la Pi, tria «aparella» al menú BYOK de Phileas; la Pi i l'ordinador "
+                                  "han de ser a la mateixa xarxa."))
+        adreca = trobades[0]
+    # El servidor de la Pi pot tardar un moment a tornar a escoltar després de la salutació.
+    fi = time.monotonic() + reintenta_s
+    while True:
+        try:
+            return adreca, aparella(adreca, codi, clau, port)
+        except ErrorAparella as err:
+            if not err.sense_connexio or time.monotonic() >= fi:
+                raise
+            time.sleep(0.3)

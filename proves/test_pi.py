@@ -268,6 +268,147 @@ class CercaLaPi(unittest.TestCase):
             pi.executa([SH, "-c", "exit 1"], "true")
         self.assertFalse(e.exception.sense_connexio)
 
+    @unittest.skipUnless(SH and os.name == "posix", "cal una shell POSIX")
+    def test_sense_permis_no_cal_buscar_la(self):
+        with self.assertRaises(pi.ErrorPi) as e:
+            pi.executa([SH, "-c", "echo 'root@pi1b: Permission denied (publickey).' >&2; exit 255"], "true")
+        self.assertTrue(e.exception.sense_permis)
+        self.assertFalse(e.exception.sense_connexio)
+
+
+class PiQueAparella:
+    """Un servidor a 127.0.0.1 que fa com «aparella» de la Pi (protocol a `pi.PORT_APARELLA`)."""
+
+    def __init__(self, codi: str = "123456", salutacio: bytes = b"BYOK-APARELLA 1 pi1b\n"):
+        self.codi, self.salutacio, self.claus, self.connexions = codi, salutacio, [], 0
+        self.s = socket.socket()
+        self.s.bind(("127.0.0.1", 0))
+        self.s.listen(8)
+        self.port = self.s.getsockname()[1]
+        threading.Thread(target=self._serveix, daemon=True).start()
+
+    def _serveix(self):
+        while True:
+            try:
+                c, _ = self.s.accept()
+            except OSError:
+                return
+            self.connexions += 1
+            with c, c.makefile("rwb") as f:
+                try:
+                    f.write(self.salutacio)
+                    f.flush()
+                    linies = [f.readline().decode().strip() for _ in range(3)]
+                    if not linies[0]:
+                        continue  # algú que només ha mirat si hi era
+                    if linies[1] != self.codi:
+                        f.write(b"ERR codi\n")
+                    elif not linies[2].startswith("ssh-"):
+                        f.write(b"ERR clau\n")
+                    else:
+                        self.claus.append(linies[2])
+                        f.write(b"OK pi1b\n")
+                    f.flush()
+                except OSError:
+                    pass
+
+    def tanca(self):
+        self.s.close()
+
+
+class Aparella(unittest.TestCase):
+    CLAU = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIprova noto@prova"
+
+    def setUp(self):
+        self.pi = PiQueAparella()
+        self.addCleanup(self.pi.tanca)
+
+    def test_codi(self):
+        self.assertEqual(pi.normalitza_codi(" 123 456 "), "123456")
+        self.assertEqual(pi.normalitza_codi("12-34-56"), "123456")
+
+    def test_aparella(self):
+        self.assertEqual(pi.aparella("127.0.0.1", "123 456", self.CLAU, port=self.pi.port), "pi1b")
+        self.assertEqual(self.pi.claus, [self.CLAU])
+
+    def test_codi_incorrecte_i_clau_que_no_ho_es(self):
+        with self.assertRaises(pi.ErrorAparella) as e:
+            pi.aparella("127.0.0.1", "000000", self.CLAU, port=self.pi.port)
+        self.assertTrue(e.exception.codi_incorrecte)
+        with self.assertRaises(pi.ErrorAparella) as e:
+            pi.aparella("127.0.0.1", "123456", "no és una clau", port=self.pi.port)
+        self.assertFalse(e.exception.codi_incorrecte)
+        self.assertEqual(self.pi.claus, [])
+
+    def test_un_altre_servidor_no_es_la_pi(self):
+        altre = PiQueAparella(salutacio=b"SSH-2.0-dropbear\r\n")
+        self.addCleanup(altre.tanca)
+        self.assertFalse(pi.espera_aparellar("127.0.0.1", altre.port))
+        with self.assertRaises(pi.ErrorAparella):
+            pi.aparella("127.0.0.1", "123456", self.CLAU, port=altre.port)
+
+    def test_troba_i_aparella(self):
+        # L'adreça preferida no hi és: es busca a la xarxa (aquí, 127.0.0.x).
+        adreca, nom = pi.troba_i_aparella("123456", self.CLAU, preferida="127.0.0.9", port=self.pi.port,
+                                          prefixos=["127.0.0."])
+        self.assertEqual((adreca, nom), ("127.0.0.1", "pi1b"))
+        self.assertEqual(self.pi.claus, [self.CLAU])
+        adreca, _ = pi.troba_i_aparella("123456", self.CLAU, preferida="127.0.0.1", port=self.pi.port)
+        self.assertEqual(adreca, "127.0.0.1")
+        self.pi.tanca()
+        with self.assertRaises(pi.ErrorAparella) as e:
+            pi.troba_i_aparella("123456", self.CLAU, preferida="127.0.0.1", port=self.pi.port,
+                                prefixos=["127.0.0."])
+        self.assertIn("aparella", str(e.exception))
+
+
+class ClauPublica(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.ssh = Path(self._t.name) / ".ssh"
+        self.ordres = []
+
+    def keygen(self, ordre):
+        """Fa com ssh-keygen, sense crear cap clau de debò."""
+        self.ordres.append(ordre)
+        if "-y" in ordre:
+            return b"ssh-ed25519 AAAAderivada\n"
+        fitxer = Path(ordre[ordre.index("-f") + 1])
+        fitxer.write_text("privada", encoding="utf-8", newline="\n")
+        comentari = ordre[ordre.index("-C") + 1]
+        Path(f"{fitxer}.pub").write_text(f"ssh-ed25519 AAAAnova {comentari}\n", encoding="utf-8", newline="\n")
+        return b""
+
+    def test_la_que_hi_ha(self):
+        self.ssh.mkdir()
+        (self.ssh / "id_rsa.pub").write_text("ssh-rsa AAAArsa a@b\n", encoding="utf-8", newline="\n")
+        self.assertEqual(pi.clau_publica(self.ssh, self.keygen), "ssh-rsa AAAArsa a@b")
+        (self.ssh / "id_ed25519.pub").write_text("ssh-ed25519 AAAAed a@b\n", encoding="utf-8", newline="\n")
+        self.assertEqual(pi.clau_publica(self.ssh, self.keygen), "ssh-ed25519 AAAAed a@b")
+        self.assertEqual(self.ordres, [])
+
+    def test_la_privada_sense_la_publica(self):
+        self.ssh.mkdir()
+        (self.ssh / "id_ed25519").write_text("privada", encoding="utf-8", newline="\n")
+        self.assertEqual(pi.clau_publica(self.ssh, self.keygen), "ssh-ed25519 AAAAderivada")
+        self.assertIn("-y", self.ordres[0])
+
+    def test_se_n_crea_una_sense_contrasenya(self):
+        clau = pi.clau_publica(self.ssh, self.keygen)
+        self.assertTrue(clau.startswith("ssh-ed25519 AAAAnova noto@"))
+        ordre = self.ordres[0]
+        self.assertEqual(ordre[ordre.index("-N") + 1], "")
+        self.assertEqual(Path(ordre[ordre.index("-f") + 1]), self.ssh / "id_ed25519")
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "cal ssh-keygen")
+    def test_amb_ssh_keygen(self):
+        clau = pi.clau_publica(self.ssh)
+        self.assertRegex(clau, r"^ssh-ed25519 [A-Za-z0-9+/]+=* noto@")
+        self.assertEqual(pi.clau_publica(self.ssh), clau)
+        (self.ssh / "id_ed25519.pub").unlink()
+        self.assertEqual(pi.clau_publica(self.ssh).split()[:2], clau.split()[:2])
+
 
 if __name__ == "__main__":
     unittest.main()

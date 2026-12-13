@@ -417,3 +417,22 @@ llegado a Noto, no se envía nada encima: se guarda al lado como una copia en co
 La conexión es por SSH, con las claves del ordenador. Si Noto no encuentra la Pi en la
 dirección de *Preferencias → BYOK* (por defecto, `pi1b`), la busca en la red local y guarda su
 dirección. También se puede poner a mano la IP que muestra la Pi en el modo esclavo.
+
+**Emparejar un ordenador.** La Pi solo deja entrar a los ordenadores emparejados, y cada
+ordenador se empareja una sola vez, sin terminal ni ningún otro ordenador:
+
+1. En la Pi, elige *aparella* en el menú BYOK de Phileas. Se muestra un código de 6 cifras,
+   que vale 2 minutos.
+2. En Noto, *Archivo → Emparejar con la Pi…* y escribe el código. Noto busca la Pi en la red
+   local y le envía la clave del ordenador; si el ordenador no tiene ninguna, antes la crea.
+3. La Pi dice *Aparellat* y Noto lo comprueba. Ya se le pueden enviar documentos.
+
+Si se envía un documento a una Pi que no conoce el ordenador, Noto ofrece emparejarlo en ese
+momento. La Pi y el ordenador tienen que estar en la misma red. Hace falta el programa `ssh`
+del ordenador: en Linux suele estar (si no, el paquete `openssh-client`), y en Windows 10 y
+11 también (si no, *Configuración → Sistema → Características opcionales → Cliente OpenSSH*).
+
+Los ordenadores emparejados se guardan en la partición de textos de la tarjeta: actualizar la
+imagen no los borra. Con una tarjeta nueva, la Pi tiene otra clave y Noto avisa de que ha
+cambiado: hay que olvidar la antigua con `ssh-keygen -R pi1b` (o con la IP) en un terminal y
+volver a emparejar el ordenador.

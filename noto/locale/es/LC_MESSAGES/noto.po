@@ -595,6 +595,50 @@ msgstr "En la Pi hay una versión del documento que no ha llegado aquí."
 msgid "L'ordre ha acabat amb l'error {}."
 msgstr "La orden ha terminado con el error {}."
 
+#: noto/nucli/pi.py
+msgid "No s'ha trobat l'ordre «ssh-keygen». Cal un client SSH a l'ordinador (a Linux, el paquet openssh-client; a Windows, el Client OpenSSH)."
+msgstr "No se ha encontrado la orden «ssh-keygen». Hace falta un cliente SSH en el ordenador (en Linux, el paquete openssh-client; en Windows, el Cliente OpenSSH)."
+
+#: noto/nucli/pi.py
+msgid "«ssh-keygen» no ha acabat."
+msgstr "«ssh-keygen» no ha terminado."
+
+#: noto/nucli/pi.py
+#, python-brace-format
+msgid "No s'ha pogut crear la clau SSH: {}"
+msgstr "No se ha podido crear la clave SSH: {}"
+
+#: noto/nucli/pi.py
+#, python-brace-format
+msgid "A {} no hi ha cap Pi de BYOK esperant per aparellar-se."
+msgstr "En {} no hay ninguna Pi de BYOK esperando para emparejarse."
+
+#: noto/nucli/pi.py
+#, python-brace-format
+msgid "No s'ha pogut parlar amb la Pi ({}): {}"
+msgstr "No se ha podido hablar con la Pi ({}): {}"
+
+#: noto/nucli/pi.py
+msgid "La Pi no ha acceptat el codi. Comprova'l a la pantalla de la Pi i torna-ho a provar (després de tres codis incorrectes, la Pi s'atura: torna a triar-hi «aparella»)."
+msgstr "La Pi no ha aceptado el código. Compruébalo en la pantalla de la Pi y vuelve a intentarlo (después de tres códigos incorrectos, la Pi se detiene: vuelve a elegir allí «aparella»)."
+
+#: noto/nucli/pi.py
+msgid "La Pi no ha acceptat la clau de l'ordinador."
+msgstr "La Pi no ha aceptado la clave del ordenador."
+
+#: noto/nucli/pi.py
+#, python-brace-format
+msgid "La Pi ha respost «{}»."
+msgstr "La Pi ha respondido «{}»."
+
+#: noto/nucli/pi.py
+msgid "res"
+msgstr "nada"
+
+#: noto/nucli/pi.py
+msgid "No s'ha trobat cap Pi de BYOK esperant per aparellar-se a la xarxa local. A la Pi, tria «aparella» al menú BYOK de Phileas; la Pi i l'ordinador han de ser a la mateixa xarxa."
+msgstr "No se ha encontrado ninguna Pi de BYOK esperando para emparejarse en la red local. En la Pi, elige «aparella» en el menú BYOK de Phileas; la Pi y el ordenador tienen que estar en la misma red."
+
 #: noto/nucli/projecte.py
 #, python-brace-format
 msgid "{}: és una còpia en conflicte i no s'hi escriu"
@@ -2048,6 +2092,10 @@ msgstr "Enviar a la &Pi (modo esclavo)"
 #: noto/ui/finestra.py
 msgid "Recupera de la P&i"
 msgstr "Recuperar de la P&i"
+
+#: noto/ui/finestra.py
+msgid "&Aparella amb la Pi…"
+msgstr "&Emparejar con la Pi…"
 
 #: noto/ui/finestra.py
 msgid "Instantànies"
@@ -4021,17 +4069,6 @@ msgstr "En este documento no se puede escribir: no se envía a la Pi."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid ""
-"Aquest paquet de Noto (Flatpak) no té permís per fer servir l'ssh de l'ordinador. Es pot donar amb:\n"
-"\n"
-"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
-msgstr ""
-"Este paquete de Noto (Flatpak) no tiene permiso para usar el ssh del ordenador. Se puede dar con:\n"
-"\n"
-"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
-
-#: noto/ui/finestra.py
-#, python-brace-format
 msgid "No s'ha pogut llegir {}: {}"
 msgstr "No se ha podido leer {}: {}"
 
@@ -4055,6 +4092,87 @@ msgstr "«{}» está en la Pi: se escribe allí, y los guardados llegan aquí so
 #, python-brace-format
 msgid "(La Pi és a {}: s'ha desat a Preferències → BYOK.)"
 msgstr "(La Pi está en {}: se ha guardado en Preferencias → BYOK.)"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"Aquest paquet de Noto (Flatpak) no té permís per fer servir l'ssh de l'ordinador. Es pot donar amb:\n"
+"\n"
+"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+msgstr ""
+"Este paquete de Noto (Flatpak) no tiene permiso para usar el ssh del ordenador. Se puede dar con:\n"
+"\n"
+"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+
+#: noto/ui/finestra.py
+msgid "Aparella amb la Pi"
+msgstr "Emparejar con la Pi"
+
+#: noto/ui/finestra.py
+msgid ""
+"A la Pi, tria «aparella» al menú BYOK de Phileas: s'hi mostra un codi de 6 xifres.\n"
+"La Pi i l'ordinador han de ser a la mateixa xarxa.\n"
+"\n"
+"Codi:"
+msgstr ""
+"En la Pi, elige «aparella» en el menú BYOK de Phileas: allí se muestra un código de 6 cifras.\n"
+"La Pi y el ordenador tienen que estar en la misma red.\n"
+"\n"
+"Código:"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"La Pi no deixa entrar aquest ordinador:\n"
+"\n"
+"{}\n"
+"\n"
+"Cal aparellar-lo una vegada: a la Pi es tria «aparella» i aquí s'escriu el codi que s'hi mostra. Vols fer-ho ara?"
+msgstr ""
+"La Pi no deja entrar a este ordenador:\n"
+"\n"
+"{}\n"
+"\n"
+"Hay que emparejarlo una vez: en la Pi se elige «aparella» y aquí se escribe el código que se muestra allí. ¿Quieres hacerlo ahora?"
+
+#: noto/ui/finestra.py
+msgid "El codi té 6 xifres: és el que mostra la Pi."
+msgstr "El código tiene 6 cifras: es el que muestra la Pi."
+
+#: noto/ui/finestra.py
+msgid "Cercant la Pi a la xarxa local…"
+msgstr "Buscando la Pi en la red local…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"No s'ha pogut aparellar l'ordinador amb la Pi:\n"
+"\n"
+"{}"
+msgstr ""
+"No se ha podido emparejar el ordenador con la Pi:\n"
+"\n"
+"{}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"La Pi «{}» ({}) ja té la clau d'aquest ordinador, però l'ssh encara no hi entra:\n"
+"\n"
+"{}\n"
+"\n"
+"Si diu que la clau de la Pi ha canviat (una targeta nova), cal oblidar l'antiga en un terminal amb «ssh-keygen -R {}» i tornar-ho a provar."
+msgstr ""
+"La Pi «{}» ({}) ya tiene la clave de este ordenador, pero el ssh todavía no entra:\n"
+"\n"
+"{}\n"
+"\n"
+"Si dice que la clave de la Pi ha cambiado (una tarjeta nueva), hay que olvidar la antigua en un terminal con «ssh-keygen -R {}» y volver a intentarlo."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Aparellat amb la Pi «{}» ({}): ja s'hi poden enviar documents."
+msgstr "Emparejado con la Pi «{}» ({}): ya se le pueden enviar documentos."
 
 #: noto/ui/finestra.py
 #, python-brace-format

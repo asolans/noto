@@ -403,3 +403,22 @@ Noto, no s'hi envia res al damunt: es desa al costat com una còpia en conflicte
 La connexió és per SSH, amb les claus de l'ordinador. Si Noto no troba la Pi a l'adreça de
 *Preferències → BYOK* (per defecte, `pi1b`), la busca a la xarxa local i se'n desa l'adreça.
 També s'hi pot posar a mà la IP que mostra la Pi en el mode esclau.
+
+**Aparellar un ordinador.** La Pi només deixa entrar els ordinadors aparellats, i cada
+ordinador s'aparella una sola vegada, sense terminal ni cap altre ordinador:
+
+1. A la Pi, tria *aparella* al menú BYOK de Phileas. S'hi mostra un codi de 6 xifres, que
+   val 2 minuts.
+2. A Noto, *Fitxer → Aparella amb la Pi…* i escriu-hi el codi. Noto busca la Pi a la xarxa
+   local i li envia la clau de l'ordinador; si l'ordinador no en té cap, abans la crea.
+3. La Pi diu *Aparellat* i Noto ho comprova. Ja s'hi poden enviar documents.
+
+Si s'envia un document a una Pi que no coneix l'ordinador, Noto ofereix d'aparellar-lo en
+aquell moment. La Pi i l'ordinador han de ser a la mateixa xarxa. Cal el programa `ssh` de
+l'ordinador: a Linux sol ser-hi (si no, el paquet `openssh-client`), i a Windows 10 i 11
+també (si no, *Configuració → Sistema → Funcions opcionals → Client OpenSSH*).
+
+Els ordinadors aparellats es guarden a la partició de textos de la targeta: posar-hi al dia
+la imatge no els esborra. Amb una targeta nova, la Pi té una altra clau i Noto avisa que ha
+canviat: cal oblidar l'antiga amb `ssh-keygen -R pi1b` (o amb la IP) en un terminal i tornar a
+aparellar l'ordinador.

@@ -7530,6 +7530,25 @@ class EsquemaDelDocument(BaseVault):
         self.assertFalse(self.f.mou_seccio(1, 1))
         self.assertEqual(self.f.editor.text_cru(), abans)
 
+    def test_moure_i_canviar_de_document_no_peta(self):
+        # PySide6 6.12: `QTreeWidget.clear()` en refer la llista després de moure petava (segfault).
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        noms = ["30-consectetur.md", "10-lorem-ipsum.md", "20-dolor-sit.md", "5-proleg.md"]
+        for n in range(12):
+            self.f.obre_element(self.capitol(noms[n % len(noms)]))
+            p = self.f.mostra_esquema()
+            p.llista.setFocus()
+            for k in range(3):
+                item = p.item_de((n + k) % max(1, len(p.esquema.titols)))
+                if item is not None:
+                    p.llista.setCurrentItem(item)
+                tecla = Qt.Key.Key_Up if (n + k) % 2 else Qt.Key.Key_Down
+                QTest.keyClick(p.llista, tecla, Qt.KeyboardModifier.AltModifier)
+                QTest.qWait(20)
+        self.assertEqual(len(self.files(p)), len(self.f._esquema_de()[1].titols))
+
     def test_nota_del_vault_i_sense_document(self):
         self.f.show()
         (self.vault / "Idea.md").write_text("# Idea\n\nU.\n\n## Dues\n\nDos tres.\n", encoding="utf-8", newline="\n")
@@ -7780,6 +7799,54 @@ class ModeEsclau(BaseFinestra):
         """Com ssh quan no hi arriba; i a la xarxa tampoc no se'n troba cap."""
         self.f.base_pi = [shutil.which("sh"), "-c", "echo 'ssh: connect to host pi1b: No route to host' >&2; exit 255"]
         self.f.cerca_la_pi = lambda: None
+
+    def test_aparella_amb_el_codi_de_la_pi(self):
+        from proves.test_pi import PiQueAparella
+        servidor = PiQueAparella(codi="482913")
+        self.addCleanup(servidor.tanca)
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.f.port_aparella = servidor.port
+        self.f.prefs.pi_adreca = "127.0.0.1"
+        self.f.clau_per_a_la_pi = lambda: "ssh-ed25519 AAAAprova noto@prova"
+        self.f.base_pi = [shutil.which("sh"), "-c", "echo 'BYOK Phileas 2.12.1'"]
+        self.f.demana_codi_pi = lambda: None
+        self.assertFalse(self.f.aparella_amb_la_pi())
+        self.f.demana_codi_pi = lambda: "12345"
+        self.assertFalse(self.f.aparella_amb_la_pi())
+        self.assertIn("6 xifres", avisos.pop())
+        self.f.demana_codi_pi = lambda: "000 000"
+        self.assertFalse(self.f.aparella_amb_la_pi())
+        self.assertIn("no ha acceptat el codi", avisos.pop())
+        self.f.demana_codi_pi = lambda: "482 913"
+        self.assertTrue(self.f.aparella_amb_la_pi())
+        self.assertEqual(servidor.claus, ["ssh-ed25519 AAAAprova noto@prova"])
+        self.assertEqual(avisos, [])
+        self.assertIn("Aparellat amb la Pi «pi1b»", self.f.statusBar().currentMessage())
+        # Aparellat, però l'ssh no hi entra (per exemple, la clau de la Pi ha canviat).
+        self.f.base_pi = [shutil.which("sh"), "-c", "echo 'Host key verification failed.' >&2; exit 255"]
+        self.assertFalse(self.f.aparella_amb_la_pi())
+        self.assertIn("ssh-keygen -R 127.0.0.1", avisos.pop())
+
+    def test_si_la_pi_no_deixa_entrar_ofereix_aparellar(self):
+        avisos, preguntes = [], []
+        self.f.avisa_pi = avisos.append
+        self.f.base_pi = [shutil.which("sh"), "-c", "echo 'root@pi1b: Permission denied (publickey).' >&2; exit 255"]
+        self.f.cerca_la_pi = lambda: self.fail("no s'ha de buscar la Pi: hi arriba")
+        self.f.pregunta_aparella = lambda error: preguntes.append(error) or False
+        self.assertFalse(self.f.envia_a_la_pi())
+        self.assertEqual(len(preguntes), 1)
+        self.assertIn("Permission denied", preguntes[0])
+        self.assertEqual(avisos, [])
+        self.assertIsNone(self.f._pi_cami)
+        # Si s'aparella, es torna a enviar.
+        self.f.pregunta_aparella = lambda error: True
+        def aparella():
+            self.f.base_pi = [shutil.which("sh"), "-c"]
+            return True
+        self.f.aparella_amb_la_pi = aparella
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertEqual(self.f._pi_cami, self.c.cami)
 
     def test_si_no_es_pot_recollir_en_tancar_es_queda_a_la_pi(self):
         avisos = []

@@ -529,6 +529,7 @@ class FinestraPrincipal(QMainWindow):
         self._pi_cami: Path | None = None
         self._pi_titol = ""
         self.base_pi: list[str] | None = None  # l'ordre ssh; les proves hi posen «sh -c»
+        self.port_aparella = pi.PORT_APARELLA  # les proves hi posen el d'un servidor fals
         self.carpeta_pi = pi.CARPETA
         app = QApplication.instance()
         if app is not None:
@@ -634,6 +635,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_envia_pi = accio("envia_pi", _("Envia a la &Pi (mode esclau)"), [], self.envia_a_la_pi, fitxer)
         self.a_recupera_pi = accio("recupera_pi", _("Recupera de la P&i"), [], self.recupera_de_la_pi, fitxer)
         self.a_recupera_pi.setEnabled(False)
+        accio("aparella_pi", _("&Aparella amb la Pi…"), [], self.aparella_amb_la_pi, fitxer)
         # Al botó dret de l'editor, el candau del capítol (no tanca el document). Al panell de
         # consulta no: no s'hi edita. Una fitxa o una nota del vault no en tenen.
         self.a_candau = QAction(self)
@@ -6662,10 +6664,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         if not self.desa():
             return False
-        if self.base_pi is None and terminal.a_flatpak() and not terminal.flatpak_pot_sortir():
-            self.avisa_pi(_("Aquest paquet de Noto (Flatpak) no té permís per fer servir l'ssh de l'ordinador. "
-                            "Es pot donar amb:\n\nflatpak override --user --talk-name=org.freedesktop.Flatpak {}"
-                            ).format(APP_ID))
+        if self._sense_ssh_al_flatpak():
             return False
         try:
             dades = e.cami.read_bytes()
@@ -6680,11 +6679,18 @@ class FinestraPrincipal(QMainWindow):
             self._copia_de_la_pi(e, nom)
             return False
         except pi.ErrorPi as err:
+            QApplication.restoreOverrideCursor()
+            if err.sense_permis:
+                # La Pi no coneix la clau d'aquest ordinador: s'aparella i es torna a provar.
+                if self.pregunta_aparella(str(err)) and self.aparella_amb_la_pi():
+                    return self.envia_a_la_pi()
+                return False
             self.avisa_pi(_("No s'ha pogut enviar «{}» a la Pi ({}):\n\n{}").format(
                 e.titol, self.prefs.pi_adreca, err))
             return False
         finally:
-            QApplication.restoreOverrideCursor()
+            if QApplication.overrideCursor() is not None:
+                QApplication.restoreOverrideCursor()
         self._pi_cami, self._pi_titol = e.cami, e.titol
         projecte = self.projecte.arrel if self.projecte is not None else e.cami.parent
         self.posicions.recorda_a_la_pi({"projecte": projecte, "cami": e.cami, "titol": e.titol})
@@ -6693,6 +6699,73 @@ class FinestraPrincipal(QMainWindow):
         if self.prefs.pi_adreca != adreca:
             missatge += " " + _("(La Pi és a {}: s'ha desat a Preferències → BYOK.)").format(self.prefs.pi_adreca)
         self.statusBar().showMessage(missatge, 10000)
+        return True
+
+    def _sense_ssh_al_flatpak(self) -> bool:
+        if self.base_pi is None and terminal.a_flatpak() and not terminal.flatpak_pot_sortir():
+            self.avisa_pi(_("Aquest paquet de Noto (Flatpak) no té permís per fer servir l'ssh de l'ordinador. "
+                            "Es pot donar amb:\n\nflatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+                            ).format(APP_ID))
+            return True
+        return False
+
+    def demana_codi_pi(self) -> str | None:
+        """El codi que mostra la Pi en aparellar-se, o None si es cancel·la."""
+        text, d_acord = QInputDialog.getText(
+            self, _("Aparella amb la Pi"),
+            _("A la Pi, tria «aparella» al menú BYOK de Phileas: s'hi mostra un codi de 6 xifres.\n"
+              "La Pi i l'ordinador han de ser a la mateixa xarxa.\n\nCodi:"))
+        return text if d_acord else None
+
+    def pregunta_aparella(self, error: str) -> bool:
+        """La Pi no accepta la clau d'aquest ordinador: si es vol aparellar ara."""
+        resposta = QMessageBox.question(
+            self, _("Pi de BYOK"),
+            _("La Pi no deixa entrar aquest ordinador:\n\n{}\n\nCal aparellar-lo una vegada: a la Pi es "
+              "tria «aparella» i aquí s'escriu el codi que s'hi mostra. Vols fer-ho ara?").format(error))
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def clau_per_a_la_pi(self) -> str:
+        """La clau pública de l'ordinador; si no en té cap, se'n crea una (les proves la substitueixen)."""
+        return pi.clau_publica_flatpak() if terminal.a_flatpak() else pi.clau_publica()
+
+    def aparella_amb_la_pi(self) -> bool:
+        """Fitxer → Aparella amb la Pi: la Pi accepta la clau SSH d'aquest ordinador, amb el codi
+        que mostra «aparella» (menú BYOK de Phileas). Una vegada per ordinador; sense terminal."""
+        if self._sense_ssh_al_flatpak():
+            return False
+        codi = self.demana_codi_pi()
+        if codi is None:
+            return False
+        if len(pi.normalitza_codi(codi)) != 6:
+            self.avisa_pi(_("El codi té 6 xifres: és el que mostra la Pi."))
+            return False
+        self.statusBar().showMessage(_("Cercant la Pi a la xarxa local…"))
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            clau = self.clau_per_a_la_pi()
+            adreca, nom = pi.troba_i_aparella(codi, clau, preferida=self.prefs.pi_adreca or pi.ADRECA,
+                                              port=self.port_aparella)
+        except pi.ErrorPi as err:
+            QApplication.restoreOverrideCursor()
+            self.statusBar().clearMessage()
+            self.avisa_pi(_("No s'ha pogut aparellar l'ordinador amb la Pi:\n\n{}").format(err))
+            return False
+        if self.prefs.pi_adreca != adreca:
+            self.prefs.pi_adreca = adreca
+            self.prefs.desa()
+        try:
+            pi.executa(self._ordre_pi(), pi.ORDRE_VERSIO, espera_s=15)
+        except pi.ErrorPi as err:
+            self.statusBar().clearMessage()
+            self.avisa_pi(_("La Pi «{}» ({}) ja té la clau d'aquest ordinador, però l'ssh encara no hi entra:\n\n{}"
+                            "\n\nSi diu que la clau de la Pi ha canviat (una targeta nova), cal oblidar l'antiga "
+                            "en un terminal amb «ssh-keygen -R {}» i tornar-ho a provar.").format(nom, adreca, err, adreca))
+            return False
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage(
+            _("Aparellat amb la Pi «{}» ({}): ja s'hi poden enviar documents.").format(nom, adreca), 10000)
         return True
 
     def _vigila_la_pi(self, nom: str, des_de_zero: bool = False) -> None:
