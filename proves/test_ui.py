@@ -1,5 +1,6 @@
 """Proves de la interfície sense pantalla (`offscreen`). Se salten sense PySide6."""
 
+import gc
 import os
 import shutil
 from pathlib import Path
@@ -8,7 +9,7 @@ import unittest
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QEvent, QMimeData, QPoint, Qt, QUrl
+    from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, Qt, QUrl
     from PySide6.QtGui import QFontMetricsF, QKeySequence, QPalette, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
@@ -27,15 +28,25 @@ except ImportError:  # pragma: no cover
 from .base import AmbCopia
 
 
-def elimina_finestres_tancades() -> None:
-    """Les finestres de les proves es tanquen però no s'eliminen (n'hi ha proves que les fan
-    servir després), i cada canvi de tema torna a polir tots els ginys vius: a Windows, amb
-    centenars de finestres, minuts per prova. Per a les proves que canvien el tema."""
-    QApplication.processEvents()  # els temporitzadors de 0 ms, abans que no hi siguin els ginys
+def elimina_finestres() -> None:
+    """En acabar cada prova, totes les finestres i els diàlegs (també els que la prova ha obert de
+    més): tancar-los no els elimina, i amb una finestra viva per prova la memòria s'esgota."""
+    for _ in range(3):  # els temporitzadors de 0 ms (que en poden programar d'altres), abans que
+        QApplication.processEvents()  # no hi siguin els ginys
     for w in QApplication.topLevelWidgets():
-        if isinstance(w, FinestraPrincipal) and not w.isVisible():
+        # Els que tenen pare cauen amb ell. Les emergents sense pare (la llista d'un completador)
+        # són d'un altre objecte, que també les elimina: dues vegades, Qt peta.
+        if w.parent() is None and w.windowType() != Qt.WindowType.Popup:
+            # Mentre es destrueix, cap senyal (un desplegable amb la llista oberta emetria
+            # `activated` cap a un panell ja mig destruït).
+            for fill in [w, *w.findChildren(QObject)]:
+                fill.blockSignals(True)
             w.deleteLater()
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QApplication.processEvents()  # el que encara hi ha pendent no ha d'arribar a la prova següent
+    # Els cicles (connexions amb lambdes, referències entre ginys) retenen objectes de Qt grans que
+    # el recol·lector no veu: pesen poc a Python i no s'arriben a recollir mai sols.
+    gc.collect()
 
 
 class BaseFinestra(AmbCopia):
@@ -63,27 +74,33 @@ class BaseFinestra(AmbCopia):
         )
         QMessageBox.warning = staticmethod(lambda *a, **k: self.missatges.append(a[1]))
         self._bloqueja_dialegs()
+        # Les neteges van al revés: després de les de la prova (que encara poden fer servir la
+        # finestra), s'eliminen les finestres i, al final de tot, es restauren els diàlegs. En
+        # eliminar-les encara hi pot saltar un temporitzador que pregunti alguna cosa.
+        self.addCleanup(self._restaura_dialegs)
+        self.addCleanup(elimina_finestres)
         self.f = FinestraPrincipal()
         # Mai la paperera de debò de l'usuari: sense, va a .trash/ del vault.
         self.f.paperera_del_sistema = lambda cami: False
         self.assertTrue(self.f.obre_projecte(self.projecte))
 
     def tearDown(self):
-        # Primer es tanca (pot fer preguntes) i després es restauren els diàlegs.
         if self.f.a_consulta_lectura.isChecked():  # Veure la posa: no passa a la prova següent
             self.f._posa_mode_lectura(False)
         self.f.editor.document().setModified(False)
-        self.f.close()
+        self.f.close()  # pot fer preguntes: els diàlegs es restauren després, a les neteges
+        super().tearDown()
+        if self.dialegs_inesperats:
+            self.fail("S'ha obert un diàleg que la prova no esperava: "
+                      + " | ".join(self.dialegs_inesperats))
+
+    def _restaura_dialegs(self):
         QMessageBox.question, QMessageBox.warning = self._originals
         for classe, nom, original in self._dialegs_originals:
             if original is None:
                 delattr(classe, nom)  # el feia servir de la classe base
             else:
                 setattr(classe, nom, original)
-        super().tearDown()
-        if self.dialegs_inesperats:
-            self.fail("S'ha obert un diàleg que la prova no esperava: "
-                      + " | ".join(self.dialegs_inesperats))
 
     def _bloqueja_dialegs(self):
         """Sense pantalla, un diàleg modal que la prova no esperava la deixaria
@@ -2562,10 +2579,6 @@ class LecturaAlPanell(BaseFinestra):
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class Temes(BaseFinestra):
-    def setUp(self):
-        elimina_finestres_tancades()
-        super().setUp()
-
     def tearDown(self):
         self.f.accions["tema_sistema"].trigger()  # la paleta és de tota l'aplicació
         super().tearDown()
