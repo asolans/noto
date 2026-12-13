@@ -340,7 +340,9 @@ class Finestra(BaseFinestra):
         # Com ho fan els editors i les eines de sincronització: un temporal i un rename.
         temporal = c.cami.with_name(".temporal")
         temporal.write_text("Des de fora.\n", encoding="utf-8", newline="\n")
-        temporal.replace(c.cami)
+        # A Windows, el vigilant (o un antivirus) pot tenir el fitxer obert un moment.
+        from noto.nucli import fitxer
+        fitxer.reintenta(os.replace, temporal, c.cami)
         for _ in range(40):
             QTest.qWait(50)
             if self.f.editor.text_cru() == "Des de fora.\n":
