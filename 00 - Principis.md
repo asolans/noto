@@ -113,6 +113,7 @@ Totes les altres funcions són al servei de l'escriptura, i no al revés.
 
 - Sense comptes, sense telemetria, sense connexions a la xarxa si l'usuari no les demana.
 - La sincronització entre ordinadors la fa una eina de l'usuari (Syncthing, Nextcloud, un núvol, git, un pendrive). L'aplicació no en té cap de pròpia, però ha de conviure bé amb totes: detectar els canvis externs (P3) i reconèixer els fitxers de conflicte habituals.
+- **Excepció (2026-12-13): la Pi de BYOK com a esclau.** Amb una ordre explícita de l'usuari, Noto pot enviar el document actiu a la Pi de BYOK, deixar-lo bloquejat a l'editor mentre s'escriu a la Pi i recollir-ne els canvis per SSH. No és una sincronització general: és un document cada vegada, en un sol lloc alhora (no hi ha fusió), i sense cap connexió si l'usuari no l'engega. Al Flatpak demana xarxa (`--share=network` o `flatpak-spawn --host ssh`). Vegeu la secció 7.
 - L'exportació (docx, odt, epub, pdf, html) es fa amb pandoc, si hi és; el Markdown compilat no necessita res més.
 
 ### P12. Català primer
@@ -149,7 +150,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 
 - Edició col·laborativa en temps real.
 - Connectors o extensions de tercers.
-- Una sincronització pròpia (vegeu P11).
+- Una sincronització pròpia (vegeu P11; l'enviament a la Pi de BYOK n'és l'única excepció).
 - Maquetació i previsualització de pàgina.
 - Mòbil.
 
@@ -267,6 +268,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-12-11 | **Estadístiques de la història i comprovacions de coherència** (P5, P7; `01 - Format.md`, §18 bis; demanat per l'usuari, en tres fases). Al diàleg d'estadístiques, pestanyes *Personatges* (amb la franja del POV i qui coincideix amb qui), *Llocs*, *Temps* i *Revisa*, i un resum a `noto resum`. Només llegeixen. **Dues claus noves a la fitxa d'un personatge**, `naixement:` i `mort:` (amb el format de `data`), per calcular l'edat i avisar de les escenes on surt abans de néixer o després de morir. Són opcionals i Noto no les escriu; la plantilla de fàbrica del personatge les porta buides perquè es vegin (demanat per l'usuari; la d'un projecte que ja en té, mana), i en portar una nota del vault a Personatges s'omplen amb les dates de la nota (§22; també demanat per l'usuari). Fàbula conserva les claus que no coneix (annex A), així que el projecte no canvia per a Fàbula. Si Fàbula les volgués fer servir, s'hi haurien d'anotar. |
 | 2026-12-11 | **Dates escrites a mà** (P5, P12; `01 - Format.md`, §5 bis; demanat per l'usuari). Noto entén les dates com s'escriuen a Catalunya i a Espanya (`01-10-1657`, `1/10/1657`, `1 d'octubre de 1657`, `octubre de 1657`…) a tot arreu on en llegeix, i les **escriu sempre a la forma del fitxer** (`1657-10-01`), la que entén Fàbula: el panell, l'outliner, *Dades del projecte* i portar una nota del vault les hi tornen. Les que ja són al fitxer d'una altra manera no es reescriuen soles: *Revisa* i `noto resum` diuen quines són i la forma bona. Divergeix de Fàbula en la lectura (la línia temporal de Noto ordena una data que Fàbula marca com a no vàlida), no en el format. |
 | 2026-12-11 | **El document mana** (P1, P2, P3, P6; decidit amb l'usuari, per portabilitat). El panell de metadades i qualsevol vista de propietats que s'hi afegeixi (com les propietats d'Obsidian) són només una manera de veure i editar la capçalera YAML i el comentari de l'escena: no hi ha cap dada fora del fitxer, i el projecte s'ha de poder llegir igual sense Noto. Els tipus de propietat es dedueixen del valor (de `.obsidian/types.json`, si de cas, només se'n llegeix), i unes propietats d'escena pròpies, si n'hi ha, s'hauran de definir dins del projecte i contrastar amb Fàbula. Primera aplicació: el panell de metadades de l'escena, més fàcil per a qui no coneix el format (`01 - Format.md`, §12). |
+| 2026-12-13 | **Excepció a P11: la Pi de BYOK com a esclau** (P11, P4; demanat per l'usuari, decidit amb l'usuari). Amb un botó o una ordre, Noto envia el document actiu a la Pi (mateixa xarxa, per SSH, amb l'aparellament per clau de BYOK), el deixa bloquejat a l'editor i en recull els canvis a mesura que Phileas els desa a la Pi; en acabar es fa una darrera còpia i es desbloqueja. Un document cada vegada i escrit en un sol lloc alhora: no hi ha fusió ni conflictes. Cap connexió si l'usuari no l'engega. Continua fora de l'abast una sincronització general (secció 4). Pendent de decidir com es troba la Pi a la xarxa; l'escenari amb xarxes diferents, més endavant. Valoració a `pendents.md`. |
 
 ---
 
