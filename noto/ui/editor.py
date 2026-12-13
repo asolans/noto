@@ -43,6 +43,7 @@ from ..nucli import imatges as img
 from ..nucli.vault import IMATGE, tipus_de
 from ..nucli import format as fmt
 from ..nucli import llistes
+from ..nucli import etiquetes
 from ..nucli.tipografia import substitucio
 from . import temes
 
@@ -296,9 +297,10 @@ class Ressaltador(QSyntaxHighlighter):
             for m in _RE_RESSALTAT.finditer(text):
                 self._marca(m.start(), m.end(), self.f_ressalt, 2, 2)
                 signes += ((m.start(), 2), (m.end() - 2, 2))
-        for m in re.finditer(r"(?<![\w#&])#[\w/\-]*[^\W\d_][\w/\-]*", text):
-            if m.start() > 0 or not _RE_TITOL.match(text):
-                self.setFormat(m.start(), m.end() - m.start(), self.f_etiqueta)
+        if "#" in text:  # les regles d'`etiquetes.py` (§30), les de Phileas
+            for m in etiquetes.RE_ETIQUETA.finditer(text):
+                if etiquetes.es_valid(m.group("nom")):
+                    self.setFormat(m.start(), m.end() - m.start(), self.f_etiqueta)
         for m in _RE_ADRECA.finditer(text):
             self.setFormat(m.start(), m.end() - m.start(), self.f_adreca)
         for m in re.finditer(r"`[^`]+`", text):

@@ -265,6 +265,10 @@ msgid "deixa les notes %%%% %%%% tal com són"
 msgstr "deja las notas %%%% %%%% tal como están"
 
 #: noto/cli.py
+msgid "què es fa amb les #etiquetes: sense el #, tal com són o fora (per defecte, %(default)s)"
+msgstr "qué se hace con las #etiquetas: sin el #, tal como están o fuera (por defecto, %(default)s)"
+
+#: noto/cli.py
 msgid "només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"
 msgstr "solo estos capítulos (posiciones desde 1, en el orden del manuscrito)"
 
@@ -889,6 +893,10 @@ msgid "Cerca a capítols i fitxes"
 msgstr "Buscar en capítulos y fichas"
 
 #: noto/ui/cerca_projecte.py
+msgid "Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles, #nom/…)"
+msgstr "Con «tag:nombre», dónde sale la etiqueta #nombre (y sus hijas, #nombre/…)"
+
+#: noto/ui/cerca_projecte.py
 msgid "A tot el projecte"
 msgstr "En todo el proyecto"
 
@@ -961,6 +969,18 @@ msgstr "Cada línea es un párrafo (como en el editor)"
 msgid "Una línia buida separa els paràgrafs (Markdown)"
 msgstr "Una línea en blanco separa los párrafos (Markdown)"
 
+#: noto/ui/compilacio.py
+msgid "Sense el signe #"
+msgstr "Sin el signo #"
+
+#: noto/ui/compilacio.py
+msgid "Tal com són"
+msgstr "Tal como están"
+
+#: noto/ui/compilacio.py
+msgid "Fora"
+msgstr "Fuera"
+
 #: noto/ui/compilacio.py noto/ui/finestra.py
 msgid "Exporta el document"
 msgstr "Exportar el documento"
@@ -972,6 +992,10 @@ msgstr "Compilar el manuscrito"
 #: noto/ui/compilacio.py
 msgid "Automàtic: si un capítol talla els paràgrafs en diverses línies, es llegeix com a Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."
 msgstr "Automático: si un capítulo corta los párrafos en varias líneas, se lee como Markdown; si no, cada línea es un párrafo, como se ve en el editor."
+
+#: noto/ui/compilacio.py
+msgid "Què es fa amb les #etiquetes del text: «va a #Delft» queda «va a Delft», tal com és o «va a». Una línia que només té etiquetes se'n va sencera."
+msgstr "Qué se hace con las #etiquetas del texto: «va a #Delft» queda «va a Delft», tal como está o «va a». Una línea que solo tiene etiquetas se quita entera."
 
 #: noto/ui/compilacio.py
 msgid "Cada capítol comença amb el seu títol"
@@ -1033,6 +1057,10 @@ msgstr "&Escenas:"
 #: noto/ui/compilacio.py
 msgid "&Paràgrafs:"
 msgstr "&Párrafos:"
+
+#: noto/ui/compilacio.py
+msgid "Eti&quetes:"
+msgstr "Eti&quetas:"
 
 #: noto/ui/compilacio.py
 msgid "&Desa a:"
@@ -1737,6 +1765,62 @@ msgstr "Aparece después de morir (mort: {})"
 msgid "La fitxa diu «{clau}: {valor}», que no és una data (escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657)"
 msgstr "La ficha dice «{clau}: {valor}», que no es una fecha (escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657)"
 
+#: noto/ui/etiquetes.py
+msgid "Etiquetes"
+msgstr "Etiquetas"
+
+#: noto/ui/etiquetes.py
+msgid "Torna a mirar el projecte i el vault"
+msgstr "Vuelve a mirar el proyecto y el vault"
+
+#: noto/ui/etiquetes.py
+msgid "Filtra les etiquetes"
+msgstr "Filtra las etiquetas"
+
+#: noto/ui/etiquetes.py
+msgid "Per ordre alfabètic"
+msgstr "Por orden alfabético"
+
+#: noto/ui/etiquetes.py
+msgid "Per freqüència"
+msgstr "Por frecuencia"
+
+#: noto/ui/etiquetes.py
+#, python-brace-format
+msgid "{} etiqueta"
+msgid_plural "{} etiquetes"
+msgstr[0] "{} etiqueta"
+msgstr[1] "{} etiquetas"
+
+#: noto/ui/etiquetes.py
+#, python-brace-format
+msgid "{} vegada"
+msgid_plural "{} vegades"
+msgstr[0] "{} vez"
+msgstr[1] "{} veces"
+
+#: noto/ui/etiquetes.py
+msgid "No hi ha cap etiqueta."
+msgstr "No hay ninguna etiqueta."
+
+#: noto/ui/etiquetes.py
+msgid "(amb les de dins)"
+msgstr "(con las de dentro)"
+
+#: noto/ui/etiquetes.py
+#, python-brace-format
+msgid "{} document del projecte"
+msgid_plural "{} documents del projecte"
+msgstr[0] "{} documento del proyecto"
+msgstr[1] "{} documentos del proyecto"
+
+#: noto/ui/etiquetes.py
+#, python-brace-format
+msgid "{} nota del vault"
+msgid_plural "{} notes del vault"
+msgstr[0] "{} nota del vault"
+msgstr[1] "{} notas del vault"
+
 #: noto/ui/finestra.py
 msgid "Lateral esquerre"
 msgstr "Lateral izquierdo"
@@ -1864,6 +1948,10 @@ msgstr "Metadatos del capítulo y de la escena"
 #: noto/ui/finestra.py
 msgid "Mencions: els enllaços que porten al document i on se'n parla sense enllaç"
 msgstr "Menciones: los enlaces que llevan al documento y dónde se habla de él sin enlace"
+
+#: noto/ui/finestra.py
+msgid "Etiquetes del projecte i del vault"
+msgstr "Etiquetas del proyecto y del vault"
 
 #: noto/ui/finestra.py
 msgid "&Fitxer"
@@ -2137,6 +2225,10 @@ msgstr "&Vault de investigación…"
 #: noto/ui/finestra.py
 msgid "Deixa de fer servir el va&ult"
 msgstr "Dejar de usar el va&ult"
+
+#: noto/ui/finestra.py
+msgid "E&tiquetes…"
+msgstr "E&tiquetas…"
 
 #: noto/ui/finestra.py
 msgid "Capítol &nou…"

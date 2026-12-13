@@ -23,6 +23,7 @@ from typing import Callable
 
 from . import notes_peu
 from .compilacio import Opcions, _aplica, compila_capitol, compila_nota
+from .etiquetes import CONSERVA
 from .document import Document
 from .enllacos import Enllac
 from .projecte import Capitol, Element
@@ -75,7 +76,8 @@ def de_capitol(capitol: Capitol, text: str, resol: Resolutor | None = None) -> L
     copia.document = Document.de_text(text)
     copia._cau = None
     imatges: list = []
-    cos = compila_capitol(copia, Opcions(), notes=[0], adjunt=_imatges(resol, imatges))
+    # Les etiquetes es veuen com són: la vista és per llegir el document, no el llibre (§30).
+    cos = compila_capitol(copia, Opcions(etiquetes=CONSERVA), notes=[0], adjunt=_imatges(resol, imatges))
     return Lectura(notes_al_final(cos), imatges=imatges)
 
 

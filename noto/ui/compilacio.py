@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import N_, _
 from ..nucli import compilacio as comp
+from ..nucli import etiquetes as et
 from ..nucli.noms import slug
 
 ESCENES = [
@@ -44,6 +45,11 @@ PARAGRAFS = [
     (comp.PARAGRAFS_AUTO, N_("Automàtic, per a cada capítol")),
     (comp.PARAGRAFS_LINIA, N_("Cada línia és un paràgraf (com a l'editor)")),
     (comp.PARAGRAFS_MARKDOWN, N_("Una línia buida separa els paràgrafs (Markdown)")),
+]
+ETIQUETES = [
+    (et.SIGNE, N_("Sense el signe #")),
+    (et.CONSERVA, N_("Tal com són")),
+    (et.TREU, N_("Fora")),
 ]
 
 
@@ -79,6 +85,13 @@ class DialegCompila(QDialog):
         self.c_paragrafs.setToolTip(_(
             "Automàtic: si un capítol talla els paràgrafs en diverses línies, es llegeix com a "
             "Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."
+        ))
+        self.c_etiquetes = QComboBox()
+        for valor, text in ETIQUETES:
+            self.c_etiquetes.addItem(_(text), valor)
+        self.c_etiquetes.setToolTip(_(
+            "Què es fa amb les #etiquetes del text: «va a #Delft» queda «va a Delft», tal com és "
+            "o «va a». Una línia que només té etiquetes se'n va sencera."
         ))
         self.x_titols = QCheckBox(_("Cada capítol comença amb el seu títol"))
         self.x_salt = QCheckBox(_("Cada capítol comença en una pàgina &nova"))
@@ -127,6 +140,7 @@ class DialegCompila(QDialog):
         form.addRow(_("&Format:"), self.c_format)
         form.addRow(_("&Escenes:"), self.c_escenes)
         form.addRow(_("&Paràgrafs:"), self.c_paragrafs)
+        form.addRow(_("Eti&quetes:"), self.c_etiquetes)
         form.addRow("", self.x_titols)
         form.addRow("", self.x_salt)
         form.addRow("", self.x_marques)
@@ -191,6 +205,7 @@ class DialegCompila(QDialog):
         # Valors recordats.
         self._tria_dades(self.c_escenes, cfg.value("compilacio/escenes", comp.ESCENES_SEPARADOR))
         self._tria_dades(self.c_paragrafs, cfg.value("compilacio/paragrafs", comp.PARAGRAFS_AUTO))
+        self._tria_dades(self.c_etiquetes, cfg.value("compilacio/etiquetes", et.SIGNE))
         self.x_titols.setChecked(cfg.value("compilacio/titols", True) not in (False, "false"))
         self.x_salt.setChecked(cfg.value("compilacio/salt_de_pagina", False) in (True, "true"))
         self.x_marques.setChecked(cfg.value("compilacio/conserva_marques", False) in (True, "true"))
@@ -207,7 +222,7 @@ class DialegCompila(QDialog):
         # El darrer perfil triat, sense tocar les opcions (són les darreres que s'han fet servir).
         self._omple_perfils(str(cfg.value("compilacio/perfil", "") or ""))
         self.c_perfil.activated.connect(lambda _i: self.aplica_perfil(self.perfil()))
-        for combo in (self.c_format, self.c_escenes, self.c_paragrafs):
+        for combo in (self.c_format, self.c_escenes, self.c_paragrafs, self.c_etiquetes):
             combo.currentIndexChanged.connect(self._actualitza_perfil)
         for x in (self.x_titols, self.x_salt, self.x_marques, self.x_notes):
             x.toggled.connect(self._actualitza_perfil)
@@ -240,6 +255,7 @@ class DialegCompila(QDialog):
         self._tria_dades(self.c_format, format_)
         self._tria_dades(self.c_escenes, o.escenes)
         self._tria_dades(self.c_paragrafs, o.paragrafs)
+        self._tria_dades(self.c_etiquetes, o.etiquetes)
         self.x_titols.setChecked(o.titols_capitol)
         self.x_salt.setChecked(o.salt_de_pagina)
         self.x_marques.setChecked(o.conserva_marques)
@@ -364,6 +380,7 @@ class DialegCompila(QDialog):
             salt_de_pagina=self.x_salt.isChecked(),
             conserva_marques=self.x_marques.isChecked(),
             conserva_notes=self.x_notes.isChecked(),
+            etiquetes=self.c_etiquetes.currentData(),
         )
 
     def desti(self) -> Path:
@@ -380,6 +397,7 @@ class DialegCompila(QDialog):
         self.cfg.setValue("compilacio/salt_de_pagina", self.x_salt.isChecked())
         self.cfg.setValue("compilacio/conserva_marques", self.x_marques.isChecked())
         self.cfg.setValue("compilacio/conserva_notes", self.x_notes.isChecked())
+        self.cfg.setValue("compilacio/etiquetes", self.c_etiquetes.currentData())
         self.cfg.setValue("compilacio/perfil", self.perfil() or "")
         self.cfg.setValue("compilacio/carpeta", str(self.desti().parent))
 

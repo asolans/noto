@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..i18n import _
+from . import etiquetes as et
 from . import fitxer
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
@@ -100,6 +101,7 @@ class Opcions:
     salt_de_pagina: bool = False  # cada capítol (menys el primer) comença en una pàgina nova
     conserva_marques: bool = False  # les marques de revisió, tal com són (per revisar)
     conserva_notes: bool = False  # les notes `%% %%`, tal com són (per revisar)
+    etiquetes: str = et.SIGNE  # les `#etiquetes` del text: sense el `#`, tal com són o fora (§30)
 
 
 # ------------------------------------------------------------ perfils (§13)
@@ -116,7 +118,8 @@ def perfil_de_dict(dades, te_pandoc: bool = True) -> tuple[str, Opcions]:
     defecte = Opcions()
     valors = {}
     valids = {"escenes": (ESCENES_SEPARADOR, ESCENES_TITOLS, ESCENES_RES),
-              "paragrafs": (PARAGRAFS_AUTO, PARAGRAFS_LINIA, PARAGRAFS_MARKDOWN)}
+              "paragrafs": (PARAGRAFS_AUTO, PARAGRAFS_LINIA, PARAGRAFS_MARKDOWN),
+              "etiquetes": et.MODES}
     for f in fields(Opcions):
         v = dades.get(f.name, getattr(defecte, f.name))
         if f.name in valids:
@@ -247,6 +250,7 @@ def compila_capitol(capitol: Capitol, opcions: Opcions | None = None,
             canvis.append((l.inici, l.fi, ""))
         else:
             canvis.append((l.inici, l.fi, l.visible))
+    canvis += et.canvis(cos, opcions.etiquetes, zones)
     text = _aplica(cos, canvis)
 
     # 2. Revisió acceptada (el codi ja no hi és), si no s'ha de conservar.
@@ -293,7 +297,8 @@ def compila_document(element: Element, opcions: Opcions | None = None,
         cos = compila_capitol(element, sense_titol, avisos, notes=[0])
     else:
         cos = compila_nota(element, element.document.text(), titol=False,
-                           marques=opcions.conserva_marques, notes=opcions.conserva_notes)
+                           marques=opcions.conserva_marques, notes=opcions.conserva_notes,
+                           etiquetes=opcions.etiquetes)
     camps = [("title", element.titol)]
     if projecte is not None and projecte.autor:
         camps.append(("author", projecte.autor))
@@ -314,13 +319,15 @@ def _imatge(desti: str) -> str:
 
 def compila_nota(element: Element, text: str, titol: bool = True,
                  enllac: Callable[[Enllac], str] | None = None, marques: bool = False,
-                 notes: bool = False, adjunt: Callable[[Enllac], str | None] | None = None) -> str:
+                 notes: bool = False, adjunt: Callable[[Enllac], str | None] | None = None,
+                 etiquetes: str = et.CONSERVA) -> str:
     """Una fitxa, una nota del vault o `projecte.md` (el contingut `text`) amb la neteja d'un
     capítol, sense escenes: sense capçalera YAML, comentaris ni notes `%% %%`, les marques de
     revisió acceptades, els adjunts com a `(imatge: nom)` i els paràgrafs de manera
     automàtica. Els enllaços, el text que es veu o el que torni `enllac`. Amb `titol`, el
     títol del document va a dalt com a `#` si el cos no comença amb una capçalera `#`. Amb
-    `marques` i `notes`, les marques de revisió i les notes `%% %%` es conserven (§13)."""
+    `marques` i `notes`, les marques de revisió i les notes `%% %%` es conserven (§13).
+    `etiquetes`: què es fa amb les `#etiquetes` (`etiquetes.CONSERVA`, `SIGNE` o `TREU`)."""
     cos = Document.de_text(text).cos.replace("\r\n", "\n")
     zones = calcula_zones(cos)
     canvis: list[tuple[int, int, str]] = []
@@ -339,6 +346,7 @@ def compila_nota(element: Element, text: str, titol: bool = True,
             canvis.append((l.inici, l.fi, propi if propi is not None else _imatge(l.desti)))
         else:
             canvis.append((l.inici, l.fi, enllac(l) if enllac is not None else l.visible))
+    canvis += et.canvis(cos, etiquetes, zones)
     nou = _aplica(cos, canvis)
     if not marques:
         nou = _RE_CRITIC.sub(_accepta, nou)

@@ -140,6 +140,18 @@ converteix en enllaç: la del document obert, a l'editor (es desfà amb Ctrl+Z);
 al fitxer, amb una còpia a les instantànies. El primer cop es prepara el text de tot el
 projecte i el vault, i amb un vault gran triga una mica.
 
+## Etiquetes
+
+Una **etiqueta** és una paraula que comença amb `#`, com `#vestimenta`, escrita a qualsevol
+lloc del text (a l'inici de la línia o després d'un espai). `#vestimenta/barrets` és una
+etiqueta dins d'una altra. També compten les de la capçalera, a `tags:` o `etiquetes:`
+(`tags: [Delft, Habitatge]`). No distingeixen majúscules: `#Delft` i `#delft` són la mateixa.
+
+*Projecte → Etiquetes…* (Ctrl+Alt+E) mostra al lateral dret totes les del projecte i del
+vault, en arbre, amb quantes vegades surten. Es poden ordenar alfabèticament o per
+freqüència, i la casella de dalt les filtra. Fes clic en una (o Retorn) i la cerca a tot el
+projecte en mostra on surt. ↻ torna a mirar el vault.
+
 ## Línia temporal
 
 A l'outliner, el botó *Línia temporal* posa les escenes per la data de la història (la
@@ -212,6 +224,9 @@ o, si el projecte en té, al vault de recerca (totes les notes del vault).
 Amb la fletxa avall passes als resultats, i moure-t'hi obre cada lloc a l'editor sense
 sortir de la llista; Retorn hi va. La barra de cerca de l'editor es queda amb la mateixa
 cerca, perquè F3 continuï pel document. Esc torna a l'arbre.
+
+`tag:vestimenta` troba l'etiqueta `#vestimenta` (i les de dins, com `#vestimenta/barrets`),
+al text i a la capçalera.
 
 *Edita → Substitueix a tot el projecte…* (Ctrl+Alt+H) obre el mateix panell amb una casella
 més, *Substitueix per*. *Substitueix-les totes…* canvia totes les coincidències després de
@@ -333,7 +348,8 @@ rebutgen la marca on és el cursor. Tot es pot desfer amb Ctrl+Z.
 marquen, en Markdown o, si hi ha pandoc, en Word, OpenDocument, EPUB, HTML o PDF. Les
 marques de revisió s'accepten i les notes per a tu es treuen, tret que es marqui *Conserva
 les marques de revisió* o *Conserva les notes per a mi*: per a un document que ha de llegir
-qui t'ajuda a revisar.
+qui t'ajuda a revisar. Les `#etiquetes` es deixen sense el `#` («va a #Delft» queda «va a
+Delft»); a *Etiquetes* es poden deixar tal com són o treure.
 
 Un **perfil** és un nom per a un joc d'opcions (el format, les escenes, els paràgrafs, els
 títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa com a perfil…*.

@@ -43,6 +43,7 @@ from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
 from ..nucli import aparicions as apr
 from ..nucli import mencions as mn
+from ..nucli import etiquetes as etq
 from ..nucli import escenes_ops as eo
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
@@ -91,6 +92,7 @@ from .revisio import PanellMarques
 from .aparicions import PanellAparicions
 from .lateral_dret import LateralDret
 from .mencions import PanellMencions
+from .etiquetes import PanellEtiquetes
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -160,7 +162,7 @@ AMPLADA_PANELL = 300
 # obren. Es pot canviar a `[barra] accions` de noto.ini; `[barra] estil` és `icones`
 # (per defecte), `icones_i_text` o `text`.
 # Els panells del lateral dret (la clau també es desa a `finestra/panell_dret`).
-PANELL_METADADES, PANELL_MENCIONS = "metadades", "mencions"
+PANELL_METADADES, PANELL_MENCIONS, PANELL_ETIQUETES = "metadades", "mencions", "etiquetes"
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
@@ -379,6 +381,14 @@ class FinestraPrincipal(QMainWindow):
         self.mencions.del_document.connect(lambda: self.mostra_mencions(self.element))
         # Mentre s'escriu, només canvia el document obert: el vault no es torna a mirar.
         self._t_marques.timeout.connect(lambda: self._mencions_visibles() and self.mencions.refes())
+        self.etiquetes = PanellEtiquetes()
+        self._etiquetes = etq.Index()  # les de cada document, mentre no canvia
+        self._vault_etiquetes: list = []  # les notes del vault de la darrera vegada que s'han llegit
+        self.etiquetes.font_etiquetes = self._etiquetes_de
+        self.etiquetes.del_vault = lambda font: isinstance(font, Path)
+        self.etiquetes.cerca.connect(self._cerca_etiqueta)
+        self.etiquetes.tanca.connect(self.editor.setFocus)
+        self._t_marques.timeout.connect(lambda: self._etiquetes_visibles() and self.etiquetes.refes())
         self.esquerra = QStackedWidget()
         self.esquerra.addWidget(self.arbre)
         self.esquerra.addWidget(self.cerca_projecte)
@@ -441,6 +451,8 @@ class FinestraPrincipal(QMainWindow):
         self.dret.afegeix(PANELL_METADADES, self.panell, "panell_metadades", _("Metadades del capítol i de l'escena"))
         self.dret.afegeix(PANELL_MENCIONS, self.mencions, "mencions",
                           _("Mencions: els enllaços que porten al document i on se'n parla sense enllaç"))
+        self.dret.afegeix(PANELL_ETIQUETES, self.etiquetes, "etiquetes",
+                          _("Etiquetes del projecte i del vault"))
         self.dret.posa(config().value("finestra/panell_dret", PANELL_METADADES, str) or PANELL_METADADES)
         self.dret.canviat.connect(self._panell_dret_canviat)
         self.divisor.addWidget(self.dret)
@@ -723,6 +735,7 @@ class FinestraPrincipal(QMainWindow):
         self.accions_projecte += [
             accio("vault_recerca", _("&Vault de recerca…"), [], self.tria_vault, projecte),
             accio("treu_vault", _("Deixa de fer servir el va&ult"), [], self.treu_vault, projecte),
+            accio("etiquetes", _("E&tiquetes…"), ["Ctrl+Alt+E"], lambda: self.mostra_etiquetes(), projecte),
         ]
         projecte.addSection(_("Crea"))
         self.accions_projecte += [
@@ -1428,6 +1441,8 @@ class FinestraPrincipal(QMainWindow):
         config().setValue("finestra/panell_dret", clau)
         if clau == PANELL_METADADES:
             self.actualitza_panell()
+        elif clau == PANELL_ETIQUETES and self.dret.isVisible() and self.projecte is not None:
+            self.etiquetes.refes(rellegeix=True)
         elif clau == PANELL_MENCIONS and self.dret.isVisible() and not self._posant_mencions:
             if self.mencions.objectiu is None and self.element is not None and self.projecte is not None:
                 self.mostra_mencions(self.element)
@@ -1441,8 +1456,8 @@ class FinestraPrincipal(QMainWindow):
         focus = QApplication.focusWidget()
         return self.consulta.isVisible() and focus is not None and self.consulta.isAncestorOf(focus)
 
-    def mostra_cerca_projecte(self, text: str | None = None,
-                              substitueix: bool = False) -> PanellCercaProjecte | None:
+    def mostra_cerca_projecte(self, text: str | None = None, substitueix: bool = False,
+                              ambit: str | None = None) -> PanellCercaProjecte | None:
         """Ctrl+Maj+I: la cerca a tot el projecte, al lateral esquerre. Comença amb la
         selecció de l'editor, si n'hi ha i és d'una sola línia. Amb `substitueix` (Ctrl+Alt+H),
         també la fila per substituir."""
@@ -1456,7 +1471,7 @@ class FinestraPrincipal(QMainWindow):
             seleccionat = self.editor.textCursor().selectedText()
             text = seleccionat if seleccionat and "\u2029" not in seleccionat else None
         self.esquerra.setCurrentWidget(self.cerca_projecte)
-        self.cerca_projecte.comenca(text, substitueix)
+        self.cerca_projecte.comenca(text, substitueix, ambit)
         return self.cerca_projecte
 
     def pregunta_substitueix(self, consulta: str, nou: str, total: int, documents: int, tancats: int) -> bool:
@@ -1476,7 +1491,7 @@ class FinestraPrincipal(QMainWindow):
         sol pas de desfer); els altres, al fitxer, desats (P4: el primer desat en fa la
         instantània). Els capítols tancats i els documents amb canvis per desar es deixen.
         Torna quantes substitucions s'han fet."""
-        if self.projecte is None or not consulta or ambit == cp.VAULT:
+        if self.projecte is None or not consulta or ambit == cp.VAULT or cp.es_d_etiqueta(consulta):
             return 0
         trobats = []
         for e, text in self._textos_per_cercar(ambit):
@@ -1574,7 +1589,7 @@ class FinestraPrincipal(QMainWindow):
         if element is not self.element and not self.obre_element(element):
             return False
         text = self.editor.text_cru()
-        rangs = Cercador(text, opcions).troba(consulta)
+        rangs = cp.rangs(text, consulta, opcions)
         if not rangs:  # el text ha canviat des que es va cercar
             self.statusBar().showMessage(_("Ja no hi és: torna a cercar."), 4000)
             return False
@@ -1584,7 +1599,8 @@ class FinestraPrincipal(QMainWindow):
         cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
         self.editor.setTextCursor(cursor)
         self.editor.centerCursor()
-        self.barra_cerca.posa(consulta, opcions)
+        if not cp.es_d_etiqueta(consulta):  # la barra de l'editor no entén `tag:`
+            self.barra_cerca.posa(consulta, opcions)
         if ves:
             self.editor.setFocus()
         return True
@@ -1686,6 +1702,44 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(objectiu, CopiaEnConflicte) or objectiu == self.mencions.objectiu:
             return
         self.mencions.posa(objectiu, self._nom_de_font(objectiu), rellegeix=False)
+
+    # ------------------------------------------------------------ etiquetes (§30)
+
+    def mostra_etiquetes(self) -> PanellEtiquetes | None:
+        """Ctrl+Alt+E: les etiquetes del projecte i del vault, al lateral dret."""
+        if self.projecte is None:
+            return None
+        self.mostra_panell_dret(PANELL_ETIQUETES)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.etiquetes.comenca()
+        finally:
+            QApplication.restoreOverrideCursor()
+        return self.etiquetes
+
+    def _etiquetes_visibles(self) -> bool:
+        return self.dret.actual() == PANELL_ETIQUETES and self.etiquetes.isVisible()
+
+    def _etiquetes_de(self, rellegeix: bool) -> dict:
+        """Les etiquetes del projecte (amb el text de l'editor) i del vault. Sense `rellegeix`,
+        les notes del vault són les de la darrera vegada (mentre s'escriu, només canvia l'obert)."""
+        if self.projecte is None:
+            return {}
+        obert = self.editor.text_cru() if self.element is not None else None
+        textos = cp.textos(self.projecte, cp.TOT, self.element, obert)
+        if rellegeix or not self._vault_etiquetes:
+            self._vault_etiquetes = self._textos_del_vault(None)
+            self._etiquetes.oblida([e for e, _t in textos] + [c for c, _t in self._vault_etiquetes])
+        vault = self._vault_etiquetes
+        if isinstance(self.element, vlt.NotaVault) and obert is not None:
+            vault = [(c, obert if c == self.element.cami else t) for c, t in vault]
+        return self._etiquetes.recompte(textos + vault)
+
+    def _cerca_etiqueta(self, cami: str, nomes_vault: bool) -> None:
+        """S'ha triat una etiqueta al panell: la cerca a tot el projecte, `tag:nom` (§16). Si
+        només surt al vault, s'hi cerca."""
+        self.mostra_cerca_projecte(etq.PREFIX_CONSULTA + cami,
+                                   ambit=cp.VAULT if nomes_vault and self.vault is not None else cp.TOT)
 
     def _nom_de_font(self, font: "Element | Path") -> str:
         if isinstance(font, Path):
@@ -2545,6 +2599,11 @@ class FinestraPrincipal(QMainWindow):
         self.mencions.oblida()
         self._mencions.oblida()
         self._vault_mencions = []
+        self.etiquetes.oblida()
+        self._etiquetes.oblida()
+        self._vault_etiquetes = []
+        if self._etiquetes_visibles():  # quan s'acabi d'obrir
+            QTimer.singleShot(0, lambda: self._etiquetes_visibles() and self.etiquetes.refes(rellegeix=True))
         self.consulta.buida()  # era d'un altre projecte
         self.consulta.buida_historial()
         self.consulta.hide()
@@ -3516,6 +3575,8 @@ class FinestraPrincipal(QMainWindow):
             self.aparicions.refes()
         if self._mencions_visibles():
             self.mencions.refes()
+        if self._etiquetes_visibles():
+            self.etiquetes.refes()
         self._ajusta_centre()
         self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
@@ -3567,6 +3628,9 @@ class FinestraPrincipal(QMainWindow):
         self.mencions.oblida()
         self._mencions.oblida()
         self._vault_mencions = []
+        self.etiquetes.oblida()
+        self._etiquetes.oblida()
+        self._vault_etiquetes = []
         self.consulta.buida()
         self.consulta.buida_historial()
         self.consulta.hide()

@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import i18n
 from .i18n import _, ngettext
-from .nucli import cerca_projecte, compilacio, estadistiques, fitxer, gestio, historia
+from .nucli import cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia
 from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
@@ -194,7 +194,8 @@ def _compila(args: argparse.Namespace) -> int:
         return 2
     opcions = compilacio.Opcions(escenes=args.escenes, paragrafs=args.paragrafs,
                                  titols_capitol=not args.sense_titols, salt_de_pagina=args.salt_de_pagina,
-                                 conserva_marques=args.conserva_marques, conserva_notes=args.conserva_notes)
+                                 conserva_marques=args.conserva_marques, conserva_notes=args.conserva_notes,
+                                 etiquetes=args.etiquetes)
     capitols = None
     if args.capitols:
         try:
@@ -272,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--salt-de-pagina", action="store_true", help=_("cada capítol comença en una pàgina nova"))
     k.add_argument("--conserva-marques", action="store_true", help=_("deixa les marques de revisió tal com són"))
     k.add_argument("--conserva-notes", action="store_true", help=_("deixa les notes %%%% %%%% tal com són"))
+    k.add_argument("--etiquetes", choices=list(etiquetes.MODES), default=etiquetes.SIGNE,
+                   help=_("què es fa amb les #etiquetes: sense el #, tal com són o fora (per defecte, %(default)s)"))
     k.add_argument("--capitols", metavar="1-3,5", help=_("només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"))
     k.set_defaults(fn=_compila)
 

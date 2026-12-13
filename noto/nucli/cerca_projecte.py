@@ -8,7 +8,9 @@ d'Obsidian, que no és a memòria (`00 - Principis.md`, §7). Al final, el vault
 cerca a memòria, amb les mateixes regles (`vault.Textos`, `01 - Format.md`, §19).
 
 Les regles de comparació són les de la cerca al document (`cerca.py`): sense
-majúscules ni accents si no es demana i amb la tipografia unificada.
+majúscules ni accents si no es demana i amb la tipografia unificada. Una consulta `tag:nom`
+cerca l'etiqueta `#nom` (i les seves filles, `#nom/…`) al cos i a la capçalera, amb les regles
+d'`etiquetes.py` (§30); les opcions no hi compten i no s'hi pot substituir.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import os
 from dataclasses import dataclass
 from typing import Iterable
 
+from . import etiquetes as et
 from .cerca import Cercador, Opcions, substitueix
 from .document import Document
 from .projecte import Capitol, Element, Projecte
@@ -77,6 +80,7 @@ class CercaProjecte:
 
     def __init__(self):
         self._cau: dict[object, tuple[str, Opcions, Cercador]] = {}
+        self._etiquetes = et.Index()
 
     def _cercador(self, clau: object, text: str, opcions: Opcions) -> Cercador:
         desat = self._cau.get(clau)
@@ -90,9 +94,19 @@ class CercaProjecte:
         """Buida la memòria cau (o hi deixa només els documents que encara hi són)."""
         if claus_vives is None:
             self._cau.clear()
+            self._etiquetes.oblida()
             return
         vives = set(claus_vives)
         self._cau = {k: v for k, v in self._cau.items() if k in vives}
+        self._etiquetes.oblida(vives)
+
+    def _rangs(self, clau: object, text: str, consulta: str, opcions: Opcions) -> list[tuple[int, int]]:
+        etiqueta = et.consulta(consulta)
+        if etiqueta is None:
+            return self._cercador(clau, text, opcions).troba(consulta)
+        if not etiqueta:
+            return []
+        return sorted((e.inici, e.fi) for e in self._etiquetes.de(clau, text) if et.coincideix(e.nom, etiqueta))
 
     def cerca(
         self,
@@ -111,7 +125,7 @@ class CercaProjecte:
         if not consulta:
             return Resultat(documents, 0)
         for clau, text in textos:
-            rangs = self._cercador(clau, text, opcions).troba(consulta)
+            rangs = self._rangs(clau, text, consulta, opcions)
             if not rangs:
                 continue
             queden = max(maxim - sum(len(d.coincidencies) for d in documents), 0)
@@ -172,13 +186,26 @@ def cerca(textos: Iterable[tuple[object, str]], consulta: str, opcions: Opcions 
     return CercaProjecte().cerca(textos, consulta, opcions, maxim)
 
 
+def es_d_etiqueta(consulta: str) -> bool:
+    """Si la consulta és `tag:…` (no s'hi pot substituir)."""
+    return et.consulta(consulta) is not None
+
+
+def rangs(text: str, consulta: str, opcions: Opcions = Opcions()) -> list[tuple[int, int]]:
+    """On és cada coincidència de `consulta` al text (una de text o una `tag:`)."""
+    etiqueta = et.consulta(consulta)
+    if etiqueta is None:
+        return Cercador(text, opcions).troba(consulta) if consulta else []
+    return et.rangs(text, etiqueta)
+
+
 class NoEsPotSubstituir(Exception):
     """Un document que no s'ha tocat: té canvis sense desar o és un capítol tancat."""
 
 
 def substitueix_text(text: str, consulta: str, opcions: Opcions, nou: str) -> tuple[str, int]:
     """El text amb cada coincidència de `consulta` canviada per `nou`, i quantes n'hi havia."""
-    if not consulta:
+    if not consulta or es_d_etiqueta(consulta):
         return text, 0
     rangs = Cercador(text, opcions).troba(consulta)
     return (substitueix(text, rangs, nou) if rangs else text), len(rangs)

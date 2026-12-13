@@ -145,6 +145,18 @@ abierto, en el editor (se deshace con Ctrl+Z); las demás, en el archivo, con un
 instantáneas. La primera vez se prepara el texto de todo el proyecto y el vault, y con un
 vault grande tarda un poco.
 
+## Etiquetas
+
+Una **etiqueta** es una palabra que empieza con `#`, como `#vestimenta`, escrita en cualquier
+lugar del texto (al principio de la línea o después de un espacio). `#vestimenta/sombreros`
+es una etiqueta dentro de otra. También cuentan las de la cabecera, en `tags:` o `etiquetes:`
+(`tags: [Delft, Vivienda]`). No distinguen mayúsculas: `#Delft` y `#delft` son la misma.
+
+*Proyecto → Etiquetas…* (Ctrl+Alt+E) muestra en el lateral derecho todas las del proyecto y
+del vault, en árbol, con cuántas veces salen. Se pueden ordenar alfabéticamente o por
+frecuencia, y la casilla de arriba las filtra. Haz clic en una (o Intro) y la búsqueda en
+todo el proyecto muestra dónde sale. ↻ vuelve a mirar el vault.
+
 ## Línea temporal
 
 En el outliner, el botón *Línea temporal* pone las escenas por la fecha de la historia (el
@@ -220,6 +232,9 @@ manuscrito, solo en las fichas o, si el proyecto lo tiene, en el vault de invest
 (todas las notas del vault). Con la flecha abajo pasas a los resultados, y moverte por ellos
 abre cada lugar en el editor sin salir de la lista; Intro va allí. La barra de búsqueda del
 editor se queda con la misma búsqueda, para que F3 siga por el documento. Esc vuelve al árbol.
+
+`tag:vestimenta` encuentra la etiqueta `#vestimenta` (y las de dentro, como
+`#vestimenta/sombreros`), en el texto y en la cabecera.
 
 *Editar → Reemplazar en todo el proyecto…* (Ctrl+Alt+H) abre el mismo panel con una casilla
 más, *Reemplazar por*. *Reemplazarlas todas…* cambia todas las coincidencias después de
@@ -347,7 +362,8 @@ Ctrl+Alt+R aceptan o rechazan la marca donde está el cursor. Todo se puede desh
 que se marcan, en Markdown o, si hay pandoc, en Word, OpenDocument, EPUB, HTML o PDF. Las
 marcas de revisión se aceptan y las notas para ti se quitan, salvo que se marque *Conservar
 las marcas de revisión* o *Conservar las notas para mí*: para un documento que ha de leer
-quien te ayuda a revisar.
+quien te ayuda a revisar. Las `#etiquetas` se dejan sin el `#` («va a #Delft» queda «va a
+Delft»); en *Etiquetas* se pueden dejar tal como están o quitar.
 
 Un **perfil** es un nombre para un juego de opciones (el formato, las escenas, los párrafos,
 los títulos, el salto de página y las dos de revisión): elige las opciones y *Guardar como

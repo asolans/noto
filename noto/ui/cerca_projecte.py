@@ -120,6 +120,7 @@ class PanellCercaProjecte(QWidget):
         capcalera.addWidget(b_tanca)
 
         self.cerca = QLineEdit(placeholderText=_("Cerca a capítols i fitxes"))
+        self.cerca.setToolTip(_("Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles, #nom/…)"))
         self.cerca.setClearButtonEnabled(True)
         self.ambit = QComboBox()
         self.ambit.addItem(_("A tot el projecte"), cp.TOT)
@@ -201,12 +202,14 @@ class PanellCercaProjecte(QWidget):
 
     def _actualitza_boto(self) -> None:
         r = self.resultat
-        self.b_substitueix.setEnabled(bool(r and r.total) and self.ambit.currentData() != cp.VAULT)
+        self.b_substitueix.setEnabled(bool(r and r.total) and self.ambit.currentData() != cp.VAULT
+                                      and not cp.es_d_etiqueta(self.cerca.text()))
 
     def _substitueix(self) -> None:
         if self._t_cerca.isActive():
             self.refes()
-        if not (self.resultat and self.resultat.total) or self.ambit.currentData() == cp.VAULT:
+        if not (self.resultat and self.resultat.total) or self.ambit.currentData() == cp.VAULT \
+                or cp.es_d_etiqueta(self.cerca.text()):
             return
         self.substitueix.emit(self.cerca.text(), self.opcions(), self.substitucio.text(), self.ambit.currentData())
 
@@ -218,9 +221,14 @@ class PanellCercaProjecte(QWidget):
         self.resum.clear()
         self._actualitza_boto()
 
-    def comenca(self, text: str | None = None, substitueix: bool = False) -> None:
+    def comenca(self, text: str | None = None, substitueix: bool = False, ambit: str | None = None) -> None:
         """El focus a la casella (amb `text`, si se'n dona) i torna a cercar. Amb `substitueix`,
-        també la fila de substituir (i, si ja hi ha què cercar, el focus hi va)."""
+        també la fila de substituir (i, si ja hi ha què cercar, el focus hi va). Amb `ambit`,
+        on es cerca (si hi és)."""
+        if ambit is not None and self.ambit.findData(ambit) >= 0:
+            self.ambit.blockSignals(True)
+            self.ambit.setCurrentIndex(self.ambit.findData(ambit))
+            self.ambit.blockSignals(False)
         if text:
             self.cerca.blockSignals(True)
             self.cerca.setText(text)

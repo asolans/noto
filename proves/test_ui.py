@@ -7447,6 +7447,86 @@ class ClausDeSincronia(unittest.TestCase):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class EtiquetesDelProjecte(BaseVault):
+    """El panell d'etiquetes del lateral dret i la cerca `tag:` (§30)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Idea.md").write_text("---\ntags: [vault/sol, Protagonista]\n---\n# Idea\n\nUna #idea.\n",
+                                            encoding="utf-8", newline="\n")
+        self.tria()
+
+    def noms(self, item):
+        return [(item.child(i).text(0), item.child(i).text(1)) for i in range(item.childCount())]
+
+    def arrel(self, p):
+        return [(p.llista.topLevelItem(i).text(0), p.llista.topLevelItem(i).text(1))
+                for i in range(p.llista.topLevelItemCount())]
+
+    def test_panell_i_cerca(self):
+        p = self.f.mostra_etiquetes()
+        self.assertEqual(self.f.dret.actual(), "etiquetes")
+        self.assertTrue(p.isVisibleTo(self.f))
+        arrel = self.arrel(p)
+        # Les del projecte (capçalera i cos) i les del vault, en arbre i sense distingir majúscules.
+        for fila in [("etiqueta", "1"), ("protagonista", "2"), ("hidrologia", "1"), ("idea", "1"), ("vault", "1")]:
+            self.assertIn(fila, arrel)
+        etiqueta = next(p.llista.topLevelItem(i) for i in range(p.llista.topLevelItemCount())
+                        if p.llista.topLevelItem(i).text(0) == "etiqueta")
+        self.assertEqual(self.noms(etiqueta), [("niada", "1")])
+        # Per freqüència, la que surt més va primer; el filtre deixa les mares.
+        p.ordre.setCurrentIndex(p.ordre.findData("frequencia"))
+        self.assertEqual(self.arrel(p)[0], ("protagonista", "2"))
+        p.filtre.setText("nia")
+        p.omple()
+        self.assertEqual(self.arrel(p), [("etiqueta", "1")])
+        # Triar-ne una obre la cerca `tag:` a tot el projecte, i anar-hi la selecciona.
+        p._tria(p.llista.topLevelItem(0).child(0))
+        cerca = self.f.cerca_projecte
+        self.assertIs(self.f.esquerra.currentWidget(), cerca)
+        self.assertEqual(cerca.cerca.text(), "tag:etiqueta/niada")
+        self.assertEqual(cerca.resultat.total, 1)
+        self.assertFalse(cerca.b_substitueix.isEnabled())
+        cerca.primera(ves=True)
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "#etiqueta/niada")
+        # Una que només és al vault: s'hi cerca.
+        p.filtre.setText("sol")
+        p.omple()
+        p._tria(p.llista.topLevelItem(0))
+        self.assertEqual(cerca.ambit.currentData(), "vault")
+        self.assertEqual(cerca.resultat.total, 1)
+
+    def test_segueix_el_que_s_escriu(self):
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        p = self.f.mostra_etiquetes()
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, " #nova")
+        p.refes()
+        self.assertIn(("nova", "1"), self.arrel(p))
+        self.f.tanca_projecte()
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+
+    def test_compila_sense_el_signe(self):
+        from noto.nucli import compilacio as comp
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        d = DialegCompila("La casa del pou", self.tmp, config())
+        self.assertEqual(d.opcions().etiquetes, "signe")
+        d.c_etiquetes.setCurrentIndex(d.c_etiquetes.findData("treu"))
+        d.valors()
+        d2 = DialegCompila("La casa del pou", self.tmp, config())
+        self.assertEqual(d2.opcions().etiquetes, "treu")  # es recorda
+        d.close()
+        d2.close()
+        desti = self.tmp / "llibre.md"
+        self.f.demana_compilacio = lambda: (comp.Opcions(), desti)
+        self.assertTrue(self.f.compila())
+        text = desti.read_text(encoding="utf-8")
+        self.assertIn("corporis. etiqueta/niada", text)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class MencionsDelDocument(BaseVault):
     """Enllaços que porten al document i mencions sense enllaç, al projecte i al vault (§28)."""
 
@@ -7502,7 +7582,7 @@ class MencionsDelDocument(BaseVault):
 
         d = self.f.dret
         self.f.show()
-        self.assertEqual(list(d.botons), ["metadades", "mencions"])
+        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes"])
         self.f.mostra_panell_dret("metadades")
         self.assertTrue(self.f.panell.isVisible())
         self.assertIsNone(self.f.mencions.objectiu)
