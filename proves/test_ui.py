@@ -7501,8 +7501,10 @@ class EtiquetesDelProjecte(BaseVault):
         self.f.obre_element(c)
         p = self.f.mostra_etiquetes()
         self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.f.show()
         QTest.keyClicks(self.f.editor, " #nova")
-        p.refes()
+        self.assertTrue(self.f._t_marques.isActive())  # en aturar-se d'escriure, es refà sol
+        self.f._t_marques.timeout.emit()
         self.assertIn(("nova", "1"), self.arrel(p))
         self.f.tanca_projecte()
         self.assertEqual(p.llista.topLevelItemCount(), 0)

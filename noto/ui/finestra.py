@@ -6755,7 +6755,8 @@ class FinestraPrincipal(QMainWindow):
             self._t_autodesat.start()
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
-        if self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles():
+        if (self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles()
+                or self._etiquetes_visibles()):
             self._t_marques.start()
         self._actualitza_titol()
 
