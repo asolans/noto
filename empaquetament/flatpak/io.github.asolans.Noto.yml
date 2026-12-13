@@ -23,6 +23,8 @@ finish-args:
   # Botó dret de l'arbre → Obre un terminal aquí: el terminal és el de l'ordinador,
   # amb `flatpak-spawn --host` (`noto/ui/terminal.py`). Deixa executar programes
   # fora del paquet; decidit el 2026-11-28 (`02 - Empaquetament.md`).
+  # També l'ssh de l'ordinador per al mode esclau (Envia a la Pi, §29): el paquet
+  # continua sense xarxa pròpia.
   - --talk-name=org.freedesktop.Flatpak
   # Botó dret de l'arbre → Mostra al gestor de fitxers: el gestor de l'ordinador,
   # amb el fitxer seleccionat (`noto/ui/gestor_fitxers.py`). Sense, només s'obre la carpeta.

@@ -567,6 +567,21 @@ msgstr "campo de capítulo desconocido: {}"
 msgid "no hi ha cap escena {}"
 msgstr "no hay ninguna escena {}"
 
+#: noto/nucli/pi.py noto/ui/pi.py
+#, python-brace-format
+msgid "No s'ha trobat l'ordre «{}». Cal un client SSH a l'ordinador."
+msgstr "No se ha encontrado la orden «{}». Hace falta un cliente SSH en el ordenador."
+
+#: noto/nucli/pi.py
+#, python-brace-format
+msgid "La Pi no ha respost en {} s."
+msgstr "La Pi no ha respondido en {} s."
+
+#: noto/nucli/pi.py
+#, python-brace-format
+msgid "L'ordre ha acabat amb l'error {}."
+msgstr "La orden ha terminado con el error {}."
+
 #: noto/nucli/projecte.py
 #, python-brace-format
 msgid "{}: és una còpia en conflicte i no s'hi escriu"
@@ -1892,6 +1907,14 @@ msgstr "&Cerrar el documento"
 #: noto/ui/finestra.py
 msgid "E&xporta el document…"
 msgstr "E&xportar el documento…"
+
+#: noto/ui/finestra.py
+msgid "Envia a la &Pi (mode esclau)"
+msgstr "Enviar a la &Pi (modo esclavo)"
+
+#: noto/ui/finestra.py
+msgid "Recupera de la P&i"
+msgstr "Recuperar de la P&i"
 
 #: noto/ui/finestra.py
 msgid "Instantànies"
@@ -3786,6 +3809,96 @@ msgid "No s'ha pogut afegir la paraula"
 msgstr "No se ha podido añadir la palabra"
 
 #: noto/ui/finestra.py
+msgid "Pi de BYOK"
+msgstr "Pi de BYOK"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"No s'ha pogut recollir «{}» de la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"Si continues, aquí s'hi torna a poder escriure, i el que s'hagi escrit a la Pi des del darrer desat que ha arribat es queda només a la Pi ({}). Vols continuar?"
+msgstr ""
+"No se ha podido recoger «{}» de la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"Si continúas, aquí se vuelve a poder escribir, y lo que se haya escrito en la Pi desde el último guardado que ha llegado se queda solo en la Pi ({}). ¿Quieres continuar?"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» ja és a la Pi. Recupera'l abans d'enviar-n'hi un altre."
+msgstr "«{}» ya está en la Pi. Recupéralo antes de enviar otro."
+
+#: noto/ui/finestra.py
+msgid "En aquest document no s'hi pot escriure: no s'envia a la Pi."
+msgstr "En este documento no se puede escribir: no se envía a la Pi."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"Aquest paquet de Noto (Flatpak) no té permís per fer servir l'ssh de l'ordinador. Es pot donar amb:\n"
+"\n"
+"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+msgstr ""
+"Este paquete de Noto (Flatpak) no tiene permiso para usar el ssh del ordenador. Se puede dar con:\n"
+"\n"
+"flatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No s'ha pogut llegir {}: {}"
+msgstr "No se ha podido leer {}: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"No s'ha pogut enviar «{}» a la Pi ({}):\n"
+"\n"
+"{}"
+msgstr ""
+"No se ha podido enviar «{}» a la Pi ({}):\n"
+"\n"
+"{}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és a la Pi: s'hi escriu allà, i els desats arriben aquí sols."
+msgstr "«{}» está en la Pi: se escribe allí, y los guardados llegan aquí solos."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No s'ha pogut desar el que arriba de la Pi: {}"
+msgstr "No se ha podido guardar lo que llega de la Pi: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» ha tornat de la Pi: ja s'hi pot escriure aquí."
+msgstr "«{}» ha vuelto de la Pi: ya se puede escribir aquí."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"S'ha perdut la connexió amb la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"«{}» continua a la Pi. Quan hi torni a haver connexió, Fitxer → Recupera de la Pi el porta aquí."
+msgstr ""
+"Se ha perdido la conexión con la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"«{}» sigue en la Pi. Cuando vuelva a haber conexión, Archivo → Recuperar de la Pi lo trae aquí."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és a la Pi: s'hi escriu allà. Per tornar-hi a escriure aquí, Fitxer → Recupera de la Pi."
+msgstr "«{}» está en la Pi: se escribe allí. Para volver a escribir aquí, Archivo → Recuperar de la Pi."
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "És una còpia en conflicte: no s'hi escriu. Passa'n el que calgui a {}."
 msgstr "Es una copia en conflicto: no se escribe en ella. Pasa lo que haga falta a {}."
@@ -3886,6 +3999,10 @@ msgstr "Plantilla {}"
 #: noto/ui/finestra.py
 msgid "⚠ còpia en conflicte"
 msgstr "⚠ copia en conflicto"
+
+#: noto/ui/finestra.py
+msgid "📟 a la Pi"
+msgstr "📟 en la Pi"
 
 #: noto/ui/finestra.py
 msgid "🔒 tancat"
@@ -4203,6 +4320,10 @@ msgstr "Línea temporal"
 msgid "Paleta d'ordres"
 msgstr "Paleta de órdenes"
 
+#: noto/ui/pi.py
+msgid "La connexió amb la Pi s'ha tallat."
+msgstr "La conexión con la Pi se ha cortado."
+
 #: noto/ui/portar.py
 msgid "Porta la selecció al projecte"
 msgstr "Llevar la selección al proyecto"
@@ -4428,6 +4549,22 @@ msgstr "Buscadores de «Buscar en Internet» (menú del botón derecho, con text
 #: noto/ui/preferencies.py
 msgid "Torna als cercadors de fàbrica"
 msgstr "Volver a los buscadores de fábrica"
+
+#: noto/ui/preferencies.py
+msgid "Adreça de la Pi:"
+msgstr "Dirección de la Pi:"
+
+#: noto/ui/preferencies.py
+msgid "Usuari:"
+msgstr "Usuario:"
+
+#: noto/ui/preferencies.py
+msgid "Fitxer → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en el mode esclau. La connexió és per SSH, amb les claus d'aquest ordinador."
+msgstr "Archivo → Enviar a la Pi permite escribir el documento abierto en la Pi de BYOK, en la misma red. La dirección es el nombre de la Pi (si el router lo conoce) o la IP que muestra la Pi en el modo esclavo. La conexión es por SSH, con las claves de este ordenador."
+
+#: noto/ui/preferencies.py
+msgid "BYOK"
+msgstr "BYOK"
 
 #: noto/ui/preferencies.py
 msgid "Fes clic a una drecera i prem les tecles noves. Si una acció en té més d'una, només se'n mostra la primera; si la canvies, es queda només la nova."

@@ -1,0 +1,179 @@
+"""Mode esclau: el document actiu s'escriu a la Pi de BYOK (`01 - Format.md`, §29).
+
+És l'única connexió de xarxa de Noto, i només quan l'usuari la demana (P11, excepció
+del 2026-12-13). Tot passa per SSH, amb l'ordre `ssh` de l'ordinador i les seves claus:
+la imatge de BYOK ja porta la de l'usuari a `root`. A la Pi no cal res més que una
+shell de busybox (`cat`, `cmp`, `cp`, `mv`, `wc`, `sleep`) i, per obrir el document
+amb Phileas, l'script `esclau` de la imatge.
+
+Hi ha tres ordres remotes, que són text de shell (no en sap res, de SSH: les proves
+les executen amb `sh -c` en una carpeta temporal):
+
+- `ordre_envia`: deixa el document a la carpeta de la Pi i en diu el nom a `obre`, que
+  l'script `esclau` de la Pi espera per obrir-lo.
+- `ordre_vigila`: un bucle que, cada segon, mira si el document ha canviat i, si és
+  així, l'escriu a la sortida (`NOTO-DOC <bytes>` i els bytes). Quan Phileas acaba,
+  `esclau` crea `tancat` i el bucle escriu `NOTO-FI`. Cada `VIU_S` segons escriu
+  `NOTO-VIU`: si Noto ja no hi és, l'escriptura falla i el bucle s'acaba (no en queden
+  d'orfes a la Pi).
+- `ordre_recull`: torna el document tal com és ara a la Pi.
+
+El document s'edita en un sol lloc alhora: mentre és a la Pi, l'editor de Noto no
+deixa escriure-hi. Per això no hi ha fusió ni conflictes.
+"""
+
+from __future__ import annotations
+
+import shlex
+import subprocess
+import sys
+from dataclasses import dataclass
+
+from ..i18n import _
+
+CARPETA = "/data/noto"
+USUARI = "root"
+ADRECA = "pi1b"  # el nom que la imatge de BYOK dona per DHCP
+VIU_S = 10
+ESPERA_S = 20  # el que pot trigar, com a molt, enviar o recollir (la Pi 1B és lenta)
+
+DOC = b"NOTO-DOC "
+FI = b"NOTO-FI"
+VIU = b"NOTO-VIU"
+
+
+class ErrorPi(Exception):
+    """No s'ha pogut parlar amb la Pi; el missatge és per a l'usuari."""
+
+
+def ordre_ssh(adreca: str, usuari: str = USUARI, *, flatpak: bool = False) -> list[str]:
+    """L'ordre per executar una ordre remota a la Pi: s'hi afegeix el text de l'ordre.
+
+    BatchMode: sense contrasenya (si la clau no hi entra, falla en lloc de quedar-se
+    esperant). accept-new: la primera vegada s'accepta la clau de la Pi; si després
+    canvia (una targeta nova), ssh s'hi nega i ho diu."""
+    ordre = [
+        "ssh",
+        "-o", "BatchMode=yes",
+        "-o", "ConnectTimeout=8",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "ServerAliveInterval=10",
+        "-o", "ServerAliveCountMax=3",
+        f"{usuari}@{adreca}" if usuari else adreca,
+    ]
+    # Dins d'un Flatpak, l'ssh (i les claus) són els de l'ordinador.
+    return ["flatpak-spawn", "--host"] + ordre if flatpak else ordre
+
+
+def nom_remot(nom: str) -> str:
+    """El nom del fitxer a la Pi: el mateix, sense res que pugui sortir de la carpeta."""
+    nom = nom.replace("/", "_").replace("\\", "_").replace("\n", " ").strip()
+    return "document" + (nom or ".md") if not nom or nom.startswith(".") else nom
+
+
+def ordre_envia(carpeta: str, nom: str) -> str:
+    """Desa l'entrada estàndard com a `carpeta/nom` i demana a `esclau` que l'obri."""
+    c, n = shlex.quote(carpeta), shlex.quote(nom)
+    return (
+        f"set -e; mkdir -p {c}; cd {c}; cat > .rebut.tmp; mv .rebut.tmp {n}; "
+        f"cp {n} .vist; rm -f tancat; printf '%s\\n' {n} > .obre.tmp; mv .obre.tmp obre"
+    )
+
+
+def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S) -> str:
+    """Escriu el document cada vegada que canvia, i `NOTO-FI` quan Phileas acaba."""
+    c, n = shlex.quote(carpeta), shlex.quote(nom)
+    return (
+        f"cd {c} || exit 1; "
+        # Un bucle d'abans (Noto s'ha tancat malament) plega; només si el pid encara és un
+        # bucle: després d'arrencar la Pi, el número pot ser d'un altre procés.
+        "p=$(cat .vigila.pid 2>/dev/null); "
+        "[ -n \"$p\" ] && grep -q NOTO-VIU \"/proc/$p/cmdline\" 2>/dev/null && kill \"$p\"; "
+        "echo $$ > .vigila.pid; "
+        f"f={n}; n=0; "
+        "while :; do "
+        "if [ -f \"$f\" ] && ! cmp -s \"$f\" .vist; then "
+        "cp \"$f\" .vist.tmp && mv .vist.tmp .vist || exit 1; "
+        "echo \"NOTO-DOC $(($(wc -c < .vist)))\" && cat .vist || exit 0; "
+        "fi; "
+        "if [ -f tancat ]; then echo NOTO-FI; exit 0; fi; "
+        "n=$((n + 1)); "
+        f"if [ $n -ge {int(viu_s)} ]; then echo NOTO-VIU || exit 0; n=0; fi; "
+        "sleep 1; "
+        "done"
+    )
+
+
+def ordre_recull(carpeta: str, nom: str) -> str:
+    """Escriu el document tal com és a la Pi; `esclau` ja no l'ha d'obrir."""
+    c, n = shlex.quote(carpeta), shlex.quote(nom)
+    return f"cd {c} && rm -f obre && cat {n}"
+
+
+@dataclass
+class Esdeveniment:
+    tipus: str  # "document", "fi" o "viu"
+    dades: bytes = b""
+
+
+class Lector:
+    """Separa la sortida de `ordre_vigila` en esdeveniments, a mesura que arriba."""
+
+    def __init__(self) -> None:
+        self._pendent = b""
+        self._falten: int | None = None  # bytes del document que encara han d'arribar
+
+    def afegeix(self, dades: bytes) -> list[Esdeveniment]:
+        self._pendent += dades
+        sortida = []
+        while True:
+            if self._falten is not None:
+                if len(self._pendent) < self._falten:
+                    break
+                sortida.append(Esdeveniment("document", self._pendent[:self._falten]))
+                self._pendent = self._pendent[self._falten:]
+                self._falten = None
+                continue
+            linia, salt, resta = self._pendent.partition(b"\n")
+            if not salt:
+                break
+            self._pendent = resta
+            linia = linia.strip()
+            if linia.startswith(DOC):
+                try:
+                    self._falten = int(linia[len(DOC):])
+                except ValueError:
+                    continue
+            elif linia == FI:
+                sortida.append(Esdeveniment("fi"))
+            elif linia == VIU:
+                sortida.append(Esdeveniment("viu"))
+        return sortida
+
+
+def _opcions_proces() -> dict:
+    # A Windows, sense una finestra de consola per a cada ssh.
+    return {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+
+
+def executa(base: list[str], remota: str, entrada: bytes = b"", espera_s: float = ESPERA_S) -> bytes:
+    """Executa l'ordre remota i en torna la sortida; si falla, `ErrorPi` amb el que ha dit ssh."""
+    try:
+        r = subprocess.run(base + [remota], input=entrada, capture_output=True, timeout=espera_s,
+                           **_opcions_proces())
+    except FileNotFoundError:
+        raise ErrorPi(_("No s'ha trobat l'ordre «{}». Cal un client SSH a l'ordinador.").format(base[0]))
+    except subprocess.TimeoutExpired:
+        raise ErrorPi(_("La Pi no ha respost en {} s.").format(int(espera_s)))
+    if r.returncode != 0:
+        detall = r.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise ErrorPi(detall[-1] if detall else _("L'ordre ha acabat amb l'error {}.").format(r.returncode))
+    return r.stdout
+
+
+def envia(base: list[str], carpeta: str, nom: str, dades: bytes) -> None:
+    executa(base, ordre_envia(carpeta, nom), dades)
+
+
+def recull(base: list[str], carpeta: str, nom: str) -> bytes:
+    return executa(base, ordre_recull(carpeta, nom))

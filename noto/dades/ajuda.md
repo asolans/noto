@@ -357,3 +357,16 @@ quan surts. Es pot apagar a *Preferències → Desat*: aleshores només es desa 
 en canviar de document o en sortir es pregunta què fer amb els canvis. Sempre es guarda
 una còpia de recuperació per si l'ordinador o Noto fallen, i abans del primer desat de
 cada document se'n guarda la versió anterior a `.versions/`.
+
+## Escriure a la Pi de BYOK
+
+Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Envia a la Pi (mode esclau)* hi porta el
+document obert. A la Pi, tria *esclau* al menú BYOK de Phileas: el document s'hi obre sol.
+Mentre és a la Pi, a Noto no s'hi pot escriure (la barra d'estat diu «a la Pi»), però cada
+vegada que Phileas desa, el text arriba a Noto i es veu a l'editor. Quan surts de Phileas a
+la Pi, el document torna i s'hi pot tornar a escriure aquí. *Fitxer → Recupera de la Pi* el
+fa tornar sense esperar.
+
+La connexió és per SSH, amb les claus de l'ordinador. L'adreça de la Pi es canvia a
+*Preferències → BYOK* (per defecte, `pi1b`; si no la troba, posa-hi la IP que mostra la Pi
+en el mode esclau).

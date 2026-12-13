@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import html
 import json
 import os
@@ -54,7 +55,7 @@ from ..nucli import cerca_web, cita, notes_peu
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
-from ..nucli import idees, portar, seccions
+from ..nucli import idees, pi, portar, seccions
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -96,6 +97,7 @@ from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
+from .pi import VigilantPi
 from .posicions import Posicions
 from .vaults import Vaults
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
@@ -498,6 +500,12 @@ class FinestraPrincipal(QMainWindow):
         self._dates_vault: dict[Path, int] = {}  # sense vigilant: la data de cada carpeta llegida
         self._t_sondeig_vault = QTimer(self, interval=SONDEIG_VAULT_MS)
         self._t_sondeig_vault.timeout.connect(self._sondeja_vault)
+        # Mode esclau (§29): el document que és a la Pi (un com a molt) i la connexió que el vigila.
+        self._pi: VigilantPi | None = None
+        self._pi_cami: Path | None = None
+        self._pi_titol = ""
+        self.base_pi: list[str] | None = None  # l'ordre ssh; les proves hi posen «sh -c»
+        self.carpeta_pi = pi.CARPETA
         app = QApplication.instance()
         if app is not None:
             app.applicationStateChanged.connect(self._estat_aplicacio)
@@ -598,6 +606,10 @@ class FinestraPrincipal(QMainWindow):
         # Al grup del document, i no al d'Exporta: Compila el manuscrit hi queda sol, a la vista.
         accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document, fitxer)
         self.editor.accio_exporta = self.accions["exporta_document"]
+        # Mode esclau (§29): el document obert s'escriu a la Pi de BYOK i hi torna sol.
+        self.a_envia_pi = accio("envia_pi", _("Envia a la &Pi (mode esclau)"), [], self.envia_a_la_pi, fitxer)
+        self.a_recupera_pi = accio("recupera_pi", _("Recupera de la P&i"), [], self.recupera_de_la_pi, fitxer)
+        self.a_recupera_pi.setEnabled(False)
         # Al botó dret de l'editor, el candau del capítol (no tanca el document). Al panell de
         # consulta no: no s'hi edita. Una fitxa o una nota del vault no en tenen.
         self.a_candau = QAction(self)
@@ -2476,6 +2488,8 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ projecte
 
     def obre_projecte(self, arrel: Path) -> bool:
+        if not self.torna_de_la_pi():
+            return False
         if not self.deixa_document():
             return False
         self._recorda_consulta()
@@ -3509,6 +3523,8 @@ class FinestraPrincipal(QMainWindow):
         """Fitxer → Tanca el projecte: desa (o pregunta) i deixa la finestra sense cap projecte."""
         if self.projecte is None:
             return True
+        if not self.torna_de_la_pi():
+            return False
         if not self.deixa_document():
             return False
         self._recorda_consulta()
@@ -5638,7 +5654,7 @@ class FinestraPrincipal(QMainWindow):
             c.setPosition(min(cursor, len(text)))
             self.editor.setTextCursor(c)
             self.editor.verticalScrollBar().setValue(desplacament)
-        self.editor.setReadOnly(self._es_tancat() or self.element.nomes_lectura)
+        self.editor.setReadOnly(self._bloquejat() or self.element.nomes_lectura)
         self.a_tancat.setEnabled(self._es_tancat())
         self.a_retira_conflicte.setEnabled(isinstance(self.element, CopiaEnConflicte))
 
@@ -5776,7 +5792,7 @@ class FinestraPrincipal(QMainWindow):
         # El model no es torna a llegir de l'editor aquí (P8): ho fa el recompte quan
         # l'usuari s'atura, i llavors també crida aquesta funció.
         c = self.element if isinstance(self.element, Capitol) else None
-        self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._es_tancat(),
+        self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._bloquejat(),
                            paraules=recompte)
 
     def mostra_metadades_escena(self) -> bool:
@@ -5976,7 +5992,7 @@ class FinestraPrincipal(QMainWindow):
     def aplica_metadada(self, ambit, camp: str, valor) -> bool:
         """Escriu un camp del panell al capítol obert (CAPITOL) o a una escena (el seu índex) i desa."""
         c = self.element
-        if not isinstance(c, Capitol) or (self._es_tancat() and camp != "tancat"):
+        if not isinstance(c, Capitol) or (self._es_tancat() and camp != "tancat") or self.a_la_pi():
             return False
         text = self.editor.text_cru()
         if c.document.salt == "\r\n":
@@ -6014,7 +6030,7 @@ class FinestraPrincipal(QMainWindow):
             self._permet_tancat = permet
         if camp == "tancat":
             self._permet_tancat = False
-            self.editor.setReadOnly(self._es_tancat())
+            self.editor.setReadOnly(self._bloquejat())
             self.a_tancat.setEnabled(self._es_tancat())
             self._actualitza_titol()
         self._recompta()
@@ -6392,7 +6408,157 @@ class FinestraPrincipal(QMainWindow):
     def _es_tancat(self) -> bool:
         return isinstance(self.element, Capitol) and self.element.tancat and not self._permet_tancat
 
+    def _bloquejat(self) -> bool:
+        """Si a l'editor no s'hi pot escriure: un capítol tancat o un document que és a la Pi."""
+        return self._es_tancat() or self.a_la_pi()
+
+    # ------------------------------------------------------------ mode esclau (§29)
+
+    def a_la_pi(self, element: Element | None = None) -> bool:
+        """Si el document (per defecte, l'obert) és a la Pi: aquí no s'hi escriu."""
+        e = self.element if element is None else element
+        return self._pi_cami is not None and e is not None and e.cami == self._pi_cami
+
+    def _ordre_pi(self) -> list[str]:
+        if self.base_pi is not None:
+            return list(self.base_pi)
+        return pi.ordre_ssh(self.prefs.pi_adreca or pi.ADRECA, self.prefs.pi_usuari, flatpak=terminal.a_flatpak())
+
+    def avisa_pi(self, text: str) -> None:
+        QMessageBox.warning(self, _("Pi de BYOK"), text)
+
+    def pregunta_deixa_la_pi(self, titol: str, error: str) -> bool:
+        """No s'ha pogut recollir el document de la Pi: si es torna a editar aquí igualment."""
+        resposta = QMessageBox.question(
+            self, _("Pi de BYOK"),
+            _("No s'ha pogut recollir «{}» de la Pi:\n\n{}\n\nSi continues, aquí s'hi torna a poder "
+              "escriure, i el que s'hagi escrit a la Pi des del darrer desat que ha arribat es queda "
+              "només a la Pi ({}). Vols continuar?").format(titol, error, self.carpeta_pi),
+        )
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def _actualitza_pi(self) -> None:
+        self.a_envia_pi.setEnabled(self._pi_cami is None)
+        self.a_recupera_pi.setEnabled(self._pi_cami is not None)
+        if self.element is not None:
+            self.editor.setReadOnly(self._bloquejat() or self.element.nomes_lectura)
+        self._actualitza_titol()
+        self.actualitza_panell()
+
+    def envia_a_la_pi(self) -> bool:
+        """Fitxer → Envia a la Pi: el document obert s'escriu a la Pi, i aquí queda bloquejat fins
+        que torna (en sortir de Phileas a la Pi, o amb Recupera de la Pi)."""
+        e = self.element
+        if e is None:
+            return False
+        if self._pi_cami is not None:
+            self.avisa_pi(_("«{}» ja és a la Pi. Recupera'l abans d'enviar-n'hi un altre.").format(self._pi_titol))
+            return False
+        if e.nomes_lectura or self._es_tancat():
+            self.avisa_pi(_("En aquest document no s'hi pot escriure: no s'envia a la Pi."))
+            return False
+        if not self.desa():
+            return False
+        if self.base_pi is None and terminal.a_flatpak() and not terminal.flatpak_pot_sortir():
+            self.avisa_pi(_("Aquest paquet de Noto (Flatpak) no té permís per fer servir l'ssh de l'ordinador. "
+                            "Es pot donar amb:\n\nflatpak override --user --talk-name=org.freedesktop.Flatpak {}"
+                            ).format(APP_ID))
+            return False
+        try:
+            dades = e.cami.read_bytes()
+        except OSError as err:
+            self.avisa_pi(_("No s'ha pogut llegir {}: {}").format(e.relatiu, err))
+            return False
+        base, nom = self._ordre_pi(), pi.nom_remot(e.cami.name)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            pi.envia(base, self.carpeta_pi, nom, dades)
+        except pi.ErrorPi as err:
+            self.avisa_pi(_("No s'ha pogut enviar «{}» a la Pi ({}):\n\n{}").format(
+                e.titol, self.prefs.pi_adreca, err))
+            return False
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._pi_cami, self._pi_titol = e.cami, e.titol
+        self._pi = VigilantPi(base, self.carpeta_pi, nom, self)
+        self._pi.document.connect(self._rebut_de_la_pi)
+        self._pi.acabat.connect(self._tornat_de_la_pi)
+        self._pi.perdut.connect(self._perduda_la_pi)
+        self._pi.comenca()
+        self._actualitza_pi()
+        self.statusBar().showMessage(
+            _("«{}» és a la Pi: s'hi escriu allà, i els desats arriben aquí sols.").format(e.titol), 8000)
+        return True
+
+    def _rebut_de_la_pi(self, dades: bytes) -> None:
+        """Un desat de la Pi: va al fitxer i, si és l'obert, a l'editor (com un canvi extern, P3)."""
+        cami = self._pi_cami
+        if cami is None:
+            return
+        try:
+            llegit = fitxer.llegeix_dades(cami)
+            if llegit is not None and llegit[0] == dades:
+                return
+            text = dades.decode("utf-8-sig")
+            fitxer.desa(cami, text, empremta=llegit[1] if llegit else None, bom=dades.startswith(codecs.BOM_UTF8))
+        except (UnicodeDecodeError, OSError, ConflicteExtern) as err:
+            self.statusBar().showMessage(_("No s'ha pogut desar el que arriba de la Pi: {}").format(err), 8000)
+            return
+        if self.element is not None and self.element.cami == cami:
+            self.comprova_canvis_externs()
+
+    def _deixa_la_pi(self) -> None:
+        if self._pi is not None:
+            self._pi.atura()
+            self._pi.deleteLater()
+        self._pi, self._pi_cami = None, None
+        self._actualitza_pi()
+
+    def _tornat_de_la_pi(self) -> None:
+        titol = self._pi_titol
+        self._deixa_la_pi()
+        self.statusBar().showMessage(_("«{}» ha tornat de la Pi: ja s'hi pot escriure aquí.").format(titol), 8000)
+
+    def _perduda_la_pi(self, motiu: str) -> None:
+        """La connexió s'ha tallat: el document continua a la Pi (i bloquejat aquí)."""
+        if self._pi is not None:
+            self._pi.deleteLater()
+            self._pi = None
+        self.avisa_pi(_("S'ha perdut la connexió amb la Pi:\n\n{}\n\n«{}» continua a la Pi. Quan hi torni a "
+                        "haver connexió, Fitxer → Recupera de la Pi el porta aquí.").format(motiu, self._pi_titol))
+
+    def recupera_de_la_pi(self) -> bool:
+        """Fitxer → Recupera de la Pi: porta aquí el document tal com és a la Pi i s'hi torna a
+        escriure aquí. El que no s'hagi desat a la Pi no arriba."""
+        if self._pi_cami is None:
+            return True
+        nom = self._pi.nom if self._pi is not None else pi.nom_remot(self._pi_cami.name)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            dades = pi.recull(self._ordre_pi(), self.carpeta_pi, nom)
+        except pi.ErrorPi as err:
+            QApplication.restoreOverrideCursor()
+            if not self.pregunta_deixa_la_pi(self._pi_titol, str(err)):
+                return False
+        else:
+            QApplication.restoreOverrideCursor()
+            if self._pi is not None:
+                self._pi.atura()  # que no arribi res més després d'això
+            self._rebut_de_la_pi(dades)
+        self._tornat_de_la_pi()
+        return True
+
+    def torna_de_la_pi(self) -> bool:
+        """Abans de tancar el projecte o Noto: el document que és a la Pi torna. False: no es tanca."""
+        return self._pi_cami is None or self.recupera_de_la_pi()
+
     def _demana_editar_tancat(self) -> None:
+        if self.a_la_pi():
+            self.statusBar().showMessage(
+                _("«{}» és a la Pi: s'hi escriu allà. Per tornar-hi a escriure aquí, Fitxer → Recupera de la Pi."
+                  ).format(self._pi_titol), 6000,
+            )
+            return
         if self.element is not None and self.element.nomes_lectura:
             self.statusBar().showMessage(
                 _("És una còpia en conflicte: no s'hi escriu. Passa'n el que calgui a {}.").format(
@@ -6691,12 +6857,17 @@ class FinestraPrincipal(QMainWindow):
             self.setWindowModified(modificat)
         if self.element is not None and self.element.nomes_lectura:
             self.l_estat.setText(_("⚠ còpia en conflicte"))
+        elif self.a_la_pi():
+            self.l_estat.setText(_("📟 a la Pi"))
         elif self._es_tancat():
             self.l_estat.setText(_("🔒 tancat"))
         else:
             self.l_estat.setText(_("sense desar") if modificat else _("desat"))
 
     def closeEvent(self, event) -> None:
+        if not self.torna_de_la_pi():
+            event.ignore()
+            return
         self._recorda_posicio()
         self._recorda_consulta()
         tria = DESA

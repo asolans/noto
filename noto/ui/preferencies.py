@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QKeySequenceEdit,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from .. import i18n
 from ..i18n import _
+from ..nucli import pi
 from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
 from . import temes
 from .config import config
@@ -83,6 +85,9 @@ class Preferencies:
     # Recerca
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
     cercadors: str = CERCADORS_PER_DEFECTE  # «Nom = adreça amb %s», un per línia (§23)
+    # BYOK (mode esclau, §29)
+    pi_adreca: str = pi.ADRECA  # el nom o l'adreça IP de la Pi a la xarxa local
+    pi_usuari: str = pi.USUARI
     # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
     # portable, separades per «; » («Ctrl+Shift+M»). Buit: cap drecera.
     dreceres: dict[str, str] = field(default_factory=dict)
@@ -110,6 +115,8 @@ class Preferencies:
         "idioma_interficie": "aparenca/idioma",
         "visor_intern": "recerca/visor_intern",
         "cercadors": "recerca/cercadors",
+        "pi_adreca": "byok/adreca",
+        "pi_usuari": "byok/usuari",
         "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
@@ -340,6 +347,24 @@ class DialegPreferencies(QDialog):
         f.addRow(defecte)
         pestanyes.addTab(recerca, _("Recerca"))
 
+        # -- BYOK (mode esclau)
+        byok = QWidget()
+        f = QFormLayout(byok)
+        self.pi_adreca = QLineEdit()
+        self.pi_adreca.setPlaceholderText(pi.ADRECA)
+        f.addRow(_("Adreça de la Pi:"), self.pi_adreca)
+        self.pi_usuari = QLineEdit()
+        self.pi_usuari.setPlaceholderText(pi.USUARI)
+        f.addRow(_("Usuari:"), self.pi_usuari)
+        nota = QLabel(_(
+            "Fitxer → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa "
+            "xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en "
+            "el mode esclau. La connexió és per SSH, amb les claus d'aquest ordinador."
+        ))
+        nota.setWordWrap(True)
+        f.addRow(nota)
+        pestanyes.addTab(byok, _("BYOK"))
+
         # -- Dreceres
         dreceres = QWidget()
         capsa = QVBoxLayout(dreceres)
@@ -423,6 +448,8 @@ class DialegPreferencies(QDialog):
         self.idioma_interficie.setCurrentIndex(i if i >= 0 else 0)
         self.visor_intern.setChecked(p.visor_intern)
         self.cercadors.setPlainText(p.cercadors)
+        self.pi_adreca.setText(p.pi_adreca)
+        self.pi_usuari.setText(p.pi_usuari)
         self._dreceres_mostrades = {}
         for id_, _nom, defecte in self._accions:
             text = p.dreceres.get(id_, text_de(defecte))
@@ -496,5 +523,7 @@ class DialegPreferencies(QDialog):
             idioma_interficie=self.idioma_interficie.currentData(),
             visor_intern=self.visor_intern.isChecked(),
             cercadors=self.cercadors.toPlainText().strip(),
+            pi_adreca=self.pi_adreca.text().strip() or pi.ADRECA,
+            pi_usuari=self.pi_usuari.text().strip(),
             dreceres=self._dreceres(self._mostrades),
         )

@@ -7573,3 +7573,115 @@ class MencionsDelDocument(BaseVault):
         self.f.pregunta_enllaca_mencions = lambda n, d: True
         self.assertEqual(self.f.enllaca_mencions(p.sense_enllac_de(p.llista.topLevelItem(1))), 1)
         self.assertIn("i el [[llibre]].", (self.projecte / "notes" / "sobre.md").read_text(encoding="utf-8"))
+
+
+@unittest.skipIf(FinestraPrincipal is None or shutil.which("sh") is None or os.name != "posix",
+                 "cal PySide6 i una shell POSIX")
+class ModeEsclau(BaseFinestra):
+    """Fitxer → Envia a la Pi (§29), amb una carpeta temporal que fa de Pi (`sh -c` en lloc d'ssh)."""
+
+    def setUp(self):
+        super().setUp()
+        self._pi = tempfile.TemporaryDirectory()
+        self.pi = Path(self._pi.name) / "noto"
+        self.f.base_pi = [shutil.which("sh"), "-c"]
+        self.f.carpeta_pi = str(self.pi)
+        self.c = self.capitol("10-lorem-ipsum.md")
+        self.f.obre_element(self.c)
+
+    def tearDown(self):
+        if self.f._pi is not None:
+            self.f._pi.atura()
+        self.f._pi_cami = None
+        super().tearDown()
+        self._pi.cleanup()
+
+    def espera(self, condicio, ms=8000):
+        for _ in range(ms // 50):
+            if condicio():
+                return
+            QTest.qWait(50)
+        self.fail("no ha passat a temps")
+
+    def test_envia_escriu_alla_i_torna(self):
+        disc = self.c.cami.read_bytes()
+        self.escriu_al_final(" abans")  # el que no s'havia desat també hi va
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        self.assertEqual(remot.read_bytes(), self.c.cami.read_bytes())
+        self.assertNotEqual(self.c.cami.read_bytes(), disc)
+        self.assertEqual((self.pi / "obre").read_text(encoding="utf-8").strip(), self.c.cami.name)
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertTrue(self.f.a_la_pi())
+        self.assertFalse(self.f.a_envia_pi.isEnabled())
+        self.assertTrue(self.f.a_recupera_pi.isEnabled())
+        self.assertEqual(self.f.l_estat.text(), "📟 a la Pi")
+
+        # Phileas desa a la Pi: arriba al fitxer i a l'editor, sense que s'hi hagi escrit aquí.
+        remot.write_bytes(remot.read_bytes() + "Escrit a la Pi, amb accents.\n".encode("utf-8"))
+        self.espera(lambda: "Escrit a la Pi" in self.f.editor.toPlainText())
+        self.assertEqual(self.c.cami.read_bytes(), remot.read_bytes())
+        self.assertFalse(self.f.editor.document().isModified())
+        self.assertTrue(self.f.editor.isReadOnly())
+
+        # Se surt de Phileas: el darrer desat arriba i s'hi torna a escriure aquí.
+        remot.write_bytes(remot.read_bytes() + b"Final.\n")
+        (self.pi / "tancat").touch()
+        self.espera(lambda: not self.f.a_la_pi())
+        self.assertTrue(self.f.editor.toPlainText().rstrip().endswith("Final."))
+        self.assertFalse(self.f.editor.isReadOnly())
+        self.assertTrue(self.f.a_envia_pi.isEnabled())
+        self.assertFalse(self.f.a_recupera_pi.isEnabled())
+
+    def test_recupera_i_tancar_el_projecte_el_porten(self):
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        remot.write_bytes(remot.read_bytes() + b"Sense esperar el vigilant.\n")
+        self.assertTrue(self.f.recupera_de_la_pi())
+        self.assertIn(b"Sense esperar el vigilant.", self.c.cami.read_bytes())
+        self.assertFalse(self.f.a_la_pi())
+        self.assertFalse(self.f.editor.isReadOnly())
+
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot.write_bytes(remot.read_bytes() + b"En tancar.\n")
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertIn(b"En tancar.", self.c.cami.read_bytes())
+        self.assertIsNone(self.f._pi_cami)
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+
+    def test_un_sol_document_i_els_errors(self):
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.f.obre_element(next(c for c in self.f.projecte.capitols if c is not self.c and not c.tancat))
+        self.assertFalse(self.f.editor.isReadOnly())  # un altre document: s'hi escriu
+        self.assertFalse(self.f.envia_a_la_pi())
+        self.assertIn("ja és a la Pi", avisos[-1])
+
+        # La Pi ja no hi és: es pregunta abans de tornar-hi a escriure aquí.
+        shutil.rmtree(self.pi)
+        preguntes = []
+        self.f.pregunta_deixa_la_pi = lambda titol, error: preguntes.append(error) or False
+        self.assertFalse(self.f.recupera_de_la_pi())
+        self.assertTrue(self.f.a_la_pi(self.c))
+        self.f.pregunta_deixa_la_pi = lambda titol, error: True
+        self.assertTrue(self.f.recupera_de_la_pi())
+        self.assertFalse(self.f.a_la_pi(self.c))
+
+        self.f.base_pi = ["no-existeix-aquesta-ordre"]
+        self.f.obre_element(self.c)
+        self.assertFalse(self.f.envia_a_la_pi())
+        self.assertIn("no-existeix-aquesta-ordre", avisos[-1])
+        self.assertFalse(self.f.a_la_pi())
+
+    def test_si_es_talla_la_connexio_continua_a_la_pi(self):
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.f._pi._proces.kill()
+        self.espera(lambda: avisos)
+        self.assertIn("perdut la connexió", avisos[0])
+        self.assertTrue(self.f.a_la_pi())
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertTrue(self.f.recupera_de_la_pi())
+        self.assertFalse(self.f.a_la_pi())

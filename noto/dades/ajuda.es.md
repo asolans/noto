@@ -371,3 +371,16 @@ documento y cuando sales. Se puede desactivar en *Preferencias → Guardado*: en
 se guarda con Ctrl+S, y al cambiar de documento o al salir se pregunta qué hacer con los
 cambios. Siempre se guarda una copia de recuperación por si el ordenador o Noto fallan, y
 antes del primer guardado de cada documento se guarda la versión anterior en `.versions/`.
+
+## Escribir en la Pi de BYOK
+
+Con la Pi de BYOK en la misma red, *Archivo → Enviar a la Pi (modo esclavo)* lleva allí el
+documento abierto. En la Pi, elige *esclau* en el menú BYOK de Phileas: el documento se abre
+solo. Mientras está en la Pi, en Noto no se puede escribir (la barra de estado dice «en la
+Pi»), pero cada vez que Phileas guarda, el texto llega a Noto y se ve en el editor. Cuando
+sales de Phileas en la Pi, el documento vuelve y se puede volver a escribir aquí.
+*Archivo → Recuperar de la Pi* lo hace volver sin esperar.
+
+La conexión es por SSH, con las claves del ordenador. La dirección de la Pi se cambia en
+*Preferencias → BYOK* (por defecto, `pi1b`; si no la encuentra, pon la IP que muestra la Pi
+en el modo esclavo).
