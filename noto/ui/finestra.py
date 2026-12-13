@@ -80,6 +80,7 @@ from .boto_nou import BotoNotaNova
 from .sincronia import Sincronia
 from .divisor import Divisor
 from .portar import DialegPortar
+from .tria_idioma import DialegIdioma
 from .arbre import (
     GRUP_MANUSCRIT, MIME_VAULT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
 )
@@ -161,7 +162,7 @@ PANELL_METADADES, PANELL_MENCIONS = "metadades", "mencions"
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
-    "maquina_escriure", "enfocament", ">", "metadades",
+    "maquina_escriure", "enfocament", "|", "corrector", "tria_idioma", ">", "metadades",
 )
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
@@ -169,7 +170,8 @@ TEMES_BARRA = {
     "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
     "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
     "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
-    "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"), "metadades": N_("Lateral dret"),
+    "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"),
+    "corrector": N_("Llengua"), "tria_idioma": N_("Llengua"), "metadades": N_("Lateral dret"),
 }
 ESTIL_GRUP_BARRA = (
     "QFrame#grupBarra { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }"
@@ -180,6 +182,8 @@ CONSELLS_BARRA = {
                          "les mides dels panells"),
     "restaura_composicio": N_("Torna a la composició desada: el document i el panell de consulta, on eres, i les "
                              "mides dels panells"),
+    "corrector": N_("Activa o desactiva la correcció ortogràfica mentre s'escriu"),
+    "tria_idioma": N_("Tria la llengua del corrector, per al document obert o per a tot el projecte"),
     "arbre": N_("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
     "metadades": N_("Mostra o amaga el lateral dret: les metadades del capítol i de l'escena, les mencions…"),
     "enrere": N_("Torna al document anterior, on eres; mantén-lo premut o fes-hi clic amb el botó dret per veure'n la llista"),
@@ -655,6 +659,7 @@ class FinestraPrincipal(QMainWindow):
             "idioma_corrector", _("Canvia la &llengua del corrector"), ["Shift+F7"],
             self.canvia_idioma_corrector, edita,
         )
+        accio("tria_idioma", _("Tria la llen&gua del corrector…"), [], self.tria_idioma, edita)
         self.a_tancat = accio("edita_tancat", _("Perm&et editar el capítol tancat…"), [],
                               self._demana_editar_tancat, edita)
         edita.addSeparator()
@@ -6266,7 +6271,7 @@ class FinestraPrincipal(QMainWindow):
             self.b_idioma.hide()
             return None
         idioma = self._idioma()
-        consell = _("Un clic (o Maj+F7) passa a la del diccionari següent ({}) i l'escriu a la capçalera "
+        consell = _("Un clic (o Maj+F7) passa a la llengua següent ({}) i l'escriu a la capçalera "
                     "del document (idioma:).").format(", ".join(corr.disponibles()))
         self.b_idioma.show()
         if not self.prefs.corrector:
@@ -6294,18 +6299,30 @@ class FinestraPrincipal(QMainWindow):
     def _pot_canviar_idioma(self) -> bool:
         return self.element is not None and not self.editor.isReadOnly() and self.projecte is not None
 
+    def _no_es_pot_canviar_idioma(self) -> None:
+        if self.element is None:
+            self.statusBar().showMessage(_("Obre un document per canviar-ne la llengua."), 8000)
+        elif self.editor.isReadOnly():
+            self.statusBar().showMessage(_("El document és tancat: no se'n pot canviar la llengua."), 8000)
+
     def canvia_idioma_corrector(self) -> bool:
-        """Posa a la capçalera del document (`idioma:`) la llengua del diccionari següent, en un
-        sol pas de desfer. Si és la del projecte, en treu la clau: el document la torna a heretar."""
+        """Posa a la capçalera del document (`idioma:`) la llengua següent, en un sol pas de
+        desfer. Si és la del projecte, en treu la clau: el document la torna a heretar."""
         if not self._pot_canviar_idioma():
+            self._no_es_pot_canviar_idioma()
             return False
         nou = corr.idioma_seguent(self._idioma(), list(corr.disponibles()))
         if nou is None:
             self.statusBar().showMessage(_("No hi ha cap diccionari instal·lat."), 8000)
             return False
+        return self._posa_idioma_document(nou)
+
+    def _posa_idioma_document(self, nou: str) -> bool:
+        """`idioma: nou` a la capçalera del document, o sense la clau si és la llengua del projecte."""
         doc = Document.de_text(self.editor.text_cru())
         try:
-            if corr.mateix_diccionari(nou, self._idioma_heretat()):
+            if nou == self._idioma_heretat() or (
+                    nou == corr.llengua(nou) and corr.llengua(nou) == corr.llengua(self._idioma_heretat())):
                 doc.capcalera.treu("idioma")
             else:
                 doc.capcalera.posa("idioma", nou)
@@ -6314,10 +6331,49 @@ class FinestraPrincipal(QMainWindow):
                 e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
             self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
             return False
-        self._substitueix_text(doc.text())
-        self._sincronitza_model()
+        if doc.text() != self.editor.text_cru():
+            self._substitueix_text(doc.text())
+            self._sincronitza_model()
         self.editor.posa_corrector(self._corrector())
         return True
+
+    def tria_idioma(self) -> bool:
+        """Barra d'eines: tria la llengua del corrector, per al document obert o per a tot el projecte."""
+        if self.projecte is None:
+            return False
+        idioma_projecte = (self.projecte.idioma or "").strip()
+        actual = self._idioma() if self.element is not None else idioma_projecte
+        disponibles = list(corr.disponibles())
+        triat = self.demana_idioma(actual, disponibles, idioma_projecte, self._pot_canviar_idioma())
+        if triat is None:
+            return False
+        nou, al_projecte = triat
+        if not nou:
+            return False
+        if not al_projecte:
+            if not self._pot_canviar_idioma():
+                self._no_es_pot_canviar_idioma()
+                return False
+            return self._posa_idioma_document(nou)
+        if nou == idioma_projecte or not self._prepara_operacio():
+            return nou == idioma_projecte
+        try:
+            dp.aplica(self.projecte, {"idioma": nou})
+        except (OSError, ValueError, ConflicteExtern, gestio.CalDesar) as e:
+            self._error_operacio(_("No s'ha pogut canviar la llengua del projecte"), e)
+            return False
+        self._diccionaris.clear()
+        if self.element is not None:
+            self.editor.posa_corrector(self._corrector())
+        return True
+
+    def demana_idioma(self, actual: str, disponibles: list[str], idioma_projecte: str,
+                      pot_document: bool) -> tuple[str, bool] | None:
+        """El diàleg: (llengua, True si és per a tot el projecte), o None."""
+        dialeg = DialegIdioma(actual, disponibles, idioma_projecte, pot_document, self)
+        if dialeg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return dialeg.resultat()
 
     def _afegeix_al_diccionari(self, paraula: str) -> None:
         if self.projecte is None:

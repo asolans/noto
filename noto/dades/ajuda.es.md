@@ -64,10 +64,15 @@ no cambia ningún archivo: lo que lo usaba lo conserva y se muestra como descono
 lista no puede quedar vacía. Fàbula hace lo mismo con la tecla D.
 
 Un documento puede tener otro idioma para el corrector: lo dice el botón de la barra de estado
-(`ca`, `es_ES`…). Un clic (o Mayús+F7) pasa al diccionario siguiente de los instalados y lo
-escribe en la cabecera del documento (`idioma: es_ES`); cuando vuelve al del proyecto, la clave
-desaparece. Se deshace con Ctrl+Z. Con el corrector desactivado (F7), el botón sale en gris y
-también funciona.
+(`ca`, `es`…). Un clic (o Mayús+F7) pasa al idioma siguiente de los que tienen diccionario
+(`ca` es el catalán de Cataluña; `es`, el castellano de España) y lo escribe en la cabecera del
+documento (`idioma: es`); cuando vuelve al del proyecto, la clave desaparece. Se deshace con
+Ctrl+Z. Con el corrector desactivado (F7), el botón sale en gris y también funciona. Una
+variante (`ca_ES-valencia`, `es_MX`) se escribe a mano en `idioma:`.
+
+En la barra de herramientas, el grupo *Idioma* tiene dos botones: uno activa o desactiva el
+corrector (F7) y el otro elige el idioma, para el documento abierto o para todo el proyecto
+(`projecte.md`).
 
 ## Estadísticas
 

@@ -57,7 +57,7 @@ class DiccionarisPropis(unittest.TestCase):
 
 
 class Disponibles(unittest.TestCase):
-    """Els idiomes que es poden triar a la barra d'estat: un per diccionari."""
+    """Els idiomes que es poden triar a la barra d'estat: un per llengua."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -77,15 +77,28 @@ class Disponibles(unittest.TestCase):
         self.carpetes.start()
         self.addCleanup(self.carpetes.stop)
 
-    def test_un_per_fitxer(self):
-        self.assertEqual(corrector.idiomes_disponibles(), ["ca", "en_US", "es_ES"])
+    def test_una_per_llengua(self):
+        self.assertEqual(corrector.idiomes_disponibles(), ["ca", "en", "es"])
+        self.assertEqual(corrector.troba_diccionari("en")[0].name, "en_US.aff")
+        self.assertEqual(corrector.troba_diccionari("es")[0].name, "es_ES.aff")
+
+    def test_variants_en_fitxers_propis(self):
+        """Com al Flatpak: cada variant del castellà és un fitxer, no un enllaç. Surt una sola llengua,
+        i el seu diccionari és el d'Espanya."""
+        d = corrector.carpetes_diccionaris()[0]
+        for nom in ("es_CO", "es_PE", "ca_AD", "en_GB"):
+            for ext in (".aff", ".dic"):
+                (d / f"{nom}{ext}").write_text("", encoding="utf-8", newline="\n")
+        self.assertEqual(corrector.idiomes_disponibles(), ["ca", "en", "es"])
+        self.assertEqual(corrector.troba_diccionari("es")[0].name, "es_ES.aff")
+        self.assertEqual(corrector.troba_diccionari("ca")[0].name, "ca.aff")
 
     def test_seguent(self):
         disp = corrector.idiomes_disponibles()
-        self.assertEqual(corrector.idioma_seguent("ca", disp), "en_US")
-        self.assertEqual(corrector.idioma_seguent("ca_ES", disp), "en_US")  # el mateix diccionari
-        self.assertEqual(corrector.idioma_seguent("es", disp), "ca")  # `es` → es_ES, el darrer
-        self.assertEqual(corrector.idioma_seguent("eo", disp), "ca")  # no n'hi ha: el primer
+        self.assertEqual(corrector.idioma_seguent("ca", disp), "en")
+        self.assertEqual(corrector.idioma_seguent("ca_ES", disp), "en")  # la mateixa llengua
+        self.assertEqual(corrector.idioma_seguent("es_MX", disp), "ca")  # `es`, la darrera
+        self.assertEqual(corrector.idioma_seguent("eo", disp), "ca")  # no n'hi ha: la primera
         self.assertIsNone(corrector.idioma_seguent("ca", []))
 
     def test_nom_amb_guionet(self):
@@ -93,7 +106,7 @@ class Disponibles(unittest.TestCase):
         for ext in (".aff", ".dic"):
             (d / f"ca_ES-valencia{ext}").write_text("", encoding="utf-8", newline="\n")
         self.assertEqual(corrector.troba_diccionari("ca_ES-valencia")[0].name, "ca_ES-valencia.aff")
-        self.assertIn("ca_ES-valencia", corrector.idiomes_disponibles())
+        self.assertNotIn("ca_ES-valencia", corrector.idiomes_disponibles())  # una variant: s'escriu a mà
 
 
 @unittest.skipIf(CATALA is None, "no hi ha Hunspell o el diccionari català")

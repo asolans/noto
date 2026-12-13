@@ -1742,6 +1742,10 @@ msgid "Escriptura"
 msgstr "Escritura"
 
 #: noto/ui/finestra.py
+msgid "Llengua"
+msgstr "Idioma"
+
+#: noto/ui/finestra.py
 msgid "Lateral dret"
 msgstr "Lateral derecho"
 
@@ -1752,6 +1756,14 @@ msgstr "Guarda la composición actual: el documento y el panel de consulta, dón
 #: noto/ui/finestra.py
 msgid "Torna a la composició desada: el document i el panell de consulta, on eres, i les mides dels panells"
 msgstr "Vuelve a la composición guardada: el documento y el panel de consulta, dónde estabas y el tamaño de los paneles"
+
+#: noto/ui/finestra.py
+msgid "Activa o desactiva la correcció ortogràfica mentre s'escriu"
+msgstr "Activa o desactiva la corrección ortográfica mientras se escribe"
+
+#: noto/ui/finestra.py
+msgid "Tria la llengua del corrector, per al document obert o per a tot el projecte"
+msgstr "Elige el idioma del corrector, para el documento abierto o para todo el proyecto"
 
 #: noto/ui/finestra.py
 msgid "Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"
@@ -1968,6 +1980,10 @@ msgstr "Corrector &ortográfico"
 #: noto/ui/finestra.py
 msgid "Canvia la &llengua del corrector"
 msgstr "Cambia el &idioma del corrector"
+
+#: noto/ui/finestra.py
+msgid "Tria la llen&gua del corrector…"
+msgstr "&Elegir el idioma del corrector…"
 
 #: noto/ui/finestra.py
 msgid "Perm&et editar el capítol tancat…"
@@ -3733,8 +3749,8 @@ msgstr "&Abrir el capítulo…"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "Un clic (o Maj+F7) passa a la del diccionari següent ({}) i l'escriu a la capçalera del document (idioma:)."
-msgstr "Un clic (o Mayús+F7) pasa al del diccionario siguiente ({}) y lo escribe en la cabecera del documento (idioma:)."
+msgid "Un clic (o Maj+F7) passa a la llengua següent ({}) i l'escriu a la capçalera del document (idioma:)."
+msgstr "Un clic (o Mayús+F7) pasa al idioma siguiente ({}) y lo escribe en la cabecera del documento (idioma:)."
 
 #: noto/ui/finestra.py
 msgid "Llengua del document. El corrector és apagat (F7)."
@@ -3750,8 +3766,20 @@ msgid "Llengua del corrector."
 msgstr "Idioma del corrector."
 
 #: noto/ui/finestra.py
+msgid "Obre un document per canviar-ne la llengua."
+msgstr "Abre un documento para cambiar su idioma."
+
+#: noto/ui/finestra.py
+msgid "El document és tancat: no se'n pot canviar la llengua."
+msgstr "El documento está cerrado: no se puede cambiar su idioma."
+
+#: noto/ui/finestra.py
 msgid "No hi ha cap diccionari instal·lat."
 msgstr "No hay ningún diccionario instalado."
+
+#: noto/ui/finestra.py
+msgid "No s'ha pogut canviar la llengua del projecte"
+msgstr "No se ha podido cambiar el idioma del proyecto"
 
 #: noto/ui/finestra.py
 msgid "No s'ha pogut afegir la paraula"
@@ -4689,6 +4717,27 @@ msgstr "Tema fósforo"
 #: noto/ui/temes.py
 msgid "Tema WordPerfect"
 msgstr "Tema WordPerfect"
+
+#: noto/ui/tria_idioma.py
+msgid "Llengua del corrector"
+msgstr "Idioma del corrector"
+
+#: noto/ui/tria_idioma.py
+msgid "Només aquest document"
+msgstr "Solo este documento"
+
+#: noto/ui/tria_idioma.py
+#, python-brace-format
+msgid "Tot el projecte (ara: {})"
+msgstr "Todo el proyecto (ahora: {})"
+
+#: noto/ui/tria_idioma.py
+msgid "Al projecte, els documents que en diuen una de pròpia (idioma:) la conserven."
+msgstr "En el proyecto, los documentos que indican uno propio (idioma:) lo conservan."
+
+#: noto/ui/tria_idioma.py
+msgid "Llengua:"
+msgstr "Idioma:"
 
 #: noto/ui/versions.py
 #, python-brace-format

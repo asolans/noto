@@ -372,18 +372,18 @@ class Finestra(BaseFinestra):
         b = self.f.b_idioma
         self.assertTrue(b.isVisibleTo(self.f))
         self.assertTrue(b.text().startswith("ca"))
-        with mock.patch.object(corrector, "disponibles", lambda: ("ca", "es_ES")):
+        with mock.patch.object(corrector, "disponibles", lambda: ("ca", "es")):
             b.click()
-            self.assertEqual(Document.de_text(self.f.editor.text_cru()).capcalera.text_de("idioma"), "es_ES")
-            self.assertTrue(b.text().startswith("es_ES"))
-            self.assertIs(self.f.editor.ressaltador.corrector, self.f._diccionaris["es_ES"])
+            self.assertEqual(Document.de_text(self.f.editor.text_cru()).capcalera.text_de("idioma"), "es")
+            self.assertTrue(b.text().startswith("es"))
+            self.assertIs(self.f.editor.ressaltador.corrector, self.f._diccionaris["es"])
             self.f.accions["idioma_corrector"].trigger()  # torna al del projecte: sense clau
             self.assertEqual(self.f.editor.text_cru(), original)
             self.assertTrue(b.text().startswith("ca"))
             self.f.editor.undo()  # Ctrl+Z: el corrector la segueix en el recompte
             self.f._recompta()
-            self.assertTrue(b.text().startswith("es_ES"))
-            self.assertIs(self.f.editor.ressaltador.corrector, self.f._diccionaris["es_ES"])
+            self.assertTrue(b.text().startswith("es"))
+            self.assertIs(self.f.editor.ressaltador.corrector, self.f._diccionaris["es"])
             # un capítol tancat no es toca
             self.f.editor.setReadOnly(True)
             text = self.f.editor.text_cru()
@@ -395,12 +395,44 @@ class Finestra(BaseFinestra):
         self.assertTrue(b.isVisibleTo(self.f))
         self.assertIn("apagat", b.toolTip())
         self.assertIsNone(self.f.editor.ressaltador.corrector)
-        with mock.patch.object(corrector, "disponibles", lambda: ("ca", "es_ES")):
+        with mock.patch.object(corrector, "disponibles", lambda: ("ca", "es")):
             b.click()
         self.assertEqual(b.text(), "ca")
         self.assertEqual(self.f.editor.text_cru(), original)
         self.f.tanca_document()
         self.assertFalse(b.isVisibleTo(self.f))
+
+        self.f._canvia_preferencia("corrector", True)
+
+    def test_tria_la_llengua_a_la_barra_d_eines(self):
+        """El botó de la barra d'eines: la llengua per al document (idioma: a la capçalera) o
+        per al projecte (projecte.md); el document que en diu una de pròpia la conserva."""
+        from noto.nucli.document import Document
+
+        self.assertIn("tria_idioma", self.f.botons_barra)
+        self.assertIn("corrector", self.f.botons_barra)
+        c = self.capitol("5-proleg.md")
+        self.f.obre_element(c)
+        original = self.f.editor.text_cru()
+        demanats = []
+        self.f.demana_idioma = lambda *a: demanats.append(a) or ("es_MX", False)
+        self.assertTrue(self.f.tria_idioma())
+        self.assertEqual(demanats[0][2], "ca")  # la del projecte
+        self.assertEqual(Document.de_text(self.f.editor.text_cru()).capcalera.text_de("idioma"), "es_MX")
+        self.f.demana_idioma = lambda *a: ("ca", False)  # la del projecte: sense clau
+        self.assertTrue(self.f.tria_idioma())
+        self.assertEqual(self.f.editor.text_cru(), original)
+        # Per al projecte: projecte.md canvia, i el document l'hereta.
+        self.f.demana_idioma = lambda *a: ("es", True)
+        self.assertTrue(self.f.tria_idioma())
+        self.assertEqual(self.f.projecte.idioma, "es")
+        self.assertIn("idioma: es", (self.projecte / "projecte.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.f._idioma(), "es")
+        # Un capítol tancat no es toca, però el projecte sí.
+        self.f.editor.setReadOnly(True)
+        self.f.demana_idioma = lambda *a: ("en", False)
+        self.assertFalse(self.f.tria_idioma())
+        self.f.editor.setReadOnly(False)
 
     def test_menu_marques(self):
         c = self.capitol("5-proleg.md")
@@ -1425,7 +1457,7 @@ class GestioDelProjecte(BaseFinestra):
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
                                  ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
-                             ["maquina_escriure", "enfocament"], ["metadades"]])
+                             ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())

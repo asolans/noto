@@ -30,7 +30,9 @@ NOMS_BIBLIOTECA = [
 ]
 DICCIONARI_PERSONAL = "diccionari.txt"
 DICCIONARIS_PROPIS = Path(__file__).resolve().parents[1] / "dades" / "diccionaris"
-_ALTERNATIVES = {"ca": ["ca", "ca_ES"], "es": ["es_ES", "es"]}
+# La variant de cada llengua quan el document només en diu el codi (`ca`, `es`, `en`): el
+# català de Catalunya i el castellà d'Espanya, no la primera de la llista (§10).
+_ALTERNATIVES = {"ca": ["ca", "ca_ES"], "es": ["es_ES", "es"], "en": ["en_US", "en_GB", "en"]}
 
 # Una paraula: lletres, amb apòstrofs, guionets i punts volats al mig.
 RE_PARAULA = re.compile(r"[^\W\d_]+(?:['’·\-][^\W\d_]+)*'?")
@@ -104,7 +106,8 @@ def troba_diccionari(idioma: str) -> tuple[Path, Path] | None:
     idioma = idioma.strip()
     base = idioma.replace("-", "_").split("_")[0].lower()
     # Tal com és primer (`ca_ES-valencia`), després amb `_` (`en-GB` → `en_GB`).
-    noms = list(dict.fromkeys([idioma, idioma.replace("-", "_"), *_ALTERNATIVES.get(base, [])]))
+    alternatives = _ALTERNATIVES.get(base, [base, f"{base}_{base.upper()}"])
+    noms = list(dict.fromkeys([idioma, idioma.replace("-", "_"), *alternatives]))
     for carpeta in carpetes_diccionaris():
         for nom in noms:
             aff, dic = carpeta / f"{nom}.aff", carpeta / f"{nom}.dic"
@@ -126,22 +129,22 @@ def disponibles() -> tuple[str, ...]:
     return tuple(idiomes_disponibles())
 
 
+def llengua(idioma: str) -> str:
+    """El codi de la llengua, sense la variant: `ca_ES-valencia` → `ca`, `en-GB` → `en`."""
+    return idioma.strip().replace("-", "_").split("_")[0].lower()
+
+
 def idiomes_disponibles() -> list[str]:
-    """Els idiomes que tenen diccionari, un per fitxer: els noms que apunten al mateix
-    diccionari (`ca_ES` → `ca`, `es_MX` → `es_ES`) en surten una sola vegada, amb el nom del
-    fitxer real. Un nom d'una carpeta que té prioritat amaga el mateix nom de les altres."""
-    trobats: dict[Path, str] = {}
-    vistos: set[str] = set()
+    """Les llengües que tenen diccionari, una per llengua i pel codi curt (`ca`, `en`, `es`):
+    el diccionari és el que en dona `troba_diccionari` (el català de Catalunya, el castellà
+    d'Espanya…). Les variants (`es_MX`, `ca_ES-valencia`) no hi surten: n'hi pot haver
+    vint, i qui les vol les escriu a `idioma:`."""
+    llengues: set[str] = set()
     for carpeta in carpetes_diccionaris():
-        for aff in sorted(carpeta.glob("*.aff")):
-            nom = aff.stem
-            if nom in vistos or not aff.is_file() or not aff.with_suffix(".dic").is_file():
-                continue
-            vistos.add(nom)
-            real = _real(aff)
-            if real not in trobats or nom == real.stem:
-                trobats[real] = nom
-    return sorted(set(trobats.values()), key=str.lower)
+        for aff in carpeta.glob("*.aff"):
+            if aff.is_file() and aff.with_suffix(".dic").is_file():
+                llengues.add(llengua(aff.stem))
+    return sorted((l for l in llengues if l and troba_diccionari(l) is not None), key=str.lower)
 
 
 def mateix_diccionari(a: str, b: str) -> bool:
@@ -154,12 +157,12 @@ def mateix_diccionari(a: str, b: str) -> bool:
 
 
 def idioma_seguent(actual: str, disponibles: list[str]) -> str | None:
-    """El que ve després d'`actual` a `disponibles` (en cercle), o el primer si `actual` no hi
-    és. None si no n'hi ha cap."""
+    """La llengua que ve després de la d'`actual` a `disponibles` (en cercle; `es_MX` és
+    `es`), o la primera si no hi és. None si no n'hi ha cap."""
     if not disponibles:
         return None
     for i, nom in enumerate(disponibles):
-        if mateix_diccionari(nom, actual):
+        if llengua(nom) == llengua(actual):
             return disponibles[(i + 1) % len(disponibles)]
     return disponibles[0]
 

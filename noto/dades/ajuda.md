@@ -63,10 +63,14 @@ no canvia cap fitxer: el que el feia servir el conserva i es mostra com a descon
 llista no pot quedar buida. Fàbula fa el mateix amb la tecla D.
 
 Un document pot tenir una altra llengua per al corrector: la diu el botó de la barra d'estat
-(`ca`, `es_ES`…). Un clic (o Maj+F7) passa al diccionari següent dels que hi ha instal·lats i
-l'escriu a la capçalera del document (`idioma: es_ES`); quan torna a la del projecte, la clau
-se'n va. Es desfà amb Ctrl+Z. Amb el corrector apagat (F7), el botó surt en gris i també
-funciona.
+(`ca`, `es`…). Un clic (o Maj+F7) passa a la llengua següent de les que tenen diccionari
+(`ca` és el català de Catalunya; `es`, el castellà d'Espanya) i l'escriu a la capçalera del
+document (`idioma: es`); quan torna a la del projecte, la clau se'n va. Es desfà amb Ctrl+Z.
+Amb el corrector apagat (F7), el botó surt en gris i també funciona. Una variant
+(`ca_ES-valencia`, `es_MX`) s'escriu a mà a `idioma:`.
+
+A la barra d'eines, el grup *Llengua* té dos botons: un activa o desactiva el corrector
+(F7) i l'altre tria la llengua, per al document obert o per a tot el projecte (`projecte.md`).
 
 ## Estadístiques
 
