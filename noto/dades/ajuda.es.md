@@ -157,6 +157,15 @@ del vault, en árbol, con cuántas veces salen. Se pueden ordenar alfabéticamen
 frecuencia, y la casilla de arriba las filtra. Haz clic en una (o Intro) y la búsqueda en
 todo el proyecto muestra dónde sale. ↻ vuelve a mirar el vault.
 
+## Esquema del documento
+
+*Ver → Esquema del documento* (Ctrl+Alt+O) muestra en el lateral derecho los títulos del
+documento abierto (`#`, `##`, `###`…), anidados, con las palabras de cada sección. En un
+capítulo, las escenas (`###`) también salen. La sección donde está el cursor queda marcada.
+Un clic lleva el editor al título (con las flechas recorres el documento sin salir de la
+lista); el doble clic o Intro van allí. ⊞ y ⊟ despliegan y pliegan todo el árbol, y la
+casilla de arriba filtra los títulos.
+
 ## Línea temporal
 
 En el outliner, el botón *Línea temporal* pone las escenas por la fecha de la historia (el

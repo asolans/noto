@@ -44,6 +44,7 @@ from ..nucli import anotacions as an
 from ..nucli import aparicions as apr
 from ..nucli import mencions as mn
 from ..nucli import etiquetes as etq
+from ..nucli import esquema as esq
 from ..nucli import escenes_ops as eo
 from ..nucli import corrector as corr
 from ..nucli import compilacio as comp
@@ -93,6 +94,7 @@ from .aparicions import PanellAparicions
 from .lateral_dret import LateralDret
 from .mencions import PanellMencions
 from .etiquetes import PanellEtiquetes
+from .esquema import PanellEsquema
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -163,6 +165,7 @@ AMPLADA_PANELL = 300
 # (per defecte), `icones_i_text` o `text`.
 # Els panells del lateral dret (la clau també es desa a `finestra/panell_dret`).
 PANELL_METADADES, PANELL_MENCIONS, PANELL_ETIQUETES = "metadades", "mencions", "etiquetes"
+PANELL_ESQUEMA = "esquema"
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
@@ -389,6 +392,12 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.cerca.connect(self._cerca_etiqueta)
         self.etiquetes.tanca.connect(self.editor.setFocus)
         self._t_marques.timeout.connect(lambda: self._etiquetes_visibles() and self.etiquetes.refes())
+        self.esquema = PanellEsquema()
+        self._cau_esquema: tuple[str, esq.Esquema] | None = None  # (text, esquema) del document obert
+        self.esquema.font_esquema = self._esquema_de
+        self.esquema.ves.connect(self._ves_a_linia)
+        self.esquema.tanca.connect(self.editor.setFocus)
+        self._t_marques.timeout.connect(lambda: self._esquema_visible() and self._refes_esquema())
         self.esquerra = QStackedWidget()
         self.esquerra.addWidget(self.arbre)
         self.esquerra.addWidget(self.cerca_projecte)
@@ -453,6 +462,7 @@ class FinestraPrincipal(QMainWindow):
                           _("Mencions: els enllaços que porten al document i on se'n parla sense enllaç"))
         self.dret.afegeix(PANELL_ETIQUETES, self.etiquetes, "etiquetes",
                           _("Etiquetes del projecte i del vault"))
+        self.dret.afegeix(PANELL_ESQUEMA, self.esquema, "esquema", _("Esquema: els títols del document"))
         self.dret.posa(config().value("finestra/panell_dret", PANELL_METADADES, str) or PANELL_METADADES)
         self.dret.canviat.connect(self._panell_dret_canviat)
         self.divisor.addWidget(self.dret)
@@ -497,6 +507,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_panell = QTimer(self, singleShot=True, interval=ESPERA_PANELL_MS)
         self._t_panell.timeout.connect(self.actualitza_panell)
         self.editor.cursorPositionChanged.connect(self._t_panell.start)
+        self.editor.cursorPositionChanged.connect(self._marca_esquema)
 
         # P3: el fitxer obert es vigila, i també es comprova en tornar a la finestra.
         self._vigilant = QFileSystemWatcher(self)
@@ -824,6 +835,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_panell = accio(
             "metadades", _("&Panell lateral dret (metadades, mencions)"), ["F9"], self._mostra_panell, vista, checkable=True
         )
+        accio("esquema", _("Esque&ma del document"), ["Ctrl+Alt+O"], lambda: self.mostra_esquema(), vista)
         self.a_consulta = accio(
             "consulta", _("Panell de co&nsulta"), [], self._mostra_consulta, vista, checkable=True
         )
@@ -1441,6 +1453,8 @@ class FinestraPrincipal(QMainWindow):
         config().setValue("finestra/panell_dret", clau)
         if clau == PANELL_METADADES:
             self.actualitza_panell()
+        elif clau == PANELL_ESQUEMA and self.dret.isVisible():
+            self._refes_esquema()
         elif clau == PANELL_ETIQUETES and self.dret.isVisible() and self.projecte is not None:
             self.etiquetes.refes(rellegeix=True)
         elif clau == PANELL_MENCIONS and self.dret.isVisible() and not self._posant_mencions:
@@ -1740,6 +1754,53 @@ class FinestraPrincipal(QMainWindow):
         només surt al vault, s'hi cerca."""
         self.mostra_cerca_projecte(etq.PREFIX_CONSULTA + cami,
                                    ambit=cp.VAULT if nomes_vault and self.vault is not None else cp.TOT)
+
+    # ------------------------------------------------------------ esquema del document (§31)
+
+    def mostra_esquema(self) -> PanellEsquema:
+        """Ctrl+Alt+O: els títols del document obert, al lateral dret."""
+        self.mostra_panell_dret(PANELL_ESQUEMA)
+        self.esquema.comenca()
+        self._marca_esquema()
+        return self.esquema
+
+    def _esquema_visible(self) -> bool:
+        return self.dret.actual() == PANELL_ESQUEMA and self.esquema.isVisible()
+
+    def _esquema_de(self):
+        """(títol, esquema) del document de l'editor, o None si no n'hi ha cap obert."""
+        if self.element is None:
+            return None
+        text = self.editor.text_cru()
+        if self._cau_esquema is None or self._cau_esquema[0] != text:
+            self._cau_esquema = (text, esq.troba(text))
+        nom = self._nom_de_font(self.element.cami) if isinstance(self.element, vlt.NotaVault) else self.element.titol
+        return nom, self._cau_esquema[1]
+
+    def _refes_esquema(self) -> None:
+        self.esquema.refes()
+        self._marca_esquema()
+
+    def _marca_esquema(self) -> None:
+        """La secció on és el cursor, marcada al panell."""
+        if self._esquema_visible() and self.element is not None:
+            self.esquema.marca_linia(self.editor.textCursor().blockNumber())
+
+    def _ves_a_linia(self, linia: int, focus: bool) -> None:
+        """Porta l'editor a l'inici de la línia `linia` (un títol de l'esquema)."""
+        if self.element is None:
+            return
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        bloc = self.editor.document().findBlockByNumber(linia)
+        if not bloc.isValid():
+            return
+        cursor = self.editor.textCursor()
+        cursor.setPosition(bloc.position())
+        self.editor.setTextCursor(cursor)
+        self.editor.centerCursor()
+        if focus:
+            self.editor.setFocus()
 
     def _nom_de_font(self, font: "Element | Path") -> str:
         if isinstance(font, Path):
@@ -2602,6 +2663,8 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
+        self.esquema.oblida()
+        self._cau_esquema = None
         if self._etiquetes_visibles():  # quan s'acabi d'obrir
             QTimer.singleShot(0, lambda: self._etiquetes_visibles() and self.etiquetes.refes(rellegeix=True))
         self.consulta.buida()  # era d'un altre projecte
@@ -3577,6 +3640,8 @@ class FinestraPrincipal(QMainWindow):
             self.mencions.refes()
         if self._etiquetes_visibles():
             self.etiquetes.refes()
+        if self._esquema_visible():
+            self._refes_esquema()
         self._ajusta_centre()
         self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
@@ -3631,6 +3696,8 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
+        self.esquema.oblida()
+        self._cau_esquema = None
         self.consulta.buida()
         self.consulta.buida_historial()
         self.consulta.hide()
@@ -5260,6 +5327,8 @@ class FinestraPrincipal(QMainWindow):
         self.actualitza_panell()
         if self._mencions_visibles() and not self._obrint_mencio:
             self._t_mencions.start()
+        if self._esquema_visible():
+            self._refes_esquema()
         if d_on is not None and not self._per_historial:
             self._enrere.append(d_on)
             del self._enrere[:-MAX_HISTORIAL]
@@ -6756,7 +6825,7 @@ class FinestraPrincipal(QMainWindow):
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
         if (self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles()
-                or self._etiquetes_visibles()):
+                or self._etiquetes_visibles() or self._esquema_visible()):
             self._t_marques.start()
         self._actualitza_titol()
 

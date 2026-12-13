@@ -7447,6 +7447,75 @@ class ClausDeSincronia(unittest.TestCase):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class EsquemaDelDocument(BaseVault):
+    """L'esquema del document obert, al lateral dret (§31)."""
+
+    def files(self, p):
+        from PySide6.QtWidgets import QTreeWidgetItemIterator
+        resultat, it = [], QTreeWidgetItemIterator(p.llista)
+        while it.value():
+            item = it.value()
+            nivell, pare = 0, item.parent()
+            while pare is not None:
+                nivell, pare = nivell + 1, pare.parent()
+            if not item.isHidden():
+                resultat.append(("  " * nivell + item.text(0), item.text(1)))
+            it += 1
+        return resultat
+
+    def test_capitol_segueix_el_cursor_i_hi_va(self):
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        c = self.capitol("30-consectetur.md")
+        self.f.obre_element(c)
+        p = self.f.mostra_esquema()
+        self.assertEqual(self.f.dret.actual(), "esquema")
+        self.assertEqual(p.titol.text(), f"Esquema de «{c.titol}»")
+        files = self.files(p)
+        # Les escenes `###` també hi són, dins del títol del capítol.
+        self.assertEqual([f[0] for f in files], ["Consectetur adipiscing", "  Ut enim", "  Quis autem"])
+        # Anar-hi: l'editor va a la línia del títol; el clic no treu el teclat de la llista.
+        p.llista.setFocus()
+        p._ves(p.item_de(2), focus=False)
+        bloc = self.f.editor.textCursor().block()
+        self.assertEqual(bloc.text(), "### Quis autem")
+        self.assertIs(p.llista.currentItem(), p.item_de(2))  # segueix el cursor
+        p._ves(p.item_de(1), focus=True)
+        self.assertTrue(self.f.editor.hasFocus())
+        self.assertEqual(self.f.editor.textCursor().block().text(), "### Ut enim")
+        # Escriure un títol nou: en aturar-se, la llista es refà.
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClick(self.f.editor, Qt.Key.Key_Return)
+        QTest.keyClicks(self.f.editor, "## Nou titol")
+        self.assertTrue(self.f._t_marques.isActive())
+        self.f._t_marques.timeout.emit()
+        self.assertIn("Nou titol", [f[0].strip() for f in self.files(p)])
+        self.assertEqual(p.llista.currentItem().text(0), "Nou titol")
+        # Plegar i filtrar.
+        p.plega_tot()
+        self.assertFalse(p.llista.topLevelItem(0).isExpanded())
+        self.f._t_marques.timeout.emit()  # refer no torna a desplegar el que s'ha plegat
+        self.assertFalse(p.llista.topLevelItem(0).isExpanded())
+        p.desplega_tot()
+        p.filtre.setText("QUIS")
+        p.aplica_filtre()
+        self.assertEqual([f[0] for f in self.files(p)], ["Consectetur adipiscing", "  Quis autem"])
+
+    def test_nota_del_vault_i_sense_document(self):
+        self.f.show()
+        (self.vault / "Idea.md").write_text("# Idea\n\nU.\n\n## Dues\n\nDos tres.\n", encoding="utf-8", newline="\n")
+        self.tria()
+        p = self.f.mostra_esquema()
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md")))
+        self.assertEqual(self.files(p), [("Idea", "3"), ("  Dues", "2")])
+        self.assertEqual(p.resum.text(), "2 títols · 3 paraules")
+        self.f.tanca_document()
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class EtiquetesDelProjecte(BaseVault):
     """El panell d'etiquetes del lateral dret i la cerca `tag:` (§30)."""
 
@@ -7584,7 +7653,7 @@ class MencionsDelDocument(BaseVault):
 
         d = self.f.dret
         self.f.show()
-        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes"])
+        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "esquema"])
         self.f.mostra_panell_dret("metadades")
         self.assertTrue(self.f.panell.isVisible())
         self.assertIsNone(self.f.mencions.objectiu)

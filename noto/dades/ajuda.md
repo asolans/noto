@@ -152,6 +152,15 @@ vault, en arbre, amb quantes vegades surten. Es poden ordenar alfabèticament o 
 freqüència, i la casella de dalt les filtra. Fes clic en una (o Retorn) i la cerca a tot el
 projecte en mostra on surt. ↻ torna a mirar el vault.
 
+## Esquema del document
+
+*Visualitza → Esquema del document* (Ctrl+Alt+O) mostra al lateral dret els títols del
+document obert (`#`, `##`, `###`…), niats, amb les paraules de cada secció. En un capítol, les
+escenes (`###`) també hi surten. La secció on és el cursor queda marcada. Un clic porta
+l'editor al títol (amb les fletxes recorres el document sense sortir de la llista); el doble
+clic o Retorn hi van. ⊞ i ⊟ despleguen i pleguen tot l'arbre, i la casella de dalt filtra els
+títols.
+
 ## Línia temporal
 
 A l'outliner, el botó *Línia temporal* posa les escenes per la data de la història (la

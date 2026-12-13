@@ -110,7 +110,7 @@ msgstr "objetivo: {} palabras"
 msgid "data límit: {}"
 msgstr "fecha límite: {}"
 
-#: noto/cli.py noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/outliner.py noto/ui/versions.py
+#: noto/cli.py noto/ui/esquema.py noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/outliner.py noto/ui/versions.py
 #, python-brace-format
 msgid "{} paraula"
 msgid_plural "{} paraules"
@@ -1281,6 +1281,38 @@ msgstr "Crear una &idea…"
 msgid "&Porta la selecció al projecte…"
 msgstr "&Llevar la selección al proyecto…"
 
+#: noto/ui/esquema.py
+msgid "Esquema"
+msgstr "Esquema"
+
+#: noto/ui/esquema.py
+msgid "Desplega-ho tot"
+msgstr "Desplegarlo todo"
+
+#: noto/ui/esquema.py
+msgid "Plega-ho tot"
+msgstr "Plegarlo todo"
+
+#: noto/ui/esquema.py
+msgid "Filtra els títols"
+msgstr "Filtra los títulos"
+
+#: noto/ui/esquema.py
+#, python-brace-format
+msgid "Esquema de «{}»"
+msgstr "Esquema de «{}»"
+
+#: noto/ui/esquema.py
+#, python-brace-format
+msgid "{} títol"
+msgid_plural "{} títols"
+msgstr[0] "{} título"
+msgstr[1] "{} títulos"
+
+#: noto/ui/esquema.py
+msgid "El document no té cap títol."
+msgstr "El documento no tiene ningún título."
+
 #: noto/ui/estadistiques.py
 msgid "Els darrers 30 dies"
 msgstr "Los últimos 30 días"
@@ -1954,6 +1986,10 @@ msgid "Etiquetes del projecte i del vault"
 msgstr "Etiquetas del proyecto y del vault"
 
 #: noto/ui/finestra.py
+msgid "Esquema: els títols del document"
+msgstr "Esquema: los títulos del documento"
+
+#: noto/ui/finestra.py
 msgid "&Fitxer"
 msgstr "&Archivo"
 
@@ -2357,6 +2393,10 @@ msgstr "Á&rbol del proyecto"
 #: noto/ui/finestra.py
 msgid "&Panell lateral dret (metadades, mencions)"
 msgstr "&Panel lateral derecho (metadatos, menciones)"
+
+#: noto/ui/finestra.py
+msgid "Esque&ma del document"
+msgstr "Esque&ma del documento"
 
 #: noto/ui/finestra.py
 msgid "Panell de co&nsulta"
