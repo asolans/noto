@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .esquema import buida
 from ..i18n import _, ngettext
 from ..nucli import etiquetes as et
 
@@ -94,7 +95,7 @@ class PanellEtiquetes(QWidget):
 
     def oblida(self) -> None:
         self.recomptes = {}
-        self.llista.clear()
+        buida(self.llista)
         self.resum.clear()
 
     def refes(self, rellegeix: bool = False) -> None:
@@ -111,7 +112,7 @@ class PanellEtiquetes(QWidget):
         actual = actual.data(0, ROL) if actual is not None else None
         oberts = self._oberts()
         nodes = et.filtra(et.ordena(et.arbre(self.recomptes), self.ordre.currentData()), self.filtre.text())
-        self.llista.clear()
+        buida(self.llista)
         filtrant = bool(self.filtre.text().strip())
         seleccio = []
 

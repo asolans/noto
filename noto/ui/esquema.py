@@ -43,6 +43,13 @@ ESPERA_FILTRE_MS = 120
 Font = Callable[[], "tuple[str, es.Esquema] | None"]
 
 
+def buida(llista: QTreeWidget) -> None:
+    """Treu tots els elements, com `clear()`. Amb PySide6 6.12, `clear()` d'un arbre amb
+    fills petava (segfault a `~QTreeWidgetItem`) en refer-lo després de moure una secció; treure
+    les files pel model no passa pel codi de PySide que ho fa."""
+    llista.model().removeRows(0, llista.topLevelItemCount())
+
+
 def _paraules(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
@@ -117,7 +124,7 @@ class PanellEsquema(QWidget):
         self.esquema = es.Esquema()
         self._clau = None
         self._plegats.clear()
-        self.llista.clear()
+        buida(self.llista)
         self.resum.clear()
         self.titol.setText(_("Esquema"))
 
@@ -137,7 +144,7 @@ class PanellEsquema(QWidget):
         self._clau = clau
         self.titol.setText(_("Esquema de «{}»").format(nom))
         self.llista.blockSignals(True)
-        self.llista.clear()
+        buida(self.llista)
         pila: list[tuple[int, QTreeWidgetItem]] = []
         for i, t in enumerate(esquema.titols):
             item = QTreeWidgetItem([t.text or "—", _paraules(t.paraules)])
