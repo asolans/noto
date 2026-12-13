@@ -162,11 +162,14 @@ def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S, des_de_zero: bool =
         "echo $$ > .vigila.pid; "
         f"f={n}; v={v}; n=0; "
         "while :; do "
+        # `tancat` es mira abans que el document: Phileas desa i després surt, i un desat fet
+        # entre les dues mirades no s'ha de perdre (Noto no recull res en rebre NOTO-FI).
+        "t=0; [ -f tancat ] && t=1; "
         "if [ -f \"$f\" ] && ! cmp -s \"$f\" \"$v\"; then "
         "cp \"$f\" .vist.tmp && mv .vist.tmp \"$v\" || exit 1; "
         "echo \"NOTO-DOC $(($(wc -c < \"$v\")))\" && cat \"$v\" || exit 0; "
         "fi; "
-        "if [ -f tancat ]; then echo NOTO-FI; exit 0; fi; "
+        "if [ $t = 1 ]; then echo NOTO-FI; exit 0; fi; "
         "n=$((n + 1)); "
         f"if [ $n -ge {int(viu_s)} ]; then echo NOTO-VIU || exit 0; n=0; fi; "
         "sleep 1; "
