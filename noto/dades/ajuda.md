@@ -302,6 +302,9 @@ carpeta (Supr): va a la paperera, la del sistema o la `.trash/` del vault, com h
 *Canvia el nom* (F2) canvia el d'un fitxer o d'una carpeta (l'extensió es conserva), i
 arrossegar-los a una altra carpeta els hi mou; en tots dos casos, Noto actualitza els enllaços
 que hi portaven, com Obsidian.
+Amb Ctrl+clic o Maj+clic es poden triar diversos fitxers i carpetes del vault (només del vault):
+es poden arrossegar junts i, amb el botó dret, *Mou a…* els porta a la carpeta que es tria i
+*Crea una subcarpeta amb els elements…* els aplega en una carpeta nova.
 El que s'afegeix, es retira o canvia de nom al vault des de fora (Obsidian, el gestor de
 fitxers) surt a l'arbre tot sol, sense tornar a obrir Noto.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.

@@ -5576,6 +5576,165 @@ class MoureAlVault(BaseVault):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class MoureDiversesAlVault(BaseVault):
+    """Triar diverses entrades del vault i moure-les juntes (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Arxiu").mkdir()
+        self.avisos = []
+        self.f.avisa_no_es_pot_moure = self.avisos.append
+        self.preguntes = []
+        self.f.pregunta_mou_diverses_amb_enllacos = lambda n, afectats: self.preguntes.append(
+            (n, [(e.text, e.nou) for e in afectats])) or True
+        self.tria()
+        self.f.show()
+
+    def item(self, relatiu):
+        item = self.f._item_del_vault(self.vault / relatiu)
+        self.assertIsNotNone(item, relatiu)
+        return item
+
+    def clica(self, item, modificadors=None):
+        from PySide6.QtCore import Qt
+        arbre = self.f.arbre
+        arbre.scrollToItem(item)
+        QTest.mouseClick(arbre.viewport(), Qt.MouseButton.LeftButton,
+                         modificadors or Qt.KeyboardModifier.NoModifier, arbre.visualItemRect(item).center())
+
+    def tria_files(self, *relatius):
+        self.f.arbre.clearSelection()
+        self.f.arbre.setCurrentItem(self.item(relatius[0]))
+        for r in relatius[1:]:
+            self.item(r).setSelected(True)
+
+    def noms(self, entrades):
+        return [e.cami.relative_to(self.vault).as_posix() for e in entrades]
+
+    def test_ctrl_i_maj_trien_nomes_al_vault(self):
+        from PySide6.QtCore import Qt
+        Ctrl, Maj = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier
+        self.item("Fonts").setExpanded(True)
+        self.clica(self.item("Idea.md"))
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")  # el clic sol obre la nota
+        self.clica(self.item("Fonts/Llibre.md"), Ctrl)
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")  # amb Ctrl, només tria
+        self.assertEqual(self.noms(self.f.arbre.seleccionades_vault()), ["Fonts/Llibre.md", "Idea.md"])
+        self.clica(self.item("Arxiu"), Ctrl)
+        self.assertFalse(self.item("Arxiu").isExpanded() and self.item("Arxiu").childCount() > 1)
+        self.assertEqual(len(self.f.arbre.seleccionades_vault()), 3)
+        # Una carpeta triada inclou el que té a dins.
+        self.clica(self.item("Fonts"), Ctrl)
+        self.assertEqual(self.noms(self.f.arbre.seleccionades_vault()), ["Arxiu", "Fonts", "Idea.md"])
+        # Un capítol amb Ctrl es tria sol: fora del vault, una sola fila.
+        capitol = self.f.arbre.manuscrit().child(0)
+        self.clica(capitol, Ctrl)
+        self.assertEqual(self.f.arbre.selectedItems(), [capitol])
+        self.assertEqual(self.f.arbre.seleccionades_vault(), [])
+        # Maj des d'un capítol cap al vault, tampoc.
+        self.clica(self.item("Idea.md"), Maj)
+        self.assertEqual(self.f.arbre.selectedItems(), [self.item("Idea.md")])
+        # Maj dins del vault: el tram.
+        self.clica(self.item("Fonts/Llibre.md"), Maj)
+        self.assertGreater(len(self.f.arbre.seleccionades_vault()), 1)
+
+    def test_el_menu_de_diverses(self):
+        self.tria_files("Idea.md", "Fonts/Article.pdf")
+        accions = [a.text() for a in self.f.menu_arbre().actions() if not a.isSeparator()]
+        self.assertEqual(accions, ["&Mou a…", "Crea una &subcarpeta amb els elements…"])
+        self.tria_files("Idea.md")  # una sola: el menú de sempre
+        self.assertIn("Canvia el &nom…", [a.text().split("\t")[0] for a in self.f.menu_arbre().actions()])
+
+    def test_mou_a(self):
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_text("[[Fonts/Llibre]] i [foto](../Fonts/sub/foto.png)", encoding="utf-8", newline="\n")
+        self.item("Fonts/sub")
+        self.tria_files("Fonts/Llibre.md", "Fonts/sub", "Idea.md")
+        entrades = self.f.arbre.seleccionades_vault()
+        demanades = []
+        self.f.demana_carpeta_vault = lambda e: demanades.append(self.noms(e)) or self.vault / "Arxiu"
+        self.assertTrue(self.f.mou_seleccio_vault(entrades))
+        self.assertEqual(demanades, [["Fonts/sub", "Fonts/Llibre.md", "Idea.md"]])
+        for r in ("Arxiu/Llibre.md", "Arxiu/sub/foto.png", "Arxiu/Idea.md"):
+            self.assertTrue((self.vault / r).exists(), r)
+        # Una sola pregunta, amb els enllaços calculats com si es moguessin tots alhora.
+        self.assertEqual(self.preguntes, [(3, [("[[Fonts/Llibre]]", "[[Llibre]]"),
+                                               ("[foto](../Fonts/sub/foto.png)", "[foto](sub/foto.png)")])])
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "[[Llibre]] i [foto](sub/foto.png)")
+        self.assertIn("S'han mogut 3 elements a Arxiu/.", self.f.statusBar().currentMessage())
+        # La selecció queda en el que s'ha mogut.
+        self.assertEqual(sorted(self.noms(self.f.arbre.seleccionades_vault())),
+                         ["Arxiu/Idea.md", "Arxiu/Llibre.md", "Arxiu/sub"])
+
+    def test_el_que_no_es_pot(self):
+        (self.vault / "Arxiu/Idea.md").write_text("altra", encoding="utf-8", newline="\n")
+        self.tria_files("Idea.md", "Fonts/Article.pdf")
+        self.assertFalse(self.f.mou_diverses_al_vault(self.f.arbre.seleccionades_vault(), self.vault / "Arxiu"))
+        self.assertEqual(len(self.avisos), 1)
+        self.assertIn("Idea.md", self.avisos[0])
+        self.assertTrue((self.vault / "Fonts/Article.pdf").is_file())  # no s'ha mogut res
+        self.avisos.clear()
+        self.tria_files("Idea.md", "Arxiu")
+        self.assertFalse(self.f.mou_diverses_al_vault(self.f.arbre.seleccionades_vault(), self.vault))
+        self.assertEqual(self.avisos, [])  # ja hi són
+        # El diàleg no ofereix les carpetes que es mouen ni les amagades.
+        from noto.ui.carpeta_vault import carpetes
+        self.item("Fonts/sub")
+        self.assertEqual([c.relative_to(self.vault).as_posix() for c in carpetes(self.vault, [self.vault / "Fonts"])],
+                         [".", "Arxiu"])
+
+    def test_la_nota_oberta_la_segueix(self):
+        nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.assertTrue(self.f.obre_element(nota))
+        self.tria_files("Fonts/Llibre.md", "Idea.md")
+        self.assertTrue(self.f.mou_diverses_al_vault(self.f.arbre.seleccionades_vault(), self.vault / "Arxiu"))
+        self.assertIs(self.f.element, nota)
+        self.assertEqual(nota.cami, self.vault / "Arxiu/Llibre.md")
+
+    def test_subcarpeta_amb_els_elements(self):
+        self.item("Fonts/sub")
+        self.tria_files("Fonts/Llibre.md", "Fonts/Article.pdf")
+        llocs = []
+        self.f.demana_nom_subcarpeta = lambda carpeta: llocs.append(carpeta) or "Lectures"
+        nova = self.f.subcarpeta_amb(self.f.arbre.seleccionades_vault())
+        self.assertEqual(llocs, [self.vault / "Fonts"])  # la carpeta que els conté
+        self.assertEqual(nova, self.vault / "Fonts/Lectures")
+        self.assertTrue((nova / "Llibre.md").is_file())
+        self.assertTrue((nova / "Article.pdf").is_file())
+        self.assertIsNotNone(self.f._item_del_vault(nova / "Llibre.md"))
+        # De carpetes diferents: a la que les conté totes.
+        self.tria_files("Idea.md", "Fonts/sub/foto.png")
+        self.f.demana_nom_subcarpeta = lambda carpeta: llocs.append(carpeta) or "Junts"
+        self.assertEqual(self.f.subcarpeta_amb(self.f.arbre.seleccionades_vault()), self.vault / "Junts")
+        self.assertEqual(llocs[-1], self.vault)
+        self.assertTrue((self.vault / "Junts/foto.png").is_file())
+        # Si no s'hi pot moure res, la carpeta nova no es queda.
+        (self.vault / "Doble.md").write_text("x", encoding="utf-8", newline="\n")
+        (self.vault / "Arxiu/Doble.md").write_text("x", encoding="utf-8", newline="\n")
+        self.f._reomple_carpeta_vault(self.vault)
+        self.f._reomple_carpeta_vault(self.vault / "Arxiu")
+        self.tria_files("Doble.md", "Arxiu/Doble.md")
+        self.f.demana_nom_subcarpeta = lambda carpeta: "Repetits"
+        self.assertIsNone(self.f.subcarpeta_amb(self.f.arbre.seleccionades_vault()))
+        self.assertFalse((self.vault / "Repetits").exists())
+        self.assertEqual(len(self.avisos), 1)
+
+    def test_arrossegant_diverses(self):
+        from PySide6.QtWidgets import QAbstractItemView
+        P = QAbstractItemView.DropIndicatorPosition
+        self.tria_files("Idea.md", "Fonts")
+        entrades = self.f.arbre.seleccionades_vault()
+        arbre = self.f.arbre
+        self.assertIsNone(arbre.carpeta_per_deixar_diverses(entrades, self.item("Fonts/sub"), P.OnItem))
+        self.assertIsNone(arbre.carpeta_per_deixar_diverses(entrades, self.grup_recerca(), P.OnItem))  # ja hi són
+        carpeta = arbre.carpeta_per_deixar_diverses(entrades, self.item("Arxiu"), P.OnItem)
+        self.assertEqual(carpeta, self.vault / "Arxiu")
+        arbre.vault_moguts.emit(entrades, carpeta)  # com dropEvent
+        self.assertTrue((self.vault / "Arxiu/Idea.md").is_file())
+        self.assertTrue((self.vault / "Arxiu/Fonts/Llibre.md").is_file())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class CanviarElNomAlVault(BaseVault):
     """Canviar el nom d'un fitxer o d'una carpeta del vault, amb els enllaços (`01 - Format.md`, §19)."""
 

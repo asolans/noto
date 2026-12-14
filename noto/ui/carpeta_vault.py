@@ -1,0 +1,86 @@
+"""El diàleg de *Mou a…* per a diverses entrades del vault triades a l'arbre (`01 - Format.md`, §19).
+
+Mostra les carpetes del vault (sense les amagades ni les que es mouen, ni el que tenen a dins) i
+torna la triada. Aquí no es mou res: ho fa la finestra.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout
+
+from ..i18n import _
+from ..nucli.noms import ordre_natural
+
+
+def carpetes(arrel: Path, excloses: list[Path] = ()) -> list[Path]:
+    """Les carpetes de `arrel` (ella inclosa), de fora cap endins i en ordre natural, sense les
+    amagades (`.obsidian`…) ni `excloses` ni el que hi ha dins d'aquestes."""
+    arrel = Path(arrel)
+    excloses = set(map(Path, excloses))
+    resultat, pila = [], [arrel]
+    while pila:
+        carpeta = pila.pop()
+        resultat.append(carpeta)
+        try:
+            with os.scandir(carpeta) as it:
+                filles = [Path(e.path) for e in it if e.is_dir(follow_symlinks=False) and not e.name.startswith(".")]
+        except OSError:
+            continue
+        filles = sorted((f for f in filles if f not in excloses), key=lambda f: ordre_natural(f.name), reverse=True)
+        pila.extend(filles)
+    return resultat
+
+
+class DialegCarpetaVault(QDialog):
+    def __init__(self, arrel: Path, que: str, excloses: list[Path] = (), parent=None):
+        """`que`: el que es mou, per al títol (`3 elements`). `excloses`: les carpetes que es
+        mouen, que no poden ser el destí."""
+        super().__init__(parent)
+        self.arrel = Path(arrel)
+        self.setWindowTitle(_("Mou a…"))
+        self.resize(420, 480)
+        etiqueta = QLabel(_("On es mouen {}:").format(que))
+        etiqueta.setWordWrap(True)
+        self.arbre = QTreeWidget()
+        self.arbre.setHeaderHidden(True)
+        items: dict[Path, QTreeWidgetItem] = {}
+        for carpeta in carpetes(self.arrel, excloses):
+            if carpeta == self.arrel:
+                item = QTreeWidgetItem(self.arbre, [_("(arrel del vault)")])
+            else:
+                item = QTreeWidgetItem(items[carpeta.parent], [carpeta.name])
+            item.setData(0, Qt.ItemDataRole.UserRole, str(carpeta))
+            items[carpeta] = item
+        self.arbre.expandToDepth(0)
+        botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        botons.accepted.connect(self.accept)
+        botons.rejected.connect(self.reject)
+        self.b_mou = botons.button(QDialogButtonBox.StandardButton.Ok)
+        self.b_mou.setText(_("&Mou-los"))
+        botons.button(QDialogButtonBox.StandardButton.Cancel).setText(_("Cancel·la"))
+        self.arbre.currentItemChanged.connect(lambda actual, _abans: self.b_mou.setEnabled(actual is not None))
+        self.arbre.itemDoubleClicked.connect(lambda _item, _col: self.accept())
+        self.b_mou.setEnabled(False)
+        capsa = QVBoxLayout(self)
+        capsa.addWidget(etiqueta)
+        capsa.addWidget(self.arbre)
+        capsa.addWidget(botons)
+
+    def tria(self, carpeta: Path) -> bool:
+        """Selecciona `carpeta` (si hi és). Per a les proves i per començar en un lloc."""
+        pila = [self.arbre.topLevelItem(i) for i in range(self.arbre.topLevelItemCount())]
+        while pila:
+            item = pila.pop()
+            if item.data(0, Qt.ItemDataRole.UserRole) == str(carpeta):
+                self.arbre.setCurrentItem(item)
+                return True
+            pila.extend(item.child(i) for i in range(item.childCount()))
+        return False
+
+    def carpeta(self) -> Path | None:
+        item = self.arbre.currentItem()
+        return Path(item.data(0, Qt.ItemDataRole.UserRole)) if item is not None else None

@@ -326,6 +326,50 @@ class MoureAlVault(unittest.TestCase):
         self.assertNotIn("Fonts/Llibre.md", textos._cau)
         self.assertIn(self.arrel / "Arxiu/Fonts/Llibre.md", dict(textos.textos()))
 
+    def test_diverses_alhora(self):
+        A = self.arrel
+        # Els que són dins d'una carpeta també triada hi van amb ella; els que ja hi són, no es mouen.
+        self.assertEqual(vault.sense_inclosos([A / "Fonts/sub/foto.png", A / "Fonts", A / "Idea.md", A / "Fonts"]),
+                         [A / "Fonts", A / "Idea.md"])
+        self.assertEqual(vault.trasllats(A, [A / "Fonts/sub", A / "Fonts/sub/foto.png", A / "Arxiu/vell.md"],
+                                         A / "Arxiu"), [(A / "Fonts/sub", A / "Arxiu/sub")])
+        # Un nom que ja hi és, o dos que es dirien igual: no es mou res.
+        with self.assertRaises(vault.JaHiEs):
+            vault.trasllats(A, [A / "Fonts/Llibre.md", A / "Idea.md"], A / "Arxiu")
+        (A / "Fonts/vell.md").write_text("", encoding="utf-8", newline="\n")
+        with self.assertRaises(vault.NoEsPotMoure):
+            vault.trasllats(A, [A / "Fonts/vell.md", A / "Arxiu/vell.md"], A)
+        with self.assertRaises(vault.NoEsPotMoure):  # una carpeta dins d'ella mateixa
+            vault.trasllats(A, [A / "Fonts", A / "Idea.md"], A / "Fonts/sub")
+        trasllats = vault.trasllats(A, [A / "Fonts/Llibre.md", A / "Fonts/sub"], A / "Arxiu")
+        vault.mou_diversos(trasllats)
+        self.assertTrue((A / "Arxiu/Llibre.md").is_file())
+        self.assertTrue((A / "Arxiu/sub/foto.png").is_file())
+        self.assertEqual(vault.carpeta_comuna(A, [A / "Arxiu/Llibre.md", A / "Arxiu/sub"]), A / "Arxiu")
+        self.assertEqual(vault.carpeta_comuna(A, [A / "Arxiu/Llibre.md", A / "Idea.md"]), A)
+
+    def test_si_s_atura_a_mig_cami(self):
+        A = self.arrel
+        trasllats = vault.trasllats(A, [A / "Fonts/Llibre.md", A / "Fonts/sub"], A / "Arxiu")
+        (A / "Arxiu/sub").mkdir()  # hi apareix després de comprovar-ho
+        with self.assertRaises(vault.MouEnPart) as e:
+            vault.mou_diversos(trasllats)
+        self.assertEqual(e.exception.moguts, [(A / "Fonts/Llibre.md", A / "Arxiu/Llibre.md")])
+        self.assertEqual(e.exception.cami, A / "Fonts/sub")
+        self.assertTrue((A / "Fonts/sub/foto.png").is_file())
+
+    def test_enllacos_entre_els_que_es_mouen_junts(self):
+        A = self.arrel
+        (A / "Fonts/Md.md").write_text("[foto](sub/foto.png) [llibre](Llibre.md)", encoding="utf-8", newline="\n")
+        textos = vault.Textos(A).textos()
+        afectats = lambda camins: [  # noqa: E731
+            e.text for e in vault.enllacos_afectats_diversos(A, textos, vault.trasllats(A, camins, A / "Arxiu"))
+            if e.nota.name == "Md.md"]
+        # La nota sola: el seu enllaç relatiu a sub/ ja no hi porta.
+        self.assertEqual(afectats([A / "Fonts/Md.md"]), ["[foto](sub/foto.png)", "[llibre](Llibre.md)"])
+        # La nota i sub/ juntes: continua portant-hi; al llibre, que es queda, no.
+        self.assertEqual(afectats([A / "Fonts/Md.md", A / "Fonts/sub"]), ["[llibre](Llibre.md)"])
+
     def nous(self, cami, carpeta, format_="shortest"):
         textos = vault.Textos(self.arrel).textos()
         return [(e.text, e.nou) for e in vault.enllacos_afectats(

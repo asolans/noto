@@ -312,6 +312,9 @@ un archivo o una carpeta (Supr): va a la papelera, la del sistema o la `.trash/`
 según lo tenga Obsidian. *Cambiar el nombre* (F2) cambia el de un archivo o una carpeta (la
 extensión se conserva), y arrastrarlos a otra carpeta los mueve allí; en los dos casos, Noto
 actualiza los enlaces que llevaban a ellos, como Obsidian.
+Con Ctrl+clic o Mayús+clic se pueden elegir varios archivos y carpetas del vault (solo del
+vault): se pueden arrastrar juntos y, con el botón derecho, *Mover a…* los lleva a la carpeta
+que se elija y *Crear una subcarpeta con los elementos…* los reúne en una carpeta nueva.
 Lo que se añade, se retira o cambia de nombre en el vault desde fuera (Obsidian, el gestor
 de archivos) aparece en el árbol solo, sin volver a abrir Noto.
 *Proyecto → Dejar de usar el vault* vuelve a mostrar la carpeta del proyecto.

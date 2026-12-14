@@ -1,18 +1,21 @@
 """L'arbre del projecte: capítols, escenes i fitxes. Els capítols es reordenen arrossegant-los (P9),
 i els fitxers i les carpetes del vault de recerca es mouen a una altra carpeta (§19). Una nota del
 vault deixada sobre un grup del projecte s'hi porta, com una còpia (§22). Un fitxer del vault
-deixat a una nota del vault oberta a l'editor hi escriu l'enllaç (`MIME_VAULT`)."""
+deixat a una nota del vault oberta a l'editor hi escriu l'enllaç (`MIME_VAULT`).
+
+Al vault, i només al vault, es poden triar diverses files (Ctrl+clic, Maj+clic, Maj+fletxes)
+per moure-les juntes, arrossegant-les o amb el botó dret (§19)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPointF, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QItemSelectionModel, QPointF, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
 
 from ..i18n import N_, _
-from ..nucli.vault import NOTA, Entrada
+from ..nucli.vault import NOTA, Entrada, sense_inclosos
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
@@ -62,6 +65,8 @@ class ArbreProjecte(QTreeWidget):
     capitol_mogut = Signal(object, int)
     # l'entrada del vault arrossegada (`vault.Entrada`) i la carpeta (`Path`) on s'ha deixat
     vault_mogut = Signal(object, object)
+    # les entrades del vault triades i arrossegades juntes (`list[vault.Entrada]`) i la carpeta
+    vault_moguts = Signal(object, object)
     # la nota del vault arrossegada (`vault.Entrada`) i el grup del projecte on s'ha deixat
     # (el nom de la carpeta, o `GRUP_MANUSCRIT`): s'hi porta una còpia (§22)
     vault_portat = Signal(object, str)
@@ -77,6 +82,9 @@ class ArbreProjecte(QTreeWidget):
         super().__init__()
         self.setItemDelegate(DelegatEspaiat(self))
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        # Diverses files, només al vault: `selectionCommand` ho limita.
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self._modificadors = Qt.KeyboardModifier.NoModifier  # els del darrer clic
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setDropIndicatorShown(True)
         self.invisibleRootItem().setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -143,7 +151,54 @@ class ArbreProjecte(QTreeWidget):
         esquerra = rect.right() + 1 if self.isRightToLeft() else rect.left() - sagnat
         return item if esquerra <= pos.x() < esquerra + sagnat else None
 
+    # -- triar diverses files (només al vault)
+
+    TRIA = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+
+    @classmethod
+    def es_del_vault(cls, item: QTreeWidgetItem | None) -> bool:
+        """Una fila que es pot moure del vault: una entrada que no és l'arrel (el grup)."""
+        return cls._entrada(item) is not None and item.parent() is not None
+
+    def selectionCommand(self, index, event=None):
+        """Ctrl i Maj només afegeixen files si tant la fila nova com la de partida són del
+        vault; si no, es tria la fila sola, com sense la tecla."""
+        ordre = super().selectionCommand(index, event)
+        modificadors = event.modifiers() if event is not None and hasattr(event, "modifiers") else None
+        if modificadors is None or not (modificadors & self.TRIA) or not index.isValid():
+            return ordre
+        if self.es_del_vault(self.itemFromIndex(index)) and self.es_del_vault(self.currentItem()):
+            return ordre
+        Sel = QItemSelectionModel.SelectionFlag
+        return Sel.ClearAndSelect | Sel.Rows
+
+    def seleccionades_vault(self) -> list[Entrada]:
+        """Les entrades del vault triades, en l'ordre de l'arbre, sense les que són dins d'una
+        carpeta també triada (ja hi van). Només si n'hi ha més d'una: si no, buida."""
+        items = [i for i in self.selectedItems() if self.es_del_vault(i)]
+        if len(items) < 2:
+            return []
+        ordre = {id(i): n for n, i in enumerate(self._en_ordre())}
+        items.sort(key=lambda i: ordre.get(id(i), 0))
+        entrades = [self._entrada(i) for i in items]
+        queden = set(sense_inclosos([e.cami for e in entrades]))
+        entrades = [e for e in entrades if e.cami in queden]
+        return entrades if len(entrades) > 1 else []
+
+    def _en_ordre(self) -> list[QTreeWidgetItem]:
+        items, pila = [], [self.topLevelItem(i) for i in reversed(range(self.topLevelItemCount()))]
+        while pila:
+            item = pila.pop()
+            items.append(item)
+            pila.extend(item.child(i) for i in reversed(range(item.childCount())))
+        return items
+
+    def clic_per_triar(self) -> bool:
+        """Si el darrer clic portava Ctrl o Maj: tria files, no obre ni plega res."""
+        return bool(self._modificadors & self.TRIA)
+
     def mousePressEvent(self, event) -> None:
+        self._modificadors = event.modifiers()
         item = self._fletxa_a(event.position().toPoint()) if event.button() == Qt.MouseButton.LeftButton else None
         if item is not None:
             item.setExpanded(not item.isExpanded())
@@ -202,7 +257,8 @@ class ArbreProjecte(QTreeWidget):
         abans = self.currentItem()
         super().keyPressEvent(event)
         actual = self.currentItem()
-        if event.key() in self.TECLES_NAVEGACIO and actual is not None and actual is not abans:
+        if event.key() in self.TECLES_NAVEGACIO and actual is not None and actual is not abans \
+                and not (event.modifiers() & self.TRIA):  # Maj+fletxes tria, no obre
             self.navegat.emit(actual)
 
     @classmethod
@@ -214,6 +270,8 @@ class ArbreProjecte(QTreeWidget):
         return entrada is None or entrada.carpeta
 
     def plega_o_desplega(self, item: QTreeWidgetItem) -> None:
+        if self.clic_per_triar():
+            return
         if item.childCount() and self.es_contenidor(item):
             item.setExpanded(not item.isExpanded())
 
@@ -279,8 +337,22 @@ class ArbreProjecte(QTreeWidget):
         allà: fora del vault, a la carpeta on ja és, o una carpeta dins d'ella mateixa. Si ja hi
         ha un fitxer amb el mateix nom, ho mira qui la mou."""
         entrada = self._entrada(arrossegat)
-        if entrada is None or arrossegat.parent() is None or desti is None:
+        if entrada is None or arrossegat.parent() is None:
             return None  # l'arrel del vault (el grup) no es mou
+        return self._carpeta_per_a([entrada], desti, indicador)
+
+    def carpeta_per_deixar_diverses(
+        self, entrades: list[Entrada], desti: QTreeWidgetItem | None, indicador: QAbstractItemView.DropIndicatorPosition
+    ) -> Path | None:
+        """Com `carpeta_per_deixar`, per a diverses entrades triades (`seleccionades_vault`):
+        `None` si totes ja hi són o alguna carpeta aniria dins d'ella mateixa."""
+        return self._carpeta_per_a(entrades, desti, indicador) if entrades else None
+
+    def _carpeta_per_a(
+        self, entrades: list[Entrada], desti: QTreeWidgetItem | None, indicador: QAbstractItemView.DropIndicatorPosition
+    ) -> Path | None:
+        if desti is None:
+            return None
         P = QAbstractItemView.DropIndicatorPosition
         lloc = self._entrada(desti)
         if lloc is not None and lloc.carpeta and indicador == P.OnItem:
@@ -291,9 +363,9 @@ class ArbreProjecte(QTreeWidget):
             if pare is None:  # entre els grups, o dins d'un grup que no és el vault
                 return None
             carpeta = pare.cami
-        if carpeta == entrada.cami.parent:
+        if all(carpeta == e.cami.parent for e in entrades):
             return None
-        if entrada.carpeta and (carpeta == entrada.cami or carpeta.is_relative_to(entrada.cami)):
+        if any(e.carpeta and (carpeta == e.cami or carpeta.is_relative_to(e.cami)) for e in entrades):
             return None
         return carpeta
 
@@ -321,12 +393,14 @@ class ArbreProjecte(QTreeWidget):
         if arrossegat is None or event.source() is not self or self._entrada(arrossegat) is None:
             return None
         desti = self.itemAt(event.position().toPoint())
+        if entrades := self.seleccionades_vault():
+            return self.carpeta_per_deixar_diverses(entrades, desti, self.dropIndicatorPosition())
         return self.carpeta_per_deixar(arrossegat, desti, self.dropIndicatorPosition())
 
     def _grup_del_drop(self, event) -> str | None:
         arrossegat = self.currentItem()
-        if arrossegat is None or event.source() is not self:
-            return None
+        if arrossegat is None or event.source() is not self or self.seleccionades_vault():
+            return None  # diverses notes no es porten al projecte d'un cop
         return self.grup_per_portar(arrossegat, self.itemAt(event.position().toPoint()))
 
     def _item_desti(self, event) -> QTreeWidgetItem | None:
@@ -423,6 +497,7 @@ class ArbreProjecte(QTreeWidget):
     def dropEvent(self, event) -> None:
         arrossegat = self.currentItem()
         posicio = carpeta = grup = None
+        diverses = self.seleccionades_vault()
         if arrossegat is not None and event.source() is self:
             if self._entrada(arrossegat) is not None:
                 carpeta = self._carpeta_del_drop(event)
@@ -437,6 +512,8 @@ class ArbreProjecte(QTreeWidget):
         event.accept()
         if posicio is not None:
             self.capitol_mogut.emit(arrossegat.data(0, ROL_ELEMENT), posicio)
+        elif carpeta is not None and diverses:
+            self.vault_moguts.emit(diverses, carpeta)
         elif carpeta is not None:
             self.vault_mogut.emit(self._entrada(arrossegat), carpeta)
         elif grup is not None:

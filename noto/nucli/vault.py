@@ -312,6 +312,59 @@ def mou(arrel: Path, cami: Path, carpeta: Path, nom: str | None = None) -> Path:
     return desti
 
 
+class MouEnPart(NoEsPotMoure):
+    """`mou_diversos` s'ha aturat a `cami` per `error`: els `moguts` sí que s'han mogut."""
+
+    def __init__(self, moguts: list[tuple[Path, Path]], cami: Path, error: Exception):
+        super().__init__(str(error))
+        self.moguts, self.cami, self.error = moguts, cami, error
+
+
+def sense_inclosos(camins: list[Path]) -> list[Path]:
+    """`camins` sense els que són dins d'un altre de la llista (ja es mouen amb la carpeta) ni
+    els repetits, en l'ordre en què hi són."""
+    camins = list(dict.fromkeys(Path(c) for c in camins))
+    return [c for c in camins if not any(c != a and c.is_relative_to(a) for a in camins)]
+
+
+def trasllats(arrel: Path, camins: list[Path], carpeta: Path) -> list[tuple[Path, Path]]:
+    """On aniria a parar cada un de `camins` si es moguessin tots alhora a `carpeta` (§19):
+    els que són dins d'un altre de la llista hi van amb ell, i els que ja són a `carpeta` no
+    es mouen. `NoEsPotMoure` (o `JaHiEs`) si algun no es pot moure o si dos es dirien igual."""
+    carpeta = Path(carpeta)
+    resultat, noms = [], {}
+    for cami in sense_inclosos(camins):
+        if cami.parent == carpeta:
+            continue
+        desti = desti_de(arrel, cami, carpeta)
+        if (altre := noms.get(desti.name.casefold())) is not None:
+            raise NoEsPotMoure(_("«{}» i «{}» es dirien igual").format(
+                altre.relative_to(arrel).as_posix(), cami.relative_to(arrel).as_posix()))
+        noms[desti.name.casefold()] = cami
+        resultat.append((cami, desti))
+    return resultat
+
+
+def mou_diversos(trasllats_: list[tuple[Path, Path]]) -> None:
+    """Mou cada camí al seu destí (de `trasllats`). Si un no es pot moure, s'atura i dona
+    `MouEnPart` amb els que ja s'han mogut. No es reescriu cap enllaç (§19)."""
+    moguts = []
+    for cami, desti in trasllats_:
+        try:
+            if desti.exists():
+                raise JaHiEs(desti)
+            fitxer.reintenta(os.rename, cami, desti)
+        except (OSError, NoEsPotMoure) as e:
+            raise MouEnPart(moguts, cami, e) from e
+        moguts.append((cami, desti))
+
+
+def carpeta_comuna(arrel: Path, camins: list[Path]) -> Path:
+    """La carpeta més endins que conté tots `camins` (on es crea la subcarpeta que els aplega)."""
+    pares = [Path(c).parent for c in camins]
+    return Path(os.path.commonpath(pares)) if pares else Path(arrel)
+
+
 def canvia_nom(arrel: Path, cami: Path, nom: str) -> Path:
     """Canvia el nom d'un fitxer o d'una carpeta del vault, a la mateixa carpeta (§19)."""
     return mou(arrel, cami, Path(cami).parent, nom)
@@ -484,12 +537,24 @@ def enllacos_afectats(arrel: Path, textos: list[tuple[Path, str]], cami: Path, c
     Cada un porta, a `nou`, com s'hauria d'escriure perquè continuï portant on porta ara, en
     el format del vault (`format_enllacos`), o el camí des de l'arrel si en aquell format no hi
     portaria; `None` si no hi ha manera."""
-    arrel, cami = Path(arrel), Path(cami)
-    vell = cami.relative_to(arrel).as_posix()
-    nou = (Path(carpeta) / (cami.name if nom is None else nom)).relative_to(arrel).as_posix()
+    cami = Path(cami)
+    return enllacos_afectats_diversos(arrel, textos, [(cami, Path(carpeta) / (cami.name if nom is None else nom))],
+                                      format_)
+
+
+def enllacos_afectats_diversos(arrel: Path, textos: list[tuple[Path, str]], trasllats: list[tuple[Path, Path]],
+                               format_: str = "shortest") -> list[EnllacAfectat]:
+    """Com `enllacos_afectats`, si es moguessin alhora tots els `trasllats` (camí → on va a
+    parar; cap dins d'un altre): un enllaç entre dos fitxers que es mouen junts es resol on
+    queden tots dos."""
+    arrel = Path(arrel)
+    parelles = [(Path(c).relative_to(arrel).as_posix(), Path(d).relative_to(arrel).as_posix()) for c, d in trasllats]
 
     def trasllada(r: str) -> str:
-        return nou + r[len(vell):] if r == vell or r.startswith(vell + "/") else r
+        for vell, nou in parelles:
+            if r == vell or r.startswith(vell + "/"):
+                return nou + r[len(vell):]
+        return r
 
     abans = Index(arrel)
     camins = abans.camins()

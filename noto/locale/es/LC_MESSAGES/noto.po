@@ -677,6 +677,11 @@ msgid "la carpeta no hi és"
 msgstr "la carpeta no existe"
 
 #: noto/nucli/vault.py
+#, python-brace-format
+msgid "«{}» i «{}» es dirien igual"
+msgstr "«{}» y «{}» se llamarían igual"
+
+#: noto/nucli/vault.py
 msgid "no pot ser el nom d'una carpeta"
 msgstr "no puede ser el nombre de una carpeta"
 
@@ -840,6 +845,27 @@ msgstr "Quita «{}»"
 #: noto/ui/camps.py
 msgid "Afegeix…"
 msgstr "Añade…"
+
+#: noto/ui/carpeta_vault.py
+msgid "Mou a…"
+msgstr "Mover a…"
+
+#: noto/ui/carpeta_vault.py
+#, python-brace-format
+msgid "On es mouen {}:"
+msgstr "Adónde se mueven {}:"
+
+#: noto/ui/carpeta_vault.py
+msgid "(arrel del vault)"
+msgstr "(raíz del vault)"
+
+#: noto/ui/carpeta_vault.py
+msgid "&Mou-los"
+msgstr "&Moverlos"
+
+#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py
+msgid "Cancel·la"
+msgstr "Cancelar"
 
 #: noto/ui/cerca.py noto/ui/finestra.py
 msgid "Cerca"
@@ -3256,10 +3282,6 @@ msgstr "&Añadirle el texto"
 msgid "Fes-ne una de &nova"
 msgstr "Crear una &nueva"
 
-#: noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py
-msgid "Cancel·la"
-msgstr "Cancelar"
-
 #: noto/ui/finestra.py
 msgid "No s'ha pogut llegir la nota"
 msgstr "No se ha podido leer la nota"
@@ -3623,6 +3645,74 @@ msgid "Edita la plantilla ({})…"
 msgstr "Editar la plantilla ({})…"
 
 #: noto/ui/finestra.py
+msgid "&Mou a…"
+msgstr "&Mover a…"
+
+#: noto/ui/finestra.py
+msgid "Crea una &subcarpeta amb els elements…"
+msgstr "Crear una &subcarpeta con los elementos…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{} element"
+msgid_plural "{} elements"
+msgstr[0] "{} elemento"
+msgstr[1] "{} elementos"
+
+#: noto/ui/finestra.py
+msgid "Subcarpeta amb els elements"
+msgstr "Subcarpeta con los elementos"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Nom de la carpeta nova (a {}):"
+msgstr "Nombre de la carpeta nueva (en {}):"
+
+#: noto/ui/finestra.py
+msgid "Carpeta nova"
+msgstr "Carpeta nueva"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja hi ha «{}»."
+msgstr "Ya existe «{}»."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» no pot ser el nom d'una carpeta: no pot començar ni acabar amb un punt ni portar cap d'aquests caràcters: {}"
+msgstr "«{}» no puede ser el nombre de una carpeta: no puede empezar ni terminar con un punto ni llevar ninguno de estos caracteres: {}"
+
+#: noto/ui/finestra.py
+msgid "No s'ha pogut crear la carpeta"
+msgstr "No se ha podido crear la carpeta"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Si es mou {} element, aquests enllaços portaran a un altre lloc o enlloc."
+msgid_plural "Si es mouen {} elements, aquests enllaços portaran a un altre lloc o enlloc."
+msgstr[0] "Si se mueve {} elemento, estos enlaces llevarán a otro sitio o a ninguno."
+msgstr[1] "Si se mueven {} elementos, estos enlaces llevarán a otro sitio o a ninguno."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja són a {}."
+msgstr "Ya están en {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha mogut {} element a {}."
+msgid_plural "S'han mogut {} elements a {}."
+msgstr[0] "Se ha movido {} elemento a {}."
+msgstr[1] "Se han movido {} elementos a {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: {}. Abans s'havia mogut {} element; els enllaços no s'han actualitzat."
+msgid_plural "{}: {}. Abans s'havien mogut {} elements; els enllaços no s'han actualitzat."
+msgstr[0] "{}: {}. Antes se había movido {} elemento; los enlaces no se han actualizado."
+msgstr[1] "{}: {}. Antes se habían movido {} elementos; los enlaces no se han actualizado."
+
+#: noto/ui/finestra.py
 msgid "&Obre amb el programa del sistema"
 msgstr "&Abrir con el programa del sistema"
 
@@ -3731,27 +3821,9 @@ msgid "No s'ha pogut crear la nota"
 msgstr "No se ha podido crear la nota"
 
 #: noto/ui/finestra.py
-msgid "Carpeta nova"
-msgstr "Carpeta nueva"
-
-#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nom de la carpeta (a {}):"
 msgstr "Nombre de la carpeta (en {}):"
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "Ja hi ha «{}»."
-msgstr "Ya existe «{}»."
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "«{}» no pot ser el nom d'una carpeta: no pot començar ni acabar amb un punt ni portar cap d'aquests caràcters: {}"
-msgstr "«{}» no puede ser el nombre de una carpeta: no puede empezar ni terminar con un punto ni llevar ninguno de estos caracteres: {}"
-
-#: noto/ui/finestra.py
-msgid "No s'ha pogut crear la carpeta"
-msgstr "No se ha podido crear la carpeta"
 
 #: noto/ui/finestra.py
 #, python-brace-format

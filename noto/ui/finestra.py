@@ -84,6 +84,7 @@ from .boto_nou import BotoNotaNova
 from .sincronia import Sincronia
 from .divisor import Divisor
 from .portar import DialegPortar
+from .carpeta_vault import DialegCarpetaVault
 from .tria_idioma import DialegIdioma
 from .arbre import (
     GRUP_MANUSCRIT, MIME_VAULT, ROL_CONFLICTES, ROL_ELEMENT, ROL_ESCENA, ROL_GRUP, ROL_VAULT, ArbreProjecte, nom_visible,
@@ -303,6 +304,7 @@ class FinestraPrincipal(QMainWindow):
         self.arbre.itemExpanded.connect(self._desplega_vault)
         self.arbre.capitol_mogut.connect(self.mou_capitol)
         self.arbre.vault_mogut.connect(self.mou_al_vault)
+        self.arbre.vault_moguts.connect(self.mou_diverses_al_vault)
         self.arbre.vault_portat.connect(
             lambda entrada, grup: self.porta_al_projecte(entrada, MANUSCRIT if grup == GRUP_MANUSCRIT else grup))
         self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
@@ -5034,6 +5036,9 @@ class FinestraPrincipal(QMainWindow):
         """El menú contextual de l'element seleccionat a l'arbre (a part, per a les proves).
         Va per conceptes, separats: obrir, crear, canviar, retirar i, al final, la vista."""
         menu = QMenu(self)
+        if entrades := self.arbre.seleccionades_vault():  # diverses files del vault: només moure-les
+            self._menu_vault_diverses(menu, entrades)
+            return menu
         item = self._item_seleccionat()
         if (entrada := self._entrada_vault(item)) is not None or (
             item is not None and item.parent() is None and item.data(0, ROL_GRUP) == VAULT_GRUP
@@ -5099,6 +5104,164 @@ class FinestraPrincipal(QMainWindow):
         if grup and (self.projecte.arrel / grup).is_dir():
             return self.projecte.arrel / grup
         return self.projecte.arrel if self.projecte.arrel.is_dir() else None
+
+    def _menu_vault_diverses(self, menu: QMenu, entrades: list["vlt.Entrada"]) -> None:
+        """El botó dret amb diverses entrades del vault triades: no és el menú de sempre, només
+        moure-les juntes (§19)."""
+        menu.addAction(_("&Mou a…"), lambda: self.mou_seleccio_vault(entrades))
+        menu.addAction(_("Crea una &subcarpeta amb els elements…"), lambda: self.subcarpeta_amb(entrades))
+
+    def demana_carpeta_vault(self, entrades: list["vlt.Entrada"]) -> Path | None:
+        """La carpeta del vault on es mouen `entrades` (*Mou a…*), o None si es cancel·la."""
+        n = len(entrades)
+        dialeg = DialegCarpetaVault(self.vault, ngettext("{} element", "{} elements", n).format(n),
+                                    [e.cami for e in entrades if e.carpeta], self)
+        pares = {e.cami.parent for e in entrades}
+        dialeg.tria(pares.pop() if len(pares) == 1 else self.vault)
+        return dialeg.carpeta() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+
+    def mou_seleccio_vault(self, entrades: list["vlt.Entrada"]) -> bool:
+        """Botó dret → Mou a…, amb diverses entrades del vault triades (§19)."""
+        if self.vault is None or not self.vault.is_dir():
+            return False
+        carpeta = self.demana_carpeta_vault(entrades)
+        return carpeta is not None and self.mou_diverses_al_vault(entrades, carpeta)
+
+    def demana_nom_subcarpeta(self, carpeta: Path) -> str | None:
+        return self.demana_titol(_("Subcarpeta amb els elements"), _("Nom de la carpeta nova (a {}):").format(
+            self._nom_de_carpeta_vault(carpeta)))
+
+    def subcarpeta_amb(self, entrades: list["vlt.Entrada"]) -> Path | None:
+        """Botó dret → Crea una subcarpeta amb els elements…: una carpeta nova a la carpeta que
+        els conté tots (la més endins) i, a dins, les entrades triades (§19). Si no s'hi mou
+        res, la carpeta, buida, es treu."""
+        if self.vault is None or not self.vault.is_dir():
+            return None
+        camins = vlt.sense_inclosos([e.cami for e in entrades])
+        carpeta = vlt.carpeta_comuna(self.vault, camins)
+        nom = self.demana_nom_subcarpeta(carpeta)
+        if nom is None or not nom.strip():
+            return None
+        try:
+            nova = vlt.crea_carpeta(self.vault, carpeta, nom)
+        except vlt.JaHiEs as e:
+            QMessageBox.warning(self, _("Carpeta nova"), _("Ja hi ha «{}».").format(
+                e.cami.relative_to(self.vault).as_posix()))
+            return None
+        except vlt.NoEsPotMoure:
+            QMessageBox.warning(self, _("Carpeta nova"), _(
+                "«{}» no pot ser el nom d'una carpeta: no pot començar ni acabar amb un punt ni portar "
+                "cap d'aquests caràcters: {}").format(nom.strip(), " ".join(sorted(vlt.NO_VALEN_AL_NOM - {"/"}))))
+            return None
+        except OSError as e:
+            QMessageBox.warning(self, _("No s'ha pogut crear la carpeta"), str(e))
+            return None
+        self._reomple_carpeta_vault(carpeta)
+        if self.mou_diverses_al_vault(entrades, nova):
+            return nova
+        # No s'hi ha mogut res: la carpeta (i les de sobre que s'hagin creat amb `a/b`) se'n va.
+        buida = nova
+        while buida != carpeta and buida.is_dir() and not any(buida.iterdir()):
+            try:
+                buida.rmdir()
+            except OSError:
+                break
+            buida = buida.parent
+        self._reomple_carpeta_vault(carpeta)
+        return None
+
+    def pregunta_mou_diverses_amb_enllacos(self, n: int, afectats: list) -> bool | None:
+        """Com `pregunta_mou_amb_enllacos`, abans de moure `n` entrades juntes."""
+        return self._pregunta_enllacos(
+            _("Mou"), ngettext("Si es mou {} element, aquests enllaços portaran a un altre lloc o enlloc.",
+                               "Si es mouen {} elements, aquests enllaços portaran a un altre lloc o enlloc.",
+                               n).format(n),
+            _("Mou i &actualitza els enllaços"), _("Mou &sense actualitzar-los"), afectats)
+
+    def mou_diverses_al_vault(self, entrades: list["vlt.Entrada"], carpeta: Path) -> bool:
+        """Diverses entrades del vault a `carpeta`, juntes (arrossegant-les o *Mou a…*, §19):
+        com `mou_al_vault`, però amb una sola pregunta pels enllaços, calculats com si es
+        moguessin totes alhora. Les que ja hi són no es mouen. Si una no es pot moure, les
+        d'abans queden mogudes, els enllaços no es toquen i es diu."""
+        if self.vault is None or not self.vault.is_dir():
+            return False
+        try:
+            trasllats = vlt.trasllats(self.vault, [e.cami for e in entrades], carpeta)
+        except vlt.JaHiEs as e:
+            self.avisa_no_es_pot_moure(_("A {} ja hi ha «{}».").format(self._nom_de_carpeta_vault(carpeta), e.cami.name))
+            return False
+        except vlt.NoEsPotMoure as e:
+            self.avisa_no_es_pot_moure(str(e))
+            return False
+        if not trasllats:
+            self.statusBar().showMessage(_("Ja són a {}.").format(self._nom_de_carpeta_vault(carpeta)), 6000)
+            return False
+        obert_text = self.editor.text_cru() if isinstance(self.element, vlt.NotaVault) else None
+        afectats = vlt.enllacos_afectats_diversos(self.vault, self._textos_del_vault(obert_text), trasllats,
+                                                  vlt.format_enllacos(self.vault))
+        actualitza = False
+        if afectats:
+            if vlt.actualitza_sempre(self.vault) and all(e.nou is not None for e in afectats):
+                actualitza = True
+            else:
+                actualitza = self.pregunta_mou_diverses_amb_enllacos(len(trasllats), afectats)
+                if actualitza is None:
+                    return False
+        dins = lambda c, v: c == v or c.is_relative_to(v)  # noqa: E731
+        if self.element is not None and any(dins(self.element.cami, v) for v, _d in trasllats) \
+                and not self.deixa_document():
+            return False
+        desplegades = self._carpetes_desplegades_vault()
+        trets = [t for v, _d in trasllats for t in self._deixa_de_vigilar(v)]
+        try:
+            vlt.mou_diversos(trasllats)
+            moguts, error = trasllats, None
+        except vlt.MouEnPart as e:
+            moguts, error = e.moguts, e
+        self._torna_a_vigilar(trets)  # el que no s'ha mogut (el mogut, el vigila `_segueix_al_vault`)
+        for vell, nou in moguts:
+            self._segueix_al_vault(vell, nou)
+
+        def trasllada(c: Path) -> Path:
+            for vell, nou in moguts:
+                if dins(c, vell):
+                    return nou / c.relative_to(vell)
+            return c
+
+        # Si s'ha aturat a mig camí, els enllaços calculats per a tots no valen: no es toquen.
+        notes, enllacos, fallades = (self._reescriu_enllacos(afectats, trasllada) if actualitza and error is None
+                                     else (0, 0, []))
+        for pare in dict.fromkeys(v.parent for v, _d in moguts):
+            self._reomple_carpeta_vault(pare)
+        self._reomple_carpeta_vault(carpeta)
+        cadena = [carpeta, *(p for p in carpeta.parents if p.is_relative_to(self.vault))]
+        self._desplega_carpetes_vault([trasllada(c) for c in desplegades] + cadena)
+        # La selecció es queda en el que s'ha mogut, on s'ha deixat (§19).
+        items = [i for _v, nou in moguts if (i := self._item_del_vault(nou)) is not None]
+        if items:
+            self.arbre.setCurrentItem(items[0])
+            for item in items[1:]:
+                item.setSelected(True)
+            self.arbre.scrollToItem(items[0])
+        n = len(moguts)
+        missatge = ngettext("S'ha mogut {} element a {}.", "S'han mogut {} elements a {}.", n).format(
+            n, self._nom_de_carpeta_vault(carpeta))
+        if notes:
+            missatge += " " + (_("S'ha actualitzat 1 enllaç.") if enllacos == 1 else
+                               _("S'han actualitzat {} enllaços de 1 nota.").format(enllacos) if notes == 1 else
+                               _("S'han actualitzat {} enllaços de {} notes.").format(enllacos, notes))
+        elif afectats and moguts:
+            missatge += " " + _("Els enllaços no s'han actualitzat.")
+        self.statusBar().showMessage(missatge, 10000)
+        if error is not None:
+            relatiu = error.cami.relative_to(self.vault).as_posix()
+            self.avisa_no_es_pot_moure(
+                ngettext("{}: {}. Abans s'havia mogut {} element; els enllaços no s'han actualitzat.",
+                         "{}: {}. Abans s'havien mogut {} elements; els enllaços no s'han actualitzat.",
+                         n).format(relatiu, error.error, n) if n else f"{relatiu}: {error.error}")
+        if fallades:
+            QMessageBox.warning(self, _("Enllaços sense actualitzar"), "\n".join(fallades))
+        return bool(moguts)
 
     def _menu_vault(self, menu: QMenu, entrada: "vlt.Entrada | None") -> None:
         te_vault = self.vault is not None and self.vault.is_dir()
@@ -5293,7 +5456,10 @@ class FinestraPrincipal(QMainWindow):
 
     def _item_activat(self, item: QTreeWidgetItem, activat: bool = False) -> None:
         """Un clic obre el document i el focus es queda a l'arbre, perquè ↑ ↓ continuïn per
-        l'arbre; activar-lo (doble clic o Retorn) hi entra a escriure."""
+        l'arbre; activar-lo (doble clic o Retorn) hi entra a escriure. Un clic amb Ctrl o Maj
+        només tria files (al vault, diverses), no obre res."""
+        if not activat and self.arbre.clic_per_triar():
+            return
         if (entrada := self._entrada_vault(item)) is not None:
             if self._obre_del_vault(entrada, activat) and entrada.tipus == vlt.NOTA and activat:
                 self.editor.setFocus()
