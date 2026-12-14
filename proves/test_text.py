@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from noto.nucli import escenes, noms
-from noto.nucli.enllacos import troba
+from noto.nucli.enllacos import pagina, troba
 from noto.nucli.recompte import compta
 
 
@@ -64,6 +64,16 @@ class Enllacos(unittest.TestCase):
     def test_exclusions(self):
         cos = "`[[codi]]` <!-- [[comentari]] --> %%[[nota]]%%\n```\n[[bloc]]\n```\n[[sí]]\n"
         self.assertEqual([l.desti for l in troba(cos)], ["sí"])
+
+
+class PaginaDUnPdf(unittest.TestCase):
+    def test_page_n(self):
+        self.assertEqual(troba("[[Llibre.pdf#page=25|p. 12]]")[0].seccio, "page=25")
+        self.assertEqual(pagina("page=25"), 24)
+        self.assertEqual(pagina(" page = 1 "), 0)
+        self.assertEqual(pagina("page=3&zoom=50"), 2)
+        for no in (None, "", "page=0", "page=", "page=x", "Capítol", "^bloc", "pages=2"):
+            self.assertIsNone(pagina(no), no)
 
 
 class Recompte(unittest.TestCase):

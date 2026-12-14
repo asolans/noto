@@ -33,6 +33,18 @@ def parteix(interior: str) -> tuple[str, str | None, str | None]:
     return desti.strip(), (seccio.strip() if coixinet else None), (text if _ else None)
 
 
+_RE_PAGINA = re.compile(r"page\s*=\s*(\d+)\s*(?:&.*)?")
+
+
+def pagina(seccio: str | None) -> int | None:
+    """La pàgina d'un PDF que diu `#page=25` (sense el `#`), comptant des de 0 (la primera),
+    com l'obre Obsidian; None si la secció no és `page=N` amb N a partir d'1."""
+    m = _RE_PAGINA.fullmatch(seccio.strip()) if seccio else None
+    if m is None or int(m.group(1)) < 1:
+        return None
+    return int(m.group(1)) - 1
+
+
 def troba(cos: str, zones: Zones | None = None) -> list[Enllac]:
     zones = zones if zones is not None else calcula_zones(cos)
     resultat = []

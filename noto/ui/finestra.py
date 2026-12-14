@@ -54,6 +54,7 @@ from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
 from ..nucli import cerca_web, cita, notes_peu
+from ..nucli import enllacos as enl
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
@@ -2314,9 +2315,10 @@ class FinestraPrincipal(QMainWindow):
             self.consulta.show()
         return True
 
-    def consulta_fitxer(self, cami: Path) -> bool:
-        """Un PDF o una imatge, al panell de consulta. Si no s'hi pot mostrar (un format que
-        Qt no llegeix, un PDF malmès o sense pypdfium2), amb el programa del sistema."""
+    def consulta_fitxer(self, cami: Path, pagina: int | None = None) -> bool:
+        """Un PDF o una imatge, al panell de consulta; amb `pagina` (0, la primera), s'hi va
+        (si ja hi era, sense tornar-lo a llegir). Si no s'hi pot mostrar (un format que Qt no
+        llegeix, un PDF malmès o sense pypdfium2), amb el programa del sistema, sense la pàgina."""
         arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
         nou = not (self.consulta.es_fitxer() and self.consulta.element.cami == cami)
         if not self.consulta.mostra_fitxer(cami, arrel):
@@ -2330,6 +2332,8 @@ class FinestraPrincipal(QMainWindow):
             self.a_consulta.trigger()
         if self.a_concentracio.isChecked():
             self.consulta.show()
+        if pagina is not None:
+            self.consulta.visor.situa(pagina)
         return True
 
     def _recorda_fitxer_consultat(self) -> None:
@@ -2516,9 +2520,10 @@ class FinestraPrincipal(QMainWindow):
         tipus = vlt.tipus_de(cami)
         return tipus == vlt.IMATGE or (tipus == vlt.PDF and pdf_disponible())
 
-    def _obre_fitxer(self, cami: Path) -> bool:
-        """Un fitxer que no és una nota: al panell de consulta o amb el programa del sistema."""
-        return self.consulta_fitxer(cami) if self.es_visible_al_panell(cami) else self.obre_fora(cami)
+    def _obre_fitxer(self, cami: Path, pagina: int | None = None) -> bool:
+        """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF) o amb
+        el programa del sistema (sense la pàgina)."""
+        return self.consulta_fitxer(cami, pagina) if self.es_visible_al_panell(cami) else self.obre_fora(cami)
 
     def _icona_veure(self) -> QIcon:
         """La de Veure (l'ull), per als menús."""
@@ -5563,8 +5568,8 @@ class FinestraPrincipal(QMainWindow):
             if desti is None:
                 return False
         if isinstance(desti, Path):
-            if vlt.tipus_de(desti) != vlt.NOTA:
-                return self._obre_fitxer(desti)
+            if vlt.tipus_de(desti) != vlt.NOTA:  # `#page=N`: la pàgina d'un PDF (§19)
+                return self._obre_fitxer(desti, enl.pagina(enllac.seccio))
             desti = self.nota_del_vault(desti)
             if desti is None:
                 return False

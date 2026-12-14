@@ -283,6 +283,8 @@ PDF porta la numeració del llibre imprès, és aquesta (la que cites: 125, xii)
 El text d'un PDF es pot seleccionar i copiar. Amb una nota del vault oberta a l'editor,
 *Edita → Cita el PDF a la nota* (Ctrl+Alt+Q, o el botó dret sobre el PDF) hi escriu la
 selecció com a cita, amb l'enllaç a la pàgina: `> — [[Llibre.pdf#page=63|Llibre, p. 47]]`.
+Ctrl+clic en un enllaç així obre el PDF al panell de consulta, en aquella pàgina; si ja hi
+era, només hi salta, i *Enrere* del panell torna a la pàgina d'abans.
 
 ## Recerca: el vault d'Obsidian
 

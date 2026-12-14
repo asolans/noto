@@ -5918,6 +5918,51 @@ class VisorAlPanell(BaseFinestra):
             g.close()
         self.assertEqual(self.oberts, [])
 
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_enllac_a_una_pagina_del_pdf(self):
+        from noto.nucli.enllacos import troba
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 12)
+        llarg = self.vault / "Fonts/Llarg.pdf"
+        nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        v, c = self.f.consulta.visor, self.f.consulta
+
+        def segueix(text):
+            return self.f.segueix_enllac(troba(text)[0], origen=nota)
+
+        self.assertTrue(segueix("[[Llarg.pdf#page=5|Llarg, p. 5]]"))  # s'obre el panell, a la pàgina
+        QTest.qWait(20)
+        self.assertTrue(c.isVisible() and c.es_fitxer())
+        self.assertEqual(c.element.cami, llarg)
+        self.assertEqual(v.posicio()[0], 4)
+        font = v.font
+        self.assertTrue(segueix("[[Llarg.pdf#page=9]]"))  # el mateix PDF: només canvia la pàgina
+        QTest.qWait(20)
+        self.assertIs(v.font, font)
+        self.assertEqual(v.posicio()[0], 8)
+        self.assertTrue(segueix("[[Llarg.pdf]]"))  # sense pàgina: no es mou
+        QTest.qWait(20)
+        self.assertEqual(v.posicio()[0], 8)
+        self.assertTrue(segueix("[[Llarg.pdf#page=99]]"))  # massa enllà: la darrera
+        QTest.qWait(20)
+        barra = v.desplacament.verticalScrollBar()
+        self.assertTrue(v.posicio()[0] == 11 or barra.value() == barra.maximum())
+        # Enrere torna a les pàgines d'abans, sense tornar a llegir el PDF; Endavant hi torna.
+        self.assertTrue(self.f.consulta_enrere())
+        QTest.qWait(20)
+        self.assertEqual(v.posicio()[0], 8)
+        self.assertTrue(self.f.consulta_enrere())
+        QTest.qWait(20)
+        self.assertEqual(v.posicio()[0], 4)
+        self.assertIs(v.font, font)
+        self.assertTrue(self.f.consulta_endavant())
+        QTest.qWait(20)
+        self.assertEqual(v.posicio()[0], 8)
+        self.assertEqual(self.oberts, [])
+        # Amb el programa del sistema, el fitxer, sense la pàgina.
+        self.f.prefs.visor_intern = False
+        self.assertTrue(segueix("[[Real.pdf#page=2]]"))
+        self.assertEqual(self.oberts, [self.vault / "Fonts/Real.pdf"])
+
     def obre_pdf_amb_text(self):
         escriu_pdf_amb_text(self.vault / "Fonts/Text.pdf",
                             [["Primera linia de text", "segona amb para-", "ula partida"], ["Altra pagina"]])

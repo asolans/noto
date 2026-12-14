@@ -589,12 +589,13 @@ class VisorPagines(QWidget):
         self.zoom_canviat.emit()
 
     def _remaqueta(self) -> None:
-        fraccio = self._fraccio()
+        """Amb un altre zoom o una altra amplada, la mateixa pàgina a dalt (no la mateixa
+        fracció del document: amb pàgines de mides diferents, o en canviar l'alçada de la
+        vista, se n'aniria a una altra)."""
+        if self._pendent is None and self._dalts:
+            self._pendent = self.posicio()
         self._maqueta()
-        if self._pendent is not None:
-            self._aplica_pendent()
-        else:
-            self._ves_a_fraccio(fraccio)
+        self._aplica_pendent()
 
     def amplia(self) -> None:
         f = self.factor()
@@ -765,6 +766,16 @@ class VisorPagines(QWidget):
         self._aplica_pendent()
         QTimer.singleShot(0, self._aplica_pendent)  # el desplaçament encara pot no tenir la mida nova
         self.zoom_canviat.emit()
+
+    def situa(self, pagina: int, dins: float = 0.0) -> None:
+        """Va a la pàgina `pagina` (0, la primera; `dins`, com a `posicio`) sense tornar a
+        maquetar ni a pintar el document, que ja hi és: quan Qt hagi col·locat les pàgines (un
+        document que s'acaba de posar encara no les té, i en fer-ho tornaria a dalt), i si no es
+        veu, quan es vegi."""
+        if self.font is None:
+            return
+        self._pendent = (min(max(0, pagina), self.font.n - 1), dins)
+        QTimer.singleShot(0, self._aplica_pendent)
 
     def _aplica_pendent(self) -> None:
         if self._pendent is None or self.font is None or not self._dalts:

@@ -38,17 +38,20 @@ MAX_HISTORIAL = 100
 @dataclass(frozen=True, eq=False)
 class Lloc:
     """On s'era al panell, per tornar-hi (l'historial del panell): el document i, del text,
-    el cursor i el desplaçament en els dos modes."""
+    el cursor i el desplaçament en els dos modes; d'un PDF o una imatge, la pàgina."""
 
     element: object  # `Element` o `FitxerConsultat`
     cursor: int = 0
     desplacament: int = 0
     desplacament_lectura: int = 0
+    pagina: int = 0  # com `VisorPagines.posicio`
+    dins: float = 0.0
+
+    def _on(self) -> tuple:
+        return self.cursor, self.desplacament, self.desplacament_lectura, self.pagina, self.dins
 
     def mateix(self, altre: "Lloc | None") -> bool:
-        return altre is not None and altre.element is self.element and (
-            self.cursor, self.desplacament, self.desplacament_lectura
-        ) == (altre.cursor, altre.desplacament, altre.desplacament_lectura)
+        return altre is not None and altre.element is self.element and self._on() == altre._on()
 
 
 def _marca(cami: Path) -> str | None:
@@ -202,7 +205,8 @@ class PanellConsulta(QWidget):
         if self.element is None:
             return None
         if self.es_fitxer():
-            return Lloc(self.element)
+            pagina, dins = self.visor.posicio()
+            return Lloc(self.element, pagina=pagina, dins=dins)
         return Lloc(self.element, self.editor.textCursor().position(),
                     self.editor.verticalScrollBar().value(), self.lectura.verticalScrollBar().value())
 
@@ -214,8 +218,10 @@ class PanellConsulta(QWidget):
         self.historial_canviat.emit()
 
     def ves_al_lloc(self, lloc: Lloc) -> None:
-        """Torna al cursor i al desplaçament de `lloc` (el document ja és al panell)."""
+        """Torna al cursor i al desplaçament de `lloc`, o a la pàgina d'un PDF (el document ja
+        és al panell)."""
         if self.es_fitxer():
+            self.visor.situa(lloc.pagina, lloc.dins)
             return
         cursor = self.editor.textCursor()
         cursor.setPosition(min(lloc.cursor, self.editor.document().characterCount() - 1))
