@@ -127,6 +127,7 @@ class VistaLectura(QTextBrowser):
             return
         self._amplada_imatges = lloc
         doc = self.document()
+        canvis = []  # (posició, llargada, format nou)
         bloc = doc.firstBlock()
         while bloc.isValid():
             it = bloc.begin()
@@ -151,11 +152,22 @@ class VistaLectura(QTextBrowser):
                     continue
                 imatge.setWidth(mida[0])
                 imatge.setHeight(mida[1])
-                cursor = QTextCursor(doc)
-                cursor.setPosition(fragment.position())
-                cursor.setPosition(fragment.position() + fragment.length(), QTextCursor.MoveMode.KeepAnchor)
-                cursor.setCharFormat(imatge)
+                canvis.append((fragment.position(), fragment.length(), imatge))
             bloc = bloc.next()
+        if not canvis:
+            return
+        # Tots els canvis en un sol pas: Qt maqueta un document llarg per parts, i si es toca
+        # mentre ho fa (un canvi per imatge), pot donar la maqueta per acabada amb la resta de
+        # blocs sense línies (el llibre, en blanc a partir d'un punt).
+        cursor = QTextCursor(doc)
+        cursor.beginEditBlock()
+        try:
+            for posicio, llargada, imatge in canvis:
+                cursor.setPosition(posicio)
+                cursor.setPosition(posicio + llargada, QTextCursor.MoveMode.KeepAnchor)
+                cursor.setCharFormat(imatge)
+        finally:
+            cursor.endEditBlock()
 
     def _clic(self, url: QUrl) -> None:
         if url.scheme() != ESQUEMA or self._lectura is None:

@@ -8451,3 +8451,31 @@ class EpubAlPanell(BaseFinestra):
                                               origen=self.f.nota_del_vault(nota)))
         QTest.qWait(20)
         self.assertEqual(c.epub.entrada_actual().titol, "Segon")
+
+    def test_llibre_llarg_amb_imatges_es_maqueta_sencer(self):
+        """Encaixar les imatges toca el document mentre Qt el maqueta per parts: si es fa amb un
+        canvi per imatge, la maqueta es pot donar per acabada amb la resta de blocs buits (el
+        llibre, en blanc a partir d'un punt)."""
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from PySide6.QtGui import QColor, QImage
+        imatge = QImage(800, 1200, QImage.Format.Format_RGB32)
+        imatge.fill(QColor(10, 10, 200))
+        dades = QByteArray()
+        buffer = QBuffer(dades)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        imatge.save(buffer, "PNG")
+        text = "".join(f"<p>Paràgraf {i}, prou llarg per ocupar més d'una línia en un panell estret com aquest, "
+                       "i encara una mica més.</p>" for i in range(400))
+        capitols = [f'<h1>Capítol {k}</h1><p><img src="img/i{k}.png"/></p>{text}' for k in range(12)]
+        llibre = escriu_epub(self.vault / "Fonts/Llarg.epub", capitols,
+                             imatges={f"img/i{k}.png": bytes(dades) for k in range(12)})
+        c = self.f.consulta
+        c.resize(500, 700)
+        self.f.consulta_element(self.f.element)  # la vista de l'EPUB, amagada a la pila
+        self.assertTrue(self.f.consulta_fitxer(llibre))
+        QTest.qWait(100)
+        d = c.epub.document()
+        d.documentLayout().blockBoundingRect(d.lastBlock())
+        sense_linies = [b for b in (d.findBlockByNumber(i) for i in range(d.blockCount()))
+                        if b.text().strip() and b.layout().lineCount() == 0]
+        self.assertEqual(sense_linies, [])
