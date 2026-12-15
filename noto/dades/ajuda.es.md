@@ -295,6 +295,10 @@ escribe en ella la selección como cita, con el enlace a la página:
 panel de consulta, en esa página; si ya estaba, solo salta a ella, y *Atrás* del panel
 vuelve a la página anterior.
 
+Los libros EPUB también se leen en el panel, como un solo texto con la letra y la columna del
+editor (sin la maqueta del libro). Se pueden buscar (Ctrl+F) y copiar, y Noto recuerda dónde
+estabas. Un EPUB con DRM se abre con el programa del sistema.
+
 ## Investigación: el vault de Obsidian
 
 En *Proyecto → Vault de investigación…* se elige una carpeta de cualquier lugar del
@@ -302,7 +306,7 @@ ordenador, normalmente un vault de Obsidian. Entonces el grupo *Investigación* 
 muestra este vault en lugar de la carpeta `recerca/` del proyecto: las carpetas y los
 archivos que Noto sabe abrir. Las notas (`.md`) se abren en el editor, como un capítulo,
 pero no cuentan en el manuscrito; sus instantáneas van a la carpeta `.versions/` del vault.
-Los PDF y las imágenes se abren en el panel de consulta con un doble clic o Intro, y los
+Los PDF, los EPUB y las imágenes se abren en el panel de consulta con un doble clic o Intro, y los
 documentos de office, con el programa del sistema. Con el botón derecho, una nota también se
 puede abrir en el panel de consulta, para leerla al lado del capítulo; *Ir → Consultar un
 documento…* también encuentra las notas del vault.

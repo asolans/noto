@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     FinestraPrincipal = None
     VIGILA_VAULT = False
 
-from .base import AmbCopia
+from .base import AmbCopia, escriu_epub
 
 
 def elimina_finestres() -> None:
@@ -8282,3 +8282,117 @@ class ModeEsclau(BaseFinestra):
             from noto.ui.preferencies import Preferencies
             self.f.prefs.pi_adreca = Preferencies.pi_adreca
             self.f.prefs.desa()
+
+
+class EpubAlPanell(BaseFinestra):
+    """Els llibres EPUB del vault, al panell de consulta (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from PySide6.QtGui import QColor, QImage
+        self.vault = self.tmp / "vault"
+        (self.vault / "Fonts").mkdir(parents=True)
+        imatge = QImage(40, 20, QImage.Format.Format_RGB32)
+        imatge.fill(QColor(200, 10, 10))
+        dades = QByteArray()
+        buffer = QBuffer(dades)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        imatge.save(buffer, "PNG")
+        paragrafs = "".join(f"<p>Paràgraf {i} del primer capítol, prou llarg per omplir una línia.</p>"
+                            for i in range(300))
+        escriu_epub(self.vault / "Fonts/Llibre.epub",
+                    [f'<h1>Primer</h1><p><img src="img/foto.png"/></p>{paragrafs}',
+                     "<h1>Segon</h1><p>La balena blanca, al final.</p>"],
+                    imatges={"img/foto.png": bytes(dades)})
+        escriu_epub(self.vault / "Fonts/Xifrat.epub", ["<p>x</p>"], xifrats=("OEBPS/cap1.xhtml",))
+        self.oberts = []
+        self.f.obre_fora = lambda cami: self.oberts.append(cami) or True
+        self.f.demana_vault = lambda: self.vault
+        self.assertTrue(self.f.tria_vault())
+        self.f.show()
+
+    def test_al_panell(self):
+        from noto.nucli import vault as vlt
+        llibre = self.vault / "Fonts/Llibre.epub"
+        self.assertEqual(vlt.tipus_de(llibre), vlt.EPUB)
+        element = self.f.element
+        self.assertTrue(self.f._obre_del_vault(vlt.Entrada(llibre, vlt.EPUB), activat=True))
+        self.assertEqual(self.oberts, [])
+        self.assertIs(self.f.element, element)  # l'editor no canvia
+        c = self.f.consulta
+        self.assertTrue(c.isVisible() and c.es_fitxer() and c.es_epub())
+        self.assertIs(c.pila.currentWidget(), c.epub)
+        self.assertEqual(c.titol.text(), "Llibre.epub")
+        self.assertTrue(c.b_fora.isVisible())
+        text = c.epub.text_cru()
+        self.assertLess(text.index("Primer"), text.index("La balena blanca"))
+        QTest.qWait(20)
+        self.assertIn("noto-epub:0", c.epub._naturals)  # la imatge, llegida del zip
+        self.f.consulta_element(element)  # un capítol hi torna a posar l'editor
+        self.assertIs(c.pila.currentWidget(), c.editor)
+        self.assertFalse(c.es_epub())
+
+    def test_amb_drm_s_obre_fora(self):
+        xifrat = self.vault / "Fonts/Xifrat.epub"
+        self.assertTrue(self.f.consulta_fitxer(xifrat))
+        self.assertEqual(self.oberts, [xifrat])
+        self.assertFalse(self.f.consulta.es_epub())
+
+    def test_cerca_i_copia(self):
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.epub"))
+        c = self.f.consulta
+        c.dona_focus()
+        self.f.accions["cerca"].trigger()  # Ctrl+F amb el teclat al panell: la del llibre
+        self.assertTrue(c.barra_cerca_epub.oberta)
+        self.assertFalse(self.f.barra_cerca.oberta)
+        QTest.keyClicks(c.barra_cerca_epub.cerca, "balena")
+        c.barra_cerca_epub.refes(salta=True)
+        self.assertEqual(len(c.barra_cerca_epub.rangs), 1)
+        self.assertEqual(c.epub.textCursor().selectedText(), "balena")
+        c.epub.copy()
+        self.assertEqual(QApplication.clipboard().text(), "balena")
+        self.f._escapa()
+        self.assertFalse(c.barra_cerca_epub.oberta)
+
+    def test_idea_porta_la_cita(self):
+        proposades = []
+        self.f.demana_idea = lambda idea, capitols: proposades.append(idea)
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.epub"))
+        c = self.f.consulta
+        cursor = c.epub.document().find("La balena blanca")
+        c.epub.setTextCursor(cursor)
+        c.dona_focus()
+        self.f.nova_idea()
+        self.assertEqual((proposades[0].font, proposades[0].pagina, proposades[0].cita),
+                         ("Llibre.epub", "", "La balena blanca"))
+
+    def test_recorda_on_s_era(self):
+        llibre = self.vault / "Fonts/Llibre.epub"
+        c = self.f.consulta
+        self.assertTrue(self.f.consulta_fitxer(llibre))
+        QTest.qWait(20)
+        on = c.epub.document().find("Paràgraf 200 ").selectionStart()
+        c.epub.situa(on)
+        QTest.qWait(20)
+        self.assertGreater(c.epub.verticalScrollBar().value(), 0)
+        self.assertEqual(c.epub.posicio(), on)
+        self.f.consulta_element(self.f.element)  # un altre document i, en tornar-hi, on era
+        self.assertTrue(self.f.consulta_fitxer(llibre))
+        QTest.qWait(20)
+        self.assertEqual(c.epub.posicio(), on)
+        # En tornar a obrir el projecte, també.
+        self.f.close()
+        g = FinestraPrincipal(obre_darrer=False)
+        try:
+            g.show()
+            self.assertTrue(g.obre_projecte(self.projecte))
+            QTest.qWait(50)
+            self.assertTrue(g.consulta.es_epub())
+            self.assertEqual(g.consulta.epub.posicio(), on)
+        finally:
+            g.close()

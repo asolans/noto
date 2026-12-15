@@ -21,10 +21,12 @@ NOTA = "nota"
 PDF = "pdf"
 OFFICE = "office"
 IMATGE = "imatge"
+EPUB = "epub"
 
 EXTENSIONS: dict[str, str] = {
     ".md": NOTA,
     ".pdf": PDF,
+    ".epub": EPUB,
     **dict.fromkeys(
         (".odt", ".ods", ".odp", ".odg", ".doc", ".docx", ".rtf", ".xls", ".xlsx", ".ppt", ".pptx"), OFFICE
     ),

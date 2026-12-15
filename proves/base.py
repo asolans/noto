@@ -22,3 +22,42 @@ class AmbCopia(unittest.TestCase):
 
     def tearDown(self):
         self._tmp.cleanup()
+
+
+def escriu_epub(cami: Path, capitols: list[str], imatges: dict[str, bytes] | None = None,
+                xifrats: tuple[str, ...] = (), opf: str = "OEBPS/content.opf") -> Path:
+    """Un EPUB petit: `capitols` és el cos XHTML de cada document de l'ordre de lectura
+    (`OEBPS/cap1.xhtml`…); `imatges`, fitxers de `OEBPS/` (`img/foto.png`: dades); `xifrats`,
+    els camins que `META-INF/encryption.xml` diu xifrats."""
+    import zipfile
+    imatges = imatges or {}
+    base = opf.rpartition("/")[0]
+    prefix = base + "/" if base else ""
+    items = "".join(f'<item id="c{i}" href="cap{i}.xhtml" media-type="application/xhtml+xml"/>'
+                    for i in range(1, len(capitols) + 1))
+    items += "".join(f'<item id="i{n}" href="{nom}" media-type="image/png"/>' for n, nom in enumerate(imatges))
+    spine = "".join(f'<itemref idref="c{i}"/>' for i in range(1, len(capitols) + 1))
+    with zipfile.ZipFile(cami, "w") as z:
+        z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        z.writestr("META-INF/container.xml",
+                   '<?xml version="1.0"?><container version="1.0" '
+                   'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+                   f'<rootfile full-path="{opf}" media-type="application/oebps-package+xml"/>'
+                   '</rootfiles></container>')
+        z.writestr(opf, '<?xml version="1.0" encoding="utf-8"?>'
+                        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">'
+                        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Prova</dc:title>'
+                        f'</metadata><manifest>{items}</manifest><spine>{spine}</spine></package>')
+        for i, cos in enumerate(capitols, 1):
+            z.writestr(f"{prefix}cap{i}.xhtml",
+                       '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml">'
+                       f'<head><title>Cap {i}</title><style>p {{ color: red }}</style></head>'
+                       f'<body>{cos}</body></html>')
+        for nom, dades in imatges.items():
+            z.writestr(prefix + nom, dades)
+        if xifrats:
+            refs = "".join(f'<EncryptedData xmlns="http://www.w3.org/2001/04/xmlenc#"><CipherData>'
+                           f'<CipherReference URI="{c}"/></CipherData></EncryptedData>' for c in xifrats)
+            z.writestr("META-INF/encryption.xml",
+                       f'<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container">{refs}</encryption>')
+    return cami

@@ -3,7 +3,8 @@
 És només de lectura: el document obert continua sent un de sol, el de l'editor.
 Mostra el fitxer tal com és al disc i es refresca quan canvia (també quan es desa
 el que s'edita), conservant on s'era. També hi poden anar un PDF o una imatge del
-vault, que es veuen amb el visor (`visor.py`) en lloc de l'editor. En mode lectura (§24), un
+vault, que es veuen amb el visor (`visor.py`) en lloc de l'editor, i un llibre EPUB, que es
+llegeix com la lectura (`epub.py`). En mode lectura (§24), un
 document de text es veu formatat (`lectura.py`), com es llegirà.
 """
 
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, 
 
 from ..i18n import _
 from ..nucli import fitxer
+from ..nucli import epub as nucli_epub
 from ..nucli import lectura as nucli_lectura
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
@@ -26,6 +28,7 @@ from . import icones
 from .cerca import BarraCerca
 from .ruta import RutaDocument
 from .editor import Editor
+from .epub import VistaEpub
 from . import sincronia
 from .lectura import VistaLectura
 from .visor import NoEsPotMostrar, VisorPagines, obre
@@ -38,7 +41,8 @@ MAX_HISTORIAL = 100
 @dataclass(frozen=True, eq=False)
 class Lloc:
     """On s'era al panell, per tornar-hi (l'historial del panell): el document i, del text,
-    el cursor i el desplaçament en els dos modes; d'un PDF o una imatge, la pàgina."""
+    el cursor i el desplaçament en els dos modes; d'un PDF o una imatge, la pàgina; d'un
+    EPUB, el caràcter de dalt (a `pagina`)."""
 
     element: object  # `Element` o `FitxerConsultat`
     cursor: int = 0
@@ -55,7 +59,7 @@ class Lloc:
 
 
 def _marca(cami: Path) -> str | None:
-    """Mida i data: per saber si un PDF o una imatge han canviat sense llegir-los sencers."""
+    """Mida i data: per saber si un fitxer consultat ha canviat sense llegir-lo sencer."""
     try:
         st = cami.stat()
     except OSError:
@@ -63,9 +67,17 @@ def _marca(cami: Path) -> str | None:
     return f"{st.st_size}:{st.st_mtime_ns}"
 
 
+def _obre(cami: Path):
+    """El que es mostra d'un fitxer: un `Llibre` (EPUB) o una font del visor; None si no es pot."""
+    try:
+        return nucli_epub.obre(cami) if cami.suffix.lower() == ".epub" else obre(cami)
+    except (NoEsPotMostrar, nucli_epub.NoEsPotLlegir):
+        return None
+
+
 @dataclass(eq=False)
 class FitxerConsultat:
-    """Un PDF o una imatge al panell: té, com un element, `cami`, `titol` i `relatiu`."""
+    """Un PDF, una imatge o un EPUB al panell: té, com un element, `cami`, `titol` i `relatiu`."""
 
     cami: Path
     arrel: Path
@@ -135,13 +147,17 @@ class PanellConsulta(QWidget):
         self.pila.addWidget(self.visor)
         self.lectura = VistaLectura()
         self.pila.addWidget(self.lectura)
+        self.epub = VistaEpub()
+        self.pila.addWidget(self.epub)
         # Ctrl+F amb el teclat al panell: la barra de cerca del text, una per a cada mode (el
         # PDF en té una de seva).
         self.barra_cerca = BarraCerca(self.editor, substitucio=False)
         self.barra_cerca_lectura = BarraCerca(self.lectura, substitucio=False)
+        self.barra_cerca_epub = BarraCerca(self.epub, substitucio=False)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.barra_cerca)
         capsa.addWidget(self.barra_cerca_lectura)
+        capsa.addWidget(self.barra_cerca_epub)
         capsa.addWidget(self.pila, 1)
 
         self._vigilant = QFileSystemWatcher(self)
@@ -150,6 +166,7 @@ class PanellConsulta(QWidget):
         self._t_canvi = QTimer(self, singleShot=True, interval=ESPERA_CANVI_MS)
         self._t_canvi.timeout.connect(self.refresca)
         for giny in (self.editor, self.editor.viewport(), self.lectura, self.lectura.viewport(),
+                     self.epub, self.epub.viewport(),
                      self.visor.desplacament, self.visor.desplacament.viewport()):
             giny.installEventFilter(self)
         self.buida()
@@ -205,7 +222,7 @@ class PanellConsulta(QWidget):
         if self.element is None:
             return None
         if self.es_fitxer():
-            pagina, dins = self.visor.posicio()
+            pagina, dins = self.posicio_fitxer() or (0, 0.0)
             return Lloc(self.element, pagina=pagina, dins=dins)
         return Lloc(self.element, self.editor.textCursor().position(),
                     self.editor.verticalScrollBar().value(), self.lectura.verticalScrollBar().value())
@@ -221,7 +238,7 @@ class PanellConsulta(QWidget):
         """Torna al cursor i al desplaçament de `lloc`, o a la pàgina d'un PDF (el document ja
         és al panell)."""
         if self.es_fitxer():
-            self.visor.situa(lloc.pagina, lloc.dins)
+            self.situa_fitxer(lloc.pagina, lloc.dins)
             return
         cursor = self.editor.textCursor()
         cursor.setPosition(min(lloc.cursor, self.editor.document().characterCount() - 1))
@@ -235,7 +252,37 @@ class PanellConsulta(QWidget):
         self.historial_canviat.emit()
 
     def dona_focus(self) -> None:
-        (self.visor.desplacament if self.es_fitxer() else self._vista_de_text()).setFocus()
+        if self.es_epub():
+            self.epub.setFocus()
+        else:
+            (self.visor.desplacament if self.es_fitxer() else self._vista_de_text()).setFocus()
+
+    # -- on s'és en un fitxer (un PDF, una imatge o un EPUB), com es recorda a `posicions`
+
+    def posicio_fitxer(self) -> tuple[int, float] | None:
+        """(pàgina, part de la pàgina) d'un PDF o una imatge; d'un EPUB, (el caràcter de dalt,
+        0.0). None si no hi ha cap fitxer."""
+        if self.es_epub():
+            return self.epub.posicio(), 0.0
+        if self.es_fitxer() and self.visor.font is not None:
+            return self.visor.posicio()
+        return None
+
+    def zoom_fitxer(self) -> float | None:
+        return None if self.es_epub() else self.visor.zoom
+
+    def situa_fitxer(self, pagina: int, dins: float = 0.0) -> None:
+        if self.es_epub():
+            self.epub.situa(pagina)
+        elif self.es_fitxer():
+            self.visor.situa(pagina, dins)
+
+    def restaura_fitxer(self, pagina: int, dins: float, zoom: float | None) -> None:
+        """On era el fitxer quan es va deixar (`posicio_fitxer`, `zoom_fitxer`)."""
+        if self.es_epub():
+            self.epub.situa(pagina)
+        elif self.es_fitxer():
+            self.visor.restaura(pagina, dins, zoom)
 
     def _vista_de_text(self) -> QWidget:
         return self.lectura if self.mode_lectura else self.editor
@@ -266,6 +313,9 @@ class PanellConsulta(QWidget):
 
     def mostra_cerca(self) -> bool:
         """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""
+        if self.es_epub():
+            self.barra_cerca_epub.mostra()
+            return True
         if self.es_fitxer():
             return self.visor.mostra_cerca()
         if self.element is None:
@@ -278,30 +328,36 @@ class PanellConsulta(QWidget):
 
     def cerca_seguent(self, enrere: bool = False) -> None:
         """F3 (o Maj+F3) amb el teclat al panell."""
-        if self.es_fitxer():
+        if self.es_epub():
+            self.barra_cerca_epub.seguent(enrere)
+        elif self.es_fitxer():
             self.visor.cerca_seguent(enrere)
         elif self.element is not None:
             self._barra_del_mode().seguent(enrere)
 
     def cerca_oberta(self) -> bool:
-        return (self.barra_cerca.oberta or self.barra_cerca_lectura.oberta
+        return (self.barra_cerca.oberta or self.barra_cerca_lectura.oberta or self.barra_cerca_epub.oberta
                 or not self.visor.barra_cerca.isHidden())
 
     def amaga_cerca(self) -> None:
-        for barra in (self.barra_cerca, self.barra_cerca_lectura):
+        for barra in (self.barra_cerca, self.barra_cerca_lectura, self.barra_cerca_epub):
             if barra.oberta:
                 barra.amaga()
         if not self.visor.barra_cerca.isHidden():
             self.visor.amaga_cerca()
 
     def _amaga_cerca_del_text(self) -> None:
-        for barra, vista in ((self.barra_cerca, self.editor), (self.barra_cerca_lectura, self.lectura)):
+        for barra, vista in ((self.barra_cerca, self.editor), (self.barra_cerca_lectura, self.lectura),
+                             (self.barra_cerca_epub, self.epub)):
             if barra.oberta:
                 barra.hide()
                 vista.posa_coincidencies([])
 
     def es_fitxer(self) -> bool:
         return isinstance(self.element, FitxerConsultat)
+
+    def es_epub(self) -> bool:
+        return self.es_fitxer() and self.epub.llibre is not None
 
     def buida(self) -> None:
         if self.element is not None:
@@ -316,18 +372,18 @@ class PanellConsulta(QWidget):
         self.editor.posa_text("")
         self.lectura.posa(None)
         self.visor.buida()
+        self.epub.posa_llibre(None)
         self.pila.setCurrentWidget(self.editor)
         self.b_fora.hide()
         self.canvia.emit()
 
     def mostra_fitxer(self, cami: Path, arrel: Path) -> bool:
-        """Posa un PDF o una imatge al panell. False si no es pot mostrar (no hi és, no és
-        d'un format que es pugui llegir o està malmès): llavors el panell no canvia."""
+        """Posa un PDF, una imatge o un EPUB al panell. False si no es pot mostrar (no hi és, no
+        és d'un format que es pugui llegir, està malmès o xifrat): llavors el panell no canvia."""
         if self.es_fitxer() and self.element.cami == cami:
             return self.refresca()
-        try:
-            font = obre(cami)
-        except NoEsPotMostrar:
+        font = _obre(cami)
+        if font is None:
             return False
         if self.element is not None:
             self.deixa.emit()
@@ -338,8 +394,7 @@ class PanellConsulta(QWidget):
         self._amaga_cerca_del_text()
         self.editor.posa_text("")
         self.lectura.posa(None)
-        self.visor.posa_font(font)
-        self.pila.setCurrentWidget(self.visor)
+        self._posa_font(font)
         self.b_fora.show()
         self.titol.setText(self.element.titol)
         self.titol.setToolTip(self.element.relatiu)
@@ -353,6 +408,7 @@ class PanellConsulta(QWidget):
                 self.deixa.emit()
             if self.es_fitxer():
                 self.visor.buida()
+                self.epub.posa_llibre(None)
             self.b_fora.hide()
             self.element = element
             self._resum = None
@@ -411,14 +467,24 @@ class PanellConsulta(QWidget):
         resum = _marca(e.cami)
         if resum == self._resum:
             return True
-        try:
-            font = obre(e.cami)
-        except NoEsPotMostrar:
+        font = _obre(e.cami)
+        if font is None:
             return False  # a mig escriure, potser: es torna a provar al proper canvi
         self._resum = resum
         self.titol.setText(e.titol)
-        self.visor.posa_font(font, conserva_posicio=True)
+        self._posa_font(font, conserva_posicio=True)
         return True
+
+    def _posa_font(self, font, conserva_posicio: bool = False) -> None:
+        """Un llibre a la vista de l'EPUB; un PDF o una imatge, al visor (l'altra es buida)."""
+        if isinstance(font, nucli_epub.Llibre):
+            self.visor.buida()
+            self.epub.posa_llibre(font, conserva_posicio=conserva_posicio and self.epub.llibre is not None)
+            self.pila.setCurrentWidget(self.epub)
+        else:
+            self.epub.posa_llibre(None)
+            self.visor.posa_font(font, conserva_posicio=conserva_posicio)
+            self.pila.setCurrentWidget(self.visor)
 
     def ves_a_escena(self, index: int) -> None:
         """L'escena `index`, al text (també en mode lectura: s'hi és en tornar-hi; la lectura no

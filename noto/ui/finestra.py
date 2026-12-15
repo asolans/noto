@@ -453,6 +453,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
         self.consulta.editor.menu_cerca = self.consulta.visor.menu_cerca = self.menu_cerca_web
+        self.consulta.lectura.menu_cerca = self.consulta.epub.menu_cerca = self.menu_cerca_web
         self.centre = Divisor()
         self.centre.addWidget(self.pila)
         self.centre.addWidget(self.consulta)
@@ -1258,8 +1259,9 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_font(font)
         self.consulta.editor.posa_columna(p.columna)
         self.consulta.editor.posa_espai_paragrafs(p.espai_paragrafs)
-        self.consulta.lectura.posa_font(font)
-        self.consulta.lectura.posa_columna(p.columna)
+        for vista in (self.consulta.lectura, self.consulta.epub):
+            vista.posa_font(font)
+            vista.posa_columna(p.columna)
         self.editor.tipografia = p.tipografia
         self.editor.posa_maquina_escriure(p.maquina_escriure, p.maquina_mode)
         mode = p.maquina_mode if p.maquina_escriure else "classic"
@@ -2318,9 +2320,10 @@ class FinestraPrincipal(QMainWindow):
         return True
 
     def consulta_fitxer(self, cami: Path, pagina: int | None = None) -> bool:
-        """Un PDF o una imatge, al panell de consulta; amb `pagina` (0, la primera), s'hi va
-        (si ja hi era, sense tornar-lo a llegir). Si no s'hi pot mostrar (un format que Qt no
-        llegeix, un PDF malmès o sense pypdfium2), amb el programa del sistema, sense la pàgina."""
+        """Un PDF, una imatge o un EPUB, al panell de consulta; amb `pagina` (0, la primera), s'hi
+        va (si ja hi era, sense tornar-lo a llegir; un EPUB no té pàgines). Si no s'hi pot mostrar
+        (un format que Qt no llegeix, un PDF malmès o sense pypdfium2, un EPUB amb DRM), amb el
+        programa del sistema, sense la pàgina."""
         arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
         nou = not (self.consulta.es_fitxer() and self.consulta.element.cami == cami)
         if not self.consulta.mostra_fitxer(cami, arrel):
@@ -2334,21 +2337,21 @@ class FinestraPrincipal(QMainWindow):
             self.a_consulta.trigger()
         if self.a_concentracio.isChecked():
             self.consulta.show()
-        if pagina is not None:
+        if pagina is not None and not self.consulta.es_epub():
             self.consulta.visor.situa(pagina)
         return True
 
     def _recorda_fitxer_consultat(self) -> None:
-        """La pàgina (i el zoom) del PDF o la imatge del panell, per tornar-hi quan es torni a consultar."""
+        """La pàgina (i el zoom) del PDF o la imatge del panell, o on s'és de l'EPUB, per tornar-hi
+        quan es torni a consultar."""
         c = self.consulta
-        if c.es_fitxer() and c.visor.font is not None:
-            pagina, dins = c.visor.posicio()
-            self.posicions.recorda_pagina(c.element.arrel, c.element.relatiu, pagina, dins, c.visor.zoom)
+        if (on := c.posicio_fitxer()) is not None:
+            self.posicions.recorda_pagina(c.element.arrel, c.element.relatiu, *on, c.zoom_fitxer())
 
     def _restaura_fitxer_consultat(self) -> None:
         c = self.consulta
         if c.es_fitxer() and (on := self.posicions.pagina(c.element.arrel, c.element.relatiu)) is not None:
-            c.visor.restaura(*on)
+            c.restaura_fitxer(*on)
 
     def _referencia(self, e) -> dict | None:
         """Com es desa un document (del projecte o del vault) a `posicions.json`: {"relatiu",
@@ -2407,8 +2410,8 @@ class FinestraPrincipal(QMainWindow):
                 return False
             if isinstance(d.get("pagina"), int):
                 zoom = d.get("zoom")
-                c.visor.restaura(d["pagina"], float(d.get("dins") or 0.0),
-                                 float(zoom) if isinstance(zoom, (int, float)) and zoom > 0 else None)
+                c.restaura_fitxer(d["pagina"], float(d.get("dins") or 0.0),
+                                  float(zoom) if isinstance(zoom, (int, float)) and zoom > 0 else None)
             else:
                 self._restaura_fitxer_consultat()
         elif que is None or not c.mostra(que):
@@ -2443,9 +2446,9 @@ class FinestraPrincipal(QMainWindow):
             document["cursor"] = self.editor.textCursor().position()
             document["dalt"] = self.editor.cursorForPosition(QPoint(0, 0)).position()
         consulta = self._estat_consulta()
-        if consulta is not None and self.consulta.es_fitxer() and self.consulta.visor.font is not None:
-            consulta["pagina"], consulta["dins"] = self.consulta.visor.posicio()
-            consulta["zoom"] = self.consulta.visor.zoom
+        if consulta is not None and (on := self.consulta.posicio_fitxer()) is not None:
+            consulta["pagina"], consulta["dins"] = on
+            consulta["zoom"] = self.consulta.zoom_fitxer()
         dades = {"document": document, "consulta": consulta, "divisor": self.divisor.sizes(),
                  "centre": self.centre.sizes(), "consulta_a_sota": self.a_consulta_a_sota.isChecked(),
                  "consulta_primer": self.consulta_primer()}
@@ -2516,11 +2519,11 @@ class FinestraPrincipal(QMainWindow):
         QTimer.singleShot(0, ves)
 
     def es_visible_al_panell(self, cami: Path) -> bool:
-        """Un PDF o una imatge, que (amb la preferència) s'obren al panell de consulta."""
+        """Un PDF, una imatge o un EPUB, que (amb la preferència) s'obren al panell de consulta."""
         if not self.prefs.visor_intern:
             return False
         tipus = vlt.tipus_de(cami)
-        return tipus == vlt.IMATGE or (tipus == vlt.PDF and pdf_disponible())
+        return tipus in (vlt.IMATGE, vlt.EPUB) or (tipus == vlt.PDF and pdf_disponible())
 
     def _obre_fitxer(self, cami: Path, pagina: int | None = None) -> bool:
         """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF) o amb
@@ -4215,7 +4218,10 @@ class FinestraPrincipal(QMainWindow):
             idea.capitol = element.titol
         if isinstance(element, FitxerConsultat):
             idea.font = element.cami.name  # Obsidian enllaça els PDF i les imatges amb l'extensió
-            idea.pagina = self.consulta.visor.etiqueta_actual()
+            if self.consulta.es_epub():  # sense pàgines: la cita, si n'hi ha
+                idea.cita = self.consulta.epub.textCursor().selectedText().replace("\u2029", "\n")
+            else:
+                idea.pagina = self.consulta.visor.etiqueta_actual()
             return idea
         if element is None:
             return idea
@@ -5285,7 +5291,7 @@ class FinestraPrincipal(QMainWindow):
                 if self.projecte is not None:
                     menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(entrada.cami))
             else:
-                if entrada.tipus == vlt.IMATGE or (entrada.tipus == vlt.PDF and pdf_disponible()):
+                if entrada.tipus in (vlt.IMATGE, vlt.EPUB) or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
                 menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
         if entrada is not None:
