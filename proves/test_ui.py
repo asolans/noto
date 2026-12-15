@@ -8302,8 +8302,9 @@ class EpubAlPanell(BaseFinestra):
         paragrafs = "".join(f"<p>Paràgraf {i} del primer capítol, prou llarg per omplir una línia.</p>"
                             for i in range(300))
         escriu_epub(self.vault / "Fonts/Llibre.epub",
-                    [f'<h1>Primer</h1><p><img src="img/foto.png"/></p>{paragrafs}',
-                     "<h1>Segon</h1><p>La balena blanca, al final.</p>"],
+                    [f'<h1>Primer</h1><p><img src="img/foto.png"/></p><p>Vegeu la '
+                     f'<a href="cap2.xhtml#nota">nota</a> i el <a href="https://exemple.cat/">web</a>.</p>{paragrafs}',
+                     f'<h1>Segon</h1><p>La balena blanca, al final.</p><p id="nota">La nota.</p>{paragrafs}'],
                     imatges={"img/foto.png": bytes(dades)})
         escriu_epub(self.vault / "Fonts/Xifrat.epub", ["<p>x</p>"], xifrats=("OEBPS/cap1.xhtml",))
         self.oberts = []
@@ -8396,3 +8397,57 @@ class EpubAlPanell(BaseFinestra):
             self.assertEqual(g.consulta.epub.posicio(), on)
         finally:
             g.close()
+
+    def test_index_del_llibre(self):
+        c = self.f.consulta
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.epub"))
+        QTest.qWait(20)
+        self.assertTrue(c.b_index.isVisible())
+        c.menu_index.aboutToShow.emit()
+        accions = c.menu_index.actions()
+        self.assertEqual([a.text() for a in accions], ["Primer", "Segon"])
+        self.assertEqual([a.isChecked() for a in accions], [True, False])
+        accions[1].trigger()
+        QTest.qWait(20)
+        self.assertEqual(c.epub.entrada_actual().titol, "Segon")
+        self.assertEqual(len(c.enrere), 1)  # Enrere torna al principi
+        self.assertTrue(self.f.consulta_enrere())
+        self.assertEqual(c.epub.entrada_actual().titol, "Primer")
+        self.f.consulta_element(self.f.element)  # un document de text: sense índex
+        self.assertFalse(c.b_index.isVisible())
+
+    def test_enllacos_del_llibre(self):
+        from PySide6.QtCore import QUrl
+        urls = []
+        self.f.obre_url = lambda url: urls.append(url) or True
+        c = self.f.consulta
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.epub"))
+        QTest.qWait(20)
+        c.epub.anchorClicked.emit(QUrl("#d1-nota"))  # la nota, al document següent
+        QTest.qWait(20)
+        self.assertEqual(c.epub.posicio(), c.epub.document().find("La nota.").selectionStart())
+        self.assertTrue(self.f.consulta_enrere())  # i Enrere hi torna
+        self.assertEqual(c.epub.posicio(), 0)
+        c.epub.anchorClicked.emit(QUrl("https://exemple.cat/"))
+        self.assertEqual(urls, ["https://exemple.cat/"])
+
+    def test_cita_i_enllac_al_capitol(self):
+        from noto.nucli.enllacos import troba
+        nota = self.vault / "Fonts/Notes.md"
+        nota.write_text("# Notes\n", encoding="utf-8", newline="\n")
+        self.f.obre_element(self.f.nota_del_vault(nota))
+        c = self.f.consulta
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.epub"))
+        self.assertFalse(self.f.cita_a_la_nota())  # sense selecció
+        c.epub.setTextCursor(c.epub.document().find("La balena blanca"))
+        self.assertIn(c.epub.accio_cita, c.epub.menu_contextual(QPoint(0, 0)).actions())
+        self.assertTrue(self.f.cita_a_la_nota())
+        self.assertEqual(self.f.editor.text_cru(),
+                         "# Notes\n\n> La balena blanca\n>\n> — [[Llibre.epub#Segon|Llibre, «Segon»]]\n")
+        # Ctrl+clic a l'enllaç de la cita: el llibre, en aquell capítol.
+        c.epub.situa(0)
+        QTest.qWait(20)
+        self.assertTrue(self.f.segueix_enllac(troba("[[Llibre.epub#Segon|x]]")[0],
+                                              origen=self.f.nota_del_vault(nota)))
+        QTest.qWait(20)
+        self.assertEqual(c.epub.entrada_actual().titol, "Segon")

@@ -21,7 +21,7 @@ class Obre(unittest.TestCase):
     def test_els_documents_en_l_ordre_de_lectura(self):
         llibre = epub.obre(escriu_epub(self.tmp / "l.epub", ["<h1>U</h1><p>Primer</p>", "<h1>Dos</h1><p>Segon</p>"]))
         self.assertLess(llibre.html.index("Primer"), llibre.html.index("Segon"))
-        self.assertIn("<h1>U</h1>", llibre.html)
+        self.assertIn('<h1><a name="d0-t0"></a>U</h1>', llibre.html)
         self.assertNotIn("Cap 1", llibre.html)  # el <title> del <head>, no
         self.assertNotIn("color", llibre.html)  # ni el CSS
 
@@ -101,6 +101,64 @@ class Neteja(unittest.TestCase):
         imatges = []
         self.neteja('<img src="../i/a.png"/><img src="../i/a.png"/>', imatges)
         self.assertEqual(imatges, ["i/a.png"])
+
+
+class EnllacosIIndex(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_ancores_i_enllacos_interns(self):
+        llibre = epub.obre(escriu_epub(self.tmp / "l.epub", [
+            '<p>Text<sup><a href="cap2.xhtml#n1" id="r1">1</a></sup> <a href="#final">avall</a></p>'
+            '<p id="final">Fi</p>',
+            '<p id="n1"><a href="cap1.xhtml#r1">1</a> La nota.</p><p><a href="cap2.xhtml">inici</a></p>']))
+        h = llibre.html
+        self.assertIn('<div><a name="d0"></a>', h)
+        self.assertIn('<div><a name="d1"></a>', h)
+        self.assertIn('<a name="d0-r1"></a><a href="#d1-n1">1</a>', h)
+        self.assertIn('<a href="#d0-final">avall</a>', h)
+        self.assertIn('<p><a name="d0-final"></a>Fi</p>', h)
+        self.assertIn('<a href="#d0-r1">1</a>', h)
+        self.assertIn('<a href="#d1">inici</a>', h)
+
+    def test_enllacos_de_fora_si_i_altres_no(self):
+        h = epub.neteja('<p><a href="https://x.cat/?a=1&amp;b=2">web</a> <a href="javascript:x()">js</a> '
+                        '<a href="altre.xhtml">fora</a> <a href="mailto:a@b.cat">c</a></p>', "OEBPS", [])
+        self.assertEqual(h, '<p><a href="https://x.cat/?a=1&amp;b=2">web</a> js fora '
+                            '<a href="mailto:a@b.cat">c</a></p>')
+
+    def test_id_amb_caracters_estranys(self):
+        self.assertEqual(epub.neteja('<p id="a b&quot;c">x</p>', "", [], "d2"),
+                         '<p><a name="d2-a_b_c"></a>x</p>')
+
+    def test_index_del_nav(self):
+        nav = ('<nav epub:type="landmarks"><ol><li><a href="cap2.xhtml">No</a></li></ol></nav>'
+               '<nav epub:type="toc"><ol><li><a href="cap1.xhtml">U</a><ol>'
+               '<li><a href="cap1.xhtml#s1">  U.1 \n bis </a></li></ol></li>'
+               '<li><a href="cap2.xhtml">Dos</a></li><li><a href="fora.xhtml">Fora</a></li>'
+               '<li><span>Sense enllaç</span></li></ol></nav>')
+        llibre = epub.obre(escriu_epub(self.tmp / "l.epub", ['<h1>U</h1><p id="s1">x</p>', "<p>y</p>"], nav=nav))
+        self.assertEqual(llibre.index, [epub.Entrada("U", 0, "d0"), epub.Entrada("U.1 bis", 1, "d0-s1"),
+                                        epub.Entrada("Dos", 0, "d1")])
+
+    def test_index_del_ncx(self):
+        ncx = ('<navPoint id="a"><navLabel><text>U</text></navLabel><content src="cap1.xhtml"/>'
+               '<navPoint id="b"><navLabel><text>U.1</text></navLabel><content src="cap1.xhtml#s1"/></navPoint>'
+               '</navPoint><navPoint id="c"><navLabel><text>Dos</text></navLabel><content src="cap2.xhtml"/>'
+               '</navPoint>')
+        llibre = epub.obre(escriu_epub(self.tmp / "l.epub", ['<p id="s1">x</p>', "<p>y</p>"], ncx=ncx))
+        self.assertEqual(llibre.index, [epub.Entrada("U", 0, "d0"), epub.Entrada("U.1", 1, "d0-s1"),
+                                        epub.Entrada("Dos", 0, "d1")])
+
+    def test_sense_index_els_titols(self):
+        llibre = epub.obre(escriu_epub(self.tmp / "l.epub", ["<h1>Primer <em>capítol</em></h1><h3>No</h3>",
+                                                             "<h2>Segon</h2><h1></h1>"]))
+        self.assertEqual(llibre.index, [epub.Entrada("Primer capítol", 0, "d0-t0"), epub.Entrada("Segon", 1, "d1-t0")])
+        self.assertIn('<h2><a name="d1-t0"></a>Segon</h2>', llibre.html)
 
 
 class Codificacio(unittest.TestCase):

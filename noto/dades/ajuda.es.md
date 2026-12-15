@@ -289,7 +289,7 @@ Ctrl+Alt+G) y pulsa Intro. Si el PDF lleva la numeración del libro impreso, es 
 citas: 125, xii); si no, o con `#` delante (#160), es la posición dentro del archivo.
 
 El texto de un PDF se puede seleccionar y copiar. Con una nota del vault abierta en el
-editor, *Editar → Citar el PDF en la nota* (Ctrl+Alt+Q, o el botón derecho sobre el PDF)
+editor, *Editar → Citar en la nota* (Ctrl+Alt+Q, o el botón derecho sobre el PDF)
 escribe en ella la selección como cita, con el enlace a la página:
 `> — [[Libro.pdf#page=63|Libro, p. 47]]`. Ctrl+clic en un enlace así abre el PDF en el
 panel de consulta, en esa página; si ya estaba, solo salta a ella, y *Atrás* del panel
@@ -297,7 +297,11 @@ vuelve a la página anterior.
 
 Los libros EPUB también se leen en el panel, como un solo texto con la letra y la columna del
 editor (sin la maqueta del libro). Se pueden buscar (Ctrl+F) y copiar, y Noto recuerda dónde
-estabas. Un EPUB con DRM se abre con el programa del sistema.
+estabas. El botón de la lista, en la cabecera del panel, es el índice del libro. Los enlaces
+(a las notas, por ejemplo) se pueden seguir, y *Atrás* (Alt+←) vuelve adonde estabas.
+*Citar en la nota* también funciona: la referencia lleva el capítulo,
+`[[Libro.epub#Capítulo III|Libro, «Capítulo III»]]`, y Ctrl+clic vuelve a él. Un EPUB con DRM
+se abre con el programa del sistema.
 
 ## Investigación: el vault de Obsidian
 

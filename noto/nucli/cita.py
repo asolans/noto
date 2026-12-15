@@ -1,4 +1,4 @@
-"""Cita a la nota: el text seleccionat d'un PDF, com a cita a la nota oberta (`01 - Format.md`, §19).
+"""Cita a la nota: el text seleccionat d'un PDF o d'un EPUB, com a cita a la nota oberta (`01 - Format.md`, §19).
 
 Sense interfície: el text de la cita, la referència i on va dins de la nota.
 
@@ -7,7 +7,10 @@ Sense interfície: el text de la cita, la referència i on va dins de la nota.
     > — [[Fonts/Llibre.pdf#page=63|Llibre, p. 47]]
 
 `#page=` és la posició de la pàgina dins del fitxer (com l'obre Obsidian); el text visible
-porta la numeració impresa, si el PDF en té.
+porta la numeració impresa, si el PDF en té. D'un EPUB, que no té pàgines, l'enllaç porta el
+capítol (l'entrada de l'índex), que Noto sap obrir:
+
+    > — [[Fonts/Llibre.epub#Capítol III|Llibre, «Capítol III»]]
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from __future__ import annotations
 import re
 
 _ESPAIS = re.compile(r"[ \t]+")
+_TRETS = re.compile(r"[#|^:%\[\]]")  # el que un enllaç d'Obsidian no pot portar a la secció
 
 
 def paragrafs(text: str) -> list[str]:
@@ -46,6 +50,15 @@ def referencia(desti: str, nom: str, posicio: int, primera: str, darrera: str = 
     que demana el vault), `posicio` la pàgina dins del fitxer (1, la primera) i `primera` i
     `darrera`, les etiquetes per llegir (la numeració impresa o la posició)."""
     return f"[[{desti}#page={posicio}|{nom}, {pagines(primera, darrera)}]]"
+
+
+def referencia_llibre(desti: str, nom: str, capitol: str | None) -> str:
+    """`[[desti#capitol|nom, «capitol»]]`, o `[[desti|nom]]` sense capítol. El capítol, sense
+    els caràcters que l'enllaç no pot portar."""
+    net = " ".join(_TRETS.sub(" ", capitol).split()) if capitol else ""
+    if not net:
+        return f"[[{desti}|{nom}]]"
+    return f"[[{desti}#{net}|{nom}, «{net}»]]"
 
 
 def bloc(text: str, ref: str) -> str:

@@ -281,14 +281,17 @@ PDF porta la numeració del llibre imprès, és aquesta (la que cites: 125, xii)
 `#` davant (#160), és la posició dins del fitxer.
 
 El text d'un PDF es pot seleccionar i copiar. Amb una nota del vault oberta a l'editor,
-*Edita → Cita el PDF a la nota* (Ctrl+Alt+Q, o el botó dret sobre el PDF) hi escriu la
+*Edita → Cita a la nota* (Ctrl+Alt+Q, o el botó dret sobre el PDF) hi escriu la
 selecció com a cita, amb l'enllaç a la pàgina: `> — [[Llibre.pdf#page=63|Llibre, p. 47]]`.
 Ctrl+clic en un enllaç així obre el PDF al panell de consulta, en aquella pàgina; si ja hi
 era, només hi salta, i *Enrere* del panell torna a la pàgina d'abans.
 
 Els llibres EPUB també es llegeixen al panell, com un sol text amb la lletra i la columna de
 l'editor (sense la maqueta del llibre). Es poden cercar (Ctrl+F) i copiar, i Noto recorda on
-eres. Un EPUB amb DRM s'obre amb el programa del sistema.
+eres. El botó de la llista, a la capçalera del panell, és l'índex del llibre. Els enllaços
+(a les notes, per exemple) s'hi poden seguir, i *Enrere* (Alt+←) torna on eres. *Cita a la
+nota* també funciona: la referència porta el capítol, `[[Llibre.epub#Capítol III|Llibre,
+«Capítol III»]]`, i Ctrl+clic hi torna. Un EPUB amb DRM s'obre amb el programa del sistema.
 
 ## Recerca: el vault d'Obsidian
 

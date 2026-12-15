@@ -2,10 +2,15 @@
 
 Un EPUB és un zip: `META-INF/container.xml` diu on és el paquet (l'OPF), que llista els
 fitxers (`manifest`) i l'ordre de lectura (`spine`). Cada document de l'ordre és XHTML.
+L'índex és el `nav` de l'EPUB 3 o el `toc.ncx` de l'EPUB 2 (si no n'hi ha, els títols).
 Aquí se'n fa un sol HTML senzill, el que entén `QTextDocument.setHtml`: només l'estructura
 (títols, paràgrafs, cites, llistes, taules, cursives…) i les imatges, sense el CSS ni cap
 atribut del llibre, perquè es llegeixi amb la lletra, la columna i els colors de Noto, com
 la vista de lectura (§24). No es baixa res de fora ni s'executa res.
+
+Els llocs on es pot saltar (un document, un `id`) són àncores `<a name>`: `d3` és el
+principi del document 3 de l'ordre i `d3-nota1`, l'`id="nota1"` de dins. Els enllaços
+interns hi porten (`#d3-nota1`); els de fora (`http:`, `https:`, `mailto:`) es conserven.
 
 Sense Qt. El fitxer es llegeix sencer a memòria i no es deixa obert (a Windows no es
 podria moure ni retirar), com els PDF.
@@ -30,6 +35,8 @@ ESQUEMA_IMATGE = "noto-epub"
 MAX_ENTRADA = 64 * 1024 * 1024
 
 _DOCUMENTS = {"application/xhtml+xml", "text/html"}
+_NCX = "application/x-dtbncx+xml"
+_DE_FORA = {"http", "https", "mailto"}  # els enllaços que surten del llibre
 _NS_CONTAINER = "{urn:oasis:names:tc:opendocument:xmlns:container}"
 
 # Els elements que es conserven, amb el nom que tindran (els altres es treuen, però no el
@@ -55,11 +62,21 @@ class NoEsPotLlegir(Exception):
     """No és un EPUB, és malmès o és xifrat (amb DRM): s'obre amb el programa del sistema."""
 
 
+@dataclass(frozen=True)
+class Entrada:
+    """Una entrada de l'índex: el títol, el nivell (0, el de dalt) i l'àncora on porta."""
+
+    titol: str
+    nivell: int
+    ancora: str
+
+
 @dataclass
 class Llibre:
     cami: Path
     html: str  # tots els documents de l'ordre de lectura, un darrere l'altre
     imatges: list[str] = field(default_factory=list)  # camins dins del zip
+    index: list[Entrada] = field(default_factory=list)
     _dades: bytes = field(default=b"", repr=False)
 
     def imatge(self, i: int) -> bytes | None:
@@ -105,15 +122,87 @@ def _llibre(cami: Path, z: zipfile.ZipFile, dades: bytes) -> Llibre:
     if _xifrats(z) & set(documents):
         raise NoEsPotLlegir("xifrat (DRM)")
     llibre = Llibre(cami, "", _dades=dades)
-    parts = []
-    for doc in documents:
+    numeros = {doc: k for k, doc in enumerate(documents)}
+    parts, titols = [], []
+    for k, doc in enumerate(documents):
         try:
             text = _text(_llegeix(z, doc))
         except KeyError:
             continue  # un document de l'ordre que no hi és: es llegeix la resta
-        parts.append(f"<div>{neteja(text, posixpath.dirname(doc), llibre.imatges)}</div>")
+        p = _Neteja(posixpath.dirname(doc), llibre.imatges, f"d{k}", numeros)
+        p.feed(text)
+        p.close()
+        parts.append(f'<div><a name="d{k}"></a>{p.resultat()}</div>')
+        titols += p.titols
     llibre.html = "<html><body>" + "\n".join(parts) + "</body></html>"
+    llibre.index = _index(z, opf, manifest, numeros) or titols
     return llibre
+
+
+def _index(z: zipfile.ZipFile, opf: ElementTree.Element, manifest: dict[str, tuple[str, str]],
+           numeros: dict[str, int]) -> list[Entrada]:
+    """L'índex del llibre: el `nav` (EPUB 3) o, si no n'hi ha, el `toc.ncx` (EPUB 2). Les
+    entrades que no porten a cap document de l'ordre de lectura no hi són."""
+    nav = next((manifest[i.get("id")][0] for i in _fills(opf, "manifest", "item")
+                if "nav" in (i.get("properties") or "").split() and i.get("id") in manifest), None)
+    entrades: list[Entrada] = []
+    if nav is not None:
+        try:
+            p = _Nav()
+            p.feed(_text(_llegeix(z, nav)))
+            p.close()
+            entrades = [Entrada(t, n, a) for t, n, href in p.toc()
+                        if (a := _ancora(posixpath.dirname(nav), href, numeros, None))]
+        except (KeyError, NoEsPotLlegir):
+            entrades = []
+    if entrades:
+        return entrades
+    spine = next((e for e in opf.iter() if _local(e.tag) == "spine"), None)
+    ncx = manifest.get(spine.get("toc", "") if spine is not None else "") or next(
+        (v for v in manifest.values() if v[1] == _NCX), None)
+    if ncx is None:
+        return []
+    try:
+        arrel = ElementTree.fromstring(_llegeix(z, ncx[0]))
+    except (KeyError, NoEsPotLlegir, ElementTree.ParseError):
+        return []
+    mapa = next((e for e in arrel.iter() if _local(e.tag) == "navmap"), None)
+
+    def punts(pare: ElementTree.Element, nivell: int) -> None:
+        for punt in pare:
+            if _local(punt.tag) != "navpoint":
+                continue
+            etiqueta = next((e for e in punt if _local(e.tag) == "navlabel"), None)
+            titol = "".join(etiqueta.itertext()) if etiqueta is not None else ""
+            src = next((c.get("src") for c in punt if _local(c.tag) == "content"), None)
+            ancora = _ancora(posixpath.dirname(ncx[0]), src or "", numeros, None)
+            if ancora and " ".join(titol.split()):
+                entrades.append(Entrada(" ".join(titol.split()), nivell, ancora))
+            punts(punt, nivell + 1)
+    if mapa is not None:
+        punts(mapa, 0)
+    return entrades
+
+
+def _ancora(carpeta: str, href: str, numeros: dict[str, int], actual: str | None) -> str | None:
+    """L'àncora on porta l'enllaç intern `href` d'un document de `carpeta` (`actual`, el
+    prefix d'aquest document, per a `#id`), o None si no porta a cap document de l'ordre."""
+    parts = urlsplit(href)
+    if parts.scheme:
+        return None
+    if not parts.path:
+        prefix = actual
+    else:
+        k = numeros.get(_resol(carpeta, href))
+        prefix = f"d{k}" if k is not None else None
+    if prefix is None:
+        return None
+    return f"{prefix}-{nom_d_ancora(unquote(parts.fragment))}" if parts.fragment else prefix
+
+
+def nom_d_ancora(id_: str) -> str:
+    """L'`id` d'un element com a part del nom d'una àncora (sense res que l'HTML hagi d'escapar)."""
+    return re.sub(r"[^\w.:-]", "_", id_)
 
 
 def _fills(arrel: ElementTree.Element, pare: str, fill: str) -> list[ElementTree.Element]:
@@ -168,23 +257,31 @@ def _text(dades: bytes) -> str:
         return dades.decode("cp1252", errors="replace")
 
 
-def neteja(text: str, carpeta: str, imatges: list[str]) -> str:
+def neteja(text: str, carpeta: str, imatges: list[str], prefix: str = "d0",
+           numeros: dict[str, int] | None = None) -> str:
     """L'XHTML `text` (un document del llibre, a `carpeta` dins del zip) com a HTML senzill.
-    Les imatges que s'hi troben s'afegeixen a `imatges` i hi queden com a `noto-epub:<n>`."""
-    p = _Neteja(carpeta, imatges)
+    Les imatges que s'hi troben s'afegeixen a `imatges` i hi queden com a `noto-epub:<n>`. Els
+    `id` són àncores `<prefix>-<id>`, i els enllaços als documents de `numeros` (camí dins del
+    zip: número a l'ordre de lectura), enllaços a les àncores."""
+    p = _Neteja(carpeta, imatges, prefix, numeros or {})
     p.feed(text)
     p.close()
     return p.resultat()
 
 
 class _Neteja(HTMLParser):
-    def __init__(self, carpeta: str, imatges: list[str]):
+    def __init__(self, carpeta: str, imatges: list[str], prefix: str, numeros: dict[str, int]):
         super().__init__(convert_charrefs=True)
         self.carpeta = carpeta
         self.imatges = imatges
+        self.prefix = prefix
+        self.numeros = numeros
         self.sortida: list[str] = []
         self.oberts: list[str] = []  # els elements que s'han escrit i no s'han tancat
         self.fora = 0  # dins de quants elements que es treuen
+        # Els títols h1 i h2, per a un llibre sense índex: [nivell, àncora, text que es va llegint]
+        self.titols: list[Entrada] = []
+        self._titol: list | None = None
 
     def resultat(self) -> str:
         for t in reversed(self.oberts):
@@ -208,6 +305,26 @@ class _Neteja(HTMLParser):
         self._obre(tag, dict(attrs), sol=True)
 
     def _obre(self, tag: str, attrs: dict, sol: bool) -> None:
+        # Les àncores van dins de l'element que s'obre: entre dos blocs, Qt les perd.
+        ancores = []
+        if attrs.get("id"):
+            ancores.append(f'<a name="{self.prefix}-{nom_d_ancora(attrs["id"])}"></a>')
+        if tag in ("h1", "h2") and not sol and self._titol is None:
+            ancora = f"{self.prefix}-t{len(self.titols)}"
+            ancores.append(f'<a name="{ancora}"></a>')
+            self._titol = [int(tag[1]) - 1, ancora, [], tag]
+        nom = _BLOCS.get(tag) or _EN_LINIA.get(tag)
+        if nom is None or sol:
+            self.sortida += ancores
+        self._element(tag, nom, attrs, sol)
+        if nom is not None and not sol:
+            self.sortida += ancores
+
+    def _element(self, tag: str, nom: str | None, attrs: dict, sol: bool) -> None:
+        if tag == "a":
+            if not sol:
+                self._enllac(attrs.get("href"))
+            return
         if tag in ("img", "image"):
             href = attrs.get("src") if tag == "img" else next(
                 (v for k, v in attrs.items() if _local(k) == "href"), None)
@@ -216,7 +333,6 @@ class _Neteja(HTMLParser):
         if tag in _BUITS:
             self.sortida.append(f"<{tag}/>")
             return
-        nom = _BLOCS.get(tag) or _EN_LINIA.get(tag)
         if nom is None:
             return
         extra = "".join(f' {a}="{html.escape(attrs[a])}"' for a in _ATRIBUTS.get(nom, ())
@@ -226,6 +342,21 @@ class _Neteja(HTMLParser):
             return
         self.sortida.append(f"<{nom}{extra}>")
         self.oberts.append(nom)
+
+    def _enllac(self, href: str | None) -> None:
+        """Un `<a href>`: als de fora i als interns que porten a un document del llibre, un
+        enllaç; als altres (i dins d'un altre enllaç), res, però el text sí."""
+        desti = None
+        if href and "a" not in self.oberts:
+            if urlsplit(href).scheme.lower() in _DE_FORA:
+                desti = href
+            elif (ancora := _ancora(self.carpeta, href, self.numeros, self.prefix)) is not None:
+                desti = "#" + ancora
+        if desti is None:
+            self.oberts.append("")  # perquè el </a> no tanqui res
+            return
+        self.sortida.append(f'<a href="{html.escape(desti)}">')
+        self.oberts.append("a")
 
     def _imatge(self, href: str | None, alt: str) -> None:
         if not href or urlsplit(href).scheme:  # de fora (http:, data:…): no
@@ -245,15 +376,78 @@ class _Neteja(HTMLParser):
             return
         if self.fora:
             return
+        if self._titol is not None and tag == self._titol[3]:
+            text = " ".join("".join(self._titol[2]).split())
+            if text:
+                self.titols.append(Entrada(text, self._titol[0], self._titol[1]))
+            self._titol = None
+        if tag == "a":
+            if "a" in self.oberts or "" in self.oberts:
+                self._tanca(next(t for t in reversed(self.oberts) if t in ("a", "")))
+            return
         nom = _BLOCS.get(tag) or _EN_LINIA.get(tag)
         if nom is None or nom not in self.oberts:
             return
+        self._tanca(nom)
+
+    def _tanca(self, nom: str) -> None:
         while self.oberts:  # tanca també els que s'havien quedat oberts a dins
             t = self.oberts.pop()
-            self.sortida.append(f"</{t}>")
+            if t:
+                self.sortida.append(f"</{t}>")
             if t == nom:
                 break
 
     def handle_data(self, data: str) -> None:
         if not self.fora:
             self.sortida.append(html.escape(data, quote=False))
+            if self._titol is not None:
+                self._titol[2].append(data)
+
+
+class _Nav(HTMLParser):
+    """El `<nav epub:type="toc">` del document de navegació (EPUB 3): les entrades `<a href>`
+    de les llistes niades, amb el nivell per les `<ol>`. Si cap `nav` no és `toc`, el primer."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.navs: list[tuple[bool, list]] = []  # (és toc, [(títol, nivell, href)])
+        self._nav: list | None = None
+        self._es_toc = False
+        self._ol = 0
+        self._a: list | None = None  # [href, text]
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        tag, attrs = _local(tag), dict(attrs)
+        if tag == "nav" and self._nav is None:
+            self._nav = []
+            self._es_toc = "toc" in (attrs.get("epub:type") or attrs.get("type") or "").split()
+            self._ol = 0
+        elif self._nav is None:
+            return
+        elif tag == "ol":
+            self._ol += 1
+        elif tag == "a" and attrs.get("href"):
+            self._a = [attrs["href"], []]
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = _local(tag)
+        if self._nav is None:
+            return
+        if tag == "ol":
+            self._ol -= 1
+        elif tag == "a" and self._a is not None:
+            text = " ".join("".join(self._a[1]).split())
+            if text:
+                self._nav.append((text, max(0, self._ol - 1), self._a[0]))
+            self._a = None
+        elif tag == "nav":
+            self.navs.append((self._es_toc, self._nav))
+            self._nav = None
+
+    def handle_data(self, data: str) -> None:
+        if self._a is not None:
+            self._a[1].append(data)
+
+    def toc(self) -> list[tuple[str, int, str]]:
+        return next((n for toc, n in self.navs if toc), self.navs[0][1] if self.navs else [])

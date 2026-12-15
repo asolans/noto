@@ -446,6 +446,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.navega.connect(lambda enrere: self.consulta_enrere() if enrere else self.consulta_endavant())
         self.consulta.historial_canviat.connect(self._actualitza_historial_consulta)
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
+        self.consulta.obre_url.connect(lambda url: self.obre_url(url))
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
         self.consulta.editor.pot_portar = lambda: (self.projecte is not None
@@ -765,8 +766,8 @@ class FinestraPrincipal(QMainWindow):
         # Idees i cites: el que es recull mentre es llegeix (es torna el submenú Edita › Recerca).
         edita.insertSection(seccio_escriptura, _("Recerca"))
         edita.insertAction(seccio_escriptura, self.accions["nova_idea"])
-        self.consulta.visor.accio_cita = accio(
-            "cita_a_la_nota", _("Ci&ta el PDF a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
+        self.consulta.visor.accio_cita = self.consulta.epub.accio_cita = accio(
+            "cita_a_la_nota", _("Ci&ta a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
         edita.insertAction(seccio_escriptura, self.consulta.visor.accio_cita)
         projecte.addSection(_("Escenes"))
         self.accions_escena = [
@@ -2319,11 +2320,12 @@ class FinestraPrincipal(QMainWindow):
             self.consulta.show()
         return True
 
-    def consulta_fitxer(self, cami: Path, pagina: int | None = None) -> bool:
+    def consulta_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None) -> bool:
         """Un PDF, una imatge o un EPUB, al panell de consulta; amb `pagina` (0, la primera), s'hi
         va (si ja hi era, sense tornar-lo a llegir; un EPUB no té pàgines). Si no s'hi pot mostrar
         (un format que Qt no llegeix, un PDF malmès o sense pypdfium2, un EPUB amb DRM), amb el
-        programa del sistema, sense la pàgina."""
+        programa del sistema, sense la pàgina. D'un EPUB, `seccio` és el títol d'una entrada de
+        l'índex, on es va (com `#page=` en un PDF)."""
         arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
         nou = not (self.consulta.es_fitxer() and self.consulta.element.cami == cami)
         if not self.consulta.mostra_fitxer(cami, arrel):
@@ -2337,7 +2339,10 @@ class FinestraPrincipal(QMainWindow):
             self.a_consulta.trigger()
         if self.a_concentracio.isChecked():
             self.consulta.show()
-        if pagina is not None and not self.consulta.es_epub():
+        if self.consulta.es_epub():
+            if seccio and not self.consulta.epub.ves_a_titol(seccio):
+                self.statusBar().showMessage(_("«{}» no és a l'índex del llibre.").format(seccio), 5000)
+        elif pagina is not None:
             self.consulta.visor.situa(pagina)
         return True
 
@@ -2525,10 +2530,12 @@ class FinestraPrincipal(QMainWindow):
         tipus = vlt.tipus_de(cami)
         return tipus in (vlt.IMATGE, vlt.EPUB) or (tipus == vlt.PDF and pdf_disponible())
 
-    def _obre_fitxer(self, cami: Path, pagina: int | None = None) -> bool:
-        """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF) o amb
-        el programa del sistema (sense la pàgina)."""
-        return self.consulta_fitxer(cami, pagina) if self.es_visible_al_panell(cami) else self.obre_fora(cami)
+    def _obre_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None) -> bool:
+        """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF, o al
+        capítol `seccio`, si és un EPUB) o amb el programa del sistema (sense on)."""
+        if not self.es_visible_al_panell(cami):
+            return self.obre_fora(cami)
+        return self.consulta_fitxer(cami, pagina, seccio)
 
     def _icona_veure(self) -> QIcon:
         """La de Veure (l'ull), per als menús."""
@@ -3037,13 +3044,15 @@ class FinestraPrincipal(QMainWindow):
         return vlt.Index(arrel)
 
     def cita_a_la_nota(self) -> bool:
-        """Edita → Cita el PDF a la nota (Ctrl+Alt+Q, i el botó dret del visor): el text
-        seleccionat al PDF del panell de consulta, com a cita amb la referència (enllaç a la
-        pàgina), a la nota del vault oberta a l'editor, darrere del paràgraf del cursor (§19).
-        Es pot desfer."""
+        """Edita → Cita a la nota (Ctrl+Alt+Q, i el botó dret del visor i de l'EPUB): el text
+        seleccionat al PDF o a l'EPUB del panell de consulta, com a cita amb la referència
+        (enllaç a la pàgina o al capítol), a la nota del vault oberta a l'editor, darrere del
+        paràgraf del cursor (§19). Es pot desfer."""
         c, v = self.consulta, self.consulta.visor
-        if not (c.es_fitxer() and v.font is not None and v.te_seleccio()):
-            self.statusBar().showMessage(_("Per citar, selecciona text en un PDF del panell de consulta"), 5000)
+        es_epub = c.es_epub() and c.epub.textCursor().hasSelection()
+        if not es_epub and not (c.es_fitxer() and v.font is not None and v.te_seleccio()):
+            self.statusBar().showMessage(_("Per citar, selecciona text en un PDF o un EPUB del panell de consulta"),
+                                         5000)
             return False
         if not isinstance(self.element, vlt.NotaVault) or self.editor.isReadOnly():
             self.statusBar().showMessage(_("Per citar, obre a l'editor una nota del vault"), 5000)
@@ -3052,11 +3061,17 @@ class FinestraPrincipal(QMainWindow):
         arrel = self.element.arrel
         enllac = vlt.enllac_a(self._index_de(arrel), self.element.cami, pdf) if pdf.is_relative_to(arrel) else None
         if enllac is None:
-            self.statusBar().showMessage(_("El PDF no és del vault de la nota: no s'hi pot enllaçar"), 5000)
+            self.statusBar().showMessage(_("{} no és del vault de la nota: no s'hi pot enllaçar").format(pdf.name),
+                                         5000)
             return False
-        primera, darrera = v.pagines_seleccionades()
-        ref = cita.referencia(enllac[2:-2], pdf.stem, primera + 1, v.etiqueta(primera), v.etiqueta(darrera))
-        bloc = cita.bloc(v.text_seleccionat(), ref)
+        if es_epub:
+            entrada = c.epub.entrada_a(c.epub.textCursor().selectionStart())
+            ref = cita.referencia_llibre(enllac[2:-2], pdf.stem, entrada.titol if entrada else None)
+            bloc = cita.bloc(c.epub.text_seleccionat(), ref)
+        else:
+            primera, darrera = v.pagines_seleccionades()
+            ref = cita.referencia(enllac[2:-2], pdf.stem, primera + 1, v.etiqueta(primera), v.etiqueta(darrera))
+            bloc = cita.bloc(v.text_seleccionat(), ref)
         if not bloc:
             return False
         cursor = self.editor.textCursor()
@@ -5750,7 +5765,8 @@ class FinestraPrincipal(QMainWindow):
                 return False
         if isinstance(desti, Path):
             if vlt.tipus_de(desti) != vlt.NOTA:  # `#page=N`: la pàgina d'un PDF (§19)
-                return self._obre_fitxer(desti, enl.pagina(enllac.seccio))
+                return self._obre_fitxer(desti, enl.pagina(enllac.seccio),
+                                         enllac.seccio if vlt.tipus_de(desti) == vlt.EPUB else None)
             desti = self.nota_del_vault(desti)
             if desti is None:
                 return False

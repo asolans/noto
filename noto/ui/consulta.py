@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence, QPalette, QTextFormat
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import _
 from ..nucli import fitxer
@@ -98,6 +98,7 @@ class PanellConsulta(QWidget):
     deixa = Signal()  # just abans de canviar de document o de buidar-lo: on s'era, per recordar-ho
     canvia = Signal()  # hi ha un altre document (o cap): Obre a l'editor es posa al dia
     navega = Signal(bool)  # Alt+← (True) o Alt+→, o els botons laterals del ratolí, al panell
+    obre_url = Signal(str)  # un enllaç de fora d'un EPUB, amb el navegador
     historial_canviat = Signal()
 
     def __init__(self, parent=None):
@@ -129,6 +130,16 @@ class PanellConsulta(QWidget):
         self.b_fora.setToolTip(_("Obre amb el programa del sistema"))
         self.b_fora.clicked.connect(lambda: self.es_fitxer() and self.obre_fora.emit(self.element.cami))
         self._icones[self.b_fora] = "obre_fora"
+        # L'índex d'un EPUB: un menú amb les entrades, la d'on s'és marcada.
+        self.b_index = QToolButton()
+        self.b_index.setAutoRaise(True)
+        self.b_index.setToolTip(_("Índex del llibre"))
+        self.b_index.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.menu_index = QMenu(self.b_index)
+        self.menu_index.aboutToShow.connect(self._omple_index)
+        self.b_index.setMenu(self.menu_index)
+        self._icones[self.b_index] = "index_llibre"
+        capcalera.addWidget(self.b_index)
         capcalera.addWidget(self.b_fora)
         self._capcalera = capcalera
         capcalera.addWidget(b_tanca)
@@ -149,6 +160,8 @@ class PanellConsulta(QWidget):
         self.pila.addWidget(self.lectura)
         self.epub = VistaEpub()
         self.pila.addWidget(self.epub)
+        self.epub.salt.connect(lambda on: self.apunta(Lloc(self.element, pagina=on)))
+        self.epub.enllac_de_fora.connect(self.obre_url)
         # Ctrl+F amb el teclat al panell: la barra de cerca del text, una per a cada mode (el
         # PDF en té una de seva).
         self.barra_cerca = BarraCerca(self.editor, substitucio=False)
@@ -268,6 +281,29 @@ class PanellConsulta(QWidget):
             return self.visor.posicio()
         return None
 
+    # -- l'índex d'un EPUB
+
+    def _omple_index(self) -> None:
+        self.menu_index.clear()
+        if not self.es_epub():
+            return
+        actual = self.epub.entrada_actual()
+        for e in self.epub.llibre.index:
+            a = self.menu_index.addAction("    " * min(e.nivell, 6) + e.titol.replace("&", "&&"))
+            a.setCheckable(True)
+            a.setChecked(e is actual)
+            a.triggered.connect(lambda _m=False, ancora=e.ancora: self.ves_a_ancora(ancora))
+
+    def ves_a_ancora(self, ancora: str) -> bool:
+        """A una àncora de l'EPUB (una entrada de l'índex): Enrere hi torna."""
+        if not self.es_epub() or self.epub.on_es(ancora) is None:
+            return False
+        self.apunta(self.on_soc())
+        return self.epub.ves_a_ancora(ancora)
+
+    def _actualitza_index(self) -> None:
+        self.b_index.setVisible(self.es_epub() and bool(self.epub.llibre.index))
+
     def zoom_fitxer(self) -> float | None:
         return None if self.es_epub() else self.visor.zoom
 
@@ -375,6 +411,7 @@ class PanellConsulta(QWidget):
         self.epub.posa_llibre(None)
         self.pila.setCurrentWidget(self.editor)
         self.b_fora.hide()
+        self.b_index.hide()
         self.canvia.emit()
 
     def mostra_fitxer(self, cami: Path, arrel: Path) -> bool:
@@ -410,6 +447,7 @@ class PanellConsulta(QWidget):
                 self.visor.buida()
                 self.epub.posa_llibre(None)
             self.b_fora.hide()
+            self.b_index.hide()
             self.element = element
             self._resum = None
             self.pila.setCurrentWidget(self._vista_de_text())
@@ -485,6 +523,7 @@ class PanellConsulta(QWidget):
             self.epub.posa_llibre(None)
             self.visor.posa_font(font, conserva_posicio=conserva_posicio)
             self.pila.setCurrentWidget(self.visor)
+        self._actualitza_index()
 
     def ves_a_escena(self, index: int) -> None:
         """L'escena `index`, al text (també en mode lectura: s'hi és en tornar-hi; la lectura no

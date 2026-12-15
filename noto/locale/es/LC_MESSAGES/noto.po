@@ -1221,6 +1221,10 @@ msgid "Obre amb el programa del sistema"
 msgstr "Abrir con el programa del sistema"
 
 #: noto/ui/consulta.py
+msgid "Índex del llibre"
+msgstr "Índice del libro"
+
+#: noto/ui/consulta.py
 msgid "(cap document)"
 msgstr "(ningún documento)"
 
@@ -2362,8 +2366,8 @@ msgid "&Idea nova…"
 msgstr "&Idea nueva…"
 
 #: noto/ui/finestra.py
-msgid "Ci&ta el PDF a la nota"
-msgstr "Ci&tar el PDF en la nota"
+msgid "Ci&ta a la nota"
+msgstr "Ci&tar en la nota"
 
 #: noto/ui/finestra.py
 msgid "&Escena nova…"
@@ -2846,6 +2850,11 @@ msgid "{} no es pot mostrar al panell de consulta: s'obre amb el programa del si
 msgstr "{} no se puede mostrar en el panel de consulta: se abre con el programa del sistema."
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» no és a l'índex del llibre."
+msgstr "«{}» no está en el índice del libro."
+
+#: noto/ui/finestra.py
 msgid "S'ha desat la composició: la recupera Visualitza → Restaura la composició."
 msgstr "Se ha guardado la composición: la recupera Ver → Restaurar la composición."
 
@@ -2988,16 +2997,17 @@ msgstr ""
 "{}"
 
 #: noto/ui/finestra.py
-msgid "Per citar, selecciona text en un PDF del panell de consulta"
-msgstr "Para citar, selecciona texto en un PDF del panel de consulta"
+msgid "Per citar, selecciona text en un PDF o un EPUB del panell de consulta"
+msgstr "Para citar, selecciona texto en un PDF o un EPUB del panel de consulta"
 
 #: noto/ui/finestra.py
 msgid "Per citar, obre a l'editor una nota del vault"
 msgstr "Para citar, abre en el editor una nota del vault"
 
 #: noto/ui/finestra.py
-msgid "El PDF no és del vault de la nota: no s'hi pot enllaçar"
-msgstr "El PDF no es del vault de la nota: no se puede enlazar"
+#, python-brace-format
+msgid "{} no és del vault de la nota: no s'hi pot enllaçar"
+msgstr "{} no es del vault de la nota: no se puede enlazar"
 
 #: noto/ui/finestra.py
 #, python-brace-format

@@ -16,6 +16,13 @@ class Cita(unittest.TestCase):
         self.assertEqual(cita.referencia("Llibre.pdf", "Llibre", 2, "2", "3"), "[[Llibre.pdf#page=2|Llibre, p. 2-3]]")
         self.assertEqual(cita.referencia("Llibre.pdf", "Llibre", 2, "xii", "xii"), "[[Llibre.pdf#page=2|Llibre, p. xii]]")
 
+    def test_referencia_llibre(self):
+        self.assertEqual(cita.referencia_llibre("Fonts/Llibre.epub", "Llibre", "Capítol III"),
+                         "[[Fonts/Llibre.epub#Capítol III|Llibre, «Capítol III»]]")
+        self.assertEqual(cita.referencia_llibre("L.epub", "L", "1: El [port] | 2"), "[[L.epub#1 El port 2|L, «1 El port 2»]]")
+        self.assertEqual(cita.referencia_llibre("L.epub", "L", None), "[[L.epub|L]]")
+        self.assertEqual(cita.referencia_llibre("L.epub", "L", " # "), "[[L.epub|L]]")
+
     def test_bloc(self):
         self.assertEqual(cita.bloc("Un\ndos\n\nTres", "[[r]]"), "> Un dos\n>\n> Tres\n>\n> — [[r]]")
         self.assertEqual(cita.bloc("  \n", "[[r]]"), "")
