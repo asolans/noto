@@ -300,7 +300,7 @@ Amb el botó dret també es crea una *Nota nova* a la carpeta seleccionada (nom�
 `.md` s'hi posa sol; Ctrl+Maj+N fa el mateix dins del vault) i se *Suprimeix* un fitxer o una
 carpeta (Supr): va a la paperera, la del sistema o la `.trash/` del vault, com ho tingui Obsidian.
 *Canvia el nom* (F2) canvia el d'un fitxer o d'una carpeta (l'extensió es conserva), i
-arrossegar-los a una altra carpeta els hi mou; en tots dos casos, Noto actualitza els enllaços
+arrossegar-los a una altra carpeta, o *Mou a…* del botó dret, els hi mou; en tots dos casos, Noto actualitza els enllaços
 que hi portaven, com Obsidian.
 Amb Ctrl+clic o Maj+clic es poden triar diversos fitxers i carpetes del vault (només del vault):
 es poden arrossegar junts i, amb el botó dret, *Mou a…* els porta a la carpeta que es tria i

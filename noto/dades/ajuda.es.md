@@ -310,7 +310,8 @@ Con el botón derecho también se crea una *Nota nueva* en la carpeta selecciona
 nombre: el `.md` se pone solo; Ctrl+Mayús+N hace lo mismo dentro del vault) y se *Suprime*
 un archivo o una carpeta (Supr): va a la papelera, la del sistema o la `.trash/` del vault,
 según lo tenga Obsidian. *Cambiar el nombre* (F2) cambia el de un archivo o una carpeta (la
-extensión se conserva), y arrastrarlos a otra carpeta los mueve allí; en los dos casos, Noto
+extensión se conserva), y arrastrarlos a otra carpeta, o *Mover a…* del botón derecho, los
+mueve allí; en los dos casos, Noto
 actualiza los enlaces que llevaban a ellos, como Obsidian.
 Con Ctrl+clic o Mayús+clic se pueden elegir varios archivos y carpetas del vault (solo del
 vault): se pueden arrastrar juntos y, con el botón derecho, *Mover a…* los lleva a la carpeta

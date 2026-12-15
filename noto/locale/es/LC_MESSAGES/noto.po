@@ -852,12 +852,21 @@ msgstr "Mover a…"
 
 #: noto/ui/carpeta_vault.py
 #, python-brace-format
+msgid "On es mou {}:"
+msgstr "Adónde se mueve {}:"
+
+#: noto/ui/carpeta_vault.py
+#, python-brace-format
 msgid "On es mouen {}:"
 msgstr "Adónde se mueven {}:"
 
 #: noto/ui/carpeta_vault.py
 msgid "(arrel del vault)"
 msgstr "(raíz del vault)"
+
+#: noto/ui/carpeta_vault.py
+msgid "&Mou"
+msgstr "&Mover"
 
 #: noto/ui/carpeta_vault.py
 msgid "&Mou-los"
@@ -3658,6 +3667,11 @@ msgid "{} element"
 msgid_plural "{} elements"
 msgstr[0] "{} elemento"
 msgstr[1] "{} elementos"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja és a {}."
+msgstr "Ya está en {}."
 
 #: noto/ui/finestra.py
 msgid "Subcarpeta amb els elements"

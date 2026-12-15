@@ -5114,18 +5114,26 @@ class FinestraPrincipal(QMainWindow):
     def demana_carpeta_vault(self, entrades: list["vlt.Entrada"]) -> Path | None:
         """La carpeta del vault on es mouen `entrades` (*Mou a…*), o None si es cancel·la."""
         n = len(entrades)
-        dialeg = DialegCarpetaVault(self.vault, ngettext("{} element", "{} elements", n).format(n),
-                                    [e.cami for e in entrades if e.carpeta], self)
+        que = f"«{entrades[0].cami.name}»" if n == 1 else ngettext("{} element", "{} elements", n).format(n)
+        dialeg = DialegCarpetaVault(self.vault, que, [e.cami for e in entrades if e.carpeta], self, una=n == 1)
         pares = {e.cami.parent for e in entrades}
         dialeg.tria(pares.pop() if len(pares) == 1 else self.vault)
         return dialeg.carpeta() if dialeg.exec() == QDialog.DialogCode.Accepted else None
 
     def mou_seleccio_vault(self, entrades: list["vlt.Entrada"]) -> bool:
-        """Botó dret → Mou a…, amb diverses entrades del vault triades (§19)."""
-        if self.vault is None or not self.vault.is_dir():
+        """Botó dret → Mou a…, amb una entrada del vault o diverses de triades (§19). Una sola
+        es mou com arrossegant-la (`mou_al_vault`)."""
+        if self.vault is None or not self.vault.is_dir() or not entrades:
             return False
         carpeta = self.demana_carpeta_vault(entrades)
-        return carpeta is not None and self.mou_diverses_al_vault(entrades, carpeta)
+        if carpeta is None:
+            return False
+        if len(entrades) > 1:
+            return self.mou_diverses_al_vault(entrades, carpeta)
+        if entrades[0].cami.parent == carpeta:
+            self.statusBar().showMessage(_("Ja és a {}.").format(self._nom_de_carpeta_vault(carpeta)), 6000)
+            return False
+        return self.mou_al_vault(entrades[0], carpeta)
 
     def demana_nom_subcarpeta(self, carpeta: Path) -> str | None:
         return self.demana_titol(_("Subcarpeta amb els elements"), _("Nom de la carpeta nova (a {}):").format(
@@ -5300,6 +5308,7 @@ class FinestraPrincipal(QMainWindow):
                 drecera = self.accions["canvia_titol"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
                 menu.addAction(_("Canvia el &nom…") + (f"\t{drecera}" if drecera else ""),
                                lambda: self.canvia_nom_al_vault(entrada))
+                menu.addAction(_("&Mou a…"), lambda: self.mou_seleccio_vault([entrada]))
         # Retirar
         if entrada is not None and entrada.cami != self.vault:
             menu.addSeparator()

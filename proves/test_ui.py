@@ -5645,6 +5645,34 @@ class MoureDiversesAlVault(BaseVault):
         self.tria_files("Idea.md")  # una sola: el menú de sempre
         self.assertIn("Canvia el &nom…", [a.text().split("\t")[0] for a in self.f.menu_arbre().actions()])
 
+    def test_mou_a_una_sola(self):
+        """El menú d'una sola entrada també té *Mou a…*: es mou com arrossegant-la."""
+        fitxa = self.vault / "Arxiu/Fitxa.md"
+        fitxa.write_text("[[Fonts/Llibre]]", encoding="utf-8", newline="\n")
+        self.tria_files("Fonts/Llibre.md")
+        accio = next(a for a in self.f.menu_arbre().actions() if a.text() == "&Mou a…")
+        preguntes, demanades = [], []
+        self.f.pregunta_mou_amb_enllacos = lambda relatiu, afectats: preguntes.append(relatiu) or True
+        self.f.demana_carpeta_vault = lambda e: demanades.append(self.noms(e)) or self.vault / "Fonts"
+        accio.trigger()  # la mateixa carpeta: no es mou res
+        self.assertTrue((self.vault / "Fonts/Llibre.md").is_file())
+        self.assertIn("Ja és a", self.f.statusBar().currentMessage())
+        self.f.demana_carpeta_vault = lambda e: demanades.append(self.noms(e)) or self.vault / "Arxiu"
+        accio.trigger()
+        self.assertEqual(demanades, [["Fonts/Llibre.md"]] * 2)
+        self.assertTrue((self.vault / "Arxiu/Llibre.md").is_file())
+        self.assertEqual(preguntes, ["Fonts/Llibre.md"])
+        self.assertEqual(fitxa.read_text(encoding="utf-8"), "[[Llibre]]")
+        # Una carpeta també.
+        self.tria_files("Fonts")
+        self.assertIn("&Mou a…", [a.text() for a in self.f.menu_arbre().actions()])
+
+    def test_el_dialeg_d_una_sola(self):
+        from noto.ui.carpeta_vault import DialegCarpetaVault
+        dialeg = DialegCarpetaVault(self.vault, "«Idea.md»", parent=self.f, una=True)
+        self.assertEqual(dialeg.b_mou.text(), "&Mou")
+        dialeg.close()
+
     def test_mou_a(self):
         fitxa = self.vault / "Arxiu/Fitxa.md"
         fitxa.write_text("[[Fonts/Llibre]] i [foto](../Fonts/sub/foto.png)", encoding="utf-8", newline="\n")
@@ -6979,7 +7007,7 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.textos(self.f.menu_arbre()), [
             "Obre a l'&editor", "&Veure", "E&xporta el document…", "Me&ncions…", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
-            "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "—",
+            "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "&Mou a…", "—",
             "&Suprimeix…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
