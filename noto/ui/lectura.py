@@ -45,6 +45,16 @@ class VistaLectura(QTextBrowser):
         self._naturals: dict[str, tuple[int, int]] = {}  # la mida de cada imatge llegida
         self._amplada_imatges = (0, 0)  # el lloc amb què s'han encaixat
 
+    def keyPressEvent(self, event) -> None:
+        # Inici i Fi, amb Ctrl o sense: el principi o el final (com al visor de PDF).
+        if event.key() in (Qt.Key.Key_Home, Qt.Key.Key_End) and not event.modifiers() & ~(
+                Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.KeypadModifier):
+            barra = self.verticalScrollBar()
+            barra.setValue(barra.minimum() if event.key() == Qt.Key.Key_Home else barra.maximum())
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def contextMenuEvent(self, event) -> None:
         self.menu_contextual(event.pos()).exec(event.globalPos())
 

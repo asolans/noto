@@ -6489,6 +6489,19 @@ class VisorAlPanell(BaseFinestra):
         self.assertGreater(self.f.editor.font().pointSizeF(), lletra)
         QTest.keyClick(self.f.editor, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
 
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_inici_i_fi_al_visor(self):
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        v = self.f.consulta.visor
+        v.posa_zoom(3.0)  # que hi hagi per desplaçar
+        barra = v.desplacament.verticalScrollBar()
+        self.assertGreater(barra.maximum(), 0)
+        for mod in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier):
+            QTest.keyClick(v.desplacament, Qt.Key.Key_End, mod)
+            self.assertEqual(barra.value(), barra.maximum())
+            QTest.keyClick(v.desplacament, Qt.Key.Key_Home, mod)
+            self.assertEqual(barra.value(), barra.minimum())
+
     def test_troba_pagina(self):
         from noto.ui.visor import troba_pagina
         etiquetes = ["Cover", "i", "ii", "1", "2", "3", "XII"]
@@ -8451,6 +8464,21 @@ class EpubAlPanell(BaseFinestra):
                                               origen=self.f.nota_del_vault(nota)))
         QTest.qWait(20)
         self.assertEqual(c.epub.entrada_actual().titol, "Segon")
+
+    def test_inici_i_fi_a_l_epub(self):
+        llibre = escriu_epub(self.vault / "Fonts/Llarg.epub",
+                             [f"<h1>Capítol {k}</h1>" + "<p>Paràgraf.</p>" * 200 for k in range(3)])
+        c = self.f.consulta
+        self.assertTrue(self.f.consulta_fitxer(llibre))
+        QTest.qWait(20)
+        barra = c.epub.verticalScrollBar()
+        self.assertGreater(barra.maximum(), 0)
+        for mod in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier):
+            barra.setValue(barra.maximum() // 2)
+            QTest.keyClick(c.epub, Qt.Key.Key_End, mod)
+            self.assertEqual(barra.value(), barra.maximum())
+            QTest.keyClick(c.epub, Qt.Key.Key_Home, mod)
+            self.assertEqual(barra.value(), barra.minimum())
 
     def test_llibre_llarg_amb_imatges_es_maqueta_sencer(self):
         """Encaixar les imatges toca el document mentre Qt el maqueta per parts: si es fa amb un

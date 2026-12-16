@@ -1084,7 +1084,27 @@ class VisorPagines(QWidget):
                     Qt.Key.Key_Minus: self.redueix, Qt.Key.Key_0: self.ajusta}.get(event.key())
         return None
 
+    def _accio_d_extrem(self, event):
+        """Inici i Fi (amb Ctrl o sense): el principi o el final del document, o None."""
+        if event.modifiers() & ~(Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.KeypadModifier):
+            return None
+        return {Qt.Key.Key_Home: self.ves_al_principi, Qt.Key.Key_End: self.ves_al_final}.get(event.key())
+
+    def ves_al_principi(self) -> None:
+        barra = self.desplacament.verticalScrollBar()
+        barra.setValue(barra.minimum())
+
+    def ves_al_final(self) -> None:
+        barra = self.desplacament.verticalScrollBar()
+        barra.setValue(barra.maximum())
+
     def eventFilter(self, obj, event) -> bool:
+        if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
+                and self.font is not None and (fn := self._accio_d_extrem(event)) is not None:
+            if event.type() == QEvent.Type.KeyPress:
+                fn()
+            event.accept()  # Inici i Fi són del visor
+            return True
         if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
                 and self.font is not None and (fn := self._accio_de_zoom(event)) is not None:
             if event.type() == QEvent.Type.KeyPress:
