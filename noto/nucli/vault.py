@@ -9,6 +9,7 @@ import posixpath
 import re
 import time
 from urllib.parse import quote, unquote
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,7 +40,8 @@ EXTENSIONS: dict[str, str] = {
 
 def tipus_de(nom: str | Path) -> str | None:
     """El tipus d'un fitxer per l'extensió, o `None` si no és d'un format conegut."""
-    return EXTENSIONS.get(Path(nom).suffix.casefold())
+    # Amb text i no amb `Path(nom).suffix`: es crida per cada fitxer del vault, a cada cerca.
+    return EXTENSIONS.get(os.path.splitext(os.fspath(nom))[1].casefold())
 
 
 @dataclass(frozen=True)
@@ -174,7 +176,9 @@ class Textos:
 
     def __init__(self, arrel: Path):
         self.arrel = Path(arrel)
-        self._cau: dict[str, tuple[int, int, str | None]] = {}
+        # relatiu → (mida, data, text o None, el camí si ja s'ha fet)
+        self._cau: dict[str, tuple[int, int, str | None, Path | None]] = {}
+        self._base = os.fspath(self.arrel)
         self._darrer: list[tuple[Path, str]] | None = None  # el darrer resultat
         self._quan = 0.0  # quan s'ha mirat el vault (`time.monotonic`)
 
@@ -194,25 +198,49 @@ class Textos:
         for relatiu in sorted(fitxers(self.arrel), key=ordre_natural):
             if tipus_de(relatiu) != NOTA:
                 continue
-            cami = self.arrel / relatiu
-            try:
-                st = os.stat(cami)
-            except OSError:
-                continue
-            vius.add(relatiu)
-            desat = self._cau.get(relatiu)
-            if desat is None or desat[0] != st.st_size or desat[1] != st.st_mtime_ns:
-                try:
-                    text = cami.read_bytes().decode("utf-8").removeprefix("\ufeff").replace("\r\n", "\n")
-                except (OSError, UnicodeDecodeError):
-                    text = None
-                desat = (st.st_size, st.st_mtime_ns, text)
-                self._cau[relatiu] = desat
-            if desat[2] is not None:
-                resultat.append((cami, desat[2]))
+            desat = self._llegeix(relatiu)
+            if desat is not None:
+                vius.add(relatiu)
+                if desat[2] is not None:
+                    resultat.append((desat[3], desat[2]))
         self._cau = {k: v for k, v in self._cau.items() if k in vius}
         self._darrer, self._quan = resultat, time.monotonic()
         return list(resultat)
+
+    def _llegeix(self, relatiu: str) -> tuple[int, int, str | None, Path] | None:
+        """La nota a la memòria cau (mida, data, text, camí), o None si ja no hi és; es torna a
+        llegir només si n'ha canviat la mida o la data. El text és None si no és UTF-8. El camí
+        es fa un sol cop: així no es construeix un `Path` per nota a cada cerca."""
+        try:
+            st = os.stat(os.path.join(self._base, relatiu))
+        except OSError:
+            return None
+        desat = self._cau.get(relatiu)
+        if desat is None or desat[0] != st.st_size or desat[1] != st.st_mtime_ns:
+            cami = desat[3] if desat is not None and desat[3] is not None else self.arrel / relatiu
+            try:
+                text = cami.read_bytes().decode("utf-8").removeprefix("\ufeff").replace("\r\n", "\n")
+            except (OSError, UnicodeDecodeError):
+                text = None
+            desat = self._cau[relatiu] = (st.st_size, st.st_mtime_ns, text, cami)
+        elif desat[3] is None:
+            desat = self._cau[relatiu] = (*desat[:3], self.arrel / relatiu)
+        return desat
+
+    def a_poc_a_poc(self) -> Iterator[tuple[Path, str | None]]:
+        """Com `textos`, d'una nota en una i sense ordre: per llegir-les i preparar-les en segon
+        pla (§32) sense aturar la interfície. El que es llegeix queda a la memòria cau. El text
+        és None si no es pot llegir."""
+        for carpeta, subcarpetes, noms in os.walk(self.arrel):
+            subcarpetes[:] = [s for s in subcarpetes if not s.startswith(".")]
+            relativa = Path(carpeta).relative_to(self.arrel).as_posix()
+            for nom in noms:
+                if nom.startswith(".") or tipus_de(nom) != NOTA:
+                    continue
+                relatiu = nom if relativa == "." else f"{relativa}/{nom}"
+                desat = self._llegeix(relatiu)
+                if desat is not None:
+                    yield desat[3], desat[2]
 
     def mou(self, vell: str, nou: str) -> None:
         """`vell` (un fitxer o una carpeta, relatiu i amb `/`) ara és `nou`: el que ja s'havia
@@ -221,6 +249,7 @@ class Textos:
         for k, v in self._cau.items():
             if k == vell or k.startswith(vell + "/"):
                 k = nou + k[len(vell):]
+                v = (*v[:3], None)  # el camí ha canviat: es tornarà a fer
             cau[k] = v
         self._cau = cau
         self._darrer = None

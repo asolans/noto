@@ -24,9 +24,11 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Iterable
 
+from .capcalera import Capcalera
 from .document import Document
-from .enllacos import troba as troba_enllacos
+from .enllacos import Enllac, troba as troba_enllacos
 from .marques import Zones, zones as calcula_zones
+from .preparat import Preparat, Preparats
 
 CLAUS_CAPCALERA = ("tags", "tag", "etiquetes")
 
@@ -45,7 +47,7 @@ _RE_ENLLAC_MD = re.compile(r"!?\[[^\]\n]*\]\([^)\n]*\)")
 _RE_SEPARA = re.compile(r"[,\s]+")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Etiqueta:
     nom: str  # sense el `#`, tal com és escrit
     inici: int  # al text: al cos, des del `#`; a la capçalera, el nom
@@ -73,13 +75,20 @@ def del_cos(cos: str, zones: Zones | None = None) -> list[Etiqueta]:
     """Les etiquetes del cos, amb les posicions del cos."""
     if "#" not in cos:
         return []
-    zones = zones if zones is not None else calcula_zones(cos)
-    exclosos = sorted([(e.inici, e.fi) for e in troba_enllacos(cos, zones)]
-                      + [m.span() for m in _RE_ENLLAC_MD.finditer(cos)])
+    return _del_cos(cos, 0, zones if zones is not None else calcula_zones(cos))
+
+
+def _del_cos(text: str, desp: int, zones: Zones, enllacos: list[Enllac] | None = None) -> list[Etiqueta]:
+    """Les etiquetes del cos, que comença a `desp` del text, amb les posicions del text. Les
+    zones i els enllaços, amb les del cos."""
+    if enllacos is None:
+        enllacos = troba_enllacos(text[desp:], zones)
+    exclosos = sorted([(e.inici + desp, e.fi + desp) for e in enllacos]
+                      + [m.span() for m in _RE_ENLLAC_MD.finditer(text, desp)])
     resultat = []
-    for m in RE_ETIQUETA.finditer(cos):
+    for m in RE_ETIQUETA.finditer(text, desp):  # `^` hi val: el cos comença després d'un salt
         a = m.start()
-        if zones.a(a) is not None or any(x <= a < y for x, y in exclosos):
+        if zones.a(a - desp) is not None or any(x <= a < y for x, y in exclosos):
             continue
         nom = m.group("nom")
         if es_valid(nom):
@@ -103,7 +112,10 @@ def de_valor(valor) -> list[str]:
 
 def de_capcalera(document: Document) -> list[Etiqueta]:
     """Les etiquetes de les claus `tags`, `tag` i `etiquetes`, amb les posicions al text."""
-    cap = document.capcalera
+    return _de_capcalera(document.capcalera)
+
+
+def _de_capcalera(cap: Capcalera) -> list[Etiqueta]:
     if not cap.existeix:
         return []
     inicis = [0]
@@ -128,10 +140,17 @@ def de_capcalera(document: Document) -> list[Etiqueta]:
 
 def troba(text: str) -> list[Etiqueta]:
     """Les etiquetes d'un document sencer (capçalera i cos), amb les posicions del text."""
-    document = Document.de_text(text)
-    desp = document.desplacament
-    cos = [Etiqueta(e.nom, e.inici + desp, e.fi + desp) for e in del_cos(document.cos)]
-    return de_capcalera(document) + cos
+    return de_preparat(Preparat(text))
+
+
+def de_preparat(p: Preparat) -> list[Etiqueta]:
+    """Com `troba`, amb el text ja preparat (zones i enllaços compartits)."""
+    text = p.text
+    cap = _de_capcalera(p.capcalera) if text.startswith("---") else []
+    desp = p.desplacament
+    if text.find("#", desp) < 0:
+        return cap
+    return cap + _del_cos(text, desp, p.zones, p.enllacos)
 
 
 # ------------------------------------------------------------ compilació (§13)
@@ -204,23 +223,31 @@ class Node:
 class Index:
     """Les etiquetes de cada document, recordades mentre el seu text no canvia."""
 
-    def __init__(self):
-        self._cau: dict[object, tuple[str, list[Etiqueta]]] = {}
+    def __init__(self, preparats: Preparats | None = None):
+        """`preparats`: els textos preparats, si es comparteixen (els oblida qui els dona)."""
+        self._propis = preparats is None
+        self.preparats = preparats if preparats is not None else Preparats()
+        self._cau: dict[object, tuple[Preparat, list[Etiqueta]]] = {}
 
     def de(self, font: object, text: str) -> list[Etiqueta]:
+        p = self.preparats.de(font, text)
         desat = self._cau.get(font)
-        if desat is not None and (desat[0] is text or desat[0] == text):
+        if desat is not None and desat[0] is p:
             return desat[1]
-        etiquetes = troba(text)
-        self._cau[font] = (text, etiquetes)
+        etiquetes = de_preparat(p)
+        self._cau[font] = (p, etiquetes)
         return etiquetes
 
     def oblida(self, vives: Iterable[object] | None = None) -> None:
         if vives is None:
             self._cau.clear()
+            if self._propis:
+                self.preparats.oblida()
             return
         vives = set(vives)
         self._cau = {k: v for k, v in self._cau.items() if k in vives}
+        if self._propis:
+            self.preparats.oblida(vives)
 
     def recompte(self, textos: Iterable[tuple[object, str]]) -> dict[str, Recompte]:
         """Cada etiqueta (per `clau`), amb quantes vegades i on surt."""

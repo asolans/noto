@@ -10,9 +10,9 @@ documents del projecte i del vault:
 
 Les posicions són les del text sencer de cada document, amb salts `\\n`, com a l'editor.
 
-Rendiment: cada document es prepara un sol cop (zones, enllaços i el text plegat per cercar)
-i es recorda mentre el text no canvia (`Mencions`); mentre s'escriu, només es torna a
-preparar l'obert. Un enllaç només es resol si el seu nom (`clau`) ja pot portar al
+Rendiment: cada document es prepara un sol cop (zones, enllaços i el text plegat per cercar,
+`preparat.Preparat`, compartit amb la cerca i les etiquetes) i es recorda mentre el text no
+canvia (`Mencions`); mentre s'escriu, només es torna a preparar l'obert. Un enllaç només es resol si el seu nom (`clau`) ja pot portar al
 document: resoldre'ls tots, amb un vault gran, voldria dir recórrer-lo sencer per cada un.
 """
 
@@ -22,11 +22,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
-from .cerca import Cercador, Opcions, _plega_caracter
+from .cerca import Opcions, _plega_caracter
 from .cerca_projecte import Coincidencia, _context
-from .document import Document
-from .enllacos import Enllac, troba as troba_enllacos
-from .marques import Zones, zones as calcula_zones
+from .enllacos import Enllac
+from .preparat import Preparat, Preparats
 
 _OPCIONS = Opcions(majuscules=False, accents=False, paraula=True)
 # Més enllà d'aquí es compten però no es mostren.
@@ -50,13 +49,9 @@ class Resultat:
     total_sense_enllac: int = 0
 
 
-@dataclass
+@dataclass(slots=True)
 class _Preparat:
-    text: str
-    desplacament: int  # on comença el cos
-    zones: Zones
-    enllacos: list[Enllac]
-    cercador: Cercador | None = None  # el cos plegat; es fa la primera vegada que cal
+    base: Preparat  # el text preparat, compartit (`Preparats`)
     resultat: tuple | None = None  # (objectiu i noms, enllaços, mencions): el darrer que s'ha mirat
 
 
@@ -75,21 +70,20 @@ def noms(titol: str, alies: Iterable[str]) -> list[str]:
 class Mencions:
     """Troba mencions i recorda cada document preparat mentre el seu text no canvia."""
 
-    def __init__(self):
+    def __init__(self, preparats: Preparats | None = None):
+        """`preparats`: els textos preparats, si es comparteixen (els oblida qui els dona)."""
+        self._propis = preparats is None
+        self.preparats = preparats if preparats is not None else Preparats()
         self._cau: dict[object, _Preparat] = {}
         # On porta cada enllaç: (destí, carpeta de la nota del vault o None) → on. No depèn de
         # l'objectiu: serveix per a tots, fins que `oblida` (pot haver-hi fitxers nous).
         self._resolts: dict[tuple[str, object], object] = {}
 
     def _prepara(self, font: object, text: str) -> _Preparat:
+        base = self.preparats.de(font, text)
         p = self._cau.get(font)
-        if p is not None and (p.text is text or p.text == text):
-            return p
-        desp = Document.de_text(text).desplacament
-        cos = text[desp:]
-        zs = calcula_zones(cos)
-        p = _Preparat(text, desp, zs, troba_enllacos(cos, zs))
-        self._cau[font] = p
+        if p is None or p.base is not base:
+            p = self._cau[font] = _Preparat(base)
         return p
 
     def oblida(self, vives: Iterable[object] | None = None) -> None:
@@ -98,8 +92,12 @@ class Mencions:
         self._resolts.clear()
         if vives is None:
             self._cau.clear()
+            if self._propis:
+                self.preparats.oblida()
             return
         vives = set(vives)
+        if self._propis:
+            self.preparats.oblida(vives)
         self._cau = {k: v for k, v in self._cau.items() if k in vives}
         for p in self._cau.values():
             p.resultat = None  # depèn dels enllaços resolts
@@ -137,8 +135,11 @@ class Mencions:
 
     def _de_la_font(self, p: _Preparat, font, text: str, objectiu, plegats, clau_de: dict,
                     clau: Callable[[str], bool], resol: Callable[[str, object], object]):
+        base = p.base
+        desp = base.desplacament
+        carpeta = font.parent if isinstance(font, Path) else None
         enllacos: list[Mencio] = []
-        for e in p.enllacos:
+        for e in base.enllacos:
             if not e.desti:
                 continue
             passa = clau_de.get(e.desti)
@@ -148,27 +149,29 @@ class Mencions:
                 continue
             # Un enllaç del projecte porta al mateix lloc des de qualsevol document; un del vault
             # depèn de la carpeta de la nota (§19).
-            k = (e.desti, font.parent if isinstance(font, Path) else None)
+            k = (e.desti, carpeta)
             if k not in self._resolts:
                 self._resolts[k] = resol(e.desti, font)
             if self._resolts[k] == objectiu:
-                enllacos.append(_mencio(font, text, p.desplacament + e.inici, p.desplacament + e.fi, True))
+                enllacos.append(_mencio(font, text, desp + e.inici, desp + e.fi, True))
         if not plegats:
             return enllacos, []
-        if p.cercador is None:
-            p.cercador = Cercador(text[p.desplacament:], _OPCIONS)
+        cercador = base.cercador(_OPCIONS)  # del text sencer: la capçalera no hi compta
         trobades: list[tuple[int, int]] = []
         for plegat, nom in plegats:
-            if plegat not in p.cercador.plegat:
+            if plegat not in cercador.plegat:
                 continue
-            for a, b in p.cercador.troba(nom):
-                if p.zones.a(a) is not None or _dins(a, p.enllacos):
+            for a, b in cercador.troba(nom):
+                if a < desp:
+                    continue
+                a, b = a - desp, b - desp
+                if base.zones.a(a) is not None or _dins(a, base.enllacos):
                     continue
                 if any(a < y and x < b for x, y in trobades):
                     continue
                 trobades.append((a, b))
         trobades.sort()
-        return enllacos, [_mencio(font, text, p.desplacament + a, p.desplacament + b, False) for a, b in trobades]
+        return enllacos, [_mencio(font, text, desp + a, desp + b, False) for a, b in trobades]
 
 
 def _dins(pos: int, enllacos: list[Enllac]) -> bool:

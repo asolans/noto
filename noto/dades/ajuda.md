@@ -535,9 +535,10 @@ té a la memòria. El que limita és el text de les notes del vault (`.md`), no 
 novel·la sencera fa un o dos MB i no s'hi acosta.
 
 - **Fins a unes 10.000 notes** (uns 20 MB de text): tot respon al moment.
-- **Fins a unes 30.000 notes** (uns 50 MB): es pot treballar. La cerca triga unes dècimes de
-  segon a cada tecla, el panell de mencions uns quants segons la primera vegada, i Noto pot
-  ocupar entre mig i un GB de memòria.
+- **Fins a unes 30.000 notes** (uns 50 MB): es pot treballar. En obrir el projecte, Noto
+  prepara les notes en segon pla durant uns segons, i mentrestant es pot escriure; després, la
+  cerca triga unes dècimes de segon a cada tecla, el panell de mencions un segon o poc més, i
+  Noto ocupa uns 500 MB de memòria.
 - **Més enllà**, no és recomanable: tot es torna lent, perquè cada cerca recorre totes les notes.
 
 Els PDF, els EPUB i les imatges no hi compten, pesin el que pesin: no es llegeixen per cercar.

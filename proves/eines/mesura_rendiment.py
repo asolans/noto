@@ -230,6 +230,26 @@ def mesura_mencions(app, finestra, vault: Path) -> None:
     finestra.desa(autodesat=True)
 
 
+def mesura_preparacio(app, finestra) -> None:
+    """La preparació en segon pla (§32): quant dura i com responen les tecles mentrestant; després,
+    les mencions i les etiquetes ja la troben feta."""
+    print("\nPreparació en segon pla")
+    finestra.obre_element(finestra.projecte.capitols[0])
+    finestra._comenca_preparacio()
+    inici, tecles = time.perf_counter(), []
+    while not finestra.preparacio_acabada():
+        tecles += escriu(app, finestra, "a")
+    print(f"  {'preparar el projecte i el vault':<38} {ms(time.perf_counter() - inici)}")
+    if tecles:
+        resum_tecles("escriure mentrestant", tecles)
+    t, _ = cronometra(lambda: (finestra.mostra_mencions(finestra.projecte.fitxes[3]), app.processEvents()))
+    print(f"  {'mencions, ja preparat':<38} {ms(t)}")
+    t, _ = cronometra(lambda: (finestra.mostra_etiquetes(), app.processEvents()))
+    print(f"  {'etiquetes, ja preparat':<38} {ms(t)}")
+    finestra.editor.undo()
+    finestra.desa(autodesat=True)
+
+
 def main() -> None:
     paraules = int(sys.argv[1]) if len(sys.argv) > 1 else 160_000
     app = QApplication.instance() or QApplication([])
@@ -259,6 +279,7 @@ def main() -> None:
         vault = Path(tmp) / "vault"
         genera_vault(vault, int(os.environ.get("NOTO_NOTES_VAULT", "3000")))
         mesura_mencions(app, finestra, vault)
+        mesura_preparacio(app, finestra)
 
         t, _ = cronometra(lambda: (finestra.obre_projecte(un_fitxer), app.processEvents()))
         print(f"\nInterfície: obrir el llibre d'un sol fitxer {ms(t)}")

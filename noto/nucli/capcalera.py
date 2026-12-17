@@ -16,7 +16,7 @@ from .text import contingut, salt_de
 Valor = str | list[str]
 
 DELIMITADOR = "---"
-_TANCAMENTS = ("---", "...")
+TANCAMENTS = _TANCAMENTS = ("---", "...")
 
 _RE_CLAU = re.compile(
     r"^(?P<prefix>(?P<clau>[^\s#\-\[\]{}:,'\"!&*?|>%@`][^:]*?)[ \t]*:)(?=[ \t]|$)(?P<resta>.*)$"

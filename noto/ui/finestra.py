@@ -8,6 +8,7 @@ import json
 import os
 import posixpath
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
@@ -60,6 +61,7 @@ from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
 from ..nucli import idees, pi, portar, seccions
+from ..nucli.preparat import Preparats
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
@@ -142,6 +144,9 @@ ESPERA_DIARI_MS = 30_000
 # La llista de marques, si es veu, es refà quan fa aquesta estona que no s'escriu.
 ESPERA_MARQUES_MS = 800
 ESPERA_MENCIONS_MS = 250  # en canviar de document, abans que el panell de mencions el segueixi
+# Preparar els textos en segon pla (§32): trossos d'aquesta durada, entre els quals la
+# interfície respon.
+TROS_PREPARACIO_MS = 15
 # Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
 ESPERA_SINCRONIA_MS = 300
 
@@ -356,7 +361,13 @@ class FinestraPrincipal(QMainWindow):
         self.panell.crea_fitxa.connect(self.crea_fitxa_del_panell)
 
         # El lateral esquerre: l'arbre o, mentre es fa servir, la cerca a tot el projecte.
-        self.cerca_projecte = PanellCercaProjecte()
+        # Els textos del projecte i del vault preparats per cercar-hi, un sol cop per a la cerca,
+        # les mencions i les etiquetes (§32); es preparen en segon pla en obrir el projecte.
+        self._preparats = Preparats()
+        self._preparacio = None  # el que queda per preparar (un generador), o None
+        self._t_preparacio = QTimer(self, singleShot=True, interval=1)
+        self._t_preparacio.timeout.connect(self._pas_preparacio)
+        self.cerca_projecte = PanellCercaProjecte(preparats=self._preparats)
         self.cerca_projecte.font_textos = self._textos_per_cercar
         self.cerca_projecte.obre.connect(self._obre_coincidencia)
         self.cerca_projecte.tanca.connect(self.tanca_cerca_projecte)
@@ -387,7 +398,7 @@ class FinestraPrincipal(QMainWindow):
         # poden obrir molts seguits: només compta el darrer).
         self._t_mencions = QTimer(self, singleShot=True, interval=ESPERA_MENCIONS_MS)
         self._t_mencions.timeout.connect(self._segueix_document)
-        self._mencions = mn.Mencions()  # cada document preparat, mentre no canvia
+        self._mencions = mn.Mencions(self._preparats)  # cada document preparat, mentre no canvia
         self._vault_mencions: list = []  # les notes del vault de la darrera vegada que s'han llegit
         self.mencions.font_mencions = self._mencions_de
         self.mencions.nom_de = self._nom_de_font
@@ -398,8 +409,9 @@ class FinestraPrincipal(QMainWindow):
         # Mentre s'escriu, només canvia el document obert: el vault no es torna a mirar.
         self._t_marques.timeout.connect(lambda: self._mencions_visibles() and self.mencions.refes())
         self.etiquetes = PanellEtiquetes()
-        self._etiquetes = etq.Index()  # les de cada document, mentre no canvia
+        self._etiquetes = etq.Index(self._preparats)  # les de cada document, mentre no canvia
         self._vault_etiquetes: list = []  # les notes del vault de la darrera vegada que s'han llegit
+        self._etiquetes_refetes = False  # `mostra_etiquetes`: si en mostrar el panell ja s'han comptat
         self.etiquetes.font_etiquetes = self._etiquetes_de
         self.etiquetes.del_vault = lambda font: isinstance(font, Path)
         self.etiquetes.cerca.connect(self._cerca_etiqueta)
@@ -1486,6 +1498,7 @@ class FinestraPrincipal(QMainWindow):
             self._refes_esquema()
         elif clau == PANELL_ETIQUETES and self.dret.isVisible() and self.projecte is not None:
             self.etiquetes.refes(rellegeix=True)
+            self._etiquetes_refetes = True
         elif clau == PANELL_CARPETES and self.dret.isVisible() and self.projecte is not None:
             self.carpetes.refes(rellegeix=True)
         elif clau == PANELL_MENCIONS and self.dret.isVisible() and not self._posant_mencions:
@@ -1761,13 +1774,62 @@ class FinestraPrincipal(QMainWindow):
         """Ctrl+Alt+E: les etiquetes del projecte i del vault, al lateral dret."""
         if self.projecte is None:
             return None
+        self._etiquetes_refetes = False
         self.mostra_panell_dret(PANELL_ETIQUETES)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            self.etiquetes.comenca()
+            # Si en mostrar-lo ja s'han tornat a comptar, no es torna a mirar el vault.
+            self.etiquetes.comenca(refes=not self._etiquetes_refetes)
         finally:
             QApplication.restoreOverrideCursor()
         return self.etiquetes
+
+    def _comenca_preparacio(self) -> None:
+        """Oblida els textos preparats i, si hi ha projecte, els torna a preparar en segon pla:
+        quan s'obren les mencions o les etiquetes, o es cerca, ja hi són (§32)."""
+        self._t_preparacio.stop()
+        self._preparats.oblida()
+        self._etiquetes.oblida()
+        self._preparacio = self._passos_preparacio() if self.projecte is not None else None
+        if self._preparacio is not None:
+            self._t_preparacio.start()
+
+    def _passos_preparacio(self):
+        """Un pas per document: el projecte i, si n'hi ha, les notes del vault. L'obert, amb el
+        text de l'editor, com la cerca i les mencions: si es tornés a llegir del disc, el
+        vigilant ja no hi veuria un canvi de fora."""
+        obert = self.editor.text_cru() if self.element is not None else None
+        for e, text in cp.textos(self.projecte, cp.TOT, self.element, obert):
+            self._prepara_text(e, text)
+            yield
+        if self.vault is None or not self.vault.is_dir():
+            return
+        if self._textos_vault is None or self._textos_vault.arrel != self.vault:
+            self._textos_vault = vlt.Textos(self.vault)
+        for cami, text in self._textos_vault.a_poc_a_poc():
+            if text is not None:
+                self._prepara_text(cami, text)
+            yield
+
+    def _prepara_text(self, font, text: str) -> None:
+        self._preparats.de(font, text).prepara()
+        self._etiquetes.de(font, text)
+
+    def _pas_preparacio(self) -> None:
+        """Un tros de la preparació en segon pla; el següent, quan la interfície hagi respost."""
+        if self._preparacio is None:
+            return
+        fi = time.monotonic() + TROS_PREPARACIO_MS / 1000
+        try:
+            while time.monotonic() < fi:
+                next(self._preparacio)
+        except StopIteration:
+            self._preparacio = None
+            return
+        self._t_preparacio.start()
+
+    def preparacio_acabada(self) -> bool:
+        return self._preparacio is None
 
     def _etiquetes_visibles(self) -> bool:
         return self.dret.actual() == PANELL_ETIQUETES and self.etiquetes.isVisible()
@@ -1781,7 +1843,9 @@ class FinestraPrincipal(QMainWindow):
         textos = cp.textos(self.projecte, cp.TOT, self.element, obert)
         if rellegeix or not self._vault_etiquetes:
             self._vault_etiquetes = self._textos_del_vault(None)
-            self._etiquetes.oblida([e for e, _t in textos] + [c for c, _t in self._vault_etiquetes])
+            vives = [e for e, _t in textos] + [c for c, _t in self._vault_etiquetes]
+            self._etiquetes.oblida(vives)
+            self._preparats.oblida(vives)
         vault = self._vault_etiquetes
         if isinstance(self.element, vlt.NotaVault) and obert is not None:
             vault = [(c, obert if c == self.element.cami else t) for c, t in vault]
@@ -1941,7 +2005,9 @@ class FinestraPrincipal(QMainWindow):
             self._vault_mencions = self._textos_del_vault(None)
             if self._index_vault is not None:
                 self._index_vault.invalida()  # els fitxers nous, una sola vegada
-            self._mencions.oblida([e for e, _t in textos] + [c for c, _t in self._vault_mencions])
+            vives = [e for e, _t in textos] + [c for c, _t in self._vault_mencions]
+            self._mencions.oblida(vives)
+            self._preparats.oblida(vives)
         vault = self._vault_mencions
         if isinstance(self.element, vlt.NotaVault) and obert is not None:
             vault = [(c, obert if c == self.element.cami else t) for c, t in vault]
@@ -2797,6 +2863,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
+        self._comenca_preparacio()
         self.esquema.oblida()
         self._cau_esquema = None
         if self._etiquetes_visibles():  # quan s'acabi d'obrir
@@ -3527,6 +3594,7 @@ class FinestraPrincipal(QMainWindow):
         self.vault = vault
         self._index_vault = None
         self._textos_vault = None
+        self._comenca_preparacio()
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(vault)
         self.carpetes.posa_vault(vault)
@@ -3543,6 +3611,7 @@ class FinestraPrincipal(QMainWindow):
         self.vault = None
         self._index_vault = None
         self._textos_vault = None
+        self._comenca_preparacio()
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(None)
         self.carpetes.posa_vault(None)
@@ -3846,6 +3915,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
+        self._comenca_preparacio()
         self.esquema.oblida()
         self._cau_esquema = None
         self.consulta.buida()

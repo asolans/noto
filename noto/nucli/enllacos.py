@@ -10,7 +10,7 @@ from .marques import Zones, zones as calcula_zones
 _RE_ENLLAC = re.compile(r"(?P<adjunt>!?)\[\[(?P<interior>[^\[\]\n]+?)\]\]")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Enllac:
     desti: str  # pot ser buit: `[[#secció]]` apunta al mateix document
     seccio: str | None  # sense el `#`; un bloc comença amb `^`

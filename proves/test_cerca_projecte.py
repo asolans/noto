@@ -58,13 +58,26 @@ class Nucli(unittest.TestCase):
         cerca = cp.CercaProjecte()
         text = "un pou"
         cerca.cerca([("a", text)], "pou")
-        primer = cerca._cau["a"][2]
+        primer = cerca._cercador("a", text, cp.Opcions())
         cerca.cerca([("a", text)], "un")
-        self.assertIs(cerca._cau["a"][2], primer)  # el mateix text: no es torna a plegar
+        self.assertIs(cerca._cercador("a", text, cp.Opcions()), primer)  # el mateix text: no es torna a plegar
         cerca.cerca([("a", "un pou nou")], "pou")
-        self.assertIsNot(cerca._cau["a"][2], primer)
+        self.assertIsNot(cerca._cercador("a", "un pou nou", cp.Opcions()), primer)
         cerca.oblida(["b"])
-        self.assertEqual(cerca._cau, {})
+        self.assertEqual(len(cerca.preparats), 0)
+
+    def test_preparats_compartits(self):
+        """Amb els preparats d'un altre (§32), el plegat es comparteix i `oblida` no els toca."""
+        from noto.nucli.preparat import Preparats
+        preparats = Preparats()
+        cerca = cp.CercaProjecte(preparats)
+        cerca.cerca([("a", "un pou")], "pou")
+        cercador = cerca._cercador("a", "un pou", cp.Opcions())
+        self.assertIs(preparats.de("a", "un pou").cercador(), cercador)
+        # Només canvia «paraula»: el text plegat és el mateix objecte.
+        self.assertIs(cerca._cercador("a", "un pou", cp.Opcions(paraula=True)).plegat, cercador.plegat)
+        cerca.oblida(["b"])
+        self.assertEqual(len(preparats), 1)
 
 
 class AmbProjecte(AmbCopia):

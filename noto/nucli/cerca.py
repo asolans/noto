@@ -101,10 +101,12 @@ def _de_paraula(c: str) -> bool:
 class Cercador:
     """Un text preparat per fer-hi diverses cerques amb les mateixes opcions."""
 
-    def __init__(self, text: str, opcions: Opcions = Opcions()):
+    def __init__(self, text: str, opcions: Opcions = Opcions(),
+                 plegat: tuple[str, list[int] | None] | None = None):
+        """`plegat`: el que torna `plega(text, opcions)`, si ja es té (`preparat.Preparat`)."""
         self.text = text
         self.opcions = opcions
-        self.plegat, self._origen = plega(text, opcions)
+        self.plegat, self._origen = plegat if plegat is not None else plega(text, opcions)
         self._paraules: frozenset[str] | None = None
 
     def paraules(self, patro: re.Pattern) -> frozenset[str]:

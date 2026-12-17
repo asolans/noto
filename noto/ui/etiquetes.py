@@ -179,8 +179,10 @@ class PanellEtiquetes(QWidget):
         nomes_vault = bool(fonts) and all(self.del_vault(f) for f in fonts)
         self.cerca.emit(cami, nomes_vault)
 
-    def comenca(self) -> None:
-        self.refes(rellegeix=True)
+    def comenca(self, refes: bool = True) -> None:
+        """El focus al filtre i, amb `refes`, les torna a comptar mirant el vault."""
+        if refes:
+            self.refes(rellegeix=True)
         self.filtre.setFocus()
         self.filtre.selectAll()
 

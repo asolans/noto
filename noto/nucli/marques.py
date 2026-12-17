@@ -31,7 +31,7 @@ _RE_POT_OBRIR_BLOC = re.compile(r"^ {0,3}(?:`{3,}|~{3,})", re.M)
 _RE_LINIA_BUIDA = re.compile(r"\n[ \t]*\r?\n")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Zona:
     inici: int
     fi: int

@@ -30,6 +30,7 @@ from . import consulta as qy
 from . import etiquetes as et
 from .cerca import Cercador, Opcions, plega, substitueix
 from .document import Document
+from .preparat import Preparats
 from .projecte import Capitol, Element, Projecte
 
 # On es cerca. El vault de recerca es cerca a part (`vault.Textos`, §19).
@@ -91,28 +92,29 @@ def _context(text: str, a: int, b: int, linia: int, escena: str | None = None) -
 class CercaProjecte:
     """Cerca en diversos textos i recorda cadascun preparat mentre no canviï."""
 
-    def __init__(self):
-        self._cau: dict[object, tuple[str, Opcions, Cercador]] = {}
-        self._etiquetes = et.Index()
+    def __init__(self, preparats: Preparats | None = None):
+        """`preparats`: els textos preparats (`preparat.py`), si es comparteixen amb les
+        mencions i les etiquetes; llavors els oblida qui els dona."""
+        self._propis = preparats is None
+        self.preparats = preparats if preparats is not None else Preparats()
+        self._etiquetes = et.Index(self.preparats)
 
     def _cercador(self, clau: object, text: str, opcions: Opcions) -> Cercador:
         opcions = replace(opcions, escenes=False)  # no canvia com es cerca el text
-        desat = self._cau.get(clau)
-        if desat is not None and desat[1] == opcions and (desat[0] is text or desat[0] == text):
-            return desat[2]
-        cercador = Cercador(text, opcions)
-        self._cau[clau] = (text, opcions, cercador)
-        return cercador
+        return self.preparats.de(clau, text).cercador(opcions)
 
     def oblida(self, claus_vives: Iterable[object] | None = None) -> None:
-        """Buida la memòria cau (o hi deixa només els documents que encara hi són)."""
+        """Buida la memòria cau (o hi deixa només els documents que encara hi són). Amb els
+        preparats compartits, només el que és propi: els altres els poden fer servir."""
         if claus_vives is None:
-            self._cau.clear()
             self._etiquetes.oblida()
+            if self._propis:
+                self.preparats.oblida()
             return
         vives = set(claus_vives)
-        self._cau = {k: v for k, v in self._cau.items() if k in vives}
         self._etiquetes.oblida(vives)
+        if self._propis:
+            self.preparats.oblida(vives)
 
     def _rangs(self, clau: object, text: str, consulta: str, opcions: Opcions) -> list[tuple[int, int]]:
         etiqueta = et.consulta(consulta)

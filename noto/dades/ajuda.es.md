@@ -553,9 +553,10 @@ notas, que tiene en la memoria. Lo que limita es el texto de las notas del vault
 manuscrito: una novela entera ocupa uno o dos MB y no se acerca.
 
 - **Hasta unas 10.000 notas** (unos 20 MB de texto): todo responde al momento.
-- **Hasta unas 30.000 notas** (unos 50 MB): se puede trabajar. La búsqueda tarda unas décimas
-  de segundo en cada tecla, el panel de menciones unos cuantos segundos la primera vez, y Noto
-  puede ocupar entre medio y un GB de memoria.
+- **Hasta unas 30.000 notas** (unos 50 MB): se puede trabajar. Al abrir el proyecto, Noto
+  prepara las notas en segundo plano durante unos segundos, y mientras tanto se puede escribir;
+  después, la búsqueda tarda unas décimas de segundo en cada tecla, el panel de menciones un
+  segundo o poco más, y Noto ocupa unos 500 MB de memoria.
 - **Más allá**, no es recomendable: todo se vuelve lento, porque cada búsqueda recorre todas las notas.
 
 Los PDF, los EPUB y las imágenes no cuentan, pesen lo que pesen: no se leen para buscar.

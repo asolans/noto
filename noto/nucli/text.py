@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-_RE_LINIA = re.compile(r"[^\n]*\n|[^\n]+\Z")
+RE_LINIA = _RE_LINIA = re.compile(r"[^\n]*\n|[^\n]+\Z")
 
 
 def linies(text: str) -> list[str]:

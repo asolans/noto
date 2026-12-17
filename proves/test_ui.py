@@ -4740,6 +4740,42 @@ class BaseVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class PreparacioEnSegonPla(BaseVault):
+    """Els textos del projecte i del vault es preparen en segon pla (§32)."""
+
+    def espera(self):
+        for _i in range(2000):
+            if self.f.preparacio_acabada():
+                return
+            self.app.processEvents()
+            QTest.qWait(1)
+        self.fail("la preparació no s'acaba")
+
+    def test_es_prepara_en_triar_el_vault_i_es_comparteix(self):
+        self.tria()
+        self.assertFalse(self.f.preparacio_acabada())
+        self.espera()
+        nota = self.vault / "Fonts/Llibre.md"
+        text = nota.read_text(encoding="utf-8")
+        self.assertTrue(self.f._preparats.te(nota, text))
+        self.assertTrue(self.f._preparats.te(self.f.projecte.capitols[0], self.f.projecte.capitols[0].document.text()))
+        p = self.f._preparats.de(nota, text)
+        self.assertIs(self.f._mencions.preparats, self.f._preparats)
+        self.assertIs(self.f.cerca_projecte._cerca.preparats, self.f._preparats)
+        self.assertIs(self.f._mencions._prepara(nota, text).base, p)  # no es torna a preparar
+
+    def test_treure_el_vault_i_tancar(self):
+        self.tria()
+        self.espera()
+        self.assertTrue(self.f.treu_vault())
+        self.assertFalse(self.f._preparats.te(self.vault / "Idea.md", "# Llibre\n\nText de la nota.\n"))
+        self.espera()
+        self.f.tanca_projecte()
+        self.assertTrue(self.f.preparacio_acabada())
+        self.assertEqual(len(self.f._preparats), 0)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class RutaDelDocument(BaseVault):
     """La ruta clicable de la barra del document i del panell de consulta."""
 

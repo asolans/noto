@@ -256,6 +256,20 @@ class TextosDelVault(unittest.TestCase):
             textos.textos(vigencia=60).clear()  # és una còpia
             self.assertEqual(len(textos.textos(vigencia=60)), 3)
 
+    def test_a_poc_a_poc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            arrel = Path(tmp)
+            (arrel / "a").mkdir()
+            (arrel / ".ocult").mkdir()
+            (arrel / "a/Una.md").write_text("u", encoding="utf-8", newline="\n")
+            (arrel / ".ocult/No.md").write_text("n", encoding="utf-8", newline="\n")
+            (arrel / "Mala.md").write_bytes(b"\xff\xfe")
+            (arrel / "foto.png").write_bytes(b"x")
+            textos = vault.Textos(arrel)
+            self.assertEqual(sorted((c.name, t) for c, t in textos.a_poc_a_poc()),
+                             [("Mala.md", None), ("Una.md", "u")])
+            self.assertIn("a/Una.md", textos._cau)  # ja llegida: `textos` no la torna a llegir
+
 
 class MoureAlVault(unittest.TestCase):
     """Arrossegar a l'arbre: moure un fitxer o una carpeta a una altra carpeta del vault (§19)."""

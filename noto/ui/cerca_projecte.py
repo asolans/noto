@@ -104,7 +104,8 @@ class PanellCercaProjecte(QWidget):
     # consulta, opcions, per què se substitueix, àmbit: la finestra pregunta i ho fa
     substitueix = Signal(str, object, str, str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, preparats=None):
+        """`preparats`: els textos preparats que es comparteixen (`nucli/preparat.py`)."""
         super().__init__(parent)
         self.font_textos: Font | None = None
         self.vault: Path | None = None
@@ -113,7 +114,7 @@ class PanellCercaProjecte(QWidget):
         self.llegeix_desades: Callable[[], list] | None = None
         self.escriu_desades: Callable[[list], None] | None = None
         self.dins: set | None = None  # «Refina»: només es cerca en aquests documents
-        self._cerca = cp.CercaProjecte()
+        self._cerca = cp.CercaProjecte(preparats)
         self.resultat: cp.Resultat | None = None
 
         titol = QLabel(_("Cerca a tot el projecte"))
