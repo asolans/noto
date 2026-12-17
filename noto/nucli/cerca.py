@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 # Caràcters que la tipografia automàtica (o un altre editor) pot haver canviat.
 # Sempre es plegen, també quan es distingeixen accents i majúscules.
@@ -43,6 +44,13 @@ def _plega_caracter(c: str, opcions: Opcions) -> str:
     if not opcions.majuscules:
         c = c.casefold()
     return c
+
+
+@lru_cache(maxsize=512)
+def plega_consulta(consulta: str, opcions: Opcions) -> str:
+    """El que es cerca, plegat caràcter a caràcter (com el text). Es recorda: el mateix nom
+    es cerca a molts documents (`Cercador.troba`, mencions)."""
+    return "".join(_plega_caracter(c, opcions) for c in consulta)
 
 
 def _plega_regular(text: str, opcions: Opcions, taula: dict[str, str]) -> str:
@@ -130,7 +138,7 @@ class Cercador:
 
     def troba(self, consulta: str) -> list[tuple[int, int]]:
         """Les coincidències (inici, fi), en ordre i sense encavalcar-se."""
-        q = "".join(_plega_caracter(c, self.opcions) for c in consulta)
+        q = plega_consulta(consulta, self.opcions)
         if not q:
             return []
         resultats = []

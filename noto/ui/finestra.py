@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import codecs
+import gc
 import html
 import json
 import os
@@ -1784,10 +1785,17 @@ class FinestraPrincipal(QMainWindow):
             QApplication.restoreOverrideCursor()
         return self.etiquetes
 
-    def _comenca_preparacio(self) -> None:
+    def _comenca_preparacio(self, descongela: bool = False) -> None:
         """Oblida els textos preparats i, si hi ha projecte, els torna a preparar en segon pla:
-        quan s'obren les mencions o les etiquetes, o es cerca, ja hi són (§32)."""
+        quan s'obren les mencions o les etiquetes, o es cerca, ja hi són (§32).
+
+        `descongela`, en obrir o tancar un projecte: el que s'havia congelat (`_pas_preparacio`)
+        torna al recol·lector, perquè el model del projecte d'abans (amb referències circulars)
+        s'hi pugui alliberar; la recollida que això costa es fa en un moment que ja és lent. Els
+        textos preparats no en tenen: s'alliberen sense descongelar res (en triar el vault)."""
         self._t_preparacio.stop()
+        if descongela:
+            gc.unfreeze()
         self._preparats.oblida()
         self._etiquetes.oblida()
         self._preparacio = self._passos_preparacio() if self.projecte is not None else None
@@ -1825,8 +1833,14 @@ class FinestraPrincipal(QMainWindow):
                 next(self._preparacio)
         except StopIteration:
             self._preparacio = None
-            return
-        self._t_preparacio.start()
+        # Amb un vault gran, els textos preparats són centenars de milers d'objectes: cada
+        # recollida completa del recol·lector de Python els recorreria (fins a 0,1 s, que
+        # s'encallaria enmig d'una tecla). Es recull el que s'ha fet en aquest tros, que és poc,
+        # i es congela: les recollides següents ja no ho tornen a mirar (§32).
+        gc.collect()
+        gc.freeze()
+        if self._preparacio is not None:
+            self._t_preparacio.start()
 
     def preparacio_acabada(self) -> bool:
         return self._preparacio is None
@@ -2004,7 +2018,11 @@ class FinestraPrincipal(QMainWindow):
         if rellegeix or not self._vault_mencions:
             self._vault_mencions = self._textos_del_vault(None)
             if self._index_vault is not None:
-                self._index_vault.invalida()  # els fitxers nous, una sola vegada
+                # Els fitxers nous, una sola vegada: els que s'acaben de veure en llegir el vault.
+                if self._textos_vault is not None and self._textos_vault.arrel == self._index_vault.arrel:
+                    self._index_vault.posa_camins(self._textos_vault.camins)
+                else:
+                    self._index_vault.invalida()
             vives = [e for e, _t in textos] + [c for c, _t in self._vault_mencions]
             self._mencions.oblida(vives)
             self._preparats.oblida(vives)
@@ -2863,7 +2881,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
-        self._comenca_preparacio()
+        self._comenca_preparacio(descongela=True)
         self.esquema.oblida()
         self._cau_esquema = None
         if self._etiquetes_visibles():  # quan s'acabi d'obrir
@@ -3915,7 +3933,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
-        self._comenca_preparacio()
+        self._comenca_preparacio(descongela=True)
         self.esquema.oblida()
         self._cau_esquema = None
         self.consulta.buida()

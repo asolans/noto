@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
-from .cerca import Opcions, _plega_caracter
+from .cerca import Opcions, plega_consulta
 from .cerca_projecte import Coincidencia, _context
 from .enllacos import Enllac
 from .preparat import Preparat, Preparats
@@ -52,7 +52,10 @@ class Resultat:
 @dataclass(slots=True)
 class _Preparat:
     base: Preparat  # el text preparat, compartit (`Preparats`)
-    resultat: tuple | None = None  # (objectiu i noms, enllaços, mencions): el darrer que s'ha mirat
+    # (objectiu i noms, enllaços, mencions): el darrer que s'ha mirat. Només les posicions
+    # (inici, fi): el context es fa per a les que es mostren (amb un vault gran, n'hi pot haver
+    # desenes de milers).
+    resultat: tuple | None = None
 
 
 def noms(titol: str, alies: Iterable[str]) -> list[str]:
@@ -118,27 +121,30 @@ class Mencions:
         r = Resultat()
         clau_de: dict[str, bool] = {}
         # Cada nom, plegat un sol cop: es mira si hi és abans de cercar-lo de debò.
-        plegats = [("".join(_plega_caracter(c, _OPCIONS) for c in nom), nom) for nom in noms_objectiu]
+        plegats = [(plega_consulta(nom, _OPCIONS), nom) for nom in noms_objectiu]
         clau_objectiu = (objectiu, tuple(noms_objectiu))
         for font, text in textos:
             if font == objectiu:
                 continue
             p = self._prepara(font, text)
             if p.resultat is None or p.resultat[0] != clau_objectiu:
-                p.resultat = (clau_objectiu, *self._de_la_font(p, font, text, objectiu, plegats, clau_de, clau, resol))
+                p.resultat = (clau_objectiu, *self._de_la_font(p, font, objectiu, plegats, clau_de, clau, resol))
             _k, enllacos, sense = p.resultat
             r.total_enllacos += len(enllacos)
             r.total_sense_enllac += len(sense)
-            r.enllacos += enllacos[: max(maxim - len(r.enllacos), 0)]
-            r.sense_enllac += sense[: max(maxim - len(r.sense_enllac), 0)]
+            for a, b in enllacos[: max(maxim - len(r.enllacos), 0)]:
+                r.enllacos.append(_mencio(font, text, a, b, True))
+            for a, b in sense[: max(maxim - len(r.sense_enllac), 0)]:
+                r.sense_enllac.append(_mencio(font, text, a, b, False))
         return r
 
-    def _de_la_font(self, p: _Preparat, font, text: str, objectiu, plegats, clau_de: dict,
+    def _de_la_font(self, p: _Preparat, font, objectiu, plegats, clau_de: dict,
                     clau: Callable[[str], bool], resol: Callable[[str, object], object]):
+        """Les posicions (al text sencer) dels enllaços i de les mencions sense enllaç."""
         base = p.base
         desp = base.desplacament
-        carpeta = font.parent if isinstance(font, Path) else None
-        enllacos: list[Mencio] = []
+        carpeta = False  # encara no se sap (`Path.parent` costa, i gairebé mai no cal)
+        enllacos: list[tuple[int, int]] = []
         for e in base.enllacos:
             if not e.desti:
                 continue
@@ -149,11 +155,13 @@ class Mencions:
                 continue
             # Un enllaç del projecte porta al mateix lloc des de qualsevol document; un del vault
             # depèn de la carpeta de la nota (§19).
+            if carpeta is False:
+                carpeta = font.parent if isinstance(font, Path) else None
             k = (e.desti, carpeta)
             if k not in self._resolts:
                 self._resolts[k] = resol(e.desti, font)
             if self._resolts[k] == objectiu:
-                enllacos.append(_mencio(font, text, desp + e.inici, desp + e.fi, True))
+                enllacos.append((desp + e.inici, desp + e.fi))
         if not plegats:
             return enllacos, []
         cercador = base.cercador(_OPCIONS)  # del text sencer: la capçalera no hi compta
@@ -161,17 +169,19 @@ class Mencions:
         for plegat, nom in plegats:
             if plegat not in cercador.plegat:
                 continue
+            # Les d'un sol nom no s'encavalquen: només cal mirar-ho amb les dels noms d'abans.
+            abans = trobades[:]
             for a, b in cercador.troba(nom):
                 if a < desp:
                     continue
                 a, b = a - desp, b - desp
                 if base.zones.a(a) is not None or _dins(a, base.enllacos):
                     continue
-                if any(a < y and x < b for x, y in trobades):
+                if abans and any(a < y and x < b for x, y in abans):
                     continue
                 trobades.append((a, b))
         trobades.sort()
-        return enllacos, [_mencio(font, text, desp + a, desp + b, False) for a, b in trobades]
+        return enllacos, [(desp + a, desp + b) for a, b in trobades]
 
 
 def _dins(pos: int, enllacos: list[Enllac]) -> bool:

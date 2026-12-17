@@ -4764,6 +4764,16 @@ class PreparacioEnSegonPla(BaseVault):
         self.assertIs(self.f.cerca_projecte._cerca.preparats, self.f._preparats)
         self.assertIs(self.f._mencions._prepara(nota, text).base, p)  # no es torna a preparar
 
+    def test_el_preparat_no_el_torna_a_mirar_el_recollidor(self):
+        """El que s'ha preparat es congela (`gc.freeze`): les recollides completes no l'han de
+        recórrer. En tancar el projecte torna al recol·lector."""
+        import gc
+        self.tria()
+        self.espera()
+        self.assertGreater(gc.get_freeze_count(), 0)
+        self.f.tanca_projecte()
+        self.assertEqual(gc.get_freeze_count(), 0)
+
     def test_treure_el_vault_i_tancar(self):
         self.tria()
         self.espera()

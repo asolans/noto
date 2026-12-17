@@ -537,7 +537,7 @@ novel·la sencera fa un o dos MB i no s'hi acosta.
 - **Fins a unes 10.000 notes** (uns 20 MB de text): tot respon al moment.
 - **Fins a unes 30.000 notes** (uns 50 MB): es pot treballar. En obrir el projecte, Noto
   prepara les notes en segon pla durant uns segons, i mentrestant es pot escriure; després, la
-  cerca triga unes dècimes de segon a cada tecla, el panell de mencions un segon o poc més, i
+  cerca triga unes dècimes de segon a cada tecla, el panell de mencions menys d'un segon, i
   Noto ocupa uns 500 MB de memòria.
 - **Més enllà**, no és recomanable: tot es torna lent, perquè cada cerca recorre totes les notes.
 

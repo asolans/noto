@@ -270,6 +270,23 @@ class TextosDelVault(unittest.TestCase):
                              [("Mala.md", None), ("Una.md", "u")])
             self.assertIn("a/Una.md", textos._cau)  # ja llegida: `textos` no la torna a llegir
 
+    def test_camins_per_a_l_index(self):
+        """`Textos.camins`: tots els fitxers que ha vist (no només les notes), perquè l'índex
+        dels enllaços no hagi de tornar a recórrer el vault."""
+        with tempfile.TemporaryDirectory() as tmp:
+            arrel = Path(tmp)
+            (arrel / "a").mkdir()
+            (arrel / "a/Una.md").write_text("u", encoding="utf-8", newline="\n")
+            (arrel / "a/foto.png").write_bytes(b"x")
+            textos = vault.Textos(arrel)
+            textos.textos()
+            self.assertEqual(sorted(textos.camins), ["a/Una.md", "a/foto.png"])
+            index = vault.Index(arrel)
+            index.posa_camins(textos.camins)
+            self.assertEqual(index.resol("foto.png"), arrel / "a/foto.png")  # pel nom
+            self.assertEqual(index.resol("A/una"), arrel / "a/Una.md")
+            self.assertIsNone(index._resol("Altra", None))
+
 
 class MoureAlVault(unittest.TestCase):
     """Arrossegar a l'arbre: moure un fitxer o una carpeta a una altra carpeta del vault (§19)."""

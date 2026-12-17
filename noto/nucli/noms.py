@@ -13,6 +13,8 @@ _RE_XIFRES = re.compile(r"(\d+)")
 
 
 def sense_accents(text: str) -> str:
+    if text.isascii():
+        return text
     descompost = unicodedata.normalize("NFKD", text)
     return "".join(c for c in descompost if not unicodedata.combining(c))
 

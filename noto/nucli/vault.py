@@ -9,7 +9,7 @@ import posixpath
 import re
 import time
 from urllib.parse import quote, unquote
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -107,14 +107,23 @@ class Index:
     def __init__(self, arrel: Path):
         self.arrel = Path(arrel)
         self._camins: dict[str, str] | None = None  # en minúscules → el camí relatiu
+        # el nom del fitxer, en minúscules → els camins (en minúscules) que hi acaben
+        self._per_nom: dict[str, list[str]] = {}
 
     def invalida(self) -> None:
         self._camins = None
 
     def _index(self) -> dict[str, str]:
         if self._camins is None:
-            self._camins = {r.casefold(): r for r in fitxers(self.arrel)}
+            self.posa_camins(fitxers(self.arrel))
         return self._camins
+
+    def posa_camins(self, camins: Iterable[str]) -> None:
+        """Els fitxers que hi ha (camins relatius), sense mirar el disc."""
+        self._camins = {r.casefold(): r for r in camins}
+        self._per_nom = {}
+        for c in self._camins:
+            self._per_nom.setdefault(c.rsplit("/", 1)[-1], []).append(c)
 
     def camins(self) -> list[str]:
         """Els camins relatius de tots els fitxers que es coneixen, en ordre natural."""
@@ -152,7 +161,8 @@ class Index:
             return index[clau]
         # 3. Pel nom (o pel final del camí): si n'hi ha més d'un, el més proper a la nota,
         # després el més curt i després l'ordre natural.
-        candidats = [r for c, r in index.items() if c.endswith("/" + clau)]
+        candidats = [index[c] for c in self._per_nom.get(clau.rsplit("/", 1)[-1], ())
+                     if c.endswith("/" + clau)]
         if not candidats:
             return None
         parts_origen = carpeta.split("/") if carpeta not in (None, ".") else []
@@ -181,6 +191,9 @@ class Textos:
         self._base = os.fspath(self.arrel)
         self._darrer: list[tuple[Path, str]] | None = None  # el darrer resultat
         self._quan = 0.0  # quan s'ha mirat el vault (`time.monotonic`)
+        # Tots els fitxers (de qualsevol tipus) de la darrera vegada que s'ha mirat el vault:
+        # serveixen per a l'`Index` dels enllaços sense recórrer-lo un altre cop.
+        self.camins: list[str] = []
 
     def invalida(self) -> None:
         """La propera crida torna a mirar el vault, encara que es doni `vigencia`."""
@@ -195,7 +208,8 @@ class Textos:
         if self._darrer is not None and time.monotonic() - self._quan < vigencia:
             return list(self._darrer)
         resultat, vius = [], set()
-        for relatiu in sorted(fitxers(self.arrel), key=ordre_natural):
+        self.camins = fitxers(self.arrel)
+        for relatiu in sorted(self.camins, key=ordre_natural):
             if tipus_de(relatiu) != NOTA:
                 continue
             desat = self._llegeix(relatiu)
@@ -490,7 +504,7 @@ def _relatiu_md(desti: str) -> str | None:
 def _index_de(arrel: Path, camins: list[str]) -> Index:
     """Un índex amb aquests camins, sense mirar el disc (per veure com quedaria)."""
     index = Index(arrel)
-    index._camins = {r.casefold(): r for r in camins}
+    index.posa_camins(camins)
     return index
 
 
