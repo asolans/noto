@@ -33,8 +33,9 @@ from ..nucli import mencions as mn
 ROL = Qt.ItemDataRole.UserRole
 SECCIO_ENLLACOS, SECCIO_SENSE = "enllacos", "sense"
 
-# Font: (objectiu, rellegeix) -> Resultat; Nom: (font) -> el nom que es mostra.
-Font = Callable[[object, bool], mn.Resultat]
+# Font: (objectiu, rellegeix) -> Resultat, o None si encara no es pot (els textos s'estan
+# preparant: qui la dona torna a cridar `refes` quan ja es pot); Nom: (font) -> el nom que es mostra.
+Font = Callable[[object, bool], mn.Resultat | None]
 Nom = Callable[[object], str]
 
 
@@ -64,6 +65,8 @@ class PanellMencions(QWidget):
         self.objectiu = None
         self.titol_objectiu = ""
         self.resultat = mn.Resultat()
+        # None, o el `rellegeix` de la consulta que espera que s'acabi la preparació.
+        self.esperant: bool | None = None
 
         self.titol = QLabel()
         self.titol.setWordWrap(True)
@@ -101,6 +104,7 @@ class PanellMencions(QWidget):
 
     def oblida(self) -> None:
         self.objectiu = None
+        self.esperant = None
         self.resultat = mn.Resultat()
         self.llista.clear()
         self.titol.clear()
@@ -120,6 +124,15 @@ class PanellMencions(QWidget):
         abans = self.actual()
         self.titol.setText(_("Mencions de «{}»").format(self.titol_objectiu))
         nou = self.font_mencions(self.objectiu, rellegeix) if self.font_mencions else mn.Resultat()
+        if nou is None:
+            # Si ja s'esperava amb `rellegeix`, s'hi continua esperant.
+            self.esperant = bool(rellegeix or self.esperant)
+            self.resultat = mn.Resultat()
+            self.llista.clear()
+            self.resum.setText(_("S'estan preparant les notes del projecte i del vault; les mencions "
+                                 "es mostraran quan s'acabi."))
+            return
+        self.esperant = None
         if nou == self.resultat and self.llista.topLevelItemCount():
             return  # mentre s'escriu, el més habitual: no cal refer la llista
         self.resultat = nou

@@ -8189,6 +8189,31 @@ class MencionsDelDocument(BaseVault):
         return [(s.child(i).text(0), [s.child(i).child(j).text(0) for j in range(s.child(i).childCount())])
                 for i in range(s.childCount())]
 
+    def test_esperen_la_preparacio(self):
+        """Si la preparació en segon pla no s'ha acabat (amb un vault gran), el panell ho diu i
+        les mostra quan s'acaba, en lloc de preparar-ho tot de cop (§32)."""
+        from unittest import mock
+        from noto.ui import finestra as fin
+        self.assertFalse(self.f.preparacio_acabada())
+        with mock.patch.object(fin, "ESPERA_PREPARACIO_MS", 0):
+            p = self.f.mostra_mencions(self.anna)
+        self.assertIsNotNone(p.esperant)
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+        self.assertIn("preparant", p.resum.text())
+        for _i in range(2000):
+            if self.f.preparacio_acabada():
+                break
+            self.app.processEvents()
+            QTest.qWait(1)
+        self.assertIsNone(p.esperant)
+        self.assertEqual(p.resum.text(), "3 enllaços · 2 mencions sense enllaç")
+
+    def test_un_projecte_petit_no_espera(self):
+        self.assertFalse(self.f.preparacio_acabada())
+        p = self.f.mostra_mencions(self.anna)  # s'acaba de preparar al moment
+        self.assertTrue(self.f.preparacio_acabada())
+        self.assertEqual(p.resum.text(), "3 enllaços · 2 mencions sense enllaç")
+
     def test_llista_salta_i_converteix(self):
         p = self.f.mostra_mencions(self.anna)
         self.assertEqual(self.f.dret.actual(), "mencions")  # al lateral dret

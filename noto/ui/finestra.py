@@ -148,6 +148,9 @@ ESPERA_MENCIONS_MS = 250  # en canviar de document, abans que el panell de menci
 # Preparar els textos en segon pla (§32): trossos d'aquesta durada, entre els quals la
 # interfície respon.
 TROS_PREPARACIO_MS = 15
+# Si les mencions es demanen abans que s'acabi, se n'hi acaba aquest temps de cop (un projecte
+# petit ja n'hi té prou); si encara en queda, el panell espera la preparació (§32).
+ESPERA_PREPARACIO_MS = 100
 # Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
 ESPERA_SINCRONIA_MS = 300
 
@@ -1751,7 +1754,7 @@ class FinestraPrincipal(QMainWindow):
             self.mostra_panell_dret(PANELL_MENCIONS)
         finally:
             self._posant_mencions = False
-        # El primer cop es prepara el text de tot el projecte i el vault (~1 s amb 3.000 notes).
+        # Si la preparació en segon pla no ha acabat, el panell l'espera (`_mencions_de`).
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             self.mencions.comenca(objectiu, self._nom_de_font(objectiu))
@@ -1827,12 +1830,7 @@ class FinestraPrincipal(QMainWindow):
         """Un tros de la preparació en segon pla; el següent, quan la interfície hagi respost."""
         if self._preparacio is None:
             return
-        fi = time.monotonic() + TROS_PREPARACIO_MS / 1000
-        try:
-            while time.monotonic() < fi:
-                next(self._preparacio)
-        except StopIteration:
-            self._preparacio = None
+        self._avanca_preparacio(TROS_PREPARACIO_MS)
         # Amb un vault gran, els textos preparats són centenars de milers d'objectes: cada
         # recollida completa del recol·lector de Python els recorreria (fins a 0,1 s, que
         # s'encallaria enmig d'una tecla). Es recull el que s'ha fet en aquest tros, que és poc,
@@ -1841,6 +1839,20 @@ class FinestraPrincipal(QMainWindow):
         gc.freeze()
         if self._preparacio is not None:
             self._t_preparacio.start()
+        elif self.mencions.esperant is not None and self.mencions.isVisibleTo(self):
+            self.mencions.refes(rellegeix=self.mencions.esperant)  # ara ja hi són
+
+    def _avanca_preparacio(self, ms: float) -> bool:
+        """Prepara durant `ms` mil·lisegons, com a molt. Torna si ja s'ha acabat."""
+        if self._preparacio is None:
+            return True
+        fi = time.monotonic() + ms / 1000
+        try:
+            while time.monotonic() < fi:
+                next(self._preparacio)
+        except StopIteration:
+            self._preparacio = None
+        return self._preparacio is None
 
     def preparacio_acabada(self) -> bool:
         return self._preparacio is None
@@ -2070,9 +2082,13 @@ class FinestraPrincipal(QMainWindow):
     def _resol_de(self, desti: str, font: "Element | Path"):
         return self._destinacio(desti, font if isinstance(font, Path) else None, refresca=False)
 
-    def _mencions_de(self, objectiu: "Element | Path", rellegeix: bool) -> mn.Resultat:
+    def _mencions_de(self, objectiu: "Element | Path", rellegeix: bool) -> mn.Resultat | None:
+        """None si la preparació en segon pla no ha acabat: el panell l'espera, en lloc de
+        preparar-ho tot de cop (uns 5 s amb 30.000 notes), i es refà en acabar (§32)."""
         if self.projecte is None:
             return mn.Resultat()
+        if not self._avanca_preparacio(ESPERA_PREPARACIO_MS):
+            return None
         noms_, _per_enllac, clau = self._noms_i_clau(objectiu)
         return self._mencions.troba(objectiu, noms_, self._textos_de_mencions(rellegeix), clau, self._resol_de)
 

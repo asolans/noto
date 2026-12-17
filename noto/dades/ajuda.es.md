@@ -554,7 +554,8 @@ manuscrito: una novela entera ocupa uno o dos MB y no se acerca.
 
 - **Hasta unas 10.000 notas** (unos 20 MB de texto): todo responde al momento.
 - **Hasta unas 30.000 notas** (unos 50 MB): se puede trabajar. Al abrir el proyecto, Noto
-  prepara las notas en segundo plano durante unos segundos, y mientras tanto se puede escribir;
+  prepara las notas en segundo plano durante unos segundos, y mientras tanto se puede escribir
+  (si se abre el panel de menciones, lo indica y las muestra cuando termina);
   después, la búsqueda tarda unas décimas de segundo en cada tecla, el panel de menciones menos
   de un segundo, y Noto ocupa unos 500 MB de memoria.
 - **Más allá**, no es recomendable: todo se vuelve lento, porque cada búsqueda recorre todas las notas.

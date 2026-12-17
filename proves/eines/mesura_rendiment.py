@@ -203,8 +203,12 @@ def mesura_mencions(app, finestra, vault: Path) -> None:
     finestra.tria_vault()
     fitxes = finestra.projecte.fitxes
     t, _ = cronometra(lambda: (finestra.mostra_mencions(fitxes[0]), app.processEvents()))
+    print(f"  {'el primer cop (espera la preparació)':<38} {ms(t)}")
+    inici = time.perf_counter()
+    while finestra.mencions.esperant is not None:
+        app.processEvents()
     r = finestra.mencions.resultat
-    print(f"  {'el primer cop (es prepara tot)':<38} {ms(t)}  ({r.total_enllacos} enllaços, "
+    print(f"  {'fins que es mostren':<38} {ms(time.perf_counter() - inici)}  ({r.total_enllacos} enllaços, "
           f"{r.total_sense_enllac} sense)")
     t, _ = cronometra(lambda: (finestra.mostra_mencions(fitxes[1]), app.processEvents()))
     print(f"  {'un altre document':<38} {ms(t)}")

@@ -4872,6 +4872,10 @@ msgid "Mencions de «{}»"
 msgstr "Menciones de «{}»"
 
 #: noto/ui/mencions.py
+msgid "S'estan preparant les notes del projecte i del vault; les mencions es mostraran quan s'acabi."
+msgstr "Se están preparando las notas del proyecto y del vault; las menciones se mostrarán cuando termine."
+
+#: noto/ui/mencions.py
 msgid "Mencions sense enllaç"
 msgstr "Menciones sin enlace"
 
