@@ -51,6 +51,9 @@ _RE_CAMP = re.compile(r"(?P<clau>[^\W\d][\w\-]*)(?P<op>>=|<=|<>|:|=|>|<)(?P<valo
 _RE_COMODI = re.compile(rf"\*(?={_DE_PARAULA})|(?<={_DE_PARAULA})\*|(?<={_DE_PARAULA})\?(?={_DE_PARAULA})")
 _RE_CAMP_FRASE = re.compile(r"(?:^|[\s(-])[^\W\d][\w\-]*(?:>=|<=|<>|:|=|>|<)[\"«“]")
 _RE_NUMERO = re.compile(r"[+-]?\d+(?:[.,]\d+)?")
+_RE_DIFUSA = re.compile(rf"(?P<paraula>.*{_DE_PARAULA}.*)~(?P<n>\d+)?")
+PER_LLARGADA = -1  # `paraula~`: la tolerància la dona la llargada
+MAXIM_DIFUSA = 3
 
 
 class ErrorConsulta(ValueError):
@@ -62,9 +65,13 @@ class ErrorConsulta(ValueError):
 
 @dataclass(eq=False)
 class Terme:
-    """Una paraula o una frase (entre cometes, literal: sense comodins)."""
+    """Una paraula o una frase (entre cometes, literal: sense comodins). Amb `difusa` (la
+    paraula acaba amb `~` o `~n`), les paraules que s'hi assemblen: fins a `difusa` canvis, o,
+    si és `PER_LLARGADA`, segons la llargada (`tolerancia`)."""
     text: str
     frase: bool = False
+    difusa: int | None = None
+    _cau: dict = field(default_factory=dict, repr=False)  # paraula plegada -> si s'hi assembla
 
     @property
     def comodi(self) -> bool:
@@ -128,7 +135,7 @@ def es_consulta(text: str) -> bool:
     negats (`-estat:`, `-tag:nom`), una paraula negada darrere d'una altra condició
     (`Delft -Amsterdam`), més d'una condició si una és una etiqueta (`tag:a tag:b`)
     o un comodí enganxat a una paraula (`cas*`, `*ment`, `c?sa`; un `?` al final, com a
-    `què?`, no compta). `NEAR`, `NEAR/5`, `NEAR/S` i `NEAR/P` també són operadors. Una consulta `tag:nom` sola és la de sempre (§16), no cal que ho
+    `què?`, no compta) o una paraula aproximada (`Vermer~`, `Vermer~2`). `NEAR`, `NEAR/5`, `NEAR/S` i `NEAR/P` també són operadors. Una consulta `tag:nom` sola és la de sempre (§16), no cal que ho
     sigui. El que és entre cometes no compta."""
     if _RE_CAMP_FRASE.search(text):  # lloc:"Sant Joan"
         return True
@@ -148,7 +155,7 @@ def es_consulta(text: str) -> bool:
                     return True
             elif m.group("valor") or negat:
                 return True
-        if _RE_COMODI.search(tros):
+        if _RE_COMODI.search(tros) or _RE_DIFUSA.fullmatch(tros):
             return True
     return False
 
@@ -182,6 +189,9 @@ def _tokens(text: str) -> list[_Token]:
             continue
         if c in _OBRE:
             frase, i = _llegeix_frase(text, i)
+            if i < n and text[i] == "~":
+                raise ErrorConsulta(_("La cerca aproximada (~) és per a paraules soltes, no per a frases: "
+                                      "«{}»").format(frase))
             tokens.append(_Token("terme", Terme(frase, frase=True)))
             continue
         if c == "-" and i + 1 < n and not text[i + 1].isspace() and text[i + 1] != ")":
@@ -209,7 +219,7 @@ def _tokens(text: str) -> list[_Token]:
             continue
         m = _camp(tros)
         if m is None:
-            tokens.append(_Token("terme", Terme(tros)))
+            tokens.append(_Token("terme", _terme(tros)))
             continue
         clau, op, valor = m.group("clau"), m.group("op"), m.group("valor")
         frase = False
@@ -221,6 +231,52 @@ def _tokens(text: str) -> list[_Token]:
         else:
             tokens.append(_Token("terme", Camp(clau, op, valor, frase)))
     return tokens
+
+
+def _terme(tros: str) -> Terme:
+    """Una paraula, amb comodins o aproximada (`paraula~`, `paraula~2`)."""
+    d = _RE_DIFUSA.fullmatch(tros)
+    if d is None:
+        return Terme(tros)
+    paraula, n = d.group("paraula"), d.group("n")
+    if "*" in paraula or "?" in paraula:
+        raise ErrorConsulta(_("Una paraula aproximada (~) no pot tenir comodins: «{}»").format(tros))
+    if not _RE_PARAULA_SOLA.fullmatch(paraula):
+        raise ErrorConsulta(_("La cerca aproximada (~) és per a paraules soltes: «{}»").format(tros))
+    if n is not None and int(n) > MAXIM_DIFUSA:
+        raise ErrorConsulta(_("Com a molt, {} canvis: «{}»").format(MAXIM_DIFUSA, tros))
+    return Terme(paraula, difusa=int(n) if n is not None else PER_LLARGADA)
+
+
+def tolerancia(paraula: str) -> int:
+    """Els canvis que admet `paraula~`: cap fins a 3 lletres, 1 fins a 6 i 2 a partir de 7."""
+    n = len(paraula)
+    return 0 if n <= 3 else 1 if n <= 6 else 2
+
+
+def distancia(a: str, b: str, maxim: int) -> int:
+    """La distància d'edició entre dues paraules (inserir, treure, canviar o girar dues lletres
+    del costat), o `maxim + 1` si és més gran que `maxim` (s'atura abans)."""
+    if abs(len(a) - len(b)) > maxim:
+        return maxim + 1
+    if a == b:
+        return 0
+    anterior = None
+    fila = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        nova = [i] + [0] * len(b)
+        minim = i
+        for j in range(1, len(b) + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            v = min(fila[j] + 1, nova[j - 1] + 1, fila[j - 1] + cost)
+            if i > 1 and j > 1 and anterior is not None and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                v = min(v, anterior[j - 2] + 1)
+            nova[j] = v
+            minim = min(minim, v)
+        if minim > maxim:
+            return maxim + 1
+        anterior, fila = fila, nova
+    return fila[-1] if fila[-1] <= maxim else maxim + 1
 
 
 class _Analitzador:
@@ -480,6 +536,7 @@ def unitats(text: str) -> list[Unitat]:
 # ---------------------------------------------------------------- proximitat
 
 _RE_PARAULA = re.compile(rf"{_DE_PARAULA}+")
+_RE_PARAULA_SOLA = re.compile(rf"{_DE_PARAULA}+(?:['’-]{_DE_PARAULA}+)*")
 _RE_BLOC = re.compile(r"[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|>|<!--)")
 _RE_TITOL_MD = re.compile(r" {0,3}#{1,6}[ \t]")
 _RE_FI_FRASE = re.compile(r"[.!?…]+[»\"”’)\]]*(?=\s|$)")
@@ -637,11 +694,34 @@ class _Avaluacio:
 
 def _rangs_terme(t: Terme, txt: _Text) -> list[tuple[int, int]]:
     cercador = txt.cercador()
+    if t.difusa is not None:
+        return _rangs_difusa(t, cercador)
     if not t.comodi:
         return cercador.troba(t.text)
     q = plega(t.text, txt.opcions)[0]
     patro = "".join(f"{_DE_PARAULA}*" if c == "*" else _DE_PARAULA if c == "?" else re.escape(c) for c in q)
     return cercador.troba_patro(re.compile(rf"(?<!{_DE_PARAULA}){patro}(?!{_DE_PARAULA})"))
+
+
+def _rangs_difusa(t: Terme, cercador: Cercador) -> list[tuple[int, int]]:
+    """Les paraules del text que s'assemblen a la de `t` (plegades amb les opcions). El que
+    se'n decideix de cada paraula es recorda al terme, per a tots els documents de la cerca.
+    Es miren les paraules diferents del text i només es busquen les que s'hi assemblen."""
+    q = plega(t.text, cercador.opcions)[0]
+    maxim = tolerancia(q) if t.difusa == PER_LLARGADA else t.difusa
+    cau = t._cau
+    semblants = []
+    for paraula in cercador.paraules(_RE_PARAULA):
+        s = cau.get(paraula)
+        if s is None:
+            s = cau[paraula] = distancia(q, paraula, maxim) <= maxim
+        if s:
+            semblants.append(paraula)
+    if not semblants:
+        return []
+    semblants.sort(key=len, reverse=True)
+    patro = re.compile(rf"(?<!{_DE_PARAULA})(?:{'|'.join(map(re.escape, semblants))})(?!{_DE_PARAULA})")
+    return cercador.troba_patro(patro)
 
 
 def _rangs_camp(c: Camp, ctx: _Avaluacio) -> list[tuple[int, int]]:
@@ -738,6 +818,15 @@ def avalua(arbre, clau: object, text: str, opcions: Opcions = Opcions(),
 
     `cercador` i `etiquetes` deixen fer servir el que ja es té preparat (`CercaProjecte`)."""
     return _avalua(arbre, _Text(text, opcions, cercador, etiquetes), None)
+
+
+def rangs_de_fulles(arbre, text: str, opcions: Opcions = Opcions(),
+                    cercador: Callable[[], Cercador] | None = None) -> list[list[tuple[int, int]]]:
+    """De cada condició fora de `NOT` (`fulles`), on es compleix a tot el document: per saber
+    quina condició ha trobat cada coincidència (la rellevància, `cerca_projecte.rellevancia`)."""
+    txt = _Text(text, opcions, cercador, None)
+    ctx = _Avaluacio(txt, None, lambda: camps_de_capcalera(text))
+    return [_rangs(f, ctx) for f in fulles(arbre)]
 
 
 def avalua_unitats(arbre, clau: object, text: str, opcions: Opcions = Opcions(),

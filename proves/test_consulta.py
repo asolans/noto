@@ -339,6 +339,75 @@ class Ordenar(unittest.TestCase):
             self.assertFalse(cp.es_ordre(o), o)
 
 
+class Difusa(unittest.TestCase):
+    TEXT = "Johannes Vermeer va pintar a Delft. Vermer, Vemreer i VERMEER; també Verneer i Veermer. Casa, cosa i caça."
+
+    def troba(self, consulta, opcions=Opcions()):
+        rangs = q.avalua(q.analitza(consulta), "k", self.TEXT, opcions)
+        return None if rangs is None else [self.TEXT[a:b] for a, b in rangs]
+
+    def test_distancia(self):
+        self.assertEqual(q.distancia("vermeer", "vermer", 2), 1)
+        self.assertEqual(q.distancia("vermeer", "vemreer", 2), 1)  # dues lletres girades
+        self.assertEqual(q.distancia("vermeer", "veermer", 2), 2)
+        self.assertEqual(q.distancia("vermeer", "delft", 2), 3)  # més del màxim
+        self.assertEqual(q.distancia("abc", "abc", 0), 0)
+        self.assertEqual([q.tolerancia(p) for p in ("cas", "casa", "vermer", "vermeer")], [0, 1, 1, 2])
+
+    def test_troba(self):
+        self.assertEqual(self.troba("Vermeer~"), ["Vermeer", "Vermer", "Vemreer", "VERMEER", "Verneer", "Veermer"])
+        self.assertEqual(self.troba("vermeer~1"), ["Vermeer", "Vermer", "Vemreer", "VERMEER", "Verneer"])
+        self.assertEqual(self.troba("Vermeer~0"), ["Vermeer", "VERMEER"])
+        self.assertEqual(self.troba("casa~"), ["Casa", "cosa", "caça"])  # sense accents: caça és «caca»
+        self.assertEqual(self.troba("caca~0"), ["caça"])  # sense accents, és la mateixa paraula
+        self.assertIsNone(self.troba("caca~0", Opcions(accents=True)))
+        self.assertEqual(self.troba("casa~ AND Delft"), ["Delft", "Casa", "cosa", "caça"])
+        self.assertIsNone(self.troba("Rembrandt~"))
+        self.assertEqual(self.troba("pintur~ NEAR/S Delft~"), ["pintar", "Delft"])
+
+    def test_es_consulta(self):
+        for text in ("Vermer~", "Vermer~2", "casa~ cosa"):
+            self.assertTrue(q.es_consulta(text), text)
+        for text in ("~", "a ~ b", '"Vermer~"'):
+            self.assertFalse(q.es_consulta(text), text)
+
+    def test_errors(self):
+        for consulta, error in (('"a b"~', "frases"), ("ca*~", "comodins"), ("x~9", "3"), ("l'aigua-x~", None)):
+            if error is None:
+                q.analitza(consulta)  # amb apòstrof i guionet, és una paraula
+                continue
+            with self.assertRaises(q.ErrorConsulta) as e:
+                q.analitza(consulta)
+            self.assertIn(error, str(e.exception))
+
+
+class Rellevancia(unittest.TestCase):
+    def test_bm25(self):
+        textos = [("llarg", "x " * 3000 + "Vermeer " * 3),
+                  ("capcalera", "---\nautor: Vermeer\n---\nRes més."),
+                  ("variant", "Vermer a la ciutat."),
+                  ("res", "res"), ("res2", "res")]
+        r = cp.cerca(textos, "Vermeer~")
+        self.assertEqual(r.cercats, 5)
+        ordre = [d.clau for d in cp.ordena(r.documents, cp.RELLEVANCIA, True, r.cercats, "Vermeer~")]
+        # A la capçalera compta més; la variant és el mateix terme; el llarg pesa menys.
+        self.assertEqual(ordre, ["capcalera", "variant", "llarg"])
+        self.assertEqual([d.clau for d in cp.ordena(r.documents, cp.RELLEVANCIA, True, r.cercats, arbre=r.arbre)],
+                         ordre)
+
+    def test_terme_rar(self):
+        textos = [("comu", "Vermeer i Vermeer."), ("rar", "Vermeer a Delft."), ("a", "Vermeer."), ("b", "Vermeer.")]
+        r = cp.cerca(textos, "Vermeer OR Delft")
+        self.assertEqual(cp.ordena(r.documents, cp.RELLEVANCIA, True, r.cercats, "Vermeer OR Delft")[0].clau, "rar")
+        # Sense consulta (un text), el terme és el text trobat.
+        r = cp.cerca(textos, "Vermeer")
+        self.assertEqual(cp.ordena(r.documents, cp.RELLEVANCIA, True, r.cercats)[0].clau, "comu")
+
+    def test_sense_coincidencies(self):
+        r = cp.cerca([("a", "Delft"), ("b", "res")], "NOT Delft")
+        self.assertEqual(cp.rellevancia(r.documents, r.cercats, "NOT Delft"), [0])
+
+
 class Desades(unittest.TestCase):
     def test_dict(self):
         c = cp.ConsultaDesada("Llibres", "tipus=llibre", cp.VAULT, paraula=True, escenes=True,
@@ -414,6 +483,14 @@ class LiniaDOrdres(AmbCopia):
         codi, _s, errors = self.executa(self.projecte, "x", "-o", "res")
         self.assertEqual(codi, 2)
         self.assertIn("res", errors)
+
+    def test_rellevancia(self):
+        # De més a menys d'entrada; --asc ho gira.
+        _c, sortida, _e = self.executa(self.projecte, "anna~ OR neus~", "-o", "rellevancia")
+        primer = sortida.splitlines()[0].split(":")[0]
+        _c, sortida, _e = self.executa(self.projecte, "anna~ OR neus~", "-o", "rellevancia", "--asc")
+        self.assertNotEqual(sortida.splitlines()[0].split(":")[0], primer)
+        self.assertEqual(sortida.splitlines()[-1].split(":")[0], primer)
 
     def test_vault(self):
         vault = self.tmp / "vault"

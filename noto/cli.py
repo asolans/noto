@@ -252,14 +252,16 @@ def _cerca(args: argparse.Namespace) -> int:
         return 2
     textos, nom = llegit
     if not cerca_projecte.es_ordre(args.ordre):
-        print(_("Ordre desconegut: {} (arbre, coincidencies, titol, modificat o camp:clau)").format(args.ordre),
+        print(_("Ordre desconegut: {} (arbre, rellevancia, coincidencies, titol, modificat o camp:clau)").format(args.ordre),
               file=sys.stderr)
         return 2
     r = cerca_projecte.cerca(textos, args.text, opcions, maxim=args.maxim)
     if r.error:
         print(_("No s'entén la consulta: {}").format(r.error), file=sys.stderr)
         return 2
-    r.documents = cerca_projecte.ordena(r.documents, args.ordre, args.desc)
+    # Com al panell: la rellevància, les coincidències i la data, de més a menys d'entrada.
+    descendent = args.desc if args.desc is not None else args.ordre in cerca_projecte.DE_MES_A_MENYS
+    r.documents = cerca_projecte.ordena(r.documents, args.ordre, descendent, r.cercats, args.text, opcions, r.arbre)
     for doc in r.documents:
         if not doc.total:  # una consulta que hi encaixa sense marcar-hi res (`NOT …`)
             print(nom(doc.clau))
@@ -360,9 +362,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("-e", "--escenes", action="store_true",
                    help=_("amb una consulta, cada escena del manuscrit per separat (amb els camps heretats del capítol)"))
     s.add_argument("-o", "--ordre", default=cerca_projecte.ARBRE, metavar="ORDRE",
-                   help=_("ordre dels documents: arbre, coincidencies, titol, modificat o camp:clau "
+                   help=_("ordre dels documents: arbre, rellevancia, coincidencies, titol, modificat o camp:clau "
                           "(per defecte, %(default)s)"))
-    s.add_argument("-d", "--desc", action="store_true", help=_("en ordre descendent"))
+    s.add_argument("-d", "--desc", action="store_true", default=None,
+                   help=_("en ordre descendent (per defecte, amb rellevancia, coincidencies i modificat)"))
+    s.add_argument("--asc", action="store_false", dest="desc", help=_("en ordre ascendent"))
     s.add_argument("-n", "--maxim", type=int, default=cerca_projecte.MAXIM_PER_DEFECTE,
                    help=_("quantes se'n mostren com a molt (per defecte, %(default)s)"))
     s.set_defaults(fn=_cerca)

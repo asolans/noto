@@ -203,8 +203,8 @@ msgstr "No es una carpeta: {}"
 
 #: noto/cli.py
 #, python-brace-format
-msgid "Ordre desconegut: {} (arbre, coincidencies, titol, modificat o camp:clau)"
-msgstr "Orden desconocido: {} (arbre, coincidencies, titol, modificat o camp:clave)"
+msgid "Ordre desconegut: {} (arbre, rellevancia, coincidencies, titol, modificat o camp:clau)"
+msgstr "Orden desconocido: {} (arbre, rellevancia, coincidencies, titol, modificat o camp:clave)"
 
 #: noto/cli.py noto/ui/cerca_projecte.py
 #, python-brace-format
@@ -324,12 +324,16 @@ msgid "amb una consulta, cada escena del manuscrit per separat (amb els camps he
 msgstr "con una consulta, cada escena del manuscrito por separado (con los campos heredados del capítulo)"
 
 #: noto/cli.py
-msgid "ordre dels documents: arbre, coincidencies, titol, modificat o camp:clau (per defecte, %(default)s)"
-msgstr "orden de los documentos: arbre, coincidencies, titol, modificat o camp:clave (por defecto, %(default)s)"
+msgid "ordre dels documents: arbre, rellevancia, coincidencies, titol, modificat o camp:clau (per defecte, %(default)s)"
+msgstr "orden de los documentos: arbre, rellevancia, coincidencies, titol, modificat o camp:clave (por defecto, %(default)s)"
 
 #: noto/cli.py
-msgid "en ordre descendent"
-msgstr "en orden descendente"
+msgid "en ordre descendent (per defecte, amb rellevancia, coincidencies i modificat)"
+msgstr "en orden descendente (por defecto, con rellevancia, coincidencies y modificat)"
+
+#: noto/cli.py
+msgid "en ordre ascendent"
+msgstr "en orden ascendente"
 
 #: noto/cli.py
 msgid "quantes se'n mostren com a molt (per defecte, %(default)s)"
@@ -420,8 +424,28 @@ msgstr "pandoc ha terminado con {}"
 
 #: noto/nucli/consulta.py
 #, python-brace-format
+msgid "La cerca aproximada (~) és per a paraules soltes, no per a frases: «{}»"
+msgstr "La búsqueda aproximada (~) es para palabras sueltas, no para frases: «{}»"
+
+#: noto/nucli/consulta.py
+#, python-brace-format
 msgid "No s'entén «{}»: ha de ser NEAR, NEAR/5 (paraules), NEAR/S (frase) o NEAR/P (paràgraf)."
 msgstr "No se entiende «{}»: tiene que ser NEAR, NEAR/5 (palabras), NEAR/S (frase) o NEAR/P (párrafo)."
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "Una paraula aproximada (~) no pot tenir comodins: «{}»"
+msgstr "Una palabra aproximada (~) no puede tener comodines: «{}»"
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "La cerca aproximada (~) és per a paraules soltes: «{}»"
+msgstr "La búsqueda aproximada (~) es para palabras sueltas: «{}»"
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "Com a molt, {} canvis: «{}»"
+msgstr "Como mucho, {} cambios: «{}»"
 
 #: noto/nucli/consulta.py
 msgid "La consulta és buida."
@@ -1198,6 +1222,10 @@ msgstr "Orden de los documentos encontrados"
 #: noto/ui/cerca_projecte.py
 msgid "Ordre de l'arbre"
 msgstr "Orden del árbol"
+
+#: noto/ui/cerca_projecte.py
+msgid "Per rellevància"
+msgstr "Por relevancia"
 
 #: noto/ui/cerca_projecte.py
 msgid "Per coincidències"

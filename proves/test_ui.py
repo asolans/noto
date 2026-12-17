@@ -7369,6 +7369,18 @@ class ConsultesUI(BaseVault):
         self.p.ordre.setCurrentIndex(self.p.ordre.findData(cp.COINCIDENCIES))
         self.assertTrue(self.p.b_descendent.isChecked())  # de més a menys, d'entrada
 
+    def test_aproximada_i_rellevancia(self):
+        from noto.nucli import cerca_projecte as cp
+        (self.vault / "Altra.md").write_text("Una nota, una nota i una nota.\n", encoding="utf-8", newline="\n")
+        self.p.comenca("nots~")
+        self.assertEqual(sorted(self.documents()), ["Altra.md", "Llibre.md"])
+        self.assertFalse(self.p.b_substitueix.isEnabled())
+        self.p.ordre.setCurrentIndex(self.p.ordre.findData(cp.RELLEVANCIA))
+        self.assertTrue(self.p.b_descendent.isChecked())  # de més a menys
+        self.assertEqual(self.documents()[0], "Altra.md")
+        self.p.b_descendent.setChecked(False)
+        self.assertEqual(self.documents()[0], "Llibre.md")
+
     def test_refina(self):
         self.p.comenca("nota OR idea")
         self.assertEqual(sorted(self.documents()), ["Idea.md", "Llibre.md"])

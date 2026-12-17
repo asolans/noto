@@ -250,6 +250,8 @@ condicions alhora, sobretot al vault de recerca:
 - Comodins: `cas*` (casa, casament…), `*ment`, `c?sa` (casa, cosa). Són paraules senceres.
 - Proximitat: `carta NEAR Anna` (a 10 paraules com a molt, en qualsevol ordre), `NEAR/3`
   (a 3 paraules), `NEAR/S` (a la mateixa frase) i `NEAR/P` (al mateix paràgraf).
+- Cerca aproximada: `Vermeer~` troba també les paraules que s'hi assemblen (`Vermer`,
+  `Vemreer`…), per als errors de picar o d'OCR. `~2` diu quants canvis s'admeten.
 - Etiquetes: `tag:viatge -tag:fet`.
 - Camps de la capçalera: `estat:esborrany` (el conté), `estat=final` (és exactament),
   `estat:*` (en té), `NOT resum:*` (no en té), `estat<>final`, i comparacions de números i
@@ -257,7 +259,7 @@ condicions alhora, sobretot al vault de recerca:
   si és segur: `data: 1657` no és ni abans ni després de l'1 de juny de 1657.
 
 Una cerca és una consulta quan porta `AND`, `OR` o `NOT` en majúscules, un camp amb valor,
-un comodí enganxat a una paraula o una `-paraula` darrere d'una altra; si no, es cerca el text tal com és, com sempre (`què?`
+un comodí enganxat a una paraula, una `paraula~` o una `-paraula` darrere d'una altra; si no, es cerca el text tal com és, com sempre (`què?`
 o `Nota: res` es continuen cercant tal com s'escriuen). Les opcions de majúscules, accents i
 paraula sencera també hi compten. El resultat són els documents que hi encaixen, amb les
 condicions que s'hi compleixen marcades; un document que hi encaixa només per un `NOT` surt
@@ -310,6 +312,19 @@ mateixa nota:
 | `"Segle d'Or" NEAR/10 comer*` | la frase exacta i comerç, comerciants… a prop |
 | `aigua NEAR/S pou -sequera` | l'aigua i el pou a la mateixa frase, en notes sense «sequera» |
 
+**Cerca aproximada.** Una paraula acabada amb `~` troba també les que hi difereixen en poques
+lletres: una de més, una de menys, una de canviada o dues del costat girades. Quantes, depèn
+de la llargada: cap fins a 3 lletres, una fins a 6 i dues a partir de 7. Amb un número es
+diu exactament: `~0` (només la paraula, amb les opcions de majúscules i accents), `~1`, `~2`
+o `~3`. Són sempre paraules senceres, i no hi pot haver comodins ni frases.
+
+| Consulta | Troba |
+|---|---|
+| `Vermeer~` | Vermeer, Vermer, Vemreer, Veermer… (també mal transcrit per l'OCR) |
+| `Huygens~2 NEAR/S carta` | Huygens escrit de qualsevol manera, prop d'una carta |
+| `Leeuwenhoek~ OR Leuwenhoek~` | les grafies antigues i modernes del nom |
+| `Delft~1 tipus=llibre` | els llibres que diuen Delft, encara que sigui amb una errada |
+
 `NEAR` lliga més que `AND`: `tipus=llibre Delft NEAR/S port` vol dir els llibres on Delft i
 port són a la mateixa frase. A banda i banda hi pot haver paraules, frases, comodins,
 etiquetes o grups amb `OR`, però no camps (no són al text). Una frase s'acaba amb un punt,
@@ -346,16 +361,24 @@ noto cerca -e ~/Llibres/Delft "pov:Anna AND carta NEAR/S Pere"
 noto cerca --vault ~/Recerca "tipus=llibre AND any<1900 -tag:llegit"
 noto cerca --vault ~/Recerca "Vermeer NEAR/5 llum"
 noto cerca --vault ~/Recerca "tipus=llibre" --ordre camp:any --desc
+noto cerca --vault ~/Recerca "Vermeer~ NEAR/S llum" --ordre rellevancia
 ```
 
 #### Ordenar, refinar i desar consultes
 
 Sota les opcions hi ha l'**ordre** dels documents trobats: el de l'arbre (el de sempre), per
-coincidències (els que en tenen més, primer), per títol, per data de modificació (els tocats
+**rellevància** (els que més tenen a veure amb la cerca, primer), per coincidències (els que
+en tenen més, primer), per títol, per data de modificació (els tocats
 fa menys, primer) o pel valor d'un camp de la capçalera (*Per un camp…*, que demana la clau:
 `any`, `data`, `autor`…). La fletxa del costat (↑ ↓) en canvia el sentit. Pel camp, els
 números i les dates s'ordenen com a tals (`1650` va abans que `1650-03` i que `1900`), i els
 documents que no tenen el camp van sempre al final.
+
+La rellevància fa com els cercadors: hi pesa més una paraula rara (que surt en pocs
+documents) que una de molt comuna, compta les repeticions però cada cop menys, té en compte
+que un document llarg té més paraules per atzar, i les coincidències a la capçalera o en un
+títol `#` compten més. Per exemple, `Vermeer~ OR Fabritius` posa primer les notes que parlen
+de Fabritius, que n'hi ha poques, o que porten Vermeer al títol.
 
 **Refina** fa que les cerques següents es facin només dins dels documents trobats ara, per
 anar estrenyent pas a pas; es pot refinar més d'una vegada, i la ✕ de la franja que ho diu

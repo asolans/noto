@@ -258,6 +258,9 @@ condiciones a la vez, sobre todo en el vault de investigación:
 - Comodines: `cas*` (casa, casamiento…), `*mente`, `c?sa` (casa, cosa). Son palabras enteras.
 - Proximidad: `carta NEAR Anna` (a 10 palabras como mucho, en cualquier orden), `NEAR/3`
   (a 3 palabras), `NEAR/S` (en la misma frase) y `NEAR/P` (en el mismo párrafo).
+- Búsqueda aproximada: `Vermeer~` encuentra también las palabras que se le parecen
+  (`Vermer`, `Vemreer`…), para los errores de tecleo o de OCR. `~2` dice cuántos cambios se
+  admiten.
 - Etiquetas: `tag:viaje -tag:hecho`.
 - Campos de la cabecera: `estat:esborrany` (lo contiene), `estat=final` (es exactamente),
   `estat:*` (lo tiene), `NOT resum:*` (no lo tiene), `estat<>final`, y comparaciones de
@@ -265,7 +268,7 @@ condiciones a la vez, sobre todo en el vault de investigación:
   solo cuenta si es seguro: `data: 1657` no es ni antes ni después del 1 de junio de 1657.
 
 Una búsqueda es una consulta cuando lleva `AND`, `OR` o `NOT` en mayúsculas, un campo con
-valor, un comodín pegado a una palabra o una `-palabra` detrás de otra; si no, se busca el texto tal cual, como siempre
+valor, un comodín pegado a una palabra, una `palabra~` o una `-palabra` detrás de otra; si no, se busca el texto tal cual, como siempre
 (`¿qué?` o `Nota: res` se siguen buscando tal como se escriben). Las opciones de mayúsculas,
 acentos y palabra entera también cuentan. El resultado son los documentos que encajan, con
 las condiciones que se cumplen marcadas; un documento que encaja solo por un `NOT` sale sin
@@ -318,6 +321,20 @@ misma nota:
 | `"Siglo de Oro" NEAR/10 comerc*` | la frase exacta y comercio, comerciantes… cerca |
 | `agua NEAR/S pozo -sequía` | el agua y el pozo en la misma frase, en notas sin «sequía» |
 
+**Búsqueda aproximada.** Una palabra acabada en `~` encuentra también las que difieren en
+pocas letras: una de más, una de menos, una cambiada o dos contiguas intercambiadas.
+Cuántas, depende de la longitud: ninguna hasta 3 letras, una hasta 6 y dos a partir de 7. Con
+un número se indica exactamente: `~0` (solo la palabra, con las opciones de mayúsculas y
+acentos), `~1`, `~2` o `~3`. Son siempre palabras enteras, y no puede haber comodines ni
+frases.
+
+| Consulta | Encuentra |
+|---|---|
+| `Vermeer~` | Vermeer, Vermer, Vemreer, Veermer… (también mal transcrito por el OCR) |
+| `Huygens~2 NEAR/S carta` | Huygens escrito de cualquier manera, cerca de una carta |
+| `Leeuwenhoek~ OR Leuwenhoek~` | las grafías antiguas y modernas del nombre |
+| `Delft~1 tipus=libro` | los libros que dicen Delft, aunque sea con una errata |
+
 `NEAR` liga más que `AND`: `tipus=libro Delft NEAR/S puerto` significa los libros donde Delft y
 puerto están en la misma frase. A ambos lados puede haber palabras, frases, comodines,
 etiquetas o grupos con `OR`, pero no campos (no están en el texto). Una frase acaba con un
@@ -355,16 +372,24 @@ noto cerca -e ~/Libros/Delft "pov:Anna AND carta NEAR/S Pere"
 noto cerca --vault ~/Investigacion "tipus=libro AND any<1900 -tag:leido"
 noto cerca --vault ~/Investigacion "Vermeer NEAR/5 luz"
 noto cerca --vault ~/Investigacion "tipus=libro" --ordre camp:any --desc
+noto cerca --vault ~/Investigacion "Vermeer~ NEAR/S luz" --ordre rellevancia
 ```
 
 #### Ordenar, refinar y guardar consultas
 
 Debajo de las opciones está el **orden** de los documentos encontrados: el del árbol (el de
-siempre), por coincidencias (los que tienen más, primero), por título, por fecha de
+siempre), por **relevancia** (los que más tienen que ver con la búsqueda, primero), por
+coincidencias (los que tienen más, primero), por título, por fecha de
 modificación (los tocados hace menos, primero) o por el valor de un campo de la cabecera
 (*Por un campo…*, que pide la clave: `any`, `data`, `autor`…). La flecha del lado (↑ ↓)
 cambia el sentido. Por campo, los números y las fechas se ordenan como tales (`1650` va antes
 que `1650-03` y que `1900`), y los documentos que no tienen el campo van siempre al final.
+
+La relevancia funciona como los buscadores: pesa más una palabra rara (que sale en pocos
+documentos) que una muy común, cuenta las repeticiones pero cada vez menos, tiene en cuenta
+que un documento largo tiene más palabras por azar, y las coincidencias en la cabecera o en
+un título `#` cuentan más. Por ejemplo, `Vermeer~ OR Fabritius` pone primero las notas que
+hablan de Fabritius, que hay pocas, o que llevan Vermeer en el título.
 
 **Refinar** hace que las búsquedas siguientes se hagan solo dentro de los documentos
 encontrados ahora, para ir estrechando paso a paso; se puede refinar más de una vez, y la ✕

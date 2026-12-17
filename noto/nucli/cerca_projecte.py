@@ -18,9 +18,11 @@ cada escena es mira per separat (§16 bis): les coincidències diuen de quina es
 
 from __future__ import annotations
 
+import math
+from bisect import bisect_left
 import os
 from datetime import date
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable
 
@@ -56,6 +58,7 @@ class ResultatDocument:
     text: str  # el text on s'ha cercat (les posicions s'hi refereixen)
     coincidencies: list[Coincidencia]
     total: int  # també les que no s'han tornat
+    rangs: list[tuple[int, int]] = field(default_factory=list)  # totes, per a la rellevància
 
 
 @dataclass
@@ -63,6 +66,8 @@ class Resultat:
     documents: list[ResultatDocument]
     total: int  # coincidències: amb una consulta, un document hi pot ser sense cap
     error: str | None = None  # la consulta no s'entén (`consulta.ErrorConsulta`)
+    arbre: object = None  # la consulta analitzada (None si és un text tal com és)
+    cercats: int = 0  # en quants documents s'ha cercat (per a la rellevància)
 
     @property
     def retallat(self) -> bool:
@@ -140,7 +145,9 @@ class CercaProjecte:
                 arbre = qy.analitza(consulta)
             except qy.ErrorConsulta as e:
                 return Resultat(documents, 0, str(e))
+        cercats = 0
         for clau, text in textos:
+            cercats += 1
             escenes: list[str | None] | None = None
             if arbre is None:
                 rangs = self._rangs(clau, text, consulta, opcions)
@@ -167,10 +174,10 @@ class CercaProjecte:
                 linia += text.count("\n", pos, a)
                 pos = a
                 coincidencies.append(_context(text, a, b, linia, escenes[i] if escenes else None))
-            documents.append(ResultatDocument(clau, text, coincidencies, len(rangs)))
+            documents.append(ResultatDocument(clau, text, coincidencies, len(rangs), rangs))
             mostrades += len(coincidencies)
             total += len(rangs)
-        return Resultat(documents, total)
+        return Resultat(documents, total, arbre=arbre, cercats=cercats)
 
 
 def _ha_canviat(element: Element) -> bool:
@@ -285,7 +292,12 @@ def substitueix_element(element: Element, consulta: str, opcions: Opcions, nou: 
 # ------------------------------------------------------------ ordenar (§16 bis, fase 3)
 
 ARBRE, COINCIDENCIES, TITOL, MODIFICAT = "arbre", "coincidencies", "titol", "modificat"
-ORDRES = (ARBRE, COINCIDENCIES, TITOL, MODIFICAT)
+RELLEVANCIA = "rellevancia"
+ORDRES = (ARBRE, RELLEVANCIA, COINCIDENCIES, TITOL, MODIFICAT)
+DE_MES_A_MENYS = (RELLEVANCIA, COINCIDENCIES, MODIFICAT)  # els que comencen en ordre descendent
+# BM25 (fase 5): la saturació de les repeticions i quant pesa la llargada del document.
+K1, B = 1.2, 0.75
+PES_TITOL = 3  # una coincidència a la capçalera o en un títol `#` compta per tantes
 PREFIX_CAMP = "camp:"  # `camp:any`: pel valor del camp de la capçalera
 
 
@@ -329,13 +341,85 @@ def valor_per_ordenar(valor) -> tuple | None:
     return (1, 0.0, plega(v, Opcions())[0])
 
 
-def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bool = False) -> list[ResultatDocument]:
-    """Els documents en un altre ordre: el de l'arbre (com es cerquen), per nombre de
-    coincidències, per títol, per data de modificació del fitxer o pel valor d'un camp
-    (`camp:clau`). Els iguals es queden en l'ordre de l'arbre; amb un camp, els que no el
-    tenen van al final, també en ordre descendent."""
+def _termes(d: ResultatDocument, arbre, opcions: Opcions, cercador=None) -> list[tuple[object, int, int]]:
+    """(terme, inici, fi) de cada coincidència del document. Amb una consulta, el terme és la
+    condició que l'ha trobada (`Vermeer~` és un sol terme, encara que trobi `Vermer`); si no,
+    el text trobat, plegat."""
+    if arbre is None:
+        return [(plega(d.text[a:b], Opcions())[0], a, b) for a, b in d.rangs]
+    marcats = sorted(d.rangs)
+    inicis = [a for a, _b in marcats]
+    resultat = []
+    fn = (lambda: cercador(d.clau, d.text)) if cercador is not None else None
+    for i, rangs in enumerate(qy.rangs_de_fulles(arbre, d.text, opcions, fn)):
+        for a, b in rangs:
+            # Només si és una de les marcades (dins d'un NEAR o d'una escena que encaixa).
+            k = bisect_left(inicis, b) - 1  # la marcada que comença més tard abans de `b`
+            if k >= 0 and marcats[k][1] > a:
+                resultat.append((i, a, b))
+    return resultat
+
+
+def _pesos(d: ResultatDocument, arbre, opcions: Opcions, cercador=None) -> dict[object, float]:
+    """Quantes vegades surt cada terme al document, amb les de la capçalera i els títols
+    multiplicades per `PES_TITOL`."""
+    text = d.text
+    desp = None
+    pesos: dict[object, float] = {}
+    for terme, a, _b in _termes(d, arbre, opcions, cercador):
+        inici_linia = text.rfind("\n", 0, a) + 1
+        if desp is None:
+            desp = Document.de_text(text).desplacament
+        pes = PES_TITOL if a < desp or text.startswith("#", inici_linia) else 1
+        pesos[terme] = pesos.get(terme, 0) + pes
+    return pesos
+
+
+def rellevancia(documents: list[ResultatDocument], cercats: int | None = None,
+                consulta: str | None = None, opcions: Opcions = Opcions(), arbre=None,
+                cercador=None) -> list[float]:
+    """La puntuació de cada document (BM25): cada terme trobat hi suma més com més rar és entre
+    els documents (`cercats`, per defecte els trobats) i com més hi surt, amb rendiments
+    decreixents, i pesa menys en un document llarg. Les coincidències de la capçalera i dels
+    títols compten més. Un document que hi és sense cap coincidència (`NOT …`) val 0. Amb la
+    `consulta` (i les `opcions` amb què s'ha cercat), cada condició és un terme; `arbre` és la
+    consulta ja analitzada (`Resultat.arbre`) i `cercador(clau, text)`, el `Cercador` que la
+    cerca ja té preparat (`CercaProjecte`), per no refer-los."""
+    if arbre is None and consulta and qy.es_consulta(consulta):
+        try:
+            arbre = qy.analitza(consulta)
+        except qy.ErrorConsulta:
+            pass
+    pesos = [_pesos(d, arbre, opcions, cercador) for d in documents]
+    n = max(cercats or 0, len(documents))
+    df: dict[str, int] = {}
+    for p in pesos:
+        for t in p:
+            df[t] = df.get(t, 0) + 1
+    llargades = [max(len(d.text), 1) for d in documents]
+    mitjana = sum(llargades) / len(llargades) if llargades else 1
+    resultat = []
+    for p, ll in zip(pesos, llargades):
+        norma = K1 * (1 - B + B * ll / mitjana)
+        resultat.append(sum(math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5)) * tf * (K1 + 1) / (tf + norma)
+                            for t, tf in p.items()))
+    return resultat
+
+
+def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bool = False,
+           cercats: int | None = None, consulta: str | None = None,
+           opcions: Opcions = Opcions(), arbre=None, cercador=None) -> list[ResultatDocument]:
+    """Els documents en un altre ordre: el de l'arbre (com es cerquen), per rellevància
+    (`rellevancia`, amb `cercats`, `consulta` i `opcions`), per nombre de coincidències, per títol, per data de
+    modificació del fitxer o pel valor d'un camp (`camp:clau`). Els iguals es queden en
+    l'ordre de l'arbre; amb un camp, els que no el tenen van al final, també en ordre
+    descendent."""
     if ordre == ARBRE or not es_ordre(ordre):
         return list(reversed(documents)) if descendent else list(documents)
+    if ordre == RELLEVANCIA:
+        punts = rellevancia(documents, cercats, consulta, opcions, arbre, cercador)
+        ordre_ = sorted(range(len(documents)), key=lambda i: punts[i], reverse=descendent)
+        return [documents[i] for i in ordre_]
     if ordre == COINCIDENCIES:
         return sorted(documents, key=lambda d: d.total, reverse=descendent)
     if ordre == TITOL:

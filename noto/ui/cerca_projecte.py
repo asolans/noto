@@ -167,7 +167,8 @@ class PanellCercaProjecte(QWidget):
 
         # Ordre dels resultats, cercar dins dels resultats i consultes desades (fase 3).
         self.ordre = QComboBox(toolTip=_("Ordre dels documents trobats"))
-        for text, ordre in ((_("Ordre de l'arbre"), cp.ARBRE), (_("Per coincidències"), cp.COINCIDENCIES),
+        for text, ordre in ((_("Ordre de l'arbre"), cp.ARBRE), (_("Per rellevància"), cp.RELLEVANCIA),
+                            (_("Per coincidències"), cp.COINCIDENCIES),
                             (_("Per títol"), cp.TITOL), (_("Per data de modificació"), cp.MODIFICAT),
                             (_("Per un camp…"), cp.PREFIX_CAMP)):
             self.ordre.addItem(text, ordre)
@@ -326,7 +327,9 @@ class PanellCercaProjecte(QWidget):
         if self.dins is not None:
             textos = [(e, t) for e, t in textos if e in self.dins]
         self.resultat = r = self._cerca.cerca(textos, consulta, self.opcions())
-        r.documents = cp.ordena(r.documents, self.ordre.currentData(), self.b_descendent.isChecked())
+        opcions = self.opcions()
+        r.documents = cp.ordena(r.documents, self.ordre.currentData(), self.b_descendent.isChecked(), r.cercats,
+                                consulta, opcions, r.arbre, lambda c, t: self._cerca._cercador(c, t, opcions))
         self.b_refina.setEnabled(bool(r.documents))
         if r.error:
             self.resum.setText(_("No s'entén la consulta: {}").format(r.error))
@@ -389,9 +392,9 @@ class PanellCercaProjecte(QWidget):
             self.posa_ordre(cp.PREFIX_CAMP + clau.strip(), self.b_descendent.isChecked())
             return
         self._ordre_abans = index
-        # Les coincidències i la data, de més a menys; la resta, de menys a més.
+        # La rellevància, les coincidències i la data, de més a menys; la resta, de menys a més.
         self.b_descendent.blockSignals(True)
-        self.b_descendent.setChecked(ordre in (cp.COINCIDENCIES, cp.MODIFICAT))
+        self.b_descendent.setChecked(ordre in cp.DE_MES_A_MENYS)
         self.b_descendent.blockSignals(False)
         self._descendent_canviat(self.b_descendent.isChecked(), refes=False)
         self.refes()

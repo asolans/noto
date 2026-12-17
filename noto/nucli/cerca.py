@@ -105,6 +105,13 @@ class Cercador:
         self.text = text
         self.opcions = opcions
         self.plegat, self._origen = plega(text, opcions)
+        self._paraules: frozenset[str] | None = None
+
+    def paraules(self, patro: re.Pattern) -> frozenset[str]:
+        """Les paraules diferents del text plegat (`patro` diu què és una paraula), un sol cop."""
+        if self._paraules is None:
+            self._paraules = frozenset(patro.findall(self.plegat))
+        return self._paraules
 
     def _original(self, a: int, b: int) -> tuple[int, int]:
         if self._origen is None:
