@@ -7241,6 +7241,30 @@ class GestioDelVault(BaseFinestra):
             self.assertIsNone(self.f.nova_nota_vault(self.vault), nom)
         self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["Fonts", "Idea.md"])
 
+    def test_la_cerca_al_vault_espera_la_preparacio(self):
+        """Si la preparació no s'ha acabat, la cerca al vault ho diu i es fa quan s'acaba (§32);
+        al projecte no cal esperar."""
+        from unittest import mock
+        from noto.nucli import cerca_projecte as cp
+        from noto.ui import finestra as fin
+        p = self.f.cerca_projecte
+        self.assertFalse(self.f.preparacio_acabada())
+        with mock.patch.object(fin, "ESPERA_PREPARACIO_MS", 0):
+            self.f.mostra_cerca_projecte("text", ambit=cp.TOT)
+            self.assertFalse(p.esperant)
+            self.assertIsNotNone(p.resultat)
+            self.f.mostra_cerca_projecte("text", ambit=cp.VAULT)
+        self.assertTrue(p.esperant)
+        self.assertIsNone(p.resultat)
+        self.assertIn("preparant", p.resum.text())
+        for _i in range(2000):
+            if self.f.preparacio_acabada():
+                break
+            self.app.processEvents()
+            QTest.qWait(1)
+        self.assertFalse(p.esperant)
+        self.assertEqual(sorted(d.clau.name for d in p.resultat.documents), ["Idea.md", "Llibre.md"])
+
     def test_cerca_al_vault(self):
         from noto.nucli import cerca_projecte as cp
         p = self.f.cerca_projecte

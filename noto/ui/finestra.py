@@ -148,8 +148,9 @@ ESPERA_MENCIONS_MS = 250  # en canviar de document, abans que el panell de menci
 # Preparar els textos en segon pla (§32): trossos d'aquesta durada, entre els quals la
 # interfície respon.
 TROS_PREPARACIO_MS = 15
-# Si les mencions o les etiquetes es demanen abans que s'acabi, se n'hi acaba aquest temps de cop (un projecte
-# petit ja n'hi té prou); si encara en queda, el panell espera la preparació (§32).
+# Si les mencions, les etiquetes o la cerca al vault es demanen abans que s'acabi, se n'hi acaba
+# aquest temps de cop (un projecte petit ja n'hi té prou); si encara en queda, el panell espera la
+# preparació (§32). Només el primer cop: mentre el panell ja espera, o mentre s'escriu, no.
 ESPERA_PREPARACIO_MS = 100
 # Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
 ESPERA_SINCRONIA_MS = 300
@@ -372,7 +373,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_preparacio = QTimer(self, singleShot=True, interval=1)
         self._t_preparacio.timeout.connect(self._pas_preparacio)
         self.cerca_projecte = PanellCercaProjecte(preparats=self._preparats)
-        self.cerca_projecte.font_textos = self._textos_per_cercar
+        self.cerca_projecte.font_textos = self._textos_per_cercar_al_panell
         self.cerca_projecte.obre.connect(self._obre_coincidencia)
         self.cerca_projecte.tanca.connect(self.tanca_cerca_projecte)
         self.cerca_projecte.substitueix.connect(self.substitueix_al_projecte)
@@ -1629,6 +1630,15 @@ class FinestraPrincipal(QMainWindow):
             return self._textos_del_vault(obert, VIGENCIA_VAULT if escrivint else 0.0)
         return cp.textos(self.projecte, ambit, self.element, obert)
 
+    def _textos_per_cercar_al_panell(self, ambit: str, escrivint: bool = False) -> list | None:
+        """Com `_textos_per_cercar`, però None si es cerca al vault i la preparació en segon pla
+        no ha acabat: el panell l'espera, com les mencions i les etiquetes (§32). El projecte es
+        prepara primer i és petit: no cal esperar per cercar-hi."""
+        espera = 0 if escrivint or self.cerca_projecte.esperant else ESPERA_PREPARACIO_MS
+        if ambit == cp.VAULT and not self._avanca_preparacio(espera):
+            return None
+        return self._textos_per_cercar(ambit, escrivint)
+
     def _textos_del_vault(self, obert: str | None, vigencia: float = 0.0) -> list:
         """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19)."""
         if self.vault is None or not self.vault.is_dir():
@@ -1844,6 +1854,8 @@ class FinestraPrincipal(QMainWindow):
                 self.mencions.refes(rellegeix=self.mencions.esperant)
             if self.etiquetes.esperant is not None and self.etiquetes.isVisibleTo(self):
                 self.etiquetes.refes(rellegeix=self.etiquetes.esperant)
+            if self.cerca_projecte.esperant and self.cerca_projecte.isVisibleTo(self):
+                self.cerca_projecte.refes()
 
     def _avanca_preparacio(self, ms: float) -> bool:
         """Prepara durant `ms` mil·lisegons, com a molt. Torna si ja s'ha acabat."""
@@ -1869,7 +1881,8 @@ class FinestraPrincipal(QMainWindow):
         None si la preparació en segon pla no ha acabat: el panell l'espera, com les mencions."""
         if self.projecte is None:
             return {}
-        if not self._avanca_preparacio(ESPERA_PREPARACIO_MS):
+        espera = 0 if self.etiquetes.esperant is not None else ESPERA_PREPARACIO_MS
+        if not self._avanca_preparacio(espera):
             return None
         obert = self.editor.text_cru() if self.element is not None else None
         textos = cp.textos(self.projecte, cp.TOT, self.element, obert)
@@ -2093,7 +2106,8 @@ class FinestraPrincipal(QMainWindow):
         preparar-ho tot de cop (uns 5 s amb 30.000 notes), i es refà en acabar (§32)."""
         if self.projecte is None:
             return mn.Resultat()
-        if not self._avanca_preparacio(ESPERA_PREPARACIO_MS):
+        espera = 0 if self.mencions.esperant is not None else ESPERA_PREPARACIO_MS
+        if not self._avanca_preparacio(espera):
             return None
         noms_, _per_enllac, clau = self._noms_i_clau(objectiu)
         return self._mencions.troba(objectiu, noms_, self._textos_de_mencions(rellegeix), clau, self._resol_de)

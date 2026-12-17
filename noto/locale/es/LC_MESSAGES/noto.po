@@ -1259,6 +1259,10 @@ msgstr "Consultas guardadas"
 msgid "Torna a cercar a tot arreu"
 msgstr "Vuelve a buscar en todas partes"
 
+#: noto/ui/cerca_projecte.py
+msgid "S'estan preparant les notes del vault; la cerca es farà quan s'acabi."
+msgstr "Se están preparando las notas del vault; la búsqueda se hará cuando termine."
+
 #: noto/ui/cerca_projecte.py noto/ui/finestra.py
 msgid "No s'ha trobat enlloc."
 msgstr "No se ha encontrado en ninguna parte."

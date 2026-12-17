@@ -46,8 +46,9 @@ ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_COINCIDENCIA = Qt.ItemDataRole.UserRole + 1
 ROL_ORDINAL = Qt.ItemDataRole.UserRole + 2  # quina és dins del document (des de 0)
 
-# Font: (àmbit) -> [(element, text)], la dona la finestra.
-Font = Callable[[str, bool], list]  # àmbit, si és mentre s'escriu
+# Font: (àmbit, si és mentre s'escriu) -> [(element, text)], la dona la finestra; None si encara
+# no es pot (el vault s'està preparant: la finestra torna a cridar `refes` quan ja es pot).
+Font = Callable[[str, bool], list | None]
 
 
 class DelegatCoincidencia(QStyledItemDelegate):
@@ -108,6 +109,7 @@ class PanellCercaProjecte(QWidget):
         """`preparats`: els textos preparats que es comparteixen (`nucli/preparat.py`)."""
         super().__init__(parent)
         self.font_textos: Font | None = None
+        self.esperant = False  # la cerca espera que s'acabi la preparació del vault
         self.vault: Path | None = None
         # Les consultes desades del projecte (diccionaris, `cp.ConsultaDesada`): les dona i
         # les desa la finestra (`posicions.json`).
@@ -281,6 +283,7 @@ class PanellCercaProjecte(QWidget):
         self.dins = None
         self._fila_dins.hide()
         self.resultat = None
+        self.esperant = False
         self.llista.clear()
         self.resum.clear()
         self._actualitza_boto()
@@ -319,11 +322,17 @@ class PanellCercaProjecte(QWidget):
         self._t_cerca.stop()
         consulta = self.cerca.text()
         self.llista.clear()
+        self.esperant = False
         if not consulta or self.font_textos is None:
             self.resultat = None
             self.resum.clear()
             return
         textos = self.font_textos(self.ambit.currentData(), escrivint)
+        if textos is None:
+            self.esperant = True
+            self.resultat = None
+            self.resum.setText(_("S'estan preparant les notes del vault; la cerca es farà quan s'acabi."))
+            return
         self._cerca.oblida(e for e, _t in textos)
         if self.dins is not None:
             textos = [(e, t) for e, t in textos if e in self.dins]
