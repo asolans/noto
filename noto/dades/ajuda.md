@@ -539,8 +539,24 @@ novel·la sencera fa un o dos MB i no s'hi acosta.
   prepara les notes en segon pla durant uns segons, i mentrestant es pot escriure (si s'obre el
   panell de mencions o el d'etiquetes, ho diu i les mostra quan acaba); després, la
   cerca triga unes dècimes de segon a cada tecla, el panell de mencions menys d'un segon, i
-  Noto ocupa uns 500 MB de memòria.
+  Noto ocupa entre 400 i 500 MB de memòria (més si s'ha cercat).
 - **Més enllà**, no és recomanable: tot es torna lent, perquè cada cerca recorre totes les notes.
+
+Temps mesurats amb un llibre de 160.000 paraules i notes d'unes 300 paraules. La *preparació* és
+la feina en segon pla en obrir el projecte o triar el vault, i dura el mateix si mentrestant
+s'escriu. Les *mencions* i les *etiquetes* són el temps d'obrir-ne el panell quan la preparació
+ja s'ha acabat. La *memòria* és la de tot Noto.
+
+| Notes del vault | Text | Preparació | Mencions | Etiquetes | Memòria |
+|---:|---:|---:|---:|---:|---:|
+| 1.000 | 1,7 MB | 0,4 s | 0,05 s | 0,01 s | 160 MB |
+| 5.000 | 9 MB | 1,5 s | 0,15 s | 0,04 s | 200 MB |
+| 10.000 | 17 MB | 3 s | 0,25 s | 0,08 s | 240 MB |
+| 20.000 | 34 MB | 6 s | 0,5 s | 0,16 s | 330 MB |
+| 30.000 | 52 MB | 8,5 s | 0,7 s | 0,24 s | 410 MB |
+
+El temps creix en proporció al text: uns 0,3 s per cada 1.000 notes. La primera vegada després
+d'engegar l'ordinador pot trigar més, perquè les notes s'han de llegir del disc.
 
 Els PDF, els EPUB i les imatges no hi compten, pesin el que pesin: no es llegeixen per cercar.
 Només ocupa memòria el que és obert al panell de consulta, mentre ho és.

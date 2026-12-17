@@ -557,8 +557,24 @@ manuscrito: una novela entera ocupa uno o dos MB y no se acerca.
   prepara las notas en segundo plano durante unos segundos, y mientras tanto se puede escribir
   (si se abre el panel de menciones o el de etiquetas, lo indica y las muestra cuando termina);
   después, la búsqueda tarda unas décimas de segundo en cada tecla, el panel de menciones menos
-  de un segundo, y Noto ocupa unos 500 MB de memoria.
+  de un segundo, y Noto ocupa entre 400 y 500 MB de memoria (más si se ha buscado).
 - **Más allá**, no es recomendable: todo se vuelve lento, porque cada búsqueda recorre todas las notas.
+
+Tiempos medidos con un libro de 160.000 palabras y notas de unas 300 palabras. La *preparación*
+es el trabajo en segundo plano al abrir el proyecto o elegir el vault, y dura lo mismo si mientras
+tanto se escribe. Las *menciones* y las *etiquetas* son el tiempo de abrir su panel cuando la
+preparación ya ha terminado. La *memoria* es la de todo Noto.
+
+| Notas del vault | Texto | Preparación | Menciones | Etiquetas | Memoria |
+|---:|---:|---:|---:|---:|---:|
+| 1.000 | 1,7 MB | 0,4 s | 0,05 s | 0,01 s | 160 MB |
+| 5.000 | 9 MB | 1,5 s | 0,15 s | 0,04 s | 200 MB |
+| 10.000 | 17 MB | 3 s | 0,25 s | 0,08 s | 240 MB |
+| 20.000 | 34 MB | 6 s | 0,5 s | 0,16 s | 330 MB |
+| 30.000 | 52 MB | 8,5 s | 0,7 s | 0,24 s | 410 MB |
+
+El tiempo crece en proporción al texto: unos 0,3 s por cada 1.000 notas. La primera vez después
+de encender el ordenador puede tardar más, porque las notas se tienen que leer del disco.
 
 Los PDF, los EPUB y las imágenes no cuentan, pesen lo que pesen: no se leen para buscar.
 Solo ocupa memoria lo que está abierto en el panel de consulta, mientras lo está.
