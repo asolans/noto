@@ -383,6 +383,46 @@ més, *Substitueix per*. *Substitueix-les totes…* canvia totes les coincidènc
 preguntar-ho. El document obert es pot desfer amb Ctrl+Z; dels altres en queda una
 instantània. Els capítols tancats no es toquen.
 
+### Carpetes dinàmiques
+
+*Projecte → Carpetes dinàmiques…* (Ctrl+Alt+C), o el botó de la carpeta al lateral dret,
+agrupa els documents pel valor d'un camp de la capçalera: es tria el camp (la llista
+proposa els que hi ha, els més usats primer, i se'n pot escriure un altre) i cada valor
+és una carpeta amb els documents que el tenen. No es mou ni es crea res: les carpetes es
+fan cada vegada amb el que diuen les capçaleres, i canvien soles quan es canvia un camp.
+
+- Un camp amb una llista (`personatges: [Anna, Pere]`, o `Anna, Pere`) posa el document a
+  cada carpeta.
+- Un camp amb dates fa una carpeta per any i, a dins, una per mes.
+- Els documents que no tenen el camp van a *(sense valor)*, al final.
+- Al manuscrit, *Per escenes* agrupa les escenes, amb els camps que hereten del capítol.
+- *Només els de la cerca* agrupa només el que ha trobat la cerca a tot el projecte.
+- *Per valor* ordena les carpetes pel valor (números i dates de menys a més, després els
+  textos); *Per nombre de documents*, les més plenes primer.
+
+Un clic a un document l'obre (una escena, al seu lloc). Un doble clic a una carpeta (o
+Retorn) obre la seva consulta a la cerca, per exemple `autor=Puig` o `NOT data:*`.
+
+Per exemple:
+
+| Què es vol veure | Camp | Opcions |
+|---|---|---|
+| les lectures del vault per autor | `autor` | al vault de recerca |
+| les fonts per anys i mesos | `data` o `any` | al vault de recerca |
+| en quin estat és cada capítol | `estat` | al manuscrit |
+| les escenes de cada narrador | `pov` | al manuscrit, *Per escenes* |
+| on surt cada personatge, els més presents primer | `personatges` | *Per escenes*, *Per nombre de documents* |
+| les notes sobre Delft, per tipus | `tipus` | cercar `Delft` i *Només els de la cerca* |
+
+També des de la línia d'ordres (sense camp, llista els que hi ha):
+
+```
+noto agrupa ~/Llibres/Delft estat
+noto agrupa -e ~/Llibres/Delft pov
+noto agrupa --vault ~/Recerca autor -c "tag:holanda"
+noto agrupa --vault ~/Recerca
+```
+
 ## Outliner
 
 *Visualitza → Outliner* (Ctrl+Maj+L) mostra el manuscrit en una taula, un capítol o una

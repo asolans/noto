@@ -335,6 +335,34 @@ msgstr "en orden descendente"
 msgid "quantes se'n mostren com a molt (per defecte, %(default)s)"
 msgstr "cuántas se muestran como máximo (por defecto, %(default)s)"
 
+#: noto/cli.py
+msgid "agrupa els documents pel valor d'un camp (carpetes dinàmiques)"
+msgstr "agrupa los documentos por el valor de un campo (carpetas dinámicas)"
+
+#: noto/cli.py
+msgid "Una carpeta per a cada valor del camp, amb els documents que el tenen; les dates, per anys i mesos. Sense camp, llista els camps que hi ha."
+msgstr "Una carpeta para cada valor del campo, con los documentos que lo tienen; las fechas, por años y meses. Sin campo, lista los campos que hay."
+
+#: noto/cli.py
+msgid "la clau de la capçalera (estat, autor, any…)"
+msgstr "la clave de la cabecera (estat, autor, any…)"
+
+#: noto/cli.py
+msgid "on es mira (per defecte, %(default)s)"
+msgstr "dónde se mira (por defecto, %(default)s)"
+
+#: noto/cli.py
+msgid "cada escena del manuscrit per separat (amb els camps heretats del capítol)"
+msgstr "cada escena del manuscrito por separado (con los campos heredados del capítulo)"
+
+#: noto/cli.py
+msgid "només els documents que troba aquesta consulta"
+msgstr "solo los documentos que encuentra esta consulta"
+
+#: noto/cli.py
+msgid "les carpetes amb més documents, primer"
+msgstr "las carpetas con más documentos, primero"
+
 #: noto/nucli/anotacions.py
 msgid "la selecció ocupa més d'un paràgraf"
 msgstr "la selección ocupa más de un párrafo"
@@ -348,6 +376,10 @@ msgstr "marca desconocida: {}"
 #, python-brace-format
 msgid "nom de clau no vàlid: {!r}"
 msgstr "nombre de clave no válido: {!r}"
+
+#: noto/nucli/carpetes.py
+msgid "(sense valor)"
+msgstr "(sin valor)"
 
 #: noto/nucli/compilacio.py
 #, python-brace-format
@@ -956,6 +988,92 @@ msgstr "&Moverlos"
 msgid "Cancel·la"
 msgstr "Cancelar"
 
+#: noto/ui/carpetes.py
+msgid "Carpetes dinàmiques"
+msgstr "Carpetas dinámicas"
+
+#: noto/ui/carpetes.py
+msgid "Torna a mirar els documents"
+msgstr "Vuelve a mirar los documentos"
+
+#: noto/ui/carpetes.py
+msgid "El camp de la capçalera que fa les carpetes (estat, autor, any, pov…). Els més usats surten primer; se'n pot escriure un altre."
+msgstr "El campo de la cabecera que forma las carpetas (estat, autor, any, pov…). Los más usados salen primero; se puede escribir otro."
+
+#: noto/ui/carpetes.py
+msgid "Agrupa per…"
+msgstr "Agrupar por…"
+
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+msgid "A tot el projecte"
+msgstr "En todo el proyecto"
+
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+msgid "Al manuscrit"
+msgstr "En el manuscrito"
+
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+msgid "A les fitxes"
+msgstr "En las fichas"
+
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+msgid "Per escenes"
+msgstr "Por escenas"
+
+#: noto/ui/carpetes.py
+msgid "Al manuscrit, agrupa les escenes, amb els camps que hereten del capítol"
+msgstr "En el manuscrito, agrupa las escenas, con los campos que heredan del capítulo"
+
+#: noto/ui/carpetes.py
+msgid "Només els de la cerca"
+msgstr "Solo los de la búsqueda"
+
+#: noto/ui/carpetes.py
+msgid "Només els documents que ha trobat la cerca a tot el projecte"
+msgstr "Solo los documentos que ha encontrado la búsqueda en todo el proyecto"
+
+#: noto/ui/carpetes.py
+msgid "Per valor"
+msgstr "Por valor"
+
+#: noto/ui/carpetes.py
+msgid "Per nombre de documents"
+msgstr "Por número de documentos"
+
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+msgid "Al vault de recerca"
+msgstr "En el vault de investigación"
+
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "{} document"
+msgid_plural "{} documents"
+msgstr[0] "{} documento"
+msgstr[1] "{} documentos"
+
+#: noto/ui/carpetes.py
+msgid "Tria un camp per agrupar-hi els documents."
+msgstr "Elige un campo para agrupar los documentos."
+
+#: noto/ui/carpetes.py
+#, python-brace-format
+msgid "{} carpeta"
+msgid_plural "{} carpetes"
+msgstr[0] "{} carpeta"
+msgstr[1] "{} carpetas"
+
+#: noto/ui/carpetes.py
+#, python-brace-format
+msgid "{} escena o document"
+msgid_plural "{} escenes o documents"
+msgstr[0] "{} escena o documento"
+msgstr[1] "{} escenas o documentos"
+
+#: noto/ui/carpetes.py
+#, python-brace-format
+msgid "Doble clic: cerca «{}»"
+msgstr "Doble clic: busca «{}»"
+
 #: noto/ui/cerca.py noto/ui/finestra.py
 msgid "Cerca"
 msgstr "Buscar"
@@ -1062,22 +1180,6 @@ msgstr ""
 "Proximidad: Anna NEAR carta (a 10 palabras), NEAR/5, NEAR/S (la misma frase), NEAR/P (el mismo párrafo)."
 
 #: noto/ui/cerca_projecte.py
-msgid "A tot el projecte"
-msgstr "En todo el proyecto"
-
-#: noto/ui/cerca_projecte.py
-msgid "Al manuscrit"
-msgstr "En el manuscrito"
-
-#: noto/ui/cerca_projecte.py
-msgid "A les fitxes"
-msgstr "En las fichas"
-
-#: noto/ui/cerca_projecte.py
-msgid "Per escenes"
-msgstr "Por escenas"
-
-#: noto/ui/cerca_projecte.py
 msgid "Amb una consulta, cada escena del manuscrit es mira per separat, amb els seus camps (pov, lloc, data…) i els que hereta del capítol. El preàmbul no és de cap escena."
 msgstr "Con una consulta, cada escena del manuscrito se mira por separado, con sus campos (pov, lloc, data…) y los que hereda del capítulo. El preámbulo no es de ninguna escena."
 
@@ -1129,10 +1231,6 @@ msgstr "Consultas guardadas"
 msgid "Torna a cercar a tot arreu"
 msgstr "Vuelve a buscar en todas partes"
 
-#: noto/ui/cerca_projecte.py
-msgid "Al vault de recerca"
-msgstr "En el vault de investigación"
-
 #: noto/ui/cerca_projecte.py noto/ui/finestra.py
 msgid "No s'ha trobat enlloc."
 msgstr "No se ha encontrado en ninguna parte."
@@ -1143,13 +1241,6 @@ msgid "en {} document"
 msgid_plural "en {} documents"
 msgstr[0] "en {} documento"
 msgstr[1] "en {} documentos"
-
-#: noto/ui/cerca_projecte.py
-#, python-brace-format
-msgid "{} document"
-msgid_plural "{} documents"
-msgstr[0] "{} documento"
-msgstr[1] "{} documentos"
 
 #: noto/ui/cerca_projecte.py
 #, python-brace-format
@@ -2272,6 +2363,10 @@ msgid "Esquema: els títols del document"
 msgstr "Esquema: los títulos del documento"
 
 #: noto/ui/finestra.py
+msgid "Carpetes dinàmiques: els documents agrupats pel valor d'un camp"
+msgstr "Carpetas dinámicas: los documentos agrupados por el valor de un campo"
+
+#: noto/ui/finestra.py
 msgid "&Fitxer"
 msgstr "&Archivo"
 
@@ -2551,6 +2646,10 @@ msgstr "Dejar de usar el va&ult"
 #: noto/ui/finestra.py
 msgid "E&tiquetes…"
 msgstr "E&tiquetas…"
+
+#: noto/ui/finestra.py
+msgid "Car&petes dinàmiques…"
+msgstr "Car&petas dinámicas…"
 
 #: noto/ui/finestra.py
 msgid "Capítol &nou…"

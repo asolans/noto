@@ -392,6 +392,47 @@ más, *Reemplazar por*. *Reemplazarlas todas…* cambia todas las coincidencias 
 preguntarlo. El documento abierto se puede deshacer con Ctrl+Z; de los demás queda una
 instantánea. Los capítulos cerrados no se tocan.
 
+### Carpetas dinámicas
+
+*Proyecto → Carpetas dinámicas…* (Ctrl+Alt+C), o el botón de la carpeta en el lateral
+derecho, agrupa los documentos por el valor de un campo de la cabecera: se elige el campo
+(la lista propone los que hay, los más usados primero, y se puede escribir otro) y cada
+valor es una carpeta con los documentos que lo tienen. No se mueve ni se crea nada: las
+carpetas se hacen cada vez con lo que dicen las cabeceras, y cambian solas cuando se cambia
+un campo.
+
+- Un campo con una lista (`personatges: [Anna, Pere]`, o `Anna, Pere`) pone el documento en
+  cada carpeta.
+- Un campo con fechas hace una carpeta por año y, dentro, una por mes.
+- Los documentos que no tienen el campo van a *(sin valor)*, al final.
+- En el manuscrito, *Por escenas* agrupa las escenas, con los campos que heredan del capítulo.
+- *Solo los de la búsqueda* agrupa solo lo que ha encontrado la búsqueda en todo el proyecto.
+- *Por valor* ordena las carpetas por el valor (números y fechas de menos a más, después los
+  textos); *Por número de documentos*, las más llenas primero.
+
+Un clic en un documento lo abre (una escena, en su sitio). Un doble clic en una carpeta (o
+Intro) abre su consulta en la búsqueda, por ejemplo `autor=Puig` o `NOT data:*`.
+
+Por ejemplo:
+
+| Qué se quiere ver | Campo | Opciones |
+|---|---|---|
+| las lecturas del vault por autor | `autor` | en el vault de investigación |
+| las fuentes por años y meses | `data` o `any` | en el vault de investigación |
+| en qué estado está cada capítulo | `estat` | en el manuscrito |
+| las escenas de cada narrador | `pov` | en el manuscrito, *Por escenas* |
+| dónde sale cada personaje, los más presentes primero | `personatges` | *Por escenas*, *Por número de documentos* |
+| las notas sobre Delft, por tipo | `tipus` | buscar `Delft` y *Solo los de la búsqueda* |
+
+También desde la línea de órdenes (sin campo, lista los que hay):
+
+```
+noto agrupa ~/Libros/Delft estat
+noto agrupa -e ~/Libros/Delft pov
+noto agrupa --vault ~/Investigacion autor -c "tag:holanda"
+noto agrupa --vault ~/Investigacion
+```
+
 ## Outliner
 
 *Ver → Outliner* (Ctrl+Mayús+L) muestra el manuscrito en una tabla, un capítulo o una escena

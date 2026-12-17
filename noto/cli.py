@@ -18,10 +18,10 @@ from pathlib import Path
 from . import __version__
 from . import i18n
 from .i18n import _, ngettext
-from .nucli import cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia, vault
+from .nucli import carpetes, cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia, vault
 from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
-from .nucli.projecte import NoEsProjecte, Projecte
+from .nucli.projecte import Capitol, NoEsProjecte, Projecte
 
 
 def _resum_historia(p: Projecte) -> None:
@@ -221,13 +221,13 @@ def _compila(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cerca(args: argparse.Namespace) -> int:
-    opcions = OpcionsCerca(args.majuscules, args.accents, args.paraula, args.escenes)
+def _textos_i_noms(args: argparse.Namespace):
+    """(textos, nom de cada clau) del projecte o, amb --vault, del vault; None si no s'hi pot llegir."""
     if args.vault:
         arrel = Path(args.carpeta)
         if not arrel.is_dir():
             print(_("No és una carpeta: {}").format(args.carpeta), file=sys.stderr)
-            return 2
+            return None
         textos = vault.Textos(arrel).textos()
 
         def nom(clau) -> str:
@@ -237,11 +237,20 @@ def _cerca(args: argparse.Namespace) -> int:
             p = Projecte.obre(args.carpeta)
         except NoEsProjecte:
             print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
-            return 2
+            return None
         textos = cerca_projecte.textos(p, args.ambit)
 
         def nom(clau) -> str:
             return clau.relatiu
+    return textos, nom
+
+
+def _cerca(args: argparse.Namespace) -> int:
+    opcions = OpcionsCerca(args.majuscules, args.accents, args.paraula, args.escenes)
+    llegit = _textos_i_noms(args)
+    if llegit is None:
+        return 2
+    textos, nom = llegit
     if not cerca_projecte.es_ordre(args.ordre):
         print(_("Ordre desconegut: {} (arbre, coincidencies, titol, modificat o camp:clau)").format(args.ordre),
               file=sys.stderr)
@@ -262,6 +271,39 @@ def _cerca(args: argparse.Namespace) -> int:
     print(ngettext("{} coincidència en {} document", "{} coincidències en {} documents", r.total)
           .format(r.total, len(r.documents)), file=sys.stderr)
     return 0 if r.documents else 1
+
+
+def _agrupa(args: argparse.Namespace) -> int:
+    llegit = _textos_i_noms(args)
+    if llegit is None:
+        return 2
+    textos, nom = llegit
+    if args.consulta:  # només els que troba la consulta
+        r = cerca_projecte.cerca(textos, args.consulta, OpcionsCerca(escenes=args.escenes), maxim=0)
+        if r.error:
+            print(_("No s'entén la consulta: {}").format(r.error), file=sys.stderr)
+            return 2
+        trobats = {d.clau for d in r.documents}
+        textos = [(c, t) for c, t in textos if c in trobats]
+    es_capitol = lambda c: isinstance(c, Capitol)  # noqa: E731
+    if not args.camp:
+        for clau, n in carpetes.claus(textos, args.escenes, es_capitol):
+            print(f"{clau}\t{n}")
+        return 0
+    grups = carpetes.agrupa(textos, args.camp, args.escenes, es_capitol,
+                            carpetes.PER_NOMBRE if args.nombre else carpetes.PER_VALOR)
+
+    def mostra(c: carpetes.Carpeta, sagnat: str) -> None:
+        print(f"{sagnat}{c.nom} ({c.total})")
+        for f in c.filles:
+            mostra(f, sagnat + "  ")
+        for e in c.entrades:
+            escena = f" › {e.escena}" if e.escena else ""
+            print(f"{sagnat}    {nom(e.clau)}{escena}")
+
+    for c in grups:
+        mostra(c, "")
+    return 0 if any(not c.sense_valor for c in grups) else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -324,6 +366,20 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("-n", "--maxim", type=int, default=cerca_projecte.MAXIM_PER_DEFECTE,
                    help=_("quantes se'n mostren com a molt (per defecte, %(default)s)"))
     s.set_defaults(fn=_cerca)
+
+    g = sub.add_parser("agrupa", help=_("agrupa els documents pel valor d'un camp (carpetes dinàmiques)"),
+                       description=_("Una carpeta per a cada valor del camp, amb els documents que el tenen; "
+                                     "les dates, per anys i mesos. Sense camp, llista els camps que hi ha."))
+    g.add_argument("carpeta", help=_("el projecte o, amb --vault, el vault"))
+    g.add_argument("camp", nargs="?", help=_("la clau de la capçalera (estat, autor, any…)"))
+    g.add_argument("--vault", action="store_true", help=_("la carpeta és un vault d'Obsidian i no un projecte"))
+    g.add_argument("--ambit", choices=[cerca_projecte.TOT, cerca_projecte.MANUSCRIT, cerca_projecte.FITXES],
+                   default=cerca_projecte.TOT, help=_("on es mira (per defecte, %(default)s)"))
+    g.add_argument("-e", "--escenes", action="store_true",
+                   help=_("cada escena del manuscrit per separat (amb els camps heretats del capítol)"))
+    g.add_argument("-c", "--consulta", help=_("només els documents que troba aquesta consulta"))
+    g.add_argument("--nombre", action="store_true", help=_("les carpetes amb més documents, primer"))
+    g.set_defaults(fn=_agrupa)
 
     args = parser.parse_args(argv)
     return args.fn(args)

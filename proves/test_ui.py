@@ -7227,6 +7227,73 @@ class GestioDelVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class CarpetesUI(BaseVault):
+    """Carpetes dinàmiques al lateral dret (§16 ter)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Fonts/Llibre.md").write_text("---\nany: 1650\nautor: Puig\n---\n# Llibre\n\nText.\n",
+                                                    encoding="utf-8", newline="\n")
+        (self.vault / "Idea.md").write_text("---\nautor: Roig\n---\nUna idea.\n", encoding="utf-8", newline="\n")
+        self.tria()
+        self.p = self.f.mostra_carpetes()
+
+    def carpetes(self):
+        return [(c.nom, c.total) for c in self.p.carpetes]
+
+    def test_projecte_i_vault(self):
+        from noto.nucli import cerca_projecte as cp
+        self.assertEqual(self.f.dret.actual(), "carpetes")
+        self.p.posa_camp("estat")
+        self.assertEqual([n for n, _t in self.carpetes()], ["corregint", "final", "revisat", "(sense valor)"])
+        self.assertIn("3 carpetes", self.p.resum.text())
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.VAULT))
+        self.assertFalse(self.p.escenes.isEnabled())
+        self.assertIn("autor", [self.p.camp.itemText(i) for i in range(self.p.camp.count())])
+        self.p.posa_camp("autor")
+        self.assertEqual(self.carpetes(), [("Puig", 1), ("Roig", 1)])
+        # Un clic a un document l'obre; un doble clic a la carpeta (Retorn), la cerca.
+        puig = self.p.llista.topLevelItem(0)
+        self.p._clic(puig.child(0))
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")
+        self.p._tria(puig)
+        self.assertEqual(self.f.cerca_projecte.cerca.text(), "autor=Puig")
+        self.assertEqual([d.clau.name for d in self.f.cerca_projecte.resultat.documents], ["Llibre.md"])
+
+    def test_nomes_els_de_la_cerca(self):
+        from noto.nucli import cerca_projecte as cp
+        self.assertFalse(self.p.nomes_cerca.isEnabled())
+        self.f.mostra_cerca_projecte("Text", ambit=cp.VAULT)
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.VAULT))
+        self.p.posa_camp("autor")
+        self.assertTrue(self.p.nomes_cerca.isEnabled())
+        self.p.nomes_cerca.setChecked(True)
+        self.assertEqual(self.carpetes(), [("Puig", 1)])
+
+    def test_escenes(self):
+        from noto.nucli import cerca_projecte as cp
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.MANUSCRIT))
+        self.p.escenes.setChecked(True)
+        self.p.posa_camp("pov")
+        self.assertEqual(self.carpetes()[:2], [("Anna", 2), ("Neus", 1)])
+        anna = self.p.llista.topLevelItem(0)
+        self.assertTrue(anna.child(1).text(0).endswith(" › Quis autem"))
+        self.p._clic(anna.child(1))
+        self.assertEqual(self.f.element.relatiu, "manuscrit/30-consectetur.md")
+        linia = self.f.editor.textCursor().block().text()
+        self.assertEqual(linia, "### Quis autem")
+        # La carpeta, a la cerca per escenes.
+        self.p._tria(anna)
+        self.assertTrue(self.f.cerca_projecte.escenes.isChecked())
+        self.assertEqual(self.f.cerca_projecte.cerca.text(), "pov=Anna")
+
+    def test_en_tancar_el_projecte(self):
+        self.p.posa_camp("estat")
+        self.f.tanca_projecte()
+        self.assertEqual(self.p.carpetes, [])
+        self.assertLess(self.p.ambit.findData("vault"), 0)
+
+
 class ConsultesUI(BaseVault):
     """Consultes al panell de cerca a tot el projecte, sobretot al vault (§16 bis)."""
 
@@ -8104,7 +8171,7 @@ class MencionsDelDocument(BaseVault):
 
         d = self.f.dret
         self.f.show()
-        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "esquema"])
+        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "esquema", "carpetes"])
         self.f.mostra_panell_dret("metadades")
         self.assertTrue(self.f.panell.isVisible())
         self.assertIsNone(self.f.mencions.objectiu)
