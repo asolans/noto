@@ -32,8 +32,9 @@ from ..nucli import etiquetes as et
 ROL = Qt.ItemDataRole.UserRole
 ESPERA_FILTRE_MS = 120
 
-# Font: (rellegeix) -> {clau: Recompte}, la dona la finestra.
-Font = Callable[[bool], dict]
+# Font: (rellegeix) -> {clau: Recompte}, la dona la finestra; None si encara no es pot (els
+# textos s'estan preparant: la finestra torna a cridar `refes` quan ja es pot).
+Font = Callable[[bool], dict | None]
 # Quines fonts són del vault (per dir on surt cada etiqueta).
 DelVault = Callable[[object], bool]
 
@@ -45,6 +46,8 @@ class PanellEtiquetes(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.font_etiquetes: Font | None = None
+        # None, o el `rellegeix` del recompte que espera que s'acabi la preparació.
+        self.esperant: bool | None = None
         self.del_vault: DelVault = lambda font: False
         self.recomptes: dict[str, et.Recompte] = {}
 
@@ -95,12 +98,22 @@ class PanellEtiquetes(QWidget):
 
     def oblida(self) -> None:
         self.recomptes = {}
+        self.esperant = None
         buida(self.llista)
         self.resum.clear()
 
     def refes(self, rellegeix: bool = False) -> None:
         """Torna a comptar-les. Sense `rellegeix`, el vault no es torna a mirar (mentre s'escriu)."""
         nou = self.font_etiquetes(rellegeix) if self.font_etiquetes else {}
+        if nou is None:
+            # Si ja s'esperava amb `rellegeix`, s'hi continua esperant.
+            self.esperant = bool(rellegeix or self.esperant)
+            self.recomptes = {}
+            buida(self.llista)
+            self.resum.setText(_("S'estan preparant les notes del projecte i del vault; les etiquetes "
+                                 "es mostraran quan s'acabi."))
+            return
+        self.esperant = None
         if _iguals(nou, self.recomptes) and self.llista.topLevelItemCount():
             return  # mentre s'escriu, el més habitual
         self.recomptes = nou

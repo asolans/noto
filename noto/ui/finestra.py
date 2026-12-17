@@ -148,7 +148,7 @@ ESPERA_MENCIONS_MS = 250  # en canviar de document, abans que el panell de menci
 # Preparar els textos en segon pla (§32): trossos d'aquesta durada, entre els quals la
 # interfície respon.
 TROS_PREPARACIO_MS = 15
-# Si les mencions es demanen abans que s'acabi, se n'hi acaba aquest temps de cop (un projecte
+# Si les mencions o les etiquetes es demanen abans que s'acabi, se n'hi acaba aquest temps de cop (un projecte
 # petit ja n'hi té prou); si encara en queda, el panell espera la preparació (§32).
 ESPERA_PREPARACIO_MS = 100
 # Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
@@ -1839,8 +1839,11 @@ class FinestraPrincipal(QMainWindow):
         gc.freeze()
         if self._preparacio is not None:
             self._t_preparacio.start()
-        elif self.mencions.esperant is not None and self.mencions.isVisibleTo(self):
-            self.mencions.refes(rellegeix=self.mencions.esperant)  # ara ja hi són
+        else:  # ara ja hi són
+            if self.mencions.esperant is not None and self.mencions.isVisibleTo(self):
+                self.mencions.refes(rellegeix=self.mencions.esperant)
+            if self.etiquetes.esperant is not None and self.etiquetes.isVisibleTo(self):
+                self.etiquetes.refes(rellegeix=self.etiquetes.esperant)
 
     def _avanca_preparacio(self, ms: float) -> bool:
         """Prepara durant `ms` mil·lisegons, com a molt. Torna si ja s'ha acabat."""
@@ -1860,11 +1863,14 @@ class FinestraPrincipal(QMainWindow):
     def _etiquetes_visibles(self) -> bool:
         return self.dret.actual() == PANELL_ETIQUETES and self.etiquetes.isVisible()
 
-    def _etiquetes_de(self, rellegeix: bool) -> dict:
+    def _etiquetes_de(self, rellegeix: bool) -> dict | None:
         """Les etiquetes del projecte (amb el text de l'editor) i del vault. Sense `rellegeix`,
-        les notes del vault són les de la darrera vegada (mentre s'escriu, només canvia l'obert)."""
+        les notes del vault són les de la darrera vegada (mentre s'escriu, només canvia l'obert).
+        None si la preparació en segon pla no ha acabat: el panell l'espera, com les mencions."""
         if self.projecte is None:
             return {}
+        if not self._avanca_preparacio(ESPERA_PREPARACIO_MS):
+            return None
         obert = self.editor.text_cru() if self.element is not None else None
         textos = cp.textos(self.projecte, cp.TOT, self.element, obert)
         if rellegeix or not self._vault_etiquetes:

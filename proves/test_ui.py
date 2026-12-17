@@ -8108,6 +8108,25 @@ class EtiquetesDelProjecte(BaseVault):
         return [(p.llista.topLevelItem(i).text(0), p.llista.topLevelItem(i).text(1))
                 for i in range(p.llista.topLevelItemCount())]
 
+    def test_esperen_la_preparacio(self):
+        """Com les mencions: si la preparació no s'ha acabat, el panell ho diu i les mostra
+        quan s'acaba (§32)."""
+        from unittest import mock
+        from noto.ui import finestra as fin
+        self.assertFalse(self.f.preparacio_acabada())
+        with mock.patch.object(fin, "ESPERA_PREPARACIO_MS", 0):
+            p = self.f.mostra_etiquetes()
+        self.assertIsNotNone(p.esperant)
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+        self.assertIn("preparant", p.resum.text())
+        for _i in range(2000):
+            if self.f.preparacio_acabada():
+                break
+            self.app.processEvents()
+            QTest.qWait(1)
+        self.assertIsNone(p.esperant)
+        self.assertIn(("idea", "1"), self.arrel(p))
+
     def test_panell_i_cerca(self):
         p = self.f.mostra_etiquetes()
         self.assertEqual(self.f.dret.actual(), "etiquetes")

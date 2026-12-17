@@ -2219,6 +2219,10 @@ msgid "Per freqüència"
 msgstr "Por frecuencia"
 
 #: noto/ui/etiquetes.py
+msgid "S'estan preparant les notes del projecte i del vault; les etiquetes es mostraran quan s'acabi."
+msgstr "Se están preparando las notas del proyecto y del vault; las etiquetas se mostrarán cuando termine."
+
+#: noto/ui/etiquetes.py
 #, python-brace-format
 msgid "{} etiqueta"
 msgid_plural "{} etiquetes"
