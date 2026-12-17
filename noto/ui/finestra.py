@@ -1514,7 +1514,7 @@ class FinestraPrincipal(QMainWindow):
         sol pas de desfer); els altres, al fitxer, desats (P4: el primer desat en fa la
         instantània). Els capítols tancats i els documents amb canvis per desar es deixen.
         Torna quantes substitucions s'han fet."""
-        if self.projecte is None or not consulta or ambit == cp.VAULT or cp.es_d_etiqueta(consulta):
+        if self.projecte is None or not consulta or ambit == cp.VAULT or not cp.es_literal(consulta):
             return 0
         trobats = []
         for e, text in self._textos_per_cercar(ambit):
@@ -1602,7 +1602,8 @@ class FinestraPrincipal(QMainWindow):
     def _obre_coincidencia(self, element: Element, consulta: str, opcions: OpcionsCerca,
                            ordinal: int, ves: bool) -> bool:
         """Obre el document i hi selecciona la coincidència `ordinal` (la barra de cerca
-        queda oberta amb la mateixa consulta, perquè F3 continuï pel document)."""
+        queda oberta amb la mateixa consulta, perquè F3 continuï pel document). Amb `ordinal`
+        negatiu (una consulta que no hi marca res, §16 bis), només l'obre."""
         if self.outliner_visible():
             self.mostra_outliner(False)
         if isinstance(element, Path):  # una nota del vault
@@ -1611,6 +1612,10 @@ class FinestraPrincipal(QMainWindow):
                 return False
         if element is not self.element and not self.obre_element(element):
             return False
+        if ordinal < 0:
+            if ves:
+                self.editor.setFocus()
+            return True
         text = self.editor.text_cru()
         rangs = cp.rangs(text, consulta, opcions)
         if not rangs:  # el text ha canviat des que es va cercar
@@ -1622,7 +1627,7 @@ class FinestraPrincipal(QMainWindow):
         cursor.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
         self.editor.setTextCursor(cursor)
         self.editor.centerCursor()
-        if not cp.es_d_etiqueta(consulta):  # la barra de l'editor no entén `tag:`
+        if cp.es_literal(consulta):  # la barra de l'editor no entén `tag:` ni les consultes
             self.barra_cerca.posa(consulta, opcions)
         if ves:
             self.editor.setFocus()

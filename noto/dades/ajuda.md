@@ -238,6 +238,75 @@ cerca, perquè F3 continuï pel document. Esc torna a l'arbre.
 `tag:vestimenta` troba l'etiqueta `#vestimenta` (i les de dins, com `#vestimenta/barrets`),
 al text i a la capçalera.
 
+### Consultes
+
+La casella també entén **consultes**, per trobar documents que compleixen diverses
+condicions alhora, sobretot al vault de recerca:
+
+- `Anna AND Delft`, `Delft OR Leiden`, `NOT carta` i parèntesis:
+  `Anna AND (Delft OR Leiden) NOT carta`. Dues condicions seguides sense res entremig
+  també volen dir `AND`, i `-carta` és `NOT carta`.
+- `"frase exacta"`, entre cometes.
+- Comodins: `cas*` (casa, casament…), `*ment`, `c?sa` (casa, cosa). Són paraules senceres.
+- Etiquetes: `tag:viatge -tag:fet`.
+- Camps de la capçalera: `estat:esborrany` (el conté), `estat=final` (és exactament),
+  `estat:*` (en té), `NOT resum:*` (no en té), `estat<>final`, i comparacions de números i
+  de dates: `pagines>100`, `data>=1657`, `data<1-11-1657`. Una data incompleta només compta
+  si és segur: `data: 1657` no és ni abans ni després de l'1 de juny de 1657.
+
+Una cerca és una consulta quan porta `AND`, `OR` o `NOT` en majúscules, un camp amb valor,
+un comodí enganxat a una paraula o una `-paraula` darrere d'una altra; si no, es cerca el text tal com és, com sempre (`què?`
+o `Nota: res` es continuen cercant tal com s'escriuen). Les opcions de majúscules, accents i
+paraula sencera també hi compten. El resultat són els documents que hi encaixen, amb les
+condicions que s'hi compleixen marcades; un document que hi encaixa només per un `NOT` surt
+sense res marcat, i en triar-lo s'obre. Si la consulta no s'entén, el panell diu per què.
+Amb una consulta no es pot substituir.
+
+#### Exemples
+
+Suposem un vault de recerca amb notes de lectura com aquesta:
+
+```
+---
+autor: Simon Schama
+any: 1987
+tipus: llibre
+estat: llegit
+pagines: 698
+tags: [holanda, segle-xvii]
+---
+# The Embarrassment of Riches
+
+La cultura holandesa del Segle d'Or: la casa, la taula, el comerç de Delft…
+```
+
+| Consulta | Troba |
+|---|---|
+| `Delft AND Leiden` | les notes que parlen de les dues ciutats |
+| `Delft OR Leiden` | les que en parlen d'alguna |
+| `Delft -Amsterdam` | les de Delft que no esmenten Amsterdam |
+| `"Segle d'Or" AND (pintura OR pintors)` | la frase exacta i alguna de les dues paraules |
+| `comer* AND port*` | comerç, comerciants… i port, ports, portuaris… |
+| `tag:holanda -tag:llegit` | les etiquetades `#holanda` (o `#holanda/…`) sense `#llegit` |
+| `tipus=llibre AND estat:pendent` | els llibres que encara són per llegir |
+| `autor:schama` | les notes d'un autor (el camp conté «schama») |
+| `any>=1980 AND any<2000` | les obres dels anys vuitanta i noranta |
+| `pagines<200 tipus=article` | els articles curts |
+| `data>=1650 AND data<1-1-1660` | les notes datades entre 1650 i el 1659 |
+| `estat:* NOT estat=llegit` | les que tenen estat i no és `llegit` |
+| `NOT tags:*` | les notes sense cap etiqueta a la capçalera, per endreçar-les |
+| `tipus:*` | les que tenen el camp `tipus`, sigui quin sigui |
+
+Al manuscrit funciona igual amb els camps dels capítols i les fitxes: `estat=esborrany
+AND pov:Anna`, `lloc:Delft -personatges:Pere`, `objectiu>3000`.
+
+També des de la línia d'ordres, amb el projecte o directament amb un vault:
+
+```
+noto cerca ~/Llibres/Delft "estat=esborrany AND pov:Anna"
+noto cerca --vault ~/Recerca "tipus=llibre AND any<1900 -tag:llegit"
+```
+
 *Edita → Substitueix a tot el projecte…* (Ctrl+Alt+H) obre el mateix panell amb una casella
 més, *Substitueix per*. *Substitueix-les totes…* canvia totes les coincidències després de
 preguntar-ho. El document obert es pot desfer amb Ctrl+Z; dels altres en queda una
@@ -313,6 +382,9 @@ que hi portaven, com Obsidian.
 Amb Ctrl+clic o Maj+clic es poden triar diversos fitxers i carpetes del vault (només del vault):
 es poden arrossegar junts i, amb el botó dret, *Mou a…* els porta a la carpeta que es tria i
 *Crea una subcarpeta amb els elements…* els aplega en una carpeta nova.
+Per trobar notes del vault per les seves condicions (autor, any, estat, etiquetes…), la
+cerca a tot el projecte, a l'àmbit *Al vault de recerca*, entén consultes: vegeu
+*Cerca a tot el projecte → Consultes*.
 El que s'afegeix, es retira o canvia de nom al vault des de fora (Obsidian, el gestor de
 fitxers) surt a l'arbre tot sol, sense tornar a obrir Noto.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.

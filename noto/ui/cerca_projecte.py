@@ -120,7 +120,11 @@ class PanellCercaProjecte(QWidget):
         capcalera.addWidget(b_tanca)
 
         self.cerca = QLineEdit(placeholderText=_("Cerca a capítols i fitxes"))
-        self.cerca.setToolTip(_("Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles, #nom/…)"))
+        self.cerca.setToolTip(_(
+            "Cerca el text tal com s'escriu. Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles).\n"
+            "Consultes: AND, OR, NOT i parèntesis (Anna AND (Delft OR Leiden) NOT carta), "
+            "-paraula, \"frase exacta\", comodins (cas*, c?sa), etiquetes (tag:nom) i camps de la "
+            "capçalera: estat:esborrany, estat:* (que hi sigui), data>=1657, pagines<100, autor<>Pere."))
         self.cerca.setClearButtonEnabled(True)
         self.ambit = QComboBox()
         self.ambit.addItem(_("A tot el projecte"), cp.TOT)
@@ -203,13 +207,13 @@ class PanellCercaProjecte(QWidget):
     def _actualitza_boto(self) -> None:
         r = self.resultat
         self.b_substitueix.setEnabled(bool(r and r.total) and self.ambit.currentData() != cp.VAULT
-                                      and not cp.es_d_etiqueta(self.cerca.text()))
+                                      and cp.es_literal(self.cerca.text()))
 
     def _substitueix(self) -> None:
         if self._t_cerca.isActive():
             self.refes()
         if not (self.resultat and self.resultat.total) or self.ambit.currentData() == cp.VAULT \
-                or cp.es_d_etiqueta(self.cerca.text()):
+                or not cp.es_literal(self.cerca.text()):
             return
         self.substitueix.emit(self.cerca.text(), self.opcions(), self.substitucio.text(), self.ambit.currentData())
 
@@ -255,11 +259,17 @@ class PanellCercaProjecte(QWidget):
         textos = self.font_textos(self.ambit.currentData())
         self._cerca.oblida(e for e, _t in textos)
         self.resultat = r = self._cerca.cerca(textos, consulta, self.opcions())
-        if not r.total:
+        if r.error:
+            self.resum.setText(_("No s'entén la consulta: {}").format(r.error))
+            return
+        if not r.documents:
             self.resum.setText(_("No s'ha trobat enlloc."))
             return
-        resum = ngettext("{} coincidència", "{} coincidències", r.total).format(r.total)
-        resum += " " + ngettext("en {} document", "en {} documents", len(r.documents)).format(len(r.documents))
+        if r.total:
+            resum = ngettext("{} coincidència", "{} coincidències", r.total).format(r.total)
+            resum += " " + ngettext("en {} document", "en {} documents", len(r.documents)).format(len(r.documents))
+        else:  # una consulta amb només NOT: documents sense res per marcar
+            resum = ngettext("{} document", "{} documents", len(r.documents)).format(len(r.documents))
         if r.retallat:
             mostrades = sum(len(d.coincidencies) for d in r.documents)
             resum += " " + _("(se n'hi mostren {})").format(mostrades)
@@ -272,7 +282,7 @@ class PanellCercaProjecte(QWidget):
             else:
                 grup = _("Manuscrit") if isinstance(e, Capitol) else nom_visible(e.grup)
                 titol, consell = e.titol, f"{grup} · {e.relatiu}"
-            pare = QTreeWidgetItem([f"{titol}  ({doc.total})"])
+            pare = QTreeWidgetItem([f"{titol}  ({doc.total})" if doc.total else titol])
             pare.setToolTip(0, consell)
             pare.setData(0, ROL_ELEMENT, e)
             f = pare.font(0)
@@ -293,7 +303,8 @@ class PanellCercaProjecte(QWidget):
         if item is None:
             return
         if item.data(0, ROL_COINCIDENCIA) is None:  # el document: la primera
-            if item.childCount() == 0:
+            if item.childCount() == 0:  # una consulta que no hi marca res: s'obre i prou
+                self.obre.emit(item.data(0, ROL_ELEMENT), self.cerca.text(), self.opcions(), -1, ves)
                 return
             item = item.child(0)
             self.llista.blockSignals(True)

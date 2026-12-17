@@ -198,6 +198,16 @@ msgstr[1] "{} capítulos compilados en {}"
 
 #: noto/cli.py
 #, python-brace-format
+msgid "No és una carpeta: {}"
+msgstr "No es una carpeta: {}"
+
+#: noto/cli.py noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "No s'entén la consulta: {}"
+msgstr "No se entiende la consulta: {}"
+
+#: noto/cli.py
+#, python-brace-format
 msgid "… se n'han mostrat {} de {}"
 msgstr "… se han mostrado {} de {}"
 
@@ -277,6 +287,18 @@ msgid "cerca a tots els capítols i fitxes"
 msgstr "busca en todos los capítulos y fichas"
 
 #: noto/cli.py
+msgid "Cerca un text o fa una consulta: AND, OR, NOT, parèntesis, \"frases\", comodins (cas*), tag:nom i camps de la capçalera (estat:esborrany, data>=1657)."
+msgstr "Busca un texto o hace una consulta: AND, OR, NOT, paréntesis, \"frases\", comodines (cas*), tag:nombre y campos de la cabecera (estat:esborrany, data>=1657)."
+
+#: noto/cli.py
+msgid "el projecte o, amb --vault, el vault"
+msgstr "el proyecto o, con --vault, el vault"
+
+#: noto/cli.py
+msgid "la carpeta és un vault d'Obsidian i no un projecte"
+msgstr "la carpeta es un vault de Obsidian y no un proyecto"
+
+#: noto/cli.py
 msgid "on es cerca (per defecte, %(default)s)"
 msgstr "dónde se busca (por defecto, %(default)s)"
 
@@ -346,6 +368,37 @@ msgstr "se necesita pandoc para exportar en este formato"
 #, python-brace-format
 msgid "pandoc ha acabat amb {}"
 msgstr "pandoc ha terminado con {}"
+
+#: noto/nucli/consulta.py
+msgid "La consulta és buida."
+msgstr "La consulta está vacía."
+
+#: noto/nucli/consulta.py
+msgid "Sobra un parèntesi de tancament."
+msgstr "Sobra un paréntesis de cierre."
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "No s'entén «{}»."
+msgstr "No se entiende «{}»."
+
+#: noto/nucli/consulta.py
+msgid "Hi ha uns parèntesis buits."
+msgstr "Hay unos paréntesis vacíos."
+
+#: noto/nucli/consulta.py
+msgid "Falta un parèntesi de tancament."
+msgstr "Falta un paréntesis de cierre."
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "Falta què cercar abans de {}."
+msgstr "Falta qué buscar antes de {}."
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "Falta què cercar després de {}."
+msgstr "Falta qué buscar después de {}."
 
 #: noto/nucli/corrector.py
 msgid "no s'ha trobat la biblioteca de Hunspell"
@@ -972,8 +1025,12 @@ msgid "Cerca a capítols i fitxes"
 msgstr "Buscar en capítulos y fichas"
 
 #: noto/ui/cerca_projecte.py
-msgid "Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles, #nom/…)"
-msgstr "Con «tag:nombre», dónde sale la etiqueta #nombre (y sus hijas, #nombre/…)"
+msgid ""
+"Cerca el text tal com s'escriu. Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles).\n"
+"Consultes: AND, OR, NOT i parèntesis (Anna AND (Delft OR Leiden) NOT carta), -paraula, \"frase exacta\", comodins (cas*, c?sa), etiquetes (tag:nom) i camps de la capçalera: estat:esborrany, estat:* (que hi sigui), data>=1657, pagines<100, autor<>Pere."
+msgstr ""
+"Busca el texto tal como se escribe. Con «tag:nombre», dónde sale la etiqueta #nombre (y sus hijas).\n"
+"Consultas: AND, OR, NOT y paréntesis (Anna AND (Delft OR Leiden) NOT carta), -palabra, \"frase exacta\", comodines (cas*, c?sa), etiquetas (tag:nombre) y campos de la cabecera: estat:esborrany, estat:* (que exista), data>=1657, paginas<100, autor<>Pere."
 
 #: noto/ui/cerca_projecte.py
 msgid "A tot el projecte"
@@ -1009,6 +1066,13 @@ msgid "en {} document"
 msgid_plural "en {} documents"
 msgstr[0] "en {} documento"
 msgstr[1] "en {} documentos"
+
+#: noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "{} document"
+msgid_plural "{} documents"
+msgstr[0] "{} documento"
+msgstr[1] "{} documentos"
 
 #: noto/ui/cerca_projecte.py
 #, python-brace-format

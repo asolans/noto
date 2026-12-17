@@ -132,6 +132,15 @@ class Cercador:
             pos = i + len(q)
         return resultats
 
+    def troba_patro(self, patro: re.Pattern) -> list[tuple[int, int]]:
+        """Les coincidències d'una expressió regular feta per al text plegat (la consulta ja
+        s'ha de plegar amb les mateixes opcions), amb les posicions del text original."""
+        resultats = []
+        for m in patro.finditer(self.plegat):
+            if m.end() > m.start():
+                resultats.append(self._original(m.start(), m.end()))
+        return resultats
+
 
 def troba(text: str, consulta: str, opcions: Opcions = Opcions()) -> list[tuple[int, int]]:
     return Cercador(text, opcions).troba(consulta)

@@ -246,6 +246,75 @@ editor se queda con la misma búsqueda, para que F3 siga por el documento. Esc v
 `tag:vestimenta` encuentra la etiqueta `#vestimenta` (y las de dentro, como
 `#vestimenta/sombreros`), en el texto y en la cabecera.
 
+### Consultas
+
+La casilla también entiende **consultas**, para encontrar documentos que cumplen varias
+condiciones a la vez, sobre todo en el vault de investigación:
+
+- `Anna AND Delft`, `Delft OR Leiden`, `NOT carta` y paréntesis:
+  `Anna AND (Delft OR Leiden) NOT carta`. Dos condiciones seguidas sin nada en medio
+  también significan `AND`, y `-carta` es `NOT carta`.
+- `"frase exacta"`, entre comillas.
+- Comodines: `cas*` (casa, casamiento…), `*mente`, `c?sa` (casa, cosa). Son palabras enteras.
+- Etiquetas: `tag:viaje -tag:hecho`.
+- Campos de la cabecera: `estat:esborrany` (lo contiene), `estat=final` (es exactamente),
+  `estat:*` (lo tiene), `NOT resum:*` (no lo tiene), `estat<>final`, y comparaciones de
+  números y de fechas: `paginas>100`, `data>=1657`, `data<1-11-1657`. Una fecha incompleta
+  solo cuenta si es seguro: `data: 1657` no es ni antes ni después del 1 de junio de 1657.
+
+Una búsqueda es una consulta cuando lleva `AND`, `OR` o `NOT` en mayúsculas, un campo con
+valor, un comodín pegado a una palabra o una `-palabra` detrás de otra; si no, se busca el texto tal cual, como siempre
+(`¿qué?` o `Nota: res` se siguen buscando tal como se escriben). Las opciones de mayúsculas,
+acentos y palabra entera también cuentan. El resultado son los documentos que encajan, con
+las condiciones que se cumplen marcadas; un documento que encaja solo por un `NOT` sale sin
+nada marcado, y al elegirlo se abre. Si la consulta no se entiende, el panel dice por qué.
+Con una consulta no se puede reemplazar.
+
+#### Ejemplos
+
+Supongamos un vault de investigación con notas de lectura como esta:
+
+```
+---
+autor: Simon Schama
+any: 1987
+tipus: libro
+estat: leido
+paginas: 698
+tags: [holanda, siglo-xvii]
+---
+# The Embarrassment of Riches
+
+La cultura holandesa del Siglo de Oro: la casa, la mesa, el comercio de Delft…
+```
+
+| Consulta | Encuentra |
+|---|---|
+| `Delft AND Leiden` | las notas que hablan de las dos ciudades |
+| `Delft OR Leiden` | las que hablan de alguna |
+| `Delft -Amsterdam` | las de Delft que no mencionan Amsterdam |
+| `"Siglo de Oro" AND (pintura OR pintores)` | la frase exacta y alguna de las dos palabras |
+| `comerc* AND puert*` | comercio, comerciantes… y puerto, puertos… |
+| `tag:holanda -tag:leido` | las etiquetadas `#holanda` (o `#holanda/…`) sin `#leido` |
+| `tipus=libro AND estat:pendiente` | los libros que aún están por leer |
+| `autor:schama` | las notas de un autor (el campo contiene «schama») |
+| `any>=1980 AND any<2000` | las obras de los años ochenta y noventa |
+| `paginas<200 tipus=articulo` | los artículos cortos |
+| `data>=1650 AND data<1-1-1660` | las notas fechadas entre 1650 y 1659 |
+| `estat:* NOT estat=leido` | las que tienen estado y no es `leido` |
+| `NOT tags:*` | las notas sin ninguna etiqueta en la cabecera, para ordenarlas |
+| `tipus:*` | las que tienen el campo `tipus`, sea cual sea |
+
+En el manuscrito funciona igual con los campos de los capítulos y las fichas: `estat=esborrany
+AND pov:Anna`, `lloc:Delft -personatges:Pere`, `objectiu>3000`.
+
+También desde la línea de órdenes, con el proyecto o directamente con un vault:
+
+```
+noto cerca ~/Libros/Delft "estat=esborrany AND pov:Anna"
+noto cerca --vault ~/Investigacion "tipus=libro AND any<1900 -tag:leido"
+```
+
 *Editar → Reemplazar en todo el proyecto…* (Ctrl+Alt+H) abre el mismo panel con una casilla
 más, *Reemplazar por*. *Reemplazarlas todas…* cambia todas las coincidencias después de
 preguntarlo. El documento abierto se puede deshacer con Ctrl+Z; de los demás queda una
@@ -325,6 +394,9 @@ actualiza los enlaces que llevaban a ellos, como Obsidian.
 Con Ctrl+clic o Mayús+clic se pueden elegir varios archivos y carpetas del vault (solo del
 vault): se pueden arrastrar juntos y, con el botón derecho, *Mover a…* los lleva a la carpeta
 que se elija y *Crear una subcarpeta con los elementos…* los reúne en una carpeta nueva.
+Para encontrar notas del vault por sus condiciones (autor, año, estado, etiquetas…), la
+búsqueda en todo el proyecto, en el ámbito *En el vault de investigación*, entiende consultas:
+véase *Buscar en todo el proyecto → Consultas*.
 Lo que se añade, se retira o cambia de nombre en el vault desde fuera (Obsidian, el gestor
 de archivos) aparece en el árbol solo, sin volver a abrir Noto.
 *Proyecto → Dejar de usar el vault* vuelve a mostrar la carpeta del proyecto.

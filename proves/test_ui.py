@@ -7214,6 +7214,56 @@ class GestioDelVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class ConsultesUI(BaseVault):
+    """Consultes al panell de cerca a tot el projecte, sobretot al vault (§16 bis)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Fonts/Llibre.md").write_text("---\nany: 1650\nestat: llegit\n---\n# Llibre\n\nText de la nota.\n",
+                                                    encoding="utf-8", newline="\n")
+        (self.vault / "Idea.md").write_text("# Idea\n\nUna idea sense capçalera.\n", encoding="utf-8", newline="\n")
+        self.tria()
+        from noto.nucli import cerca_projecte as cp
+        self.p = self.f.cerca_projecte
+        self.f.mostra_cerca_projecte(ambit=cp.VAULT)
+
+    def documents(self):
+        return [d.clau.name for d in self.p.resultat.documents]
+
+    def test_consulta_al_vault(self):
+        self.p.comenca("any<1700 AND text")
+        self.assertEqual(self.documents(), ["Llibre.md"])
+        self.assertIn("2", self.p.resum.text())
+        self.assertFalse(self.p.b_substitueix.isEnabled())
+        self.p.primera(ves=True)
+        self.assertEqual(self.f.element.cami, self.vault / "Fonts/Llibre.md")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "1650")
+        self.assertNotEqual(self.f.barra_cerca.cerca.text(), "any<1700 AND text")  # no l'entén
+
+    def test_document_sense_coincidencies(self):
+        self.p.comenca("NOT estat:*")
+        self.assertEqual(self.documents(), ["Idea.md"])
+        doc = self.p.llista.topLevelItem(0)
+        self.assertEqual((doc.text(0), doc.childCount()), ("Idea", 0))
+        self.p.primera(ves=True)  # s'obre, sense res per seleccionar
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
+        self.assertFalse(self.f.editor.textCursor().hasSelection())
+
+    def test_error(self):
+        self.p.comenca("estat:* AND (")
+        self.assertIsNotNone(self.p.resultat.error)
+        self.assertIn("parèntesi", self.p.resum.text())
+        self.assertEqual(self.p.llista.topLevelItemCount(), 0)
+
+    def test_al_projecte(self):
+        from noto.nucli import cerca_projecte as cp
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.TOT))
+        self.p.comenca("estat:* -pov:anna")
+        self.assertEqual([d.clau.relatiu for d in self.p.resultat.documents],
+                         ["manuscrit/5-proleg.md", "manuscrit/20-dolor-sit.md", "manuscrit/30-consectetur.md"])
+
+
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class IdeesUI(BaseFinestra):
     """Idea nova (Ctrl+Alt+I) i el menú contextual amb el text seleccionat (`01 - Format.md`, §20)."""
 

@@ -327,6 +327,22 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - **Etiquetes** (2026-12-13, §30): una consulta `tag:nom` (també `tag:#nom`, sense majúscules al prefix) troba l'etiqueta `#nom` i les seves filles (`#nom/…`), sense distingir majúscules, al cos i a la capçalera (`tags`, `tag`, `etiquetes`), amb les regles de §30. Les opcions (majúscules, accents, paraula sencera) no hi compten; no s'hi pot substituir, i la barra de cerca de l'editor no s'hi queda (no entén `tag:`). Funciona a tots els àmbits, el vault inclòs, i a `noto cerca`. `cerca_projecte.rangs` i `es_d_etiqueta`.
 - La CLI torna 0 si n'ha trobat alguna i 1 si no, com `grep`. Escriu `camí:línia: context` a la sortida estàndard i el recompte a la d'error.
 
+## 16 bis. Consultes
+
+`noto/nucli/consulta.py` (`es_consulta`, `analitza`, `avalua`), a través de `cerca_projecte` (el panell, tots els àmbits, el vault inclòs, i `noto cerca`, també `--vault <carpeta>`). Fase 1 de les capacitats d'askSam (2026-12-17); pensat sobretot per al vault, però és el mateix a les dues bandes.
+
+- **Quan és una consulta** (`es_consulta`): si porta `AND`, `OR` o `NOT` en majúscules com a paraula; un camp amb valor (`clau:valor`, `clau>=valor`…, la clau comença per una lletra; `http://` no ho és; `clau:"…"` també); un camp o una etiqueta negats (`-clau:`, `-tag:x`); una paraula negada darrere d'una altra condició (`Delft -Amsterdam`; `-ment` sol, no); més d'una condició si una és `tag:`; o un comodí enganxat a una paraula (`cas*`, `*ment`, `c?sa`; un `?` al final, com a `què?`, no). El que és entre cometes no compta. Si no ho és, es cerca el text tal com és (§16), perquè cap cerca de sempre canviï de sentit. `tag:nom` sola és la de §30.
+- **Sintaxi**: `NOT` (i `-` enganxat) lliga més que `AND`, i `AND` més que `OR`; dues condicions seguides són `AND`; parèntesis per agrupar. `and`, `or` i `not` en minúscules són paraules. Les frases entre cometes (`"…"`, `«…»`, `“…”`) són literals, sense comodins. Una consulta que no s'entén (parèntesis, un operador sense condició) no cerca: el panell i la CLI (codi 2) diuen per què.
+- **Paraules i frases**: les regles de §16 (opcions de majúscules, accents, paraula sencera, tipografia), a tot el text, capçalera inclosa. Amb comodins, `*` és qualsevol nombre de caràcters de paraula i `?` un de sol, i la coincidència és una paraula sencera.
+- **Etiquetes**: `tag:nom` com a §30; `tag:*` (o `tag:`), qualsevol etiqueta.
+- **Camps de la capçalera**: la clau sense distingir majúscules. Els valors són els elements de la llista o, d'un text, el text sencer i, si té comes, cada tros (`personatges: Anna, Pere`). Una condició es compleix si algun valor la compleix, menys `<>`, que vol que no n'hi hagi cap d'igual. Sense la clau (o buida), cap condició es compleix.
+  - `clau:valor`: algun valor el conté (regles de §16); amb comodins, el valor sencer (`estat:esb*`). `clau:` i `clau:*`: la clau hi és i no és buida.
+  - `clau=valor` i `clau<>valor`: igual (o no) un cop plegat; números com a números (`120` = `120.0`) i dates com a dates (`data=1657` és qualsevol dia de 1657).
+  - `>`, `<`, `>=`, `<=`: amb números si tots dos ho són (coma o punt decimal, sense separador de milers); si el valor és una data (`dates.iso`: `1657`, `1657-10`, `01/10/1657`, `1 d'octubre de 1657`), amb dates, com a intervals, i només el que és segur: `data>1657` vol dir després de tot l'any, i `data: 1657` no és ni abans ni després de `1657-06-01`; si no és ni número ni data, com a text plegat. Un número contra un valor que no ho és no es compleix.
+- **Resultat**: la unitat és el document. Torna els documents que hi encaixen, en l'ordre de sempre, i hi marca les condicions que s'hi compleixen fora de `NOT` (un camp, al valor de la línia de la clau, o a la clau si el valor va a sota); si dues comencen al mateix lloc, la més llarga, i sense encavalcar-se. Un document que hi encaixa sense res per marcar (`NOT carta`) surt sense coincidències i, en triar-lo, només s'obre (la CLI n'escriu el camí sol).
+- No s'hi pot substituir, i la barra de cerca de l'editor no s'hi queda (`cerca_projecte.es_literal`).
+- Queden per a les fases següents: proximitat i escenes com a unitat, consultes desades (a `posicions.json`) i cerca dins dels resultats, ordenació, carpetes dinàmiques i cerca difusa.
+
 ## 17. Llista de marques i revisió
 
 `noto/nucli/revisio.py`, el panell `noto/ui/revisio.py` (Marques → *Llista de marques…*, Ctrl+Alt+M) i les accions de la secció *Revisa* del menú *Marques*.

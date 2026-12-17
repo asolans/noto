@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import i18n
 from .i18n import _, ngettext
-from .nucli import cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia
+from .nucli import cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia, vault
 from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
 from .nucli.projecte import NoEsProjecte, Projecte
@@ -222,21 +222,40 @@ def _compila(args: argparse.Namespace) -> int:
 
 
 def _cerca(args: argparse.Namespace) -> int:
-    try:
-        p = Projecte.obre(args.carpeta)
-    except NoEsProjecte:
-        print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
-        return 2
     opcions = OpcionsCerca(args.majuscules, args.accents, args.paraula)
-    r = cerca_projecte.cerca(cerca_projecte.textos(p, args.ambit), args.text, opcions, maxim=args.maxim)
+    if args.vault:
+        arrel = Path(args.carpeta)
+        if not arrel.is_dir():
+            print(_("No és una carpeta: {}").format(args.carpeta), file=sys.stderr)
+            return 2
+        textos = vault.Textos(arrel).textos()
+
+        def nom(clau) -> str:
+            return clau.relative_to(arrel).as_posix()
+    else:
+        try:
+            p = Projecte.obre(args.carpeta)
+        except NoEsProjecte:
+            print(_("No és un projecte Fàbula (no hi ha projecte.md): {}").format(args.carpeta), file=sys.stderr)
+            return 2
+        textos = cerca_projecte.textos(p, args.ambit)
+
+        def nom(clau) -> str:
+            return clau.relatiu
+    r = cerca_projecte.cerca(textos, args.text, opcions, maxim=args.maxim)
+    if r.error:
+        print(_("No s'entén la consulta: {}").format(r.error), file=sys.stderr)
+        return 2
     for doc in r.documents:
+        if not doc.total:  # una consulta que hi encaixa sense marcar-hi res (`NOT …`)
+            print(nom(doc.clau))
         for c in doc.coincidencies:
-            print(f"{doc.clau.relatiu}:{c.linia}: {c.abans}{c.trobat}{c.despres}")
+            print(f"{nom(doc.clau)}:{c.linia}: {c.abans}{c.trobat}{c.despres}")
     if r.retallat:
         print(_("… se n'han mostrat {} de {}").format(args.maxim, r.total), file=sys.stderr)
     print(ngettext("{} coincidència en {} document", "{} coincidències en {} documents", r.total)
           .format(r.total, len(r.documents)), file=sys.stderr)
-    return 0 if r.total else 1
+    return 0 if r.documents else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -278,9 +297,13 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--capitols", metavar="1-3,5", help=_("només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"))
     k.set_defaults(fn=_compila)
 
-    s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"))
-    s.add_argument("carpeta")
+    s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"),
+                       description=_("Cerca un text o fa una consulta: AND, OR, NOT, parèntesis, "
+                                     "\"frases\", comodins (cas*), tag:nom i camps de la capçalera "
+                                     "(estat:esborrany, data>=1657)."))
+    s.add_argument("carpeta", help=_("el projecte o, amb --vault, el vault"))
     s.add_argument("text")
+    s.add_argument("--vault", action="store_true", help=_("la carpeta és un vault d'Obsidian i no un projecte"))
     s.add_argument("--ambit", choices=[cerca_projecte.TOT, cerca_projecte.MANUSCRIT, cerca_projecte.FITXES],
                    default=cerca_projecte.TOT, help=_("on es cerca (per defecte, %(default)s)"))
     s.add_argument("-m", "--majuscules", action="store_true", help=_("distingeix majúscules"))

@@ -10,7 +10,9 @@ cerca a memòria, amb les mateixes regles (`vault.Textos`, `01 - Format.md`, §1
 Les regles de comparació són les de la cerca al document (`cerca.py`): sense
 majúscules ni accents si no es demana i amb la tipografia unificada. Una consulta `tag:nom`
 cerca l'etiqueta `#nom` (i les seves filles, `#nom/…`) al cos i a la capçalera, amb les regles
-d'`etiquetes.py` (§30); les opcions no hi compten i no s'hi pot substituir.
+d'`etiquetes.py` (§30); les opcions no hi compten i no s'hi pot substituir. Una consulta
+(`AND`, `OR`, `NOT`, comodins, camps de la capçalera; `consulta.py`, §16 bis) torna els
+documents que hi encaixen; tampoc s'hi pot substituir.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import os
 from dataclasses import dataclass
 from typing import Iterable
 
+from . import consulta as qy
 from . import etiquetes as et
 from .cerca import Cercador, Opcions, substitueix
 from .document import Document
@@ -54,7 +57,8 @@ class ResultatDocument:
 @dataclass
 class Resultat:
     documents: list[ResultatDocument]
-    total: int
+    total: int  # coincidències: amb una consulta, un document hi pot ser sense cap
+    error: str | None = None  # la consulta no s'entén (`consulta.ErrorConsulta`)
 
     @property
     def retallat(self) -> bool:
@@ -124,10 +128,23 @@ class CercaProjecte:
         total = 0
         if not consulta:
             return Resultat(documents, 0)
+        arbre = None
+        if qy.es_consulta(consulta):
+            try:
+                arbre = qy.analitza(consulta)
+            except qy.ErrorConsulta as e:
+                return Resultat(documents, 0, str(e))
         for clau, text in textos:
-            rangs = self._rangs(clau, text, consulta, opcions)
-            if not rangs:
-                continue
+            if arbre is None:
+                rangs = self._rangs(clau, text, consulta, opcions)
+                if not rangs:
+                    continue
+            else:
+                rangs = qy.avalua(arbre, clau, text, opcions,
+                                  lambda c=clau, t=text: self._cercador(c, t, opcions),
+                                  lambda c=clau, t=text: self._etiquetes.de(c, t))
+                if rangs is None:
+                    continue
             queden = max(maxim - sum(len(d.coincidencies) for d in documents), 0)
             coincidencies = []
             linia, pos = 1, 0
@@ -191,8 +208,20 @@ def es_d_etiqueta(consulta: str) -> bool:
     return et.consulta(consulta) is not None
 
 
+def es_literal(consulta: str) -> bool:
+    """Si és un text per cercar tal com és: ni `tag:…` ni una consulta (§16 bis). Només
+    aquestes es poden substituir i les entén la barra de cerca de l'editor."""
+    return not es_d_etiqueta(consulta) and not qy.es_consulta(consulta)
+
+
 def rangs(text: str, consulta: str, opcions: Opcions = Opcions()) -> list[tuple[int, int]]:
-    """On és cada coincidència de `consulta` al text (una de text o una `tag:`)."""
+    """On és cada coincidència de `consulta` al text (una de text, una `tag:` o una
+    consulta; si el document no hi encaixa, cap)."""
+    if consulta and qy.es_consulta(consulta):
+        try:
+            return qy.avalua(qy.analitza(consulta), None, text, opcions) or []
+        except qy.ErrorConsulta:
+            return []
     etiqueta = et.consulta(consulta)
     if etiqueta is None:
         return Cercador(text, opcions).troba(consulta) if consulta else []
@@ -205,7 +234,7 @@ class NoEsPotSubstituir(Exception):
 
 def substitueix_text(text: str, consulta: str, opcions: Opcions, nou: str) -> tuple[str, int]:
     """El text amb cada coincidència de `consulta` canviada per `nou`, i quantes n'hi havia."""
-    if not consulta or es_d_etiqueta(consulta):
+    if not consulta or not es_literal(consulta):
         return text, 0
     rangs = Cercador(text, opcions).troba(consulta)
     return (substitueix(text, rangs, nou) if rangs else text), len(rangs)
