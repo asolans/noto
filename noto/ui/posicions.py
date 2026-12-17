@@ -29,6 +29,11 @@ caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pag
 `zoom` si és un PDF o una imatge), les mides dels divisors (`divisor`, `centre`) i on és el
 panell (`consulta_a_sota`, `consulta_primer`). Noto només hi comprova els tipus que fa servir.
 
+`consultes` (a part de `projectes`, perquè no surtin amb els projectes vells) són les consultes
+desades de la cerca a tot el projecte (`01 - Format.md`, §16 bis), per projecte:
+`{"consultes": {"/camí/del/projecte": [{"nom", "consulta", "ambit", "majuscules", …}]}}`
+(`cerca_projecte.ConsultaDesada`).
+
 Es guarden com a molt `MAX_PROJECTES` projectes i `MAX_FITXERS` fitxers (cursors i
 pàgines, cadascun) per projecte; els que fa més temps que no s'han fet servir surten
 primer.
@@ -173,6 +178,24 @@ class Posicions:
         self._per_escriure(projecte)["compilacio_exclosos"] = sorted(ids)
         self._desa()
 
+    def consultes(self, projecte) -> list:
+        """Les consultes desades del projecte, tal com són al fitxer (una llista de diccionaris)."""
+        self._projectes()
+        totes = self._dades.get("consultes")
+        llista = totes.get(str(projecte)) if isinstance(totes, dict) else None
+        return llista if isinstance(llista, list) else []
+
+    def recorda_consultes(self, projecte, consultes: list[dict]) -> None:
+        self._projectes()
+        totes = self._dades.get("consultes")
+        if not isinstance(totes, dict):
+            totes = self._dades["consultes"] = {}
+        if consultes:
+            totes[str(projecte)] = consultes
+        else:
+            totes.pop(str(projecte), None)
+        self._desa()
+
     def a_la_pi(self) -> dict | None:
         """El document que és a la Pi (mode esclau, `01 - Format.md`, §29), si Noto es va tancar
         sense recollir-lo: {"projecte", "cami", "titol"}, amb camins absoluts."""
@@ -227,6 +250,8 @@ class Posicions:
         if p:
             self._projectes()[str(desti)] = json.loads(json.dumps(p))
             self._desa()
+        if consultes := self.consultes(origen):
+            self.recorda_consultes(desti, json.loads(json.dumps(consultes)))
 
     def _desa(self) -> None:
         try:

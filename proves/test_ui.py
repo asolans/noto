@@ -4640,8 +4640,11 @@ class PosicioDelCursor(BaseFinestra):
         p.recorda("/a", "notes/y.md", 3)
         q = Posicions(cami)
         self.assertEqual((q.darrer("/a"), q.cursor("/a", "manuscrit/x.md")), ("notes/y.md", 10))
+        q.recorda_consultes("/a", [{"nom": "x", "consulta": "a AND b"}])
         q.copia("/a", "/b")
         self.assertEqual(Posicions(cami).cursor("/b", "notes/y.md"), 3)
+        self.assertEqual(Posicions(cami).consultes("/b"), [{"nom": "x", "consulta": "a AND b"}])
+        self.assertEqual(Posicions(cami).consultes("/c"), [])
         # Un fitxer o una carpeta moguts (el vault, §19): les posicions els segueixen.
         q.mou("/b", "notes", "arxiu/notes")
         self.assertEqual((Posicions(cami).darrer("/b"), Posicions(cami).cursor("/b", "arxiu/notes/y.md")),
@@ -7280,6 +7283,71 @@ class ConsultesUI(BaseVault):
         self.assertEqual(self.f.editor.textCursor().selectedText(), "### Consectetur")
         self.p._activa(capitol, ves=True)
         self.assertTrue(self.f.editor.textCursor().selectedText().startswith("<!-- pov: Neus"))
+
+    def test_ordre(self):
+        (self.vault / "Idea.md").write_text("---\nany: 1600\n---\nText.\n", encoding="utf-8", newline="\n")
+        self.p.comenca("any:*")
+        self.assertEqual(self.documents(), ["Llibre.md", "Idea.md"])  # l'ordre de l'arbre
+        self.p.demana_camp_ordre = lambda: "any"
+        self.p.ordre.setCurrentIndex(self.p.ordre.findData("camp:"))  # «Per un camp…»
+        self.assertEqual(self.p.ordre.currentData(), "camp:any")
+        self.assertEqual(self.documents(), ["Idea.md", "Llibre.md"])
+        self.p.b_descendent.setChecked(True)
+        self.assertEqual(self.documents(), ["Llibre.md", "Idea.md"])
+        # Si no se'n dona cap, l'ordre no canvia.
+        self.p.demana_camp_ordre = lambda: None
+        self.p.ordre.setCurrentIndex(self.p.ordre.findData("camp:"))
+        self.assertEqual(self.p.ordre.currentData(), "camp:any")
+        from noto.nucli import cerca_projecte as cp
+        self.p.ordre.setCurrentIndex(self.p.ordre.findData(cp.COINCIDENCIES))
+        self.assertTrue(self.p.b_descendent.isChecked())  # de més a menys, d'entrada
+
+    def test_refina(self):
+        self.p.comenca("nota OR idea")
+        self.assertEqual(sorted(self.documents()), ["Idea.md", "Llibre.md"])
+        self.p.comenca("estat:*")
+        self.assertTrue(self.p.b_refina.isEnabled())
+        self.p.refina()
+        self.assertTrue(self.p._fila_dins.isVisibleTo(self.p))
+        self.p.comenca("nota OR idea")
+        self.assertEqual(self.documents(), ["Llibre.md"])  # només dins dels d'abans
+        self.p.treu_refina()
+        self.assertFalse(self.p._fila_dins.isVisibleTo(self.p))
+        self.assertEqual(sorted(self.documents()), ["Idea.md", "Llibre.md"])
+        self.p.comenca("res de res")
+        self.assertFalse(self.p.b_refina.isEnabled())
+
+    def test_consultes_desades(self):
+        from noto.nucli import cerca_projecte as cp
+        self.p.paraula.setChecked(True)
+        self.p.comenca("any<1700")
+        self.p.demana_nom_consulta = lambda proposta: "Antics"
+        self.assertTrue(self.p.desa_consulta())
+        (c,) = self.p.desades()
+        self.assertEqual((c.nom, c.consulta, c.ambit, c.paraula), ("Antics", "any<1700", cp.VAULT, True))
+        # Es desen a posicions.json, per projecte.
+        self.assertEqual(self.f.posicions.consultes(self.f.projecte.arrel)[0]["nom"], "Antics")
+        # El mateix nom: pregunta abans de substituir-la.
+        self.p.comenca("estat:*")
+        preguntes = []
+        self.p.pregunta_sobreescriu_consulta = lambda nom: preguntes.append(nom) or False
+        self.assertFalse(self.p.desa_consulta())
+        self.assertEqual((preguntes, self.p.desades()[0].consulta), (["Antics"], "any<1700"))
+        # Tornar-hi: el text, l'àmbit, les opcions, i es torna a cercar.
+        self.p.paraula.setChecked(False)
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.TOT))
+        self.p.aplica_consulta(self.p.desades()[0])
+        self.assertEqual((self.p.cerca.text(), self.p.ambit.currentData()), ("any<1700", cp.VAULT))
+        self.assertTrue(self.p.paraula.isChecked())
+        self.assertEqual(self.documents(), ["Llibre.md"])
+        # El menú: desar, les desades i suprimir-ne.
+        self.p._omple_desades()
+        textos = [a.text() for a in self.p.menu_desades.actions() if a.text()]
+        self.assertIn("Antics", textos)
+        self.p.pregunta_suprimeix_consulta = lambda nom: True
+        self.assertTrue(self.p.suprimeix_desada("antics"))
+        self.assertEqual(self.p.desades(), [])
+        self.assertEqual(self.f.posicions.consultes(self.f.projecte.arrel), [])
 
     def test_al_projecte(self):
         from noto.nucli import cerca_projecte as cp

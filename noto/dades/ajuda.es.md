@@ -354,7 +354,38 @@ noto cerca ~/Libros/Delft "estat=esborrany AND pov:Anna"
 noto cerca -e ~/Libros/Delft "pov:Anna AND carta NEAR/S Pere"
 noto cerca --vault ~/Investigacion "tipus=libro AND any<1900 -tag:leido"
 noto cerca --vault ~/Investigacion "Vermeer NEAR/5 luz"
+noto cerca --vault ~/Investigacion "tipus=libro" --ordre camp:any --desc
 ```
+
+#### Ordenar, refinar y guardar consultas
+
+Debajo de las opciones está el **orden** de los documentos encontrados: el del árbol (el de
+siempre), por coincidencias (los que tienen más, primero), por título, por fecha de
+modificación (los tocados hace menos, primero) o por el valor de un campo de la cabecera
+(*Por un campo…*, que pide la clave: `any`, `data`, `autor`…). La flecha del lado (↑ ↓)
+cambia el sentido. Por campo, los números y las fechas se ordenan como tales (`1650` va antes
+que `1650-03` y que `1900`), y los documentos que no tienen el campo van siempre al final.
+
+**Refinar** hace que las búsquedas siguientes se hagan solo dentro de los documentos
+encontrados ahora, para ir estrechando paso a paso; se puede refinar más de una vez, y la ✕
+de la franja que lo indica vuelve a buscar en todas partes.
+
+La **★** guarda la consulta que hay (el texto, dónde se busca, las opciones y el orden) con un
+nombre, y la lista de las guardadas vuelve a ella con un clic. También se pueden eliminar. Se
+guardan para cada proyecto, en los datos de Noto del ordenador, no dentro del proyecto.
+
+Por ejemplo, en el vault de investigación:
+
+| Qué se quiere | Cómo |
+|---|---|
+| los libros, del más nuevo al más antiguo | `tipus=libro`, orden *Por campo: any* con ↓ |
+| las notas que mencionan más veces a Vermeer | `Vermeer`, orden *Por coincidencias* |
+| lo que se ha tocado esta semana sobre Delft | `Delft`, orden *Por fecha de modificación* |
+| ir estrechando | `tag:holanda`, **Refinar**, después `pintura`, **Refinar**, después `Vermeer NEAR/S luz` |
+| tener a mano las lecturas pendientes | `tipus:* estat=pendiente`, **★ → Guardar la consulta…** «Por leer» |
+
+En el manuscrito, guardar `NOT data:*` *Por escenas* (con el nombre «Escenas sin fecha») da una
+lista de trabajo que se puede volver a mirar siempre que haga falta.
 
 *Editar → Reemplazar en todo el proyecto…* (Ctrl+Alt+H) abre el mismo panel con una casilla
 más, *Reemplazar por*. *Reemplazarlas todas…* cambia todas las coincidencias después de

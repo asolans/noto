@@ -345,7 +345,38 @@ noto cerca ~/Llibres/Delft "estat=esborrany AND pov:Anna"
 noto cerca -e ~/Llibres/Delft "pov:Anna AND carta NEAR/S Pere"
 noto cerca --vault ~/Recerca "tipus=llibre AND any<1900 -tag:llegit"
 noto cerca --vault ~/Recerca "Vermeer NEAR/5 llum"
+noto cerca --vault ~/Recerca "tipus=llibre" --ordre camp:any --desc
 ```
+
+#### Ordenar, refinar i desar consultes
+
+Sota les opcions hi ha l'**ordre** dels documents trobats: el de l'arbre (el de sempre), per
+coincidències (els que en tenen més, primer), per títol, per data de modificació (els tocats
+fa menys, primer) o pel valor d'un camp de la capçalera (*Per un camp…*, que demana la clau:
+`any`, `data`, `autor`…). La fletxa del costat (↑ ↓) en canvia el sentit. Pel camp, els
+números i les dates s'ordenen com a tals (`1650` va abans que `1650-03` i que `1900`), i els
+documents que no tenen el camp van sempre al final.
+
+**Refina** fa que les cerques següents es facin només dins dels documents trobats ara, per
+anar estrenyent pas a pas; es pot refinar més d'una vegada, i la ✕ de la franja que ho diu
+torna a cercar a tot arreu.
+
+La **★** desa la consulta que hi ha (el text, on es cerca, les opcions i l'ordre) amb un nom,
+i la llista de les desades hi torna amb un clic. També s'hi poden suprimir. Es desen per a
+cada projecte, a les dades de Noto de l'ordinador, no dins del projecte.
+
+Per exemple, al vault de recerca:
+
+| Què es vol | Com |
+|---|---|
+| els llibres, del més nou al més antic | `tipus=llibre`, ordre *Per camp: any* amb ↓ |
+| les notes que esmenten més vegades Vermeer | `Vermeer`, ordre *Per coincidències* |
+| el que s'ha tocat aquesta setmana sobre Delft | `Delft`, ordre *Per data de modificació* |
+| anar estrenyent | `tag:holanda`, **Refina**, després `pintura`, **Refina**, després `Vermeer NEAR/S llum` |
+| tenir a mà les lectures pendents | `tipus:* estat=pendent`, **★ → Desa la consulta…** «Per llegir» |
+
+Al manuscrit, desar `NOT data:*` *Per escenes* (amb el nom «Escenes sense data») dona una
+llista de feina que es pot tornar a mirar sempre que calgui.
 
 *Edita → Substitueix a tot el projecte…* (Ctrl+Alt+H) obre el mateix panell amb una casella
 més, *Substitueix per*. *Substitueix-les totes…* canvia totes les coincidències després de

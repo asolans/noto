@@ -242,10 +242,15 @@ def _cerca(args: argparse.Namespace) -> int:
 
         def nom(clau) -> str:
             return clau.relatiu
+    if not cerca_projecte.es_ordre(args.ordre):
+        print(_("Ordre desconegut: {} (arbre, coincidencies, titol, modificat o camp:clau)").format(args.ordre),
+              file=sys.stderr)
+        return 2
     r = cerca_projecte.cerca(textos, args.text, opcions, maxim=args.maxim)
     if r.error:
         print(_("No s'entén la consulta: {}").format(r.error), file=sys.stderr)
         return 2
+    r.documents = cerca_projecte.ordena(r.documents, args.ordre, args.desc)
     for doc in r.documents:
         if not doc.total:  # una consulta que hi encaixa sense marcar-hi res (`NOT …`)
             print(nom(doc.clau))
@@ -312,6 +317,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("-p", "--paraula", action="store_true", help=_("només paraules senceres"))
     s.add_argument("-e", "--escenes", action="store_true",
                    help=_("amb una consulta, cada escena del manuscrit per separat (amb els camps heretats del capítol)"))
+    s.add_argument("-o", "--ordre", default=cerca_projecte.ARBRE, metavar="ORDRE",
+                   help=_("ordre dels documents: arbre, coincidencies, titol, modificat o camp:clau "
+                          "(per defecte, %(default)s)"))
+    s.add_argument("-d", "--desc", action="store_true", help=_("en ordre descendent"))
     s.add_argument("-n", "--maxim", type=int, default=cerca_projecte.MAXIM_PER_DEFECTE,
                    help=_("quantes se'n mostren com a molt (per defecte, %(default)s)"))
     s.set_defaults(fn=_cerca)

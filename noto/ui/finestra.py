@@ -358,6 +358,10 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.obre.connect(self._obre_coincidencia)
         self.cerca_projecte.tanca.connect(self.tanca_cerca_projecte)
         self.cerca_projecte.substitueix.connect(self.substitueix_al_projecte)
+        self.cerca_projecte.llegeix_desades = \
+            lambda: self.posicions.consultes(self.projecte.arrel) if self.projecte is not None else []
+        self.cerca_projecte.escriu_desades = \
+            lambda dades: self.projecte is not None and self.posicions.recorda_consultes(self.projecte.arrel, dades)
         self.marques = PanellMarques()
         self.marques.font_textos = self._textos_de_marques
         self.marques.obre.connect(self._obre_marca)

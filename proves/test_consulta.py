@@ -293,6 +293,79 @@ class AlProjecte(unittest.TestCase):
         self.assertEqual(cp.substitueix_text(FITXA, "cas*", Opcions(), "pis"), (FITXA, 0))
 
 
+def doc(clau, text, total=1):
+    return cp.ResultatDocument(clau, text, [], total)
+
+
+class Ordenar(unittest.TestCase):
+    def setUp(self):
+        self.docs = [doc("b", "---\nany: 1900\nautor: Puig\n---\n", 3),
+                     doc("a", "---\nany: 1650\n---\n", 1),
+                     doc("c", "sense capçalera", 2),
+                     doc("d", "---\nany: 1650-03\nautor: àlvarez\n---\n", 3)]
+
+    def claus(self, ordre, descendent=False):
+        return [d.clau for d in cp.ordena(self.docs, ordre, descendent)]
+
+    def test_arbre_i_coincidencies(self):
+        self.assertEqual(self.claus(cp.ARBRE), ["b", "a", "c", "d"])
+        self.assertEqual(self.claus(cp.ARBRE, True), ["d", "c", "a", "b"])
+        self.assertEqual(self.claus(cp.COINCIDENCIES, True), ["b", "d", "c", "a"])  # els iguals, com a l'arbre
+        self.assertEqual(self.claus(cp.TITOL), ["a", "b", "c", "d"])
+
+    def test_per_camp(self):
+        # Números i dates junts: 1650 (número) < 1650-03 (data) < 1900; sense el camp, al final.
+        self.assertEqual(self.claus("camp:any"), ["a", "d", "b", "c"])
+        self.assertEqual(self.claus("camp:ANY", True), ["b", "d", "a", "c"])
+        self.assertEqual(self.claus("camp:autor"), ["d", "b", "a", "c"])  # sense accents ni majúscules
+        self.assertEqual(self.claus("camp:res"), ["b", "a", "c", "d"])
+        self.assertEqual(self.claus("desconegut"), ["b", "a", "c", "d"])
+
+    def test_valors(self):
+        self.assertLess(cp.valor_per_ordenar("9"), cp.valor_per_ordenar("10"))
+        self.assertLess(cp.valor_per_ordenar("1657-01"), cp.valor_per_ordenar("1657-02-01"))
+        self.assertLess(cp.valor_per_ordenar("1657"), cp.valor_per_ordenar("1657-12-31"))
+        self.assertLess(cp.valor_per_ordenar("1657-12-31"), cp.valor_per_ordenar("1658"))
+        self.assertLess(cp.valor_per_ordenar("99999"), cp.valor_per_ordenar("abc"))  # el text, després
+        self.assertLess(cp.valor_per_ordenar("Abril"), cp.valor_per_ordenar("bosc"))
+        self.assertEqual(cp.valor_per_ordenar(["Anna", "Pere"]), cp.valor_per_ordenar("Anna"))
+        self.assertIsNone(cp.valor_per_ordenar(None))
+        self.assertIsNone(cp.valor_per_ordenar(""))
+
+    def test_es_ordre(self):
+        for o in (*cp.ORDRES, "camp:any"):
+            self.assertTrue(cp.es_ordre(o), o)
+        for o in ("camp:", "camp: ", "res", ""):
+            self.assertFalse(cp.es_ordre(o), o)
+
+
+class Desades(unittest.TestCase):
+    def test_dict(self):
+        c = cp.ConsultaDesada("Llibres", "tipus=llibre", cp.VAULT, paraula=True, escenes=True,
+                              ordre="camp:any", descendent=True)
+        self.assertEqual(cp.ConsultaDesada.de_dict(c.a_dict()), c)
+        self.assertEqual(c.opcions(), Opcions(paraula=True, escenes=True))
+
+    def test_valors_dolents(self):
+        self.assertIsNone(cp.ConsultaDesada.de_dict({"nom": " ", "consulta": "x"}))
+        self.assertIsNone(cp.ConsultaDesada.de_dict({"nom": "a"}))
+        self.assertIsNone(cp.ConsultaDesada.de_dict("x"))
+        c = cp.ConsultaDesada.de_dict({"nom": " a ", "consulta": "x", "ambit": "lluna", "ordre": "res",
+                                       "paraula": "sí", "escenes": True})
+        self.assertEqual((c.nom, c.ambit, c.ordre, c.paraula, c.escenes), ("a", cp.TOT, cp.ARBRE, False, True))
+
+    def test_llista(self):
+        dades = [{"nom": "A", "consulta": "1"}, {"nom": "a", "consulta": "2"}, None, {"nom": "B", "consulta": "3"}]
+        desades = cp.llegeix_desades(dades)
+        self.assertEqual([(c.nom, c.consulta) for c in desades], [("A", "1"), ("B", "3")])
+        self.assertEqual(cp.llegeix_desades("no"), [])
+        nova = cp.desa_consulta(desades, cp.ConsultaDesada("b", "4"))  # substitueix, al seu lloc
+        self.assertEqual([(c.nom, c.consulta) for c in nova], [("A", "1"), ("b", "4")])
+        nova = cp.desa_consulta(nova, cp.ConsultaDesada("C", "5"))
+        self.assertEqual([c.nom for c in nova], ["A", "b", "C"])
+        self.assertEqual([c.nom for c in cp.suprimeix_consulta(nova, "B")], ["A", "C"])
+
+
 class LiniaDOrdres(AmbCopia):
     def executa(self, *args):
         sortida, errors = io.StringIO(), io.StringIO()
@@ -329,6 +402,18 @@ class LiniaDOrdres(AmbCopia):
         self.assertEqual([text[a:b] for a, b in rangs],
                          ["<!-- pov: Neus; lloc: El pou; data: 1936-07-19; estat: esborrany -->"])
         self.assertEqual(cp.rangs(text, "pov:Neus", Opcions(escenes=True)), [])  # no és un capítol
+
+    def test_ordre(self):
+        codi, sortida, _e = self.executa(self.projecte, "estat:*", "--ordre", "camp:estat")
+        self.assertEqual(codi, 0)
+        self.assertEqual([l.split(":")[0] for l in sortida.splitlines()],
+                         ["manuscrit/30-consectetur.md", "manuscrit/5-proleg.md", "manuscrit/20-dolor-sit.md",
+                          "manuscrit/10-lorem-ipsum.md"])
+        _c, sortida, _e = self.executa(self.projecte, "estat:*", "-o", "camp:estat", "--desc")
+        self.assertEqual(sortida.splitlines()[0].split(":")[0], "manuscrit/10-lorem-ipsum.md")
+        codi, _s, errors = self.executa(self.projecte, "x", "-o", "res")
+        self.assertEqual(codi, 2)
+        self.assertIn("res", errors)
 
     def test_vault(self):
         vault = self.tmp / "vault"

@@ -17,7 +17,10 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QMenu,
+    QMessageBox,
     QLineEdit,
     QPushButton,
     QStyle,
@@ -105,6 +108,11 @@ class PanellCercaProjecte(QWidget):
         super().__init__(parent)
         self.font_textos: Font | None = None
         self.vault: Path | None = None
+        # Les consultes desades del projecte (diccionaris, `cp.ConsultaDesada`): les dona i
+        # les desa la finestra (`posicions.json`).
+        self.llegeix_desades: Callable[[], list] | None = None
+        self.escriu_desades: Callable[[list], None] | None = None
+        self.dins: set | None = None  # «Refina»: només es cerca en aquests documents
         self._cerca = cp.CercaProjecte()
         self.resultat: cp.Resultat | None = None
 
@@ -157,6 +165,39 @@ class PanellCercaProjecte(QWidget):
         self.resum = QLabel()
         self.resum.setWordWrap(True)
 
+        # Ordre dels resultats, cercar dins dels resultats i consultes desades (fase 3).
+        self.ordre = QComboBox(toolTip=_("Ordre dels documents trobats"))
+        for text, ordre in ((_("Ordre de l'arbre"), cp.ARBRE), (_("Per coincidències"), cp.COINCIDENCIES),
+                            (_("Per títol"), cp.TITOL), (_("Per data de modificació"), cp.MODIFICAT),
+                            (_("Per un camp…"), cp.PREFIX_CAMP)):
+            self.ordre.addItem(text, ordre)
+        self._ordre_abans = 0
+        self.b_descendent = QToolButton(checkable=True, autoRaise=True)
+        self.b_refina = QToolButton(text=_("Refina"), autoRaise=True, toolTip=_(
+            "Les cerques següents es fan només dins dels documents trobats ara"))
+        self.b_refina.clicked.connect(self.refina)
+        self.b_desades = QToolButton(text="★", autoRaise=True, toolTip=_("Consultes desades"))
+        self.b_desades.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.menu_desades = QMenu(self.b_desades)
+        self.menu_desades.aboutToShow.connect(self._omple_desades)
+        self.b_desades.setMenu(self.menu_desades)
+        eines = QHBoxLayout()
+        eines.setContentsMargins(0, 0, 0, 0)
+        eines.addWidget(self.ordre, 1)
+        eines.addWidget(self.b_descendent)
+        eines.addWidget(self.b_refina)
+        eines.addWidget(self.b_desades)
+        self.etiqueta_dins = QLabel()
+        self.etiqueta_dins.setWordWrap(True)
+        b_treu = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a cercar a tot arreu"))
+        b_treu.clicked.connect(self.treu_refina)
+        self._fila_dins = QWidget()
+        fila_dins = QHBoxLayout(self._fila_dins)
+        fila_dins.setContentsMargins(0, 0, 0, 0)
+        fila_dins.addWidget(self.etiqueta_dins, 1)
+        fila_dins.addWidget(b_treu)
+        self._fila_dins.hide()
+
         self.llista = QTreeWidget()
         self.llista.setHeaderHidden(True)
         self.llista.setRootIsDecorated(True)
@@ -174,6 +215,8 @@ class PanellCercaProjecte(QWidget):
         capsa.addWidget(self.ambit)
         capsa.addLayout(opcions)
         capsa.addLayout(fila)
+        capsa.addLayout(eines)
+        capsa.addWidget(self._fila_dins)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
 
@@ -183,6 +226,9 @@ class PanellCercaProjecte(QWidget):
         self.ambit.currentIndexChanged.connect(self.refes)
         for c in (self.majuscules, self.accents, self.paraula, self.escenes):
             c.toggled.connect(self.refes)
+        self.ordre.currentIndexChanged.connect(self._ordre_canviat)
+        self.b_descendent.toggled.connect(self._descendent_canviat)
+        self._descendent_canviat(False)
         self.cerca.installEventFilter(self)
         self.substitucio.installEventFilter(self)
         self.llista.installEventFilter(self)
@@ -228,8 +274,10 @@ class PanellCercaProjecte(QWidget):
         self.substitueix.emit(self.cerca.text(), self.opcions(), self.substitucio.text(), self.ambit.currentData())
 
     def oblida(self) -> None:
-        """S'ha obert un altre projecte: fora resultats i memòria cau."""
+        """S'ha obert un altre projecte: fora resultats, memòria cau i «Refina»."""
         self._cerca.oblida()
+        self.dins = None
+        self._fila_dins.hide()
         self.resultat = None
         self.llista.clear()
         self.resum.clear()
@@ -265,6 +313,7 @@ class PanellCercaProjecte(QWidget):
 
     def _refes(self, escrivint: bool = False) -> None:
         self._actualitza_escenes()  # l'àmbit pot haver canviat sense senyal (`comenca`)
+        self.b_refina.setEnabled(False)
         self._t_cerca.stop()
         consulta = self.cerca.text()
         self.llista.clear()
@@ -274,7 +323,11 @@ class PanellCercaProjecte(QWidget):
             return
         textos = self.font_textos(self.ambit.currentData(), escrivint)
         self._cerca.oblida(e for e, _t in textos)
+        if self.dins is not None:
+            textos = [(e, t) for e, t in textos if e in self.dins]
         self.resultat = r = self._cerca.cerca(textos, consulta, self.opcions())
+        r.documents = cp.ordena(r.documents, self.ordre.currentData(), self.b_descendent.isChecked())
+        self.b_refina.setEnabled(bool(r.documents))
         if r.error:
             self.resum.setText(_("No s'entén la consulta: {}").format(r.error))
             return
@@ -321,6 +374,155 @@ class PanellCercaProjecte(QWidget):
             pare.setExpanded(True)
             for k in range(pare.childCount()):
                 pare.child(k).setExpanded(True)
+
+    # -- ordre (fase 3)
+
+    def _ordre_canviat(self, index: int) -> None:
+        ordre = self.ordre.itemData(index)
+        if ordre == cp.PREFIX_CAMP:  # «Per un camp…»: quin
+            clau = self.demana_camp_ordre()
+            if not clau:
+                self.ordre.blockSignals(True)
+                self.ordre.setCurrentIndex(self._ordre_abans)
+                self.ordre.blockSignals(False)
+                return
+            self.posa_ordre(cp.PREFIX_CAMP + clau.strip(), self.b_descendent.isChecked())
+            return
+        self._ordre_abans = index
+        # Les coincidències i la data, de més a menys; la resta, de menys a més.
+        self.b_descendent.blockSignals(True)
+        self.b_descendent.setChecked(ordre in (cp.COINCIDENCIES, cp.MODIFICAT))
+        self.b_descendent.blockSignals(False)
+        self._descendent_canviat(self.b_descendent.isChecked(), refes=False)
+        self.refes()
+
+    def _descendent_canviat(self, descendent: bool, refes: bool = True) -> None:
+        self.b_descendent.setText("↓" if descendent else "↑")
+        self.b_descendent.setToolTip(_("De més a menys (descendent)") if descendent
+                                     else _("De menys a més (ascendent)"))
+        if refes:
+            self.refes()
+
+    def posa_ordre(self, ordre: str, descendent: bool = False) -> None:
+        """Ordena els resultats per `ordre` (`cp.ORDRES` o `camp:clau`, que s'afegeix a la llista)."""
+        if not cp.es_ordre(ordre):
+            ordre = cp.ARBRE
+        index = self.ordre.findData(ordre)
+        if index < 0:  # un camp nou: abans de «Per un camp…»
+            index = self.ordre.count() - 1
+            self.ordre.insertItem(index, _("Per camp: {}").format(ordre[len(cp.PREFIX_CAMP):]), ordre)
+        for w in (self.ordre, self.b_descendent):
+            w.blockSignals(True)
+        self.ordre.setCurrentIndex(index)
+        self.b_descendent.setChecked(descendent)
+        for w in (self.ordre, self.b_descendent):
+            w.blockSignals(False)
+        self._ordre_abans = index
+        self._descendent_canviat(descendent)
+
+    def demana_camp_ordre(self) -> str | None:
+        clau, ok = QInputDialog.getText(self, _("Ordena per un camp"),
+                                        _("Clau de la capçalera (any, data, estat, autor…):"))
+        return clau.strip() if ok and clau.strip() else None
+
+    # -- refinar (fase 3)
+
+    def refina(self) -> None:
+        """Les cerques següents, només dins dels documents trobats ara (es pot tornar a refinar)."""
+        r = self.resultat
+        if not r or not r.documents:
+            return
+        self.dins = {d.clau for d in r.documents}
+        n = len(self.dins)
+        self.etiqueta_dins.setText(ngettext("Només dins d'{} document trobat abans",
+                                            "Només dins dels {} documents trobats abans", n).format(n))
+        self._fila_dins.show()
+        self.cerca.setFocus()
+        self.cerca.selectAll()
+
+    def treu_refina(self) -> None:
+        self.dins = None
+        self._fila_dins.hide()
+        self.refes()
+
+    # -- consultes desades (fase 3)
+
+    def desades(self) -> list[cp.ConsultaDesada]:
+        return cp.llegeix_desades(self.llegeix_desades() if self.llegeix_desades else [])
+
+    def actual(self, nom: str = "") -> cp.ConsultaDesada:
+        """La consulta del panell com està ara, per desar-la."""
+        o = self.opcions()
+        return cp.ConsultaDesada(nom, self.cerca.text(), self.ambit.currentData(), o.majuscules, o.accents,
+                                 o.paraula, self.escenes.isChecked(), self.ordre.currentData(),
+                                 self.b_descendent.isChecked())
+
+    def _omple_desades(self) -> None:
+        m = self.menu_desades
+        m.clear()
+        a = m.addAction(_("Desa la consulta…"), self.desa_consulta)
+        a.setEnabled(bool(self.cerca.text().strip()) and self.escriu_desades is not None)
+        desades = self.desades()
+        if not desades:
+            return
+        m.addSeparator()
+        for c in desades:
+            accio = m.addAction(c.nom, lambda c=c: self.aplica_consulta(c))
+            accio.setToolTip(c.consulta)
+        m.setToolTipsVisible(True)
+        m.addSeparator()
+        suprimeix = m.addMenu(_("Suprimeix"))
+        for c in desades:
+            suprimeix.addAction(c.nom, lambda nom=c.nom: self.suprimeix_desada(nom))
+
+    def desa_consulta(self) -> bool:
+        """Desa la consulta del panell amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
+        if not self.cerca.text().strip() or self.escriu_desades is None:
+            return False
+        nom = self.demana_nom_consulta(self.cerca.text().strip()[:40])
+        if not nom:
+            return False
+        desades = self.desades()
+        if any(c.nom.casefold() == nom.casefold() for c in desades) and not self.pregunta_sobreescriu_consulta(nom):
+            return False
+        self.escriu_desades([c.a_dict() for c in cp.desa_consulta(desades, self.actual(nom))])
+        return True
+
+    def aplica_consulta(self, c: cp.ConsultaDesada) -> None:
+        """Torna a fer una consulta desada: el text, l'àmbit (si hi és), les opcions i l'ordre."""
+        for w in (self.ambit, self.majuscules, self.accents, self.paraula, self.escenes, self.cerca):
+            w.blockSignals(True)
+        if self.ambit.findData(c.ambit) >= 0:
+            self.ambit.setCurrentIndex(self.ambit.findData(c.ambit))
+        self.majuscules.setChecked(c.majuscules)
+        self.accents.setChecked(c.accents)
+        self.paraula.setChecked(c.paraula)
+        self.escenes.setChecked(c.escenes)
+        self.cerca.setText(c.consulta)
+        for w in (self.ambit, self.majuscules, self.accents, self.paraula, self.escenes, self.cerca):
+            w.blockSignals(False)
+        self.posa_ordre(c.ordre, c.descendent)  # també torna a cercar
+        self.cerca.setFocus()
+
+    def suprimeix_desada(self, nom: str) -> bool:
+        if self.escriu_desades is None or not self.pregunta_suprimeix_consulta(nom):
+            return False
+        self.escriu_desades([c.a_dict() for c in cp.suprimeix_consulta(self.desades(), nom)])
+        return True
+
+    def demana_nom_consulta(self, proposta: str) -> str | None:
+        nom, ok = QInputDialog.getText(self, _("Desa la consulta"), _("Nom de la consulta:"), text=proposta)
+        return nom.strip() if ok and nom.strip() else None
+
+    def pregunta_sobreescriu_consulta(self, nom: str) -> bool:
+        return QMessageBox.question(self, _("Desa la consulta"),
+                                    _("Ja hi ha una consulta «{}». Vols substituir-la?").format(nom)) \
+            == QMessageBox.StandardButton.Yes
+
+    def pregunta_suprimeix_consulta(self, nom: str) -> bool:
+        return QMessageBox.question(self, _("Suprimeix la consulta"),
+                                    _("Vols suprimir la consulta desada «{}»?").format(nom)) \
+            == QMessageBox.StandardButton.Yes
 
     # -- navegació
 

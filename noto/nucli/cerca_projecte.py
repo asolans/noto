@@ -19,12 +19,14 @@ cada escena es mira per separat (§16 bis): les coincidències diuen de quina es
 from __future__ import annotations
 
 import os
+from datetime import date
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Iterable
 
 from . import consulta as qy
 from . import etiquetes as et
-from .cerca import Cercador, Opcions, substitueix
+from .cerca import Cercador, Opcions, plega, substitueix
 from .document import Document
 from .projecte import Capitol, Element, Projecte
 
@@ -278,3 +280,136 @@ def substitueix_element(element: Element, consulta: str, opcions: Opcions, nou: 
     element.document = Document.de_text(text.replace("\n", "\r\n") if crlf else text)
     element.desa()
     return n
+
+
+# ------------------------------------------------------------ ordenar (§16 bis, fase 3)
+
+ARBRE, COINCIDENCIES, TITOL, MODIFICAT = "arbre", "coincidencies", "titol", "modificat"
+ORDRES = (ARBRE, COINCIDENCIES, TITOL, MODIFICAT)
+PREFIX_CAMP = "camp:"  # `camp:any`: pel valor del camp de la capçalera
+
+
+def es_ordre(ordre: str) -> bool:
+    """Si és un dels ordres que s'entenen (`ORDRES` o `camp:clau`)."""
+    return ordre in ORDRES or (ordre.startswith(PREFIX_CAMP) and bool(ordre[len(PREFIX_CAMP):].strip()))
+
+
+def titol_de(clau: object) -> str:
+    """El títol d'un document: el de l'element o, d'una nota del vault, el nom del fitxer."""
+    titol = getattr(clau, "titol", None)
+    if isinstance(titol, str):
+        return titol
+    return Path(clau).stem if isinstance(clau, (str, os.PathLike)) else str(clau)
+
+
+def _modificat(clau: object) -> int:
+    cami = getattr(clau, "cami", clau)
+    try:
+        return os.stat(cami).st_mtime_ns
+    except (OSError, TypeError):
+        return 0
+
+
+def valor_per_ordenar(valor) -> tuple | None:
+    """La clau per ordenar un valor de camp: els números com a números, les dates pel primer
+    dia (com un any amb decimals, comparables amb els anys escrits com a número) i la resta
+    com a text plegat, després. None si no n'hi ha."""
+    elements = qy._elements(valor)
+    if not elements:
+        return None
+    v = elements[0].strip()  # d'una llista, el primer
+    n = qy._numero(v)
+    if n is not None:
+        return (0, n, "")
+    iv = qy.interval(v)
+    if iv is not None:
+        # Com un any amb decimals, perquè `1650` (un número) i `1650-03` s'ordenin junts.
+        dia = date.fromordinal(iv[0])
+        return (0, dia.year + (dia.timetuple().tm_yday - 1) / 366, "")
+    return (1, 0.0, plega(v, Opcions())[0])
+
+
+def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bool = False) -> list[ResultatDocument]:
+    """Els documents en un altre ordre: el de l'arbre (com es cerquen), per nombre de
+    coincidències, per títol, per data de modificació del fitxer o pel valor d'un camp
+    (`camp:clau`). Els iguals es queden en l'ordre de l'arbre; amb un camp, els que no el
+    tenen van al final, també en ordre descendent."""
+    if ordre == ARBRE or not es_ordre(ordre):
+        return list(reversed(documents)) if descendent else list(documents)
+    if ordre == COINCIDENCIES:
+        return sorted(documents, key=lambda d: d.total, reverse=descendent)
+    if ordre == TITOL:
+        return sorted(documents, key=lambda d: plega(titol_de(d.clau), Opcions())[0], reverse=descendent)
+    if ordre == MODIFICAT:
+        return sorted(documents, key=lambda d: _modificat(d.clau), reverse=descendent)
+    clau = ordre[len(PREFIX_CAMP):].strip().casefold()
+    amb, sense = [], []
+    for d in documents:
+        valor = next((c.valor for c in qy.camps_de_capcalera(d.text) if c.clau.casefold() == clau), None)
+        k = valor_per_ordenar(valor)
+        (sense if k is None else amb).append((k, d))
+    amb.sort(key=lambda x: x[0], reverse=descendent)
+    return [d for _k, d in amb] + [d for _k, d in sense]
+
+
+# ------------------------------------------------------------ consultes desades (fase 3)
+
+
+@dataclass
+class ConsultaDesada:
+    """Una consulta amb nom, per tornar-hi: el text, on, les opcions i l'ordre. Es desen per
+    projecte, a les dades de l'usuari (`posicions.json`, P3)."""
+    nom: str
+    consulta: str
+    ambit: str = TOT
+    majuscules: bool = False
+    accents: bool = False
+    paraula: bool = False
+    escenes: bool = False
+    ordre: str = ARBRE
+    descendent: bool = False
+
+    def opcions(self) -> Opcions:
+        return Opcions(self.majuscules, self.accents, self.paraula, self.escenes)
+
+    def a_dict(self) -> dict:
+        return {"nom": self.nom, "consulta": self.consulta, "ambit": self.ambit,
+                "majuscules": self.majuscules, "accents": self.accents, "paraula": self.paraula,
+                "escenes": self.escenes, "ordre": self.ordre, "descendent": self.descendent}
+
+    @classmethod
+    def de_dict(cls, d) -> "ConsultaDesada | None":
+        """La consulta d'un diccionari desat, o None si no és vàlid (el que no s'entén, per defecte)."""
+        if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not d["nom"].strip() \
+                or not isinstance(d.get("consulta"), str):
+            return None
+        bools = {k: d.get(k) is True for k in ("majuscules", "accents", "paraula", "escenes", "descendent")}
+        ambit = d.get("ambit") if d.get("ambit") in (TOT, MANUSCRIT, FITXES, VAULT) else TOT
+        ordre = d.get("ordre") if isinstance(d.get("ordre"), str) and es_ordre(d["ordre"]) else ARBRE
+        return cls(d["nom"].strip(), d["consulta"], ambit, ordre=ordre, **bools)
+
+
+def llegeix_desades(dades) -> list[ConsultaDesada]:
+    """Les consultes desades d'una llista de diccionaris, sense les que no són vàlides ni noms repetits."""
+    resultat, noms = [], set()
+    for d in dades if isinstance(dades, list) else []:
+        c = ConsultaDesada.de_dict(d)
+        if c is not None and c.nom.casefold() not in noms:
+            noms.add(c.nom.casefold())
+            resultat.append(c)
+    return resultat
+
+
+def desa_consulta(desades: list[ConsultaDesada], nova: ConsultaDesada) -> list[ConsultaDesada]:
+    """La llista amb `nova`: si ja n'hi havia una amb el mateix nom (sense majúscules), la
+    substitueix al seu lloc; si no, va al final."""
+    resultat = list(desades)
+    for i, c in enumerate(resultat):
+        if c.nom.casefold() == nova.nom.casefold():
+            resultat[i] = nova
+            return resultat
+    return resultat + [nova]
+
+
+def suprimeix_consulta(desades: list[ConsultaDesada], nom: str) -> list[ConsultaDesada]:
+    return [c for c in desades if c.nom.casefold() != nom.casefold()]

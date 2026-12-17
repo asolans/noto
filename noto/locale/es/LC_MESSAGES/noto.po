@@ -201,6 +201,11 @@ msgstr[1] "{} capítulos compilados en {}"
 msgid "No és una carpeta: {}"
 msgstr "No es una carpeta: {}"
 
+#: noto/cli.py
+#, python-brace-format
+msgid "Ordre desconegut: {} (arbre, coincidencies, titol, modificat o camp:clau)"
+msgstr "Orden desconocido: {} (arbre, coincidencies, titol, modificat o camp:clave)"
+
 #: noto/cli.py noto/ui/cerca_projecte.py
 #, python-brace-format
 msgid "No s'entén la consulta: {}"
@@ -317,6 +322,14 @@ msgstr "solo palabras completas"
 #: noto/cli.py
 msgid "amb una consulta, cada escena del manuscrit per separat (amb els camps heretats del capítol)"
 msgstr "con una consulta, cada escena del manuscrito por separado (con los campos heredados del capítulo)"
+
+#: noto/cli.py
+msgid "ordre dels documents: arbre, coincidencies, titol, modificat o camp:clau (per defecte, %(default)s)"
+msgstr "orden de los documentos: arbre, coincidencies, titol, modificat o camp:clave (por defecto, %(default)s)"
+
+#: noto/cli.py
+msgid "en ordre descendent"
+msgstr "en orden descendente"
 
 #: noto/cli.py
 msgid "quantes se'n mostren com a molt (per defecte, %(default)s)"
@@ -1077,6 +1090,46 @@ msgid "A tots els documents trobats (capçalera inclosa), després de preguntar-
 msgstr "En todos los documentos encontrados (cabecera incluida), después de preguntarlo. Los capítulos cerrados se dejan; el documento abierto se puede deshacer con Ctrl+Z."
 
 #: noto/ui/cerca_projecte.py
+msgid "Ordre dels documents trobats"
+msgstr "Orden de los documentos encontrados"
+
+#: noto/ui/cerca_projecte.py
+msgid "Ordre de l'arbre"
+msgstr "Orden del árbol"
+
+#: noto/ui/cerca_projecte.py
+msgid "Per coincidències"
+msgstr "Por coincidencias"
+
+#: noto/ui/cerca_projecte.py
+msgid "Per títol"
+msgstr "Por título"
+
+#: noto/ui/cerca_projecte.py
+msgid "Per data de modificació"
+msgstr "Por fecha de modificación"
+
+#: noto/ui/cerca_projecte.py
+msgid "Per un camp…"
+msgstr "Por un campo…"
+
+#: noto/ui/cerca_projecte.py
+msgid "Refina"
+msgstr "Refinar"
+
+#: noto/ui/cerca_projecte.py
+msgid "Les cerques següents es fan només dins dels documents trobats ara"
+msgstr "Las búsquedas siguientes se hacen solo dentro de los documentos encontrados ahora"
+
+#: noto/ui/cerca_projecte.py
+msgid "Consultes desades"
+msgstr "Consultas guardadas"
+
+#: noto/ui/cerca_projecte.py
+msgid "Torna a cercar a tot arreu"
+msgstr "Vuelve a buscar en todas partes"
+
+#: noto/ui/cerca_projecte.py
 msgid "Al vault de recerca"
 msgstr "En el vault de investigación"
 
@@ -1111,6 +1164,64 @@ msgstr "Manuscrito"
 #, python-brace-format
 msgid "Línia {}"
 msgstr "Línea {}"
+
+#: noto/ui/cerca_projecte.py
+msgid "De més a menys (descendent)"
+msgstr "De más a menos (descendente)"
+
+#: noto/ui/cerca_projecte.py
+msgid "De menys a més (ascendent)"
+msgstr "De menos a más (ascendente)"
+
+#: noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "Per camp: {}"
+msgstr "Por campo: {}"
+
+#: noto/ui/cerca_projecte.py
+msgid "Ordena per un camp"
+msgstr "Ordenar por un campo"
+
+#: noto/ui/cerca_projecte.py
+msgid "Clau de la capçalera (any, data, estat, autor…):"
+msgstr "Clave de la cabecera (any, data, estat, autor…):"
+
+#: noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "Només dins d'{} document trobat abans"
+msgid_plural "Només dins dels {} documents trobats abans"
+msgstr[0] "Solo dentro de {} documento encontrado antes"
+msgstr[1] "Solo dentro de los {} documentos encontrados antes"
+
+#: noto/ui/cerca_projecte.py
+msgid "Desa la consulta…"
+msgstr "Guardar la consulta…"
+
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py
+msgid "Suprimeix"
+msgstr "Suprimir"
+
+#: noto/ui/cerca_projecte.py
+msgid "Desa la consulta"
+msgstr "Guardar la consulta"
+
+#: noto/ui/cerca_projecte.py
+msgid "Nom de la consulta:"
+msgstr "Nombre de la consulta:"
+
+#: noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "Ja hi ha una consulta «{}». Vols substituir-la?"
+msgstr "Ya hay una consulta «{}». ¿Quieres sustituirla?"
+
+#: noto/ui/cerca_projecte.py
+msgid "Suprimeix la consulta"
+msgstr "Eliminar la consulta"
+
+#: noto/ui/cerca_projecte.py
+#, python-brace-format
+msgid "Vols suprimir la consulta desada «{}»?"
+msgstr "¿Quieres eliminar la consulta guardada «{}»?"
 
 #: noto/ui/compilacio.py
 msgid "Una ratlla entre escenes (* * *)"
@@ -3008,10 +3119,6 @@ msgstr "la papelera del sistema"
 #, python-brace-format
 msgid "la carpeta «{}» i tot el que hi ha a dins"
 msgstr "la carpeta «{}» y todo lo que contiene"
-
-#: noto/ui/finestra.py
-msgid "Suprimeix"
-msgstr "Suprimir"
 
 #: noto/ui/finestra.py
 #, python-brace-format
