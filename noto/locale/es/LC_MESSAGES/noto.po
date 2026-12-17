@@ -287,8 +287,8 @@ msgid "cerca a tots els capítols i fitxes"
 msgstr "busca en todos los capítulos y fichas"
 
 #: noto/cli.py
-msgid "Cerca un text o fa una consulta: AND, OR, NOT, parèntesis, \"frases\", comodins (cas*), tag:nom i camps de la capçalera (estat:esborrany, data>=1657)."
-msgstr "Busca un texto o hace una consulta: AND, OR, NOT, paréntesis, \"frases\", comodines (cas*), tag:nombre y campos de la cabecera (estat:esborrany, data>=1657)."
+msgid "Cerca un text o fa una consulta: AND, OR, NOT, parèntesis, \"frases\", comodins (cas*), NEAR, NEAR/5, NEAR/S, NEAR/P, tag:nom i camps de la capçalera (estat:esborrany, data>=1657)."
+msgstr "Busca un texto o hace una consulta: AND, OR, NOT, paréntesis, \"frases\", comodines (cas*), NEAR, NEAR/5, NEAR/S, NEAR/P, tag:nombre y campos de la cabecera (estat:esborrany, data>=1657)."
 
 #: noto/cli.py
 msgid "el projecte o, amb --vault, el vault"
@@ -313,6 +313,10 @@ msgstr "distingue acentos"
 #: noto/cli.py
 msgid "només paraules senceres"
 msgstr "solo palabras completas"
+
+#: noto/cli.py
+msgid "amb una consulta, cada escena del manuscrit per separat (amb els camps heretats del capítol)"
+msgstr "con una consulta, cada escena del manuscrito por separado (con los campos heredados del capítulo)"
 
 #: noto/cli.py
 msgid "quantes se'n mostren com a molt (per defecte, %(default)s)"
@@ -370,6 +374,11 @@ msgid "pandoc ha acabat amb {}"
 msgstr "pandoc ha terminado con {}"
 
 #: noto/nucli/consulta.py
+#, python-brace-format
+msgid "No s'entén «{}»: ha de ser NEAR, NEAR/5 (paraules), NEAR/S (frase) o NEAR/P (paràgraf)."
+msgstr "No se entiende «{}»: tiene que ser NEAR, NEAR/5 (palabras), NEAR/S (frase) o NEAR/P (párrafo)."
+
+#: noto/nucli/consulta.py
 msgid "La consulta és buida."
 msgstr "La consulta está vacía."
 
@@ -381,6 +390,11 @@ msgstr "Sobra un paréntesis de cierre."
 #, python-brace-format
 msgid "No s'entén «{}»."
 msgstr "No se entiende «{}»."
+
+#: noto/nucli/consulta.py
+#, python-brace-format
+msgid "{} només pot anar entre paraules, frases, etiquetes o grups fets amb OR."
+msgstr "{} solo puede ir entre palabras, frases, etiquetas o grupos hechos con OR."
 
 #: noto/nucli/consulta.py
 msgid "Hi ha uns parèntesis buits."
@@ -1027,10 +1041,12 @@ msgstr "Buscar en capítulos y fichas"
 #: noto/ui/cerca_projecte.py
 msgid ""
 "Cerca el text tal com s'escriu. Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles).\n"
-"Consultes: AND, OR, NOT i parèntesis (Anna AND (Delft OR Leiden) NOT carta), -paraula, \"frase exacta\", comodins (cas*, c?sa), etiquetes (tag:nom) i camps de la capçalera: estat:esborrany, estat:* (que hi sigui), data>=1657, pagines<100, autor<>Pere."
+"Consultes: AND, OR, NOT i parèntesis (Anna AND (Delft OR Leiden) NOT carta), -paraula, \"frase exacta\", comodins (cas*, c?sa), etiquetes (tag:nom) i camps de la capçalera: estat:esborrany, estat:* (que hi sigui), data>=1657, pagines<100, autor<>Pere.\n"
+"Proximitat: Anna NEAR carta (a 10 paraules), NEAR/5, NEAR/S (la mateixa frase), NEAR/P (el mateix paràgraf)."
 msgstr ""
 "Busca el texto tal como se escribe. Con «tag:nombre», dónde sale la etiqueta #nombre (y sus hijas).\n"
-"Consultas: AND, OR, NOT y paréntesis (Anna AND (Delft OR Leiden) NOT carta), -palabra, \"frase exacta\", comodines (cas*, c?sa), etiquetas (tag:nombre) y campos de la cabecera: estat:esborrany, estat:* (que exista), data>=1657, paginas<100, autor<>Pere."
+"Consultas: AND, OR, NOT y paréntesis (Anna AND (Delft OR Leiden) NOT carta), -palabra, \"frase exacta\", comodines (cas*, c?sa), etiquetas (tag:nombre) y campos de la cabecera: estat:esborrany, estat:* (que exista), data>=1657, paginas<100, autor<>Pere.\n"
+"Proximidad: Anna NEAR carta (a 10 palabras), NEAR/5, NEAR/S (la misma frase), NEAR/P (el mismo párrafo)."
 
 #: noto/ui/cerca_projecte.py
 msgid "A tot el projecte"
@@ -1043,6 +1059,14 @@ msgstr "En el manuscrito"
 #: noto/ui/cerca_projecte.py
 msgid "A les fitxes"
 msgstr "En las fichas"
+
+#: noto/ui/cerca_projecte.py
+msgid "Per escenes"
+msgstr "Por escenas"
+
+#: noto/ui/cerca_projecte.py
+msgid "Amb una consulta, cada escena del manuscrit es mira per separat, amb els seus camps (pov, lloc, data…) i els que hereta del capítol. El preàmbul no és de cap escena."
+msgstr "Con una consulta, cada escena del manuscrito se mira por separado, con sus campos (pov, lloc, data…) y los que hereda del capítulo. El preámbulo no es de ninguna escena."
 
 #: noto/ui/cerca_projecte.py
 msgid "Substitueix-les &totes…"

@@ -1622,7 +1622,7 @@ class FinestraPrincipal(QMainWindow):
                 self.editor.setFocus()
             return True
         text = self.editor.text_cru()
-        rangs = cp.rangs(text, consulta, opcions)
+        rangs = cp.rangs(text, consulta, opcions, capitol=isinstance(element, Capitol))
         if not rangs:  # el text ha canviat des que es va cercar
             self.statusBar().showMessage(_("Ja no hi és: torna a cercar."), 4000)
             return False

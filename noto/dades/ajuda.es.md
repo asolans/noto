@@ -256,6 +256,8 @@ condiciones a la vez, sobre todo en el vault de investigación:
   también significan `AND`, y `-carta` es `NOT carta`.
 - `"frase exacta"`, entre comillas.
 - Comodines: `cas*` (casa, casamiento…), `*mente`, `c?sa` (casa, cosa). Son palabras enteras.
+- Proximidad: `carta NEAR Anna` (a 10 palabras como mucho, en cualquier orden), `NEAR/3`
+  (a 3 palabras), `NEAR/S` (en la misma frase) y `NEAR/P` (en el mismo párrafo).
 - Etiquetas: `tag:viaje -tag:hecho`.
 - Campos de la cabecera: `estat:esborrany` (lo contiene), `estat=final` (es exactamente),
   `estat:*` (lo tiene), `NOT resum:*` (no lo tiene), `estat<>final`, y comparaciones de
@@ -305,14 +307,53 @@ La cultura holandesa del Siglo de Oro: la casa, la mesa, el comercio de Delft…
 | `NOT tags:*` | las notas sin ninguna etiqueta en la cabecera, para ordenarlas |
 | `tipus:*` | las que tienen el campo `tipus`, sea cual sea |
 
+Con la proximidad se encuentran ideas que van juntas, no solo palabras que salen en la
+misma nota:
+
+| Consulta | Encuentra |
+|---|---|
+| `Vermeer NEAR/5 luz` | «luz» a cinco palabras o menos de «Vermeer» |
+| `Delft NEAR/S (pintor* OR pintura)` | Delft y la pintura dentro de la misma frase |
+| `carta NEAR/P (Anna OR Pere)` | un párrafo que habla de una carta y de Anna o Pere |
+| `"Siglo de Oro" NEAR/10 comerc*` | la frase exacta y comercio, comerciantes… cerca |
+| `agua NEAR/S pozo -sequía` | el agua y el pozo en la misma frase, en notas sin «sequía» |
+
+`NEAR` liga más que `AND`: `tipus=libro Delft NEAR/S puerto` significa los libros donde Delft y
+puerto están en la misma frase. A ambos lados puede haber palabras, frases, comodines,
+etiquetas o grupos con `OR`, pero no campos (no están en el texto). Una frase acaba con un
+punto, una interrogación, una exclamación o puntos suspensivos; las abreviaturas (`Sr.`,
+`pág.`) y las iniciales (`J. Puig`) no la cortan. Un párrafo acaba con una línea vacía, un
+título o un elemento de lista.
+
 En el manuscrito funciona igual con los campos de los capítulos y las fichas: `estat=esborrany
 AND pov:Anna`, `lloc:Delft -personatges:Pere`, `objectiu>3000`.
 
-También desde la línea de órdenes, con el proyecto o directamente con un vault:
+**Por escenas.** Con la casilla *Por escenas* (en todo el proyecto o en el manuscrito), cada
+escena se mira por separado: las palabras tienen que estar dentro de la misma escena, y los
+campos son los de la escena (la línea `<!-- pov: …; lloc: … -->`) y, los que no dice, los del
+capítulo. Los resultados se agrupan por escena dentro de cada capítulo. El preámbulo de un
+capítulo con escenas no es de ninguna escena; un capítulo sin escenas se mira entero. Por
+ejemplo:
+
+| Consulta | Encuentra |
+|---|---|
+| `pov:Anna AND carta` | las escenas que cuenta Anna donde sale una carta |
+| `lloc:Delft data>=1657-06` | las escenas en Delft a partir de junio de 1657 |
+| `personatges:Pere NOT pov:Pere` | las escenas donde sale Pere sin ser el narrador |
+| `NOT data:*` | las escenas que aún no tienen fecha, ni propia ni del capítulo |
+| `estat=esborrany Anna NEAR/S Pere` | escenas en borrador donde Anna y Pere salen en la misma frase |
+
+Una escena que encaja sin nada que marcar dentro (por un `NOT`, o por un campo que hereda del
+capítulo) se marca en el título `###`, para poder ir a ella.
+
+También desde la línea de órdenes, con el proyecto o directamente con un vault (`-e` es
+*Por escenas*):
 
 ```
 noto cerca ~/Libros/Delft "estat=esborrany AND pov:Anna"
+noto cerca -e ~/Libros/Delft "pov:Anna AND carta NEAR/S Pere"
 noto cerca --vault ~/Investigacion "tipus=libro AND any<1900 -tag:leido"
+noto cerca --vault ~/Investigacion "Vermeer NEAR/5 luz"
 ```
 
 *Editar → Reemplazar en todo el proyecto…* (Ctrl+Alt+H) abre el mismo panel con una casilla

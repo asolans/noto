@@ -124,7 +124,9 @@ class PanellCercaProjecte(QWidget):
             "Cerca el text tal com s'escriu. Amb «tag:nom», on surt l'etiqueta #nom (i les seves filles).\n"
             "Consultes: AND, OR, NOT i parèntesis (Anna AND (Delft OR Leiden) NOT carta), "
             "-paraula, \"frase exacta\", comodins (cas*, c?sa), etiquetes (tag:nom) i camps de la "
-            "capçalera: estat:esborrany, estat:* (que hi sigui), data>=1657, pagines<100, autor<>Pere."))
+            "capçalera: estat:esborrany, estat:* (que hi sigui), data>=1657, pagines<100, autor<>Pere.\n"
+            "Proximitat: Anna NEAR carta (a 10 paraules), NEAR/5, NEAR/S (la mateixa frase), "
+            "NEAR/P (el mateix paràgraf)."))
         self.cerca.setClearButtonEnabled(True)
         self.ambit = QComboBox()
         self.ambit.addItem(_("A tot el projecte"), cp.TOT)
@@ -133,9 +135,12 @@ class PanellCercaProjecte(QWidget):
         self.majuscules = QCheckBox(_("Majúscules"), toolTip=_("Distingeix majúscules i minúscules"))
         self.accents = QCheckBox(_("Accents"), toolTip=_("Distingeix les lletres amb accent i sense"))
         self.paraula = QCheckBox(_("Paraula sencera"))
+        self.escenes = QCheckBox(_("Per escenes"), toolTip=_(
+            "Amb una consulta, cada escena del manuscrit es mira per separat, amb els seus camps "
+            "(pov, lloc, data…) i els que hereta del capítol. El preàmbul no és de cap escena."))
         opcions = QHBoxLayout()
         opcions.setContentsMargins(0, 0, 0, 0)
-        for c in (self.majuscules, self.accents, self.paraula):
+        for c in (self.majuscules, self.accents, self.paraula, self.escenes):
             opcions.addWidget(c)
         opcions.addStretch(1)
         self.substitucio = QLineEdit(placeholderText=_("Substitueix per"))
@@ -176,7 +181,7 @@ class PanellCercaProjecte(QWidget):
         self._t_cerca.timeout.connect(self._refes_escrivint)
         self.cerca.textChanged.connect(self._t_cerca.start)
         self.ambit.currentIndexChanged.connect(self.refes)
-        for c in (self.majuscules, self.accents, self.paraula):
+        for c in (self.majuscules, self.accents, self.paraula, self.escenes):
             c.toggled.connect(self.refes)
         self.cerca.installEventFilter(self)
         self.substitucio.installEventFilter(self)
@@ -187,7 +192,12 @@ class PanellCercaProjecte(QWidget):
     # -- dades
 
     def opcions(self) -> Opcions:
-        return Opcions(self.majuscules.isChecked(), self.accents.isChecked(), self.paraula.isChecked())
+        return Opcions(self.majuscules.isChecked(), self.accents.isChecked(), self.paraula.isChecked(),
+                       self.escenes.isChecked() and self.escenes.isEnabled())
+
+    def _actualitza_escenes(self) -> None:
+        """*Per escenes* només té sentit on hi ha capítols (no a les fitxes ni al vault)."""
+        self.escenes.setEnabled(self.ambit.currentData() in (cp.TOT, cp.MANUSCRIT))
 
     def posa_vault(self, vault: Path | None) -> None:
         """L'àmbit «Al vault de recerca», només si el projecte en té un."""
@@ -254,6 +264,7 @@ class PanellCercaProjecte(QWidget):
         self._actualitza_boto()
 
     def _refes(self, escrivint: bool = False) -> None:
+        self._actualitza_escenes()  # l'àmbit pot haver canviat sense senyal (`comenca`)
         self._t_cerca.stop()
         consulta = self.cerca.text()
         self.llista.clear()
@@ -293,14 +304,23 @@ class PanellCercaProjecte(QWidget):
             f = pare.font(0)
             f.setBold(True)
             pare.setFont(0, f)
+            escena, sota = None, pare
             for i, c in enumerate(doc.coincidencies):
-                fill = QTreeWidgetItem(pare, [c.abans + c.trobat + c.despres])
+                if c.escena is not None and (sota is pare or c.escena != escena):
+                    # Per escenes: les coincidències de cada escena, sota el seu títol.
+                    escena = c.escena
+                    sota = QTreeWidgetItem(pare, ["### " + escena])
+                    sota.setData(0, ROL_ELEMENT, e)
+                    sota.setExpanded(True)
+                fill = QTreeWidgetItem(sota, [c.abans + c.trobat + c.despres])
                 fill.setData(0, ROL_ELEMENT, e)
                 fill.setData(0, ROL_COINCIDENCIA, c)
                 fill.setData(0, ROL_ORDINAL, i)
                 fill.setToolTip(0, _("Línia {}").format(c.linia))
             self.llista.addTopLevelItem(pare)
             pare.setExpanded(True)
+            for k in range(pare.childCount()):
+                pare.child(k).setExpanded(True)
 
     # -- navegació
 
@@ -311,7 +331,8 @@ class PanellCercaProjecte(QWidget):
             if item.childCount() == 0:  # una consulta que no hi marca res: s'obre i prou
                 self.obre.emit(item.data(0, ROL_ELEMENT), self.cerca.text(), self.opcions(), -1, ves)
                 return
-            item = item.child(0)
+            while item.data(0, ROL_COINCIDENCIA) is None and item.childCount():  # també sota una escena
+                item = item.child(0)
             self.llista.blockSignals(True)
             self.llista.setCurrentItem(item)
             self.llista.blockSignals(False)

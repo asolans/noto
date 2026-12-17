@@ -222,7 +222,7 @@ def _compila(args: argparse.Namespace) -> int:
 
 
 def _cerca(args: argparse.Namespace) -> int:
-    opcions = OpcionsCerca(args.majuscules, args.accents, args.paraula)
+    opcions = OpcionsCerca(args.majuscules, args.accents, args.paraula, args.escenes)
     if args.vault:
         arrel = Path(args.carpeta)
         if not arrel.is_dir():
@@ -250,7 +250,8 @@ def _cerca(args: argparse.Namespace) -> int:
         if not doc.total:  # una consulta que hi encaixa sense marcar-hi res (`NOT …`)
             print(nom(doc.clau))
         for c in doc.coincidencies:
-            print(f"{nom(doc.clau)}:{c.linia}: {c.abans}{c.trobat}{c.despres}")
+            escena = f"[{c.escena}] " if c.escena is not None else ""
+            print(f"{nom(doc.clau)}:{c.linia}: {escena}{c.abans}{c.trobat}{c.despres}")
     if r.retallat:
         print(_("… se n'han mostrat {} de {}").format(args.maxim, r.total), file=sys.stderr)
     print(ngettext("{} coincidència en {} document", "{} coincidències en {} documents", r.total)
@@ -299,8 +300,8 @@ def main(argv: list[str] | None = None) -> int:
 
     s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"),
                        description=_("Cerca un text o fa una consulta: AND, OR, NOT, parèntesis, "
-                                     "\"frases\", comodins (cas*), tag:nom i camps de la capçalera "
-                                     "(estat:esborrany, data>=1657)."))
+                                     "\"frases\", comodins (cas*), NEAR, NEAR/5, NEAR/S, NEAR/P, tag:nom "
+                                     "i camps de la capçalera (estat:esborrany, data>=1657)."))
     s.add_argument("carpeta", help=_("el projecte o, amb --vault, el vault"))
     s.add_argument("text")
     s.add_argument("--vault", action="store_true", help=_("la carpeta és un vault d'Obsidian i no un projecte"))
@@ -309,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("-m", "--majuscules", action="store_true", help=_("distingeix majúscules"))
     s.add_argument("-a", "--accents", action="store_true", help=_("distingeix accents"))
     s.add_argument("-p", "--paraula", action="store_true", help=_("només paraules senceres"))
+    s.add_argument("-e", "--escenes", action="store_true",
+                   help=_("amb una consulta, cada escena del manuscrit per separat (amb els camps heretats del capítol)"))
     s.add_argument("-n", "--maxim", type=int, default=cerca_projecte.MAXIM_PER_DEFECTE,
                    help=_("quantes se'n mostren com a molt (per defecte, %(default)s)"))
     s.set_defaults(fn=_cerca)

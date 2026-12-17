@@ -29,6 +29,9 @@ class Opcions:
     majuscules: bool = False  # distingeix majúscules
     accents: bool = False  # distingeix accents
     paraula: bool = False  # només paraules senceres
+    # Al manuscrit, cada escena per separat (les consultes de la cerca a tot el projecte,
+    # `consulta.avalua_unitats`); la cerca d'un text no en fa cas.
+    escenes: bool = False
 
 
 def _plega_caracter(c: str, opcions: Opcions) -> str:

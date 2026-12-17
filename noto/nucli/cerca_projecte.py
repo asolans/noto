@@ -12,13 +12,14 @@ majúscules ni accents si no es demana i amb la tipografia unificada. Una consul
 cerca l'etiqueta `#nom` (i les seves filles, `#nom/…`) al cos i a la capçalera, amb les regles
 d'`etiquetes.py` (§30); les opcions no hi compten i no s'hi pot substituir. Una consulta
 (`AND`, `OR`, `NOT`, comodins, camps de la capçalera; `consulta.py`, §16 bis) torna els
-documents que hi encaixen; tampoc s'hi pot substituir.
+documents que hi encaixen; tampoc s'hi pot substituir. Amb `Opcions.escenes`, als capítols
+cada escena es mira per separat (§16 bis): les coincidències diuen de quina escena són.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Iterable
 
 from . import consulta as qy
@@ -44,6 +45,7 @@ class Coincidencia:
     trobat: str
     despres: str
     linia: int  # comptant des d'1
+    escena: str | None = None  # amb `Opcions.escenes`, el títol de l'escena on és
 
 
 @dataclass
@@ -65,7 +67,7 @@ class Resultat:
         return sum(len(d.coincidencies) for d in self.documents) < self.total
 
 
-def _context(text: str, a: int, b: int, linia: int) -> Coincidencia:
+def _context(text: str, a: int, b: int, linia: int, escena: str | None = None) -> Coincidencia:
     inici_linia = text.rfind("\n", 0, a) + 1
     fi_linia = text.find("\n", b)
     if fi_linia < 0:
@@ -76,7 +78,7 @@ def _context(text: str, a: int, b: int, linia: int) -> Coincidencia:
     despres = text[b : min(fi_linia, b + CONTEXT)].rstrip("\r")
     if b + CONTEXT < fi_linia:
         despres = despres.rstrip() + "…"
-    return Coincidencia(a, b, abans.lstrip(), text[a:b], despres, linia)
+    return Coincidencia(a, b, abans.lstrip(), text[a:b], despres, linia, escena)
 
 
 class CercaProjecte:
@@ -87,6 +89,7 @@ class CercaProjecte:
         self._etiquetes = et.Index()
 
     def _cercador(self, clau: object, text: str, opcions: Opcions) -> Cercador:
+        opcions = replace(opcions, escenes=False)  # no canvia com es cerca el text
         desat = self._cau.get(clau)
         if desat is not None and desat[1] == opcions and (desat[0] is text or desat[0] == text):
             return desat[2]
@@ -136,10 +139,19 @@ class CercaProjecte:
             except qy.ErrorConsulta as e:
                 return Resultat(documents, 0, str(e))
         for clau, text in textos:
+            escenes: list[str | None] | None = None
             if arbre is None:
                 rangs = self._rangs(clau, text, consulta, opcions)
                 if not rangs:
                     continue
+            elif opcions.escenes and isinstance(clau, Capitol):
+                trobades = qy.avalua_unitats(arbre, clau, text, opcions,
+                                             lambda c=clau, t=text: self._cercador(c, t, opcions),
+                                             lambda c=clau, t=text: self._etiquetes.de(c, t))
+                if not trobades:
+                    continue
+                rangs = [r for _u, rs in trobades for r in rs]
+                escenes = [u.titol for u, rs in trobades for _r in rs]
             else:
                 rangs = qy.avalua(arbre, clau, text, opcions,
                                   lambda c=clau, t=text: self._cercador(c, t, opcions),
@@ -149,10 +161,10 @@ class CercaProjecte:
             queden = max(maxim - mostrades, 0)
             coincidencies = []
             linia, pos = 1, 0
-            for a, b in rangs[:queden]:
+            for i, (a, b) in enumerate(rangs[:queden]):
                 linia += text.count("\n", pos, a)
                 pos = a
-                coincidencies.append(_context(text, a, b, linia))
+                coincidencies.append(_context(text, a, b, linia, escenes[i] if escenes else None))
             documents.append(ResultatDocument(clau, text, coincidencies, len(rangs)))
             mostrades += len(coincidencies)
             total += len(rangs)
@@ -216,14 +228,18 @@ def es_literal(consulta: str) -> bool:
     return not es_d_etiqueta(consulta) and not qy.es_consulta(consulta)
 
 
-def rangs(text: str, consulta: str, opcions: Opcions = Opcions()) -> list[tuple[int, int]]:
+def rangs(text: str, consulta: str, opcions: Opcions = Opcions(), capitol: bool = False) -> list[tuple[int, int]]:
     """On és cada coincidència de `consulta` al text (una de text, una `tag:` o una
-    consulta; si el document no hi encaixa, cap)."""
+    consulta; si el document no hi encaixa, cap). Amb `capitol` i `Opcions.escenes`, les
+    de les escenes que encaixen, com a `CercaProjecte.cerca`."""
     if consulta and qy.es_consulta(consulta):
         try:
-            return qy.avalua(qy.analitza(consulta), None, text, opcions) or []
+            arbre = qy.analitza(consulta)
         except qy.ErrorConsulta:
             return []
+        if capitol and opcions.escenes:
+            return [r for _u, rs in qy.avalua_unitats(arbre, None, text, opcions) for r in rs]
+        return qy.avalua(arbre, None, text, opcions) or []
     etiqueta = et.consulta(consulta)
     if etiqueta is None:
         return Cercador(text, opcions).troba(consulta) if consulta else []

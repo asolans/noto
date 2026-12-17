@@ -7265,6 +7265,22 @@ class ConsultesUI(BaseVault):
         self.assertIn("parèntesi", self.p.resum.text())
         self.assertEqual(self.p.llista.topLevelItemCount(), 0)
 
+    def test_per_escenes(self):
+        from noto.nucli import cerca_projecte as cp
+        self.assertFalse(self.p.escenes.isEnabled())  # al vault no hi ha escenes
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.MANUSCRIT))
+        self.assertTrue(self.p.escenes.isEnabled())
+        self.p.escenes.setChecked(True)
+        self.p.comenca("pov:Neus OR pov:Anna")
+        capitol = next(self.p.llista.topLevelItem(i) for i in range(self.p.llista.topLevelItemCount())
+                       if self.p.llista.topLevelItem(i).text(0).startswith("Lorem ipsum"))
+        self.assertEqual([capitol.child(i).text(0) for i in range(capitol.childCount())],
+                         ["### Dolor sit amet", "### Consectetur"])
+        self.p._activa(capitol.child(1), ves=True)  # l'escena: la seva primera coincidència
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "### Consectetur")
+        self.p._activa(capitol, ves=True)
+        self.assertTrue(self.f.editor.textCursor().selectedText().startswith("<!-- pov: Neus"))
+
     def test_al_projecte(self):
         from noto.nucli import cerca_projecte as cp
         self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.TOT))

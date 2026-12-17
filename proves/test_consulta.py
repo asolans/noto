@@ -158,6 +158,118 @@ class Avaluacio(unittest.TestCase):
         self.assertEqual(trobat("personatges:pere", text), ["personatges"])
 
 
+PROSA = """La casa era vella. El Sr. Puig hi vivia amb la seva filla.
+
+Al port de Delft hi havia vaixells. La casa del port.
+"""
+
+CAPITOL = """---
+titol: El viatge
+pov: Anna
+lloc: Delft
+---
+# El viatge
+
+Preàmbul amb una casa.
+
+### Primera
+
+<!-- pov: Pere; data: 1657 -->
+
+La carta arriba. Pere la llegeix.
+
+### Segona
+
+Anna camina pel port. #mar
+"""
+
+
+class Proximitat(unittest.TestCase):
+    def test_analisi(self):
+        a = q.analitza("casa NEAR/5 port")
+        self.assertIsInstance(a, q.Prop)
+        self.assertEqual((a.mode, a.n), (q.PARAULES, 5))
+        self.assertEqual((q.analitza("a NEAR b").n), q.DISTANCIA)
+        self.assertEqual(q.analitza("a NEAR/S b").mode, q.FRASE)
+        self.assertEqual(q.analitza("a NEAR/P b").mode, q.PARAGRAF)
+        # Lliga més que AND: `a b NEAR c` és `a AND (b NEAR c)`.
+        a = q.analitza("a b NEAR c")
+        self.assertIsInstance(a, q.I)
+        self.assertIsInstance(a.fills[1], q.Prop)
+        self.assertTrue(q.es_consulta("casa NEAR port"))
+        self.assertFalse(q.es_consulta("casa near port"))
+
+    def test_errors(self):
+        for text, missatge in [("casa NEAR", "després de NEAR"), ("NEAR casa", "abans de NEAR"),
+                               ("casa NEAR/x port", "NEAR/x"), ("casa NEAR estat:x", "només pot anar"),
+                               ("casa NEAR (a AND b)", "només pot anar"), ("casa NEAR NOT port", "només pot anar")]:
+            with self.assertRaises(q.ErrorConsulta, msg=text) as e:
+                q.analitza(text)
+            self.assertIn(missatge, str(e.exception))
+
+    def test_paraules(self):
+        self.assertEqual(trobat("casa NEAR vella", PROSA), ["casa", "vella"])
+        self.assertEqual(trobat("vella NEAR/1 casa", PROSA), ["casa", "vella"])  # en qualsevol ordre
+        self.assertIsNone(trobat("casa NEAR/0 vella", PROSA))  # una paraula entremig
+        self.assertEqual(trobat("casa NEAR/0 era", PROSA), ["casa", "era"])
+        self.assertIsNone(trobat("casa NEAR casa", PROSA))  # dues de diferents, i són lluny
+        self.assertEqual(trobat("(casa OR vaixells) NEAR/2 port", PROSA), ["casa", "port"])
+        self.assertEqual(trobat('"seva filla" NEAR/3 vivia', PROSA), ["vivia", "seva filla"])
+        self.assertEqual(trobat("vaix* NEAR/2 Delft", PROSA), ["Delft", "vaixells"])
+
+    def test_frase_i_paragraf(self):
+        self.assertEqual(trobat("Puig NEAR/S filla", PROSA), ["Puig", "filla"])  # «Sr.» no acaba la frase
+        self.assertIsNone(trobat("casa NEAR/S Puig", PROSA))
+        self.assertEqual(trobat("casa NEAR/P Puig", PROSA), ["casa", "Puig"])
+        self.assertIsNone(trobat("vella NEAR/P Delft", PROSA))
+        self.assertEqual(trobat("J NEAR/S Puig", "El J. Puig va venir."), ["J", "Puig"])
+        self.assertIsNone(trobat("venir NEAR/S Anna", "Va venir? Anna no."))
+
+    def test_limits(self):
+        text = "# Títol\nText seguit.\n- un\n- dos\n\nAltre."
+        self.assertEqual(q.limits_paragrafs(text), [0, 8, 21, 26, 32, 33])
+        self.assertIn(text.index("Altre"), q.limits_frases(text))
+
+    def test_amb_altres_condicions(self):
+        self.assertEqual(trobat("casa NEAR/1 vella AND NOT Leiden", PROSA), ["casa", "vella"])
+        self.assertIsNone(trobat("casa NEAR/1 vella AND Leiden", PROSA))
+        self.assertEqual(trobat("Delft NEAR/P tag:mar", "Delft i el #mar."), ["Delft", "#mar"])
+
+
+class Escenes(unittest.TestCase):
+    def per_escenes(self, consulta, text=CAPITOL):
+        r = q.avalua_unitats(q.analitza(consulta), "x", text)
+        return [(u.titol, [text[a:b] for a, b in rangs]) for u, rangs in r]
+
+    def test_unitats(self):
+        us = q.unitats(CAPITOL)
+        self.assertEqual([u.titol for u in us], ["Primera", "Segona"])
+        self.assertTrue(CAPITOL[us[0].inici:us[0].fi].startswith("### Primera"))
+        self.assertEqual(CAPITOL[slice(*us[1].marca)], "### Segona")
+        camps = {c.clau: c.valor for c in us[0].camps}
+        self.assertEqual((camps["pov"], camps["data"], camps["lloc"]), ("Pere", "1657", "Delft"))
+        (sol,) = q.unitats("Sense escenes.")
+        self.assertEqual((sol.titol, sol.inici, sol.fi), (None, 0, len("Sense escenes.")))
+
+    def test_camps_propis_i_heretats(self):
+        self.assertEqual(self.per_escenes("pov:Pere"), [("Primera", ["<!-- pov: Pere; data: 1657 -->"])])
+        # Un camp heretat del capítol es marca al títol de l'escena.
+        self.assertEqual(self.per_escenes("pov:Anna"), [("Segona", ["### Segona"])])
+        self.assertEqual(self.per_escenes("lloc:Delft data<1700"),
+                         [("Primera", ["<!-- pov: Pere; data: 1657 -->"])])
+
+    def test_text_de_l_escena(self):
+        self.assertEqual(self.per_escenes("carta"), [("Primera", ["carta"])])
+        self.assertEqual(self.per_escenes("carta AND port"), [])  # cada paraula en una escena
+        self.assertEqual(self.per_escenes("casa"), [])  # el preàmbul no és de cap escena
+        self.assertEqual(self.per_escenes("NOT carta"), [("Segona", ["### Segona"])])
+        self.assertEqual(self.per_escenes("tag:mar pov:Anna"), [("Segona", ["#mar"])])
+
+    def test_proximitat_dins_de_l_escena(self):
+        self.assertEqual(self.per_escenes("Pere NEAR/S carta"), [])  # dues frases
+        self.assertEqual(self.per_escenes("Pere NEAR/P carta"), [("Primera", ["carta", "Pere"])])
+
+
 class AlProjecte(unittest.TestCase):
     def test_cerca_amb_consulta(self):
         textos = [("a", FITXA), ("b", "Una casa sense ningú."), ("c", "Res.")]
@@ -195,6 +307,28 @@ class LiniaDOrdres(AmbCopia):
         codi, _s, errors = self.executa(self.projecte, "anna AND (")
         self.assertEqual(codi, 2)
         self.assertIn("parèntesi", errors)
+
+    def test_per_escenes(self):
+        codi, sortida, _e = self.executa(self.projecte, "NOT pov:Anna", "--ambit", "manuscrit", "--escenes")
+        self.assertEqual(codi, 0)
+        self.assertIn("manuscrit/30-consectetur.md:10: [Ut enim] ### Ut enim", sortida)
+        self.assertNotIn("[Quis autem]", sortida)  # pov: Anna, propi
+        self.assertNotIn("[Consectetur]", sortida)  # pov: Anna, heretat del capítol
+        self.assertIn("manuscrit/5-proleg.md\n", sortida)  # sense escenes: el capítol sencer
+        # Sense --escenes, el capítol és una sola unitat.
+        _c, sortida, _e = self.executa(self.projecte, "NOT pov:Anna", "--ambit", "manuscrit")
+        self.assertNotIn("[", sortida)
+        self.assertNotIn("10-lorem-ipsum", sortida)
+
+    def test_rangs_per_escenes(self):
+        from noto.nucli.projecte import Projecte
+        p = Projecte.obre(self.projecte)
+        capitol = next(c for c in p.capitols if c.relatiu == "manuscrit/10-lorem-ipsum.md")
+        text = capitol.document.text()
+        rangs = cp.rangs(text, "pov:Neus", Opcions(escenes=True), capitol=True)
+        self.assertEqual([text[a:b] for a, b in rangs],
+                         ["<!-- pov: Neus; lloc: El pou; data: 1936-07-19; estat: esborrany -->"])
+        self.assertEqual(cp.rangs(text, "pov:Neus", Opcions(escenes=True)), [])  # no és un capítol
 
     def test_vault(self):
         vault = self.tmp / "vault"

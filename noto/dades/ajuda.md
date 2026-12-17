@@ -248,6 +248,8 @@ condicions alhora, sobretot al vault de recerca:
   també volen dir `AND`, i `-carta` és `NOT carta`.
 - `"frase exacta"`, entre cometes.
 - Comodins: `cas*` (casa, casament…), `*ment`, `c?sa` (casa, cosa). Són paraules senceres.
+- Proximitat: `carta NEAR Anna` (a 10 paraules com a molt, en qualsevol ordre), `NEAR/3`
+  (a 3 paraules), `NEAR/S` (a la mateixa frase) i `NEAR/P` (al mateix paràgraf).
 - Etiquetes: `tag:viatge -tag:fet`.
 - Camps de la capçalera: `estat:esborrany` (el conté), `estat=final` (és exactament),
   `estat:*` (en té), `NOT resum:*` (no en té), `estat<>final`, i comparacions de números i
@@ -297,14 +299,52 @@ La cultura holandesa del Segle d'Or: la casa, la taula, el comerç de Delft…
 | `NOT tags:*` | les notes sense cap etiqueta a la capçalera, per endreçar-les |
 | `tipus:*` | les que tenen el camp `tipus`, sigui quin sigui |
 
+Amb la proximitat es troben idees que van juntes, no només paraules que surten en la
+mateixa nota:
+
+| Consulta | Troba |
+|---|---|
+| `Vermeer NEAR/5 llum` | «llum» a cinc paraules o menys de «Vermeer» |
+| `Delft NEAR/S (pintor* OR pintura)` | Delft i la pintura dins de la mateixa frase |
+| `carta NEAR/P (Anna OR Pere)` | un paràgraf que parla d'una carta i de l'Anna o en Pere |
+| `"Segle d'Or" NEAR/10 comer*` | la frase exacta i comerç, comerciants… a prop |
+| `aigua NEAR/S pou -sequera` | l'aigua i el pou a la mateixa frase, en notes sense «sequera» |
+
+`NEAR` lliga més que `AND`: `tipus=llibre Delft NEAR/S port` vol dir els llibres on Delft i
+port són a la mateixa frase. A banda i banda hi pot haver paraules, frases, comodins,
+etiquetes o grups amb `OR`, però no camps (no són al text). Una frase s'acaba amb un punt,
+un interrogant, una exclamació o uns punts suspensius; les abreviatures (`Sr.`, `pàg.`) i
+les inicials (`J. Puig`) no la tallen. Un paràgraf s'acaba amb una línia buida, un títol o
+un element de llista.
+
 Al manuscrit funciona igual amb els camps dels capítols i les fitxes: `estat=esborrany
 AND pov:Anna`, `lloc:Delft -personatges:Pere`, `objectiu>3000`.
 
-També des de la línia d'ordres, amb el projecte o directament amb un vault:
+**Per escenes.** Amb la casella *Per escenes* (a tot el projecte o al manuscrit), cada escena
+es mira per separat: les paraules han de ser dins de la mateixa escena, i els camps són els
+de l'escena (la línia `<!-- pov: …; lloc: … -->`) i, els que no diu, els del capítol. Els
+resultats s'agrupen per escena dins de cada capítol. El preàmbul d'un capítol amb escenes
+no és de cap escena; un capítol sense escenes es mira sencer. Per exemple:
+
+| Consulta | Troba |
+|---|---|
+| `pov:Anna AND carta` | les escenes que explica l'Anna on surt una carta |
+| `lloc:Delft data>=1657-06` | les escenes a Delft a partir de juny de 1657 |
+| `personatges:Pere NOT pov:Pere` | les escenes on surt en Pere sense ser-ne el narrador |
+| `NOT data:*` | les escenes que encara no tenen data, ni pròpia ni del capítol |
+| `estat=esborrany Anna NEAR/S Pere` | escenes en esborrany on l'Anna i en Pere surten a la mateixa frase |
+
+Una escena que hi encaixa sense res per marcar a dins (per un `NOT`, o per un camp que
+hereta del capítol) es marca al títol `###`, perquè s'hi pugui anar.
+
+També des de la línia d'ordres, amb el projecte o directament amb un vault (`-e` és
+*Per escenes*):
 
 ```
 noto cerca ~/Llibres/Delft "estat=esborrany AND pov:Anna"
+noto cerca -e ~/Llibres/Delft "pov:Anna AND carta NEAR/S Pere"
 noto cerca --vault ~/Recerca "tipus=llibre AND any<1900 -tag:llegit"
+noto cerca --vault ~/Recerca "Vermeer NEAR/5 llum"
 ```
 
 *Edita → Substitueix a tot el projecte…* (Ctrl+Alt+H) obre el mateix panell amb una casella
