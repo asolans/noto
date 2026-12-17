@@ -40,6 +40,10 @@ class Nucli(unittest.TestCase):
         self.assertEqual(r.total, 60)
         self.assertEqual([len(d.coincidencies) for d in r.documents], [30, 10])
         self.assertTrue(r.retallat)
+        # Un cop arribat al màxim, els altres documents hi són sense context, però hi compten.
+        r = cp.cerca([("a", "de " * 30), ("b", "de " * 30), ("c", "de de")], "de", maxim=40)
+        self.assertEqual([len(d.coincidencies) for d in r.documents], [30, 10, 0])
+        self.assertEqual([d.total for d in r.documents], [30, 30, 2])
 
     def test_opcions(self):
         textos = [("a", "Pou, pouet i POU.")]

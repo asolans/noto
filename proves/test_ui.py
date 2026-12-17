@@ -7204,6 +7204,16 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual([d.clau for d in p.resultat.documents], [self.vault / "Idea.md"])
         p.comenca("text")
         self.assertEqual(sorted(d.clau.name for d in p.resultat.documents), ["Idea.md", "Llibre.md"])
+        # Mentre s'escriu, el vault no es torna a mirar fins al cap de `VIGENCIA_VAULT` segons;
+        # tornar a començar la cerca, sí.
+        (self.vault / "Nova.md").write_text("un text nou", encoding="utf-8", newline="\n")
+        p.cerca.setText("text ")
+        p._t_cerca.timeout.emit()
+        self.assertNotIn("Nova.md", [d.clau.name for d in p.resultat.documents])
+        p.comenca("text")
+        self.assertIn("Nova.md", [d.clau.name for d in p.resultat.documents])
+        (self.vault / "Nova.md").unlink()
+        p.comenca("text")
         self.f.obre_element(self.f.projecte.capitols[0])
         llibre = next(d for d in p.resultat.documents if d.clau.name == "Llibre.md")
         self.assertTrue(self.f._obre_coincidencia(llibre.clau, "text", p.opcions(), 0, True))

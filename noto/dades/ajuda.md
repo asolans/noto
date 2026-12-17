@@ -394,6 +394,22 @@ Amb text seleccionat (a l'editor, al panell de consulta o en un PDF), el botó d
 *Cerca a Internet*: tria un cercador i el text s'hi cerca amb el navegador. Els cercadors es
 canvien a *Preferències → Recerca*, un per línia (`Nom = adreça`, amb `%s` on va el text).
 
+### Mida del projecte i del vault
+
+Noto no fa índexs: cerca, troba les mencions i compta les etiquetes amb el text de les notes, que
+té a la memòria. El que limita és el text de les notes del vault (`.md`), no el manuscrit: una
+novel·la sencera fa un o dos MB i no s'hi acosta.
+
+- **Fins a unes 10.000 notes** (uns 20 MB de text): tot respon al moment.
+- **Fins a unes 30.000 notes** (uns 50 MB): es pot treballar. La cerca triga unes dècimes de
+  segon a cada tecla, el panell de mencions uns quants segons la primera vegada, i Noto pot
+  ocupar entre mig i un GB de memòria.
+- **Més enllà**, no és recomanable: tot es torna lent, perquè cada cerca recorre totes les notes.
+
+Els PDF, els EPUB i les imatges no hi compten, pesin el que pesin: no es llegeixen per cercar.
+Només ocupa memòria el que és obert al panell de consulta, mentre ho és.
+Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una mica més lent.
+
 ## Enllaços
 
 - `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.

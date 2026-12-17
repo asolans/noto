@@ -44,7 +44,7 @@ ROL_COINCIDENCIA = Qt.ItemDataRole.UserRole + 1
 ROL_ORDINAL = Qt.ItemDataRole.UserRole + 2  # quina és dins del document (des de 0)
 
 # Font: (àmbit) -> [(element, text)], la dona la finestra.
-Font = Callable[[str], list]
+Font = Callable[[str, bool], list]  # àmbit, si és mentre s'escriu
 
 
 class DelegatCoincidencia(QStyledItemDelegate):
@@ -173,7 +173,7 @@ class PanellCercaProjecte(QWidget):
         capsa.addWidget(self.llista, 1)
 
         self._t_cerca = QTimer(self, singleShot=True, interval=ESPERA_MS)
-        self._t_cerca.timeout.connect(self.refes)
+        self._t_cerca.timeout.connect(self._refes_escrivint)
         self.cerca.textChanged.connect(self._t_cerca.start)
         self.ambit.currentIndexChanged.connect(self.refes)
         for c in (self.majuscules, self.accents, self.paraula):
@@ -248,7 +248,12 @@ class PanellCercaProjecte(QWidget):
         self._refes()
         self._actualitza_boto()
 
-    def _refes(self) -> None:
+    def _refes_escrivint(self) -> None:
+        """Torna a cercar després d'una tecla: la font pot fer servir el que ha llegit fa poc."""
+        self._refes(escrivint=True)
+        self._actualitza_boto()
+
+    def _refes(self, escrivint: bool = False) -> None:
         self._t_cerca.stop()
         consulta = self.cerca.text()
         self.llista.clear()
@@ -256,7 +261,7 @@ class PanellCercaProjecte(QWidget):
             self.resultat = None
             self.resum.clear()
             return
-        textos = self.font_textos(self.ambit.currentData())
+        textos = self.font_textos(self.ambit.currentData(), escrivint)
         self._cerca.oblida(e for e, _t in textos)
         self.resultat = r = self._cerca.cerca(textos, consulta, self.opcions())
         if r.error:

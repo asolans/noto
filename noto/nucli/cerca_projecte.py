@@ -126,6 +126,7 @@ class CercaProjecte:
         """
         documents: list[ResultatDocument] = []
         total = 0
+        mostrades = 0  # les coincidències amb context que ja s'han posat (fins a `maxim`)
         if not consulta:
             return Resultat(documents, 0)
         arbre = None
@@ -145,7 +146,7 @@ class CercaProjecte:
                                   lambda c=clau, t=text: self._etiquetes.de(c, t))
                 if rangs is None:
                     continue
-            queden = max(maxim - sum(len(d.coincidencies) for d in documents), 0)
+            queden = max(maxim - mostrades, 0)
             coincidencies = []
             linia, pos = 1, 0
             for a, b in rangs[:queden]:
@@ -153,6 +154,7 @@ class CercaProjecte:
                 pos = a
                 coincidencies.append(_context(text, a, b, linia))
             documents.append(ResultatDocument(clau, text, coincidencies, len(rangs)))
+            mostrades += len(coincidencies)
             total += len(rangs)
         return Resultat(documents, total)
 

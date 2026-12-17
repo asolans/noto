@@ -240,6 +240,22 @@ class TextosDelVault(unittest.TestCase):
             (arrel / "Dues.md").unlink()
             self.assertEqual([c.name for c, _t in textos.textos()], ["Una.md"])
 
+    def test_vigencia(self):
+        """Amb `vigencia`, el que s'ha llegit fa poc es torna sense mirar el vault (§19)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            arrel = Path(tmp)
+            (arrel / "Una.md").write_text("u", encoding="utf-8", newline="\n")
+            textos = vault.Textos(arrel)
+            self.assertEqual(len(textos.textos()), 1)
+            (arrel / "Dues.md").write_text("d", encoding="utf-8", newline="\n")
+            self.assertEqual(len(textos.textos(vigencia=60)), 1)  # encara no s'ha tornat a mirar
+            self.assertEqual(len(textos.textos()), 2)  # sense vigència, sempre es mira
+            (arrel / "Tres.md").write_text("t", encoding="utf-8", newline="\n")
+            textos.invalida()
+            self.assertEqual(len(textos.textos(vigencia=60)), 3)
+            textos.textos(vigencia=60).clear()  # és una còpia
+            self.assertEqual(len(textos.textos(vigencia=60)), 3)
+
 
 class MoureAlVault(unittest.TestCase):
     """Arrossegar a l'arbre: moure un fitxer o una carpeta a una altra carpeta del vault (§19)."""

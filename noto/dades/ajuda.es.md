@@ -408,6 +408,22 @@ lleva *Buscar en Internet*: elige un buscador y el texto se busca con el navegad
 buscadores se cambian en *Preferencias → Investigación*, uno por línea (`Nombre = dirección`,
 con `%s` donde va el texto).
 
+### Tamaño del proyecto y del vault
+
+Noto no crea índices: busca, encuentra las menciones y cuenta las etiquetas con el texto de las
+notas, que tiene en la memoria. Lo que limita es el texto de las notas del vault (`.md`), no el
+manuscrito: una novela entera ocupa uno o dos MB y no se acerca.
+
+- **Hasta unas 10.000 notas** (unos 20 MB de texto): todo responde al momento.
+- **Hasta unas 30.000 notas** (unos 50 MB): se puede trabajar. La búsqueda tarda unas décimas
+  de segundo en cada tecla, el panel de menciones unos cuantos segundos la primera vez, y Noto
+  puede ocupar entre medio y un GB de memoria.
+- **Más allá**, no es recomendable: todo se vuelve lento, porque cada búsqueda recorre todas las notas.
+
+Los PDF, los EPUB y las imágenes no cuentan, pesen lo que pesen: no se leen para buscar.
+Solo ocupa memoria lo que está abierto en el panel de consulta, mientras lo está.
+Son cifras de un ordenador actual; en uno más modesto, o en Windows, todo va algo más lento.
+
 ## Enlaces
 
 - `[[Anna Puig]]` enlaza con una ficha o un capítulo por el título o por el alias.

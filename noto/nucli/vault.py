@@ -7,6 +7,7 @@ import json
 import os
 import posixpath
 import re
+import time
 from urllib.parse import quote, unquote
 from dataclasses import dataclass
 from pathlib import Path
@@ -174,9 +175,21 @@ class Textos:
     def __init__(self, arrel: Path):
         self.arrel = Path(arrel)
         self._cau: dict[str, tuple[int, int, str | None]] = {}
+        self._darrer: list[tuple[Path, str]] | None = None  # el darrer resultat
+        self._quan = 0.0  # quan s'ha mirat el vault (`time.monotonic`)
 
-    def textos(self) -> list[tuple[Path, str]]:
-        """(camí, text) de cada nota, en ordre natural pel camí."""
+    def invalida(self) -> None:
+        """La propera crida torna a mirar el vault, encara que es doni `vigencia`."""
+        self._darrer = None
+
+    def textos(self, vigencia: float = 0.0) -> list[tuple[Path, str]]:
+        """(camí, text) de cada nota, en ordre natural pel camí.
+
+        Cada crida recorre el vault i mira la mida i la data de cada nota. Amb `vigencia`
+        (segons), si s'ha mirat fa menys d'això, torna el mateix d'aleshores sense mirar res:
+        cercar mentre s'escriu no ha de recórrer un vault gran a cada tecla (§19)."""
+        if self._darrer is not None and time.monotonic() - self._quan < vigencia:
+            return list(self._darrer)
         resultat, vius = [], set()
         for relatiu in sorted(fitxers(self.arrel), key=ordre_natural):
             if tipus_de(relatiu) != NOTA:
@@ -198,7 +211,8 @@ class Textos:
             if desat[2] is not None:
                 resultat.append((cami, desat[2]))
         self._cau = {k: v for k, v in self._cau.items() if k in vius}
-        return resultat
+        self._darrer, self._quan = resultat, time.monotonic()
+        return list(resultat)
 
     def mou(self, vell: str, nou: str) -> None:
         """`vell` (un fitxer o una carpeta, relatiu i amb `/`) ara és `nou`: el que ja s'havia
@@ -209,6 +223,7 @@ class Textos:
                 k = nou + k[len(vell):]
             cau[k] = v
         self._cau = cau
+        self._darrer = None
 
 
 PAPERERA_SISTEMA = "system"

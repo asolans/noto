@@ -131,6 +131,9 @@ ESPERA_CANVI_VAULT_MS = 400
 # (tampoc des d'Obsidian): les carpetes llegides del vault es miren cada tant, per la data.
 SONDEIG_VAULT_MS = 2000
 VIGILA_VAULT = sys.platform != "win32"
+# Cercant al vault mentre s'escriu, segons que val el que se n'ha llegit (§19): un vault gran
+# no es recorre a cada tecla. Un canvi fet fora de Noto pot trigar això a sortir-hi.
+VIGENCIA_VAULT = 3.0
 
 # El diari (.fabula/diari.csv) s'apunta poc després de desar, no a cada desat automàtic.
 ESPERA_DIARI_MS = 30_000
@@ -1580,21 +1583,23 @@ class FinestraPrincipal(QMainWindow):
         self.esquerra.setCurrentWidget(self.arbre)
         self.editor.setFocus()
 
-    def _textos_per_cercar(self, ambit: str) -> list:
+    def _textos_per_cercar(self, ambit: str, escrivint: bool = False) -> list:
+        """Els textos de l'àmbit. Amb `escrivint` (el panell de cerca, després d'una tecla), el
+        vault no es torna a mirar si s'ha mirat fa menys de `VIGENCIA_VAULT` segons."""
         if self.projecte is None:
             return []
         obert = self.editor.text_cru() if self.element is not None else None
         if ambit == cp.VAULT:
-            return self._textos_del_vault(obert)
+            return self._textos_del_vault(obert, VIGENCIA_VAULT if escrivint else 0.0)
         return cp.textos(self.projecte, ambit, self.element, obert)
 
-    def _textos_del_vault(self, obert: str | None) -> list:
+    def _textos_del_vault(self, obert: str | None, vigencia: float = 0.0) -> list:
         """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19)."""
         if self.vault is None or not self.vault.is_dir():
             return []
         if self._textos_vault is None or self._textos_vault.arrel != self.vault:
             self._textos_vault = vlt.Textos(self.vault)
-        textos = self._textos_vault.textos()
+        textos = self._textos_vault.textos(vigencia)
         if isinstance(self.element, vlt.NotaVault) and obert is not None:
             textos = [(c, obert if c == self.element.cami else t) for c, t in textos]
         return textos
