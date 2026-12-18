@@ -15,7 +15,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, QRectF, QSize, QTimer, Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMimeData, QPoint, QRect, QRectF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -402,9 +402,22 @@ def _prosa(bloc) -> bool:
         and text.lstrip(" ")[:1] not in _NO_PROSA and bloc.userState() not in (YAML, CODI)
 
 
-def _mida_natural(cami: Path) -> tuple[int, int] | None:
+def _lector(font) -> QImageReader:
+    """El lector d'una imatge: un fitxer o una de la xarxa (`ImatgeXarxa`, a la memòria). El
+    `QBuffer` va amb el lector (`_font`), perquè no s'esborri mentre es llegeix."""
+    if isinstance(font, Path):
+        return QImageReader(str(font))
+    buffer = QBuffer()
+    buffer.setData(QByteArray(font.dades))
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    lector = QImageReader(buffer)
+    lector._font = buffer
+    return lector
+
+
+def _mida_natural(cami) -> tuple[int, int] | None:
     """La mida d'una imatge tal com es veu (girada si la foto ho diu), sense llegir-la sencera."""
-    lector = QImageReader(str(cami))
+    lector = _lector(cami)
     lector.setAutoTransform(True)
     mida = lector.size()
     if not mida.isValid() or mida.isEmpty():
@@ -469,7 +482,7 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
 
     def alcada_imatges(self, bloc) -> float:
         """L'alçada que ocupen les imatges del bloc, sota el text (0 si no n'hi ha o no es mostren)."""
-        if self.imatges is None or "![[" not in bloc.text():
+        if self.imatges is None or "![" not in bloc.text():
             return 0.0
         layout = bloc.layout()
         if layout is None or layout.lineCount() == 0:
@@ -490,7 +503,7 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
         doc = self.document()
         bloc, darrer = doc.findBlock(de), doc.findBlock(de + afegit)
         while bloc.isValid():
-            if "![[" in bloc.text():
+            if "![" in bloc.text():
                 self.documentSizeChanged.emit(self.documentSize())
                 return
             if bloc == darrer:
@@ -548,9 +561,13 @@ class Editor(QPlainTextEdit):
         # Imatges `![[…]]` sota la línia (§6 bis): el fitxer d'un destí (la finestra el posa;
         # el resol com un Ctrl+clic), o None si no és una imatge o no es troba.
         self.resol_imatge: Callable[[str], Path | None] | None = None
+        # Imatges `![text](destí)`: el fitxer (relatiu al document) o, d'una adreça, la imatge
+        # llegida de la xarxa (`ImatgeXarxa`), o None si no n'hi ha (o encara no ha arribat).
+        self.resol_imatge_md: Callable[[str], object | None] | None = None
         self.mostra_imatges = False
-        self._imatges_resoltes: dict[str, Path | None] = {}
-        self._mides_naturals: dict[Path, tuple[int, int] | None] = {}
+        # Per destí: `desti` (un `![[…]]`) o ("md", desti) (un `![](…)`).
+        self._imatges_resoltes: dict[object, object | None] = {}
+        self._mides_naturals: dict[object, tuple[int, int] | None] = {}
         self._pixmaps: OrderedDict[tuple, QPixmap | None] = OrderedDict()
         self._te_imatges = False  # el document en té alguna de visible (per refer-les si cal)
         self._alcada_imatges = 0
@@ -781,13 +798,13 @@ class Editor(QPlainTextEdit):
         self._te_imatges = False
 
     def _refa_imatges(self, tots: bool = False) -> None:
-        """Torna a maquetar els blocs amb un `![[`: les imatges hi han de fer més o menys alçada."""
+        """Torna a maquetar els blocs amb un `![`: les imatges hi han de fer més o menys alçada."""
         if not tots and not self._te_imatges:
             return
         doc = self.document()
         bloc = doc.firstBlock()
         while bloc.isValid():
-            if "![[" in bloc.text():
+            if "![" in bloc.text():
                 doc.markContentsDirty(bloc.position(), bloc.length())
             bloc = bloc.next()
         self.viewport().update()
@@ -796,26 +813,46 @@ class Editor(QPlainTextEdit):
         linia = QFontMetricsF(self.font()).lineSpacing()
         return int(max(self.viewport().height() * FRACCIO_ALCADA_IMATGE, 4 * linia))
 
-    def _imatges_del_bloc(self, bloc) -> list[tuple[Path, tuple[int, int], tuple[int | None, int | None]]]:
-        """Les imatges que es mostren d'un bloc: (fitxer, mida natural, mida demanada)."""
+    def _imatges_del_bloc(self, bloc) -> list[tuple[object, tuple[int, int], tuple[int | None, int | None]]]:
+        """Les imatges que es mostren d'un bloc, `![[…]]` i `![](…)` en l'ordre del text: (fitxer o
+        `ImatgeXarxa`, mida natural, mida demanada)."""
         if self.resol_imatge is None or bloc.userState() in (YAML, CODI):
             return []
-        resultat = []
-        for e in de_la_linia(bloc.text()):
+        text = bloc.text()
+        trobades = []  # (on és, clau, mida demanada), en l'ordre del text
+        for e in de_la_linia(text):
             if not e.adjunt or e.seccio is not None or tipus_de(e.desti) != IMATGE:
                 continue
             if e.desti not in self._imatges_resoltes:
                 cami = self.resol_imatge(e.desti)
                 self._imatges_resoltes[e.desti] = cami if cami is not None and cami.is_file() else None
-            cami = self._imatges_resoltes[e.desti]
+            trobades.append((e.inici, e.desti, e.text))
+        if self.resol_imatge_md is not None and "](" in text:
+            for m in img.markdown(text):
+                clau = ("md", m.desti)
+                if clau not in self._imatges_resoltes:
+                    font = self.resol_imatge_md(m.desti)
+                    if font is None and m.de_la_xarxa:
+                        continue  # encara no ha arribat: quan arribi, `imatge_arribada`
+                    self._imatges_resoltes[clau] = font
+                trobades.append((m.inici, clau, m.mida))
+        resultat = []
+        for _on, clau, mida in sorted(trobades, key=lambda t: t[0]):
+            cami = self._imatges_resoltes[clau]
             if cami is None:
                 continue
             if cami not in self._mides_naturals:
                 self._mides_naturals[cami] = _mida_natural(cami)
             natural = self._mides_naturals[cami]
             if natural is not None:
-                resultat.append((cami, natural, img.mida_demanada(e.text)))
+                resultat.append((cami, natural, img.mida_demanada(mida)))
         return resultat
+
+    def imatge_arribada(self, url: str) -> None:
+        """Una imatge de la xarxa que ja es pot pintar: si el document la té, s'hi veu."""
+        if self.mostra_imatges and url in self.toPlainText():
+            self._imatges_resoltes.pop(("md", url), None)
+            self._refa_imatges(tots=True)
 
     def _imatges_amb_mida(self, bloc, amplada: float) -> list[tuple[Path, int, int]]:
         """Les imatges d'un bloc amb la mida amb què es pinten dins d'una columna de text `amplada`."""
@@ -837,7 +874,7 @@ class Editor(QPlainTextEdit):
         if clau in self._pixmaps:
             self._pixmaps.move_to_end(clau)
             return self._pixmaps[clau]
-        lector = QImageReader(str(cami))
+        lector = _lector(cami)
         lector.setAutoTransform(True)
         fisica = QSize(max(1, round(w * dpr)), max(1, round(h * dpr)))
         if lector.transformation() & QImageIOHandler.Transformation.TransformationRotate90:
@@ -863,7 +900,7 @@ class Editor(QPlainTextEdit):
             geometria = self.blockBoundingGeometry(bloc).translated(desplacament)
             if geometria.top() > rect.bottom():
                 break
-            if bloc.isVisible() and "![[" in bloc.text() and geometria.bottom() >= rect.top():
+            if bloc.isVisible() and "![" in bloc.text() and geometria.bottom() >= rect.top():
                 layout = bloc.layout()
                 if layout is not None and layout.lineCount():
                     primera, darrera = layout.lineAt(0), layout.lineAt(layout.lineCount() - 1)

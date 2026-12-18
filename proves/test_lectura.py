@@ -107,3 +107,16 @@ class NotesAlFinal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImatgesMarkdownALaLectura(unittest.TestCase):
+    def test_les_que_es_troben(self):
+        trobades = {"https://x.org/a.png": "XARXA", "img/foto.png": "FITXER"}
+        imatges = []
+        text = ("Una [![](https://x.org/a.png)](https://p.org) i ![Foto|200](img/foto.png).\n\n"
+                "`![](img/foto.png)` i ![](falta.png)\n\n```\n![](img/foto.png)\n```\n")
+        nou = lectura.imatges_markdown(text, trobades.get, imatges)
+        self.assertEqual(imatges, [("XARXA", None), ("FITXER", "200")])
+        self.assertIn("Una [![](noto-imatge:0)](https://p.org) i ![Foto](noto-imatge:1).", nou)
+        self.assertIn("`![](img/foto.png)` i ![](falta.png)", nou)  # el codi i les que falten, igual
+        self.assertIn("```\n![](img/foto.png)\n```", nou)

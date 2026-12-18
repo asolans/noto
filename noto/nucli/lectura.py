@@ -26,6 +26,8 @@ from .compilacio import Opcions, _aplica, compila_capitol, compila_nota
 from .etiquetes import CONSERVA
 from .document import Document
 from .enllacos import Enllac
+from . import imatges as nucli_imatges
+from .marques import zones as calcula_zones
 from .projecte import Capitol, Element
 
 # Els enllaços que es poden seguir: `noto-enllac:<n>`, l'enllaç n de `Lectura.enllacos`.
@@ -35,6 +37,9 @@ ESQUEMA_IMATGE = "noto-imatge"
 
 # Resol un adjunt `![[…]]`: el fitxer d'imatge on porta, o None (§6 bis).
 Resolutor = Callable[[str], "Path | None"]
+# Resol una imatge `![text](destí)`: el fitxer o la imatge llegida de la xarxa (un objecte que
+# la vista sap llegir), o None si no n'hi ha (o encara no ha arribat).
+ResolutorMarkdown = Callable[[str], object]
 
 _RE_ESPECIALS = re.compile(r"([\\\[\]*_`<>])")
 
@@ -43,7 +48,8 @@ _RE_ESPECIALS = re.compile(r"([\\\[\]*_`<>])")
 class Lectura:
     text: str  # Markdown per a Qt
     enllacos: list[Enllac] = field(default_factory=list)  # els que es poden seguir
-    imatges: list[tuple[Path, str | None]] = field(default_factory=list)  # (fitxer, mida demanada)
+    # (fitxer, o la imatge de la xarxa d'un `![](https://…)`; mida demanada)
+    imatges: list[tuple[object, str | None]] = field(default_factory=list)
 
 
 def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str | None] | None:
@@ -62,12 +68,41 @@ def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str |
     return adjunt
 
 
-def prepara(element: Element, text: str, resol: Resolutor | None = None) -> Lectura:
+def prepara(element: Element, text: str, resol: Resolutor | None = None,
+            resol_md: ResolutorMarkdown | None = None) -> Lectura:
     """El document `element` amb el contingut `text` (el del disc), a punt per llegir. Amb
-    `resol`, les imatges `![[…]]` que es troben s'hi veuen."""
+    `resol`, les imatges `![[…]]` que es troben s'hi veuen; amb `resol_md`, les `![](…)`."""
     if isinstance(element, Capitol):
-        return de_capitol(element, text, resol)
-    return de_nota(element, text, resol)
+        lectura = de_capitol(element, text, resol)
+    else:
+        lectura = de_nota(element, text, resol)
+    if resol_md is not None:
+        lectura.text = imatges_markdown(lectura.text, resol_md, lectura.imatges)
+    return lectura
+
+
+def imatges_markdown(text: str, resol: ResolutorMarkdown, imatges: list) -> str:
+    """Les imatges `![text](destí)` que `resol` troba, com les `![[…]]`: `![text](noto-imatge:<n>)`,
+    perquè la vista les llegeixi i les encaixi (§24). Les que no, es queden com són. No es
+    toquen les del codi."""
+    if "](" not in text:
+        return text
+    zones = calcula_zones(text)
+    canvis = []
+    inici_linia = 0
+    for linia in text.split("\n"):
+        for m in nucli_imatges.markdown(linia):
+            on = inici_linia + m.inici
+            if zones.a(on) is not None:
+                continue
+            font = resol(m.desti)
+            if font is None:
+                continue
+            imatges.append((font, m.mida))
+            alt = m.text.rpartition("|")[0] if m.mida is not None else m.text
+            canvis.append((on, inici_linia + m.fi, f"![{_escapa(alt)}]({ESQUEMA_IMATGE}:{len(imatges) - 1})"))
+        inici_linia += len(linia) + 1
+    return _aplica(text, canvis) if canvis else text
 
 
 def de_capitol(capitol: Capitol, text: str, resol: Resolutor | None = None) -> Lectura:

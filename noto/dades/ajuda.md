@@ -472,6 +472,12 @@ del document mentre escrius.
 En mode lectura, les imatges `![[…]]` es veuen al seu lloc, i *Veure* sobre una escena de
 l'arbre hi va (la lectura no en mostra el títol: s'hi va pel primer paràgraf).
 
+Les imatges de Markdown, `![text](imatges/foto.png)` (el camí, des de la nota) i
+`![text](https://…)`, també es veuen a l'editor i a la lectura, com les `![[…]]`; una mida,
+com a Obsidian: `![text|200](…)`. Les d'Internet només es llegeixen amb el botó de les
+imatges encès (Visualitza → *Mostra les imatges*): amb el botó apagat, Noto no es connecta
+enlloc. No es desen: es guarden a la memòria mentre Noto és obert.
+
 El botó del panell a la barra d'eines el mostra i l'amaga. A la capçalera del panell, ⇄
 el porta a l'altre costat de l'editor (esquerra o dreta) i ⇅, a dalt o a baix: si era al
 costat, primer el posa a dalt o a sota, i un altre clic el canvia. Noto recorda on el vas

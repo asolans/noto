@@ -484,6 +484,12 @@ parte del documento mientras escribes.
 En modo lectura, las imágenes `![[…]]` se ven en su sitio, y *Ver* sobre una escena del
 árbol va a ella (la lectura no muestra su título: se va por el primer párrafo).
 
+Las imágenes de Markdown, `![texto](imagenes/foto.png)` (la ruta, desde la nota) y
+`![texto](https://…)`, también se ven en el editor y en la lectura, como las `![[…]]`; un
+tamaño, como en Obsidian: `![texto|200](…)`. Las de Internet solo se leen con el botón de las
+imágenes encendido (Visualizar → *Mostrar las imágenes*): con el botón apagado, Noto no se
+conecta a ningún sitio. No se guardan: se quedan en la memoria mientras Noto está abierto.
+
 El botón del panel en la barra de herramientas lo muestra y lo oculta. En la cabecera del
 panel, ⇄ lo lleva al otro lado del editor (izquierda o derecha) y ⇅, arriba o abajo: si
 estaba al lado, primero lo pone arriba o debajo, y otro clic lo cambia. Noto recuerda dónde

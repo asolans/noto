@@ -61,6 +61,7 @@ from ..nucli import enllacos as enl
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
+from ..nucli import imatges as nucli_imatges
 from ..nucli import idees, pi, portar, seccions
 from ..nucli.preparat import Preparats
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
@@ -117,6 +118,7 @@ from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import FitxerConsultat, PanellConsulta
 from .visor import pdf_disponible
+from .xarxa import ImatgesXarxa
 from .dades_projecte import DialegDadesProjecte
 from .idees import DialegIdea
 from .estadistiques import DialegEstadistiques
@@ -152,6 +154,8 @@ TROS_PREPARACIO_MS = 15
 # aquest temps de cop (un projecte petit ja n'hi té prou); si encara en queda, el panell espera la
 # preparació (§32). Només el primer cop: mentre el panell ja espera, o mentre s'escriu, no.
 ESPERA_PREPARACIO_MS = 100
+# Les imatges de la xarxa que arriben seguides es pinten juntes (§6 bis).
+ESPERA_IMATGES_MS = 150
 # Desplaçar junts: mentre s'escriu, el panell segueix l'editor quan s'atura (§24).
 ESPERA_SINCRONIA_MS = 300
 
@@ -332,6 +336,14 @@ class FinestraPrincipal(QMainWindow):
         retira.setContext(Qt.ShortcutContext.WidgetShortcut)
         retira.activated.connect(self.retira_element)
 
+        # Les imatges `![](https://…)`, llegides de la xarxa amb les imatges visibles i guardades
+        # només a la memòria (§6 bis, P11): en arribar, es pinten totes juntes (`_t_imatges`).
+        self.imatges_xarxa = ImatgesXarxa(self)
+        self._arribades: set[str] = set()
+        self._t_imatges = QTimer(self, singleShot=True, interval=ESPERA_IMATGES_MS)
+        self._t_imatges.timeout.connect(self._pinta_arribades)
+        self.imatges_xarxa.arribada.connect(lambda url: self._arribades.add(url) or self._t_imatges.start())
+        self._mostra_imatges_aplicat: bool | None = None
         self.editor = Editor()
         self.editor.textChanged.connect(self._text_canviat)
         self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
@@ -342,6 +354,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=False))
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
+        self.editor.resol_imatge_md = lambda desti: self.imatge_markdown_de(desti, self.element)
         self.editor.menu_cerca = self.menu_cerca_web
         self.editor.url_seguit.connect(lambda url: self.obre_url(url))
 
@@ -488,6 +501,7 @@ class FinestraPrincipal(QMainWindow):
                                                    and isinstance(self.consulta.element, vlt.NotaVault))
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
+        self.consulta.editor.resol_imatge_md = lambda desti: self.imatge_markdown_de(desti, self.consulta.element)
         self.consulta.editor.menu_cerca = self.consulta.visor.menu_cerca = self.menu_cerca_web
         self.consulta.lectura.menu_cerca = self.consulta.epub.menu_cerca = self.menu_cerca_web
         self.centre = Divisor()
@@ -1317,6 +1331,12 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_plega_capcalera(p.plega_capcalera)
         self.editor.posa_mostra_imatges(p.mostra_imatges)
         self.consulta.editor.posa_mostra_imatges(p.mostra_imatges)
+        if p.mostra_imatges != self._mostra_imatges_aplicat:
+            if self._mostra_imatges_aplicat is not None and self.consulta.en_lectura():
+                self.consulta._pinta_lectura(conserva_posicio=True)  # amb les de la xarxa o sense
+            if p.mostra_imatges:
+                self.imatges_xarxa.oblida()  # tornar-les a mostrar torna a provar les que han fallat
+            self._mostra_imatges_aplicat = p.mostra_imatges
         self.editor.posa_amaga_titols(p.amaga_titols)
         self.consulta.editor.posa_amaga_titols(p.amaga_titols)
         self.editor.posa_amaga_format(p.amaga_format)
@@ -5881,8 +5901,10 @@ class FinestraPrincipal(QMainWindow):
 
     def _consell_imatges(self, actiu: bool) -> None:
         self.a_mostra_imatges.setToolTip(
-            _("Es mostren les imatges ![[…]] sota la línia. Clic: amaga-les.") if actiu
-            else _("Les imatges ![[…]] no es mostren. Clic: mostra-les.")
+            _("Es mostren les imatges ![[…]] i ![](…) sota la línia, també les de la xarxa. "
+              "Clic: amaga-les.") if actiu
+            else _("Les imatges ![[…]] i ![](…) no es mostren, i no es llegeix res de la xarxa. "
+                   "Clic: mostra-les.")
         )
 
     def imatge_de(self, desti: str, origen) -> Path | None:
@@ -5891,6 +5913,34 @@ class FinestraPrincipal(QMainWindow):
             return None
         trobat = self.destinacio(desti, origen)
         return trobat if isinstance(trobat, Path) and vlt.tipus_de(trobat) == vlt.IMATGE else None
+
+    def imatge_markdown_de(self, desti: str, origen):
+        """La imatge on porta `![text](desti)` escrit a `origen` (§6 bis): el fitxer (relatiu al
+        document o, si no hi és, a l'arrel del vault o del projecte) o, d'una adreça `http:` o
+        `https:`, la imatge llegida de la xarxa, només amb les imatges visibles (P11). None si
+        no n'hi ha, o si encara no ha arribat (es demana, i `_pinta_arribades` la pintarà)."""
+        if origen is None or isinstance(origen, FitxerConsultat):
+            return None
+        if nucli_imatges.es_de_la_xarxa(desti):
+            return self.imatges_xarxa.imatge(desti.strip()) if self.prefs.mostra_imatges else None
+        relatiu = nucli_imatges.cami_local(desti)
+        if not relatiu or "://" in relatiu or relatiu.startswith("data:"):
+            return None
+        arrels = [origen.cami.parent, getattr(origen, "arrel", None),
+                  self.projecte.arrel if self.projecte is not None else None]
+        for arrel in arrels:
+            if arrel is None:
+                continue
+            cami = Path(arrel) / relatiu
+            if vlt.tipus_de(cami) == vlt.IMATGE and cami.is_file():
+                return cami
+        return None
+
+    def _pinta_arribades(self) -> None:
+        arribades, self._arribades = self._arribades, set()
+        for url in arribades:
+            self.editor.imatge_arribada(url)
+            self.consulta.imatge_arribada(url)
 
     def segueix_enllac(self, enllac=None, origen: Element | None = None, consulta: bool = False,
                        des_del_panell: bool = False) -> bool:
@@ -7623,6 +7673,7 @@ class FinestraPrincipal(QMainWindow):
         if not self.torna_de_la_pi():
             event.ignore()
             return
+        self.imatges_xarxa.tanca()
         self._recorda_posicio()
         self._recorda_consulta()
         tria = DESA

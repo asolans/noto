@@ -20,7 +20,7 @@ from ..nucli import imatges as nucli_imatges
 from ..nucli.format import es_adreca
 from ..nucli.lectura import ESQUEMA, ESQUEMA_IMATGE, Lectura
 from ..nucli.seccions import normalitza
-from .editor import MOSTRA_PROSA, _barreja
+from .editor import MOSTRA_PROSA, _barreja, _lector
 
 INTERLINIAT = 135  # %: més aire que l'editor, per llegir
 ALCADA_IMATGES = 0.6  # una imatge, com a molt, aquesta part de l'alçada del panell (§6 bis)
@@ -127,7 +127,7 @@ class VistaLectura(QTextBrowser):
 
     def _llegeix_imatge(self, nom: QUrl) -> QImage | None:
         dades = self._imatge(nom)
-        return QImageReader(str(dades[0])).read() if dades is not None else None
+        return _lector(dades[0]).read() if dades is not None else None  # un fitxer o de la xarxa
 
     def _imatge(self, nom: QUrl) -> tuple[object, str | None] | None:
         """D'on es llegeix la imatge `nom` i la mida demanada, o None si no n'hi ha."""

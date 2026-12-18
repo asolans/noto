@@ -80,6 +80,16 @@ class BaseFinestra(AmbCopia):
         self.addCleanup(self._restaura_dialegs)
         self.addCleanup(elimina_finestres)
         self.f = FinestraPrincipal()
+        # Mai la xarxa de debò: les imatges `![](https://…)` les dona `self.de_la_xarxa`.
+        self.de_la_xarxa: dict[str, bytes] = {}
+        self.demanades_a_la_xarxa: list[str] = []
+
+        def llegeix(url):
+            self.demanades_a_la_xarxa.append(url)
+            if url not in self.de_la_xarxa:
+                raise OSError("no hi és")
+            return self.de_la_xarxa[url]
+        self.f.imatges_xarxa.llegeix = llegeix
         # Mai la paperera de debò de l'usuari: sense, va a .trash/ del vault.
         self.f.paperera_del_sistema = lambda cami: False
         self.assertTrue(self.f.obre_projecte(self.projecte))
@@ -5289,6 +5299,21 @@ class EnllacArrossegat(BaseVault):
         self.assertEqual(self.f.editor.text_cru(), text)
 
 
+def espera_fins(condicio, ms):
+    """Deixa córrer els esdeveniments fins que `condicio()` és certa (com `QTest.qWaitFor`,
+    que PySide6 no té), o fins a `ms` mil·lisegons. Torna si s'ha complert."""
+    import time
+    fi = time.monotonic() + ms / 1000
+    while not condicio():
+        if time.monotonic() > fi:
+            return False
+        QTest.qWait(10)
+    return True
+
+
+ESPERA_IMATGES = 300  # ms: les imatges de la xarxa es pinten juntes al cap de `ESPERA_IMATGES_MS`
+
+
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class ImatgesAlEditor(BaseVault):
     """Les imatges `![[…]]` es veuen sota la línia, dins dels marges (`01 - Format.md`, §6 bis)."""
@@ -5323,6 +5348,51 @@ class ImatgesAlEditor(BaseVault):
         self.assertLessEqual(w, amplada)
         self.assertEqual(round(w / h), 4)  # la proporció de l'original
         self.assertGreater(ed.blockBoundingRect(bloc).height(), h)
+
+    def test_imatges_de_markdown_locals_i_de_la_xarxa(self):
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from PySide6.QtGui import QColor, QImage
+        from noto.ui.xarxa import ImatgeXarxa
+        im = QImage(200, 100, QImage.Format.Format_RGB32)
+        im.fill(QColor("#c88"))
+        dades = QByteArray()
+        buffer = QBuffer(dades)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        im.save(buffer, "PNG")
+        buffer.close()
+        url = "https://imatges.example/a_(b).png?x=1"
+        self.de_la_xarxa[url] = bytes(dades)
+        (self.vault / "Fonts" / "la foto.png").write_bytes(bytes(dades))
+        text = (f"# Nota\n\nUna [![]({url})](https://pagina.example/) i ![|100](Fonts/la%20foto.png).\n\n"
+                "I ![](https://falla.example/a.png).\n")
+        (self.vault / "Nota.md").write_text(text, encoding="utf-8", newline="\n")
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Nota.md")))
+        ed = self.f.editor
+        bloc = self.bloc(2)
+        self.assertEqual(ed.mides_imatges(bloc, 470), [(100, 50)])  # la local, de seguida
+        self.assertTrue(espera_fins(lambda: not self.f.imatges_xarxa.esperant(), 3000))
+        QTest.qWait(ESPERA_IMATGES)
+        self.assertEqual(ed.mides_imatges(bloc, 470), [(200, 100), (100, 50)])  # en l'ordre del text
+        self.assertEqual(ed.mides_imatges(self.bloc(4), 470), [])  # la que no s'ha pogut llegir
+        self.assertEqual(sorted(self.demanades_a_la_xarxa), ["https://falla.example/a.png", url])
+        # Al panell, en lectura, també: de la memòria, sense tornar-la a demanar.
+        self.f.a_consulta_lectura.trigger()
+        self.assertTrue(self.f.consulta_element(self.f.element))
+        imatges = self.f.consulta.lectura._lectura.imatges
+        self.assertIsInstance(imatges[0][0], ImatgeXarxa)
+        self.assertEqual(imatges[1], (self.vault / "Fonts" / "la foto.png", "100"))
+        self.assertEqual(len(self.demanades_a_la_xarxa), 2)
+        # Amb les imatges amagades, res de la xarxa: ni a la lectura ni a l'editor.
+        self.f._canvia_preferencia("mostra_imatges", False)
+        self.assertEqual([f for f, _m in self.f.consulta.lectura._lectura.imatges],
+                         [self.vault / "Fonts" / "la foto.png"])
+        self.assertIsNone(self.f.imatge_markdown_de("https://altra.example/b.png", self.f.element))
+        self.assertEqual(len(self.demanades_a_la_xarxa), 2)
+        # Tornar-les a mostrar torna a provar la que havia fallat.
+        self.f._canvia_preferencia("mostra_imatges", True)
+        self.assertTrue(espera_fins(lambda: len(self.demanades_a_la_xarxa) == 3, 3000))
+        self.assertEqual(self.demanades_a_la_xarxa[-1], "https://falla.example/a.png")
+        self.f._posa_mode_lectura(False)
 
     def test_nomes_imatges_que_es_troben(self):
         ed = self.f.editor

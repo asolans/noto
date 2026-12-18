@@ -348,7 +348,14 @@ class PanellConsulta(QWidget):
         if self._text is None or self.element is None or self.es_fitxer():
             self.lectura.posa(None)
             return
-        self.lectura.posa(nucli_lectura.prepara(self.element, self._text, self.editor.resol_imatge), conserva_posicio)
+        self.lectura.posa(nucli_lectura.prepara(self.element, self._text, self.editor.resol_imatge,
+                                                self.editor.resol_imatge_md), conserva_posicio)
+
+    def imatge_arribada(self, url: str) -> None:
+        """Una imatge de la xarxa que ja es pot pintar (§6 bis): al text i a la lectura, si hi és."""
+        self.editor.imatge_arribada(url)
+        if self.en_lectura() and self._text is not None and url in self._text and not self.es_fitxer():
+            self._pinta_lectura(conserva_posicio=True)
 
     def mostra_cerca(self) -> bool:
         """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""

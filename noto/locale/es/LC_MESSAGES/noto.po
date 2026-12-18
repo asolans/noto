@@ -4135,12 +4135,12 @@ msgid "Es veu el text del fitxer (Markdown). Clic: mostra'l formatat."
 msgstr "Se ve el texto del archivo (Markdown). Clic: muéstralo formateado."
 
 #: noto/ui/finestra.py
-msgid "Es mostren les imatges ![[…]] sota la línia. Clic: amaga-les."
-msgstr "Se muestran las imágenes ![[…]] bajo la línea. Clic: ocúltalas."
+msgid "Es mostren les imatges ![[…]] i ![](…) sota la línia, també les de la xarxa. Clic: amaga-les."
+msgstr "Se muestran las imágenes ![[…]] y ![](…) debajo de la línea, también las de la red. Clic: ocultarlas."
 
 #: noto/ui/finestra.py
-msgid "Les imatges ![[…]] no es mostren. Clic: mostra-les."
-msgstr "Las imágenes ![[…]] no se muestran. Clic: muéstralas."
+msgid "Les imatges ![[…]] i ![](…) no es mostren, i no es llegeix res de la xarxa. Clic: mostra-les."
+msgstr "Las imágenes ![[…]] y ![](…) no se muestran, y no se lee nada de la red. Clic: mostrarlas."
 
 #: noto/ui/finestra.py
 msgid "No hi ha on anar al panell de consulta."
