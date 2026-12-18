@@ -2784,8 +2784,8 @@ msgid "Mode &concentració"
 msgstr "Modo &concentración"
 
 #: noto/ui/finestra.py
-msgid "Plega la capçalera &YAML"
-msgstr "Plegar la cabecera &YAML"
+msgid "Plega la capçalera &YAML i els enllaços"
+msgstr "Plegar la cabecera &YAML y los enlaces"
 
 #: noto/ui/finestra.py
 msgid "Mostra les &imatges"
@@ -5183,12 +5183,12 @@ msgid "Espai entre paràgrafs:"
 msgstr "Espacio entre párrafos:"
 
 #: noto/ui/preferencies.py
-msgid "Plega la capçalera YAML (Ctrl+Shift+Y)"
-msgstr "Plegar la cabecera YAML (Ctrl+Mayús+Y)"
+msgid "Plega la capçalera YAML i els enllaços (Ctrl+Shift+Y)"
+msgstr "Plegar la cabecera YAML y los enlaces (Ctrl+Mayús+Y)"
 
 #: noto/ui/preferencies.py
-msgid "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor hi és (un clic a les claus hi entra). El fitxer no canvia."
-msgstr "Solo se ve el primer «---» y las claves de la cabecera. Se despliega mientras el cursor está en ella (un clic en las claves entra en ella). El archivo no cambia."
+msgid "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor hi és (un clic a les claus hi entra). Dels enllaços [text](adreça) només es veu el text, llevat del que té el cursor. El fitxer no canvia."
+msgstr "Solo se ve el primer «---» y las claves de la cabecera. Se despliega mientras el cursor está en ella (un clic en las claves entra). De los enlaces [texto](dirección) solo se ve el texto, salvo el que tiene el cursor. El archivo no cambia."
 
 #: noto/ui/preferencies.py
 msgid "Mostra les imatges ![[…]] sota la línia"

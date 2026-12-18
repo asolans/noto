@@ -254,6 +254,60 @@ def mesura_preparacio(app, finestra) -> None:
     finestra.desa(autodesat=True)
 
 
+PARAGRAF_ENLLACOS = (
+    'En 1433, el [Duque de Borgoña](https://es.wikipedia.org/wiki/Felipe_el_Bueno "Felipe el Bueno") '
+    'había asumido el control de los [Países Bajos Borgoñones](https://es.wikipedia.org/wiki/'
+    'Pa%C3%ADses_Bajos_Borgo%C3%B1ones "Países Bajos Borgoñones"). Bajo el control de [Carlos V]'
+    '(https://es.wikipedia.org/wiki/Carlos_I_de_Espa%C3%B1a "Carlos I de España") y [Felipe II]'
+    '(https://es.wikipedia.org/wiki/Felipe_II "Felipe II"), el territorio pasó al [Imperio de España]'
+    '(https://es.wikipedia.org/wiki/Imperio_espa%C3%B1ol "Imperio español"). El contraataque fue dirigido '
+    'por el [Duque de Alba](https://es.wikipedia.org/wiki/Fernando_%C3%81lvarez_de_Toledo_y_Pimentel '
+    '"Fernando Álvarez de Toledo y Pimentel") y por [Alejandro Farnesio](https://es.wikipedia.org/wiki/'
+    'Alejandro_Farnesio_\\(1635-1689\\) "Alejandro Farnesio (1635-1689)").'
+)
+
+
+def mesura_enllacos(app, finestra, paragrafs: int = 2000) -> None:
+    """Els enllaços plegats amb la capçalera (§4 ter): un text com els de la Viquipèdia, amb
+    set enllaços per paràgraf, sense plegar i plegat (obrir, plegar, moure's i escriure)."""
+    editor = finestra.editor
+    text = "\n\n".join([PARAGRAF_ENLLACOS] * paragrafs)
+    print(f"\nEnllaços plegats: {paragrafs} paràgrafs, {7 * paragrafs} enllaços, {len(text) / 1e6:.2f} MB")
+    for plegat in (False, True):
+        editor.posa_plega_capcalera(plegat)
+        t, _ = cronometra(lambda: (editor.posa_text(text), app.processEvents()))
+        print(f"  {'posar el text, ' + ('plegat' if plegat else 'sense plegar'):<38} {ms(t)}")
+    editor.posa_plega_capcalera(False)
+    app.processEvents()
+    t, _ = cronometra(lambda: (editor.posa_plega_capcalera(True), app.processEvents()))
+    print(f"  {'plegar els enllaços':<38} {ms(t)}")
+    cursor = editor.textCursor()
+    cursor.setPosition(editor.document().findBlockByNumber(paragrafs).position())
+    editor.setTextCursor(cursor)
+    app.processEvents()
+    temps = []
+    for _ in range(150):  # entra i surt dels enllaços
+        inici = time.perf_counter()
+        QTest.keyClick(editor, Qt.Key.Key_Right)
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    resum_tecles("dreta, entrant i sortint d'enllaços", temps)
+    resum_tecles("escriure dins d'un enllaç", escriu(app, finestra, " una frase"))
+    cursor = editor.textCursor()
+    cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
+    editor.setTextCursor(cursor)
+    resum_tecles("escriure en un paràgraf amb enllaços", escriu(app, finestra, " una frase nova"))
+    temps = []
+    for _ in range(60):
+        inici = time.perf_counter()
+        QTest.keyClick(editor, Qt.Key.Key_Down)
+        app.processEvents()
+        temps.append(time.perf_counter() - inici)
+    resum_tecles("baixar una línia, enllaços plegats", temps)
+    editor.posa_plega_capcalera(False)
+    editor.document().setModified(False)
+
+
 def main() -> None:
     paraules = int(sys.argv[1]) if len(sys.argv) > 1 else 160_000
     app = QApplication.instance() or QApplication([])
@@ -284,6 +338,7 @@ def main() -> None:
         genera_vault(vault, int(os.environ.get("NOTO_NOTES_VAULT", "3000")))
         mesura_mencions(app, finestra, vault)
         mesura_preparacio(app, finestra)
+        mesura_enllacos(app, finestra)
 
         t, _ = cronometra(lambda: (finestra.obre_projecte(un_fitxer), app.processEvents()))
         print(f"\nInterfície: obrir el llibre d'un sol fitxer {ms(t)}")

@@ -1,7 +1,7 @@
 import unittest
 
 from noto.nucli.format import (CURSIVA, NEGRETA, SALTA, commuta, embolcall, enllac, es_adreca, es_url,
-                               esborra_parell_enllac, tecla_enllac, url_a)
+                               enllacos_md, esborra_parell_enllac, tecla_enllac, url_a)
 
 
 def aplica(linia, inici, fi, signe):
@@ -79,6 +79,17 @@ class Format(unittest.TestCase):
         self.assertEqual(url_a("[a](<https://x.cat>)", 1), "https://x.cat")
         self.assertTrue(es_adreca("HTTPS://X.CAT") and es_adreca("ftp://x.cat/f"))
         self.assertFalse(es_adreca("noto-enllac:0") or es_adreca("cap3.xhtml#n12") or es_adreca("https://"))
+
+    def test_enllacos_que_es_pleguen(self):
+        linia = ('De [Carlos V](https://es.wikipedia.org/wiki/Carlos_I "Carlos I de España") i '
+                 '[Farnesio](https://es.wikipedia.org/wiki/A_\\(1635-1689\\) "A (1635)"), '
+                 '[doc](fitxer.md), ![img](a.png), `[codi](x)`, [](buit) i [[nota]].')
+        trams = enllacos_md(linia)
+        self.assertEqual([linia[e.inici + 1:e.fi_text] for e in trams], ["Carlos V", "Farnesio", "doc"])
+        for e in trams:
+            self.assertEqual((linia[e.inici], linia[e.fi_text:e.fi_text + 2], linia[e.fi - 1]), ("[", "](", ")"))
+        self.assertTrue(linia[trams[1].inici:trams[1].fi].endswith('"A (1635)")'))
+        self.assertEqual(enllacos_md("Sense enllaços [ni] (res)."), [])
 
 
 if __name__ == "__main__":

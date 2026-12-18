@@ -3,7 +3,8 @@
 Markdown viu vol dir que els signes es veuen atenuats però no s'amaguen (P8):
 el text de la pantalla és exactament el del fitxer. Les excepcions, que es poden apagar, són els `#`
 dels títols i els signes de format (`**`, `*`, `==`), que s'amaguen fora de la línia del cursor
-(`Editor.posa_amaga_titols` i `posa_amaga_format`).
+(`Editor.posa_amaga_titols` i `posa_amaga_format`), i la part dels enllaços que no és el text,
+plegada amb la capçalera YAML llevat de l'enllaç del cursor (`Editor.posa_amaga_enllacos`).
 """
 
 from __future__ import annotations
@@ -99,6 +100,20 @@ MIDA_AMAGAT_FORMAT = 1.0
 # Propietat dels formats on el corrector no ha de mirar (codi, enllaços…).
 NO_CORREGIR = QTextFormat.Property.UserProperty + 1
 
+# Formats dels trossos amagats dels enllaços que es recorden (n'hi ha un per text amagat).
+MAX_FORMATS_ENLLAC = 5000
+
+
+def espaiat_amagat(text: str, font: QFont) -> float:
+    """L'espaiat de lletra (negatiu, en píxels) que fa que `text`, amb la lletra de `font` a
+    `MIDA_AMAGAT_FORMAT` punts, no ocupi gairebé res. Amb la lletra petita sola, un enllaç de
+    100 caràcters deixaria un forat d'uns 60 píxels; així, de 0 a un parell (mesurat amb set
+    lletres, monoespaiades i proporcionals, també amb escala 1,5 i 2; mai negatiu, que
+    superposaria el text del voltant)."""
+    f = QFont(font)
+    f.setPointSizeF(MIDA_AMAGAT_FORMAT)
+    return -QFontMetricsF(f).horizontalAdvance(text) / len(text) if text else 0.0
+
 
 def _barreja(a: QColor, b: QColor, t: float) -> QColor:
     return QColor(
@@ -117,6 +132,11 @@ class Ressaltador(QSyntaxHighlighter):
         self.amaga_titols = False
         # Els signes de negreta, cursiva i ressaltat (`**`, `*`, `_`, `==`), igual.
         self.amaga_format = False
+        # La part dels enllaços `[text](destí)` que no és el text, llevat de l'enllaç del cursor
+        # (la posició al document la dona `posicio_cursor`, que posa l'editor).
+        self.amaga_enllacos = False
+        self.posicio_cursor: Callable[[], int] | None = None
+        self._formats_enllac: dict[tuple[str, str], QTextCharFormat] = {}
         self._signes: list[tuple[int, int]] = []  # els d'aquesta línia, que `_en_linia` apunta
         self.bloc_cursor = -1
         self.actualitza_colors()
@@ -166,6 +186,7 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_titol = fmt(propis.get("titol"), negreta=True)
         self.f_escena = fmt(c("escena", accent), negreta=True)
         self.f_enllac = fmt(enllac, corregir=False)
+        self.f_text_enllac = fmt(enllac)  # el text d'un enllaç plegat: és prosa, es corregeix
         self.f_etiqueta = fmt(c("etiqueta", accent), corregir=False)
         self.f_afegit = fmt(verd)
         self.f_tret = fmt(c("tret", vermell), ratllat=True)
@@ -179,6 +200,7 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_amagat.setFontPointSize(MIDA_AMAGAT)
         self.f_amagat_format = fmt(QColor(0, 0, 0, 0), corregir=False)
         self.f_amagat_format.setFontPointSize(MIDA_AMAGAT_FORMAT)
+        self._formats_enllac.clear()
         self.rehighlight()
 
     # -- ressaltat per línia
@@ -218,6 +240,9 @@ class Ressaltador(QSyntaxHighlighter):
             f = self.f_escena if len(m.group(1)) == 3 else self.f_titol
             self.setFormat(0, len(text), f)
             self.setFormat(0, len(m.group(1)), self.f_signe)
+        plegats = self._enllacos_plegats(text) if self.amaga_enllacos else ()
+        for e in plegats:  # abans de `_en_linia`, perquè una negreta del text s'hi vegi
+            self.setFormat(e.inici + 1, e.fi_text - e.inici - 1, self.f_text_enllac)
         self._en_linia(text)
         self._multilinia(text, anterior)
         self._corregeix(text)
@@ -227,14 +252,45 @@ class Ressaltador(QSyntaxHighlighter):
         if self.amaga_format and bloc != self.bloc_cursor:
             for inici, llargada in self._signes:
                 self.setFormat(inici, llargada, self.f_amagat_format)
+        for e in plegats:
+            self.setFormat(e.inici, 1, self._format_amagat(text[e.inici]))
+            self.setFormat(e.fi_text, e.fi - e.fi_text, self._format_amagat(text[e.fi_text:e.fi]))
 
-    def pot_amagar(self, text: str, titols: bool = True, format_: bool = True) -> bool:
+    def _enllacos_plegats(self, text: str) -> list[fmt.TramEnllac]:
+        """Els enllaços de la línia que es pleguen: tots menys el del cursor, que hi és a
+        dins o a tocar (`[` … `)`, els dos extrems inclosos: si no, Retrocés o Supr
+        esborrarien un signe que no es veu)."""
+        trams = fmt.enllacos_md(text)
+        if trams and self.posicio_cursor is not None:
+            columna = self.posicio_cursor() - self.currentBlock().position()
+            trams = [e for e in trams if not e.inici <= columna <= e.fi]
+        return trams
+
+    def _format_amagat(self, text: str) -> QTextCharFormat:
+        """El format d'un tros amagat d'un enllaç: transparent, d'un punt i amb l'espaiat que
+        fa que no ocupi res (`espaiat_amagat`; un per text i lletra, i es recorden)."""
+        font = self.document().defaultFont()
+        clau = (font.key(), text)
+        f = self._formats_enllac.get(clau)
+        if f is None:
+            if len(self._formats_enllac) >= MAX_FORMATS_ENLLAC:
+                self._formats_enllac.clear()
+            f = QTextCharFormat(self.f_amagat_format)
+            f.setFontLetterSpacingType(QFont.SpacingType.AbsoluteSpacing)
+            f.setFontLetterSpacing(espaiat_amagat(text, font))
+            self._formats_enllac[clau] = f
+        return f
+
+    def pot_amagar(self, text: str, titols: bool = True, format_: bool = True, enllacos: bool = False) -> bool:
         """Si la línia pot tenir signes que s'amaguen quan el cursor no hi és: els `#` d'un
-        títol (`titols`) o els de format (`format_`; una aproximació, de pressa)."""
+        títol (`titols`), els de format (`format_`; una aproximació, de pressa) o enllaços
+        (`enllacos`)."""
         if titols:
             m = _RE_TITOL.match(text)
             if m and m.group(2).strip():
                 return True
+        if enllacos and "](" in text:
+            return True
         return format_ and ("*" in text or "_" in text or "==" in text)
 
     def te_amagats(self, text: str) -> bool:
@@ -592,6 +648,10 @@ class Editor(QPlainTextEdit):
         self.setStyleSheet("QPlainTextEdit { background: palette(base); }")
         self.document().setDocumentMargin(24)
         self.ressaltador = Ressaltador(self.document())
+        # L'enllaç desplegat perquè hi ha el cursor: (bloc, columna del `[`), o None.
+        self._enllac_obert: tuple[int, int] | None = None
+        self._sense_cursor = False  # mentre es posa un text nou, el cursor no compta
+        self.ressaltador.posicio_cursor = lambda: -1 if self._sense_cursor else self.textCursor().position()
         # Després del ressaltador, que ja haurà posat l'estat (codi, YAML) de les línies canviades.
         document.contentsChange.connect(self._canvi_separacions)
         self._pos_anterior = 0
@@ -642,7 +702,12 @@ class Editor(QPlainTextEdit):
         self._plegat = None  # els blocs nous es veuen tots
         self._oblida_imatges()  # un altre document: els destins es tornen a resoldre
         self.ressaltador.bloc_cursor = 0  # on queda el cursor després de setPlainText
-        self.setPlainText(text)  # les separacions s'amaguen en el canvi (_canvi_separacions)
+        self._sense_cursor, self._enllac_obert = True, None
+        try:
+            self.setPlainText(text)  # les separacions s'amaguen en el canvi (_canvi_separacions)
+        finally:
+            self._sense_cursor = False
+        self._enllac_del_cursor()
         self.document().setModified(False)
         self._t_plegat.stop()
         self._actualitza_plegat()
@@ -651,12 +716,49 @@ class Editor(QPlainTextEdit):
 
     def posa_plega_capcalera(self, actiu: bool) -> None:
         """Plega la capçalera YAML: es veu només el primer `---` i, al costat, les claus que hi ha.
+        Amb ella es pleguen els enllaços (`posa_amaga_enllacos`).
 
         És només de la vista (el text no canvia). Mentre el cursor hi és (una cerca, un clic
         al resum, Ctrl+Z), es desplega, i es torna a plegar quan en surt.
         """
         self.plega_capcalera = actiu
         self._actualitza_plegat()
+        self.posa_amaga_enllacos(actiu)
+
+    # -- enllaços plegats fins al text
+
+    def posa_amaga_enllacos(self, actiu: bool) -> None:
+        """Dels enllaços `[text](destí "títol")` es veu només el text, en el color dels enllaços,
+        llevat del que té el cursor a dins o a tocar, que es veu sencer (`01 - Format.md`, §4 ter).
+        El text no canvia: només la vista, com els signes de format amagats."""
+        r = self.ressaltador
+        if r.amaga_enllacos == actiu:
+            return
+        r.amaga_enllacos = actiu
+        self._enllac_obert = self._enllac_del_cursor_ara() if actiu else None
+        self._refa_amagats(titols=False, format_=False, enllacos=True)
+
+    def _enllac_del_cursor_ara(self) -> tuple[int, int] | None:
+        cursor = self.textCursor()
+        bloc, columna = cursor.block(), cursor.positionInBlock()
+        for e in fmt.enllacos_md(bloc.text()):
+            if e.inici <= columna <= e.fi:
+                return bloc.blockNumber(), e.inici
+        return None
+
+    def _enllac_del_cursor(self) -> None:
+        """El cursor s'ha mogut: si ha entrat en un enllaç o n'ha sortit, es tornen a ressaltar
+        les línies de l'enllaç que es desplega i del que es plega (només aquestes, sense els
+        senyals del document, com els títols)."""
+        if not self.ressaltador.amaga_enllacos:
+            return
+        nou = self._enllac_del_cursor_ara()
+        anterior, self._enllac_obert = self._enllac_obert, nou
+        if anterior == nou:
+            return
+        doc = self.document()
+        numeros = sorted({e[0] for e in (anterior, nou) if e is not None})
+        self._ressalta_sense_avisar([b for n in numeros if (b := doc.findBlockByNumber(n)).isValid()])
 
     def rang_capcalera(self) -> tuple[int, int] | None:
         """El primer i el darrer bloc de la capçalera, sense el `---` d'obertura (sí el de tancament)."""
@@ -736,12 +838,12 @@ class Editor(QPlainTextEdit):
         r.amaga_format = actiu
         self._refa_amagats(titols=False, format_=True)
 
-    def _refa_amagats(self, titols: bool, format_: bool) -> None:
+    def _refa_amagats(self, titols: bool, format_: bool, enllacos: bool = False) -> None:
         r = self.ressaltador
         r.bloc_cursor = self.textCursor().blockNumber()
         bloc, blocs = self.document().firstBlock(), []
         while bloc.isValid():
-            if bloc.userState() not in (YAML, CODI) and r.pot_amagar(bloc.text(), titols, format_):
+            if bloc.userState() not in (YAML, CODI) and r.pot_amagar(bloc.text(), titols, format_, enllacos):
                 blocs.append(bloc)
             bloc = bloc.next()
         self._ressalta_sense_avisar(blocs)
@@ -1580,6 +1682,8 @@ class Editor(QPlainTextEdit):
             self._titol_del_cursor()
         if self.plega_capcalera or self._plegat is not None:
             self._actualitza_plegat()
+        if self.ressaltador.amaga_enllacos:
+            self._enllac_del_cursor()
         if self.maquetacio.bloc_nou >= 0 and self.textCursor().blockNumber() != self.maquetacio.bloc_nou:
             self._posa_bloc_nou(-1)
         if self.maquina_escriure:
@@ -1674,6 +1778,8 @@ class Editor(QPlainTextEdit):
         self.setFont(font)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
         self.maquetacio.actualitza()
+        if getattr(self, "ressaltador", None) and self.ressaltador.amaga_enllacos:  # l'espaiat depèn de la lletra
+            self._refa_amagats(titols=False, format_=False, enllacos=True)
         self._ajusta_marges()
         self.font_canviada.emit()
 

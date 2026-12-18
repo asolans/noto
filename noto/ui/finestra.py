@@ -868,7 +868,7 @@ class FinestraPrincipal(QMainWindow):
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
         )
         self.a_plega_capcalera = accio(
-            "plega_capcalera", _("Plega la capçalera &YAML"), ["Ctrl+Shift+Y"],
+            "plega_capcalera", _("Plega la capçalera &YAML i els enllaços"), ["Ctrl+Shift+Y"],
             lambda v: self._canvia_preferencia("plega_capcalera", v), vista, checkable=True,
         )
         self.a_mostra_imatges = accio(

@@ -39,7 +39,10 @@ anterior y Mayús+Tab lo saca. Ctrl+B y Ctrl+I ponen o quitan la negrita (`**`) 
 cursiva (`*`) en la selección o en la palabra del cursor. Con texto seleccionado, escribir
 `*`, `=`, `[`, `(` o `"` lo envuelve; `[[` se cierra solo, y pegar una dirección web sobre
 una selección la convierte en enlace. Fuera de la línea del cursor, los signos de formato
-(`**`, `*`, `==`) no se ven, como los `#` de los títulos (*Ver → Oculta los signos de formato*).
+(`**`, `*`, `==`) no se ven, como los `#` de los títulos (*Ver → Oculta los signos de formato*). Con la cabecera
+plegada (Ctrl+Mayús+Y, *Ver → Plegar la cabecera YAML y los enlaces*), de los enlaces
+`[texto](dirección)` solo se ve el texto, en el color de los enlaces: el que tiene el cursor
+se ve entero, para poder editarlo, y Ctrl+clic sobre el texto lo abre.
 
 Alt+↑ y Alt+↓ mueven el párrafo del cursor por encima o por debajo del otro (con una
 selección, todos los que toca). Un elemento de una lista se mueve solo, y un bloque de

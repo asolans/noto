@@ -38,7 +38,10 @@ el treu. Ctrl+B i Ctrl+I posen o treuen la negreta (`**`) i la cursiva (`*`) a l
 selecció o a la paraula del cursor. Amb text seleccionat, escriure `*`, `=`, `[`, `(` o `"`
 l'embolcalla; `[[` es tanca sol, i enganxar una adreça web sobre una selecció en fa un
 enllaç. Fora de la línia del cursor, els signes de format (`**`, `*`, `==`) no es veuen,
-com els `#` dels títols (*Visualitza → Amaga els signes de format*).
+com els `#` dels títols (*Visualitza → Amaga els signes de format*). Amb la capçalera
+plegada (Ctrl+Maj+Y, *Visualitza → Plega la capçalera YAML i els enllaços*), dels enllaços
+`[text](adreça)` només es veu el text, en el color dels enllaços: el que té el cursor es
+veu sencer, per poder-lo editar, i Ctrl+clic sobre el text l'obre.
 
 Alt+↑ i Alt+↓ mouen el paràgraf del cursor per sobre o per sota de l'altre (amb una
 selecció, tots els que toca). Un element d'una llista es mou sol, i un bloc de codi,

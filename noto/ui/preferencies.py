@@ -225,10 +225,11 @@ class DialegPreferencies(QDialog):
         self.espai.setSpecialValueText(_("cap"))
         self.espai.setToolTip(_("Espai que es veu entre dues línies seguides. El fitxer no canvia."))
         f.addRow(_("Espai entre paràgrafs:"), self.espai)
-        self.plega = QCheckBox(_("Plega la capçalera YAML (Ctrl+Shift+Y)"))
+        self.plega = QCheckBox(_("Plega la capçalera YAML i els enllaços (Ctrl+Shift+Y)"))
         self.plega.setToolTip(_(
             "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor "
-            "hi és (un clic a les claus hi entra). El fitxer no canvia."))
+            "hi és (un clic a les claus hi entra). Dels enllaços [text](adreça) només es veu el text, "
+            "llevat del que té el cursor. El fitxer no canvia."))
         f.addRow(self.plega)
         self.imatges = QCheckBox(_("Mostra les imatges ![[…]] sota la línia"))
         self.imatges.setToolTip(_("El text no canvia: la imatge es veu sota la línia, dins dels marges."))

@@ -4635,6 +4635,107 @@ class SignesDeFormatAmagats(BaseFinestra):
         self.assertEqual(self.amagats(0), "")
 
 
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class EnllacosPlegats(BaseFinestra):
+    """Amb la capçalera plegada, dels enllaços `[text](destí)` només es veu el text, llevat del
+    que té el cursor (§4 ter, decisió del 2026-12-18)."""
+
+    LINIA = ('Un [Carlos V](https://es.wikipedia.org/wiki/Carlos_I_de_Espa%C3%B1a "Carlos I de España") '
+             'i [Felipe II](https://es.wikipedia.org/wiki/Felipe_II "Felipe II"), ![i](a.png) i `[c](x)`.')
+
+    def setUp(self):
+        super().setUp()
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        self.ed = self.f.editor
+        self.ed.selectAll()
+        self.ed.insertPlainText(self.LINIA + "\n\nFi.")
+        self.ed.document().setModified(False)
+        self.addCleanup(self.f._canvia_preferencia, "plega_capcalera", False)
+        self.addCleanup(self.ed.document().setModified, False)
+
+    def amagats(self, numero: int = 0) -> list[str]:
+        """Els trossos amagats de la línia, en ordre."""
+        from noto.ui.editor import MIDA_AMAGAT_FORMAT
+        bloc = self.ed.document().findBlockByNumber(numero)
+        return [bloc.text()[r.start:r.start + r.length] for r in sorted(bloc.layout().formats(), key=lambda r: r.start)
+                if r.format.fontPointSize() == MIDA_AMAGAT_FORMAT and r.format.foreground().color().alpha() == 0]
+
+    def ves_a(self, posicio: int) -> None:
+        cursor = self.ed.textCursor()
+        cursor.setPosition(posicio)
+        self.ed.setTextCursor(cursor)
+        self.app.processEvents()
+
+    def cursor_a(self, posicio: int):
+        from PySide6.QtGui import QTextCursor
+        cursor = QTextCursor(self.ed.document())
+        cursor.setPosition(posicio)
+        return cursor
+
+    def cua(self, nom: str) -> str:
+        linia = self.ed.document().firstBlock().text()
+        inici = linia.index("[" + nom) + len(nom) + 1
+        return linia[inici:linia.index(")", linia.index('"', linia.index('"', inici) + 1)) + 1]
+
+    def test_es_plega_amb_la_capcalera(self):
+        text = self.ed.text_cru()
+        self.ves_a(len(text))
+        self.assertEqual(self.amagats(), [])
+        self.f.accions["plega_capcalera"].trigger()
+        self.assertEqual(self.amagats(), ["[", self.cua("Carlos V"), "[", self.cua("Felipe II")])
+        self.assertEqual(self.ed.text_cru(), text)
+        self.assertFalse(self.ed.document().isModified())
+        self.f.accions["plega_capcalera"].trigger()
+        self.assertEqual(self.amagats(), [])
+
+    def test_el_tros_amagat_no_ocupa_amplada(self):
+        self.ves_a(len(self.ed.text_cru()))
+        self.f.accions["plega_capcalera"].trigger()
+        linia = self.ed.document().firstBlock().text()
+        a, b = linia.index("V]") + 1, linia.index(" i [Felipe")
+        ra, rb = (self.ed.cursorRect(self.cursor_a(p)) for p in (a, b))
+        self.assertEqual(ra.top(), rb.top())  # a la mateixa línia de pantalla
+        amplada = rb.left() - ra.left()
+        self.assertGreaterEqual(amplada, -0.5)
+        self.assertLessEqual(amplada, 3)  # amb la mida sola, uns 60 píxels
+
+    def test_l_enllac_del_cursor_es_veu_sencer(self):
+        self.ves_a(len(self.ed.text_cru()))
+        self.f.accions["plega_capcalera"].trigger()
+        felip = ["[", self.cua("Felipe II")]
+        self.ves_a(self.LINIA.index("Carlos") + 2)  # a dins
+        self.assertEqual(self.amagats(), felip)
+        self.ves_a(self.LINIA.index("[Carlos"))  # a tocar del `[`: Supr l'esborraria
+        self.assertEqual(self.amagats(), felip)
+        self.ves_a(self.LINIA.index(" i [Felipe"))  # a tocar del `)`: Retrocés l'esborraria
+        self.assertEqual(self.amagats(), felip)
+        cursor = self.ed.textCursor()
+        cursor.insertText("!")
+        self.app.processEvents()
+        self.assertEqual(len(self.amagats()), 4)  # escrivint després del `)`, se'n surt
+        self.ves_a(self.LINIA.index("Carlos") + 2)
+        self.ed.textCursor().insertText("xx")
+        self.app.processEvents()
+        self.assertEqual(self.amagats(), felip)  # s'hi escriu a dins i continua sencer
+        self.ves_a(self.LINIA.index("[Carlos"))
+        self.ed.textCursor().insertText("y")
+        self.app.processEvents()
+        self.assertEqual(self.amagats(), felip)  # i al davant del `[`
+        self.ves_a(0)
+        self.assertEqual(len(self.amagats()), 4)
+
+    def test_en_obrir_un_document(self):
+        self.f.accions["plega_capcalera"].trigger()
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        self.ed.selectAll()
+        self.ed.insertPlainText("Fi.")
+        self.ed.posa_text(self.LINIA)
+        self.app.processEvents()
+        # El cursor és al principi, a tocar del «Un», no de cap enllaç: tots dos plegats.
+        self.assertEqual(len(self.amagats()), 4)
+
+
 class PosicioDelCursor(BaseFinestra):
     def posa_cursor(self, posicio):
         cursor = self.f.editor.textCursor()

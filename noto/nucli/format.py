@@ -130,6 +130,39 @@ def url_a(linia: str, columna: int) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class TramEnllac:
+    """On és un enllaç `[text](destí "títol")` dins d'una línia (columnes): `inici` és el `[`,
+    `fi_text` el `]` i `fi` el caràcter després del `)`. El text és `inici + 1 … fi_text`."""
+
+    inici: int
+    fi_text: int
+    fi: int
+
+
+_RE_CODI_LINIA = re.compile(r"`[^`]+`")
+
+
+def enllacos_md(linia: str) -> list[TramEnllac]:
+    """Els enllaços de Markdown de `linia` que es poden plegar fins al text (§4 ter): ni les
+    imatges `![…](…)`, ni els que són dins de codi `` `…` ``, ni els que no tenen text."""
+    if "](" not in linia:
+        return []
+    codi = [m.span() for m in _RE_CODI_LINIA.finditer(linia)] if "`" in linia else []
+    trams = []
+    for m in _RE_ENLLAC_MD.finditer(linia):
+        a, b = m.span()
+        if a > 0 and linia[a - 1] == "!":
+            continue
+        if any(x < b and a < y for x, y in codi):
+            continue
+        fi_text = linia.rfind("](", a, m.start("desti")) if m.start("desti") > a else -1
+        if fi_text <= a + 1 or not linia[a + 1:fi_text].strip():
+            continue
+        trams.append(TramEnllac(a, fi_text, b))
+    return trams
+
+
 def enllac(text: str, url: str) -> str:
     """L'enllaç Markdown del text seleccionat a l'URL enganxat."""
     return f"[{text}]({url.strip()})"
