@@ -25,6 +25,7 @@ from .editor import MOSTRA_PROSA, _barreja, _lector
 INTERLINIAT = 135  # %: més aire que l'editor, per llegir
 ALCADA_IMATGES = 0.6  # una imatge, com a molt, aquesta part de l'alçada del panell (§6 bis)
 MARGE = 16  # píxels al voltant del text, perquè no toqui la vora del panell
+MOSTRA_SAGNAT = "000. "  # el sagnat de les llistes hi ha de cabre: Qt hi pinta el número a dins
 
 
 class VistaLectura(QTextBrowser):
@@ -104,6 +105,7 @@ class VistaLectura(QTextBrowser):
         self._omple(doc)
         self._enllaca_imatges(doc)
         doc.setDocumentMargin(MARGE)
+        self._ajusta_sagnat()
         cursor = QTextCursor(doc)
         cursor.select(QTextCursor.SelectionType.Document)
         f = QTextBlockFormat()
@@ -290,7 +292,14 @@ class VistaLectura(QTextBrowser):
     def posa_font(self, font: QFont) -> None:
         self.setFont(font)
         self.document().setDefaultFont(font)
+        self._ajusta_sagnat()
         self._ajusta_marges()
+
+    def _ajusta_sagnat(self) -> None:
+        """L'amplada d'un nivell de sagnat (llistes, cites) segons la lletra: amb els 40 píxels
+        de Qt, una lletra gran tallava els números de les llistes per l'esquerra."""
+        mides = QFontMetricsF(self.document().defaultFont())
+        self.document().setIndentWidth(max(40.0, math.ceil(mides.horizontalAdvance(MOSTRA_SAGNAT))))
 
     def posa_columna(self, caracters: int) -> None:
         self.columna = caracters

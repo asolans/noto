@@ -2333,6 +2333,14 @@ class LecturaAlPanell(BaseFinestra):
         self.assertNotIn("{==", text)
         self.assertEqual(self.bytes_(), abans)
 
+    def test_els_numeros_de_les_llistes_hi_caben(self):
+        from PySide6.QtGui import QFont, QFontMetricsF
+        lectura = self.f.consulta.lectura
+        for mida in (10, 28):
+            lectura.posa_font(QFont("Monospace", mida))
+            ample = QFontMetricsF(lectura.document().defaultFont()).horizontalAdvance("12. ")
+            self.assertGreaterEqual(lectura.document().indentWidth(), ample)
+
     def test_veure_una_escena_hi_va(self):
         from PySide6.QtGui import QTextFormat
         lorem = self.capitol("10-lorem-ipsum.md")
