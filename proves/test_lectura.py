@@ -111,12 +111,15 @@ if __name__ == "__main__":
 
 class ImatgesMarkdownALaLectura(unittest.TestCase):
     def test_les_que_es_troben(self):
-        trobades = {"https://x.org/a.png": "XARXA", "img/foto.png": "FITXER"}
-        imatges = []
-        text = ("Una [![](https://x.org/a.png)](https://p.org) i ![Foto|200](img/foto.png).\n\n"
+        trobades = {"https://x.org/la_foto%20gran.png?u=1": "XARXA", "img/foto.png": "FITXER"}
+        imatges, enllacos = [], {}
+        text = ("Una [![](https://x.org/la_foto%20gran.png?u=1)](https://p.org/a_(b)) i ![Foto|200](img/foto.png).\n\n"
                 "`![](img/foto.png)` i ![](falta.png)\n\n```\n![](img/foto.png)\n```\n")
-        nou = lectura.imatges_markdown(text, trobades.get, imatges)
+        nou = lectura.imatges_markdown(text, trobades.get, imatges, enllacos)
         self.assertEqual(imatges, [("XARXA", None), ("FITXER", "200")])
-        self.assertIn("Una [![](noto-imatge:0)](https://p.org) i ![Foto](noto-imatge:1).", nou)
+        # Sense text, el nom del fitxer, sense signes de Markdown: Qt no mostra una imatge sense
+        # text, i un text escapat el parteix i la repeteix.
+        self.assertIn("Una [![la foto gran.png](noto-imatge:0)](https://p.org/a_(b)) i ![Foto](noto-imatge:1).", nou)
+        self.assertEqual(enllacos, {0: "https://p.org/a_(b)"})  # Qt el perd: la vista l'hi torna
         self.assertIn("`![](img/foto.png)` i ![](falta.png)", nou)  # el codi i les que falten, igual
         self.assertIn("```\n![](img/foto.png)\n```", nou)

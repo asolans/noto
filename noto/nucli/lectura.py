@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
+from urllib.parse import unquote, urlsplit
 
 from . import notes_peu
 from .compilacio import Opcions, _aplica, compila_capitol, compila_nota
@@ -50,6 +51,9 @@ class Lectura:
     enllacos: list[Enllac] = field(default_factory=list)  # els que es poden seguir
     # (fitxer, o la imatge de la xarxa d'un `![](https://…)`; mida demanada)
     imatges: list[tuple[object, str | None]] = field(default_factory=list)
+    # La imatge n que és tot el text d'un enllaç (`[![](imatge)](destí)`): el destí. Qt el perd
+    # en llegir el Markdown, i la vista l'hi torna a posar (`VistaLectura._enllaca_imatges`).
+    enllacos_imatges: dict[int, str] = field(default_factory=dict)
 
 
 def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str | None] | None:
@@ -64,7 +68,7 @@ def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str |
         if cami is None:
             return None
         imatges.append((Path(cami), l.text))
-        return f"![{_escapa(Path(cami).name)}]({ESQUEMA_IMATGE}:{len(imatges) - 1})"
+        return f"![{_alt(Path(cami).name)}]({ESQUEMA_IMATGE}:{len(imatges) - 1})"
     return adjunt
 
 
@@ -77,14 +81,16 @@ def prepara(element: Element, text: str, resol: Resolutor | None = None,
     else:
         lectura = de_nota(element, text, resol)
     if resol_md is not None:
-        lectura.text = imatges_markdown(lectura.text, resol_md, lectura.imatges)
+        lectura.text = imatges_markdown(lectura.text, resol_md, lectura.imatges, lectura.enllacos_imatges)
     return lectura
 
 
-def imatges_markdown(text: str, resol: ResolutorMarkdown, imatges: list) -> str:
+def imatges_markdown(text: str, resol: ResolutorMarkdown, imatges: list,
+                     enllacos: dict[int, str] | None = None) -> str:
     """Les imatges `![text](destí)` que `resol` troba, com les `![[…]]`: `![text](noto-imatge:<n>)`,
     perquè la vista les llegeixi i les encaixi (§24). Les que no, es queden com són. No es
-    toquen les del codi."""
+    toquen les del codi. Sense text, hi va el nom del fitxer: Qt no mostra una imatge sense
+    text alternatiu. D'una que és tot el text d'un enllaç, `enllacos` en rep el destí."""
     if "](" not in text:
         return text
     zones = calcula_zones(text)
@@ -99,10 +105,22 @@ def imatges_markdown(text: str, resol: ResolutorMarkdown, imatges: list) -> str:
             if font is None:
                 continue
             imatges.append((font, m.mida))
-            alt = m.text.rpartition("|")[0] if m.mida is not None else m.text
-            canvis.append((on, inici_linia + m.fi, f"![{_escapa(alt)}]({ESQUEMA_IMATGE}:{len(imatges) - 1})"))
+            alt = (m.text.rpartition("|")[0] if m.mida is not None else m.text).strip() or _nom_imatge(m.desti)
+            if enllacos is not None and m.inici > 0 and linia[m.inici - 1] == "[" \
+                    and (desti := _RE_DESTI_ENLLAC.match(linia, m.fi)):
+                enllacos[len(imatges) - 1] = desti.group("desti")
+            canvis.append((on, inici_linia + m.fi, f"![{_alt(alt)}]({ESQUEMA_IMATGE}:{len(imatges) - 1})"))
         inici_linia += len(linia) + 1
     return _aplica(text, canvis) if canvis else text
+
+
+_RE_DESTI_ENLLAC = re.compile(r"\]\(\s*<?(?P<desti>(?:[^\s()<>]|\([^\s()<>]*\))+)")
+
+
+def _nom_imatge(desti: str) -> str:
+    """El nom del fitxer d'una imatge (d'una adreça, sense la consulta), o «imatge»."""
+    cami = urlsplit(desti.strip()).path if nucli_imatges.es_de_la_xarxa(desti) else desti
+    return Path(unquote(cami).replace("\\", "/")).name or "imatge"
 
 
 def de_capitol(capitol: Capitol, text: str, resol: Resolutor | None = None) -> Lectura:
@@ -164,3 +182,9 @@ def _sagna(text: str) -> str:
 
 def _escapa(text: str) -> str:
     return _RE_ESPECIALS.sub(r"\\\1", text)
+
+
+def _alt(text: str) -> str:
+    """El text alternatiu d'una imatge, sense els signes de Markdown (un espai al seu lloc):
+    escapats, Qt el parteix en trossos i posa la imatge una vegada per tros."""
+    return " ".join(_RE_ESPECIALS.sub(" ", text).split()) or "imatge"

@@ -12,7 +12,7 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
 from PySide6.QtGui import (QAction, QFont, QFontMetricsF, QGuiApplication, QImage, QImageReader, QPalette,
-                           QTextBlockFormat, QTextCursor, QTextDocument, QTextFormat)
+                           QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat)
 from PySide6.QtWidgets import QMenu, QTextBrowser, QTextEdit, QWidget
 
 from ..i18n import _
@@ -102,6 +102,7 @@ class VistaLectura(QTextBrowser):
         doc.setUndoRedoEnabled(False)  # només es llegeix: cap pas de desfer que s'acumuli
         self._naturals = {}
         self._omple(doc)
+        self._enllaca_imatges(doc)
         doc.setDocumentMargin(MARGE)
         cursor = QTextCursor(doc)
         cursor.select(QTextCursor.SelectionType.Document)
@@ -110,6 +111,37 @@ class VistaLectura(QTextBrowser):
         cursor.mergeBlockFormat(f)
         self._amplada_imatges = (0, 0)
         self._ajusta_imatges()
+
+    def _enllaca_imatges(self, doc: QTextDocument) -> None:
+        """Torna l'enllaç a les imatges que són tot el text d'un enllaç (`[![](…)](destí)`):
+        Qt el perd en llegir el Markdown. Així un clic o el botó dret hi porten."""
+        enllacos = self._lectura.enllacos_imatges if self._lectura is not None else {}
+        if not enllacos:
+            return
+        canvis = []
+        bloc = doc.firstBlock()
+        while bloc.isValid():
+            it = bloc.begin()
+            while not it.atEnd():
+                fragment = it.fragment()
+                it += 1
+                nom = fragment.charFormat().toImageFormat().name() if fragment.charFormat().isImageFormat() else ""
+                if nom.startswith(self.ESQUEMA_IMATGES + ":"):
+                    try:
+                        desti = enllacos.get(int(nom.split(":", 1)[1]))
+                    except ValueError:
+                        desti = None
+                    if desti is not None:
+                        canvis.append((fragment.position(), fragment.length(), desti))
+            bloc = bloc.next()
+        cursor = QTextCursor(doc)
+        for posicio, llargada, desti in canvis:
+            cursor.setPosition(posicio)
+            cursor.setPosition(posicio + llargada, QTextCursor.MoveMode.KeepAnchor)
+            f = QTextCharFormat()
+            f.setAnchor(True)
+            f.setAnchorHref(desti)
+            cursor.mergeCharFormat(f)
 
     def _omple(self, doc: QTextDocument) -> None:
         doc.setMarkdown(self._lectura.text if self._lectura is not None else "")

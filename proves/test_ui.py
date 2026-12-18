@@ -5380,6 +5380,13 @@ class ImatgesAlEditor(BaseVault):
         self.assertTrue(self.f.consulta_element(self.f.element))
         imatges = self.f.consulta.lectura._lectura.imatges
         self.assertIsInstance(imatges[0][0], ImatgeXarxa)
+        # Una sola vegada cada imatge, i la de dins de l'enllaç porta a la pàgina.
+        vista = self.f.consulta.lectura
+        self.assertEqual(vista.toPlainText().count("\ufffc"), 2)
+        cursor = vista.document().find("\ufffc")
+        formats = cursor.charFormat()
+        self.assertTrue(formats.isImageFormat())
+        self.assertEqual(formats.anchorHref(), "https://pagina.example/")
         self.assertEqual(imatges[1], (self.vault / "Fonts" / "la foto.png", "100"))
         self.assertEqual(len(self.demanades_a_la_xarxa), 2)
         # Amb les imatges amagades, res de la xarxa: ni a la lectura ni a l'editor.
