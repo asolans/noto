@@ -528,6 +528,10 @@ Amb text seleccionat (a l'editor, al panell de consulta o en un PDF), el botó d
 *Cerca a Internet*: tria un cercador i el text s'hi cerca amb el navegador. Els cercadors es
 canvien a *Preferències → Recerca*, un per línia (`Nom = adreça`, amb `%s` on va el text).
 
+Sobre un enllaç a una pàgina web (a l'editor, al panell de consulta, a la lectura, en un EPUB o
+en un PDF), el botó dret porta *Obre l'enllaç al navegador* i *Copia l'adreça de l'enllaç*.
+A l'editor, Ctrl+clic també l'obre; a la lectura i en un EPUB, un clic.
+
 ### Mida del projecte i del vault
 
 Noto no fa índexs: cerca, troba les mencions i compta les etiquetes amb el text de les notes, que
@@ -570,6 +574,8 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
 - **Ctrl+clic** sobre un enllaç (o *Ves → Segueix l'enllaç* amb el cursor a sobre) obre
   on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF o una imatge, al
   panell de consulta; un document d'office, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.
+- Una adreça web (`[text](https://…)`, `<https://…>` o `https://…` tal com és) s'obre amb el
+  navegador amb **Ctrl+clic** o amb el botó dret, *Obre l'enllaç al navegador*.
 - Un enllaç d'un capítol o d'una fitxa es busca primer al projecte i després al vault; un
   de les notes del vault, al revés.
 - `[[nota#Secció]]` i `[[nota#^bloc]]` porten a aquell lloc de la nota; `[[#Secció]]`, a una

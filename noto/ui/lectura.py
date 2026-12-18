@@ -15,7 +15,9 @@ from PySide6.QtGui import (QAction, QFont, QFontMetricsF, QGuiApplication, QImag
                            QTextBlockFormat, QTextCursor, QTextDocument, QTextFormat)
 from PySide6.QtWidgets import QMenu, QTextBrowser, QTextEdit, QWidget
 
+from ..i18n import _
 from ..nucli import imatges as nucli_imatges
+from ..nucli.format import es_adreca
 from ..nucli.lectura import ESQUEMA, ESQUEMA_IMATGE, Lectura
 from ..nucli.seccions import normalitza
 from .editor import MOSTRA_PROSA, _barreja
@@ -27,6 +29,7 @@ MARGE = 16  # píxels al voltant del text, perquè no toqui la vora del panell
 
 class VistaLectura(QTextBrowser):
     enllac_seguit = Signal(object, bool)  # l'`Enllac`; True amb Ctrl (a l'editor)
+    enllac_de_fora = Signal(str)  # un enllaç `http:`, `https:`, `ftp:` o `mailto:`, per al navegador
     ESQUEMA_IMATGES = ESQUEMA_IMATGE  # les imatges que llegeix i encaixa la vista
 
     def __init__(self, parent=None):
@@ -59,9 +62,17 @@ class VistaLectura(QTextBrowser):
         self.menu_contextual(event.pos()).exec(event.globalPos())
 
     def menu_contextual(self, pos) -> QMenu:
-        """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir el document a l'editor i
-        exportar-lo."""
+        """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir l'enllaç de fora on s'ha
+        fet clic amb el navegador, obrir el document a l'editor i exportar-lo."""
         menu = self.createStandardContextMenu(pos)
+        url = self.url_a(pos)
+        if url is not None:
+            primera = menu.actions()[0] if menu.actions() else None
+            obre = QAction(_("&Obre l'enllaç al navegador"), menu)
+            obre.triggered.connect(lambda: self.enllac_de_fora.emit(url))
+            menu.insertAction(primera, obre)
+            if primera is not None:
+                menu.insertSeparator(primera)
         if self.textCursor().hasSelection() and self.menu_cerca is not None:
             cerca = self.menu_cerca(self.textCursor().selectedText().replace("\u2029", "\n"), menu)
             if cerca is not None:
@@ -179,7 +190,15 @@ class VistaLectura(QTextBrowser):
         finally:
             cursor.endEditBlock()
 
+    def url_a(self, pos) -> str | None:
+        """L'adreça de fora de l'enllaç que hi ha a `pos` (coordenades del giny), o None."""
+        url = self.anchorAt(pos)
+        return url if url and es_adreca(url) else None
+
     def _clic(self, url: QUrl) -> None:
+        if es_adreca(url.toString()):  # de fora: amb el navegador
+            self.enllac_de_fora.emit(url.toString())
+            return
         if url.scheme() != ESQUEMA or self._lectura is None:
             return
         try:

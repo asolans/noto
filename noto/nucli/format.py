@@ -99,6 +99,37 @@ def es_url(text: str) -> bool:
     return bool(_RE_URL.fullmatch(text.strip()))
 
 
+# Un enllaç de Markdown, `[text](destí)` o `[text](destí "títol")`, i un `<destí>`.
+_RE_ENLLAC_MD = re.compile(r"\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\(\s*<?(?P<desti>(?:[^\s()<>]|\([^\s()<>]*\))+)>?(?:\s+[\"'(][^\n]*?[\"')])?\s*\)")
+# Una adreça; amb parèntesis equilibrats a dins (`…/wiki/Nom_(cognom)`), no els del voltant.
+_RE_ADRECA = re.compile(r"(?:(?:https?|ftp)://|mailto:)(?:[^\s<>()\[\]]|\([^\s<>()\[\]]*\))+", re.I)
+_RE_ANGLES = re.compile(r"<(?P<desti>[^\s<>]+)>")
+_SIGNES_FINALS = ".,;:!?»\"'’”…"
+
+
+def es_adreca(desti: str) -> bool:
+    """Si `desti` és una adreça que s'obre amb el navegador (o el correu): `http:`, `https:`,
+    `ftp:` o `mailto:`."""
+    return bool(_RE_ADRECA.fullmatch(desti))
+
+
+def url_a(linia: str, columna: int) -> str | None:
+    """L'adreça de l'enllaç de fora que hi ha a la columna `columna` de `linia` (§4 ter):
+    tot l'enllaç `[text](adreça)` (també el text), un `<adreça>` o una adreça escrita tal
+    com és, sense els signes de puntuació del final. None si no n'hi ha cap."""
+    for m in _RE_ENLLAC_MD.finditer(linia):
+        if m.start() <= columna < m.end():
+            return m.group("desti") if es_adreca(m.group("desti")) else None
+    for m in _RE_ANGLES.finditer(linia):
+        if m.start() <= columna < m.end() and es_adreca(m.group("desti")):
+            return m.group("desti")
+    for m in _RE_ADRECA.finditer(linia):
+        url = m.group(0).rstrip(_SIGNES_FINALS)
+        if m.start() <= columna < m.start() + len(url):
+            return url
+    return None
+
+
 def enllac(text: str, url: str) -> str:
     """L'enllaç Markdown del text seleccionat a l'URL enganxat."""
     return f"[{text}]({url.strip()})"

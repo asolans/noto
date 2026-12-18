@@ -343,6 +343,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
         self.editor.menu_cerca = self.menu_cerca_web
+        self.editor.url_seguit.connect(lambda url: self.obre_url(url))
 
         # Sense document obert, al mig de l'editor: crear-ne un (què, es tria al menú).
         self.boto_nou = BotoNotaNova(self.editor.viewport())
@@ -822,6 +823,8 @@ class FinestraPrincipal(QMainWindow):
         # Les que actuen sobre l'escena del cursor, al menú del botó dret de l'editor.
         self.editor.accions_escena = [self.accions[i] for i in (
             "escena_nova", "divideix_escena", "mou_escena_capitol", "metadades_escena")]
+        # Només amb un capítol a l'editor: una fitxa o una nota del vault no tenen escenes.
+        self.editor.te_escenes = lambda: isinstance(self.element, Capitol)
         projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
             accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),

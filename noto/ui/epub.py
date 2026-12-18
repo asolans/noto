@@ -23,7 +23,6 @@ from .lectura import VistaLectura
 class VistaEpub(VistaLectura):
     ESQUEMA_IMATGES = ESQUEMA_IMATGE
     salt = Signal(int)  # s'anirà a un altre lloc del llibre (un enllaç): d'on es ve
-    enllac_de_fora = Signal(str)  # un enllaç `http:`, `https:` o `mailto:`
 
     def __init__(self, parent=None):
         super().__init__(parent)

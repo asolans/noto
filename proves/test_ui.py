@@ -2350,6 +2350,38 @@ class LecturaAlPanell(BaseFinestra):
         self.assertIs(c.pila.currentWidget(), c.editor)
         self.assertIn("[[", c.editor.text_cru())
 
+    def test_enllacos_de_fora_a_la_lectura(self):
+        oberts = []
+        self.f.obre_url = lambda url: oberts.append(url) or True
+        anna = self.fitxa("anna-puig.md")
+        anna.cami.write_text(anna.cami.read_text(encoding="utf-8")
+                             + "\nLa [seva web](https://anna.example/) i https://nua.example/.\n",
+                             encoding="utf-8", newline="\n")
+        self.f.a_consulta_lectura.trigger()
+        self.assertTrue(self.f.consulta_element(anna))
+        c = self.f.consulta
+        c.lectura.resize(600, 400)
+        QTest.qWait(20)
+        doc = c.lectura.document()
+
+        def punt(text):
+            cursor = doc.find(text)
+            cursor.setPosition(cursor.selectionStart() + 1)
+            return c.lectura.cursorRect(cursor).center()
+        self.assertEqual(c.lectura.url_a(punt("seva web")), "https://anna.example/")
+        menu = c.lectura.menu_contextual(punt("seva web"))
+        self.assertEqual(menu.actions()[0].text(), "&Obre l'enllaç al navegador")
+        menu.actions()[0].trigger()
+        self.assertEqual(oberts, ["https://anna.example/"])
+        self.assertEqual(c.lectura.url_a(punt("nua.example")), "https://nua.example/")  # Qt en fa l'enllaç
+        self.assertIsNone(c.lectura.url_a(punt("Neus Roig")))  # un `[[…]]`
+        self.assertNotIn("&Obre l'enllaç al navegador",
+                         [a.text() for a in c.lectura.menu_contextual(punt("Neus Roig")).actions()])
+        # Un clic també l'obre (com en un EPUB).
+        c.lectura.anchorClicked.emit(QUrl("https://anna.example/"))
+        self.assertEqual(oberts[-1], "https://anna.example/")
+        self.assertIs(c.element, anna)
+
     def test_un_clic_segueix_l_enllac_al_panell(self):
         obert = self.f.element
         self.f.a_consulta_lectura.trigger()
@@ -3573,6 +3605,13 @@ class OperacionsEscena(BaseFinestra):
         textos = [a.text() for a in self.f.editor.menu_contextual(self.f.editor.rect().center()).actions()]
         self.assertIn("&Escena nova…", textos)
         self.assertIn("&Divideix l'escena aquí…", textos)
+        # Una fitxa no té escenes: no hi són (al menú Projecte, sí, per a l'escena de l'arbre).
+        fitxa = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")
+        self.f.obre_element(fitxa)
+        textos = [a.text() for a in self.f.editor.menu_contextual(self.f.editor.rect().center()).actions()]
+        self.assertNotIn("&Escena nova…", textos)
+        self.assertNotIn("Metadades de &l'escena…", textos)
+        self.assertTrue(self.f.accions["escena_nova"].isEnabled())
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
@@ -4930,6 +4969,16 @@ class DobleClicAlDivisor(BaseVault):
 class VaultDeRecerca(BaseVault):
     """El grup Recerca mostra el vault d'Obsidian del projecte (`01 - Format.md`, §19)."""
 
+    def test_sense_escenes_al_menu_d_una_nota(self):
+        """Una nota del vault no té escenes: el botó dret de l'editor no les ofereix (2026-12-18)."""
+        self.tria()
+        nota = self.vault / "Fonts/Escenes.md"
+        nota.write_text("# Nota\n\n### No és una escena\n\nText.\n", encoding="utf-8", newline="\n")
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(nota)))
+        textos = [a.text() for a in self.f.editor.menu_contextual(self.f.editor.rect().center()).actions()]
+        self.assertNotIn("&Escena nova…", textos)
+        self.assertNotIn("&Divideix l'escena aquí…", textos)
+
     def test_boto_nota_nova_amb_vault(self):
         """Amb vault, el botó de l'editor buit ofereix una nota a la recerca, i no una fitxa del grup."""
         menu = self.f.boto_nou.menu()
@@ -6029,16 +6078,17 @@ def escriu_pdf_amb_etiquetes(cami, pagines, etiquetes):
     Path(cami).write_bytes(bytes(dades))
 
 
-def escriu_pdf_amb_text(cami, linies_per_pagina, amplada=300, alcada=400):
+def escriu_pdf_amb_text(cami, linies_per_pagina, amplada=300, alcada=400, anotacions=()):
     """Un PDF fet a mà amb text (Helvetica, cos 12, interlineat 14, començant a (40, 360)):
-    una llista de línies per pàgina."""
+    una llista de línies per pàgina. `anotacions`: les de la primera pàgina (diccionaris PDF)."""
     n = len(linies_per_pagina)
     objectes = ["<< /Type /Catalog /Pages 2 0 R >>",
                 "<< /Type /Pages /Kids [{}] /Count {} >>".format(" ".join(f"{4 + 2 * i} 0 R" for i in range(n)), n),
                 "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
     for i, linies in enumerate(linies_per_pagina):
         cos = "BT /F1 12 Tf 14 TL 40 360 Td " + " ".join(f"({l}) Tj T*" for l in linies) + " ET"
-        objectes.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {amplada} {alcada}] "
+        annots = f"/Annots [{' '.join(anotacions)}] " if anotacions and i == 0 else ""
+        objectes.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {amplada} {alcada}] {annots}"
                         f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>")
         objectes.append(f"<< /Length {len(cos)} >>\nstream\n{cos}\nendstream")
     dades, posicions = bytearray(b"%PDF-1.4\n"), []
@@ -6259,6 +6309,33 @@ class VisorAlPanell(BaseFinestra):
         menu = v.menu()
         self.assertFalse([a for a in menu.actions() if a in submenus(menu)])  # sense selecció, no es cerca
         self.assertFalse(v._ressalt(0))
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_obre_un_enllac_de_fora_d_un_pdf(self):
+        from PySide6.QtWidgets import QApplication
+        escriu_pdf_amb_text(self.vault / "Fonts/Enllacos.pdf", [["Vegeu https://exemple.cat/a", "i res mes"]],
+                            anotacions=["<< /Type /Annot /Subtype /Link /Rect [40 280 120 300] /Border [0 0 0] "
+                                        "/A << /S /URI /URI (https://anotacio.example/) >> >>",
+                                        "<< /Type /Annot /Subtype /Link /Rect [40 250 120 270] /Border [0 0 0] "
+                                        "/Dest [3 0 R /Fit] >>"])
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Enllacos.pdf"))
+        QTest.qWait(20)
+        v, oberts = self.f.consulta.visor, []
+        self.f.obre_url = lambda url: oberts.append(url) or True
+        url = lambda x, y: v.url_a(v._pagines[0], self.punt(v, 0, x, y))  # noqa: E731
+        self.assertEqual(url(150, 363), "https://exemple.cat/a")  # l'adreça escrita al text
+        self.assertEqual(url(60, 290), "https://anotacio.example/")  # una anotació
+        self.assertIsNone(url(60, 260))  # un enllaç a una pàgina: no és de fora
+        self.assertIsNone(url(60, 363))  # «Vegeu»
+        self.assertIsNone(url(200, 100))
+        menu = v.menu(url=url(60, 290))
+        textos = [a.text() for a in menu.actions()]
+        self.assertEqual(textos[:2], ["&Obre l'enllaç al navegador", "Copia l'&adreça de l'enllaç"])
+        menu.actions()[1].trigger()
+        self.assertEqual(QApplication.clipboard().text(), "https://anotacio.example/")
+        menu.actions()[0].trigger()
+        self.assertEqual(oberts, ["https://anotacio.example/"])
+        self.assertNotIn("&Obre l'enllaç al navegador", [a.text() for a in v.menu().actions()])
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_cerca_al_pdf(self):
@@ -7588,6 +7665,48 @@ class IdeesUI(BaseFinestra):
         self.assertEqual(oberts[-1], "https://x.example/?q=Ut%20enim")
         self.f.prefs.cercadors = ""  # cap cercador: no hi ha submenú
         self.assertIsNone(submenu(self.f.consulta.editor))
+
+    def test_enllacos_de_fora_a_l_editor(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        oberts = []
+        self.f.obre_url = lambda url: oberts.append(url) or True
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        e = self.f.editor
+        cursor = e.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        cursor.insertText("\n\nVegeu [la web](https://web.example/) o https://nua.example/x.\n")
+        e.setTextCursor(cursor)
+        QTest.qWait(20)
+
+        def punt(editor, text, despres=1):
+            c = editor.textCursor()
+            c.setPosition(editor.toPlainText().index(text) + despres)
+            return editor.cursorRect(c).center()
+
+        def textos(editor, text, despres=1):
+            return [a.text() for a in editor.menu_contextual(punt(editor, text, despres)).actions()]
+        self.assertEqual(textos(e, "la web")[:2], ["&Obre l'enllaç al navegador", "Copia l'&adreça de l'enllaç"])
+        self.assertNotIn("&Obre l'enllaç al navegador", textos(e, "Vegeu"))
+        self.assertNotIn("&Obre l'enllaç al navegador", textos(e, "/x.", 2))  # el punt final, no
+        menu = e.menu_contextual(punt(e, "nua.example"))
+        menu.actions()[1].trigger()
+        self.assertEqual(QApplication.clipboard().text(), "https://nua.example/x")
+        menu.actions()[0].trigger()
+        self.assertEqual(oberts, ["https://nua.example/x"])
+        # Ctrl+clic, com un `[[…]]`; el cursor no es mou.
+        abans = e.textCursor().position()
+        QTest.mouseClick(e.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier,
+                         punt(e, "la web"))
+        self.assertEqual(oberts[-1], "https://web.example/")
+        self.assertEqual(e.textCursor().position(), abans)
+        # Al panell de consulta, també.
+        self.assertTrue(self.f.consulta_element(self.capitol("10-lorem-ipsum.md")))
+        c = self.f.consulta.editor
+        c.setPlainText("https://panell.example/\n\n" + c.toPlainText())
+        self.assertEqual(c.url_a(QTextCursor(c.document())), "https://panell.example/")
+        c.url_seguit.emit("https://panell.example/")
+        self.assertEqual(oberts[-1], "https://panell.example/")
 
     def test_cancel_lar_no_escriu_res(self):
         self.resposta = lambda idea: None

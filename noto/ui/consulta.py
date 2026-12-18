@@ -98,7 +98,7 @@ class PanellConsulta(QWidget):
     deixa = Signal()  # just abans de canviar de document o de buidar-lo: on s'era, per recordar-ho
     canvia = Signal()  # hi ha un altre document (o cap): Obre a l'editor es posa al dia
     navega = Signal(bool)  # Alt+← (True) o Alt+→, o els botons laterals del ratolí, al panell
-    obre_url = Signal(str)  # un enllaç de fora d'un EPUB, amb el navegador
+    obre_url = Signal(str)  # un enllaç de fora (del text, la lectura, un EPUB o un PDF), amb el navegador
     historial_canviat = Signal()
 
     def __init__(self, parent=None):
@@ -162,6 +162,9 @@ class PanellConsulta(QWidget):
         self.pila.addWidget(self.epub)
         self.epub.salt.connect(lambda on: self.apunta(Lloc(self.element, pagina=on)))
         self.epub.enllac_de_fora.connect(self.obre_url)
+        self.lectura.enllac_de_fora.connect(self.obre_url)
+        self.editor.url_seguit.connect(self.obre_url)
+        self.visor.url_demanat.connect(self.obre_url)
         # Ctrl+F amb el teclat al panell: la barra de cerca del text, una per a cada mode (el
         # PDF en té una de seva).
         self.barra_cerca = BarraCerca(self.editor, substitucio=False)

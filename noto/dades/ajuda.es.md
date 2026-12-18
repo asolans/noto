@@ -546,6 +546,10 @@ lleva *Buscar en Internet*: elige un buscador y el texto se busca con el navegad
 buscadores se cambian en *Preferencias → Investigación*, uno por línea (`Nombre = dirección`,
 con `%s` donde va el texto).
 
+Sobre un enlace a una página web (en el editor, en el panel de consulta, en la lectura, en un
+EPUB o en un PDF), el botón derecho lleva *Abrir el enlace en el navegador* y *Copiar la
+dirección del enlace*. En el editor, Ctrl+clic también lo abre; en la lectura y en un EPUB, un clic.
+
 ### Tamaño del proyecto y del vault
 
 Noto no crea índices: busca, encuentra las menciones y cuenta las etiquetas con el texto de las
@@ -589,6 +593,8 @@ Son cifras de un ordenador actual; en uno más modesto, o en Windows, todo va al
   adonde lleva: un capítulo, una ficha o una nota del vault, en el editor; un PDF o una
   imagen, en el panel de consulta; un documento de office, con el programa del sistema.
   **Ctrl+Mayús+clic** lo abre en el panel de consulta.
+- Una dirección web (`[texto](https://…)`, `<https://…>` o `https://…` tal cual) se abre con
+  el navegador con **Ctrl+clic** o con el botón derecho, *Abrir el enlace en el navegador*.
 - Un enlace de un capítulo o de una ficha se busca primero en el proyecto y después en el
   vault; uno de las notas del vault, al revés.
 - `[[nota#Sección]]` y `[[nota#^bloque]]` llevan a ese lugar de la nota; `[[#Sección]]`, a

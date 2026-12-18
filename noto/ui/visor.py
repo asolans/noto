@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli.cerca import Cercador, Opcions
+from ..nucli.format import es_adreca
 
 try:
     import pypdfium2 as pdfium
@@ -197,6 +198,14 @@ class FontPdf:
         t = self._text(i)
         return t.posicio_a(*t.a_pagina(x, y, amplada, alcada))
 
+    def url_a(self, i: int, x: float, y: float, amplada: int, alcada: int) -> str | None:
+        """L'adreça de fora (`http:`, `https:`, `ftp:`, `mailto:`) de l'enllaç que hi ha al
+        punt de la pàgina `i` pintada a `amplada` × `alcada` píxels: el d'una anotació o, si
+        no n'hi ha, una adreça escrita al text. None si no n'hi ha cap."""
+        t = self._text(i)
+        url = t.url_a(*t.a_pagina(x, y, amplada, alcada), self.pdf.raw)
+        return url if url and es_adreca(url) else None
+
     def tram_de(self, i: int, x: float, y: float, amplada: int, alcada: int, linia: bool) -> tuple[int, int]:
         """La paraula (o, amb `linia`, la línia) que hi ha al punt: (inici, fi), entre caràcters."""
         t = self._text(i)
@@ -307,6 +316,39 @@ class _TextPagina:
         pdfium_c.FPDF_DeviceToPage(self.pagina.raw, 0, 0, amplada, alcada, 0, round(x), round(y), px, py)
         return px.value, py.value
 
+    def url_a(self, x: float, y: float, pdf) -> str | None:
+        """L'adreça de l'enllaç al punt (en punts del PDF): la d'una anotació d'enllaç amb una
+        acció URI o, si no n'hi ha, la d'una adreça escrita al text (com la troba pdfium)."""
+        enllac = pdfium_c.FPDFLink_GetLinkAtPoint(self.pagina.raw, x, y)
+        if enllac:
+            accio = pdfium_c.FPDFLink_GetAction(enllac)
+            if accio and pdfium_c.FPDFAction_GetType(accio) == pdfium_c.PDFACTION_URI:
+                n = pdfium_c.FPDFAction_GetURIPath(pdf, accio, None, 0)
+                if n > 1:
+                    buf = ctypes.create_string_buffer(n)
+                    pdfium_c.FPDFAction_GetURIPath(pdf, accio, buf, n)
+                    return buf.value.decode("utf-8", "replace").strip()
+            return None  # un enllaç d'una altra mena (a una pàgina): no és de fora
+        web = pdfium_c.FPDFLink_LoadWebLinks(self.textpage.raw)
+        if not web:
+            return None
+        try:
+            e, d, a, b = (ctypes.c_double() for _k in range(4))
+            for k in range(pdfium_c.FPDFLink_CountWebLinks(web)):
+                for r in range(pdfium_c.FPDFLink_CountRects(web, k)):
+                    if not pdfium_c.FPDFLink_GetRect(web, k, r, e, a, d, b):
+                        continue
+                    if e.value <= x <= d.value and b.value <= y <= a.value:
+                        n = pdfium_c.FPDFLink_GetURL(web, k, None, 0)
+                        if n <= 1:
+                            return None
+                        buf = (ctypes.c_ushort * n)()
+                        pdfium_c.FPDFLink_GetURL(web, k, buf, n)
+                        return bytes(buf)[: 2 * (n - 1)].decode("utf-16-le", "replace").strip()
+        finally:
+            pdfium_c.FPDFLink_CloseWebLinks(web)
+        return None
+
     def a_pantalla(self, x: float, y: float, amplada: int, alcada: int) -> QPointF:
         dx, dy = ctypes.c_int(), ctypes.c_int()
         pdfium_c.FPDF_PageToDevice(self.pagina.raw, 0, 0, amplada, alcada, 0, x, y, dx, dy)
@@ -394,13 +436,14 @@ class _Pagina(QLabel):
             super().mouseDoubleClickEvent(event)
 
     def contextMenuEvent(self, event) -> None:
-        self.visor.menu(event.globalPos())
+        self.visor.menu(event.globalPos(), self.visor.url_a(self, event.pos()))
 
 
 class VisorPagines(QWidget):
     """Les pàgines, una sota l'altra, amb zoom (−, +, amplada) i on s'és (pàgina x de n)."""
 
     zoom_canviat = Signal()
+    url_demanat = Signal(str)  # «Obre l'enllaç al navegador», del botó dret
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1042,9 +1085,21 @@ class VisorPagines(QWidget):
         self._darrer_doble = (time.monotonic(), punt.toPoint())
         return True
 
-    def menu(self, on: QPoint | None = None) -> QMenu:
-        """El menú del botó dret d'una pàgina (a part, per a les proves: sense `on`, no s'obre)."""
+    def url_a(self, pagina: "_Pagina", punt: QPoint) -> str | None:
+        """L'adreça de fora de l'enllaç que hi ha a `punt` de la pàgina, si el document en sap."""
+        url_a = getattr(self.font, "url_a", None)
+        if url_a is None:
+            return None
+        return url_a(pagina.i, punt.x(), punt.y(), pagina.width(), pagina.height())
+
+    def menu(self, on: QPoint | None = None, url: str | None = None) -> QMenu:
+        """El menú del botó dret d'una pàgina (a part, per a les proves: sense `on`, no s'obre),
+        amb l'enllaç de fora `url` on s'ha fet clic, si n'hi ha."""
         menu = QMenu(self)
+        if url is not None:
+            menu.addAction(_("&Obre l'enllaç al navegador"), lambda: self.url_demanat.emit(url))
+            menu.addAction(_("Copia l'&adreça de l'enllaç"), lambda: QApplication.clipboard().setText(url))
+            menu.addSeparator()
         copia = menu.addAction(_("&Copia") + "\t" + QKeySequence(QKeySequence.StandardKey.Copy).toString(
             QKeySequence.SequenceFormat.NativeText), self.copia)
         copia.setEnabled(self.te_seleccio())

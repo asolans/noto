@@ -1674,6 +1674,14 @@ msgstr "Añadir «{}» al diccionario"
 msgid "Ignora «{}»"
 msgstr "Ignorar «{}»"
 
+#: noto/ui/editor.py noto/ui/lectura.py noto/ui/visor.py
+msgid "&Obre l'enllaç al navegador"
+msgstr "&Abrir el enlace en el navegador"
+
+#: noto/ui/editor.py noto/ui/visor.py
+msgid "Copia l'&adreça de l'enllaç"
+msgstr "Copiar la &dirección del enlace"
+
 #: noto/ui/editor.py
 msgid "Crea una &idea amb aquest text…"
 msgstr "Crear una &idea con este texto…"

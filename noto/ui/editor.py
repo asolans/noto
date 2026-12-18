@@ -515,6 +515,7 @@ class Editor(QPlainTextEdit):
     afegeix_al_diccionari = Signal(str)
     font_canviada = Signal()  # per desar la preferència
     enllac_seguit = Signal(object, bool)  # l'`Enllac` del Ctrl+clic; True amb Maj (al panell de consulta)
+    url_seguit = Signal(str)  # una adreça de fora (Ctrl+clic o botó dret), per al navegador
     idea_demanada = Signal()  # «Crea una idea…» del menú contextual
     portar_demanat = Signal()  # «Porta la selecció al projecte…» del menú contextual (§22)
 
@@ -528,6 +529,7 @@ class Editor(QPlainTextEdit):
         # Si és activa, el menú contextual ofereix crear una idea (amb la selecció, si n'hi ha).
         self.accio_idea: QAction | None = None
         self.accions_escena: list[QAction] = []  # Escena nova, Divideix l'escena… (la finestra)
+        self.te_escenes: Callable[[], bool] | None = None  # si el document en té (un capítol)
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
         self.accio_obre_editor: QAction | None = None  # al panell de consulta: el document, a l'editor
@@ -895,13 +897,28 @@ class Editor(QPlainTextEdit):
         pintor.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
         pintor.end()
 
+    @staticmethod
+    def _columna(cursor: QTextCursor) -> tuple[str, int]:
+        """El text del bloc del cursor i la columna, en caràcters de Python (Qt compta en
+        UTF-16: un emoji en val dues)."""
+        text = cursor.block().text()
+        return text, len(text.encode("utf-16-le")[: 2 * cursor.positionInBlock()].decode("utf-16-le", "ignore"))
+
     def enllac_a(self, cursor: QTextCursor, fins_al_final: bool = True) -> Enllac | None:
         """L'enllaç `[[…]]` on és `cursor`, o None."""
-        bloc = cursor.block()
-        text = bloc.text()
-        # Qt compta en UTF-16 (un emoji en val dues); Python, en caràcters.
-        columna = len(text.encode("utf-16-le")[: 2 * cursor.positionInBlock()].decode("utf-16-le", "ignore"))
-        return a_la_columna(text, columna, fins_al_final)
+        return a_la_columna(*self._columna(cursor), fins_al_final)
+
+    def url_a(self, cursor: QTextCursor) -> str | None:
+        """L'adreça de fora (`[text](https://…)`, `<https://…>` o `https://…`) del caràcter
+        que hi ha després de `cursor`, o None (§4 ter)."""
+        return fmt.url_a(*self._columna(cursor))
+
+    def _url_al_punt(self, punt: QPoint) -> str | None:
+        cursor = self.cursorForPosition(punt)
+        # El caràcter de sota el ratolí: si el punt és a la meitat dreta, el cursor ja és després.
+        if cursor.positionInBlock() > 0 and self.cursorRect(cursor).center().x() > punt.x():
+            cursor.movePosition(QTextCursor.MoveOperation.Left)
+        return self.url_a(cursor)
 
     def enllac_al_cursor(self) -> Enllac | None:
         return self.enllac_a(self.textCursor())
@@ -911,8 +928,9 @@ class Editor(QPlainTextEdit):
 
     def mouseMoveEvent(self, event) -> None:
         super().mouseMoveEvent(event)
-        sobre = (event.modifiers() & Qt.KeyboardModifier.ControlModifier
-                 and not event.buttons() and self._enllac_al_punt(event.position().toPoint()) is not None)
+        punt = event.position().toPoint()
+        sobre = (event.modifiers() & Qt.KeyboardModifier.ControlModifier and not event.buttons()
+                 and (self._enllac_al_punt(punt) is not None or self._url_al_punt(punt) is not None))
         forma = Qt.CursorShape.PointingHandCursor if sobre else Qt.CursorShape.IBeamCursor
         if self.viewport().cursor().shape() != forma:
             self.viewport().setCursor(forma)
@@ -989,6 +1007,10 @@ class Editor(QPlainTextEdit):
             if enllac is not None:  # Ctrl+clic: es segueix l'enllaç, el cursor no es mou
                 self.enllac_seguit.emit(enllac, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
                 return
+            url = self._url_al_punt(event.position().toPoint())
+            if url is not None:  # una adreça de fora, amb el navegador
+                self.url_seguit.emit(url)
+                return
         rect = self._rect_resum_plegat()
         if rect is not None and event.button() == Qt.MouseButton.LeftButton and rect.contains(event.position().toPoint()):
             # Un clic al resum hi entra: el cursor a la primera clau, i es desplega.
@@ -1036,6 +1058,15 @@ class Editor(QPlainTextEdit):
             noves += [afegeix, ignora]
             menu.insertActions(primera, noves)
             menu.insertSeparator(primera)
+        url = self._url_al_punt(pos)
+        if url is not None:  # l'enllaç de fora on s'ha fet clic, a dalt de tot
+            primera = menu.actions()[0] if menu.actions() else None
+            obre = QAction(_("&Obre l'enllaç al navegador"), menu)
+            obre.triggered.connect(lambda: self.url_seguit.emit(url))
+            copia = QAction(_("Copia l'&adreça de l'enllaç"), menu)
+            copia.triggered.connect(lambda: QApplication.clipboard().setText(url))
+            menu.insertActions(primera, [obre, copia])
+            menu.insertSeparator(primera)
         if self.accio_idea is not None and self.accio_idea.isEnabled():
             menu.addSeparator()
             text = _("Crea una &idea amb aquest text…") if self.textCursor().hasSelection() else _("Crea una &idea…")
@@ -1043,7 +1074,8 @@ class Editor(QPlainTextEdit):
         if self.textCursor().hasSelection() and self.pot_portar is not None and self.pot_portar():
             menu.addAction(_("&Porta la selecció al projecte…"), self.portar_demanat.emit)
         # Escenes (§27): actuen sobre el cursor, com des del menú Projecte.
-        escenes = [a for a in self.accions_escena if a.isEnabled()] if not self.isReadOnly() else []
+        te_escenes = not self.isReadOnly() and (self.te_escenes is None or self.te_escenes())
+        escenes = [a for a in self.accions_escena if a.isEnabled()] if te_escenes else []
         if escenes:
             menu.addSeparator()
             menu.addActions(escenes)

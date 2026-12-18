@@ -1,6 +1,7 @@
 import unittest
 
-from noto.nucli.format import CURSIVA, NEGRETA, SALTA, commuta, embolcall, enllac, es_url, esborra_parell_enllac, tecla_enllac
+from noto.nucli.format import (CURSIVA, NEGRETA, SALTA, commuta, embolcall, enllac, es_adreca, es_url,
+                               esborra_parell_enllac, tecla_enllac, url_a)
 
 
 def aplica(linia, inici, fi, signe):
@@ -56,6 +57,28 @@ class Format(unittest.TestCase):
         for no in ("exemple.cat", "https://x.cat i més", "text", "https://"):
             self.assertFalse(es_url(no), no)
         self.assertEqual(enllac("Noto", "https://x.cat\n"), "[Noto](https://x.cat)")
+
+    def test_adreca_a_la_columna(self):
+        linia = ('Mira [la web](https://ex.org/a_(b) "t") i (https://x.cat/p). o <mailto:a@b.cat> '
+                 '[[nota]] [doc](fitxer.md) www.x.cat')
+        a = lambda tros, despres=0: url_a(linia, linia.index(tros) + despres)  # noqa: E731
+        # Tot l'enllaç de Markdown, també el text i el títol; amb els parèntesis de dins.
+        self.assertEqual(a("[la web"), "https://ex.org/a_(b)")
+        self.assertEqual(a("web"), "https://ex.org/a_(b)")
+        self.assertEqual(a('"t"'), "https://ex.org/a_(b)")
+        # Una adreça tal com és: sense els parèntesis del voltant ni el punt del final.
+        self.assertEqual(a("https://x.cat"), "https://x.cat/p")
+        self.assertEqual(a("x.cat/p", 6), "https://x.cat/p")
+        self.assertIsNone(a("x.cat/p", 7))  # el «)»
+        self.assertIsNone(a("x.cat/p", 8))  # el «.»
+        self.assertEqual(a("<mailto"), "mailto:a@b.cat")
+        # Els que no són de fora, no.
+        for no in ("Mira", "[[nota", "[doc", "fitxer", "www.x"):
+            self.assertIsNone(a(no), no)
+        self.assertEqual(url_a("[a](<https://x.cat/a b>)", 1), None)  # amb espais: no és una adreça
+        self.assertEqual(url_a("[a](<https://x.cat>)", 1), "https://x.cat")
+        self.assertTrue(es_adreca("HTTPS://X.CAT") and es_adreca("ftp://x.cat/f"))
+        self.assertFalse(es_adreca("noto-enllac:0") or es_adreca("cap3.xhtml#n12") or es_adreca("https://"))
 
 
 if __name__ == "__main__":
