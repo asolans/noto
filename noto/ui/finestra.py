@@ -1932,6 +1932,18 @@ class FinestraPrincipal(QMainWindow):
             vault = [(c, obert if c == self.element.cami else t) for c, t in vault]
         return self._etiquetes.recompte(textos + vault)
 
+    def _documents_canviats(self) -> None:
+        """Hi ha documents que ja no hi són (suprimits aquí o des de fora del vault): els panells
+        que compten tots els documents es tornen a fer amb el disc, no amb el que recordaven."""
+        if self.projecte is None:
+            return
+        if self.dret.actual() == PANELL_ETIQUETES and self.etiquetes.isVisibleTo(self):
+            self.etiquetes.refes(rellegeix=True)
+        else:
+            self._vault_etiquetes = []  # en tornar-lo a mostrar, es tornarà a llegir
+        if self.dret.actual() == PANELL_CARPETES and self.carpetes.isVisibleTo(self):
+            self.carpetes.refes(rellegeix=True)
+
     def _cerca_etiqueta(self, cami: str, nomes_vault: bool) -> None:
         """S'ha triat una etiqueta al panell: la cerca a tot el projecte, `tag:nom` (§16). Si
         només surt al vault, s'hi cerca."""
@@ -3227,6 +3239,7 @@ class FinestraPrincipal(QMainWindow):
         if self._index_vault is not None:
             self._index_vault.invalida()
         self._refresca_arbre()
+        self._documents_canviats()
         if obert and not self.enrere():  # el document d'abans o, si no n'hi ha, el primer
             primer = (self.projecte.capitols or self.projecte.fitxes or [None])[0]
             if primer is not None:
@@ -3677,6 +3690,7 @@ class FinestraPrincipal(QMainWindow):
             if self._index_vault is not None:
                 self._index_vault.invalida()
             llegides = self._carpetes_llegides_vault()
+            self._documents_canviats()
         self._vigila_vault(llegides)
         return canviat
 
@@ -5291,6 +5305,7 @@ class FinestraPrincipal(QMainWindow):
             self.recuperacio.esborra(self.projecte.arrel, element.relatiu)
         self._refresca_arbre()
         self._recompte_manuscrit()
+        self._documents_canviats()
         if obert:
             seguent = (llista or self.projecte.capitols or self.projecte.fitxes or [None])[0]
             if seguent is not None:

@@ -8531,6 +8531,22 @@ class EtiquetesDelProjecte(BaseVault):
         self.assertIsNone(p.esperant)
         self.assertIn(("idea", "1"), self.arrel(p))
 
+    def test_suprimir_un_document_les_treu(self):
+        """Suprimir un document (del vault o del projecte) amb el panell obert el posa al dia."""
+        from noto.nucli import vault as vlt
+        p = self.f.mostra_etiquetes()
+        self.assertIn(("idea", "1"), self.arrel(p))
+        idea = self.vault / "Idea.md"
+        self.assertTrue(self.f.retira_del_vault(vlt.Entrada(idea, vlt.tipus_de(idea))))
+        self.assertNotIn("idea", [n for n, _t in self.arrel(p)])
+        self.assertIn(("protagonista", "1"), self.arrel(p))
+        # Un document del projecte: el que porta #etiqueta/niada.
+        element = next(e for e in self.f.projecte.capitols + self.f.projecte.fitxes
+                       if id(e) in self.f._items and "#etiqueta/niada" in e.document.text())
+        self.f.arbre.setCurrentItem(self.f._items[id(element)])
+        self.assertTrue(self.f.retira_element())
+        self.assertNotIn("etiqueta", [n for n, _t in self.arrel(p)])
+
     def test_panell_i_cerca(self):
         p = self.f.mostra_etiquetes()
         self.assertEqual(self.f.dret.actual(), "etiquetes")
