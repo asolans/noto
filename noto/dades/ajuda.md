@@ -425,8 +425,8 @@ fan cada vegada amb el que diuen les capçaleres, i canvien soles quan es canvia
 - Els documents que no tenen el camp van a *(sense valor)*, al final.
 - Al manuscrit, *Per escenes* agrupa les escenes, amb els camps que hereten del capítol.
 - *Només els de la cerca* agrupa només el que ha trobat la cerca a tot el projecte.
-- *Per valor* ordena les carpetes pel valor (números i dates de menys a més, després els
-  textos); *Per nombre de documents*, les més plenes primer.
+- *Ordenar per valor* ordena les carpetes pel valor (números i dates de menys a més, després els
+  textos); *Ordenar per nombre de documents*, les més plenes primer.
 
 Un clic a un document l'obre (una escena, al seu lloc). Un doble clic a una carpeta (o
 Retorn) obre la seva consulta a la cerca, per exemple `autor=Puig` o `NOT data:*`.
@@ -439,7 +439,7 @@ Per exemple:
 | les fonts per anys i mesos | `data` o `any` | al vault de recerca |
 | en quin estat és cada capítol | `estat` | al manuscrit |
 | les escenes de cada narrador | `pov` | al manuscrit, *Per escenes* |
-| on surt cada personatge, els més presents primer | `personatges` | *Per escenes*, *Per nombre de documents* |
+| on surt cada personatge, els més presents primer | `personatges` | *Per escenes*, *Ordenar per nombre de documents* |
 | les notes sobre Delft, per tipus | `tipus` | cercar `Delft` i *Només els de la cerca* |
 
 També des de la línia d'ordres (sense camp, llista els que hi ha):

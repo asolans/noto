@@ -1057,12 +1057,20 @@ msgid "Només els documents que ha trobat la cerca a tot el projecte"
 msgstr "Solo los documentos que ha encontrado la búsqueda en todo el proyecto"
 
 #: noto/ui/carpetes.py
-msgid "Per valor"
-msgstr "Por valor"
+msgid "Ordenar per valor"
+msgstr "Ordenar por valor"
 
 #: noto/ui/carpetes.py
-msgid "Per nombre de documents"
-msgstr "Por número de documentos"
+msgid "Ordenar per nombre de documents"
+msgstr "Ordenar por número de documentos"
+
+#: noto/ui/carpetes.py
+msgid "Camp:"
+msgstr "Campo:"
+
+#: noto/ui/carpetes.py
+msgid "Àmbit:"
+msgstr "Ámbito:"
 
 #: noto/ui/carpetes.py noto/ui/cerca_projecte.py
 msgid "Al vault de recerca"

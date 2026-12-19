@@ -3753,6 +3753,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(vault)
         self.carpetes.posa_vault(vault)
+        if self._carpetes_visibles():
+            self.carpetes.refes(rellegeix=True)
         self._refresca_arbre()
         self._mostra_grup_vault()
         self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)

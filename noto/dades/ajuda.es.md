@@ -437,8 +437,8 @@ un campo.
 - Los documentos que no tienen el campo van a *(sin valor)*, al final.
 - En el manuscrito, *Por escenas* agrupa las escenas, con los campos que heredan del capítulo.
 - *Solo los de la búsqueda* agrupa solo lo que ha encontrado la búsqueda en todo el proyecto.
-- *Por valor* ordena las carpetas por el valor (números y fechas de menos a más, después los
-  textos); *Por número de documentos*, las más llenas primero.
+- *Ordenar por valor* ordena las carpetas por el valor (números y fechas de menos a más, después los
+  textos); *Ordenar por número de documentos*, las más llenas primero.
 
 Un clic en un documento lo abre (una escena, en su sitio). Un doble clic en una carpeta (o
 Intro) abre su consulta en la búsqueda, por ejemplo `autor=Puig` o `NOT data:*`.
@@ -451,7 +451,7 @@ Por ejemplo:
 | las fuentes por años y meses | `data` o `any` | en el vault de investigación |
 | en qué estado está cada capítulo | `estat` | en el manuscrito |
 | las escenas de cada narrador | `pov` | en el manuscrito, *Por escenas* |
-| dónde sale cada personaje, los más presentes primero | `personatges` | *Por escenas*, *Por número de documentos* |
+| dónde sale cada personaje, los más presentes primero | `personatges` | *Por escenas*, *Ordenar por número de documentos* |
 | las notas sobre Delft, por tipo | `tipus` | buscar `Delft` y *Solo los de la búsqueda* |
 
 También desde la línea de órdenes (sin campo, lista los que hay):

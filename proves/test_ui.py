@@ -7650,6 +7650,8 @@ class CarpetesUI(BaseVault):
     def test_projecte_i_vault(self):
         from noto.nucli import cerca_projecte as cp
         self.assertEqual(self.f.dret.actual(), "carpetes")
+        self.assertEqual(self.p.ambit.currentData(), cp.VAULT)  # amb vault, l'àmbit per defecte
+        self.p.ambit.setCurrentIndex(self.p.ambit.findData(cp.TOT))
         self.p.posa_camp("estat")
         self.assertEqual([n for n, _t in self.carpetes()], ["corregint", "final", "revisat", "(sense valor)"])
         self.assertIn("3 carpetes", self.p.resum.text())

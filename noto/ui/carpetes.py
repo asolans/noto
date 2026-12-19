@@ -17,6 +17,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -35,6 +36,8 @@ from ..nucli.projecte import Capitol
 
 ROL_CARPETA = Qt.ItemDataRole.UserRole
 ROL_ENTRADA = Qt.ItemDataRole.UserRole + 1
+
+ESPAI = 8  # entre els controls del panell: amb 4, els desplegables es tocaven
 
 # Font: (àmbit, rellegeix) -> [(clau, text)], la dona la finestra.
 Font = Callable[[str, bool], list]
@@ -79,10 +82,20 @@ class PanellCarpetes(QWidget):
         self.nomes_cerca = QCheckBox(_("Només els de la cerca"), toolTip=_(
             "Només els documents que ha trobat la cerca a tot el projecte"))
         self.ordre = QComboBox()
-        self.ordre.addItem(_("Per valor"), cr.PER_VALOR)
-        self.ordre.addItem(_("Per nombre de documents"), cr.PER_NOMBRE)
+        self.ordre.addItem(_("Ordenar per valor"), cr.PER_VALOR)
+        self.ordre.addItem(_("Ordenar per nombre de documents"), cr.PER_NOMBRE)
+        triar = QFormLayout()
+        triar.setContentsMargins(0, 0, 0, 0)
+        triar.setHorizontalSpacing(8)
+        triar.setVerticalSpacing(ESPAI)
+        triar.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        triar.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        triar.addRow(_("Camp:"), self.camp)
+        triar.addRow(_("Àmbit:"), self.ambit)
+        triar.addRow(self.ordre)
         opcions = QHBoxLayout()
-        opcions.setContentsMargins(0, 0, 0, 0)
+        opcions.setContentsMargins(0, ESPAI // 2, 0, ESPAI // 2)
+        opcions.setSpacing(2 * ESPAI)
         opcions.addWidget(self.escenes)
         opcions.addWidget(self.nomes_cerca)
         opcions.addStretch(1)
@@ -101,12 +114,10 @@ class PanellCarpetes(QWidget):
 
         capsa = QVBoxLayout(self)
         capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
+        capsa.setSpacing(ESPAI)
         capsa.addLayout(capcalera)
-        capsa.addWidget(self.camp)
-        capsa.addWidget(self.ambit)
+        capsa.addLayout(triar)
         capsa.addLayout(opcions)
-        capsa.addWidget(self.ordre)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
 
@@ -122,13 +133,19 @@ class PanellCarpetes(QWidget):
     # -- dades
 
     def posa_vault(self, vault: Path | None) -> None:
-        """L'àmbit «Al vault de recerca», només si el projecte en té un."""
+        """L'àmbit «Al vault de recerca», només si el projecte en té un. Un vault nou queda triat:
+        és on es fan servir més les carpetes. Qui el posa torna a agrupar, si cal."""
+        nou = vault is not None and vault != self.vault
         self.vault = vault
         index = self.ambit.findData(cp.VAULT)
         if vault is not None and index < 0:
             self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
         elif vault is None and index >= 0:
             self.ambit.removeItem(index)
+        if nou:
+            self.ambit.blockSignals(True)
+            self.ambit.setCurrentIndex(self.ambit.findData(cp.VAULT))
+            self.ambit.blockSignals(False)
 
     def oblida(self) -> None:
         self.index.oblida()
