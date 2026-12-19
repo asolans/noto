@@ -445,9 +445,30 @@ def _compara(element: str, op: str, valor: str, frase: bool, opcions: Opcions) -
     return {">": p > q, "<": p < q, ">=": p >= q, "<=": p <= q}[op]
 
 
-def _elements(valor) -> list[str]:
+LLISTES_AMB_COMES = ("personatges", "tags", "tag", "etiquetes")
+
+
+def trossos(valor, clau: str = "") -> list[str]:
+    """Els valors que porta un camp: els de la llista o, d'un text, cada tros separat per `;`
+    (`autor: Martínez, José; Mesalles, Olga`). Sense `;`, el text és un sol valor (`Israel,
+    Jonathan I`), llevat dels camps que Fàbula escriu separats per comes (`LLISTES_AMB_COMES`)."""
+    if valor is None:
+        return []
+    if isinstance(valor, list):
+        return [str(v).strip() for v in valor if str(v).strip()]
+    valor = str(valor)
+    if ";" in valor:
+        separador = ";"
+    elif clau.strip().casefold() in LLISTES_AMB_COMES:
+        separador = ","
+    else:
+        return [valor.strip()] if valor.strip() else []
+    return [p.strip() for p in valor.split(separador) if p.strip()]
+
+
+def _elements(valor, clau: str = "") -> list[str]:
     """Els valors d'una clau per comparar: els de la llista o, si és un text, el text sencer
-    i, si té comes, cada tros (`personatges: Anna, Pere`)."""
+    i, si en porta més d'un (`trossos`), cada tros."""
     if valor is None:
         return []
     if isinstance(valor, list):
@@ -455,8 +476,8 @@ def _elements(valor) -> list[str]:
     valor = str(valor)
     if not valor.strip():
         return []
-    trossos = [p.strip() for p in valor.split(",") if p.strip()]
-    return [valor] + (trossos if len(trossos) > 1 else [])
+    parts = trossos(valor, clau)
+    return [valor] + (parts if len(parts) > 1 else [])
 
 
 # ---------------------------------------------------------------- unitats i camps
@@ -729,7 +750,7 @@ def _rangs_camp(c: Camp, ctx: _Avaluacio) -> list[tuple[int, int]]:
     for cv in ctx.llista_camps():
         if cv.clau.casefold() != k:
             continue
-        elements = _elements(cv.valor)
+        elements = _elements(cv.valor, cv.clau)
         if not elements:
             continue
         if c.op == ":" and (not c.valor or (c.valor == "*" and not c.frase)):

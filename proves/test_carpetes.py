@@ -24,7 +24,7 @@ class Agrupa(unittest.TestCase):
     def setUp(self):
         self.textos = [
             ("a", "---\nautor: Puig\nany: 1900\nllocs: [Delft, Amsterdam]\n---\n"),
-            ("b", "---\nautor: puig\nany: 1650\nllocs: Delft, Leiden\n---\n"),
+            ("b", "---\nautor: puig\nany: 1650\nllocs: Delft; Leiden\n---\n"),
             ("c", "---\nautor: Àlvarez\nany: 1650-03-02\n---\n"),
             ("d", "---\nautor: Àlvarez\nany: 1650-07\n---\n"),
             ("e", "sense capçalera"),
@@ -53,6 +53,18 @@ class Agrupa(unittest.TestCase):
         self.assertEqual([(f.nom, f.consulta, claus(f)) for f in anys.filles],
                          [("1650-03", "any=1650-03", [("c", None)]), ("1650-07", "any=1650-07", [("d", None)])])
         self.assertEqual(anys.consulta, "any=1650")
+
+    def test_autors_amb_coma(self):
+        # «Cognom, Nom» és un sol valor; diversos, separats per «;».
+        r = cr.agrupa([("a", "---\nautor: Israel, Jonathan I\n---\n"),
+                       ("b", "---\nautor: Martínez, José; Mesalles, Olga\n---\n")], "autor")
+        self.assertEqual(noms(r), [("Israel, Jonathan I", 1), ("Martínez, José", 1), ("Mesalles, Olga", 1)])
+        self.assertEqual(r[2].consulta, 'autor="Mesalles, Olga"')
+
+    def test_personatges_per_comes(self):
+        # Fàbula escriu els personatges separats per comes.
+        r = cr.agrupa([("a", "---\npersonatges: Anna, Pere\n---\n")], "personatges")
+        self.assertEqual(noms(r), [("Anna", 1), ("Pere", 1)])
 
     def test_per_nombre(self):
         r = cr.agrupa(self.textos, "llocs", ordre=cr.PER_NOMBRE)

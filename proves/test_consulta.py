@@ -122,6 +122,14 @@ class Avaluacio(unittest.TestCase):
         text = "---\npersonatges: Anna, Pere\n---\ncos\n"
         self.assertEqual(trobat("personatges=pere", text), ["Anna, Pere"])
 
+    def test_autors_separats_per_punt_i_coma(self):
+        un = "---\nautor: Israel, Jonathan I\n---\ncos\n"
+        self.assertEqual(trobat('autor="Israel, Jonathan I"', un), ["Israel, Jonathan I"])
+        self.assertIsNone(trobat("autor=Israel", un))  # «Cognom, Nom» és un sol valor
+        dos = "---\nautor: Martínez, José; Mesalles, Olga\n---\ncos\n"
+        self.assertEqual(trobat('autor="Mesalles, Olga"', dos), ["Martínez, José; Mesalles, Olga"])
+        self.assertIsNone(trobat("autor=Olga", dos))
+
     def test_numeros(self):
         self.assertEqual(trobat("pagines>99,5"), ["120"])
         self.assertEqual(trobat("pagines>=120"), ["120"])

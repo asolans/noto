@@ -108,7 +108,7 @@ def claus(textos: Iterable[tuple[object, str]], escenes: bool = False,
         vistes = set()
         for c in u.camps:
             k = c.clau.casefold()
-            if k in vistes or not qy._elements(c.valor):
+            if k in vistes or not qy._elements(c.valor, c.clau):
                 continue
             vistes.add(k)
             formes = comptes.setdefault(k, {})
@@ -117,13 +117,10 @@ def claus(textos: Iterable[tuple[object, str]], escenes: bool = False,
     return sorted(resultat, key=lambda x: (-x[1], plega(x[0], Opcions())[0]))
 
 
-def valors(valor) -> list[str]:
-    """Els valors on va un document: els de la llista o, d'un text, cada tros separat per comes."""
-    if isinstance(valor, list):
-        return [str(v).strip() for v in valor if str(v).strip()]
-    if valor is None or not str(valor).strip():
-        return []
-    return [p.strip() for p in str(valor).split(",") if p.strip()]
+def valors(valor, clau: str = "") -> list[str]:
+    """Els valors on va un document: els de la llista o, d'un text, els trossos separats per `;`
+    (o per comes, als camps de Fàbula; `consulta.trossos`)."""
+    return qy.trossos(valor, clau)
 
 
 def _cita(valor: str) -> str:
@@ -150,7 +147,7 @@ def agrupa(textos: Iterable[tuple[object, str]], clau: str, escenes: bool = Fals
     de_cada: list[tuple[_Unitat, list[str]]] = []
     for u in unitats:
         camp = next((c for c in u.camps if c.clau.casefold() == k), None)
-        de_cada.append((u, valors(camp.valor) if camp is not None else []))
+        de_cada.append((u, valors(camp.valor, camp.clau) if camp is not None else []))
     # Amb alguna data de debò (no només un any), els anys també són dates: carpetes per any i mes.
     amb_dates = any(_es_data(v) for _u, vs in de_cada for v in vs)
     nom_clau = clau.strip()

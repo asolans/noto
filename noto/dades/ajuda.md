@@ -418,7 +418,9 @@ proposa els que hi ha, els més usats primer, i se'n pot escriure un altre) i ca
 fan cada vegada amb el que diuen les capçaleres, i canvien soles quan es canvia un camp.
 
 - Un camp amb una llista (`personatges: [Anna, Pere]`, o `Anna, Pere`) posa el document a
-  cada carpeta.
+  cada carpeta. En un text, diversos valors se separen amb punt i coma (`autor: Martínez,
+  José; Mesalles, Olga`); una coma sola no separa (`autor: Israel, Jonathan I` és un sol
+  autor), llevat dels personatges i les etiquetes.
 - Un camp amb dates fa una carpeta per any i, a dins, una per mes.
 - Els documents que no tenen el camp van a *(sense valor)*, al final.
 - Al manuscrit, *Per escenes* agrupa les escenes, amb els camps que hereten del capítol.

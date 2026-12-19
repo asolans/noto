@@ -430,7 +430,9 @@ carpetas se hacen cada vez con lo que dicen las cabeceras, y cambian solas cuand
 un campo.
 
 - Un campo con una lista (`personatges: [Anna, Pere]`, o `Anna, Pere`) pone el documento en
-  cada carpeta.
+  cada carpeta. En un texto, varios valores se separan con punto y coma (`autor: Martínez,
+  José; Mesalles, Olga`); una coma sola no separa (`autor: Israel, Jonathan I` es un solo
+  autor), salvo en los personajes y las etiquetas.
 - Un campo con fechas hace una carpeta por año y, dentro, una por mes.
 - Los documentos que no tienen el campo van a *(sin valor)*, al final.
 - En el manuscrito, *Por escenas* agrupa las escenas, con los campos que heredan del capítulo.
