@@ -1193,7 +1193,7 @@ msgid_plural "{} substitucions"
 msgstr[0] "{} sustitución"
 msgstr[1] "{} sustituciones"
 
-#: noto/ui/cerca_projecte.py
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py
 msgid "Cerca a tot el projecte"
 msgstr "Buscar en todo el proyecto"
 
@@ -2393,6 +2393,18 @@ msgstr "Atenúa todo el texto excepto el párrafo donde está el cursor"
 #: noto/ui/finestra.py noto/ui/projectes.py
 msgid "Projecte"
 msgstr "Proyecto"
+
+#: noto/ui/finestra.py
+msgid "Arbre del projecte"
+msgstr "Árbol del proyecto"
+
+#: noto/ui/finestra.py
+msgid "Marques: revisió, notes per a mi i coses per fer"
+msgstr "Marcas: revisión, notas para mí y cosas por hacer"
+
+#: noto/ui/finestra.py
+msgid "On surt la fitxa al manuscrit"
+msgstr "Dónde aparece la ficha en el manuscrito"
 
 #: noto/ui/finestra.py
 msgid "El panell de consulta és només per llegir: s'escriu a l'editor."

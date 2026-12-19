@@ -98,7 +98,7 @@ from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
 from .revisio import PanellMarques
 from .aparicions import PanellAparicions
-from .lateral_dret import LateralDret
+from .lateral_dret import Lateral
 from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
 from .etiquetes import PanellEtiquetes
@@ -188,6 +188,8 @@ AMPLADA_PANELL = 300
 PANELL_METADADES, PANELL_MENCIONS, PANELL_ETIQUETES = "metadades", "mencions", "etiquetes"
 PANELL_CARPETES = "carpetes"
 PANELL_ESQUEMA = "esquema"
+# Els del lateral esquerre.
+PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca", "marques", "aparicions"
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
@@ -450,17 +452,16 @@ class FinestraPrincipal(QMainWindow):
         self.esquema.mou.connect(self.mou_seccio)
         self.esquema.tanca.connect(self.editor.setFocus)
         self._t_marques.timeout.connect(lambda: self._esquema_visible() and self._refes_esquema())
-        self.esquerra = QStackedWidget()
-        self.esquerra.addWidget(self.arbre)
-        self.esquerra.addWidget(self.cerca_projecte)
-        self.esquerra.addWidget(self.marques)
-        self.esquerra.addWidget(self.aparicions)
-        # La pila agafa l'amplada mínima de la pàgina més ampla, encara que no es vegi: les
-        # amagades no compten (Ignored), i l'arbre es pot estrènyer fins on ell mateix permet.
-        self._politiques_esquerra = {id(p): p.sizePolicy() for p in (self.arbre, self.cerca_projecte, self.marques,
-                                                                 self.aparicions)}
-        self.esquerra.currentChanged.connect(self._ajusta_mida_esquerra)
-        self._ajusta_mida_esquerra()
+        # El lateral esquerre, com el dret: una barra de botons i, a sota, el panell triat. L'arbre
+        # és el de partida; els altres botons passen per la mateixa acció que el menú.
+        self.esquerra = Lateral(nom="esquerre")
+        self.esquerra.afegeix(PANELL_ARBRE, self.arbre, "lateral_arbre", _("Arbre del projecte"))
+        self.esquerra.afegeix(PANELL_CERCA, self.cerca_projecte, "cerca_projecte", _("Cerca a tot el projecte"),
+                              accio=lambda: self.mostra_cerca_projecte())
+        self.esquerra.afegeix(PANELL_MARQUES, self.marques, "lateral_marques",
+                              _("Marques: revisió, notes per a mi i coses per fer"), accio=lambda: self.mostra_marques())
+        self.esquerra.afegeix(PANELL_APARICIONS, self.aparicions, "lateral_aparicions",
+                              _("On surt la fitxa al manuscrit"), accio=self._boto_aparicions)
 
         self.divisor = Divisor()
         self.divisor.addWidget(self.esquerra)
@@ -515,7 +516,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.hide()
         self.divisor.addWidget(self.centre)
         # El lateral dret: una barra de botons i, a sota, el panell triat (metadades, mencions…).
-        self.dret = LateralDret()
+        self.dret = Lateral()
         self.dret.afegeix(PANELL_METADADES, self.panell, "panell_metadades", _("Metadades del capítol i de l'escena"))
         self.dret.afegeix(PANELL_MENCIONS, self.mencions, "mencions",
                           _("Mencions: els enllaços que porten al document i on se'n parla sense enllaç"))
@@ -1473,17 +1474,6 @@ class FinestraPrincipal(QMainWindow):
         elif self.a_concentracio.isChecked():
             self.a_concentracio.trigger()
 
-    def _ajusta_mida_esquerra(self, *_a) -> None:
-        """Només la pàgina visible del lateral esquerre en fixa la mida mínima."""
-        actual = self.esquerra.currentWidget()
-        for i in range(self.esquerra.count()):
-            pagina = self.esquerra.widget(i)
-            if pagina is actual:
-                pagina.setSizePolicy(self._politiques_esquerra[id(pagina)])
-            else:
-                pagina.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        self.esquerra.updateGeometry()
-
     def _laterals(self):
         """(acció, clau de configuració, giny) de cada lateral, d'esquerra a dreta."""
         return [(self.a_arbre, "finestra/arbre", self.esquerra), (self.a_panell, "finestra/metadades", self.dret)]
@@ -1764,6 +1754,16 @@ class FinestraPrincipal(QMainWindow):
         self._cau_aparicions.clear()  # els títols, els àlies o les metadades poden haver canviat
         self.aparicions.comenca(fitxa)
         return self.aparicions
+
+    def _boto_aparicions(self) -> None:
+        """El botó del lateral: la fitxa seleccionada o l'oberta; si no n'hi ha cap i el panell
+        ja en mostrava una, hi torna tal com era."""
+        seleccionat = self._element_seleccionat()
+        if (self.aparicions.fitxa is not None and not isinstance(seleccionat, Fitxa)
+                and not isinstance(self.element, Fitxa)):
+            self.esquerra.setCurrentWidget(self.aparicions)
+            return
+        self.mostra_aparicions()
 
     def _aparicions_de(self, fitxa: Element) -> list:
         """Capítol per capítol, amb memòria cau: mentre s'escriu, només canvia l'obert (un

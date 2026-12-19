@@ -1,9 +1,10 @@
-"""El lateral dret: una barra de botons a dalt i, a sota, el panell que s'hi tria.
+"""Els laterals: una barra de botons a dalt i, a sota, el panell que s'hi tria.
 
-Ara hi ha el panell de metadades i el de mencions; un panell nou és una crida a `afegeix`
-(una clau, el giny, la icona `noto/dades/icones/<icona>.svg` i el consell). Els botons són
-només d'icona, i el del panell que es veu, premut. Com al lateral esquerre, només el panell
-que es veu en fixa l'amplada mínima.
+Al dret hi ha les metadades, les mencions, les etiquetes…; a l'esquerre, l'arbre, la cerca a
+tot el projecte, les marques i on surt una fitxa. Un panell nou és una crida a `afegeix` (una
+clau, el giny, la icona `noto/dades/icones/<icona>.svg` i el consell; amb `accio`, el botó la
+crida en lloc de mostrar el panell directament). Els botons són només d'icona, i el del panell
+que es veu, premut. Només el panell que es veu en fixa l'amplada mínima.
 """
 
 from __future__ import annotations
@@ -23,13 +24,13 @@ from PySide6.QtWidgets import (
 from . import icones
 
 
-class LateralDret(QWidget):
+class Lateral(QWidget):
     canviat = Signal(str)  # la clau del panell que es veu ara
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, nom: str = "dret"):
         super().__init__(parent)
         self.barra = QWidget()
-        self.barra.setObjectName("barra_lateral_dret")
+        self.barra.setObjectName(f"barra_lateral_{nom}")
         self._botons_capsa = QHBoxLayout(self.barra)
         self._botons_capsa.setContentsMargins(4, 2, 4, 2)
         self._botons_capsa.setSpacing(2)
@@ -48,14 +49,14 @@ class LateralDret(QWidget):
         capsa.addWidget(self.pila, 1)
         self.pila.currentChanged.connect(self._ajusta_mida)
 
-    def afegeix(self, clau: str, giny: QWidget, icona: str, consell: str) -> QToolButton:
+    def afegeix(self, clau: str, giny: QWidget, icona: str, consell: str, accio=None) -> QToolButton:
         boto = QToolButton(self.barra, autoRaise=True, checkable=True)
         boto.setObjectName(f"lateral_{clau}")
         boto.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         boto.setIconSize(QSize(20, 20))  # com els de la barra del document, a l'altra banda
         boto.setToolTip(consell)
         boto.setAccessibleName(consell)
-        boto.clicked.connect(lambda: self.posa(clau))
+        boto.clicked.connect(lambda: self._premut(clau, accio))
         self.grup.addButton(boto)
         self._botons_capsa.insertWidget(self._botons_capsa.count() - 1, boto)
         self.botons[clau] = boto
@@ -87,6 +88,26 @@ class LateralDret(QWidget):
             self.pila.setCurrentWidget(self._panells[clau])
             self.canviat.emit(clau)
 
+    def currentWidget(self) -> QWidget | None:
+        return self.pila.currentWidget()
+
+    def setCurrentWidget(self, giny: QWidget) -> None:
+        for clau, panell in self._panells.items():
+            if panell is giny:
+                self.posa(clau)
+                return
+
+    def _premut(self, clau: str, accio) -> None:
+        if accio is None:
+            self.posa(clau)
+            return
+        accio()
+        # Si l'acció no l'ha pogut mostrar (sense projecte, sense fitxa…), el botó premut
+        # torna a ser el del panell que es veu.
+        actual = self.actual()
+        if actual is not None:
+            self.botons[actual].setChecked(True)
+
     def _ajusta_mida(self, *_a) -> None:
         actual = self.pila.currentWidget()
         for clau, giny in self._panells.items():
@@ -105,3 +126,6 @@ class LateralDret(QWidget):
             for clau in self._panells:
                 self._pinta(clau)
         super().changeEvent(event)
+
+
+LateralDret = Lateral

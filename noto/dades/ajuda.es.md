@@ -21,6 +21,11 @@ lo cierra. Un clic en un grupo o una carpeta de la ruta te lleva al árbol, con 
 abierta; el panel de consulta tiene la misma ruta. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
 cerrar el documento.
 
+El lateral izquierdo (F8) también tiene una barra de botones arriba: la carpeta es el árbol
+del proyecto, lo que se ve al abrirlo; la lupa, la búsqueda en todo el proyecto; el
+rotulador, la lista de marcas por revisar, y la persona, dónde aparece en el manuscrito la
+ficha seleccionada o abierta.
+
 El lateral derecho (F9) tiene una barra de botones arriba para elegir el panel: los metadatos
 del capítulo y de la escena, o las menciones del documento. F9 lo oculta y lo vuelve a mostrar
 con el mismo panel, y Noto recuerda cuál era.

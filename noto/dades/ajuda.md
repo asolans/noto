@@ -20,6 +20,11 @@ una carpeta de la ruta et porta a l'arbre, amb aquella carpeta oberta; el panell
 consulta té la mateixa ruta. El botó dret
 de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
 
+El lateral esquerre (F8) també té una barra de botons a dalt: la carpeta és l'arbre del
+projecte, el que es veu en obrir-lo; la lupa, la cerca a tot el projecte; el retolador, la
+llista de marques per revisar, i la persona, on surt al manuscrit la fitxa seleccionada o
+oberta.
+
 El lateral dret (F9) té una barra de botons a dalt per triar-hi el panell: les metadades del
 capítol i de l'escena, o les mencions del document. F9 l'amaga i el torna a mostrar amb el
 mateix panell, i Noto recorda quin era.

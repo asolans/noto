@@ -4346,8 +4346,10 @@ class TancaIDesaCom(BaseFinestra):
         self.assertIs(self.f.element, c)
 
     def test_el_lateral_nomes_fa_cas_de_la_pagina_visible(self):
-        # Els panells de cerca i de marques, amagats, no impedeixen estrènyer l'arbre.
-        self.assertLessEqual(self.f.esquerra.minimumSizeHint().width(), self.f.arbre.minimumSizeHint().width())
+        # Els panells de cerca i de marques, amagats, no impedeixen estrènyer l'arbre (fins a
+        # la barra de botons de dalt).
+        self.assertLessEqual(self.f.esquerra.minimumSizeHint().width(),
+                             max(self.f.arbre.minimumSizeHint().width(), self.f.esquerra.barra.minimumSizeHint().width()))
         self.f.esquerra.setCurrentWidget(self.f.cerca_projecte)
         self.assertGreaterEqual(self.f.esquerra.minimumSizeHint().width(),
                                 self.f.cerca_projecte.minimumSizeHint().width())
@@ -6762,7 +6764,9 @@ class VisorAlPanell(BaseFinestra):
         QTest.qWait(20)
         self.assertIn(59, v.pagines_pintades())
         self.assertNotIn(0, v.pagines_pintades())  # la primera, lluny, ja no
-        self.assertEqual((v.c_pagina.text(), v.e_pagina.text()), ("60", "de 60"))
+        # Al final, la primera que es veu en un terç: si el panell és estret, en caben unes quantes.
+        self.assertEqual(v.e_pagina.text(), "de 60")
+        self.assertGreaterEqual(int(v.c_pagina.text()), 57)
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_en_obrir_no_es_pinten_totes(self):
@@ -8685,6 +8689,36 @@ class MencionsDelDocument(BaseVault):
         cami = self.projecte / "manuscrit" / "30-consectetur.md"
         self.assertIn("L'[[Anna]] i la Neus", cami.read_text(encoding="utf-8"))
         self.assertEqual(p.resum.text(), "5 enllaços · 0 mencions sense enllaç")
+
+    def test_lateral_esquerre_amb_botons(self):
+        """La barra del lateral esquerre: l'arbre (de partida), la cerca, les marques i on surt
+        una fitxa. Un botó que no pot mostrar res deixa premut el del panell que es veu."""
+        e = self.f.esquerra
+        self.f.show()
+        self.assertEqual(list(e.botons), ["arbre", "cerca", "marques", "aparicions"])
+        self.assertIs(e.currentWidget(), self.f.arbre)
+        self.assertTrue(e.botons["arbre"].isChecked())
+        e.botons["marques"].click()
+        self.assertIs(e.currentWidget(), self.f.marques)
+        self.assertTrue(e.botons["marques"].isChecked())
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.f.arbre.clearSelection()
+        self.f.arbre.setCurrentIndex(self.f.arbre.rootIndex())
+        e.botons["aparicions"].click()  # cap fitxa: no canvia
+        self.assertIs(e.currentWidget(), self.f.marques)
+        self.assertTrue(e.botons["marques"].isChecked())
+        self.f.obre_element(self.anna)
+        e.botons["aparicions"].click()
+        self.assertIs(e.currentWidget(), self.f.aparicions)
+        self.assertIs(self.f.aparicions.fitxa, self.anna)
+        e.botons["cerca"].click()
+        self.assertIs(e.currentWidget(), self.f.cerca_projecte)
+        self.f.tanca_cerca_projecte()
+        self.assertTrue(e.botons["arbre"].isChecked())
+        self.f.mostra_marques()  # pel menú, el botó també es prem
+        self.assertTrue(e.botons["marques"].isChecked())
+        e.botons["arbre"].click()
+        self.assertIs(e.currentWidget(), self.f.arbre)
 
     def test_lateral_dret_amb_botons(self):
         """La barra del lateral dret tria entre metadades i mencions; F9 l'amaga i el torna a
