@@ -68,9 +68,15 @@ def _marca(cami: Path) -> str | None:
 
 
 def _obre(cami: Path):
-    """El que es mostra d'un fitxer: un `Llibre` (EPUB) o una font del visor; None si no es pot."""
+    """El que es mostra d'un fitxer: un `Llibre` (EPUB o pàgina HTML) o una font del visor;
+    None si no es pot."""
+    sufix = cami.suffix.lower()
     try:
-        return nucli_epub.obre(cami) if cami.suffix.lower() == ".epub" else obre(cami)
+        if sufix == ".epub":
+            return nucli_epub.obre(cami)
+        if sufix in nucli_epub.EXTENSIONS_HTML:
+            return nucli_epub.obre_html(cami)
+        return obre(cami)
     except (NoEsPotMostrar, nucli_epub.NoEsPotLlegir):
         return None
 

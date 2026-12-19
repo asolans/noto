@@ -2744,11 +2744,12 @@ class FinestraPrincipal(QMainWindow):
         QTimer.singleShot(0, ves)
 
     def es_visible_al_panell(self, cami: Path) -> bool:
-        """Un PDF, una imatge o un EPUB, que (amb la preferència) s'obren al panell de consulta."""
+        """Un PDF, una imatge, un EPUB o una pàgina HTML, que (amb la preferència) s'obren al panell
+        de consulta."""
         if not self.prefs.visor_intern:
             return False
         tipus = vlt.tipus_de(cami)
-        return tipus in (vlt.IMATGE, vlt.EPUB) or (tipus == vlt.PDF and pdf_disponible())
+        return tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (tipus == vlt.PDF and pdf_disponible())
 
     def _obre_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None) -> bool:
         """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF, o al
@@ -5540,7 +5541,7 @@ class FinestraPrincipal(QMainWindow):
                 if self.projecte is not None:
                     menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(entrada.cami))
             else:
-                if entrada.tipus in (vlt.IMATGE, vlt.EPUB) or (entrada.tipus == vlt.PDF and pdf_disponible()):
+                if entrada.tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
                 menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
         if entrada is not None:
@@ -6030,7 +6031,7 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(desti, Path):
             if vlt.tipus_de(desti) != vlt.NOTA:  # `#page=N`: la pàgina d'un PDF (§19)
                 return self._obre_fitxer(desti, enl.pagina(enllac.seccio),
-                                         enllac.seccio if vlt.tipus_de(desti) == vlt.EPUB else None)
+                                         enllac.seccio if vlt.tipus_de(desti) in (vlt.EPUB, vlt.HTML) else None)
             desti = self.nota_del_vault(desti)
             if desti is None:
                 return False

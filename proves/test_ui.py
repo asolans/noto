@@ -8989,6 +8989,26 @@ class EpubAlPanell(BaseFinestra):
         self.assertIs(c.pila.currentWidget(), c.editor)
         self.assertFalse(c.es_epub())
 
+    def test_pagina_html_al_panell(self):
+        from noto.nucli import vault as vlt
+        pagina = self.vault / "Fonts/Article.html"
+        pagina.write_text('<html><head><style>p {color: red}</style></head><body><h1>Article</h1>'
+                          '<p>Vegeu la <a href="#nota">nota</a>.</p><h2>Notes</h2><p id="nota">La nota.</p>'
+                          '</body></html>', encoding="utf-8", newline="\n")
+        self.assertEqual(vlt.tipus_de(pagina), vlt.HTML)
+        self.assertTrue(self.f.es_visible_al_panell(pagina))
+        self.assertTrue(self.f._obre_del_vault(vlt.Entrada(pagina, vlt.HTML), activat=True))
+        self.assertEqual(self.oberts, [])
+        c = self.f.consulta
+        self.assertTrue(c.es_epub())
+        self.assertIs(c.pila.currentWidget(), c.epub)
+        self.assertEqual(c.titol.text(), "Article.html")
+        self.assertTrue(c.b_index.isVisible())  # els títols
+        self.assertIn("La nota.", c.epub.text_cru())
+        self.assertNotIn("color", c.epub.text_cru())
+        self.assertIsNotNone(c.epub.on_es("d0-nota"))
+        self.assertTrue(c.epub.ves_a_titol("Notes"))  # [[Article.html#Notes]]
+
     def test_amb_drm_s_obre_fora(self):
         xifrat = self.vault / "Fonts/Xifrat.epub"
         self.assertTrue(self.f.consulta_fitxer(xifrat))

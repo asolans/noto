@@ -171,3 +171,61 @@ class Codificacio(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaginaHtml(unittest.TestCase):
+    """Una pàgina HTML, com un llibre d'un sol document."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def pagina(self, cos: str, nom: str = "pagina.html", cap: str = "") -> Path:
+        cami = self.tmp / nom
+        cami.write_text(f"<!DOCTYPE html><html><head><title>Títol</title>{cap}"
+                        "<style>p {color: red}</style><script>alert(1)</script></head>"
+                        f"<body>{cos}</body></html>", encoding="utf-8", newline="\n")
+        return cami
+
+    def test_nomes_l_estructura(self):
+        llibre = epub.obre_html(self.pagina('<h1 class="x">Hola</h1><p style="color:red">Un <b>dos</b></p>'))
+        self.assertIn('<a name="d0"></a>', llibre.html)
+        self.assertIn("<p>Un <b>dos</b></p>", llibre.html)
+        for fora in ("Títol", "color", "alert"):
+            self.assertNotIn(fora, llibre.html)
+        self.assertEqual(llibre.index, [epub.Entrada("Hola", 0, "d0-t0")])
+
+    def test_enllacos_interns_amb_id_i_amb_name(self):
+        llibre = epub.obre_html(self.pagina(
+            '<p><a href="#n1">1</a> <a href="pagina.html#n2">2</a> <a href="altra.html">3</a> '
+            '<a href="https://exemple.cat/">web</a></p><p id="n1">U</p><p><a name="n2"></a>Dos</p>'))
+        self.assertIn('<a href="#d0-n1">1</a>', llibre.html)
+        self.assertIn('<a href="#d0-n2">2</a>', llibre.html)
+        self.assertNotIn("altra.html", llibre.html)  # a un altre fitxer: només el text
+        self.assertIn('<a href="https://exemple.cat/">web</a>', llibre.html)
+        self.assertIn('<a name="d0-n1"></a>', llibre.html)
+        self.assertIn('<a name="d0-n2"></a>', llibre.html)
+
+    def test_imatges_del_costat_i_de_dins(self):
+        (self.tmp / "img").mkdir()
+        (self.tmp / "img/foto u.png").write_bytes(b"PNG")
+        llibre = epub.obre_html(self.pagina(
+            '<p><img src="img/foto%20u.png"/><img src="data:image/png;base64,UE5H"/>'
+            '<img src="https://exemple.cat/a.png"/><img src="img/no.png"/></p>'))
+        self.assertEqual(llibre.imatges, ["img/foto u.png", "data:image/png;base64,UE5H", "img/no.png"])
+        self.assertEqual(llibre.imatge(0), b"PNG")
+        self.assertEqual(llibre.imatge(1), b"PNG")
+        self.assertIsNone(llibre.imatge(2))
+
+    def test_codificacio_declarada(self):
+        cami = self.tmp / "vella.htm"
+        cami.write_bytes('<html><head><meta charset="windows-1252"></head><body><p>Caràcter</p></body></html>'
+                         .encode("cp1252"))
+        self.assertIn("Caràcter", epub.obre_html(cami).html)
+
+    def test_no_hi_es(self):
+        with self.assertRaises(epub.NoEsPotLlegir):
+            epub.obre_html(self.tmp / "no.html")

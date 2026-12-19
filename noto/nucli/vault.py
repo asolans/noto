@@ -24,11 +24,13 @@ PDF = "pdf"
 OFFICE = "office"
 IMATGE = "imatge"
 EPUB = "epub"
+HTML = "html"
 
 EXTENSIONS: dict[str, str] = {
     ".md": NOTA,
     ".pdf": PDF,
     ".epub": EPUB,
+    **dict.fromkeys((".html", ".htm", ".xhtml"), HTML),
     **dict.fromkeys(
         (".odt", ".ods", ".odp", ".odg", ".doc", ".docx", ".rtf", ".xls", ".xlsx", ".ppt", ".pptx"), OFFICE
     ),

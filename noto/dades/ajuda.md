@@ -506,14 +506,18 @@ eres. El botó de la llista, a la capçalera del panell, és l'índex del llibre
 nota* també funciona: la referència porta el capítol, `[[Llibre.epub#Capítol III|Llibre,
 «Capítol III»]]`, i Ctrl+clic hi torna. Un EPUB amb DRM s'obre amb el programa del sistema.
 
+Les pàgines web desades (`.html`, `.htm`) es llegeixen igual: el text i l'estructura, sense la
+maqueta ni els scripts de la pàgina, amb les imatges que té al costat o a dins (les de la xarxa,
+no). L'índex són els seus títols, i *Cita a la nota* hi funciona com amb un EPUB.
+
 ## Recerca: el vault d'Obsidian
 
 A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'ordinador,
 normalment un vault d'Obsidian. Llavors el grup *Recerca* de l'arbre mostra aquest vault
 en lloc de la carpeta `recerca/` del projecte: les carpetes i els fitxers que Noto sap
 obrir. Les notes (`.md`) s'obren a l'editor, com un capítol, però no compten al
-manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els PDF, els EPUB i les
-imatges s'obren al panell de consulta amb un doble clic o Retorn, i els documents d'office,
+manuscrit; les seves instantànies van a la carpeta `.versions/` del vault. Els PDF, els EPUB, les
+pàgines web i les imatges s'obren al panell de consulta amb un doble clic o Retorn, i els documents d'office,
 amb el programa del sistema. Amb el botó dret, una nota també es pot obrir al panell de consulta, per llegir-la
 al costat del capítol; *Ves → Consulta un document…* també troba les notes del vault.
 Amb el botó dret també es crea una *Nota nova* a la carpeta seleccionada (només el nom: el

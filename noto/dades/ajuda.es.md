@@ -520,6 +520,10 @@ estabas. El botón de la lista, en la cabecera del panel, es el índice del libr
 `[[Libro.epub#Capítulo III|Libro, «Capítulo III»]]`, y Ctrl+clic vuelve a él. Un EPUB con DRM
 se abre con el programa del sistema.
 
+Las páginas web guardadas (`.html`, `.htm`) se leen igual: el texto y la estructura, sin la
+maqueta ni los scripts de la página, con las imágenes que tiene al lado o dentro (las de la red,
+no). El índice son sus títulos, y *Citar en la nota* funciona como con un EPUB.
+
 ## Investigación: el vault de Obsidian
 
 En *Proyecto → Vault de investigación…* se elige una carpeta de cualquier lugar del
@@ -527,7 +531,7 @@ ordenador, normalmente un vault de Obsidian. Entonces el grupo *Investigación* 
 muestra este vault en lugar de la carpeta `recerca/` del proyecto: las carpetas y los
 archivos que Noto sabe abrir. Las notas (`.md`) se abren en el editor, como un capítulo,
 pero no cuentan en el manuscrito; sus instantáneas van a la carpeta `.versions/` del vault.
-Los PDF, los EPUB y las imágenes se abren en el panel de consulta con un doble clic o Intro, y los
+Los PDF, los EPUB, las páginas web y las imágenes se abren en el panel de consulta con un doble clic o Intro, y los
 documentos de office, con el programa del sistema. Con el botón derecho, una nota también se
 puede abrir en el panel de consulta, para leerla al lado del capítulo; *Ir → Consultar un
 documento…* también encuentra las notas del vault.

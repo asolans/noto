@@ -12,12 +12,18 @@ Els llocs on es pot saltar (un document, un `id`) són àncores `<a name>`: `d3`
 principi del document 3 de l'ordre i `d3-nota1`, l'`id="nota1"` de dins. Els enllaços
 interns hi porten (`#d3-nota1`); els de fora (`http:`, `https:`, `mailto:`) es conserven.
 
+Una pàgina HTML (`.html`, `.htm`, `.xhtml`) es llegeix igual, com un llibre d'un sol
+document (`obre_html`): l'índex són els títols, i les imatges, els fitxers del costat o les
+que la pàgina porta a dins (`data:`).
+
 Sense Qt. El fitxer es llegeix sencer a memòria i no es deixa obert (a Windows no es
 podria moure ni retirar), com els PDF.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import html
 import io
 import posixpath
@@ -51,6 +57,8 @@ _EN_LINIA = {t: t for t in ("em", "i", "strong", "b", "u", "s", "sup", "sub", "s
                             "cite", "kbd", "var", "samp")}
 _EN_LINIA.update({"del": "s", "strike": "s", "ins": "u", "dfn": "i"})
 _BUITS = {"br", "hr"}
+# Els blocs que porten text: una imatge que no és dins de cap va en un paràgraf propi.
+_AMB_TEXT = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd", "td", "th", "pre", "caption", "a"}
 # Els que es treuen amb tot el que tenen a dins.
 _FORA = {"head", "script", "style", "title", "template", "object", "embed", "iframe", "audio", "video",
          "button", "input", "select", "textarea"}
@@ -75,14 +83,18 @@ class Entrada:
 class Llibre:
     cami: Path
     html: str  # tots els documents de l'ordre de lectura, un darrere l'altre
-    imatges: list[str] = field(default_factory=list)  # camins dins del zip
+    # Camins dins del zip; d'una pàgina HTML, relatius a la seva carpeta, o adreces `data:`.
+    imatges: list[str] = field(default_factory=list)
     index: list[Entrada] = field(default_factory=list)
     _dades: bytes = field(default=b"", repr=False)
+    es_pagina: bool = False  # una pàgina HTML, no un EPUB: les imatges són al disc
 
     def imatge(self, i: int) -> bytes | None:
         """Les dades de la imatge `i`, o None si no hi és."""
         if not 0 <= i < len(self.imatges):
             return None
+        if self.es_pagina:
+            return _imatge_de_pagina(self.cami.parent, self.imatges[i])
         try:
             with zipfile.ZipFile(io.BytesIO(self._dades)) as z:
                 return _llegeix(z, self.imatges[i])
@@ -101,6 +113,48 @@ def obre(cami: Path) -> Llibre:
             return _llibre(Path(cami), z, dades)
     except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, ValueError, EOFError) as e:
         raise NoEsPotLlegir(str(e)) from e
+
+
+EXTENSIONS_HTML = (".html", ".htm", ".xhtml")
+
+
+def obre_html(cami: Path) -> Llibre:
+    """La pàgina HTML `cami`, com un llibre d'un sol document. `NoEsPotLlegir` si no es pot."""
+    cami = Path(cami)
+    try:
+        if cami.stat().st_size > MAX_ENTRADA:
+            raise NoEsPotLlegir(f"{cami.name}: massa gran")
+        dades = cami.read_bytes()
+    except OSError as e:
+        raise NoEsPotLlegir(str(e)) from e
+    llibre = Llibre(cami, "", es_pagina=True)
+    # Un enllaç a la mateixa pàgina (`pagina.html#nota`) és intern.
+    p = _Neteja("", llibre.imatges, "d0", {cami.name: 0}, en_linia=True)
+    p.feed(_text(dades))
+    p.close()
+    llibre.html = f'<html><body><div><a name="d0"></a>{p.resultat()}</div></body></html>'
+    llibre.index = p.titols
+    return llibre
+
+
+def _imatge_de_pagina(carpeta: Path, src: str) -> bytes | None:
+    """Les dades d'una imatge d'una pàgina HTML: una adreça `data:` o un fitxer relatiu a la
+    carpeta de la pàgina."""
+    if src.startswith("data:"):
+        capcalera, _coma, dades = src.partition(",")
+        try:
+            if capcalera.endswith(";base64"):
+                return base64.b64decode(dades, validate=False)
+            return unquote(dades).encode("latin-1", errors="replace")
+        except (binascii.Error, ValueError):
+            return None
+    try:
+        f = carpeta / src
+        if not f.is_file() or f.stat().st_size > MAX_ENTRADA:
+            return None
+        return f.read_bytes()
+    except OSError:
+        return None
 
 
 def _llibre(cami: Path, z: zipfile.ZipFile, dades: bytes) -> Llibre:
@@ -270,9 +324,11 @@ def neteja(text: str, carpeta: str, imatges: list[str], prefix: str = "d0",
 
 
 class _Neteja(HTMLParser):
-    def __init__(self, carpeta: str, imatges: list[str], prefix: str, numeros: dict[str, int]):
+    def __init__(self, carpeta: str, imatges: list[str], prefix: str, numeros: dict[str, int],
+                 en_linia: bool = False):
         super().__init__(convert_charrefs=True)
         self.carpeta = carpeta
+        self.en_linia = en_linia  # les imatges `data:` (d'una pàgina HTML) també
         self.imatges = imatges
         self.prefix = prefix
         self.numeros = numeros
@@ -307,8 +363,9 @@ class _Neteja(HTMLParser):
     def _obre(self, tag: str, attrs: dict, sol: bool) -> None:
         # Les àncores van dins de l'element que s'obre: entre dos blocs, Qt les perd.
         ancores = []
-        if attrs.get("id"):
-            ancores.append(f'<a name="{self.prefix}-{nom_d_ancora(attrs["id"])}"></a>')
+        # `<a name>`, la forma antiga d'una àncora, també.
+        for id_ in dict.fromkeys(v for v in (attrs.get("id"), attrs.get("name") if tag == "a" else None) if v):
+            ancores.append(f'<a name="{self.prefix}-{nom_d_ancora(id_)}"></a>')
         if tag in ("h1", "h2") and not sol and self._titol is None:
             ancora = f"{self.prefix}-t{len(self.titols)}"
             ancores.append(f'<a name="{ancora}"></a>')
@@ -359,15 +416,24 @@ class _Neteja(HTMLParser):
         self.oberts.append("a")
 
     def _imatge(self, href: str | None, alt: str) -> None:
-        if not href or urlsplit(href).scheme:  # de fora (http:, data:…): no
+        href = (href or "").strip()
+        if self.en_linia and href.lower().startswith("data:image/"):
+            cami = href
+        elif not href or urlsplit(href).scheme:  # de fora (http:, data:…): no
             return
-        cami = _resol(self.carpeta, href)
+        else:
+            cami = _resol(self.carpeta, href)
         if not cami:
             return
         if cami not in self.imatges:
             self.imatges.append(cami)
         n = self.imatges.index(cami)
-        self.sortida.append(f'<img src="{ESQUEMA_IMATGE}:{n}" alt="{html.escape(alt)}"/>')
+        img = f'<img src="{ESQUEMA_IMATGE}:{n}" alt="{html.escape(alt)}"/>'
+        # Sola dins d'un bloc (no en un paràgraf, un títol, una cel·la…), Qt l'enganxaria a la
+        # línia d'abans: va en un paràgraf propi.
+        if not any(t in _AMB_TEXT for t in self.oberts):
+            img = f"<p>{img}</p>"
+        self.sortida.append(img)
 
     def handle_endtag(self, tag: str) -> None:
         tag = _local(tag)
