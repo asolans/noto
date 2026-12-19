@@ -13,8 +13,9 @@ principi del document 3 de l'ordre i `d3-nota1`, l'`id="nota1"` de dins. Els enl
 interns hi porten (`#d3-nota1`); els de fora (`http:`, `https:`, `mailto:`) es conserven.
 
 Una pàgina HTML (`.html`, `.htm`, `.xhtml`) es llegeix igual, com un llibre d'un sol
-document (`obre_html`): l'índex són els títols, i les imatges, els fitxers del costat o les
-que la pàgina porta a dins (`data:`).
+document (`obre_html`): l'índex són els títols, i les imatges, els fitxers del costat, les
+que la pàgina porta a dins (`data:`) i les de la xarxa (`http:`, `https:`), que aquí només
+s'apunten: les llegeix la interfície, si les imatges són visibles (P11).
 
 Sense Qt. El fitxer es llegeix sencer a memòria i no es deixa obert (a Windows no es
 podria moure ni retirar), com els PDF.
@@ -83,7 +84,8 @@ class Entrada:
 class Llibre:
     cami: Path
     html: str  # tots els documents de l'ordre de lectura, un darrere l'altre
-    # Camins dins del zip; d'una pàgina HTML, relatius a la seva carpeta, o adreces `data:`.
+    # Camins dins del zip; d'una pàgina HTML, relatius a la seva carpeta, o adreces `data:`,
+    # `http:` o `https:` (aquestes, `imatge` no les llegeix: vegeu `es_de_la_xarxa`).
     imatges: list[str] = field(default_factory=list)
     index: list[Entrada] = field(default_factory=list)
     _dades: bytes = field(default=b"", repr=False)
@@ -94,7 +96,8 @@ class Llibre:
         if not 0 <= i < len(self.imatges):
             return None
         if self.es_pagina:
-            return _imatge_de_pagina(self.cami.parent, self.imatges[i])
+            src = self.imatges[i]
+            return None if es_de_la_xarxa(src) else _imatge_de_pagina(self.cami.parent, src)
         try:
             with zipfile.ZipFile(io.BytesIO(self._dades)) as z:
                 return _llegeix(z, self.imatges[i])
@@ -135,6 +138,11 @@ def obre_html(cami: Path) -> Llibre:
     llibre.html = f'<html><body><div><a name="d0"></a>{p.resultat()}</div></body></html>'
     llibre.index = p.titols
     return llibre
+
+
+def es_de_la_xarxa(src: str) -> bool:
+    """Una imatge d'una pàgina HTML que s'ha de llegir de la xarxa."""
+    return src.startswith(("http://", "https://"))
 
 
 def _imatge_de_pagina(carpeta: Path, src: str) -> bytes | None:
@@ -328,7 +336,7 @@ class _Neteja(HTMLParser):
                  en_linia: bool = False):
         super().__init__(convert_charrefs=True)
         self.carpeta = carpeta
-        self.en_linia = en_linia  # les imatges `data:` (d'una pàgina HTML) també
+        self.en_linia = en_linia  # les imatges `data:` i de la xarxa (d'una pàgina HTML) també
         self.imatges = imatges
         self.prefix = prefix
         self.numeros = numeros
@@ -385,6 +393,9 @@ class _Neteja(HTMLParser):
         if tag in ("img", "image"):
             href = attrs.get("src") if tag == "img" else next(
                 (v for k, v in attrs.items() if _local(k) == "href"), None)
+            if tag == "img" and self.en_linia and attrs.get("data-src") and (
+                    not href or href.startswith("data:")):
+                href = attrs["data-src"]  # càrrega diferida: `src` és buit o un farcit
             self._imatge(href, attrs.get("alt") or "")
             return
         if tag in _BUITS:
@@ -417,8 +428,13 @@ class _Neteja(HTMLParser):
 
     def _imatge(self, href: str | None, alt: str) -> None:
         href = (href or "").strip()
+        if self.en_linia and href.startswith("//"):
+            href = "https:" + href
+        esquema = urlsplit(href).scheme.lower()
         if self.en_linia and href.lower().startswith("data:image/"):
             cami = href
+        elif self.en_linia and esquema in ("http", "https"):
+            cami = esquema + href[len(esquema):]  # la forma de `es_de_la_xarxa`
         elif not href or urlsplit(href).scheme:  # de fora (http:, data:…): no
             return
         else:

@@ -8,16 +8,26 @@ l'amplada del panell ni amb la lletra.
 
 Els enllaços interns (`#d3-nota1`, les àncores que posa el nucli) hi porten i ho diuen
 (`salt`, perquè el panell en guardi l'historial); els de fora es demanen (`enllac_de_fora`).
+
+Les imatges de la xarxa d'una pàgina HTML les dona `resol_xarxa` (la finestra, només amb les
+imatges visibles, P11): les que no hi són (encara) no es posen, i quan arriben el panell
+torna a pintar la pàgina (`repinta`).
 """
 
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import QPoint, QTimer, QUrl, Signal
 from PySide6.QtGui import QImage, QTextCursor, QTextDocument
 
-from ..nucli.epub import ESQUEMA_IMATGE, Entrada, Llibre
+from ..nucli.epub import ESQUEMA_IMATGE, Entrada, Llibre, es_de_la_xarxa
 from ..nucli.seccions import normalitza
 from .lectura import VistaLectura
+
+
+# Una imatge a l'HTML del nucli, sola en un paràgraf (llavors se'n treu tot) o enmig del text.
+_RE_IMATGE = re.compile(rf'<p><img src="{ESQUEMA_IMATGE}:(\d+)"[^>]*/></p>|<img src="{ESQUEMA_IMATGE}:(\d+)"[^>]*/>')
 
 
 class VistaEpub(VistaLectura):
@@ -30,6 +40,9 @@ class VistaEpub(VistaLectura):
         self._pendent: int | None = None  # on s'ha d'anar quan la vista tingui mida
         self._ancores: dict[str, int] | None = None  # àncora: posició (es calcula quan cal)
         self.accio_cita = None  # *Cita a la nota*, al botó dret amb text seleccionat (la posa la finestra)
+        # Adreça → la imatge llegida de la xarxa (amb `dades`) o None si no hi és (es demana).
+        self.resol_xarxa = None
+        self._de_la_xarxa: dict[int, bytes] = {}  # les imatges de la xarxa que es pinten
 
     def menu_contextual(self, pos):
         menu = super().menu_contextual(pos)
@@ -50,8 +63,34 @@ class VistaEpub(VistaLectura):
         self._pinta()
         self.situa(on)
 
+    def repinta(self) -> None:
+        """Torna a pintar el llibre on s'és (ha arribat una imatge de la xarxa, o s'amaguen)."""
+        if self.llibre is not None:
+            self.posa_llibre(self.llibre, conserva_posicio=True)
+
+    def imatges_de_la_xarxa(self) -> set[str]:
+        """Les adreces de les imatges de la xarxa de la pàgina."""
+        if self.llibre is None or not self.llibre.es_pagina:
+            return set()
+        return {s for s in self.llibre.imatges if es_de_la_xarxa(s)}
+
     def _omple(self, doc: QTextDocument) -> None:
-        doc.setHtml(self.llibre.html if self.llibre is not None else "")
+        text = self.llibre.html if self.llibre is not None else ""
+        self._de_la_xarxa = {}
+        if self.imatges_de_la_xarxa():
+            text = _RE_IMATGE.sub(self._imatge_de_la_xarxa, text)
+        doc.setHtml(text)
+
+    def _imatge_de_la_xarxa(self, m: re.Match) -> str:
+        i = int(m.group(1) or m.group(2))
+        src = self.llibre.imatges[i]
+        if not es_de_la_xarxa(src):
+            return m.group(0)
+        trobada = self.resol_xarxa(src) if self.resol_xarxa is not None else None
+        if trobada is None:
+            return ""
+        self._de_la_xarxa[i] = trobada.dades
+        return m.group(0)
 
     # -- imatges, del zip
 
@@ -66,7 +105,7 @@ class VistaEpub(VistaLectura):
         dades = self._imatge(nom)
         if dades is None:
             return None
-        cru = self.llibre.imatge(dades[0])
+        cru = self._de_la_xarxa.get(dades[0]) or self.llibre.imatge(dades[0])
         return QImage.fromData(cru) if cru else None
 
     def _hi_ha_imatges(self) -> bool:

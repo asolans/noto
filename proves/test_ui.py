@@ -9009,6 +9009,37 @@ class EpubAlPanell(BaseFinestra):
         self.assertIsNotNone(c.epub.on_es("d0-nota"))
         self.assertTrue(c.epub.ves_a_titol("Notes"))  # [[Article.html#Notes]]
 
+    def test_pagina_html_amb_imatges_de_la_xarxa(self):
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from PySide6.QtGui import QColor, QImage
+        im = QImage(200, 100, QImage.Format.Format_RGB32)
+        im.fill(QColor("#c88"))
+        dades = QByteArray()
+        buffer = QBuffer(dades)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        im.save(buffer, "PNG")
+        buffer.close()
+        url = "https://imatges.example/a.png"
+        self.de_la_xarxa[url] = bytes(dades)
+        pagina = self.vault / "Fonts/Web.html"
+        pagina.write_text(f'<html><body><h1>Web</h1><p>Abans</p><img src="{url}"/>'
+                          '<p>Text <img src="https://falla.example/b.png"/> enmig.</p></body></html>',
+                          encoding="utf-8", newline="\n")
+        c = self.f.consulta
+        self.f._canvia_preferencia("mostra_imatges", False)
+        self.assertTrue(self.f.consulta_fitxer(pagina))
+        self.assertEqual(c.epub.toPlainText().count("\ufffc"), 0)  # amagades: res de la xarxa
+        self.assertEqual(self.demanades_a_la_xarxa, [])
+        self.f._canvia_preferencia("mostra_imatges", True)
+        self.assertTrue(espera_fins(lambda: not self.f.imatges_xarxa.esperant(), 3000))
+        self.assertTrue(espera_fins(lambda: c.epub.toPlainText().count("\ufffc") == 1, 3000))
+        self.assertEqual(sorted(self.demanades_a_la_xarxa), ["https://falla.example/b.png", url])
+        QTest.qWait(20)
+        self.assertEqual(c.epub._naturals.get("noto-epub:0"), (200, 100))
+        self.assertIn("Text enmig.", c.epub.text_cru())  # la que ha fallat, fora
+        self.f._canvia_preferencia("mostra_imatges", False)
+        self.assertEqual(c.epub.toPlainText().count("\ufffc"), 0)
+
     def test_amb_drm_s_obre_fora(self):
         xifrat = self.vault / "Fonts/Xifrat.epub"
         self.assertTrue(self.f.consulta_fitxer(xifrat))

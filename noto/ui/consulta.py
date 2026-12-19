@@ -165,6 +165,7 @@ class PanellConsulta(QWidget):
         self.lectura = VistaLectura()
         self.pila.addWidget(self.lectura)
         self.epub = VistaEpub()
+        self._repinta_pagina = False  # ja s'ha demanat tornar a pintar la pàgina (imatges arribades)
         self.pila.addWidget(self.epub)
         self.epub.salt.connect(lambda on: self.apunta(Lloc(self.element, pagina=on)))
         self.epub.enllac_de_fora.connect(self.obre_url)
@@ -362,6 +363,14 @@ class PanellConsulta(QWidget):
         self.editor.imatge_arribada(url)
         if self.en_lectura() and self._text is not None and url in self._text and not self.es_fitxer():
             self._pinta_lectura(conserva_posicio=True)
+        if self.es_epub() and url in self.epub.imatges_de_la_xarxa() and not self._repinta_pagina:
+            self._repinta_pagina = True  # les que arriben juntes, d'un sol cop
+            QTimer.singleShot(0, self._repinta_epub)
+
+    def _repinta_epub(self) -> None:
+        self._repinta_pagina = False
+        if self.es_epub():
+            self.epub.repinta()
 
     def mostra_cerca(self) -> bool:
         """Ctrl+F amb el teclat al panell: cerca al document que s'hi llegeix."""

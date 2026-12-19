@@ -215,10 +215,24 @@ class PaginaHtml(unittest.TestCase):
         llibre = epub.obre_html(self.pagina(
             '<p><img src="img/foto%20u.png"/><img src="data:image/png;base64,UE5H"/>'
             '<img src="https://exemple.cat/a.png"/><img src="img/no.png"/></p>'))
-        self.assertEqual(llibre.imatges, ["img/foto u.png", "data:image/png;base64,UE5H", "img/no.png"])
+        self.assertEqual(llibre.imatges, ["img/foto u.png", "data:image/png;base64,UE5H",
+                                          "https://exemple.cat/a.png", "img/no.png"])
         self.assertEqual(llibre.imatge(0), b"PNG")
         self.assertEqual(llibre.imatge(1), b"PNG")
-        self.assertIsNone(llibre.imatge(2))
+        self.assertIsNone(llibre.imatge(3))
+
+    def test_imatges_de_la_xarxa_s_apunten_pero_no_es_llegeixen(self):
+        llibre = epub.obre_html(self.pagina(
+            '<p><img src="https://exemple.cat/a.png"/><img src="//cdn.exemple.cat/b.png"/>'
+            '<img src="data:image/gif;base64,R0lG" data-src="HTTPS://exemple.cat/c.png"/></p>'))
+        self.assertEqual(llibre.imatges, ["https://exemple.cat/a.png", "https://cdn.exemple.cat/b.png",
+                                          "https://exemple.cat/c.png"])
+        self.assertIsNone(llibre.imatge(0))  # la llegeix la interfície, si les imatges es veuen
+        self.assertTrue(epub.es_de_la_xarxa(llibre.imatges[2]))
+
+    def test_en_un_epub_les_de_la_xarxa_no(self):
+        llibre = epub.obre(escriu_epub(self.tmp / "l.epub", ['<p><img src="https://exemple.cat/a.png"/></p>']))
+        self.assertEqual(llibre.imatges, [])
 
     def test_codificacio_declarada(self):
         cami = self.tmp / "vella.htm"

@@ -521,8 +521,8 @@ estabas. El botón de la lista, en la cabecera del panel, es el índice del libr
 se abre con el programa del sistema.
 
 Las páginas web guardadas (`.html`, `.htm`) se leen igual: el texto y la estructura, sin la
-maqueta ni los scripts de la página, con las imágenes que tiene al lado o dentro (las de la red,
-no). El índice son sus títulos, y *Citar en la nota* funciona como con un EPUB.
+maqueta ni los scripts de la página, con las imágenes que tiene al lado o dentro, y las de la red
+si *Mostrar las imágenes* está activado. El índice son sus títulos, y *Citar en la nota* funciona como con un EPUB.
 
 ## Investigación: el vault de Obsidian
 

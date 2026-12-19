@@ -502,6 +502,9 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
         self.consulta.editor.resol_imatge_md = lambda desti: self.imatge_markdown_de(desti, self.consulta.element)
+        # Les imatges de la xarxa d'una pàgina HTML, com les de Markdown: només visibles (P11).
+        self.consulta.epub.resol_xarxa = lambda url: (self.imatges_xarxa.imatge(url)
+                                                      if self.prefs.mostra_imatges else None)
         self.consulta.editor.menu_cerca = self.consulta.visor.menu_cerca = self.menu_cerca_web
         self.consulta.lectura.menu_cerca = self.consulta.epub.menu_cerca = self.menu_cerca_web
         self.centre = Divisor()
@@ -1332,10 +1335,12 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_mostra_imatges(p.mostra_imatges)
         self.consulta.editor.posa_mostra_imatges(p.mostra_imatges)
         if p.mostra_imatges != self._mostra_imatges_aplicat:
-            if self._mostra_imatges_aplicat is not None and self.consulta.en_lectura():
-                self.consulta._pinta_lectura(conserva_posicio=True)  # amb les de la xarxa o sense
             if p.mostra_imatges:
                 self.imatges_xarxa.oblida()  # tornar-les a mostrar torna a provar les que han fallat
+            if self._mostra_imatges_aplicat is not None and self.consulta.en_lectura():
+                self.consulta._pinta_lectura(conserva_posicio=True)  # amb les de la xarxa o sense
+            if self._mostra_imatges_aplicat is not None and self.consulta.epub.imatges_de_la_xarxa():
+                self.consulta.epub.repinta()  # una pàgina HTML, amb les de la xarxa o sense
             self._mostra_imatges_aplicat = p.mostra_imatges
         self.editor.posa_amaga_titols(p.amaga_titols)
         self.consulta.editor.posa_amaga_titols(p.amaga_titols)

@@ -507,8 +507,8 @@ nota* també funciona: la referència porta el capítol, `[[Llibre.epub#Capítol
 «Capítol III»]]`, i Ctrl+clic hi torna. Un EPUB amb DRM s'obre amb el programa del sistema.
 
 Les pàgines web desades (`.html`, `.htm`) es llegeixen igual: el text i l'estructura, sense la
-maqueta ni els scripts de la pàgina, amb les imatges que té al costat o a dins (les de la xarxa,
-no). L'índex són els seus títols, i *Cita a la nota* hi funciona com amb un EPUB.
+maqueta ni els scripts de la pàgina, amb les imatges que té al costat o a dins, i les de la xarxa
+si *Mostra les imatges* és encès. L'índex són els seus títols, i *Cita a la nota* hi funciona com amb un EPUB.
 
 ## Recerca: el vault d'Obsidian
 
