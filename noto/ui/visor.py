@@ -7,6 +7,9 @@ ompli la memòria ni trigui a obrir-se.
 El text d'un PDF es pot seleccionar (arrossegant, amb doble clic una paraula i amb triple
 clic la línia) i copiar (Ctrl+C). Les posicions són entre caràcters, com el cursor d'un
 editor: una selecció va d'una posició a una altra, també d'una pàgina a una altra.
+
+Una zona rectangular d'una pàgina (Alt+arrossegar, o el botó *Zona*) es retalla com a imatge
+(`retalla`) per desar-la a la nota (`zona_triada`).
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPainter, QPalette, QPixmap
+from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox,
     QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
@@ -45,6 +48,7 @@ PANTALLES_A_LA_MEMORIA = 3
 TEXTOS_A_LA_MEMORIA = 8  # pàgines amb el text llegit (per seleccionar)
 # Els caràcters que van amb una paraula en fer-hi doble clic (a més de les lletres i les xifres).
 DINS_DE_PARAULA = frozenset("'’-·_")
+MIDA_ZONA = 4  # una zona més petita (en píxels, d'amplada o d'alçada) no es retalla
 
 
 def text_net(text: str) -> str:
@@ -133,6 +137,10 @@ class FontImatge:
             return self.imatge
         return self.imatge.scaledToWidth(amplada, Qt.TransformationMode.SmoothTransformation)
 
+    def retalla(self, _i: int, zona: QRectF) -> QImage:
+        """La `zona` (en fraccions de la imatge, 0-1), a la mida real."""
+        return self.imatge.copy(_a_pixels(zona, self.imatge.width(), self.imatge.height()))
+
     def tanca(self) -> None:
         pass
 
@@ -176,6 +184,12 @@ class FontPdf:
             return QImage(bitmap.buffer, bitmap.width, bitmap.height, bitmap.stride, format_).copy()
         finally:
             pagina.close()
+
+    def retalla(self, i: int, zona: QRectF, ppp: int = 200) -> QImage:
+        """La `zona` de la pàgina `i` (en fraccions de la pàgina, 0-1), pintada a `ppp` punts
+        per polzada, sigui quin sigui el zoom."""
+        imatge = self.pinta(i, max(1, round(self._mides[i][0] * ppp / 72)))
+        return imatge.copy(_a_pixels(zona, imatge.width(), imatge.height()))
 
     # ---------------------------------------------------- el text (per seleccionar-lo)
 
@@ -395,6 +409,16 @@ class _TextPagina:
         self.pagina.close()
 
 
+def _a_pixels(zona: QRectF, amplada: int, alcada: int):
+    """La `zona` en fraccions (0-1), en píxels d'una imatge `amplada` × `alcada`."""
+    from PySide6.QtCore import QRect
+    x0 = max(0, min(amplada - 1, int(zona.left() * amplada)))
+    y0 = max(0, min(alcada - 1, int(zona.top() * alcada)))
+    x1 = max(x0 + 1, min(amplada, round(zona.right() * amplada)))
+    y1 = max(y0 + 1, min(alcada, round(zona.bottom() * alcada)))
+    return QRect(x0, y0, x1 - x0, y1 - y0)
+
+
 def obre(cami: Path) -> FontImatge | FontPdf:
     """La font per mostrar `cami`, o NoEsPotMostrar."""
     return FontPdf(cami) if cami.suffix.lower() == ".pdf" else FontImatge(cami)
@@ -417,6 +441,15 @@ class _Pagina(QLabel):
             p = QPainter(self)
             for r in rects:
                 p.fillRect(r, color)
+            p.end()
+        zona = self.visor.zona_a(self.i)
+        if zona is not None:
+            color = self.palette().color(QPalette.ColorRole.Highlight)
+            p = QPainter(self)
+            p.setPen(QPen(color, 2))
+            color.setAlpha(50)
+            p.setBrush(color)
+            p.drawRect(zona)
             p.end()
 
     def mousePressEvent(self, event) -> None:
@@ -444,6 +477,9 @@ class VisorPagines(QWidget):
 
     zoom_canviat = Signal()
     url_demanat = Signal(str)  # «Obre l'enllaç al navegador», del botó dret
+    # Una zona triada (Alt+arrossegar o el botó Zona): la pàgina i el rectangle, en fraccions
+    # de la pàgina (0-1). La finestra la retalla (`retalla`) i la porta a la nota.
+    zona_triada = Signal(int, QRectF)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -469,6 +505,9 @@ class VisorPagines(QWidget):
         self._arrossega = False
         self._darrer_doble: tuple[float, QPoint] | None = None  # per al triple clic
         self._ressalts: dict[int, list[QRectF]] = {}
+        # La zona que s'arrossega: la pàgina, d'on s'ha començat i on és el ratolí (en píxels de
+        # la pàgina pintada).
+        self._zona: tuple[int, QPointF, QPointF] | None = None
         # El submenú «Cerca a Internet» per al text seleccionat; la finestra el posa (§23).
         self.menu_cerca = None
         # «Cita a la nota» (una QAction de la finestra), al menú amb text seleccionat (§19).
@@ -478,6 +517,11 @@ class VisorPagines(QWidget):
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
         self.b_amplada = self._boto(_("Amplada"), _("Ajusta a l'amplada del panell (Ctrl+0)"), self.ajusta)
         self.b_amplada.setCheckable(True)
+        self.b_zona = self._boto(_("Zona"), _(
+            "Retalla una zona de la pàgina com a imatge de la nota oberta: activa-ho i arrossega "
+            "(o arrossega amb Alt premuda). Esc ho desactiva."), lambda: None)
+        self.b_zona.setCheckable(True)
+        self.b_zona.toggled.connect(self._zona_commutada)
         self.e_zoom = QLabel()
         # «pàg. [47] (63 de 799)»: la caixa diu (i s'hi escriu) la pàgina impresa, si n'hi ha.
         self.t_pagina = QLabel(_("pàg."))
@@ -497,7 +541,7 @@ class VisorPagines(QWidget):
         barra = QHBoxLayout()
         barra.setContentsMargins(8, 0, 8, 2)
         barra.setSpacing(4)
-        for g in (self.b_menys, self.e_zoom, self.b_mes, self.b_amplada):
+        for g in (self.b_menys, self.e_zoom, self.b_mes, self.b_amplada, self.b_zona):
             barra.addWidget(g)
         barra.addStretch(1)
         for g in (self.t_pagina, self.c_pagina, self.e_pagina):
@@ -592,11 +636,11 @@ class VisorPagines(QWidget):
         self._ancora = self._cap = None
         self._ressalts.clear()
         self._trobats, self._trobat = [], None
+        self._zona = None
         if font is not None:
             for i in range(font.n):
                 p = _Pagina(self, i)
-                if font.te_text:
-                    p.setCursor(Qt.CursorShape.IBeamCursor)
+                self._posa_cursor(p, Qt.CursorShape.CrossCursor if self.b_zona.isChecked() else None)
                 p.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 p.setBackgroundRole(QPalette.ColorRole.Base)
                 p.setAutoFillBackground(True)  # abans de pintar-la, la pàgina ja hi és
@@ -1034,6 +1078,14 @@ class VisorPagines(QWidget):
         return self.font.posicio_a(i, punt.x(), punt.y(), p.width(), p.height())
 
     def _premut(self, pagina: _Pagina, event) -> bool:
+        if self.font is not None and event.button() == Qt.MouseButton.LeftButton and (
+                self.b_zona.isChecked() or event.modifiers() & Qt.KeyboardModifier.AltModifier):
+            self.desplacament.setFocus()
+            self.selecciona(None, None)
+            punt = self._dins(pagina, event.position())
+            self._zona = (pagina.i, punt, punt)
+            pagina.update()
+            return True
         if self.font is None or not self.font.te_text or event.button() != Qt.MouseButton.LeftButton:
             return False
         self.desplacament.setFocus()
@@ -1058,9 +1110,23 @@ class VisorPagines(QWidget):
         return True
 
     def _arrossegat(self, pagina: _Pagina, event) -> bool:
+        if self._zona is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self._desplaca_si_surt(event)
+            i, inici, _ara = self._zona
+            desti = self._pagines[i]
+            punt = QPointF(pagina.mapTo(desti, event.position().toPoint()))
+            self._zona = (i, inici, self._dins(desti, punt))
+            desti.update()
+            return True
         if not self._arrossega or not event.buttons() & Qt.MouseButton.LeftButton:
             return False
-        # Si el ratolí surt per dalt o per baix, el document s'hi mou.
+        self._desplaca_si_surt(event)
+        i, punt = self._pagina_i_punt(pagina, event.position())
+        self.selecciona(self._ancora, (i, self._posicio(i, punt)))
+        return True
+
+    def _desplaca_si_surt(self, event) -> None:
+        """Si el ratolí surt per dalt o per baix, el document s'hi mou."""
         vista = self.desplacament.viewport()
         y = vista.mapFromGlobal(event.globalPosition().toPoint()).y()
         barra = self.desplacament.verticalScrollBar()
@@ -1068,12 +1134,58 @@ class VisorPagines(QWidget):
             barra.setValue(barra.value() + y)
         elif y > vista.height():
             barra.setValue(barra.value() + y - vista.height())
-        i, punt = self._pagina_i_punt(pagina, event.position())
-        self.selecciona(self._ancora, (i, self._posicio(i, punt)))
-        return True
 
     def _amollat(self) -> None:
         self._arrossega = False
+        if self._zona is None:
+            return
+        i = self._zona[0]
+        zona = self.zona_a(i)
+        self._zona = None
+        self._pagines[i].update()
+        p = self._pagines[i]
+        if zona is None or zona.width() < MIDA_ZONA or zona.height() < MIDA_ZONA or not p.width() or not p.height():
+            return  # un clic, o una zona massa petita: no es retalla res
+        self.b_zona.setChecked(False)  # el botó, per a un sol retall
+        self.zona_triada.emit(i, QRectF(zona.x() / p.width(), zona.y() / p.height(),
+                                        zona.width() / p.width(), zona.height() / p.height()))
+
+    # ------------------------------------------------------------ retallar una zona
+
+    @staticmethod
+    def _dins(pagina: _Pagina, punt: QPointF) -> QPointF:
+        """`punt`, dins de la pàgina (la zona no en surt)."""
+        return QPointF(max(0.0, min(float(pagina.width()), punt.x())),
+                       max(0.0, min(float(pagina.height()), punt.y())))
+
+    def zona_a(self, i: int) -> QRectF | None:
+        """La zona que s'arrossega, si és a la pàgina `i` (en píxels de la pàgina)."""
+        if self._zona is None or self._zona[0] != i:
+            return None
+        return QRectF(self._zona[1], self._zona[2]).normalized()
+
+    def retalla(self, i: int, zona: QRectF) -> QImage:
+        """La `zona` de la pàgina `i` (en fraccions, 0-1) com a imatge: d'un PDF, a
+        `retall.PPP` punts per polzada; d'una imatge, a la mida real."""
+        from ..nucli.retall import PPP
+        if isinstance(self.font, FontPdf):
+            return self.font.retalla(i, zona, PPP)
+        return self.font.retalla(i, zona)
+
+    def _zona_commutada(self, actiu: bool) -> None:
+        cursor = Qt.CursorShape.CrossCursor if actiu else None
+        for p in self._pagines:
+            self._posa_cursor(p, cursor)
+        if actiu:
+            self.desplacament.setFocus()
+
+    def _posa_cursor(self, pagina: _Pagina, cursor) -> None:
+        if cursor is not None:
+            pagina.setCursor(cursor)
+        elif self.font is not None and self.font.te_text:
+            pagina.setCursor(Qt.CursorShape.IBeamCursor)
+        else:
+            pagina.unsetCursor()
 
     def _doble_clic(self, pagina: _Pagina, event) -> bool:
         if self.font is None or not self.font.te_text or event.button() != Qt.MouseButton.LeftButton:
@@ -1154,6 +1266,12 @@ class VisorPagines(QWidget):
         barra.setValue(barra.maximum())
 
     def eventFilter(self, obj, event) -> bool:
+        if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
+                and event.key() == Qt.Key.Key_Escape and self.b_zona.isChecked():
+            if event.type() == QEvent.Type.KeyPress:
+                self.b_zona.setChecked(False)
+            event.accept()  # Esc desactiva la zona, no torna a l'editor
+            return True
         if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
                 and self.font is not None and (fn := self._accio_d_extrem(event)) is not None:
             if event.type() == QEvent.Type.KeyPress:

@@ -499,6 +499,14 @@ selecció com a cita, amb l'enllaç a la pàgina: `> — [[Llibre.pdf#page=63|Ll
 Ctrl+clic en un enllaç així obre el PDF al panell de consulta, en aquella pàgina; si ja hi
 era, només hi salta, i *Enrere* del panell torna a la pàgina d'abans.
 
+Per portar a la nota un gràfic, una taula o una figura com a imatge, arrossega amb Alt
+premuda sobre la zona del PDF (o d'una imatge), o activa el botó *Zona* de la barra del visor
+i arrossega. La zona es desa a la carpeta `Imatges` del vault, amb el nom del document i un
+número (`article_1.png`), i a la nota hi va la imatge amb l'enllaç a la pàgina a sota. Les
+zones de text o de colors plans es desen en PNG i les fotos, en JPG. Ctrl+Z treu la imatge de
+la nota, però el fitxer es queda a `Imatges`. Si l'escriptori fa servir Alt+arrossegar per
+moure finestres (KDE, per exemple), fes servir el botó.
+
 Els llibres EPUB també es llegeixen al panell, com un sol text amb la lletra i la columna de
 l'editor (sense la maqueta del llibre). Es poden cercar (Ctrl+F) i copiar, i Noto recorda on
 eres. El botó de la llista, a la capçalera del panell, és l'índex del llibre. Els enllaços

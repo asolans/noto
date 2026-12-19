@@ -3353,6 +3353,20 @@ msgid "Cita afegida a {}"
 msgstr "Cita añadida a {}"
 
 #: noto/ui/finestra.py
+msgid "Per retallar una zona, obre a l'editor una nota del vault"
+msgstr "Para recortar una zona, abre en el editor una nota del vault"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No s'ha pogut desar la imatge: {}"
+msgstr "No se ha podido guardar la imagen: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Imatge {} afegida a {}"
+msgstr "Imagen {} añadida a {}"
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nom nou de «{}»:"
 msgstr "Nombre nuevo de «{}»:"
@@ -5709,6 +5723,14 @@ msgstr "Ancho"
 #: noto/ui/visor.py
 msgid "Ajusta a l'amplada del panell (Ctrl+0)"
 msgstr "Ajusta al ancho del panel (Ctrl+0)"
+
+#: noto/ui/visor.py
+msgid "Zona"
+msgstr "Zona"
+
+#: noto/ui/visor.py
+msgid "Retalla una zona de la pàgina com a imatge de la nota oberta: activa-ho i arrossega (o arrossega amb Alt premuda). Esc ho desactiva."
+msgstr "Recorta una zona de la página como imagen de la nota abierta: actívalo y arrastra (o arrastra con Alt pulsada). Esc lo desactiva."
 
 #: noto/ui/visor.py
 msgid "pàg."

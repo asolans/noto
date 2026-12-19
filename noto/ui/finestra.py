@@ -13,7 +13,7 @@ import time
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
-from PySide6.QtCore import QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QObject, QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QObject, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction, QActionGroup, QDesktopServices, QFont, QIcon, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
@@ -56,7 +56,7 @@ from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
-from ..nucli import cerca_web, cita, notes_peu
+from ..nucli import cerca_web, cita, notes_peu, retall
 from ..nucli import enllacos as enl
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
@@ -117,7 +117,7 @@ from . import gestor_fitxers, icones, temes, terminal
 from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import FitxerConsultat, PanellConsulta
-from .visor import pdf_disponible
+from .visor import FontPdf, pdf_disponible
 from .xarxa import ImatgesXarxa
 from .dades_projecte import DialegDadesProjecte
 from .idees import DialegIdea
@@ -506,6 +506,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.epub.resol_xarxa = lambda url: (self.imatges_xarxa.imatge(url)
                                                       if self.prefs.mostra_imatges else None)
         self.consulta.editor.menu_cerca = self.consulta.visor.menu_cerca = self.menu_cerca_web
+        self.consulta.visor.zona_triada.connect(lambda i, zona: self.retalla_a_la_nota(i, zona))
         self.consulta.lectura.menu_cerca = self.consulta.epub.menu_cerca = self.menu_cerca_web
         self.centre = Divisor()
         self.centre.addWidget(self.pila)
@@ -3315,6 +3316,62 @@ class FinestraPrincipal(QMainWindow):
         self.editor.ensureCursorVisible()
         self.statusBar().showMessage(_("Cita afegida a {}").format(self.element.titol), 5000)
         return True
+
+    def retalla_a_la_nota(self, i: int, zona) -> Path | None:
+        """Una zona d'un PDF o d'una imatge del panell (Alt+arrossegar, o el botó *Zona* del
+        visor), desada a `Imatges/` del vault com a PNG o JPG (`retall.tria_format`) i enllaçada,
+        amb la referència a la pàgina a sota, a la nota del vault oberta a l'editor, darrere del
+        paràgraf del cursor (§19). Desfer treu l'enllaç; la imatge es queda. Torna el fitxer."""
+        c, v = self.consulta, self.consulta.visor
+        if not (c.es_fitxer() and v.font is not None):
+            return None
+        if not isinstance(self.element, vlt.NotaVault) or self.editor.isReadOnly():
+            self.statusBar().showMessage(_("Per retallar una zona, obre a l'editor una nota del vault"), 5000)
+            return None
+        font = c.element.cami
+        arrel = self.element.arrel
+        index = self._index_de(arrel)
+        enllac_font = vlt.enllac_a(index, self.element.cami, font) if font.is_relative_to(arrel) else None
+        if enllac_font is None:
+            self.statusBar().showMessage(_("{} no és del vault de la nota: no s'hi pot enllaçar").format(font.name),
+                                         5000)
+            return None
+        imatge = v.retalla(i, zona)
+        if imatge.isNull():
+            return None
+        dades = {}
+        for format_, qualitat in (("png", -1), ("jpg", retall.QUALITAT_JPG)):
+            memoria = QBuffer()
+            memoria.open(QBuffer.OpenModeFlag.WriteOnly)
+            imatge.save(memoria, format_.upper(), qualitat)
+            dades[format_] = bytes(memoria.data())
+        format_ = retall.tria_format(len(dades["png"]), len(dades["jpg"]))
+        carpeta = retall.carpeta(arrel)
+        try:
+            carpeta.mkdir(exist_ok=True)
+            desti = retall.nom_fitxer(carpeta, font.stem, format_)
+            with open(desti, "xb") as f:  # mai no en trepitja cap
+                f.write(dades[format_])
+        except OSError as e:
+            self.statusBar().showMessage(_("No s'ha pogut desar la imatge: {}").format(e), 8000)
+            return None
+        enllac = vlt.enllac_a(index, self.element.cami, desti)
+        if enllac is None:  # no hauria de passar: és dins del vault
+            enllac = f"[[{desti.relative_to(arrel).as_posix()}]]"
+        if isinstance(v.font, FontPdf):
+            ref = cita.referencia(enllac_font[2:-2], font.stem, i + 1, v.etiqueta(i))
+        else:
+            ref = f"[[{enllac_font[2:-2]}|{font.stem}]]"
+        cursor = self.editor.textCursor()
+        on, text = cita.insercio(self.editor.text_cru(), cursor.selectionEnd(), retall.bloc(enllac, ref))
+        cursor.beginEditBlock()
+        cursor.setPosition(on)
+        cursor.insertText(text)
+        cursor.endEditBlock()
+        self.editor.setTextCursor(cursor)
+        self.editor.ensureCursorVisible()
+        self.statusBar().showMessage(_("Imatge {} afegida a {}").format(desti.name, self.element.titol), 5000)
+        return desti
 
     def mou_al_vault(self, entrada: "vlt.Entrada", carpeta: Path) -> bool:
         """Arrossegar a l'arbre: un fitxer o una carpeta del vault a una altra carpeta del vault

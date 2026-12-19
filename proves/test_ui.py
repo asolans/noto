@@ -6587,6 +6587,71 @@ class VisorAlPanell(BaseFinestra):
         self.assertFalse(self.f.cita_a_la_nota())
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_retalla_una_zona_a_la_nota(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage
+        v = self.obre_pdf_amb_text()
+        rebudes = []
+        v.zona_triada.connect(lambda i, zona: rebudes.append((i, zona)))
+
+        def arrossega(pagina, de, a, modificadors=Qt.KeyboardModifier.AltModifier):
+            QTest.mousePress(pagina, Qt.MouseButton.LeftButton, modificadors, de)
+            QTest.mouseMove(pagina, a)
+            QTest.mouseRelease(pagina, Qt.MouseButton.LeftButton, modificadors, a)
+
+        # Sense una nota del vault a l'editor, la zona es tria però no es desa res.
+        arrossega(v._pagines[0], self.punt(v, 0, 30, 380), self.punt(v, 0, 200, 330))
+        self.assertEqual(len(rebudes), 1)
+        self.assertFalse(v.te_seleccio())  # Alt+arrossegar no selecciona text
+        self.assertFalse((self.vault / "Imatges").exists())
+        nota = self.vault / "Fonts/Llibre.md"
+        self.f.obre_element(self.f.nota_del_vault(nota))
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(3)
+        self.f.editor.setTextCursor(cursor)
+        arrossega(v._pagines[1], self.punt(v, 1, 200, 330), self.punt(v, 1, 30, 380))  # de baix a dalt
+        desat = self.vault / "Imatges/text_1.png"  # text negre sobre blanc: PNG
+        self.assertTrue(desat.is_file())
+        imatge = QImage(str(desat))
+        # A 200 ppp, sigui quin sigui el zoom: 170 × 50 punts.
+        self.assertAlmostEqual(imatge.width(), 170 * 200 / 72, delta=3)
+        self.assertAlmostEqual(imatge.height(), 50 * 200 / 72, delta=3)
+        self.assertEqual(self.f.editor.text_cru(),
+                         "# Llibre\n\n![[text_1.png]]\n— [[Text.pdf#page=2|Text, p. 2]]\n\n"
+                         "[[Real.pdf]] i ![[foto.png]]\n")
+        self.f.editor.undo()  # un sol pas; la imatge es queda
+        self.assertEqual(self.f.editor.text_cru(), "# Llibre\n\n[[Real.pdf]] i ![[foto.png]]\n")
+        self.assertTrue(desat.is_file())
+        # Amb el botó, sense Alt: un sol retall i el número següent.
+        v.b_zona.setChecked(True)
+        self.assertEqual(v._pagines[0].cursor().shape(), Qt.CursorShape.CrossCursor)
+        arrossega(v._pagines[0], self.punt(v, 0, 30, 380), self.punt(v, 0, 200, 330), Qt.KeyboardModifier.NoModifier)
+        self.assertTrue((self.vault / "Imatges/text_2.png").is_file())
+        self.assertFalse(v.b_zona.isChecked())
+        self.assertEqual(v._pagines[0].cursor().shape(), Qt.CursorShape.IBeamCursor)
+        # Un clic (una zona massa petita) no retalla res.
+        n = len(rebudes)
+        QTest.mouseClick(v._pagines[0], Qt.MouseButton.LeftButton, Qt.KeyboardModifier.AltModifier,
+                         self.punt(v, 0, 30, 380))
+        self.assertEqual(len(rebudes), n)
+        # Esc desactiva el botó.
+        v.b_zona.setChecked(True)
+        v.desplacament.setFocus()
+        QTest.keyClick(v.desplacament, Qt.Key.Key_Escape)
+        self.assertFalse(v.b_zona.isChecked())
+        # D'una imatge: a la mida real, i la referència sense pàgina.
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        QTest.qWait(20)
+        foto = QImage(str(self.vault / "Fonts/foto.png"))
+        p = v._pagines[0]
+        # Fora de la pàgina, fins a la vora (QPoint(0, 0) seria el centre per a QTest).
+        arrossega(p, p.rect().bottomRight() + QPoint(50, 50), QPoint(-20, -20))
+        retalls = sorted((self.vault / "Imatges").glob("foto_1.*"))
+        self.assertEqual(len(retalls), 1)
+        self.assertEqual(QImage(str(retalls[0])).size(), foto.size())
+        self.assertIn(f"![[{retalls[0].name}]]\n— [[foto.png|foto]]", self.f.editor.text_cru())
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_un_altre_document_o_zoom_no_deixen_ressaltat_vell(self):
         v = self.obre_pdf_amb_text()
         v.selecciona_la_pagina()

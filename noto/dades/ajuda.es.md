@@ -512,6 +512,14 @@ escribe en ella la selección como cita, con el enlace a la página:
 panel de consulta, en esa página; si ya estaba, solo salta a ella, y *Atrás* del panel
 vuelve a la página anterior.
 
+Para llevar a la nota un gráfico, una tabla o una figura como imagen, arrastra con Alt
+pulsada sobre la zona del PDF (o de una imagen), o activa el botón *Zona* de la barra del
+visor y arrastra. La zona se guarda en la carpeta `Imatges` del vault, con el nombre del
+documento y un número (`articulo_1.png`), y en la nota va la imagen con el enlace a la página
+debajo. Las zonas de texto o de colores planos se guardan en PNG y las fotos, en JPG. Ctrl+Z
+quita la imagen de la nota, pero el archivo se queda en `Imatges`. Si el escritorio usa
+Alt+arrastrar para mover ventanas (KDE, por ejemplo), usa el botón.
+
 Los libros EPUB también se leen en el panel, como un solo texto con la letra y la columna del
 editor (sin la maqueta del libro). Se pueden buscar (Ctrl+F) y copiar, y Noto recuerda dónde
 estabas. El botón de la lista, en la cabecera del panel, es el índice del libro. Los enlaces
