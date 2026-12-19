@@ -513,8 +513,8 @@ panel de consulta, en esa página; si ya estaba, solo salta a ella, y *Atrás* d
 vuelve a la página anterior.
 
 Para llevar a la nota un gráfico, una tabla o una figura como imagen, arrastra con Alt
-pulsada sobre la zona del PDF (o de una imagen), o activa el botón *Zona* de la barra del
-visor y arrastra. La zona se guarda en la carpeta `Imatges` del vault, con el nombre del
+pulsada sobre la zona del PDF (o de una imagen), o activa el botón de recortar de la cabecera
+del panel de consulta (también en *Editar → Recortar una zona en la nota*) y arrastra. La zona se guarda en la carpeta `Imatges` del vault, con el nombre del
 documento y un número (`articulo_1.png`), y en la nota va la imagen con el enlace a la página
 debajo. Las zonas de texto o de colores planos se guardan en PNG y las fotos, en JPG. Ctrl+Z
 quita la imagen de la nota, pero el archivo se queda en `Imatges`. Si el escritorio usa

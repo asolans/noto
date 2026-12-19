@@ -2183,7 +2183,8 @@ class PanellDeConsulta(BaseFinestra):
     def test_botons_de_la_capcalera(self):
         botons = {b.defaultAction().objectName(): b for b in self.f.consulta.findChildren(QToolButton)
                   if b.defaultAction() is not None and not b.defaultAction().objectName().startswith("_q_")}
-        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "obre_consulta_a_editor", "sincronitza_consulta", "consulta_lectura", "consulta_costat", "consulta_dalt_baix"})  # (no els de les caselles)
+        self.assertEqual(set(botons), {"consulta_enrere", "consulta_endavant", "obre_consulta_a_editor", "sincronitza_consulta", "consulta_lectura", "consulta_costat", "consulta_dalt_baix", "retalla_zona"})  # (no els de les caselles)
+        self.assertFalse(botons["retalla_zona"].isVisibleTo(self.f.consulta))  # només per als PDF i les imatges
         for b in botons.values():
             self.assertFalse(b.icon().isNull())
         self.assertFalse(self.f.consulta.b_fora.isVisibleTo(self.f.consulta))  # només per als fitxers
@@ -6622,12 +6623,14 @@ class VisorAlPanell(BaseFinestra):
         self.f.editor.undo()  # un sol pas; la imatge es queda
         self.assertEqual(self.f.editor.text_cru(), "# Llibre\n\n[[Real.pdf]] i ![[foto.png]]\n")
         self.assertTrue(desat.is_file())
-        # Amb el botó, sense Alt: un sol retall i el número següent.
-        v.b_zona.setChecked(True)
+        # Amb el botó de la capçalera del panell, sense Alt: un sol retall i el número següent.
+        boto = self.f.consulta.botons["retalla_zona"]
+        self.assertTrue(boto.isVisibleTo(self.f.consulta))
+        boto.click()
         self.assertEqual(v._pagines[0].cursor().shape(), Qt.CursorShape.CrossCursor)
         arrossega(v._pagines[0], self.punt(v, 0, 30, 380), self.punt(v, 0, 200, 330), Qt.KeyboardModifier.NoModifier)
         self.assertTrue((self.vault / "Imatges/text_2.png").is_file())
-        self.assertFalse(v.b_zona.isChecked())
+        self.assertFalse(v.a_zona.isChecked())
         self.assertEqual(v._pagines[0].cursor().shape(), Qt.CursorShape.IBeamCursor)
         # Un clic (una zona massa petita) no retalla res.
         n = len(rebudes)
@@ -6635,10 +6638,10 @@ class VisorAlPanell(BaseFinestra):
                          self.punt(v, 0, 30, 380))
         self.assertEqual(len(rebudes), n)
         # Esc desactiva el botó.
-        v.b_zona.setChecked(True)
+        v.a_zona.setChecked(True)
         v.desplacament.setFocus()
         QTest.keyClick(v.desplacament, Qt.Key.Key_Escape)
-        self.assertFalse(v.b_zona.isChecked())
+        self.assertFalse(v.a_zona.isChecked())
         # D'una imatge: a la mida real, i la referència sense pàgina.
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
         QTest.qWait(20)
@@ -6650,6 +6653,11 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(len(retalls), 1)
         self.assertEqual(QImage(str(retalls[0])).size(), foto.size())
         self.assertIn(f"![[{retalls[0].name}]]\n— [[foto.png|foto]]", self.f.editor.text_cru())
+        # Amb un document de text al panell, el botó no hi és.
+        v.a_zona.setChecked(True)
+        self.assertTrue(self.f.consulta_element(self.f.element))
+        self.assertFalse(boto.isVisibleTo(self.f.consulta))
+        self.assertFalse(v.a_zona.isChecked() or v.a_zona.isEnabled())
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_un_altre_document_o_zoom_no_deixen_ressaltat_vell(self):
@@ -7998,7 +8006,7 @@ class IdeesUI(BaseFinestra):
                          ["Cerca", "Recerca", "Escriptura"])
         recerca = next(menus[a] for a in edita.actions() if a.text().replace("&", "") == "Recerca")
         self.assertEqual([a.objectName() for a in recerca.actions() if not a.isSeparator()],
-                         ["nova_idea", "cita_a_la_nota"])
+                         ["nova_idea", "cita_a_la_nota", "retalla_zona"])
 
     def test_des_del_panell_de_consulta(self):
         anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")

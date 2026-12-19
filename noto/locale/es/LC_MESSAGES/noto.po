@@ -5725,8 +5725,8 @@ msgid "Ajusta a l'amplada del panell (Ctrl+0)"
 msgstr "Ajusta al ancho del panel (Ctrl+0)"
 
 #: noto/ui/visor.py
-msgid "Zona"
-msgstr "Zona"
+msgid "&Retalla una zona a la nota"
+msgstr "&Recortar una zona en la nota"
 
 #: noto/ui/visor.py
 msgid "Retalla una zona de la pàgina com a imatge de la nota oberta: activa-ho i arrossega (o arrossega amb Alt premuda). Esc ho desactiva."

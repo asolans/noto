@@ -8,7 +8,7 @@ El text d'un PDF es pot seleccionar (arrossegant, amb doble clic una paraula i a
 clic la línia) i copiar (Ctrl+C). Les posicions són entre caràcters, com el cursor d'un
 editor: una selecció va d'una posició a una altra, també d'una pàgina a una altra.
 
-Una zona rectangular d'una pàgina (Alt+arrossegar, o el botó *Zona*) es retalla com a imatge
+Una zona rectangular d'una pàgina (Alt+arrossegar, o l'acció `a_zona`) es retalla com a imatge
 (`retalla`) per desar-la a la nota (`zona_triada`).
 """
 
@@ -21,7 +21,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtGui import QAction, QImage, QImageReader, QKeySequence, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox,
     QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
@@ -477,7 +477,7 @@ class VisorPagines(QWidget):
 
     zoom_canviat = Signal()
     url_demanat = Signal(str)  # «Obre l'enllaç al navegador», del botó dret
-    # Una zona triada (Alt+arrossegar o el botó Zona): la pàgina i el rectangle, en fraccions
+    # Una zona triada (Alt+arrossegar o l'acció `a_zona`): la pàgina i el rectangle, en fraccions
     # de la pàgina (0-1). La finestra la retalla (`retalla`) i la porta a la nota.
     zona_triada = Signal(int, QRectF)
 
@@ -517,11 +517,14 @@ class VisorPagines(QWidget):
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
         self.b_amplada = self._boto(_("Amplada"), _("Ajusta a l'amplada del panell (Ctrl+0)"), self.ajusta)
         self.b_amplada.setCheckable(True)
-        self.b_zona = self._boto(_("Zona"), _(
+        # Retallar una zona: el botó és a la capçalera del panell de consulta (la finestra hi
+        # posa aquesta acció, amb la seva drecera); Alt+arrossegar no la necessita.
+        self.a_zona = QAction(_("&Retalla una zona a la nota"), self, checkable=True)
+        self.a_zona.setObjectName("retalla_zona")
+        self.a_zona.setToolTip(_(
             "Retalla una zona de la pàgina com a imatge de la nota oberta: activa-ho i arrossega "
-            "(o arrossega amb Alt premuda). Esc ho desactiva."), lambda: None)
-        self.b_zona.setCheckable(True)
-        self.b_zona.toggled.connect(self._zona_commutada)
+            "(o arrossega amb Alt premuda). Esc ho desactiva."))
+        self.a_zona.toggled.connect(self._zona_commutada)
         self.e_zoom = QLabel()
         # «pàg. [47] (63 de 799)»: la caixa diu (i s'hi escriu) la pàgina impresa, si n'hi ha.
         self.t_pagina = QLabel(_("pàg."))
@@ -541,7 +544,7 @@ class VisorPagines(QWidget):
         barra = QHBoxLayout()
         barra.setContentsMargins(8, 0, 8, 2)
         barra.setSpacing(4)
-        for g in (self.b_menys, self.e_zoom, self.b_mes, self.b_amplada, self.b_zona):
+        for g in (self.b_menys, self.e_zoom, self.b_mes, self.b_amplada):
             barra.addWidget(g)
         barra.addStretch(1)
         for g in (self.t_pagina, self.c_pagina, self.e_pagina):
@@ -640,7 +643,7 @@ class VisorPagines(QWidget):
         if font is not None:
             for i in range(font.n):
                 p = _Pagina(self, i)
-                self._posa_cursor(p, Qt.CursorShape.CrossCursor if self.b_zona.isChecked() else None)
+                self._posa_cursor(p, Qt.CursorShape.CrossCursor if self.a_zona.isChecked() else None)
                 p.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 p.setBackgroundRole(QPalette.ColorRole.Base)
                 p.setAutoFillBackground(True)  # abans de pintar-la, la pàgina ja hi és
@@ -1079,7 +1082,7 @@ class VisorPagines(QWidget):
 
     def _premut(self, pagina: _Pagina, event) -> bool:
         if self.font is not None and event.button() == Qt.MouseButton.LeftButton and (
-                self.b_zona.isChecked() or event.modifiers() & Qt.KeyboardModifier.AltModifier):
+                self.a_zona.isChecked() or event.modifiers() & Qt.KeyboardModifier.AltModifier):
             self.desplacament.setFocus()
             self.selecciona(None, None)
             punt = self._dins(pagina, event.position())
@@ -1146,7 +1149,7 @@ class VisorPagines(QWidget):
         p = self._pagines[i]
         if zona is None or zona.width() < MIDA_ZONA or zona.height() < MIDA_ZONA or not p.width() or not p.height():
             return  # un clic, o una zona massa petita: no es retalla res
-        self.b_zona.setChecked(False)  # el botó, per a un sol retall
+        self.a_zona.setChecked(False)  # l'acció, per a un sol retall
         self.zona_triada.emit(i, QRectF(zona.x() / p.width(), zona.y() / p.height(),
                                         zona.width() / p.width(), zona.height() / p.height()))
 
@@ -1267,9 +1270,9 @@ class VisorPagines(QWidget):
 
     def eventFilter(self, obj, event) -> bool:
         if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \
-                and event.key() == Qt.Key.Key_Escape and self.b_zona.isChecked():
+                and event.key() == Qt.Key.Key_Escape and self.a_zona.isChecked():
             if event.type() == QEvent.Type.KeyPress:
-                self.b_zona.setChecked(False)
+                self.a_zona.setChecked(False)
             event.accept()  # Esc desactiva la zona, no torna a l'editor
             return True
         if obj is self.desplacament and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) \

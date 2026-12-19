@@ -825,6 +825,12 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.visor.accio_cita = self.consulta.epub.accio_cita = accio(
             "cita_a_la_nota", _("Ci&ta a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
         edita.insertAction(seccio_escriptura, self.consulta.visor.accio_cita)
+        # Retallar una zona del PDF: l'acció és del visor (n'és l'estat); aquí, la drecera i el menú.
+        zona = self.consulta.visor.a_zona
+        zona.setShortcuts(tecles())
+        edita.insertAction(seccio_escriptura, zona)
+        self.addAction(zona)
+        self.accions["retalla_zona"] = zona
         projecte.addSection(_("Escenes"))
         self.accions_escena = [
             accio("escena_nova", _("&Escena nova…"), [], lambda: self.escena_nova(), projecte),
@@ -952,6 +958,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_sincronia.setChecked(config().value("finestra/consulta_sincronitzada", True) not in (False, "false"))
         self._consell_sincronia(self.a_sincronia.isChecked())
         self.consulta.posa_accions(self.accions["consulta_enrere"], self.accions["consulta_endavant"],
+                                   self.accions["retalla_zona"],
                                    self.a_obre_consulta, self.a_sincronia, self.a_lectura_panell,
                                    self.a_consulta_costat, self.a_consulta_dalt_baix)
         self._actualitza_historial_consulta()
@@ -2461,6 +2468,14 @@ class FinestraPrincipal(QMainWindow):
             self.a_exporta_consulta.setEnabled(isinstance(e, Element))
         if (boto := self.consulta.botons.get("obre_consulta_a_editor")) is not None:
             boto.setVisible(pot)
+        # Retallar una zona, només amb un PDF o una imatge al panell.
+        fitxer = self.consulta.es_fitxer() and self.consulta.visor.font is not None
+        zona = self.consulta.visor.a_zona
+        if not fitxer:
+            zona.setChecked(False)
+        zona.setEnabled(fitxer)
+        if (boto := self.consulta.botons.get("retalla_zona")) is not None:
+            boto.setVisible(fitxer)
         # Desplaçar junts, només amb el mateix document (de text) a tots dos llocs.
         mateix = isinstance(e, Element) and e is self.element
         if (boto := self.consulta.botons.get("sincronitza_consulta")) is not None:
