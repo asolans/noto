@@ -5,6 +5,7 @@ import os
 import shutil
 from pathlib import Path
 import tempfile
+import time
 import unittest
 
 try:
@@ -9075,8 +9076,14 @@ class ModeEsclau(BaseFinestra):
         self.assertFalse(self.f.envia_a_la_pi())
         self.assertIn("ja és a la Pi", avisos[-1])
 
-        # La Pi ja no hi és: es pregunta abans de tornar-hi a escriure aquí.
-        shutil.rmtree(self.pi)
+        # La Pi ja no hi és: es pregunta abans de tornar-hi a escriure aquí. El procés que la
+        # vigila hi pot estar escrivint encara: s'esborra fins que no hi queda res.
+        for _ in range(100):
+            shutil.rmtree(self.pi, ignore_errors=True)
+            if not self.pi.exists():
+                break
+            time.sleep(0.05)
+        self.assertFalse(self.pi.exists())
         preguntes = []
         self.f.pregunta_deixa_la_pi = lambda titol, error: preguntes.append(error) or False
         self.assertFalse(self.f.recupera_de_la_pi())
