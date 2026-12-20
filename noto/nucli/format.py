@@ -113,6 +113,13 @@ def es_adreca(desti: str) -> bool:
     return bool(_RE_ADRECA.fullmatch(desti))
 
 
+def sense_signes_finals(url: str) -> str:
+    """L'adreça sense els signes de puntuació del final («…https://a.example/.»): una adreça
+    escrita tal com és no els inclou (§4 ter). Qt, des de la 6.12.1, sí que els posa a
+    l'enllaç que en fa a la vista de lectura."""
+    return url.rstrip(_SIGNES_FINALS)
+
+
 def url_a(linia: str, columna: int) -> str | None:
     """L'adreça de l'enllaç de fora que hi ha a la columna `columna` de `linia` (§4 ter):
     tot l'enllaç `[text](adreça)` (també el text), un `<adreça>` o una adreça escrita tal
@@ -124,7 +131,7 @@ def url_a(linia: str, columna: int) -> str | None:
         if m.start() <= columna < m.end() and es_adreca(m.group("desti")):
             return m.group("desti")
     for m in _RE_ADRECA.finditer(linia):
-        url = m.group(0).rstrip(_SIGNES_FINALS)
+        url = sense_signes_finals(m.group(0))
         if m.start() <= columna < m.start() + len(url):
             return url
     return None

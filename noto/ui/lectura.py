@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QMenu, QTextBrowser, QTextEdit, QWidget
 
 from ..i18n import _
 from ..nucli import imatges as nucli_imatges
-from ..nucli.format import es_adreca
+from ..nucli.format import es_adreca, sense_signes_finals
 from ..nucli.lectura import ESQUEMA, ESQUEMA_IMATGE, Lectura
 from ..nucli.seccions import normalitza
 from .editor import MOSTRA_PROSA, _barreja, _lector
@@ -227,11 +227,11 @@ class VistaLectura(QTextBrowser):
     def url_a(self, pos) -> str | None:
         """L'adreça de fora de l'enllaç que hi ha a `pos` (coordenades del giny), o None."""
         url = self.anchorAt(pos)
-        return url if url and es_adreca(url) else None
+        return sense_signes_finals(url) if url and es_adreca(url) else None
 
     def _clic(self, url: QUrl) -> None:
         if es_adreca(url.toString()):  # de fora: amb el navegador
-            self.enllac_de_fora.emit(url.toString())
+            self.enllac_de_fora.emit(sense_signes_finals(url.toString()))
             return
         if url.scheme() != ESQUEMA or self._lectura is None:
             return

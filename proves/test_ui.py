@@ -2393,6 +2393,10 @@ class LecturaAlPanell(BaseFinestra):
         menu.actions()[0].trigger()
         self.assertEqual(oberts, ["https://anna.example/"])
         self.assertEqual(c.lectura.url_a(punt("nua.example")), "https://nua.example/")  # Qt en fa l'enllaç
+        # Qt 6.12.1 hi posa el punt del final, i el clic l'obriria: es treu.
+        c.lectura._clic(QUrl("https://nua.example/."))
+        self.assertEqual(oberts[-1], "https://nua.example/")
+        del oberts[-1]
         self.assertIsNone(c.lectura.url_a(punt("Neus Roig")))  # un `[[…]]`
         self.assertNotIn("&Obre l'enllaç al navegador",
                          [a.text() for a in c.lectura.menu_contextual(punt("Neus Roig")).actions()])
