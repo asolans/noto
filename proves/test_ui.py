@@ -4647,6 +4647,79 @@ class SignesDeFormatAmagats(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class NumerosDeLinia(BaseFinestra):
+    """Els números de línia al marge esquerre de l'editor (Visualitza → Números de línia)."""
+
+    def setUp(self):
+        super().setUp()
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        self.ed = self.f.editor
+        self.ed.selectAll()
+        self.ed.insertPlainText("Primer paràgraf.\n\nSegon paràgraf.\n\n\n\nTercer, després de línies buides.")
+        self.ed.document().setModified(False)
+        self.addCleanup(self.ed.document().setModified, False)
+        self.addCleanup(self.f._canvia_preferencia, "numeros_linia", False)
+        self.app.processEvents()
+
+    def numeros(self) -> list[int]:
+        marge = self.ed.marge_linies
+        return [n for n, _b in marge.numeros(0, marge.height())]
+
+    def test_per_defecte_no_es_veuen(self):
+        from noto.ui.preferencies import Preferencies
+        self.assertFalse(Preferencies().numeros_linia)
+        self.assertIsNone(self.ed.marge_linies)
+
+    def test_l_accio_els_mostra_i_els_amaga(self):
+        from noto.ui.preferencies import Preferencies
+        self.f.accions["numeros_linia"].trigger()
+        self.assertTrue(Preferencies.llegeix().numeros_linia)
+        self.assertIsNotNone(self.ed.marge_linies)
+        self.assertIsNotNone(self.f.consulta.editor.marge_linies)
+        self.assertGreaterEqual(self.ed.viewportMargins().left(), self.ed.marge_linies.amplada())
+        self.assertEqual(self.ed.marge_linies.width(), self.ed.viewportMargins().left())
+        self.f.accions["numeros_linia"].trigger()
+        self.assertIsNone(self.ed.marge_linies)
+        self.assertFalse(Preferencies.llegeix().numeros_linia)
+
+    def test_els_numeros_son_els_del_fitxer(self):
+        self.f._canvia_preferencia("numeros_linia", True)
+        self.app.processEvents()
+        # La separació entre paràgrafs (línies 2 i 4) s'amaga; les altres línies buides, no.
+        self.assertEqual(self.numeros(), [1, 3, 5, 6, 7])
+        self.assertEqual(self.ed.text_cru().count("\n"), 6)
+
+    def test_en_una_finestra_estreta_els_numeros_hi_caben(self):
+        self.f._canvia_preferencia("numeros_linia", True)
+        self.ed.resize(200, self.ed.height())
+        self.app.processEvents()
+        self.assertGreaterEqual(self.ed.viewportMargins().left(), self.ed.marge_linies.amplada())
+
+    def test_amb_mes_xifres_el_marge_s_eixampla(self):
+        self.f._canvia_preferencia("numeros_linia", True)
+        self.ed.resize(200, self.ed.height())
+        self.app.processEvents()
+        abans = self.ed.marge_linies.amplada()
+        self.ed.moveCursor(QTextCursor.MoveOperation.End)
+        self.ed.insertPlainText("\nlínia" * 120)
+        self.app.processEvents()
+        self.assertGreater(self.ed.marge_linies.amplada(), abans)
+        self.assertGreaterEqual(self.ed.viewportMargins().left(), self.ed.marge_linies.amplada())
+        self.ed.marge_linies.grab()  # es pinta sense errors
+
+    def test_boto_a_la_barra_del_document(self):
+        from noto.ui.preferencies import Preferencies
+        boto = self.f.barra_document.boto(self.f.a_numeros_linia)
+        self.assertIsNotNone(boto)
+        self.assertTrue(boto.isVisibleTo(self.f))
+        boto.click()
+        self.assertTrue(Preferencies.llegeix().numeros_linia)
+        self.assertIsNotNone(self.ed.marge_linies)
+        boto.click()
+        self.assertIsNone(self.ed.marge_linies)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class EnllacosPlegats(BaseFinestra):
     """Amb la capçalera plegada, dels enllaços `[text](destí)` només es veu el text, llevat del
     que té el cursor (§4 ter, decisió del 2026-12-18)."""

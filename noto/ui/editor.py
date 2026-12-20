@@ -16,7 +16,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMimeData, QPoint, QRect, QRectF, QSize, QTimer, Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -34,7 +34,7 @@ from PySide6.QtGui import (
     QTextFormat,
 )
 from PySide6.QtGui import QFontMetricsF, QResizeEvent, QTextDocument
-from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QStyle, QTextEdit
+from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPlainTextEdit, QStyle, QTextEdit, QWidget
 
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
@@ -577,6 +577,66 @@ class MaquetacioProsa(QPlainTextDocumentLayout):
         return r
 
 
+MIDA_NUMEROS = 0.8  # la lletra dels números de línia, respecte de la de l'editor
+VORA_NUMEROS = 6  # píxels entre el número i la vora dreta del marge
+
+
+class MargeLinies(QWidget):
+    """Els números de línia, al marge esquerre de l'editor (`Editor.posa_numeros_linia`).
+
+    El número és el de la línia del fitxer (com l'esquema i `_ves_a_linia`): les línies que
+    l'editor amaga (la separació entre paràgrafs, la capçalera plegada) no en tenen, i la
+    numeració hi salta. Va a l'altura de la primera línia de pantalla del paràgraf.
+    """
+
+    def __init__(self, editor: "Editor"):
+        super().__init__(editor)
+        self.editor = editor
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def font_numeros(self) -> QFont:
+        font = QFont(self.editor.font())
+        font.setPointSizeF(max(6.0, font.pointSizeF() * MIDA_NUMEROS))
+        return font
+
+    def amplada(self) -> int:
+        """L'amplada que necessiten els números del document (com a mínim, de dues xifres)."""
+        xifres = max(2, len(str(self.editor.blockCount())))
+        return math.ceil(QFontMetricsF(self.font_numeros()).horizontalAdvance("9") * xifres) + 2 * VORA_NUMEROS
+
+    def numeros(self, dalt: float, baix: float) -> list[tuple[int, float]]:
+        """(número de línia, línia de base) dels paràgrafs visibles entre `dalt` i `baix`."""
+        ed = self.editor
+        resultat = []
+        desplacament = ed.contentOffset()
+        bloc = ed.firstVisibleBlock()
+        while bloc.isValid():
+            geometria = ed.blockBoundingGeometry(bloc).translated(desplacament)
+            if geometria.top() > baix:
+                break
+            layout = bloc.layout()
+            if bloc.isVisible() and geometria.bottom() >= dalt and layout is not None and layout.lineCount():
+                linia = layout.lineAt(0)
+                resultat.append((bloc.blockNumber() + 1, geometria.top() + linia.y() + linia.ascent()))
+            bloc = bloc.next()
+        return resultat
+
+    def paintEvent(self, event) -> None:
+        ed = self.editor
+        pintor = QPainter(self)
+        pintor.setFont(self.font_numeros())
+        mides = QFontMetricsF(pintor.font())
+        apagat = ed.palette().color(QPalette.ColorRole.PlaceholderText)
+        actual = ed.palette().color(QPalette.ColorRole.Text)
+        del_cursor = ed.textCursor().blockNumber() + 1
+        dreta = self.width() - VORA_NUMEROS
+        for numero, base in self.numeros(event.rect().top(), event.rect().bottom()):
+            text = str(numero)
+            pintor.setPen(actual if numero == del_cursor else apagat)
+            pintor.drawText(QPointF(dreta - mides.horizontalAdvance(text), base), text)
+        pintor.end()
+
+
 class Editor(QPlainTextEdit):
     """L'editor. Torna el text tal com és, espais no separables inclosos."""
 
@@ -638,6 +698,8 @@ class Editor(QPlainTextEdit):
         self.columna = COLUMNA_CARACTERS
         self._amplada_caracter: tuple[str, float] = ("", 0.0)  # (QFont.key(), píxels)
         self._posant_marges = False
+        self.marge_linies: MargeLinies | None = None  # els números de línia, si es mostren
+        self._xifres = 0  # les del darrer recompte, per refer l'amplada del marge si canvien
         self.font_per_defecte = QFont(self.font())
         # Una mica més gran que la del sistema, per llegir còmodament: 11 pt → 13 pt.
         self.font_per_defecte.setPointSize(round(max(self.font_per_defecte.pointSizeF(), 11) * 1.15))
@@ -1678,6 +1740,8 @@ class Editor(QPlainTextEdit):
         if self._surt_de_la_separacio():
             return  # setTextCursor torna a cridar aquest mètode
         self._pos_anterior = self.textCursor().position()
+        if self.marge_linies is not None:
+            self.marge_linies.update()  # el número de la línia del cursor, més marcat
         if self.ressaltador.amaga_titols or self.ressaltador.amaga_format:
             self._titol_del_cursor()
         if self.plega_capcalera or self._plegat is not None:
@@ -1832,15 +1896,63 @@ class Editor(QPlainTextEdit):
         transitoria = self.style().styleHint(QStyle.StyleHint.SH_ScrollBar_Transient, None, barra)
         dret = marge - (barra.width() if barra.isVisibleTo(self) and not transitoria else 0)
         dret = max(0, min(marge, dret))
+        esquerre = marge
+        if self.marge_linies is not None:
+            # Els números van al marge esquerre: si la finestra és estreta, n'hi fan.
+            esquerre = max(marge, self.marge_linies.amplada())
         actuals = self.viewportMargins()
-        if self._posant_marges or (actuals.left(), actuals.right()) == (marge, dret):
+        if self._posant_marges or (actuals.left(), actuals.right()) == (esquerre, dret):
+            self._situa_marge_linies()
             return False
         self._posant_marges = True  # setViewportMargins torna a cridar resizeEvent
         try:
-            self.setViewportMargins(marge, 0, dret, 0)
+            self.setViewportMargins(esquerre, 0, dret, 0)
         finally:
             self._posant_marges = False
+        self._situa_marge_linies()
         return True
+
+    # -- números de línia
+
+    def posa_numeros_linia(self, actiu: bool) -> None:
+        """Mostra (o amaga) el número de cada línia del fitxer al marge esquerre."""
+        if actiu == (self.marge_linies is not None):
+            return
+        if actiu:
+            self.marge_linies = MargeLinies(self)
+            self._xifres = len(str(self.blockCount()))
+            self.updateRequest.connect(self._refa_marge_linies)
+            self.blockCountChanged.connect(self._linies_comptades)
+            self.marge_linies.show()
+        else:
+            self.updateRequest.disconnect(self._refa_marge_linies)
+            self.blockCountChanged.disconnect(self._linies_comptades)
+            self.marge_linies.deleteLater()
+            self.marge_linies = None
+        self._ajusta_marges()
+
+    def _situa_marge_linies(self) -> None:
+        if self.marge_linies is not None:
+            r = self.contentsRect()
+            self.marge_linies.setGeometry(r.left(), r.top(), self.viewportMargins().left(), r.height())
+
+    def _refa_marge_linies(self, rect: QRect, dy: int) -> None:
+        # Cada canvi a la vista (escriure, desplaçar-se, el cursor que parpelleja): només la
+        # franja tocada, o tot si s'ha desplaçat.
+        if self.marge_linies is None:
+            return
+        if dy:
+            self.marge_linies.update()
+        else:
+            self.marge_linies.update(0, rect.y(), self.marge_linies.width(), rect.height())
+
+    def _linies_comptades(self, linies: int) -> None:
+        if self.marge_linies is None:
+            return
+        if len(str(linies)) != self._xifres:  # una xifra més o menys: el marge canvia d'amplada
+            self._xifres = len(str(linies))
+            self._ajusta_marges()
+        self.marge_linies.update()
 
     def _ajusta_marges(self) -> None:
         if self._posa_marges(self._marges_per(self.width())):
@@ -1872,6 +1984,8 @@ class Editor(QPlainTextEdit):
         """Torna a treure els colors de la paleta: el ressaltat, l'enfocament i la cerca."""
         self.ressaltador.actualitza_colors()
         self._actualitza_enfocament()
+        if self.marge_linies is not None:
+            self.marge_linies.update()
         if self._coincidencies:
             self._t_visibles.start()
 

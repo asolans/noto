@@ -895,6 +895,10 @@ class FinestraPrincipal(QMainWindow):
             "amaga_format", _("Amaga els signes de &format (** * ==)"), [],
             lambda v: self._canvia_preferencia("amaga_format", v), vista, checkable=True,
         )
+        self.a_numeros_linia = accio(
+            "numeros_linia", _("N&úmeros de línia"), [],
+            lambda v: self._canvia_preferencia("numeros_linia", v), vista, checkable=True,
+        )
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
@@ -936,9 +940,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_lectura_panell.triggered.connect(self._posa_mode_lectura)
         # L'identificador (la clau de la drecera) es queda: el nom és Veure.
         accio("llegeix_document", _("&Veure"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
-        # Sobre l'editor: Veure (el llibre obert), les imatges i, al final, només una creu, com una pestanya.
+        # Sobre l'editor: Veure (el llibre obert), les imatges, els números de línia i, al final,
+        # només una creu, com una pestanya.
         self.barra_document.posa_accions(
-            self.accions["llegeix_document"], self.a_mostra_imatges, self.a_tanca_document,
+            self.accions["llegeix_document"], self.a_mostra_imatges, self.a_numeros_linia, self.a_tanca_document,
             icones={self.accions["llegeix_document"]: "veure", self.a_tanca_document: "tanca"})
         self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
         # El cicle a l'inrevés: el document del panell, a l'editor (si no hi és ja).
@@ -1355,6 +1360,8 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_amaga_titols(p.amaga_titols)
         self.editor.posa_amaga_format(p.amaga_format)
         self.consulta.editor.posa_amaga_format(p.amaga_format)
+        self.editor.posa_numeros_linia(p.numeros_linia)
+        self.consulta.editor.posa_numeros_linia(p.numeros_linia)
         self.aplica_mida_interficie(p.mida_interficie)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
@@ -1372,6 +1379,7 @@ class FinestraPrincipal(QMainWindow):
             (self.a_mostra_imatges, p.mostra_imatges),
             (self.a_amaga_titols, p.amaga_titols),
             (self.a_amaga_format, p.amaga_format),
+            (self.a_numeros_linia, p.numeros_linia),
         ):
             accio_.blockSignals(True)
             accio_.setChecked(valor)

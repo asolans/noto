@@ -87,6 +87,10 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     resum_tecles("escriure al mig, màquina d'escriure", escriu(app, finestra, frase))
     finestra.editor.posa_maquina_escriure(False)
 
+    finestra.editor.posa_numeros_linia(True)
+    resum_tecles("escriure al mig, números de línia", escriu(app, finestra, frase))
+    finestra.editor.posa_numeros_linia(False)
+
     # Els `#` dels títols amagats fora de la línia del cursor: activar-ho (es torna a ressaltar
     # tot), baixar línia a línia (passant per títols) i escriure.
     t, _ = cronometra(lambda: (editor.posa_amaga_titols(True), app.processEvents()))

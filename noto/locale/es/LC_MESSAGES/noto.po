@@ -2820,6 +2820,10 @@ msgid "Amaga els signes de &format (** * ==)"
 msgstr "Oculta los signos de &formato (** * ==)"
 
 #: noto/ui/finestra.py
+msgid "N&úmeros de línia"
+msgstr "N&úmeros de línea"
+
+#: noto/ui/finestra.py
 msgid "Ple&ga-ho tot"
 msgstr "Ple&garlo todo"
 
@@ -5247,6 +5251,14 @@ msgstr "Oculta los signos de formato (** * ==) fuera de la línea del cursor"
 #: noto/ui/preferencies.py
 msgid "Es veu la negreta, la cursiva i el ressaltat sense els signes; en entrar a la línia, hi tornen a ser. El fitxer no canvia."
 msgstr "Se ve la negrita, la cursiva y el resaltado sin los signos; al entrar en la línea, vuelven a aparecer. El archivo no cambia."
+
+#: noto/ui/preferencies.py
+msgid "Mostra els números de línia"
+msgstr "Mostrar los números de línea"
+
+#: noto/ui/preferencies.py
+msgid "El número de cada línia del fitxer, al marge esquerre. Les línies que l'editor amaga (la separació entre paràgrafs, la capçalera plegada) no en tenen."
+msgstr "El número de cada línea del archivo, en el margen izquierdo. Las líneas que el editor oculta (la separación entre párrafos, la cabecera plegada) no tienen."
 
 #: noto/ui/preferencies.py
 msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."

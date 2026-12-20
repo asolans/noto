@@ -48,6 +48,11 @@ plegada (Ctrl+Maj+Y, *Visualitza → Plega la capçalera YAML i els enllaços*),
 `[text](adreça)` només es veu el text, en el color dels enllaços: el que té el cursor es
 veu sencer, per poder-lo editar, i Ctrl+clic sobre el text l'obre.
 
+*Visualitza → Números de línia* mostra al marge esquerre el número de cada línia del fitxer
+(el de la línia del cursor, més marcat). Les línies que l'editor amaga, com la separació
+entre paràgrafs o la capçalera plegada, no en tenen, i la numeració hi fa un salt: és la
+del fitxer, la que veuria qualsevol altre editor.
+
 Alt+↑ i Alt+↓ mouen el paràgraf del cursor per sobre o per sota de l'altre (amb una
 selecció, tots els que toca). Un element d'una llista es mou sol, i un bloc de codi,
 sencer. Es desfà amb Ctrl+Z.
