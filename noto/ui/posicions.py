@@ -76,6 +76,11 @@ class Posicions:
         darrer = self._projecte(arrel).get("darrer")
         return darrer if isinstance(darrer, str) else None
 
+    def recents(self, arrel) -> list[str]:
+        """Els documents d'`arrel` que s'han obert (relatius), del més recent al més antic."""
+        cursors = self._projecte(arrel).get("cursors")
+        return [r for r in reversed(cursors) if isinstance(r, str)] if isinstance(cursors, dict) else []
+
     def cursor(self, arrel, relatiu: str) -> int | None:
         cursors = self._projecte(arrel).get("cursors")
         valor = cursors.get(relatiu) if isinstance(cursors, dict) else None

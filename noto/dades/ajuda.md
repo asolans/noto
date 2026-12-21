@@ -604,6 +604,13 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
 - `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.
 - `[[Anna Puig|l'Anna]]` mostra un altre text; `[[el pou#Fons]]` va a una secció.
 - `![[mapa.png]]` és un adjunt. En compilar, els enllaços es queden amb el text que es veu.
+- En escriure `[[`, surt una llista de capítols, fitxes i fitxers del vault per enllaçar: sense
+  res escrit, primer els que s'han obert darrerament i després la resta, per ordre alfabètic;
+  mentre s'escriu, només els que hi casen (primer els que hi comencen, després els que tenen
+  una paraula que hi comença, els que ho contenen i els que tenen les lletres en ordre), i dins
+  de cada grup per ordre alfabètic. Els àlies hi surten com una entrada més. ↑ i ↓ trien;
+  **Retorn** o **Tab** escriuen l'enllaç; **Maj+Retorn** deixa el que s'ha escrit; **Esc**
+  tanca la llista.
 - **Ctrl+clic** sobre un enllaç (o *Ves → Segueix l'enllaç* amb el cursor a sobre) obre
   on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF o una imatge, al
   panell de consulta; un document d'office, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.

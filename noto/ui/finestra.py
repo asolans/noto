@@ -61,6 +61,7 @@ from ..nucli import enllacos as enl
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
+from ..nucli import suggeriments as sg
 from ..nucli import imatges as nucli_imatges
 from ..nucli import idees, pi, portar, seccions
 from ..nucli.preparat import Preparats
@@ -356,6 +357,8 @@ class FinestraPrincipal(QMainWindow):
         self.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=False))
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
+        self.editor.suggeriments = self.suggeriments_enllac
+        self.editor.enllac_suggerit = self.enllac_suggerit
         self.editor.resol_imatge_md = lambda desti: self.imatge_markdown_de(desti, self.element)
         self.editor.menu_cerca = self.menu_cerca_web
         self.editor.url_seguit.connect(lambda url: self.obre_url(url))
@@ -6009,6 +6012,76 @@ class FinestraPrincipal(QMainWindow):
             else _("Les imatges ![[…]] i ![](…) no es mostren, i no es llegeix res de la xarxa. "
                    "Clic: mostra-les.")
         )
+
+    # -- suggeriments d'enllaços en escriure `[[` (§6 ter)
+
+    def suggeriments_enllac(self) -> tuple[list, list]:
+        """D'on es tria en escriure `[[`: els capítols i les fitxes del projecte (pel títol i
+        pels àlies) i els fitxers del vault, menys el document obert; i les claus dels que
+        s'han obert darrerament, primer els de la mateixa banda que el document."""
+        actual = self.element
+        candidats: list[sg.Suggeriment] = []
+        recents_p: list[tuple] = []
+        recents_v: list[tuple] = []
+        if self.projecte is not None:
+            for e in self.projecte.elements():
+                if e is actual:
+                    continue
+                clau, detall = ("p", e.relatiu), nom_visible(e.grup)
+                candidats.append(sg.suggeriment(e.titol, detall, clau))
+                candidats.extend(sg.suggeriment(a, detall, clau, alies_de=e.titol)
+                                 for a in dict.fromkeys(e.alies) if a.strip() and a != e.titol)
+            recents_p = [("p", r) for r in self.posicions.recents(self.projecte.arrel)]
+        if self.vault is not None and self.vault.is_dir():
+            obert = actual.cami if isinstance(actual, vlt.NotaVault) else None
+            for r in self._index_de(self.vault).camins():
+                if obert is not None and self.vault / r == obert:
+                    continue
+                carpeta, nom = posixpath.split(r)
+                if vlt.tipus_de(nom) == vlt.NOTA:
+                    nom = nom[:-3]
+                candidats.append(sg.suggeriment(nom, carpeta or _("Recerca"), ("v", r)))
+            recents_v = [("v", r) for r in self.posicions.recents(self.vault)]
+        del_vault = isinstance(actual, vlt.NotaVault)
+        return candidats, (recents_v + recents_p if del_vault else recents_p + recents_v)
+
+    def enllac_suggerit(self, s: "sg.Suggeriment", nomes_desti: bool = False) -> str | None:
+        """El que s'escriu entre `[[` i `]]` en triar `s`: el nom més curt que, escrit al
+        document obert, hi porta (com un Ctrl+clic); d'un àlies, l'àlies si hi porta i si no
+        `destí|àlies`. Amb `nomes_desti`, sense `|àlies` (darrere ja hi ha `|` o `#`)."""
+        origen = self.element
+        nota = origen.cami if isinstance(origen, vlt.NotaVault) else None
+        tipus, relatiu = s.clau
+        if tipus == "p":
+            if self.projecte is None:
+                return None
+            objectiu = next((e for e in self.projecte.elements() if e.relatiu == relatiu), None)
+            if objectiu is None:
+                return None
+            noms = [s.nom] if s.alies_de else []
+            noms += [objectiu.titol, objectiu.cami.stem]
+        else:
+            if self.vault is None:
+                return None
+            objectiu = self.vault / relatiu
+            noms = []
+            if nota is not None and nota.is_relative_to(self.vault):
+                propi = vlt.enllac_a(self._index_de(self.vault), nota, objectiu)
+                if propi:
+                    noms.append(propi[2:-2])
+            sense_md = relatiu[:-3] if vlt.tipus_de(relatiu) == vlt.NOTA else relatiu
+            noms += [posixpath.basename(sense_md), sense_md, relatiu]
+
+        def porta(nom: str) -> bool:
+            trobat = self._destinacio(nom, nota, refresca=False)
+            return trobat is objectiu if tipus == "p" else trobat == objectiu
+
+        desti = next((n for n in dict.fromkeys(noms) if n and porta(n)), None)
+        if desti is None:
+            return None
+        if s.alies_de and desti != s.nom and not nomes_desti:
+            return f"{desti}|{s.nom}"
+        return desti
 
     def imatge_de(self, desti: str, origen) -> Path | None:
         """El fitxer d'imatge on porta `![[desti]]` escrit a `origen` (§6 bis), o None."""

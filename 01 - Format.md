@@ -146,6 +146,17 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
   3. Mai més alta que el 60 % de l'alçada de l'editor, perquè es vegi sencera: s'hi redueix. Canvia amb la finestra.
 - **Desplaçament**: `QPlainTextEdit` es desplaça per línies de text, i l'espai d'una imatge no ho és: la imatge passa d'un cop, amb la línia que la conté. *Acceptat el 2026-11-29*: el límit d'alçada fita el salt; ni línies de debò ni U+FFFC (canviarien el text, P8), ni `QTextEdit`. Si calgués, es podria animar el desplaçament.
 
+## 6 ter. Suggeriments d'enllaços en escriure `[[`
+
+`noto/nucli/suggeriments.py` (`context`, `filtra`), la llista `noto/ui/suggeriments.py` a l'editor i, a la finestra, `suggeriments_enllac` i `enllac_suggerit` (2026-12-21). Obsidian ho fa semblant, però sense un ordre documentat (una puntuació que barreja criteris; sense text, els oberts darrerament).
+
+- **Quan**: en escriure (una tecla o Retrocés) entre `[[` i el `|`, el `#`, el `^` o el `]]`, a la mateixa línia; no a la capçalera ni als blocs de codi, ni amb selecció. Es tanca en sortir-ne (també movent el cursor), amb Esc o si l'editor perd el focus.
+- **Què**: els capítols i les fitxes del projecte, pel títol (al costat, el grup), i cada àlies (`alies`, `aliases`) com una entrada a part; i tots els fitxers de formats coneguts del vault (§19), pel nom (sense `.md`; al costat, la carpeta, o *Recerca* a l'arrel). El document obert, no. Com a molt 100.
+- **Ordre sense text**: primer els que s'han obert darrerament (`posicions.json`, del més recent al més antic; primer els de la mateixa banda que el document: projecte o vault), després la resta per ordre alfabètic natural. Els àlies no hi surten.
+- **Ordre amb text** (comparat sense majúscules ni accents): per grups, i dins de cada grup per ordre alfabètic natural: 1) el nom hi comença; 2) una paraula del nom hi comença; 3) el nom el conté; 4) el nom té les lletres en ordre (sense comptar els espais). Si el text té `/`, també es compara amb `carpeta/nom` (o `grup/nom`).
+- **Tecles**: ↑ i ↓ (amb volta), Re Pàg i Av Pàg trien; Retorn, Tab o un clic escriuen l'enllaç; Maj+Retorn deixa el que s'ha escrit i porta el cursor darrere de `]]`; Esc tanca.
+- **Què s'escriu**: es reemplaça el nom entre `[[` i `]]` (o fins al `|` o `#`, que es conserven) i, si no hi era, es tanca amb `]]`; el cursor, darrere. Un sol pas de desfer. El nom és el primer que, escrit al document obert, porta al document triat com un Ctrl+clic (§6 i §19): del projecte, l'àlies triat, el títol o el nom del fitxer; del vault, des d'una nota del vault el de `newLinkFormat` (`vault.enllac_a`) i, si no, el nom, el camí sense `.md` o el camí. Un àlies que no hi porta s'escriu `[[títol|àlies]]` (només el títol si darrere ja hi ha `|`).
+
 ## 7. Recompte de paraules
 
 S'aplica igual a tot arreu (barra d'estat, arbre, diari). És la regla de Fàbula, *verificada el 2026-11-20* amb els nou recomptes del projecte de prova. Ha de ser idèntica perquè el diari (`.fabula/diari.csv`) és compartit.

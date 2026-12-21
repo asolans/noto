@@ -9409,3 +9409,104 @@ class EpubAlPanell(BaseFinestra):
         sense_linies = [b for b in (d.findBlockByNumber(i) for i in range(d.blockCount()))
                         if b.text().strip() and b.layout().lineCount() == 0]
         self.assertEqual(sense_linies, [])
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class SuggerimentsEnllac(BaseVault):
+    """En escriure `[[`, una llista de documents per enllaçar (§6 ter)."""
+
+    def escriu_al_final(self, element, text):
+        f, e = self.f, self.f.editor
+        self.assertTrue(f.obre_element(element))
+        cursor = e.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        e.setTextCursor(cursor)
+        QTest.keyClicks(e, text)
+        self.addCleanup(e.document().setModified, False)
+
+    def llista(self):
+        l = self.f.editor.llista_suggeriments
+        return [] if l.isHidden() else [l.item(i).data(Qt.ItemDataRole.UserRole).nom for i in range(l.count())]
+
+    def final(self):
+        text = self.f.editor.text_cru()
+        return text[text.rindex("\n") + 1:]
+
+    def test_sense_text_els_darrers_oberts_i_despres_alfabetic(self):
+        from noto.nucli.noms import ordre_natural
+        f = self.f
+        cap = self.capitol("10-lorem-ipsum.md")
+        self.assertTrue(f.obre_element(cap))
+        f.posicions.recorda(f.projecte.arrel, "llocs/mas-roig.md", 0)
+        f.posicions.recorda(f.projecte.arrel, "personatges/neus-roig.md", 0)
+        self.escriu_al_final(cap, " [[")
+        llista = self.llista()
+        self.assertEqual(llista[:3], ["Neus Roig", "Mas Roig", "Pròleg"])  # el Pròleg era l'obert abans
+        self.assertNotIn(cap.titol, llista)  # el document obert, no
+        self.assertNotIn("Anna", llista)  # els àlies, només en escriure
+        resta = llista[3:]
+        self.assertEqual(resta, sorted(resta, key=ordre_natural))
+
+    def test_s_ajusta_en_escriure_i_retorn_escriu_l_enllac(self):
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), " [[ann")
+        self.assertEqual(self.llista()[:2], ["Anna", "Anna Puig"])
+        QTest.keyClick(e, Qt.Key.Key_Down)
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertTrue(self.final().endswith(" [[Anna Puig]]"))
+        self.assertEqual(e.textCursor().positionInBlock(), len(self.final()))  # darrere de `]]`
+        self.assertEqual(self.llista(), [])
+        e.document().undo()  # un sol pas
+        self.assertTrue(self.final().endswith(" [[ann]]"))
+
+    def test_tab_l_alies_i_esc_tanca(self):
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), " [[pou v")
+        self.assertEqual(self.llista(), ["Pou vell"])
+        QTest.keyClick(e, Qt.Key.Key_Tab)
+        self.assertTrue(self.final().endswith(" [[Pou vell]]"))  # l'àlies ja hi porta
+        QTest.keyClicks(e, " [[neu")
+        self.assertTrue(self.llista())
+        QTest.keyClick(e, Qt.Key.Key_Escape)
+        self.assertEqual(self.llista(), [])
+        self.assertTrue(self.final().endswith(" [[neu]]"))
+
+    def test_maj_retorn_deixa_el_que_s_ha_escrit(self):
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), " [[Neus R")
+        QTest.keyClick(e, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        self.assertTrue(self.final().endswith(" [[Neus R]]"))
+        self.assertEqual(e.textCursor().positionInBlock(), len(self.final()))
+
+    def test_un_alies_que_no_hi_porta_va_amb_el_titol(self):
+        from noto.nucli import suggeriments as sg
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        s = sg.suggeriment("Inexistent", "", ("p", "personatges/anna-puig.md"), alies_de="Anna Puig")
+        self.assertEqual(self.f.enllac_suggerit(s), "Anna Puig|Inexistent")
+        self.assertEqual(self.f.enllac_suggerit(s, nomes_desti=True), "Anna Puig")
+
+    def test_els_fitxers_del_vault(self):
+        self.tria()
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), " [[llib")
+        self.assertEqual(self.llista(), ["Llibre"])
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertTrue(self.final().endswith(" [[Llibre]]"))
+        # des d'una nota del vault, com l'escriuria Obsidian
+        self.escriu_al_final(self.f.nota_del_vault(self.vault / "Idea.md"), "")
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        QTest.keyClicks(e, "[[foto")
+        self.assertEqual(self.llista(), ["foto.png"])
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(self.final(), "[[foto.png]]")
+
+    def test_a_la_capcalera_no(self):
+        e = self.f.editor
+        self.assertTrue(self.f.obre_element(self.capitol("10-lorem-ipsum.md")))
+        cursor = e.textCursor()
+        cursor.setPosition(4)  # dins de `---`… de la capçalera
+        cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
+        e.setTextCursor(cursor)
+        QTest.keyClicks(e, " [[")
+        self.addCleanup(e.document().setModified, False)
+        self.assertEqual(self.llista(), [])

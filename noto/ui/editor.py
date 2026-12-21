@@ -16,7 +16,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QTimer, Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -46,7 +46,9 @@ from ..nucli import format as fmt
 from ..nucli import llistes
 from ..nucli import etiquetes
 from ..nucli.tipografia import substitucio
+from ..nucli import suggeriments as sg
 from . import temes
+from .suggeriments import FILES_VISIBLES, LlistaSuggeriments
 
 COLUMNA_CARACTERS = 72
 ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
@@ -737,6 +739,17 @@ class Editor(QPlainTextEdit):
             lambda: (self._coincidencies or self._sel_cerca) and self._t_visibles.start()
         )
         self.cursorPositionChanged.connect(self._cursor_mogut)
+        # Suggeriments d'enllaços en escriure `[[` (§6 ter). La finestra posa d'on es tria
+        # (els candidats i les claus dels documents oberts darrerament, del més recent al més
+        # antic) i el destí que s'escriu per a un suggeriment (amb `amb_resta`, només el nom:
+        # darrere ja hi ha `|` o `#`).
+        self.suggeriments: Callable[[], tuple[list, list]] | None = None
+        self.enllac_suggerit: Callable[[object, bool], str | None] | None = None
+        self.llista_suggeriments = LlistaSuggeriments(self.viewport())
+        self.llista_suggeriments.itemClicked.connect(lambda _i: self._tria_suggeriment())
+        self._candidats_sugg: tuple[list, list] | None = None
+        self.verticalScrollBar().valueChanged.connect(
+            lambda: self.llista_suggeriments.isHidden() or self.actualitza_suggeriments())
         # Després d'un canvi al text, no des de dins del senyal (es toca la maquetació).
         self._t_plegat = QTimer(self, singleShot=True, interval=0)
         self._t_plegat.timeout.connect(self._actualitza_plegat)
@@ -770,6 +783,7 @@ class Editor(QPlainTextEdit):
         finally:
             self._sense_cursor = False
         self._enllac_del_cursor()
+        self.tanca_suggeriments()
         self.document().setModified(False)
         self._t_plegat.stop()
         self._actualitza_plegat()
@@ -1740,6 +1754,8 @@ class Editor(QPlainTextEdit):
         if self._surt_de_la_separacio():
             return  # setTextCursor torna a cridar aquest mètode
         self._pos_anterior = self.textCursor().position()
+        if not self.llista_suggeriments.isHidden() and self._context_suggeriments() is None:
+            self.tanca_suggeriments()
         if self.marge_linies is not None:
             self.marge_linies.update()  # el número de la línia del cursor, més marcat
         if self.ressaltador.amaga_titols or self.ressaltador.amaga_format:
@@ -1989,7 +2005,121 @@ class Editor(QPlainTextEdit):
         if self._coincidencies:
             self._t_visibles.start()
 
+    # -- suggeriments d'enllaços (§6 ter)
+
+    def _context_suggeriments(self) -> "sg.Context | None":
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
+            return None
+        return sg.context(cursor.block().text(), cursor.positionInBlock())
+
+    def actualitza_suggeriments(self, obre: bool = False) -> None:
+        """Torna a filtrar la llista amb el que s'ha escrit després de `[[`, i la tanca si el
+        cursor ja no hi és. Amb `obre`, la mostra si no es veia (en escriure)."""
+        llista = self.llista_suggeriments
+        if self.suggeriments is None or self.isReadOnly() or (not obre and llista.isHidden()):
+            return
+        ctx = self._context_suggeriments()
+        if ctx is None:
+            self.tanca_suggeriments()
+            return
+        if self._candidats_sugg is None:
+            self._candidats_sugg = self.suggeriments()
+        candidats, recents = self._candidats_sugg
+        trobats = sg.filtra(candidats, ctx.text, recents)
+        if not trobats:
+            llista.hide()
+            return
+        llista.posa(trobats)
+        cursor = QTextCursor(self.textCursor())
+        cursor.setPosition(cursor.block().position() + ctx.inici)
+        llista.situa(self.cursorRect(cursor), self.viewport().rect())
+        llista.show()
+        llista.raise_()
+
+    def tanca_suggeriments(self) -> None:
+        self.llista_suggeriments.hide()
+        self._candidats_sugg = None  # la propera vegada, amb els documents d'aleshores
+
+    def _tria_suggeriment(self) -> bool:
+        """Escriu el destí del suggeriment triat entre `[[` i `]]` (els tanca si no hi eren) i
+        deixa el cursor darrere de l'enllaç. Un sol pas de desfer."""
+        s, ctx = self.llista_suggeriments.triat(), self._context_suggeriments()
+        self.tanca_suggeriments()
+        if s is None or ctx is None:
+            return False
+        desti = (self.enllac_suggerit(s, ctx.amb_resta) if self.enllac_suggerit is not None else None) or s.nom
+        cursor = self.textCursor()
+        inici = cursor.block().position()
+        cursor.beginEditBlock()
+        cursor.setPosition(inici + ctx.inici)
+        cursor.setPosition(inici + ctx.fi, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(desti if ctx.tancat else desti + "]]")
+        if ctx.tancat:
+            self._salta_tancament(cursor)
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)
+        return True
+
+    @staticmethod
+    def _salta_tancament(cursor: QTextCursor) -> None:
+        """El cursor, darrere del `]]` que tanca l'enllaç on és."""
+        j = cursor.block().text().find("]]", cursor.positionInBlock())
+        if j >= 0:
+            cursor.setPosition(cursor.block().position() + j + 2)
+
+    def _tecla_suggeriments(self, event: QKeyEvent) -> bool:
+        """Les tecles de la llista oberta: ↑, ↓, Re Pàg i Av Pàg hi trien; Retorn i Tab
+        escriuen el triat; Maj+Retorn deixa el que s'ha escrit (i surt de l'enllaç); Esc la
+        tanca. Torna cert si la tecla era seva."""
+        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        tecla, llista = event.key(), self.llista_suggeriments
+        if mods == Qt.KeyboardModifier.ShiftModifier and tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            ctx = self._context_suggeriments()
+            self.tanca_suggeriments()
+            if ctx is not None and ctx.tancat:
+                cursor = self.textCursor()
+                self._salta_tancament(cursor)
+                self.setTextCursor(cursor)
+            return True
+        if mods != Qt.KeyboardModifier.NoModifier:
+            return False
+        passos = {Qt.Key.Key_Up: -1, Qt.Key.Key_Down: 1,
+                  Qt.Key.Key_PageUp: -FILES_VISIBLES, Qt.Key.Key_PageDown: FILES_VISIBLES}.get(tecla)
+        if passos is not None:
+            llista.mou(passos)
+            return True
+        if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Tab):
+            return self._tria_suggeriment()
+        if tecla == Qt.Key.Key_Escape:
+            self.tanca_suggeriments()
+            return True
+        return False
+
+    def event(self, e) -> bool:
+        # Amb la llista oberta, aquestes tecles són seves, encara que siguin una drecera.
+        if e.type() == QEvent.Type.ShortcutOverride and not self.llista_suggeriments.isHidden() \
+                and e.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp,
+                                Qt.Key.Key_PageDown, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Tab) \
+                and not e.modifiers() & ~(Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier):
+            e.accept()
+            return True
+        return super().event(e)
+
+    def focusOutEvent(self, event) -> None:
+        self.tanca_suggeriments()
+        super().focusOutEvent(event)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        if not self.llista_suggeriments.isHidden() and not self.isReadOnly() and self._tecla_suggeriments(event):
+            event.accept()
+            return
+        self._tecla(event)
+        # Sense mirar Ctrl ni Alt: a Windows, AltGr (el `[` del teclat català) és Ctrl+Alt.
+        if not self.isReadOnly() and (event.text() and event.text().isprintable() or event.key() == Qt.Key.Key_Backspace):
+            self.actualitza_suggeriments(obre=True)
+
+    def _tecla(self, event: QKeyEvent) -> None:
         if self.isReadOnly() and (
             event.text().isprintable() and event.text()
             or event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete, Qt.Key.Key_Return, Qt.Key.Key_Enter)
