@@ -92,13 +92,27 @@ def llegeix_ancora(seccio: str | None) -> tuple[str, str] | None:
 
 
 def referencia(desti: str, nom: str, posicio: int, primera: str, darrera: str = "",
-               ancora: tuple[str, str] | None = None) -> str:
+               ancora: tuple[str, str] | None = None, text: str | None = None) -> str:
     """`[[desti#page=posicio|nom, p. 47]]`. `desti` és el que aniria dins de `[[…]]` (el camí
     que demana el vault), `posicio` la pàgina dins del fitxer (1, la primera) i `primera` i
     `darrera`, les etiquetes per llegir (la numeració impresa o la posició). Amb `ancora`
-    (`ancora()`), `&text=` darrere de la pàgina."""
+    (`ancora()`), `&text=` darrere de la pàgina. Amb `text` (`es_text_d_enllac`), aquest és
+    el que es veu, en lloc del nom i la pàgina."""
     extra = "&" + text_d_ancora(*ancora) if ancora else ""
-    return f"[[{desti}#page={posicio}{extra}|{nom}, {pagines(primera, darrera)}]]"
+    visible = text if text is not None else f"{nom}, {pagines(primera, darrera)}"
+    return f"[[{desti}#page={posicio}{extra}|{visible}]]"
+
+
+def es_text_d_enllac(text: str) -> bool:
+    """Si `text` pot ser el que es veu d'un enllaç `[[…|text]]`: no buit, d'una línia i sense
+    `[`, `]` ni `|`."""
+    return bool(text.strip()) and not any(c in text for c in "[]|\n\r\u2029")
+
+
+def espai_davant(abans: str) -> str:
+    """Un espai si un enllaç que s'escriu en línia quedaria enganxat al caràcter `abans`
+    (buit, el principi del text)."""
+    return " " if abans and not abans.isspace() and abans not in "([{«“‘\"'¡¿" else ""
 
 
 def referencia_llibre(desti: str, nom: str, capitol: str | None) -> str:

@@ -514,6 +514,11 @@ text citat seleccionat i a la vista (si el PDF ha canviat i no s'hi troba, la p�
 hi era, només hi salta, i *Enrere* del panell torna a la pàgina d'abans. Obsidian, d'aquest
 enllaç, només en fa servir la pàgina.
 
+Per enllaçar una línia del PDF sense citar-la, fes-hi clic amb el botó dret (sense text
+seleccionat) i tria *Enllaça aquí a la nota*: al cursor de la nota s'hi escriu
+`[[Llibre.pdf#page=63&text=…|Llibre, p. 47]]`, que porta a aquella línia. Si a la nota hi
+tens text seleccionat, l'enllaç es fa sobre aquest text.
+
 Per portar a la nota un gràfic, una taula o una figura com a imatge, arrossega amb Alt
 premuda sobre la zona del PDF (o d'una imatge), o activa el botó de retallar de la capçalera
 del panell de consulta (també a *Edita → Retalla una zona a la nota*) i arrossega. La zona es desa a la carpeta `Imatges` del vault, amb el nom del document i un

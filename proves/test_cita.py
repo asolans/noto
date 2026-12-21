@@ -32,6 +32,15 @@ class Cita(unittest.TestCase):
         self.assertEqual((trobat.desti, pagina(trobat.seccio)), ("L.pdf", 0))
         self.assertEqual(cita.llegeix_ancora(trobat.seccio), (estrany, "fi"))
 
+    def test_enllac_en_linia(self):
+        self.assertEqual(cita.referencia("L.pdf", "L", 3, "3", ancora=("El rei", ""), text="vegeu"),
+                         "[[L.pdf#page=3&text=El rei|vegeu]]")
+        self.assertTrue(cita.es_text_d_enllac("vegeu això"))
+        for text in ("", "  ", "a|b", "a]b", "[a", "a\nb", "a\u2029b"):
+            self.assertFalse(cita.es_text_d_enllac(text), repr(text))
+        self.assertEqual([cita.espai_davant(c) for c in ("", " ", "\n", "a", ".", "(", "«")],
+                         ["", "", "", " ", " ", "", ""])
+
     def test_llegeix_ancora(self):
         self.assertEqual(cita.llegeix_ancora("page=3&text=El  rei"), ("El rei", ""))
         self.assertEqual(cita.llegeix_ancora("page=3&selection=1,2,3,4&text=a,b"), ("a", "b"))

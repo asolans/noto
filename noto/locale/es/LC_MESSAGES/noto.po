@@ -2732,6 +2732,10 @@ msgid "Ci&ta a la nota"
 msgstr "Ci&tar en la nota"
 
 #: noto/ui/finestra.py
+msgid "&Enllaça aquí a la nota"
+msgstr "&Enlazar aquí en la nota"
+
+#: noto/ui/finestra.py
 msgid "&Escena nova…"
 msgstr "&Escena nueva…"
 
@@ -3380,6 +3384,19 @@ msgstr "{} no es del vault de la nota: no se puede enlazar"
 #, python-brace-format
 msgid "Cita afegida a {}"
 msgstr "Cita añadida a {}"
+
+#: noto/ui/finestra.py
+msgid "Per enllaçar-hi, obre un PDF al panell de consulta"
+msgstr "Para enlazar, abre un PDF en el panel de consulta"
+
+#: noto/ui/finestra.py
+msgid "Per enllaçar-hi, obre a l'editor una nota del vault"
+msgstr "Para enlazar, abre en el editor una nota del vault"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Enllaç afegit a {}"
+msgstr "Enlace añadido a {}"
 
 #: noto/ui/finestra.py
 msgid "Per retallar una zona, obre a l'editor una nota del vault"

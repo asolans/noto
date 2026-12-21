@@ -832,6 +832,9 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.visor.accio_cita = self.consulta.epub.accio_cita = accio(
             "cita_a_la_nota", _("Ci&ta a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
         edita.insertAction(seccio_escriptura, self.consulta.visor.accio_cita)
+        self.consulta.visor.accio_enllac = accio(
+            "enllac_a_la_nota", _("&Enllaça aquí a la nota"), [], lambda: self.enllaca_a_la_nota(), edita)
+        edita.insertAction(seccio_escriptura, self.consulta.visor.accio_enllac)
         # Retallar una zona del PDF: l'acció és del visor (n'és l'estat); aquí, la drecera i el menú.
         zona = self.consulta.visor.a_zona
         zona.setShortcuts(tecles())
@@ -3389,6 +3392,43 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setTextCursor(cursor)
         self.editor.ensureCursorVisible()
         self.statusBar().showMessage(_("Cita afegida a {}").format(self.element.titol), 5000)
+        return True
+
+    def enllaca_a_la_nota(self) -> bool:
+        """Edita → Enllaça aquí a la nota (i el botó dret del visor sense selecció): un enllaç a la
+        línia del PDF del panell (`VisorPagines.lloc_per_enllac`), `[[Llibre.pdf#page=63&text=…|
+        Llibre, p. 47]]`, al cursor de la nota del vault oberta a l'editor; amb text seleccionat
+        d'una línia, aquest és el que es veu de l'enllaç (§19). Es pot desfer."""
+        c, v = self.consulta, self.consulta.visor
+        lloc = v.lloc_per_enllac() if c.es_fitxer() else None
+        if lloc is None:
+            self.statusBar().showMessage(_("Per enllaçar-hi, obre un PDF al panell de consulta"), 5000)
+            return False
+        if not isinstance(self.element, vlt.NotaVault) or self.editor.isReadOnly():
+            self.statusBar().showMessage(_("Per enllaçar-hi, obre a l'editor una nota del vault"), 5000)
+            return False
+        pdf = c.element.cami
+        arrel = self.element.arrel
+        enllac = vlt.enllac_a(self._index_de(arrel), self.element.cami, pdf) if pdf.is_relative_to(arrel) else None
+        if enllac is None:
+            self.statusBar().showMessage(_("{} no és del vault de la nota: no s'hi pot enllaçar").format(pdf.name),
+                                         5000)
+            return False
+        i, ancora = lloc
+        cursor = self.editor.textCursor()
+        seleccionat = cursor.selectedText()
+        text = seleccionat if cita.es_text_d_enllac(seleccionat) else None
+        ref = cita.referencia(enllac[2:-2], pdf.stem, i + 1, v.etiqueta(i), ancora=ancora, text=text)
+        cursor.beginEditBlock()
+        if text is None:
+            cursor.setPosition(cursor.selectionEnd())
+            on = cursor.position()
+            ref = cita.espai_davant(self.editor.text_cru()[on - 1:on]) + ref
+        cursor.insertText(ref)
+        cursor.endEditBlock()
+        self.editor.setTextCursor(cursor)
+        self.editor.ensureCursorVisible()
+        self.statusBar().showMessage(_("Enllaç afegit a {}").format(self.element.titol), 5000)
         return True
 
     def retalla_a_la_nota(self, i: int, zona) -> Path | None:

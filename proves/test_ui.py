@@ -6720,6 +6720,55 @@ class VisorAlPanell(BaseFinestra):
         self.assertFalse(self.f.cita_a_la_nota())
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_enllaca_aqui_a_la_nota(self):
+        from noto.nucli.enllacos import troba
+        escriu_pdf_amb_text(self.vault / "Fonts/Text.pdf",
+                            [["Primera linia de text", "segona amb para-", "ula partida", "Primera linia de text",
+                              "final"], ["Altra pagina"]])
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Text.pdf"))
+        QTest.qWait(20)
+        v = self.f.consulta.visor
+        # Sense una nota del vault a l'editor, no s'enllaça.
+        self.assertIn(v.accio_enllac, v.menu(lloc=(0, self.punt(v, 0, 60, 350))).actions())
+        self.assertFalse(self.f.enllaca_a_la_nota())
+        nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        self.f.obre_element(nota)
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(8)  # darrere de «# Llibre»
+        self.f.editor.setTextCursor(cursor)
+        # El botó dret a la segona línia: la línia (pdfium hi ajunta la de la paraula partida), al cursor.
+        self.assertIn(v.accio_enllac, v.menu(lloc=(0, self.punt(v, 0, 60, 350))).actions())
+        self.assertTrue(self.f.enllaca_a_la_nota())
+        self.assertEqual(self.f.editor.text_cru(),
+                         "# Llibre [[Text.pdf#page=1&text=segona amb paraula partida|Text, p. 1]]\n\n"
+                         "[[Real.pdf]] i ![[foto.png]]\n")
+        self.f.editor.undo()  # un sol pas
+        self.assertEqual(self.f.editor.text_cru(), "# Llibre\n\n[[Real.pdf]] i ![[foto.png]]\n")
+        # Una línia que es repeteix més amunt: les paraules que calen perquè hi porti; i amb text
+        # seleccionat a l'editor, aquest és el que es veu.
+        cursor.setPosition(2)
+        cursor.setPosition(8, cursor.MoveMode.KeepAnchor)
+        self.f.editor.setTextCursor(cursor)
+        v.menu(lloc=(0, self.punt(v, 0, 60, 322)))
+        self.assertTrue(self.f.enllaca_a_la_nota())
+        self.assertEqual(self.f.editor.text_cru().splitlines()[0],
+                         "# [[Text.pdf#page=1&text=Primera linia de text final|Llibre]]")
+        # Seguir-lo selecciona la quarta línia, no la primera.
+        self.assertTrue(self.f.segueix_enllac(troba(self.f.editor.text_cru())[0], origen=nota))
+        QTest.qWait(20)
+        self.assertEqual(" ".join(v.text_seleccionat().split()), "Primera linia de text final")
+        self.assertGreater(v._trams()[0][1], 20)
+        # Amb text seleccionat al PDF, el botó dret no ho ofereix (hi ha *Cita a la nota*).
+        self.assertTrue(v.te_seleccio())
+        self.assertNotIn(v.accio_enllac, v.menu(lloc=(0, self.punt(v, 0, 60, 350))).actions())
+        # Des del menú Edita, sense botó dret ni selecció: la pàgina que es veu, sense àncora.
+        v.selecciona(None, None)
+        self.f.editor.selectAll()
+        self.f.editor.textCursor().removeSelectedText()
+        self.assertTrue(self.f.enllaca_a_la_nota())
+        self.assertEqual(self.f.editor.text_cru(), "[[Text.pdf#page=1|Text, p. 1]]")
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_enllac_amb_ancora_al_text_del_pdf(self):
         from noto.nucli.enllacos import troba
         escriu_pdf_amb_text(self.vault / "Fonts/Text.pdf",
@@ -8178,7 +8227,7 @@ class IdeesUI(BaseFinestra):
                          ["Cerca", "Recerca", "Escriptura"])
         recerca = next(menus[a] for a in edita.actions() if a.text().replace("&", "") == "Recerca")
         self.assertEqual([a.objectName() for a in recerca.actions() if not a.isSeparator()],
-                         ["nova_idea", "cita_a_la_nota", "retalla_zona"])
+                         ["nova_idea", "cita_a_la_nota", "enllac_a_la_nota", "retalla_zona"])
 
     def test_des_del_panell_de_consulta(self):
         anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")

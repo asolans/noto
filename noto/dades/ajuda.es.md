@@ -526,6 +526,11 @@ seleccionado y a la vista (si el PDF ha cambiado y no se encuentra, la página);
 solo salta a ella, y *Atrás* del panel vuelve a la página anterior. Obsidian, de este enlace,
 solo usa la página.
 
+Para enlazar una línea del PDF sin citarla, haz clic en ella con el botón derecho (sin texto
+seleccionado) y elige *Enlazar aquí en la nota*: en el cursor de la nota se escribe
+`[[Libro.pdf#page=63&text=…|Libro, p. 47]]`, que lleva a esa línea. Si en la nota tienes texto
+seleccionado, el enlace se hace sobre ese texto.
+
 Para llevar a la nota un gráfico, una tabla o una figura como imagen, arrastra con Alt
 pulsada sobre la zona del PDF (o de una imagen), o activa el botón de recortar de la cabecera
 del panel de consulta (también en *Editar → Recortar una zona en la nota*) y arrastra. La zona se guarda en la carpeta `Imatges` del vault, con el nombre del

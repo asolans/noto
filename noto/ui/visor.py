@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import cita
 from ..nucli.cerca import Cercador, Opcions
 from ..nucli.format import es_adreca
 
@@ -48,6 +49,9 @@ PANTALLES_A_LA_MEMORIA = 3
 TEXTOS_A_LA_MEMORIA = 8  # pàgines amb el text llegit (per seleccionar)
 # Els caràcters que van amb una paraula en fer-hi doble clic (a més de les lletres i les xifres).
 DINS_DE_PARAULA = frozenset("'’-·_")
+# L'àncora d'una línia (*Enllaça aquí a la nota*): si les paraules de la línia no hi porten (es
+# repeteixen abans a la pàgina), les primeres des del principi de la línia, fins a tantes.
+MAX_PARAULES_LINIA = 12
 # L'àncora d'un enllaç (`&text=`) es busca a la pàgina de l'enllaç i, si no hi és, a les del
 # costat; el final, fins a tantes pàgines després del principi.
 PAGINES_ANCORA = 3
@@ -329,6 +333,33 @@ class FontPdf:
                 return mapa[a], (q, k + 1)
         return None
 
+    def ancora_de_linia(self, i: int, inici: int, fi: int) -> tuple[str, str] | None:
+        """L'àncora (`cita.ancora`) de la línia de la pàgina `i` entre `inici` i `fi` (amb la
+        paraula partida al final, sencera), que porti al seu principi (`troba_ancora`): les
+        paraules de la línia o, si es repeteixen abans a la pàgina, les primeres des del
+        principi de la línia, tantes com calgui (`MAX_PARAULES_LINIA`). None si la línia no té
+        text."""
+        text, mapa = self._cercable(i)
+        j0 = next((j for j, (c, k) in enumerate(zip(text, mapa)) if inici <= k < fi and not c.isspace()), None)
+        if j0 is None:
+            return None
+        j1 = next((j for j in range(j0, len(text)) if mapa[j] >= fi), len(text))
+        while 0 < j1 < len(text) and not text[j1].isspace() and not text[j1 - 1].isspace():
+            j1 += 1  # la paraula partida a final de línia continua a la següent
+        ancora = cita.ancora(text[j0:j1])
+
+        def hi_porta(a: tuple[str, str]) -> bool:
+            trobat = self.troba_ancora(i, *a)
+            return trobat is not None and trobat[0] == (i, mapa[j0])
+
+        if ancora is None or hi_porta(ancora):
+            return ancora
+        paraules = text[j0:].split()
+        for n in range(cita.PARAULES_ANCORA, min(len(paraules), MAX_PARAULES_LINIA) + 1):
+            if hi_porta(provada := (" ".join(paraules[:n]), "")):
+                return provada
+        return ancora
+
     def text_entre(self, i: int, inici: int, fi: int) -> str:
         if fi <= inici:
             return ""
@@ -519,7 +550,7 @@ class _Pagina(QLabel):
             super().mouseDoubleClickEvent(event)
 
     def contextMenuEvent(self, event) -> None:
-        self.visor.menu(event.globalPos(), self.visor.url_a(self, event.pos()))
+        self.visor.menu(event.globalPos(), self.visor.url_a(self, event.pos()), (self.i, QPointF(event.pos())))
 
 
 class VisorPagines(QWidget):
@@ -564,6 +595,10 @@ class VisorPagines(QWidget):
         self.menu_cerca = None
         # «Cita a la nota» (una QAction de la finestra), al menú amb text seleccionat (§19).
         self.accio_cita = None
+        # *Enllaça aquí a la nota*, al botó dret sense selecció (la posa la finestra), i el punt
+        # del botó dret (pàgina, punt) mentre el menú és obert.
+        self.accio_enllac = None
+        self._lloc_menu: tuple[int, QPointF] | None = None
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -1289,10 +1324,13 @@ class VisorPagines(QWidget):
             return None
         return url_a(pagina.i, punt.x(), punt.y(), pagina.width(), pagina.height())
 
-    def menu(self, on: QPoint | None = None, url: str | None = None) -> QMenu:
+    def menu(self, on: QPoint | None = None, url: str | None = None,
+             lloc: tuple[int, QPointF] | None = None) -> QMenu:
         """El menú del botó dret d'una pàgina (a part, per a les proves: sense `on`, no s'obre),
-        amb l'enllaç de fora `url` on s'ha fet clic, si n'hi ha."""
+        amb l'enllaç de fora `url` on s'ha fet clic, si n'hi ha, i `lloc` (pàgina, punt de la
+        pàgina pintada), on s'ha fet clic, per a *Enllaça aquí a la nota*."""
         menu = QMenu(self)
+        self._lloc_menu = None
         if url is not None:
             menu.addAction(_("&Obre l'enllaç al navegador"), lambda: self.url_demanat.emit(url))
             menu.addAction(_("Copia l'&adreça de l'enllaç"), lambda: QApplication.clipboard().setText(url))
@@ -1302,6 +1340,9 @@ class VisorPagines(QWidget):
         copia.setEnabled(self.te_seleccio())
         if self.accio_cita is not None and self.te_seleccio():
             menu.addAction(self.accio_cita)
+        if self.accio_enllac is not None and not self.te_seleccio() and isinstance(self.font, FontPdf):
+            self._lloc_menu = lloc
+            menu.addAction(self.accio_enllac)
         tot = menu.addAction(_("Selecciona la &pàgina") + "\t" + QKeySequence(
             QKeySequence.StandardKey.SelectAll).toString(QKeySequence.SequenceFormat.NativeText),
             self.selecciona_la_pagina)
@@ -1313,7 +1354,30 @@ class VisorPagines(QWidget):
                 menu.addMenu(cerca)
         if on is not None:
             menu.exec(on)
+            self._lloc_menu = None
         return menu
+
+    def lloc_per_enllac(self) -> tuple[int, tuple[str, str] | None] | None:
+        """On porta *Enllaça aquí a la nota*: (pàgina, àncora de la línia, `ancora_de_linia`).
+        La línia és la del botó dret o, si no, la del principi de la selecció; sense cap de les
+        dues, la pàgina que es veu, sense àncora. None si no hi ha cap PDF."""
+        if not isinstance(self.font, FontPdf):
+            return None
+        if self._lloc_menu is not None:
+            i, punt = self._lloc_menu
+            pagina = self._pagines[i]
+            inici, fi = self.font.tram_de(i, punt.x(), punt.y(), pagina.width(), pagina.height(), linia=True)
+        elif self.te_seleccio():
+            i, k = min(self._ancora, self._cap)
+            text = self.font._text(i).text
+            inici, fi = k, k
+            while inici > 0 and text[inici - 1] not in "\r\n":
+                inici -= 1
+            while fi < len(text) and text[fi] not in "\r\n":
+                fi += 1
+        else:
+            return self.pagina_actual(), None
+        return i, (self.font.ancora_de_linia(i, inici, fi) if fi > inici else None)
 
     def _accio_de_text(self, event):
         """Ctrl+C i Ctrl+A, quan el visor té el teclat i el document té text."""
