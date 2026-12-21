@@ -6711,12 +6711,49 @@ class VisorAlPanell(BaseFinestra):
         self.assertTrue(self.f.cita_a_la_nota())
         self.assertEqual(self.f.editor.text_cru(),
                          "# Llibre\n\n> Primera linia de text segona amb paraula partida Altra\n>\n"
-                         "> — [[Text.pdf#page=1|Text, p. 1-2]]\n\n[[Real.pdf]] i ![[foto.png]]\n")
+                         "> — [[Text.pdf#page=1&text=Primera linia de text,amb paraula partida Altra|Text, p. 1-2]]"
+                         "\n\n[[Real.pdf]] i ![[foto.png]]\n")
         self.f.editor.undo()  # un sol pas
         self.assertEqual(self.f.editor.text_cru(), "# Llibre\n\n[[Real.pdf]] i ![[foto.png]]\n")
         v.selecciona(None, None)
         self.assertNotIn(self.f.consulta.visor.accio_cita, v.menu().actions())
         self.assertFalse(self.f.cita_a_la_nota())
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_enllac_amb_ancora_al_text_del_pdf(self):
+        from noto.nucli.enllacos import troba
+        escriu_pdf_amb_text(self.vault / "Fonts/Text.pdf",
+                            [["Primera linia de text", "segona amb para-", "ula partida"], ["Altra pagina"],
+                             ["Tercera"]])
+        nota = self.f.nota_del_vault(self.vault / "Fonts/Llibre.md")
+        v = self.f.consulta.visor
+        missatges = []
+        self.f.statusBar().messageChanged.connect(missatges.append)
+
+        def segueix(text):
+            ok = self.f.segueix_enllac(troba(text)[0], origen=nota)
+            QTest.qWait(20)
+            return ok
+
+        # El principi i el final, d'una pàgina a l'altra i amb la paraula partida: seleccionat.
+        self.assertTrue(segueix("[[Text.pdf#page=1&text=linia de,paraula partida Altra|Text, p. 1-2]]"))
+        self.assertEqual(" ".join(v.text_seleccionat().split()), "linia de text segona amb paraula partida Altra")
+        self.assertEqual(v.pagines_seleccionades(), (0, 1))
+        # Només el principi, sense distingir majúscules ni accents.
+        self.assertTrue(segueix("[[Text.pdf#page=1&text=SEGONA àmb]]"))
+        self.assertEqual(v.text_seleccionat(), "segona amb")
+        # A la pàgina del costat (l'enllaç diu la 3, i és a la 2).
+        self.assertTrue(segueix("[[Text.pdf#page=3&text=Altra]]"))
+        self.assertEqual((v.text_seleccionat(), v.pagines_seleccionades()), ("Altra", (1, 1)))
+        # El final no hi és: només el principi.
+        self.assertTrue(segueix("[[Text.pdf#page=2&text=Altra,no hi és]]"))
+        self.assertEqual(v.text_seleccionat(), "Altra")
+        # El principi no hi és: la pàgina, i la barra d'estat ho diu.
+        v.selecciona(None, None)
+        self.assertTrue(segueix("[[Text.pdf#page=3&text=no hi és]]"))
+        self.assertFalse(v.te_seleccio())
+        self.assertEqual(v.posicio()[0], 2)
+        self.assertIn("no és a la pàgina 3", missatges[-1])
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_retalla_una_zona_a_la_nota(self):

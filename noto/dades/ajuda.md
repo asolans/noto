@@ -507,9 +507,12 @@ PDF porta la numeració del llibre imprès, és aquesta (la que cites: 125, xii)
 
 El text d'un PDF es pot seleccionar i copiar. Amb una nota del vault oberta a l'editor,
 *Edita → Cita a la nota* (Ctrl+Alt+Q, o el botó dret sobre el PDF) hi escriu la
-selecció com a cita, amb l'enllaç a la pàgina: `> — [[Llibre.pdf#page=63|Llibre, p. 47]]`.
-Ctrl+clic en un enllaç així obre el PDF al panell de consulta, en aquella pàgina; si ja hi
-era, només hi salta, i *Enrere* del panell torna a la pàgina d'abans.
+selecció com a cita, amb l'enllaç a la pàgina i al text citat:
+`> — [[Llibre.pdf#page=63&text=Les primeres paraules,les darreres|Llibre, p. 47]]`.
+Ctrl+clic en un enllaç així obre el PDF al panell de consulta, en aquella pàgina, amb el
+text citat seleccionat i a la vista (si el PDF ha canviat i no s'hi troba, la pàgina); si ja
+hi era, només hi salta, i *Enrere* del panell torna a la pàgina d'abans. Obsidian, d'aquest
+enllaç, només en fa servir la pàgina.
 
 Per portar a la nota un gràfic, una taula o una figura com a imatge, arrossega amb Alt
 premuda sobre la zona del PDF (o d'una imatge), o activa el botó de retallar de la capçalera

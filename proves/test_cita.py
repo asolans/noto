@@ -3,6 +3,7 @@
 import unittest
 
 from noto.nucli import cita
+from noto.nucli.enllacos import pagina, troba
 
 
 class Cita(unittest.TestCase):
@@ -15,6 +16,27 @@ class Cita(unittest.TestCase):
                          "[[Fonts/Llibre.pdf#page=63|Llibre, p. 47]]")
         self.assertEqual(cita.referencia("Llibre.pdf", "Llibre", 2, "2", "3"), "[[Llibre.pdf#page=2|Llibre, p. 2-3]]")
         self.assertEqual(cita.referencia("Llibre.pdf", "Llibre", 2, "xii", "xii"), "[[Llibre.pdf#page=2|Llibre, p. xii]]")
+
+    def test_ancora(self):
+        self.assertEqual(cita.ancora("  u dos\ntres  "), ("u dos tres", ""))
+        self.assertEqual(cita.ancora("1 2 3 4 5 6 7 8"), ("1 2 3 4 5 6 7 8", ""))
+        self.assertEqual(cita.ancora("1 2 3 4 5 6 7 8 9"), ("1 2 3 4", "6 7 8 9"))
+        self.assertIsNone(cita.ancora(" \n"))
+        self.assertEqual(cita.referencia("L.pdf", "L", 3, "3", ancora=("El rei", "de Lleida")),
+                         "[[L.pdf#page=3&text=El rei,de Lleida|L, p. 3]]")
+        # El que l'enllaç no pot portar (i els separadors), codificat; i es torna a llegir igual.
+        estrany = "a,b & c=d | [e] #f ^g 50% l’àvia"
+        ref = cita.referencia("L.pdf", "L", 1, "1", ancora=(estrany, "fi"))
+        self.assertEqual(ref, "[[L.pdf#page=1&text=a%2Cb %26 c%3Dd %7C %5Be%5D %23f %5Eg 50%25 l’àvia,fi|L, p. 1]]")
+        trobat = troba(ref)[0]
+        self.assertEqual((trobat.desti, pagina(trobat.seccio)), ("L.pdf", 0))
+        self.assertEqual(cita.llegeix_ancora(trobat.seccio), (estrany, "fi"))
+
+    def test_llegeix_ancora(self):
+        self.assertEqual(cita.llegeix_ancora("page=3&text=El  rei"), ("El rei", ""))
+        self.assertEqual(cita.llegeix_ancora("page=3&selection=1,2,3,4&text=a,b"), ("a", "b"))
+        for seccio in (None, "", "page=3", "page=3&text=", "page=3&selection=1,2,3,4", "text=a"):
+            self.assertIsNone(cita.llegeix_ancora(seccio), seccio)
 
     def test_referencia_llibre(self):
         self.assertEqual(cita.referencia_llibre("Fonts/Llibre.epub", "Llibre", "Capítol III"),

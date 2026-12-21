@@ -2608,12 +2608,14 @@ class FinestraPrincipal(QMainWindow):
             self.consulta.show()
         return True
 
-    def consulta_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None) -> bool:
+    def consulta_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None,
+                        ancora: tuple[str, str] | None = None) -> bool:
         """Un PDF, una imatge o un EPUB, al panell de consulta; amb `pagina` (0, la primera), s'hi
         va (si ja hi era, sense tornar-lo a llegir; un EPUB no té pàgines). Si no s'hi pot mostrar
         (un format que Qt no llegeix, un PDF malmès o sense pypdfium2, un EPUB amb DRM), amb el
         programa del sistema, sense la pàgina. D'un EPUB, `seccio` és el títol d'una entrada de
-        l'índex, on es va (com `#page=` en un PDF)."""
+        l'índex, on es va (com `#page=` en un PDF). D'un PDF, `ancora` (`cita.llegeix_ancora`)
+        és el text de la pàgina on es va, seleccionat; si no hi és, la pàgina."""
         arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
         nou = not (self.consulta.es_fitxer() and self.consulta.element.cami == cami)
         if not self.consulta.mostra_fitxer(cami, arrel):
@@ -2631,7 +2633,12 @@ class FinestraPrincipal(QMainWindow):
             if seccio and not self.consulta.epub.ves_a_titol(seccio):
                 self.statusBar().showMessage(_("«{}» no és a l'índex del llibre.").format(seccio), 5000)
         elif pagina is not None:
-            self.consulta.visor.situa(pagina)
+            if not (ancora and self.consulta.visor.ves_al_text(pagina, *ancora)):
+                self.consulta.visor.situa(pagina)
+                if ancora:
+                    self.statusBar().showMessage(
+                        _("El text de l'enllaç no és a la pàgina {}: es mostra la pàgina.").format(
+                            self.consulta.visor.etiqueta(pagina)), 5000)
         return True
 
     def _recorda_fitxer_consultat(self) -> None:
@@ -2819,12 +2826,14 @@ class FinestraPrincipal(QMainWindow):
         tipus = vlt.tipus_de(cami)
         return tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (tipus == vlt.PDF and pdf_disponible())
 
-    def _obre_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None) -> bool:
-        """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF, o al
-        capítol `seccio`, si és un EPUB) o amb el programa del sistema (sense on)."""
+    def _obre_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None,
+                     ancora: tuple[str, str] | None = None) -> bool:
+        """Un fitxer que no és una nota: al panell de consulta (a `pagina`, si és un PDF, i al
+        text `ancora`, o al capítol `seccio`, si és un EPUB) o amb el programa del sistema
+        (sense on)."""
         if not self.es_visible_al_panell(cami):
             return self.obre_fora(cami)
-        return self.consulta_fitxer(cami, pagina, seccio)
+        return self.consulta_fitxer(cami, pagina, seccio, ancora)
 
     def _icona_veure(self) -> QIcon:
         """La de Veure (l'ull), per als menús."""
@@ -3366,7 +3375,8 @@ class FinestraPrincipal(QMainWindow):
             bloc = cita.bloc(c.epub.text_seleccionat(), ref)
         else:
             primera, darrera = v.pagines_seleccionades()
-            ref = cita.referencia(enllac[2:-2], pdf.stem, primera + 1, v.etiqueta(primera), v.etiqueta(darrera))
+            ref = cita.referencia(enllac[2:-2], pdf.stem, primera + 1, v.etiqueta(primera), v.etiqueta(darrera),
+                                  cita.ancora(v.text_per_ancora()))
             bloc = cita.bloc(v.text_seleccionat(), ref)
         if not bloc:
             return False
@@ -6273,9 +6283,10 @@ class FinestraPrincipal(QMainWindow):
             if desti is None:
                 return False
         if isinstance(desti, Path):
-            if vlt.tipus_de(desti) != vlt.NOTA:  # `#page=N`: la pàgina d'un PDF (§19)
+            if vlt.tipus_de(desti) != vlt.NOTA:  # `#page=N&text=…`: la pàgina d'un PDF i el text (§19)
                 return self._obre_fitxer(desti, enl.pagina(enllac.seccio),
-                                         enllac.seccio if vlt.tipus_de(desti) in (vlt.EPUB, vlt.HTML) else None)
+                                         enllac.seccio if vlt.tipus_de(desti) in (vlt.EPUB, vlt.HTML) else None,
+                                         cita.llegeix_ancora(enllac.seccio))
             desti = self.nota_del_vault(desti)
             if desti is None:
                 return False

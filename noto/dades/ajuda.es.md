@@ -519,10 +519,12 @@ citas: 125, xii); si no, o con `#` delante (#160), es la posición dentro del ar
 
 El texto de un PDF se puede seleccionar y copiar. Con una nota del vault abierta en el
 editor, *Editar → Citar en la nota* (Ctrl+Alt+Q, o el botón derecho sobre el PDF)
-escribe en ella la selección como cita, con el enlace a la página:
-`> — [[Libro.pdf#page=63|Libro, p. 47]]`. Ctrl+clic en un enlace así abre el PDF en el
-panel de consulta, en esa página; si ya estaba, solo salta a ella, y *Atrás* del panel
-vuelve a la página anterior.
+escribe en ella la selección como cita, con el enlace a la página y al texto citado:
+`> — [[Libro.pdf#page=63&text=Las primeras palabras,las últimas|Libro, p. 47]]`. Ctrl+clic
+en un enlace así abre el PDF en el panel de consulta, en esa página, con el texto citado
+seleccionado y a la vista (si el PDF ha cambiado y no se encuentra, la página); si ya estaba,
+solo salta a ella, y *Atrás* del panel vuelve a la página anterior. Obsidian, de este enlace,
+solo usa la página.
 
 Para llevar a la nota un gráfico, una tabla o una figura como imagen, arrastra con Alt
 pulsada sobre la zona del PDF (o de una imagen), o activa el botón de recortar de la cabecera

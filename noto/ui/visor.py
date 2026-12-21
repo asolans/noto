@@ -48,6 +48,9 @@ PANTALLES_A_LA_MEMORIA = 3
 TEXTOS_A_LA_MEMORIA = 8  # pàgines amb el text llegit (per seleccionar)
 # Els caràcters que van amb una paraula en fer-hi doble clic (a més de les lletres i les xifres).
 DINS_DE_PARAULA = frozenset("'’-·_")
+# L'àncora d'un enllaç (`&text=`) es busca a la pàgina de l'enllaç i, si no hi és, a les del
+# costat; el final, fins a tantes pàgines després del principi.
+PAGINES_ANCORA = 3
 MIDA_ZONA = 4  # una zona més petita (en píxels, d'amplada o d'alçada) no es retalla
 
 
@@ -279,6 +282,53 @@ class FontPdf:
             trobats += [(i, mapa[a], mapa[b - 1] + 1) for a, b in cercador.troba(consulta)]
         return trobats
 
+    def cercable_entre(self, i: int, inici: int, fi: int) -> str:
+        """El text de la pàgina `i` entre `inici` i `fi` (posicions de la selecció) com es
+        cerca (`text_per_cercar`): sense salts de línia ni paraules partides."""
+        text, mapa = self._cercable(i)
+        return "".join(c for c, k in zip(text, mapa) if inici <= k < fi)
+
+    def _cercable_de(self, primera: int, darrera: int) -> tuple[str, list[tuple[int, int]]]:
+        """El text per cercar de les pàgines `primera`…`darrera`, separades per un espai i sense
+        espais repetits, i on és cada caràcter: (pàgina, posició)."""
+        sortida: list[str] = []
+        mapa: list[tuple[int, int]] = []
+        for i in range(primera, darrera + 1):
+            text, posicions = self._cercable(i)
+            for c, k in zip(text, posicions):
+                if c.isspace():
+                    if not sortida or sortida[-1] == " ":
+                        continue
+                    c = " "
+                sortida.append(c)
+                mapa.append((i, k))
+            if sortida and sortida[-1] != " ":
+                sortida.append(" ")
+                mapa.append((i, self.caracters(i)))
+        return "".join(sortida), mapa
+
+    def troba_ancora(self, pagina: int, inici: str, fi: str = "") -> tuple[tuple[int, int], tuple[int, int]] | None:
+        """On és l'àncora d'un enllaç (`cita.llegeix_ancora`): ((pàgina, inici), (pàgina, fi)),
+        en posicions de la selecció, o None. `inici` es busca a la pàgina `pagina` (0, la
+        primera) i, si no hi és, a l'anterior i a la següent; `fi`, darrere, fins a
+        `PAGINES_ANCORA` pàgines més enllà. Si `fi` no hi és, només `inici`."""
+        if not inici or not 0 <= pagina < self.n:
+            return None
+        for p in (pagina, pagina - 1, pagina + 1):
+            if not 0 <= p < self.n:
+                continue
+            text, mapa = self._cercable_de(p, min(self.n - 1, p + PAGINES_ANCORA))
+            cercador = Cercador(text)
+            for a, b in cercador.troba(inici):
+                if mapa[a][0] != p:
+                    break
+                final = b
+                if fi:
+                    final = next((d for c, d in cercador.troba(fi) if c >= a), b)
+                q, k = mapa[final - 1]
+                return mapa[a], (q, k + 1)
+        return None
+
     def text_entre(self, i: int, inici: int, fi: int) -> str:
         if fi <= inici:
             return ""
@@ -499,6 +549,8 @@ class VisorPagines(QWidget):
         # On s'ha de tornar (pàgina, fracció dins de la pàgina) quan el visor es vegi i tingui
         # la mida bona: amagat, el desplaçament no hi arriba (`restaura`).
         self._pendent: tuple[int, float] | None = None
+        # El text que s'ha de fer visible quan s'arribi al `_pendent` (`ves_al_text`).
+        self._mostra_pendent: tuple[int, int, int] | None = None
         # La selecció de text: d'on s'ha començat a on s'és, (pàgina, posició) cadascun.
         self._ancora: tuple[int, int] | None = None
         self._cap: tuple[int, int] | None = None
@@ -626,6 +678,7 @@ class VisorPagines(QWidget):
         """Mostra `font` (FontPdf, FontImatge o None). Amb `conserva_posicio`, on s'era."""
         fraccio = self._fraccio() if conserva_posicio else 0.0
         self._pendent = None
+        self._mostra_pendent = None
         if self.font is not None:
             self.font.tanca()
         self.font = font
@@ -852,6 +905,7 @@ class VisorPagines(QWidget):
             return
         self.zoom = None if zoom is None else max(ZOOMS[0], min(ZOOMS[-1], zoom))
         self._pendent = (min(max(0, pagina), self.font.n - 1), dins)
+        self._mostra_pendent = None
         self._maqueta()
         self._aplica_pendent()
         QTimer.singleShot(0, self._aplica_pendent)  # el desplaçament encara pot no tenir la mida nova
@@ -865,6 +919,7 @@ class VisorPagines(QWidget):
         if self.font is None:
             return
         self._pendent = (min(max(0, pagina), self.font.n - 1), dins)
+        self._mostra_pendent = None
         QTimer.singleShot(0, self._aplica_pendent)
 
     def _aplica_pendent(self) -> None:
@@ -877,6 +932,9 @@ class VisorPagines(QWidget):
         barra.setValue(valor)
         if self.desplacament.isVisible() and (barra.value() == valor or barra.maximum() > 0):
             self._pendent = None  # s'hi ha arribat (o tan avall com es pot)
+            if self._mostra_pendent is not None:  # l'àncora d'un enllaç (`ves_al_text`)
+                mostra, self._mostra_pendent = self._mostra_pendent, None
+                self._fes_visible(*mostra)
         self._pinta_visibles()
         self._actualitza_barra()
 
@@ -978,7 +1036,27 @@ class VisorPagines(QWidget):
         self._trobat = k
         i, a, b = self._trobats[k]
         self.selecciona((i, a), (i, b))
-        # Que es vegi: la pàgina pintada i la coincidència a un terç del panell.
+        self._fes_visible(i, a, b)
+        self._actualitza_cerca()
+
+    def ves_al_text(self, pagina: int, inici: str, fi: str = "") -> bool:
+        """L'àncora d'un enllaç (`FontPdf.troba_ancora`), seleccionada i a la vista: ara, si es
+        veu, i si no, quan es vegi. False (i no es mou) si no s'hi troba."""
+        if self.font is None or not self.font.te_text:
+            return False
+        trobat = self.font.troba_ancora(pagina, inici, fi)
+        if trobat is None:
+            return False
+        (p0, k0), (p1, k1) = trobat
+        self.selecciona((p0, k0), (p1, k1))
+        self._pendent = (p0, 0.0)
+        self._mostra_pendent = (p0, k0, k1 if p1 == p0 else self.font.caracters(p0))
+        QTimer.singleShot(0, self._aplica_pendent)
+        return True
+
+    def _fes_visible(self, i: int, a: int, b: int) -> None:
+        """Que es vegi el text entre `a` i `b` de la pàgina `i`: la pàgina pintada i el text a un
+        terç del panell."""
         pagina = self._pagines[i]
         rects = self.font.rectangles(i, a, b, pagina.width(), pagina.height())
         dins = int(rects[0].top()) if rects else 0
@@ -993,7 +1071,6 @@ class VisorPagines(QWidget):
             if not hbarra.value() <= x <= hbarra.value() + self.desplacament.viewport().width():
                 hbarra.setValue(x - self.desplacament.viewport().width() // 3)
         self._pinta_visibles()
-        self._actualitza_cerca()
 
     def _actualitza_cerca(self) -> None:
         n = len(self._trobats)
@@ -1027,6 +1104,11 @@ class VisorPagines(QWidget):
             if fi > inici:
                 trams.append((i, inici, fi))
         return trams
+
+    def text_per_ancora(self) -> str:
+        """El text seleccionat com es cerca (`FontPdf.cercable_entre`), per fer-ne l'àncora d'un
+        enllaç: les pàgines, separades per un espai."""
+        return " ".join(self.font.cercable_entre(i, a, b) for i, a, b in self._trams())
 
     def text_seleccionat(self) -> str:
         """El text seleccionat, net per enganxar-lo (`text_net`); les pàgines, separades per un

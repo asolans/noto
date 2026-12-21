@@ -3221,6 +3221,11 @@ msgid "«{}» no és a l'índex del llibre."
 msgstr "«{}» no está en el índice del libro."
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "El text de l'enllaç no és a la pàgina {}: es mostra la pàgina."
+msgstr "El texto del enlace no está en la página {}: se muestra la página."
+
+#: noto/ui/finestra.py
 msgid "S'ha desat la composició: la recupera Visualitza → Restaura la composició."
 msgstr "Se ha guardado la composición: la recupera Ver → Restaurar la composición."
 
