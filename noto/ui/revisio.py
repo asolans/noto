@@ -1,7 +1,9 @@
 """Panell de marques (Marques → Llista de marques…), al lateral esquerre.
 
 Llista la revisió (CriticMarkup) i les marques per a mi (`%% %%`, `TODO`, `[?]`)
-de tot el manuscrit o del capítol obert, agrupades per capítol. Moure-s'hi amb
+de tot el manuscrit o del document obert, agrupades per capítol. Al vault de
+recerca (i en una nota seva oberta), només les marques per a mi, per seguir la
+recerca: la revisió és per al text que es compilarà. Moure-s'hi amb
 les fletxes porta l'editor a cada marca sense treure el focus de la llista;
 Retorn hi va. Els botons accepten, rebutgen o tanquen la marca seleccionada (al
 capítol obert i, si cal, l'obren abans), sempre com una edició que es pot desfer.
@@ -11,6 +13,7 @@ El nucli és `noto.nucli.revisio`.
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
@@ -49,8 +52,17 @@ NOMS = {
 }
 CONTEXT = 60
 
-# Font: (només el capítol obert) -> [(capítol, text)], la dona la finestra.
-Font = Callable[[bool], list]
+# Àmbits: tot el manuscrit, el document obert (un capítol o una nota del vault) i el vault.
+MANUSCRIT, OBERT, VAULT = "manuscrit", "obert", "vault"
+
+# Font: (àmbit) -> [(document, text)], la dona la finestra. Un document és un capítol, una
+# nota del vault oberta o, a l'àmbit del vault, el camí de la nota.
+Font = Callable[[str], list]
+
+
+def mateix(a, b) -> bool:
+    """Si són el mateix document: el mateix objecte o, al vault, el mateix camí."""
+    return a is b or (isinstance(a, Path) and a == b)
 
 
 def _curt(text: str, n: int = CONTEXT) -> str:
@@ -82,8 +94,12 @@ class PanellMarques(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.font_textos: Font | None = None
+        # Si un document és del vault (la finestra ho sap) i quin nom se'n veu a la llista.
+        self.es_del_vault: Callable[[object], bool] = lambda document: isinstance(document, Path)
+        self.nom_de: Callable[[object], str] = lambda document: document.titol
         self.capitols: list[tuple[object, list[rv.Marca]]] = []
-        self._cau: dict[object, tuple[str, list[rv.Marca]]] = {}  # cada capítol, mentre no canviï
+        # cada document, mentre no canviï: (text, és del vault, marques)
+        self._cau: dict[object, tuple[str, bool, list[rv.Marca]]] = {}
 
         titol = QLabel(_("Marques"))
         f = QFont()  # només la negreta: la mida segueix la de la interfície
@@ -97,8 +113,8 @@ class PanellMarques(QWidget):
         capcalera.addWidget(b_tanca)
 
         self.ambit = QComboBox()
-        self.ambit.addItem(_("A tot el manuscrit"), False)
-        self.ambit.addItem(_("Al capítol obert"), True)
+        self.ambit.addItem(_("A tot el manuscrit"), MANUSCRIT)
+        self.ambit.addItem(_("Al document obert"), OBERT)
         self.filtre = QComboBox()
         self.filtre.addItem(_("Totes les marques"), TOTES)
         self.filtre.addItem(_("Revisió (afegit, tret, substitució)"), REVISIO)
@@ -150,12 +166,21 @@ class PanellMarques(QWidget):
 
     # -- dades
 
-    def _troba(self, capitol, text: str) -> list[rv.Marca]:
-        desat = self._cau.get(capitol)
-        if desat is None or desat[0] != text:
-            desat = (text, rv.troba(text))
-            self._cau[capitol] = desat
-        return desat[1]
+    def posa_vault(self, vault: Path | None) -> None:
+        """L'àmbit «Al vault de recerca», només si el projecte en té un."""
+        index = self.ambit.findData(VAULT)
+        if vault is not None and index < 0:
+            self.ambit.addItem(_("Al vault de recerca"), VAULT)
+        elif vault is None and index >= 0:
+            self.ambit.removeItem(index)
+
+    def _troba(self, document, text: str) -> list[rv.Marca]:
+        vault = self.es_del_vault(document)
+        desat = self._cau.get(document)
+        if desat is None or desat[0] != text or desat[1] != vault:
+            desat = (text, vault, rv.troba(text, vault=vault))
+            self._cau[document] = desat
+        return desat[2]
 
     def oblida(self) -> None:
         self._cau.clear()
@@ -171,6 +196,7 @@ class PanellMarques(QWidget):
             item = self.llista.currentItem()
             if item is not None and item.data(0, ROL_MARCA) is not None:
                 conserva = (item.data(0, ROL_ELEMENT), item.data(0, ROL_ORDINAL))
+        self.filtre.setEnabled(self.ambit.currentData() != VAULT)  # al vault només n'hi ha per a mi
         self.llista.blockSignals(True)
         self.llista.clear()
         self.capitols = []
@@ -183,7 +209,7 @@ class PanellMarques(QWidget):
                 continue
             self.capitols.append((capitol, marques))
             recompte.update(m.tipus for m in marques)
-            pare = QTreeWidgetItem([f"{capitol.titol}  ({len(marques)})"])
+            pare = QTreeWidgetItem([f"{self.nom_de(capitol)}  ({len(marques)})"])
             pare.setData(0, ROL_ELEMENT, capitol)
             f = pare.font(0)
             f.setBold(True)
@@ -199,7 +225,7 @@ class PanellMarques(QWidget):
                 fill.setToolTip(0, _("Línia {}: {}").format(m.linia, linia))
             self.llista.addTopLevelItem(pare)
             pare.setExpanded(True)
-            if conserva is not None and conserva[0] is capitol:
+            if conserva is not None and mateix(conserva[0], capitol):
                 seleccio = pare.child(min(conserva[1], pare.childCount() - 1))
         if seleccio is not None:
             self.llista.setCurrentItem(seleccio)
@@ -212,8 +238,9 @@ class PanellMarques(QWidget):
         self._botons()
 
     def filtra(self, marques: list[rv.Marca]) -> list[rv.Marca]:
-        """Les marques que es veuen amb el filtre de tipus d'ara."""
-        tipus = FILTRES[self.filtre.currentData()]
+        """Les marques que es veuen amb el filtre de tipus d'ara (al vault, totes: només n'hi
+        ha per a mi)."""
+        tipus = FILTRES[TOTES if self.ambit.currentData() == VAULT else self.filtre.currentData()]
         return [m for m in marques if m.tipus in tipus]
 
     def actual(self) -> tuple[object, rv.Marca, int] | None:
@@ -235,7 +262,7 @@ class PanellMarques(QWidget):
         self.b_rebutja.setEnabled(a is not None and a[1].tipus in rv.REVISIO)
         capitol = self.capitol_actual()
         self.b_totes.setEnabled(capitol is not None and any(
-            m.tipus in rv.REVISIO for c, ms in self.capitols if c is capitol for m in ms))
+            m.tipus in rv.REVISIO for c, ms in self.capitols if mateix(c, capitol) for m in ms))
 
     def _ves(self, item: QTreeWidgetItem | None, ves: bool) -> None:
         if item is None:
@@ -271,9 +298,10 @@ class PanellMarques(QWidget):
             menu.addAction(_("Rebutja"), lambda: self._resol(False))
         else:
             menu.addAction(_("Tanca la marca"), lambda: self._resol(True))
-        menu.addSeparator()
-        menu.addAction(_("Accepta totes les revisions del capítol"), lambda: self._totes(True))
-        menu.addAction(_("Rebutja totes les revisions del capítol"), lambda: self._totes(False))
+        if not self.es_del_vault(a[0]):
+            menu.addSeparator()
+            menu.addAction(_("Accepta totes les revisions del capítol"), lambda: self._totes(True))
+            menu.addAction(_("Rebutja totes les revisions del capítol"), lambda: self._totes(False))
         menu.exec(self.llista.viewport().mapToGlobal(pos))
 
     def comenca(self) -> None:

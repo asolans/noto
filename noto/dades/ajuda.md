@@ -645,7 +645,10 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
 Una marca no pot passar d'un paràgraf a un altre.
 
 *Marques → Llista de marques…* (Ctrl+Alt+M) mostra totes les marques del manuscrit, o només
-les del capítol obert, al lloc de l'arbre. Moure-t'hi amb les fletxes porta l'editor a cada
+les del document obert, al lloc de l'arbre. Si el projecte té un vault de recerca, també
+pots veure les del vault: només les notes per a tu, els `TODO` i els `[?]`, que ajuden a
+seguir la recerca. Les marques de revisió són per al text que es compilarà, i a les notes
+del vault no s'hi posen. Moure-t'hi amb les fletxes porta l'editor a cada
 marca. *Accepta* deixa el canvi i *Rebutja* torna al text d'abans; un comentari, un ressalt,
 una nota, un `TODO` o un `[?]` es tanquen amb *Tanca*. Des de l'editor, Ctrl+Alt+N i
 Ctrl+Alt+P van a la marca següent i a l'anterior, i Ctrl+Alt+A i Ctrl+Alt+R accepten o

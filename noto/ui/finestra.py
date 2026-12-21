@@ -97,6 +97,7 @@ from .arbre import (
 )
 from .cerca import BarraCerca, a_utf16, de_utf16
 from .cerca_projecte import PanellCercaProjecte
+from . import revisio as revisio_ui
 from .revisio import PanellMarques
 from .aparicions import PanellAparicions
 from .lateral_dret import Lateral
@@ -402,6 +403,8 @@ class FinestraPrincipal(QMainWindow):
             lambda dades: self.projecte is not None and self.posicions.recorda_consultes(self.projecte.arrel, dades)
         self.marques = PanellMarques()
         self.marques.font_textos = self._textos_de_marques
+        self.marques.es_del_vault = lambda document: isinstance(document, (Path, vlt.NotaVault))
+        self.marques.nom_de = self._nom_a_les_marques
         self.marques.obre.connect(self._obre_marca)
         self.marques.resol.connect(self._resol_des_del_panell)
         self.marques.resol_totes.connect(self.resol_totes)
@@ -1735,13 +1738,28 @@ class FinestraPrincipal(QMainWindow):
         self.marques.comenca()
         return self.marques
 
-    def _textos_de_marques(self, nomes_obert: bool) -> list:
+    def _textos_de_marques(self, ambit: str) -> list:
+        """Els documents de la llista de marques: el manuscrit, el document obert (un capítol
+        o una nota del vault) o les notes del vault (pel camí; només hi compten les marques
+        per a mi, §17)."""
         if self.projecte is None:
             return []
-        if nomes_obert and not isinstance(self.element, Capitol):
+        if ambit == revisio_ui.VAULT:
+            return self._textos_per_cercar(cp.VAULT)
+        if ambit == revisio_ui.OBERT:
+            if isinstance(self.element, (Capitol, vlt.NotaVault)):
+                return [(self.element, self.editor.text_cru())]
             return []
-        textos = self._textos_per_cercar(cp.MANUSCRIT)
-        return [(c, t) for c, t in textos if c is self.element] if nomes_obert else textos
+        return self._textos_per_cercar(cp.MANUSCRIT)
+
+    def _nom_a_les_marques(self, document) -> str:
+        """Com es veu un document a la llista de marques: el títol o, d'una nota del vault, el
+        camí dins del vault."""
+        cami = document if isinstance(document, Path) else getattr(document, "cami", None)
+        if isinstance(document, (Path, vlt.NotaVault)) and self.vault is not None \
+                and cami is not None and cami.is_relative_to(self.vault):
+            return cami.relative_to(self.vault).with_suffix("").as_posix()
+        return document.titol
 
     # ------------------------------------------------------------ aparicions d'una fitxa
 
@@ -2309,8 +2327,9 @@ class FinestraPrincipal(QMainWindow):
         return self.esquerra.currentWidget() is self.marques and self.marques.isVisible()
 
     def _marques_de_l_editor(self) -> tuple[str, list[rv.Marca]]:
+        """Les marques del document obert; d'una nota del vault, només les per a mi (§17)."""
         text = self.editor.text_cru()
-        return text, rv.troba(text)
+        return text, rv.troba(text, vault=isinstance(self.element, vlt.NotaVault))
 
     def _selecciona_rang(self, text: str, inici: int, fi: int) -> None:
         (a, b), = a_utf16(text, [(inici, fi)])
@@ -2320,10 +2339,15 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setTextCursor(cursor)
         self.editor.centerCursor()
 
-    def _marca_del_panell(self, capitol: Capitol, ordinal: int) -> tuple[str, rv.Marca] | None:
-        """Obre el capítol (si cal) i hi torna a trobar la marca `ordinal` del panell."""
+    def _marca_del_panell(self, capitol, ordinal: int) -> tuple[str, rv.Marca] | None:
+        """Obre el capítol o la nota del vault (si cal) i hi torna a trobar la marca `ordinal`
+        del panell."""
         if self.outliner_visible():
             self.mostra_outliner(False)
+        if isinstance(capitol, Path):  # una nota del vault
+            capitol = self.nota_del_vault(capitol)
+            if capitol is None:
+                return None
         if capitol is not self.element and not self.obre_element(capitol):
             return None
         text, marques = self._marques_de_l_editor()
@@ -2370,7 +2394,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self._aplica_canvi(text, rv.resol(text, m, accepta))
         self.marques.refes(conserva=(capitol, ordinal))
-        if (seguent := self.marques.actual()) is not None and seguent[0] is capitol:
+        if (seguent := self.marques.actual()) is not None and revisio_ui.mateix(seguent[0], capitol):
             self._obre_marca(capitol, seguent[1], seguent[2], ves=False)
         return True
 
@@ -2975,6 +2999,7 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.oblida()
         self.cerca_projecte.posa_vault(self.vault)
         self.carpetes.posa_vault(self.vault)
+        self.marques.posa_vault(self.vault)
         self.carpetes.oblida()
         self.marques.oblida()
         self.aparicions.oblida()
@@ -3778,6 +3803,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(vault)
         self.carpetes.posa_vault(vault)
+        self.marques.posa_vault(vault)
         if self._carpetes_visibles():
             self.carpetes.refes(rellegeix=True)
         self._refresca_arbre()
@@ -3797,6 +3823,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(None)
         self.carpetes.posa_vault(None)
+        self.marques.posa_vault(None)
         self._refresca_arbre()
         return True
 
@@ -4072,6 +4099,7 @@ class FinestraPrincipal(QMainWindow):
         self._textos_vault = None
         self.cerca_projecte.posa_vault(None)
         self.carpetes.posa_vault(None)
+        self.marques.posa_vault(None)
         self.carpetes.oblida()
         self._enrere.clear()
         self._endavant.clear()
@@ -6644,6 +6672,9 @@ class FinestraPrincipal(QMainWindow):
         """Menú Marques: posa la marca `tipus` a la selecció (o al cursor) de l'editor,
         en un sol pas de desfer."""
         if not self._pot_marcar():
+            return False
+        if isinstance(self.element, vlt.NotaVault) and tipus not in rv.PER_A_MI:
+            self.statusBar().showMessage(_("Al vault només hi van les marques per a mi: nota, TODO i dubte."), 5000)
             return False
         cursor = self.editor.textCursor()
         inici, fi = cursor.selectionStart(), cursor.selectionEnd()

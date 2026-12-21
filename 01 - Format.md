@@ -317,6 +317,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 - El `TODO` i el `[?]` se separen amb un espai del que tenen al costat, si cal (no davant d'un signe de puntuació). A l'editor es ressalten, perquè la compilació en avisa (§13).
 - Una marca no pot passar d'un paràgraf a un altre (§13): si la selecció té una línia buida, no es posa. Tampoc a la capçalera YAML ni dins d'un bloc de codi. Al capítol tancat, primer es demana permís, com en escriure-hi.
+- **Al vault de recerca** (2026-12-21, §17): una nota del vault només admet les marques per a mi (nota, `TODO`, dubte). Les de revisió no hi es posen: la barra d'estat diu per què.
 - Les dreceres es poden canviar (identificadors `marca_afegit`, `marca_tret`, `marca_substitucio`, `marca_comentari`, `marca_ressalt`, `marca_nota`, `marca_todo`, `marca_dubte`).
 
 ## 15. Notes al peu
@@ -386,6 +387,8 @@ Els documents agrupats pel valor d'un camp de la capçalera, com les *Dynamic Fo
 `noto/nucli/revisio.py`, el panell `noto/ui/revisio.py` (Marques → *Llista de marques…*, Ctrl+Alt+M) i les accions de la secció *Revisa* del menú *Marques*.
 
 - **Què es llista**: les marques de §14 al cos de cada capítol (no a la capçalera, al codi ni als comentaris HTML): afegit `{++ ++}`, tret `{-- --}`, substitució `{~~ ~> ~~}`, comentari `{>> <<}` (amb el text ressaltat que comenta, si va just després d'un `{== ==}`), ressalt `{== ==}`, nota `%% %%`, `TODO` i `[?]`. El que hi ha dins d'una nota `%% %%` o d'una marca de revisió no es llista a part. Una marca no passa d'un paràgraf a un altre.
+- **On** (el desplegable): tot el manuscrit, el document obert (un capítol o una nota del vault) o, si el projecte en té, el vault de recerca (les notes que s'hi cercarien, §16; la nota oberta, amb el text de l'editor), agrupat per nota amb el camí dins del vault.
+- **Al vault** (2026-12-21): només les marques per a mi (`%% %%`, `TODO`, `[?]`; `revisio.PER_A_MI`, `troba(..., vault=True)`). La revisió és per al text que es compilarà, i el vault no es compila; les marques per a mi, en canvi, serveixen per seguir la recerca. El filtre de tipus no hi compta. També a l'editor amb una nota del vault oberta: *Marca següent / anterior* i *Accepta o tanca* no veuen la revisió (una marca CriticMarkup d'una nota es queda tal com és).
 - **Acceptar o rebutjar** (només afegit, tret i substitució): acceptar deixa el text nou (l'afegit es queda, el tret desapareix, la substitució deixa el text de després de `~>`); rebutjar, el d'abans.
 - **Tancar** (la resta): el comentari i la nota desapareixen; el ressalt i el text comentat es queden sense marca; el `TODO` i el `[?]` es treuen.
 - **Espais**: si una marca desapareix del tot, també s'hi treu un espai perquè no en quedin dos ni un davant de la puntuació (`Dorm {--molt--}.` → `Dorm.`; `TODO revisar` → `revisar`).

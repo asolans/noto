@@ -20,6 +20,9 @@ from .marques import BLOC_CODI, CODI, COMENTARI as COMENTARI_HTML, NOTA as ZONA_
 
 REVISIO = (AFEGIT, TRET, SUBSTITUCIO)  # les que es poden acceptar o rebutjar
 TIPUS = (AFEGIT, TRET, SUBSTITUCIO, COMENTARI, RESSALT, NOTA, TODO, DUBTE)
+# Les marques per a mi, les úniques que compten al vault de recerca: les de revisió són per
+# preparar el text que es compilarà, i el vault no es compila (§17).
+PER_A_MI = (NOTA, TODO, DUBTE)
 
 # Una marca no passa d'un paràgraf a un altre (§13): `.` sense línia buida.
 _DINS = r"(?:(?!\n[ \t]*\n).)*?"
@@ -52,9 +55,10 @@ class Canvi:
     text: str
 
 
-def troba(text: str) -> list[Marca]:
+def troba(text: str, vault: bool = False) -> list[Marca]:
     """Les marques del cos, en ordre. No compten les de la capçalera, el codi o els
-    comentaris HTML; dins d'una nota `%% %%` només hi ha la nota."""
+    comentaris HTML; dins d'una nota `%% %%` només hi ha la nota. Amb `vault` (una nota
+    del vault de recerca), només les marques per a mi (`PER_A_MI`)."""
     desp = Document.de_text(text).desplacament
     cos = text[desp:]
     zs = zones(cos)
@@ -99,6 +103,8 @@ def troba(text: str) -> list[Marca]:
             inici_linia = text.rfind("\n", 0, a) + 1
             resta = text[inici_linia:a].strip()
         resultat.append(Marca(tipus, a, desp + m.end(), resta))
+    if vault:
+        resultat = [m for m in resultat if m.tipus in PER_A_MI]
     resultat.sort(key=lambda m: m.inici)
     linia, pos = 1, 0
     numerades = []

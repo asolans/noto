@@ -38,6 +38,12 @@ class Troba(unittest.TestCase):
         self.assertEqual(rv.troba("{++a\n\nb++}"), [])
         self.assertEqual(len(rv.troba("{++a\nb++}")), 1)
 
+    def test_al_vault_nomes_les_per_a_mi(self):
+        """Al vault de recerca, la revisió no compta: només les marques per a mi (§17)."""
+        text = "Un {++afegit++} i {==ressalt==}{>>i TODO<<} %%nota%% TODO mirar i una dada [?].\n"
+        self.assertEqual([m.tipus for m in rv.troba(text, vault=True)], ["nota", "todo", "dubte"])
+        self.assertEqual(len(rv.troba(text)), 5)
+
     def test_a_la_posicio(self):
         ms = rv.troba("ab {++cd++} ef")
         self.assertIsNone(rv.a_la_posicio(ms, 1))

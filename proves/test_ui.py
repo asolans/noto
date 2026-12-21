@@ -4979,6 +4979,57 @@ class BaseVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class MarquesAlVault(BaseVault):
+    """Al vault, la llista de marques i el menú Marques només tenen les marques per a mi (§17)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Idea.md").write_text(
+            "# Idea\n\nUn {++afegit++} i %%per comprovar%%.\n\nTODO buscar la font\n",
+            encoding="utf-8", newline="\n")
+        self.tria()
+
+    def test_ambit_del_vault(self):
+        from noto.ui import revisio as rui
+        p = self.f.mostra_marques()
+        self.assertGreaterEqual(p.ambit.findData(rui.VAULT), 0)
+        p.ambit.setCurrentIndex(p.ambit.findData(rui.VAULT))
+        self.assertFalse(p.filtre.isEnabled())
+        docs = {self.f._nom_a_les_marques(c): [m.tipus for m in ms] for c, ms in p.capitols}
+        self.assertEqual(docs, {"Idea": ["nota", "todo"]})
+        # Tancar la nota des del panell obre la nota del vault i passa a la següent.
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(0))
+        self.assertFalse(p.b_rebutja.isEnabled())
+        self.assertEqual(p.b_accepta.text(), "Tanca")
+        p.b_accepta.click()
+        from noto.nucli.vault import NotaVault
+        self.assertIsInstance(self.f.element, NotaVault)
+        text = self.f.editor.text_cru()
+        self.assertNotIn("%%", text)
+        self.assertIn("{++afegit++}", text)  # la revisió no es toca
+        self.assertEqual(p.actual()[1].tipus, "todo")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "TODO")
+        # Al document obert (la nota), igual.
+        p.ambit.setCurrentIndex(p.ambit.findData(rui.OBERT))
+        self.assertEqual([m.tipus for _c, ms in p.capitols for m in ms], ["todo"])
+        self.assertTrue(self.f.treu_vault())
+        self.assertLess(p.ambit.findData(rui.VAULT), 0)
+
+    def test_editor_i_menu_a_la_nota(self):
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.Start)
+        self.assertTrue(self.f.salta_marca(1))  # se salta l'afegit
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "%%per comprovar%%")
+        text = self.f.editor.text_cru()
+        self.assertFalse(self.f.marca("afegit"))
+        self.assertIn("només hi van les marques per a mi", self.f.statusBar().currentMessage())
+        self.assertEqual(self.f.editor.text_cru(), text)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.assertTrue(self.f.marca("dubte"))
+        self.assertIn("[?]", self.f.editor.text_cru())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class PreparacioEnSegonPla(BaseVault):
     """Els textos del projecte i del vault es preparen en segon pla (§32)."""
 

@@ -1072,7 +1072,7 @@ msgstr "Campo:"
 msgid "Àmbit:"
 msgstr "Ámbito:"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/revisio.py
 msgid "Al vault de recerca"
 msgstr "En el vault de investigación"
 
@@ -4316,6 +4316,10 @@ msgid "Fitxa creada: {}"
 msgstr "Ficha creada: {}"
 
 #: noto/ui/finestra.py
+msgid "Al vault només hi van les marques per a mi: nota, TODO i dubte."
+msgstr "En el vault solo van las marcas para mí: nota, TODO y duda."
+
+#: noto/ui/finestra.py
 msgid "Una marca no pot passar d'un paràgraf a un altre."
 msgstr "Una marca no puede pasar de un párrafo a otro."
 
@@ -5549,8 +5553,8 @@ msgid "A tot el manuscrit"
 msgstr "En todo el manuscrito"
 
 #: noto/ui/revisio.py
-msgid "Al capítol obert"
-msgstr "En el capítulo abierto"
+msgid "Al document obert"
+msgstr "En el documento abierto"
 
 #: noto/ui/revisio.py
 msgid "Totes les marques"
