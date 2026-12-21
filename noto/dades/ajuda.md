@@ -610,7 +610,9 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
   una paraula que hi comença, els que ho contenen i els que tenen les lletres en ordre), i dins
   de cada grup per ordre alfabètic. Els àlies hi surten com una entrada més. ↑ i ↓ trien;
   **Retorn** o **Tab** escriuen l'enllaç; **Maj+Retorn** deixa el que s'ha escrit; **Esc**
-  tanca la llista.
+  tanca la llista. Després de `#` (`[[nota#`, o `[[#` per a la mateixa nota) surten els títols
+  de la nota, en l'ordre del text i sagnats per nivell, i després de `#^`, els paràgrafs que ja
+  tenen un `^id`.
 - **Ctrl+clic** sobre un enllaç (o *Ves → Segueix l'enllaç* amb el cursor a sobre) obre
   on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF o una imatge, al
   panell de consulta; un document d'office, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.

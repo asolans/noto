@@ -29,7 +29,7 @@ class _Delegat(QStyledItemDelegate):
             estil.drawControl(QStyle.ControlElement.CE_ItemViewItem, option, painter, option.widget)
         triat = bool(option.state & QStyle.StateFlag.State_Selected)
         paleta = option.palette
-        r = option.rect.adjusted(6, 0, -6, 0)
+        r = option.rect.adjusted(6 + 14 * max(0, s.nivell - 1), 0, -6, 0)  # els títols, sagnats
         painter.save()
         painter.setFont(option.font)
         painter.setPen(paleta.color(QPalette.ColorRole.HighlightedText if triat else QPalette.ColorRole.Text))

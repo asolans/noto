@@ -6043,10 +6043,14 @@ class FinestraPrincipal(QMainWindow):
 
     # -- suggeriments d'enllaços en escriure `[[` (§6 ter)
 
-    def suggeriments_enllac(self) -> tuple[list, list]:
+    def suggeriments_enllac(self, mode: str = sg.NOTA, nota: str = "") -> tuple[list, list]:
         """D'on es tria en escriure `[[`: els capítols i les fitxes del projecte (pel títol i
         pels àlies) i els fitxers del vault, menys el document obert; i les claus dels que
-        s'han obert darrerament, primer els de la mateixa banda que el document."""
+        s'han obert darrerament, primer els de la mateixa banda que el document. Amb `mode`
+        `SECCIO` o `BLOC`, els títols o els blocs amb `^id` del document `nota` (buit: el
+        mateix), en l'ordre del text."""
+        if mode != sg.NOTA:
+            return self._seccions_per_enllac(mode, nota), []
         actual = self.element
         candidats: list[sg.Suggeriment] = []
         recents_p: list[tuple] = []
@@ -6072,6 +6076,43 @@ class FinestraPrincipal(QMainWindow):
             recents_v = [("v", r) for r in self.posicions.recents(self.vault)]
         del_vault = isinstance(actual, vlt.NotaVault)
         return candidats, (recents_v + recents_p if del_vault else recents_p + recents_v)
+
+    def _seccions_per_enllac(self, mode: str, nota: str) -> list:
+        """Els títols (`SECCIO`) o els blocs amb `^id` (`BLOC`) del document on porta `nota`
+        escrit al document obert (o d'aquest, si és buit), com a suggeriments."""
+        text = self._text_per_enllac(nota)
+        if text is None:
+            return []
+        if mode == sg.SECCIO:
+            return [sg.suggeriment(t, "", ("s", p), valor=seccions.per_enllac(t), nivell=n)
+                    for p, n, t in seccions.titols(text) if seccions.per_enllac(t)]
+        return [sg.suggeriment(paragraf or f"^{id_}", f"^{id_}", ("b", p), valor=id_,
+                               cerca=f"{id_} {paragraf}")
+                for p, id_, paragraf in seccions.blocs(text)]
+
+    def _text_per_enllac(self, nota: str) -> str | None:
+        """El text del document on porta `[[nota]]` escrit al document obert (el de l'editor si
+        és aquest o `nota` és buit; si no, el del projecte o del disc), o None."""
+        actual = self.element
+        if actual is None or isinstance(actual, FitxerConsultat):
+            return None
+        if not nota.strip():
+            return self.editor.text_cru()
+        nota_vault = actual.cami if isinstance(actual, vlt.NotaVault) else None
+        desti = self._destinacio(nota, nota_vault, refresca=False)
+        if desti is None:
+            return None
+        cami = desti.cami if isinstance(desti, Element) else Path(desti)
+        if cami == actual.cami:
+            return self.editor.text_cru()
+        if isinstance(desti, Element):
+            return desti.document.text()
+        if vlt.tipus_de(cami) != vlt.NOTA:
+            return None
+        try:
+            return cami.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
 
     def enllac_suggerit(self, s: "sg.Suggeriment", nomes_desti: bool = False) -> str | None:
         """El que s'escriu entre `[[` i `]]` en triar `s`: el nom més curt que, escrit al

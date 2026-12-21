@@ -2,7 +2,10 @@
 
 import unittest
 
-from noto.nucli.suggeriments import APROXIMAT, COMENCA, CONTE, PARAULA, Context, _grup, context, filtra, suggeriment
+from noto.nucli import seccions
+from noto.nucli.suggeriments import (
+    APROXIMAT, BLOC, COMENCA, CONTE, PARAULA, SECCIO, Context, _grup, context, filtra, suggeriment,
+)
 
 
 def noms(llista):
@@ -24,7 +27,15 @@ class Context_(unittest.TestCase):
         self.assertIsNone(context("Sense res", 5))
         self.assertIsNone(context("[[Mar]] i", 9))  # ja tancat
         self.assertIsNone(context("[[Mar|te", 8))  # s'escriu el text visible
-        self.assertIsNone(context("[[Mar#Tí", 8))  # s'escriu la secció
+        self.assertIsNone(context("[[Mar#A#B", 9))  # niat: no
+        self.assertIsNone(context("[[##Tí", 6))  # a tot arreu: no
+        self.assertIsNone(context("[[^^bl", 6))
+
+    def test_titol_i_bloc(self):
+        self.assertEqual(context("[[Mar#Tí", 8), Context(6, 8, "Tí", False, False, SECCIO, "Mar"))
+        self.assertEqual(context("[[#Tí]]", 5), Context(3, 5, "Tí", True, False, SECCIO, ""))
+        self.assertEqual(context("[[Mar#^ab|t]]", 9), Context(7, 9, "ab", True, True, BLOC, "Mar"))
+        self.assertEqual(context("[[#^]]", 4), Context(4, 4, "", True, False, BLOC, ""))
 
 
 class Filtra(unittest.TestCase):
@@ -67,3 +78,26 @@ class Filtra(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TitolsIBlocs(unittest.TestCase):
+    TEXT = ("---\ntitol: x\n---\n\n# Primer\n\nUn paràgraf. ^abc\n\n## Segon [nota]\n\n"
+            "```\n# no\n```\n\nUna llista\nde dues línies\n^de-dues\n\n### Tercer\n")
+
+    def test_titols(self):
+        self.assertEqual([(n, t) for _p, n, t in seccions.titols(self.TEXT)],
+                         [(1, "Primer"), (2, "Segon [nota]"), (3, "Tercer")])
+        self.assertEqual(seccions.per_enllac("Segon [nota] | a#b"), "Segon nota a b")
+
+    def test_blocs(self):
+        blocs = seccions.blocs(self.TEXT)
+        self.assertEqual([(i, t) for _p, i, t in blocs], [("abc", "Un paràgraf."), ("de-dues", "Una llista de dues línies")])
+        for p, i, _t in blocs:
+            self.assertEqual(seccions.posicio(self.TEXT, "^" + i), p)
+
+    def test_en_l_ordre_del_text(self):
+        c = [suggeriment("Primer", "", ("s", 1)), suggeriment("Segon", "", ("s", 2)),
+             suggeriment("Tercer apartat", "", ("s", 3)), suggeriment("Apartat", "", ("s", 4))]
+        self.assertEqual(noms(filtra(c, "", alfabetic=False)), ["Primer", "Segon", "Tercer apartat", "Apartat"])
+        # amb text, per grups i en l'ordre del text dins de cada grup
+        self.assertEqual(noms(filtra(c, "apa", alfabetic=False)), ["Apartat", "Tercer apartat"])

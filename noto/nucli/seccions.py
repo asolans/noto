@@ -13,7 +13,7 @@ import re
 from .document import Document
 from .marques import zones
 
-_RE_CAPCALERA = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", re.M)
+_RE_CAPCALERA = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", re.M)
 _RE_BLOC = re.compile(r"(?:^|[ \t])\^([A-Za-z0-9-]+)[ \t]*$", re.M)
 _RE_TRETS = re.compile(r"[#|^:%\[\]]")
 
@@ -26,8 +26,47 @@ def capcaleres(text: str) -> list[tuple[int, str]]:
     """(posició al text, títol) de cada capçalera, en ordre."""
     doc = Document.de_text(text)
     cos, z = doc.cos, zones(doc.cos)
-    return [(doc.desplacament + m.start(), m.group(1).strip())
+    return [(p, t) for p, _n, t in titols(text)]
+
+
+def titols(text: str) -> list[tuple[int, int, str]]:
+    """(posició al text, nivell, títol) de cada capçalera, en ordre."""
+    doc = Document.de_text(text)
+    cos, z = doc.cos, zones(doc.cos)
+    return [(doc.desplacament + m.start(), len(m.group(1)), m.group(2).strip())
             for m in _RE_CAPCALERA.finditer(cos) if z.a(m.start()) is None]
+
+
+def per_enllac(titol: str) -> str:
+    """El títol tal com es pot escriure a `[[nota#…]]`: sense els caràcters que trencarien
+    l'enllaç (`# | ^ [ ]`), que tampoc compten en comparar-lo (`normalitza`)."""
+    return " ".join(re.sub(r"[#|^\[\]]", " ", titol).split())
+
+
+def blocs(text: str) -> list[tuple[int, str, str]]:
+    """(posició al text, id, text del paràgraf sense l'id) de cada bloc amb `^id`, en ordre."""
+    doc = Document.de_text(text)
+    cos, z = doc.cos, zones(doc.cos)
+    sortida = []
+    for m in _RE_BLOC.finditer(cos):
+        if z.a(m.start(1)) is not None:
+            continue
+        inici = _inici_del_bloc(cos, m.start())
+        paragraf = cos[inici:m.start()].strip()
+        sortida.append((doc.desplacament + inici, m.group(1), " ".join(paragraf.split())))
+    return sortida
+
+
+def _inici_del_bloc(cos: str, final: int) -> int:
+    """On comença el paràgraf del `^id` que hi ha a `final` (el d'abans, si l'id és sol en una línia)."""
+    linia = cos.rfind("\n", 0, final) + 1
+    fi = linia
+    if not cos[linia:final].strip():  # l'id sol en una línia: és del bloc d'abans
+        fi = max(0, linia - 1)
+        while fi > 0 and cos[fi - 1] == "\n":
+            fi -= 1
+    inici = cos.rfind("\n\n", 0, fi)
+    return 0 if inici < 0 else inici + 2
 
 
 def posicio(text: str, seccio: str) -> int | None:
@@ -58,12 +97,5 @@ def _bloc(text: str, id_: str) -> int | None:
     for m in _RE_BLOC.finditer(cos):
         if m.group(1).casefold() != id_.casefold() or z.a(m.start(1)) is not None:
             continue
-        linia = cos.rfind("\n", 0, m.start()) + 1
-        fi = linia
-        if not cos[linia:m.start()].strip():  # l'id sol en una línia: és del bloc d'abans
-            fi = max(0, linia - 1)
-            while fi > 0 and cos[fi - 1] == "\n":
-                fi -= 1
-        inici = cos.rfind("\n\n", 0, fi)
-        return doc.desplacament + (0 if inici < 0 else inici + 2)
+        return doc.desplacament + _inici_del_bloc(cos, m.start())
     return None

@@ -628,7 +628,9 @@ Son cifras de un ordenador actual; en uno más modesto, o en Windows, todo va al
   escrito, después los que tienen una palabra que empieza así, los que lo contienen y los que
   tienen las letras en orden), y dentro de cada grupo por orden alfabético. Los alias aparecen
   como una entrada más. ↑ y ↓ eligen; **Intro** o **Tab** escriben el enlace; **Mayús+Intro**
-  deja lo escrito; **Esc** cierra la lista.
+  deja lo escrito; **Esc** cierra la lista. Después de `#` (`[[nota#`, o `[[#` para la misma
+  nota) aparecen los títulos de la nota, en el orden del texto y sangrados por nivel, y después
+  de `#^`, los párrafos que ya tienen un `^id`.
 - **Ctrl+clic** sobre un enlace (o *Ir → Seguir el enlace* con el cursor encima) abre
   adonde lleva: un capítulo, una ficha o una nota del vault, en el editor; un PDF o una
   imagen, en el panel de consulta; un documento de office, con el programa del sistema.

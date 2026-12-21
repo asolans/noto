@@ -9551,6 +9551,39 @@ class SuggerimentsEnllac(BaseVault):
         QTest.keyClick(e, Qt.Key.Key_Return)
         self.assertEqual(self.final(), "[[foto.png]]")
 
+    def test_titols_del_mateix_document(self):
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), " [[#")
+        self.assertEqual(self.llista(), ["Lorem ipsum", "Dolor sit amet", "Consectetur"])  # l'ordre del text
+        niv = [e.llista_suggeriments.item(i).data(Qt.ItemDataRole.UserRole).nivell for i in range(3)]
+        self.assertEqual(niv, [1, 3, 3])
+        QTest.keyClicks(e, "cons")
+        self.assertEqual(self.llista(), ["Consectetur"])
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertTrue(self.final().endswith(" [[#Consectetur]]"))
+
+    def test_titols_i_blocs_d_una_altra_nota(self):
+        self.tria()
+        (self.vault / "Fonts/Llibre.md").write_text(
+            "# Llibre\n\nText de la nota. ^cita-1\n\n## Capítol | primer\n\nUn altre paràgraf\n^cita-2\n",
+            encoding="utf-8", newline="\n")
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), " [[Llibre")
+        self.assertEqual(self.llista(), ["Llibre"])
+        QTest.keyClicks(e, "#")  # passa als títols de la nota escrita
+        self.assertEqual(self.llista(), ["Llibre", "Capítol | primer"])
+        QTest.keyClick(e, Qt.Key.Key_Down)
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertTrue(self.final().endswith(" [[Llibre#Capítol primer]]"))  # sense el `|`
+        QTest.keyClicks(e, " [[Llibre#^")
+        self.assertEqual(self.llista(), ["Text de la nota.", "Un altre paràgraf"])
+        QTest.keyClicks(e, "2")
+        self.assertEqual(self.llista(), ["Un altre paràgraf"])  # per l'id
+        QTest.keyClick(e, Qt.Key.Key_Tab)
+        self.assertTrue(self.final().endswith(" [[Llibre#^cita-2]]"), self.final())
+        QTest.keyClicks(e, " [[No hi es#")
+        self.assertEqual(self.llista(), [])
+
     def test_a_la_capcalera_no(self):
         e = self.f.editor
         self.assertTrue(self.f.obre_element(self.capitol("10-lorem-ipsum.md")))

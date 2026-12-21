@@ -740,14 +740,14 @@ class Editor(QPlainTextEdit):
         )
         self.cursorPositionChanged.connect(self._cursor_mogut)
         # Suggeriments d'enllaços en escriure `[[` (§6 ter). La finestra posa d'on es tria
-        # (els candidats i les claus dels documents oberts darrerament, del més recent al més
-        # antic) i el destí que s'escriu per a un suggeriment (amb `amb_resta`, només el nom:
-        # darrere ja hi ha `|` o `#`).
-        self.suggeriments: Callable[[], tuple[list, list]] | None = None
+        # (per al mode i el document del `#`: els candidats i les claus dels documents oberts
+        # darrerament, del més recent al més antic) i el destí que s'escriu per a un document
+        # (amb `amb_resta`, només el nom: darrere ja hi ha `|` o `#`).
+        self.suggeriments: Callable[[str, str], tuple[list, list]] | None = None
         self.enllac_suggerit: Callable[[object, bool], str | None] | None = None
         self.llista_suggeriments = LlistaSuggeriments(self.viewport())
         self.llista_suggeriments.itemClicked.connect(lambda _i: self._tria_suggeriment())
-        self._candidats_sugg: tuple[list, list] | None = None
+        self._candidats_sugg: tuple[tuple, list, list] | None = None  # ((mode, nota), candidats, recents)
         self.verticalScrollBar().valueChanged.connect(
             lambda: self.llista_suggeriments.isHidden() or self.actualitza_suggeriments())
         # Després d'un canvi al text, no des de dins del senyal (es toca la maquetació).
@@ -2023,10 +2023,11 @@ class Editor(QPlainTextEdit):
         if ctx is None:
             self.tanca_suggeriments()
             return
-        if self._candidats_sugg is None:
-            self._candidats_sugg = self.suggeriments()
-        candidats, recents = self._candidats_sugg
-        trobats = sg.filtra(candidats, ctx.text, recents)
+        clau = (ctx.mode, ctx.nota)
+        if self._candidats_sugg is None or self._candidats_sugg[0] != clau:
+            self._candidats_sugg = (clau, *self.suggeriments(ctx.mode, ctx.nota))
+        _clau, candidats, recents = self._candidats_sugg
+        trobats = sg.filtra(candidats, ctx.text, recents, alfabetic=ctx.mode == sg.NOTA)
         if not trobats:
             llista.hide()
             return
@@ -2042,13 +2043,17 @@ class Editor(QPlainTextEdit):
         self._candidats_sugg = None  # la propera vegada, amb els documents d'aleshores
 
     def _tria_suggeriment(self) -> bool:
-        """Escriu el destí del suggeriment triat entre `[[` i `]]` (els tanca si no hi eren) i
+        """Escriu el destí del suggeriment triat (el document, el títol o l'id del bloc) on
+        s'escrivia, entre `[[` i `]]` (els tanca si no hi eren) i
         deixa el cursor darrere de l'enllaç. Un sol pas de desfer."""
         s, ctx = self.llista_suggeriments.triat(), self._context_suggeriments()
         self.tanca_suggeriments()
         if s is None or ctx is None:
             return False
-        desti = (self.enllac_suggerit(s, ctx.amb_resta) if self.enllac_suggerit is not None else None) or s.nom
+        if s.valor:  # un títol o un bloc
+            desti = s.valor
+        else:
+            desti = (self.enllac_suggerit(s, ctx.amb_resta) if self.enllac_suggerit is not None else None) or s.nom
         cursor = self.textCursor()
         inici = cursor.block().position()
         cursor.beginEditBlock()
