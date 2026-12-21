@@ -6801,7 +6801,8 @@ class VisorAlPanell(BaseFinestra):
         v.selecciona(None, None)
         self.assertTrue(segueix("[[Text.pdf#page=3&text=no hi és]]"))
         self.assertFalse(v.te_seleccio())
-        self.assertEqual(v.posicio()[0], 2)
+        barra = v.desplacament.verticalScrollBar()  # la darrera: a dalt, o tan avall com es pugui
+        self.assertTrue(v.posicio()[0] == 2 or barra.value() == barra.maximum())
         self.assertIn("no és a la pàgina 3", missatges[-1])
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
