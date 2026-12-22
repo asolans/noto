@@ -8,6 +8,7 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 
 - `noto/nucli/`: model, format i fitxers, sense interfície. `noto/cli.py`: línia d'ordres. `noto/ui/`: interfície Qt (PySide6), que només depèn del nucli.
 - `01 - Format.md`: les regles concretes del format. Les marcades **(provisional)** s'han de contrastar amb Fàbula real.
+- `03 - Recerca amb plantilles.md`: el manual del sistema de plantilles de recerca històrica (convencions de capçalera, ús, consultes i carpetes dinàmiques), amb exemples del vault Holanda. Un canvi a les consultes, les carpetes dinàmiques o les plantilles del vault s'hi ha de reflectir.
 - `proves/dades/fabula-lorem/`: projecte de prova, generat per `proves/eines/genera_fabula_lorem.py`. Els seus bytes són part de les proves (`.gitattributes` hi desactiva la conversió de salts de línia): si es canvia, es regenera amb l'script.
 - Entorn: `.venv/` amb PySide6 (`python3 -m venv .venv && .venv/bin/pip install -e .[gui]`).
 - Proves: `.venv/bin/python -m unittest discover -s proves -t .` (sense PySide6, les de la interfície se salten).
