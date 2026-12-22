@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -3020,6 +3021,17 @@ class CompilacioUI(BaseFinestra):
         self.assertNotIn("# Pròleg", text)  # el títol és a les metadades
         self.assertNotIn("Lorem ipsum dolor sit amet, consectetur", text)  # només aquest capítol
         self.assertEqual(c.cami.read_bytes(), abans)
+
+    @unittest.skipIf(shutil.which("pandoc") is None, "pandoc no hi és")
+    def test_exporta_pdf_sense_motor(self):
+        """Sense LaTeX (Flatpak, Windows), el PDF el fa Qt amb l'HTML de pandoc."""
+        from noto.nucli import compilacio as comp
+        self.f.obre_element(self.capitol("5-proleg.md"))
+        desti = self.tmp / "proleg.pdf"
+        self.f.demana_exportacio = lambda e: (comp.Opcions(), desti)
+        with mock.patch.object(comp, "motor_pdf", return_value=None):
+            self.assertTrue(self.f.exporta_document())
+        self.assertTrue(desti.read_bytes().startswith(b"%PDF"))
 
     def test_exporta_des_del_panell_de_consulta(self):
         """Botó dret del panell (lectura i text): el document del panell, no el de l'editor."""

@@ -112,6 +112,7 @@ from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .paleta import Entrada, Paleta
+from .pdf import pdf_de_html
 from .pi import VigilantPi
 from .posicions import Posicions
 from .vaults import Vaults
@@ -4257,7 +4258,7 @@ class FinestraPrincipal(QMainWindow):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # pandoc, amb el llibre gran, triga ~1 s
         try:
             resultat = comp.compila(self.projecte, opcions, capitols)
-            comp.exporta(resultat, desti)
+            comp.exporta(resultat, desti, pdf_de_html=pdf_de_html)
         except (comp.ErrorExportacio, OSError) as e:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, _("No s'ha pogut compilar"), str(e))
@@ -4323,7 +4324,7 @@ class FinestraPrincipal(QMainWindow):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             resultat = comp.compila_document(element, opcions, self.projecte)
-            comp.exporta(resultat, desti)
+            comp.exporta(resultat, desti, pdf_de_html=pdf_de_html)
         except (comp.ErrorExportacio, OSError) as e:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, _("No s'ha pogut exportar"), str(e))

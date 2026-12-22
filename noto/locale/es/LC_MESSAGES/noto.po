@@ -418,6 +418,10 @@ msgid "cal pandoc per exportar en aquest format"
 msgstr "se necesita pandoc para exportar en este formato"
 
 #: noto/nucli/compilacio.py
+msgid "per fer un PDF cal un motor de PDF (LaTeX, typst, WeasyPrint…) i no n'hi ha cap; exporta en un altre format o instal·la'n un"
+msgstr "para hacer un PDF hace falta un motor de PDF (LaTeX, typst, WeasyPrint…) y no hay ninguno; exporta en otro formato o instala uno"
+
+#: noto/nucli/compilacio.py
 #, python-brace-format
 msgid "pandoc ha acabat amb {}"
 msgstr "pandoc ha terminado con {}"

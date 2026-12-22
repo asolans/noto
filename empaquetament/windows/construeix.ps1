@@ -7,13 +7,16 @@
 # Inno Setup 6 és opcional: https://jrsoftware.org/isinfo.php
 # Hunspell (el corrector) es baixa de MSYS2 la primera vegada (hunspell.py).
 # pandoc (per compilar a .docx, .odt, .epub…) es baixa de GitHub la primera
-# vegada, es comprova i va dins del paquet, a dist\noto\pandoc\.
+# vegada, es comprova i va dins del paquet, a dist\noto\pandoc\. Typst (el motor
+# de PDF de pandoc) igual, a dist\noto\typst\.
 
 $ErrorActionPreference = "Stop"
 # La mateixa versió que el Flatpak (empaquetament/flatpak/io.github.asolans.Noto.yml). Per
 # canviar-la cal canviar també el SHA-256, que GitHub publica a la pàgina de la versió.
 $PandocVersio = "3.13"
 $PandocSha256 = "23e1f2e978a3df80db8bf65c9c59534f41a23140480cfb4f783a882ab7dc6a4e"
+$TypstVersio = "0.15.1"
+$TypstSha256 = "19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 
 Write-Host "== Entorn virtual"
@@ -67,6 +70,30 @@ Get-ChildItem $exe.DirectoryName -File | Where-Object { $_.Name -match "^(COPYIN
 $versioPandoc = & dist\noto\pandoc\pandoc.exe --version
 if ($LASTEXITCODE -ne 0) { throw "pandoc no funciona" }
 $versioPandoc | Select-Object -First 1
+
+Write-Host "== Typst $TypstVersio"
+$zipTypst = "build\typst-$TypstVersio-x86_64-pc-windows-msvc.zip"
+if (-not (Test-Path $zipTypst)) {
+    New-Item -ItemType Directory -Force build | Out-Null
+    Invoke-WebRequest "https://github.com/typst/typst/releases/download/v$TypstVersio/typst-x86_64-pc-windows-msvc.zip" -OutFile $zipTypst -UseBasicParsing
+}
+if ((Get-FileHash $zipTypst -Algorithm SHA256).Hash -ne $TypstSha256) {
+    Remove-Item $zipTypst
+    throw "El zip de Typst no és el que s'esperava (SHA-256)"
+}
+$tmpTypst = "build\typst-zip"
+if (Test-Path $tmpTypst) { Remove-Item -Recurse -Force $tmpTypst }
+Expand-Archive $zipTypst -DestinationPath $tmpTypst -Force
+$exe = Get-ChildItem $tmpTypst -Recurse -Filter typst.exe | Select-Object -First 1
+if (-not $exe) { throw "El zip de Typst no porta typst.exe" }
+New-Item -ItemType Directory -Force dist\noto\typst | Out-Null
+# Typst és Apache-2.0: la llicència i l'avís van amb el binari.
+Copy-Item $exe.FullName dist\noto\typst\
+Get-ChildItem $exe.DirectoryName -File | Where-Object { $_.Name -match "^(LICENSE|NOTICE)" } |
+    Copy-Item -Destination dist\noto\typst\
+$versioTypst = & dist\noto\typst\typst.exe --version
+if ($LASTEXITCODE -ne 0) { throw "Typst no funciona" }
+$versioTypst | Select-Object -First 1
 
 Write-Host "== Prova d'arrencada"
 $p = Start-Process -FilePath "dist\noto\noto.exe" -ArgumentList "--prova-arrencada" -Wait -PassThru

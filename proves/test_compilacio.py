@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from noto import cli
@@ -184,6 +185,31 @@ class Projecte_(AmbProjecte):
         self.assertIn("<hr", html)  # el separador d'escenes
         self.assertIn('lang="ca"', html)
 
+    def test_motor_pdf(self):
+        self.assertEqual(comp.motor_pdf(lambda m: None), None)
+        self.assertEqual(comp.motor_pdf(lambda m: m if m in ("pdflatex", "typst") else None), "typst")
+        self.assertEqual(comp.motor_pdf(lambda m: m if m in ("pdflatex", "tectonic") else None), "pdflatex")
+        self.assertEqual(comp.motor_pdf(lambda m: m if m in ("xelatex", "pdflatex") else None), "xelatex")
+
+    @unittest.skipIf(comp.pandoc() is None, "pandoc no hi és")
+    def test_pdf_sense_motor(self):
+        """Sense motor de PDF, pandoc fa HTML i `pdf_de_html` el desa; sense aquesta funció, no es pot."""
+        r = comp.compila(Projecte.obre(FABULA_LOREM), comp.Opcions(salt_de_pagina=True))
+        with self.assertRaises(comp.ErrorExportacio):
+            comp.exporta(r, self.tmp / "sortida.pdf", motor=None)
+        rebut = {}
+
+        def pdf_de_html(html, desti):
+            rebut["html"] = html
+            Path(desti).write_bytes(b"%PDF")
+
+        desti = comp.exporta(r, self.tmp / "sortida.pdf", motor=None, pdf_de_html=pdf_de_html)
+        self.assertEqual(desti.read_bytes(), b"%PDF")
+        self.assertIn('<h1 class="title">Lorem ipsum</h1>', rebut["html"])
+        self.assertIn('lang="ca"', rebut["html"])
+        self.assertIn("page-break-before: always", rebut["html"])
+        self.assertNotIn("<style", rebut["html"])
+
     def test_linia_d_ordres(self):
         self.capitols("U TODO.\n")
         desti = self.tmp / "sortida.md"
@@ -247,6 +273,7 @@ class Projecte_(AmbProjecte):
         self.assertNotIn("w:br", html)  # els blocs dels altres formats no hi surten
         self.assertNotIn("newpage", html)
 
+
 class PandocDelPaquet(unittest.TestCase):
     """El paquet de Windows porta pandoc a `pandoc/`, al costat de l'executable."""
 
@@ -274,6 +301,18 @@ class PandocDelPaquet(unittest.TestCase):
         sys.frozen, sys.executable = True, str(self.dir / "noto.exe")
         import shutil
         self.assertEqual(comp.pandoc(), shutil.which("pandoc"))
+
+    def test_typst_del_paquet(self):
+        """Typst, a `typst/`: al costat de l'executable (Windows) o del codi (`.deb`)."""
+        propi = self.dir / "typst" / ("typst.exe" if os.name == "nt" else "typst")
+        propi.parent.mkdir()
+        propi.write_bytes(b"")
+        sys.frozen, sys.executable = True, str(self.dir / "noto.exe")
+        self.assertEqual(comp.typst(), str(propi))
+        self.assertEqual(comp.motor_pdf(), str(propi))
+        sys.frozen = False
+        with mock.patch.object(comp, "__file__", str(self.dir / "noto" / "nucli" / "compilacio.py")):
+            self.assertEqual(comp.typst(), str(propi))
 
 
 if __name__ == "__main__":

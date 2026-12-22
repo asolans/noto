@@ -50,6 +50,7 @@ SALT_DE_PAGINA = "\n\n".join([
     "```{=openxml}\n<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>\n```",
     "```{=opendocument}\n<text:p text:style-name=\"Pagebreak\"/>\n```",
     "```{=latex}\n\\newpage\n```",
+    "```{=typst}\n#pagebreak()\n```",
     "```{=html}\n<div style=\"break-before: page; page-break-before: always;\"></div>\n```",
 ])
 _ESTIL_SALT_ODT = (
@@ -539,6 +540,51 @@ def pandoc() -> str | None:
     return shutil.which("pandoc")
 
 
+# Els motors de PDF de pandoc, en l'ordre en què es proven. Typst va dins dels paquets
+# (Flatpak, Windows i `.deb`: `typst()`); els altres, si l'usuari en té algun. Sense cap,
+# el PDF el fa Qt (`exporta(..., pdf_de_html=…)`, `noto/ui/pdf.py`) a partir de l'HTML.
+MOTORS_PDF = ("typst", "lualatex", "xelatex", "pdflatex", "tectonic", "weasyprint", "wkhtmltopdf")
+
+# L'HTML que pandoc dona quan el PDF el fa Qt: el títol i l'autor (de la capçalera de
+# `_capcalera_pandoc`) i el text, sense els estils de pandoc, que Qt no entén.
+_PLANTILLA_HTML_PDF = """<html lang="$lang$"><head><meta charset="utf-8"/><title>$pagetitle$</title></head><body>
+$if(title)$<h1 class="title">$title$</h1>
+$endif$$for(author)$<p class="author">$author$</p>
+$endfor$$body$
+</body></html>
+"""
+
+
+def _propi(nom: str) -> Path | None:
+    """Un programa que va dins del paquet, a la carpeta `<nom>/` del costat de
+    l'executable (Windows, PyInstaller) o del codi de Noto (`.deb`, `/usr/lib/noto/`)."""
+    exe = nom + (".exe" if os.name == "nt" else "")
+    carpetes = [Path(__file__).resolve().parents[2]]
+    if getattr(sys, "frozen", False):
+        carpetes.insert(0, Path(sys.executable).parent)
+    for carpeta in carpetes:
+        if (cami := carpeta / nom / exe).is_file():
+            return cami
+    return None
+
+
+def typst() -> str | None:
+    """El camí de Typst: el del paquet, si n'hi ha, i si no el del PATH (Flatpak)."""
+    propi = _propi("typst")
+    return str(propi) if propi else shutil.which("typst")
+
+
+def motor_pdf(troba: Callable[[str], str | None] = shutil.which) -> str | None:
+    """El primer motor de PDF de pandoc que hi ha (el camí, per a Typst), o None."""
+    for motor in MOTORS_PDF:
+        if motor == "typst" and troba is shutil.which:
+            if cami := typst():
+                return cami
+        elif troba(motor):
+            return motor
+    return None
+
+
 # A Windows, sense això s'obriria una finestra de consola mentre pandoc treballa.
 _SENSE_FINESTRA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -567,11 +613,17 @@ def _referencia_odt(cami_pandoc: str, carpeta: Path) -> Path:
     return desti
 
 
-def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> Path:
+def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True,
+            pdf_de_html: Callable[[str, Path], None] | None = None,
+            motor: str | None | bool = True) -> Path:
     """Desa el text compilat a `desti`; el format és el de l'extensió.
 
     Si no és `.md`, el converteix pandoc. Les marques tipogràfiques ja són al
     text, i per això no es demana a pandoc que en faci (`-smart`).
+
+    Un PDF el fa pandoc amb el `motor` de PDF (`True`, el que trobi `motor_pdf`). Si no
+    n'hi ha cap, pandoc en fa HTML i `pdf_de_html(html, desti)` el desa com a PDF; sense
+    aquesta funció, no es pot.
     """
     desti = Path(desti)
     format_ = desti.suffix.lower().lstrip(".")
@@ -590,6 +642,16 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
         raise ErrorExportacio(_("ja existeix: {}").format(desti))
     entrada = "markdown-smart" + ("-strikeout-subscript" if resultat.marques else "")
     ordre = [cami_pandoc, "--from", entrada, "--standalone", "--output", str(desti)]
+    if format_ == "pdf":
+        motor = motor_pdf() if motor is True else motor
+        if motor:
+            ordre += ["--pdf-engine", motor]
+        elif pdf_de_html is None:
+            raise ErrorExportacio(_(
+                "per fer un PDF cal un motor de PDF (LaTeX, typst, WeasyPrint…) i no n'hi ha cap; "
+                "exporta en un altre format o instal·la'n un"))
+        else:
+            return _pdf_amb_html(cami_pandoc, entrada, resultat, desti, pdf_de_html)
     with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
         if format_ == "odt" and resultat.salts_de_pagina:
             ordre += ["--reference-doc", str(_referencia_odt(cami_pandoc, Path(temporal)))]
@@ -602,4 +664,25 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True) -> 
             raise ErrorExportacio(str(e)) from e
     if r.returncode != 0:
         raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or _("pandoc ha acabat amb {}").format(r.returncode))
+    return desti
+
+
+def _pdf_amb_html(cami_pandoc: str, entrada: str, resultat: Resultat, desti: Path,
+                  pdf_de_html: Callable[[str, Path], None]) -> Path:
+    """El PDF sense motor: pandoc en fa HTML (amb `_PLANTILLA_HTML_PDF`) i `pdf_de_html`
+    el desa a `desti`."""
+    with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
+        plantilla = Path(temporal) / "pdf.html"
+        plantilla.write_text(_PLANTILLA_HTML_PDF, encoding="utf-8", newline="\n")
+        try:
+            r = subprocess.run(
+                [cami_pandoc, "--from", entrada, "--to", "html5", "--standalone", "--template", str(plantilla)],
+                input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
+                creationflags=_SENSE_FINESTRA,
+            )
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise ErrorExportacio(str(e)) from e
+    if r.returncode != 0:
+        raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or _("pandoc ha acabat amb {}").format(r.returncode))
+    pdf_de_html(r.stdout.decode("utf-8", "replace"), desti)
     return desti

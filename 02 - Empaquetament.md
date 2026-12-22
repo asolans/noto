@@ -110,8 +110,9 @@ flatpak run io.github.asolans.Noto --prova-arrencada
 - Runtime `org.freedesktop.Platform` 26.08, no el de KDE: les rodes oficials de PySide6 ja porten Qt, i així no depenem del ritme del runtime de KDE.
 - Permisos: Wayland amb X11 de reserva, GPU, **tot el sistema de fitxers** (`--filesystem=host`, des de la 0.5; abans, la carpeta personal) i, per al terminal, `org.freedesktop.Flatpak` (vegeu més avall), i per mostrar un fitxer al gestor de fitxers, `org.freedesktop.FileManager1` (sense, només s'obre la carpeta). Els projectes i els vaults poden ser a qualsevol lloc, també en un disc extern, i Noto els ha de llegir sencers; amb el portal de fitxers només veuria el que s'obre un per un. No té xarxa (P11).
 - **pandoc** va dins del paquet (mòdul `pandoc`, el binari estàtic oficial, 3.13): el runtime no en porta i el del sistema no es veu des del Flatpak, i sense ell la compilació només pot fer `.md`. Per canviar-ne la versió cal canviar l'URL i el `sha256` (el publica GitHub a la pàgina de la versió). pandoc és GPL-2.0-or-later; va com un programa a part que Noto crida, però s'ha de tenir en compte quan es decideixi la llicència. *Verificat el 2026-11-22: compila a docx, odt, epub i html.*
+- **Typst** (mòdul `typst`, el binari estàtic oficial, 0.15.1, Apache-2.0; afegit el 2026-12-22) és el motor de PDF de pandoc (`01 - Format.md`, §13): sense, el PDF el fa Qt, sense partició de mots. Uns 56 MB instal·lat (17 MB comprimit). Per canviar-ne la versió cal canviar l'URL i el `sha256` (GitHub el dona a la pàgina de la versió); els `.deb` els llegeixen d'aquí. `--prova-arrencada` diu `typst` si el troba i `sense typst` si no.
 - **pypdfium2** (mòdul `pypdfium2`, la roda oficial de x86_64) per veure els PDF al panell de consulta. Per canviar-ne la versió cal canviar l'URL i el `sha256` (els dona PyPI). A PyInstaller hi entra sol (`pyproject.toml`, `[gui]`, i els hooks de `pyinstaller-hooks-contrib`). `--prova-arrencada` diu `pdf` si el visor el pot fer servir i `sense pdf` si no.
-- Ocupa uns 416 MB instal·lat: 247 MB sense pandoc, perquè PySide6-Essentials porta mòduls que no fem servir (QML, Quick), i la resta és pandoc. Es pot reduir més endavant amb més `cleanup`.
+- Ocupa uns 416 MB instal·lat, més uns 56 MB de Typst (des del 2026-12-22): 247 MB sense pandoc, perquè PySide6-Essentials porta mòduls que no fem servir (QML, Quick), i la resta és pandoc. Es pot reduir més endavant amb més `cleanup`.
 - Només x86_64. Per a aarch64 cal afegir les rodes d'aquesta arquitectura.
 - **Obre un terminal aquí** (botó dret de l'arbre, `noto/ui/terminal.py`) obre el terminal de l'ordinador amb `flatpak-spawn --host`, que necessita `--talk-name=org.freedesktop.Flatpak`. Aquest permís deixa executar qualsevol programa fora del paquet; el manifest el porta des del 2026-11-28 (decidit amb l'usuari), i Flathub l'hauria de justificar o demanar-ne la retirada. Un paquet anterior no el té: Noto diu com donar-lo (`flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.asolans.Noto`).
 
@@ -127,7 +128,7 @@ noto-gui --prova-arrencada
 ```
 
 - **Qt i PySide6 són els de Debian** (`Depends`: `python3-pyside6.qtcore`, `.qtgui`, `.qtwidgets`, `.qtsvg` i `.qtdbus`, 6.8 o posteriors, i `libhunspell-1.7-0`; `Recommends`: `hunspell-ca`, `hunspell-es` i `pandoc`). Un mòdul de Qt nou que faci servir Noto s'ha d'afegir als `Depends` del guió.
-- **Dins del paquet**: el codi de Noto (el que és a git) i **pypdfium2**, que Debian no té, a `/usr/lib/noto/`, fora de `dist-packages` perquè no topi amb cap paquet de Python del sistema. La roda de pypdfium2 és la del manifest del Flatpak: el guió en llegeix l'URL i el `sha256`, i per canviar-ne la versió només cal canviar el manifest. Per pypdfium2 el paquet és `amd64` i no `all`: fa uns 4 MB (14 MB instal·lat).
+- **Dins del paquet**: el codi de Noto (el que és a git) i **pypdfium2**, que Debian no té, a `/usr/lib/noto/`, fora de `dist-packages` perquè no topi amb cap paquet de Python del sistema. També **Typst**, el motor de PDF, a `/usr/lib/noto/typst/typst` (Debian no en té paquet): el binari del manifest del Flatpak, amb la seva llicència a `/usr/share/doc/noto/typst/`; fa que el paquet passi d'uns 4 MB a uns 21. La roda de pypdfium2 és la del manifest del Flatpak: el guió en llegeix l'URL i el `sha256`, i per canviar-ne la versió només cal canviar el manifest. Per pypdfium2 el paquet és `amd64` i no `all`: fa uns 4 MB (14 MB instal·lat).
 - `/usr/bin/noto` i `/usr/bin/noto-gui` són el Python del sistema (`python3 -P`) amb `/usr/lib/noto` davant. En instal·lar-lo es compilen els `.py` (`postinst`) i en treure'l s'esborra la memòria cau (`prerm`).
 - També porta el `.desktop`, la icona, el metainfo (amb la versió local, si n'hi ha), la llicència i `copyright` amb les de pypdfium2 i PDFium.
 - `Maintainer` és el nom i el correu de `git config`; es pot canviar amb `NOTO_RESPONSABLE="Nom <correu>"`.
@@ -173,9 +174,11 @@ El guió:
 1. crea `.venv-windows`;
 2. passa les proves;
 3. fa l'executable;
-4. hi posa Hunspell (vegeu *Corrector*) i pandoc (vegeu sota);
+4. hi posa Hunspell (vegeu *Corrector*), pandoc i Typst (vegeu sota);
 5. comprova que arrenca;
 6. si hi ha Inno Setup 6, fa `dist\instal-lador\noto-<versió>-windows-x64.exe`.
+
+**Typst** (el motor de PDF) va igual, a `dist\noto\typst\`, amb `LICENSE` i `NOTICE`: el zip oficial, de la mateixa versió que el Flatpak (`$TypstVersio` i `$TypstSha256`).
 
 **pandoc** va dins del paquet, a `dist\noto\pandoc\`, amb els fitxers de la seva llicència: el zip oficial de Windows, de la mateixa versió que el Flatpak (3.13). El guió el baixa de GitHub la primera vegada (`build\`), en comprova el SHA-256 i n'executa `--version`. Per canviar-ne la versió cal canviar `$PandocVersio` i `$PandocSha256` al guió. Noto (`compilacio.pandoc`) fa servir el del paquet abans que el del sistema, i el crida sense obrir cap finestra de consola.
 

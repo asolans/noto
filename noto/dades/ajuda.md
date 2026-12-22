@@ -690,7 +690,8 @@ rebutgen la marca on és el cursor. Tot es pot desfer amb Ctrl+Z.
 ## Compilar
 
 *Fitxer → Compila el manuscrit…* (Ctrl+Maj+X) fa un sol document amb els capítols que es
-marquen, en Markdown o, si hi ha pandoc, en Word, OpenDocument, EPUB, HTML o PDF. Les
+marquen, en Markdown o, si hi ha pandoc, en Word, OpenDocument, EPUB, HTML o PDF (amb Typst, que va amb
+Noto: parteix els mots segons l'idioma del projecte i posa les notes a peu de pàgina). Les
 marques de revisió s'accepten i les notes per a tu es treuen, tret que es marqui *Conserva
 les marques de revisió* o *Conserva les notes per a mi*: per a un document que ha de llegir
 qui t'ajuda a revisar. Les `#etiquetes` es deixen sense el `#` («va a #Delft» queda «va a

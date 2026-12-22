@@ -709,7 +709,8 @@ Ctrl+Alt+R aceptan o rechazan la marca donde está el cursor. Todo se puede desh
 ## Compilar
 
 *Archivo → Compilar el manuscrito…* (Ctrl+Mayús+X) hace un solo documento con los capítulos
-que se marcan, en Markdown o, si hay pandoc, en Word, OpenDocument, EPUB, HTML o PDF. Las
+que se marcan, en Markdown o, si hay pandoc, en Word, OpenDocument, EPUB, HTML o PDF (con Typst, que va con
+Noto: divide las palabras según el idioma del proyecto y pone las notas a pie de página). Las
 marcas de revisión se aceptan y las notas para ti se quitan, salvo que se marque *Conservar
 las marcas de revisión* o *Conservar las notas para mí*: para un documento que ha de leer
 quien te ayuda a revisar. Las `#etiquetas` se dejan sin el `#` («va a #Delft» queda «va a

@@ -85,6 +85,28 @@ if [ -n "$autonom" ]; then
     python3 -P empaquetament/deb/poda_pyside.py "$lib"
 fi
 
+# -- Typst, el motor de PDF de pandoc (el binari estàtic oficial, el del manifest del
+# Flatpak): Debian no en té paquet. `compilacio.typst` el busca a /usr/lib/noto/typst/.
+typst_url_sha=$(python3 -P - <<'EOF'
+import re
+text = open("empaquetament/flatpak/io.github.asolans.Noto.yml", encoding="utf-8").read()
+m = re.search(r"url: (\S*/typst-x86_64-unknown-linux-musl\.tar\.xz)\s+sha256: ([0-9a-f]{64})", text)
+print(m.group(1), m.group(2))
+EOF
+)
+typst_url=${typst_url_sha% *}
+typst_sha=${typst_url_sha#* }
+fitxer_typst="build/deb-baixades/typst-$(basename "$(dirname "$typst_url")")-x86_64-unknown-linux-musl.tar.xz"
+if [ ! -f "$fitxer_typst" ] || ! echo "$typst_sha  $fitxer_typst" | sha256sum -c --quiet - 2>/dev/null; then
+    echo "Baixant $(basename "$fitxer_typst")…" >&2
+    curl -fsSL -o "$fitxer_typst" "$typst_url"
+    echo "$typst_sha  $fitxer_typst" | sha256sum -c --quiet - >&2
+fi
+mkdir -p build/deb/typst
+tar -xJf "$fitxer_typst" -C build/deb/typst --strip-components=1
+install -Dm755 build/deb/typst/typst "$lib/typst/typst"
+"$lib/typst/typst" --version >&2
+
 # -- El codi de Noto: el que és a git, més la versió local si n'hi ha.
 git ls-files -z noto | xargs -0 -I{} install -Dm644 {} "$lib/{}"
 [ -f noto/_versio_local.py ] && install -Dm644 noto/_versio_local.py "$lib/noto/_versio_local.py"
@@ -137,6 +159,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 EOF
 }
 llicencies "$fitxer_roda" "$doc/pypdfium2"
+install -Dm644 build/deb/typst/LICENSE "$doc/typst/LICENSE"
+install -Dm644 build/deb/typst/NOTICE "$doc/typst/NOTICE"
 if [ -n "$autonom" ]; then
     llicencies "$roda_pyside" "$doc/PySide6"
     llicencies "$roda_shiboken" "$doc/shiboken6"
@@ -154,6 +178,10 @@ Files: usr/lib/noto/noto/dades/diccionaris/*
 License: GPL-2.0-or-later or LGPL-2.1-or-later (català);
  GPL-3.0-or-later or LGPL-3.0-or-later or MPL-1.1-or-later (castellà)
  Origen i llicències: usr/lib/noto/noto/dades/diccionaris/LLEGEIX.md.
+
+Files: usr/lib/noto/typst/*
+License: Apache-2.0 (Typst)
+ El binari oficial, sense canvis. Els textos són a /usr/share/doc/noto/typst/.
 
 Files: usr/lib/noto/pypdfium2*
 License: Apache-2.0 or BSD-3-Clause (pypdfium2); BSD-3-Clause i altres (PDFium)

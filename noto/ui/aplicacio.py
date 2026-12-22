@@ -59,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
                 if w.isModal() and w.isVisible():
                     w.close()
             pdf = "pdf" if pdf_disponible() else "sense pdf"  # el visor del panell de consulta
-            print(f"noto {__version__}: arrencada correcta ({app.platformName()}, {pdf})")
+            from ..nucli import compilacio
+            typst = "typst" if compilacio.typst() else "sense typst"  # el motor de PDF de pandoc
+            print(f"noto {__version__}: arrencada correcta ({app.platformName()}, {pdf}, {typst})")
             app.quit()
             QTimer.singleShot(0, app.quit)  # si encara no s'havia entrat al bucle (hi havia l'avís)
 

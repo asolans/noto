@@ -79,6 +79,21 @@ modules:
         only-arches:
           - x86_64
 
+  # Typst, el motor de PDF de pandoc (01 - Format, §13): parteix els mots en català i en
+  # castellà i porta les seves fonts. És el binari estàtic oficial (musl). Apache-2.0.
+  - name: typst
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 typst /app/bin/typst
+      - install -Dm644 LICENSE /app/share/licenses/io.github.asolans.Noto/typst/LICENSE
+      - install -Dm644 NOTICE /app/share/licenses/io.github.asolans.Noto/typst/NOTICE
+    sources:
+      - type: archive
+        url: https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
+        sha256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+        only-arches:
+          - x86_64
+
   - name: noto
     buildsystem: simple
     build-commands:
