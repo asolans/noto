@@ -417,11 +417,12 @@ class PandocDelPaquet(unittest.TestCase):
         propi.parent.mkdir()
         propi.write_bytes(b"")
         sys.frozen, sys.executable = True, str(self.dir / "noto.exe")
-        self.assertEqual(comp.typst(), str(propi))
-        self.assertEqual(comp.motor_pdf(), str(propi))
+        # A Windows, el temporal pot ser un nom curt (RUNNER~1): es compara el fitxer, no el text.
+        self.assertTrue(os.path.samefile(comp.typst(), propi))
+        self.assertTrue(os.path.samefile(comp.motor_pdf(), propi))
         sys.frozen = False
         with mock.patch.object(comp, "__file__", str(self.dir / "noto" / "nucli" / "compilacio.py")):
-            self.assertEqual(comp.typst(), str(propi))
+            self.assertTrue(os.path.samefile(comp.typst(), propi))
 
 
 if __name__ == "__main__":

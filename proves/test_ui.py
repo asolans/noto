@@ -3147,7 +3147,7 @@ class CompilacioUI(BaseFinestra):
         import zipfile
         from PySide6.QtGui import QImage
         from noto.nucli import compilacio as comp
-        tif = self.tmp / "portada.tiff"
+        tif = self.tmp / "portada.bmp"  # un format que pandoc no posa; el TIFF és un connector que el Qt de Debian no porta
         imatge = QImage(20, 30, QImage.Format.Format_RGB32)
         imatge.fill(0x804020)
         self.assertTrue(imatge.save(str(tif)))
@@ -7932,9 +7932,13 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(Vaults(self.f.vaults.cami).plantilles(self.f.projecte.arrel), "Plantilles")  # desat
         self.assertTrue(self.item("Plantilles").font(0).italic())
         self.assertTrue(self.accio_del_menu("Plantilles", "Carpeta de p&lantilles").isChecked())
-        submenu = self.accio_del_menu("Fonts/Llibre.md", "Nota nova des de &plantilla").menu()
+        # Sense QAction.menu(), que a PySide6 6.8 invalida el submenú (finestra.submenus).
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
+        menu = self.f.menu_arbre()
+        menus = submenus(menu)
+        submenu = menus[next(a for a in menu.actions() if a.text() == "Nota nova des de &plantilla")]
         self.assertEqual(self.textos(submenu), ["Persona…", "Llibres"])
-        llibres = next(a for a in submenu.actions() if a.text() == "Llibres").menu()
+        llibres = menus[next(a for a in submenu.actions() if a.text() == "Llibres")]
         self.assertEqual(self.textos(llibres), ["Article…"])
         self.f.demana_titol = lambda *a, **k: "%Delft"
         next(a for a in submenu.actions() if a.text() == "Persona…").trigger()
