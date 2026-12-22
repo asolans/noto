@@ -25,7 +25,7 @@ from typing import Callable
 
 from ..i18n import _
 from . import etiquetes as et
-from . import fitxer
+from . import fitxer, recompte
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
 from .marques import BLOC_CODI, CODI, COMENTARI, NOTA, zones as calcula_zones
@@ -42,6 +42,15 @@ PARAGRAFS_MARKDOWN = "markdown"  # una línia buida, com a Markdown estricte
 PARAGRAFS_AUTO = "auto"  # markdown si el capítol talla els paràgrafs en línies
 
 SEPARADOR = "* * *"
+
+# L'aspecte del PDF del manuscrit amb Typst (§13): un llibre de cada mida, o el manuscrit per
+# enviar a una editorial o a un concurs. Exportar un sol document fa servir l'estil senzill.
+PDF_LLIBRE_15X23 = "llibre-15x23"
+PDF_LLIBRE_14X21 = "llibre-14x21"
+PDF_LLIBRE_A5 = "llibre-a5"
+PDF_ENVIAR = "enviar"
+PDFS = (PDF_LLIBRE_15X23, PDF_LLIBRE_14X21, PDF_LLIBRE_A5, PDF_ENVIAR)
+_PLANTILLES_TYPST = Path(__file__).resolve().parent.parent / "dades" / "typst"
 
 # El salt de pàgina entre capítols: un bloc de text cru per a cada escriptor de pandoc (els
 # altres el deixen córrer). L'ODT necessita l'estil `Pagebreak`, que `exporta` afegeix a la
@@ -103,6 +112,7 @@ class Opcions:
     conserva_marques: bool = False  # les marques de revisió, tal com són (per revisar)
     conserva_notes: bool = False  # les notes `%% %%`, tal com són (per revisar)
     etiquetes: str = et.SIGNE  # les `#etiquetes` del text: sense el `#`, tal com són o fora (§30)
+    pdf: str = PDF_LLIBRE_15X23  # l'aspecte del PDF del manuscrit amb Typst (`PDFS`)
 
 
 # ------------------------------------------------------------ perfils (§13)
@@ -120,7 +130,8 @@ def perfil_de_dict(dades, te_pandoc: bool = True) -> tuple[str, Opcions]:
     valors = {}
     valids = {"escenes": (ESCENES_SEPARADOR, ESCENES_TITOLS, ESCENES_RES),
               "paragrafs": (PARAGRAFS_AUTO, PARAGRAFS_LINIA, PARAGRAFS_MARKDOWN),
-              "etiquetes": et.MODES}
+              "etiquetes": et.MODES,
+              "pdf": PDFS}
     for f in fields(Opcions):
         v = dades.get(f.name, getattr(defecte, f.name))
         if f.name in valids:
@@ -165,6 +176,8 @@ class Resultat:
     avisos: list[Avis] = field(default_factory=list)
     salts_de_pagina: bool = False  # el text porta `SALT_DE_PAGINA` (per a l'ODT, cal l'estil)
     marques: bool = False  # porta marques de revisió: pandoc no les ha de llegir com a ratllat
+    pdf: str | None = None  # l'aspecte del PDF amb Typst (`PDFS`): només el manuscrit; None, el senzill
+    paraules: int = 0  # les del manuscrit, per a la pàgina del títol del manuscrit per enviar
 
     def compte(self, tipus: str) -> int:
         return sum(1 for a in self.avisos if a.tipus == tipus)
@@ -179,6 +192,7 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
     trossos = [_capcalera_pandoc(projecte)]
     notes = [0]  # les notes al peu, numerades per a tot el llibre
     salts = False
+    paraules = 0
     for c in capitols:
         cos = compila_capitol(c, opcions, avisos, notes)
         if cos:
@@ -186,7 +200,9 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
                 trossos.append(SALT_DE_PAGINA)
                 salts = True
             trossos.append(cos)
-    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos, salts, opcions.conserva_marques)
+            paraules += recompte.compta(cos)
+    return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos, salts, opcions.conserva_marques,
+                    pdf=opcions.pdf, paraules=paraules)
 
 
 def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
@@ -672,9 +688,7 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True,
         if format_ == "odt" and resultat.salts_de_pagina:
             ordre += ["--reference-doc", str(_referencia_odt(cami_pandoc, Path(temporal)))]
         if format_ == "pdf" and Path(motor).stem == "typst":
-            estil = Path(temporal) / "taules.typ"
-            estil.write_text(ESTIL_TAULES_TYPST, encoding="utf-8", newline="\n")
-            ordre += ["--include-in-header", str(estil)]
+            ordre += _opcions_typst(resultat, Path(temporal))
         try:
             r = subprocess.run(
                 ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
@@ -685,6 +699,28 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True,
     if r.returncode != 0:
         raise ErrorExportacio(r.stderr.decode("utf-8", "replace").strip() or _("pandoc ha acabat amb {}").format(r.returncode))
     return desti
+
+
+def _opcions_typst(resultat: Resultat, temporal: Path) -> list[str]:
+    """El que es passa a pandoc per a un PDF amb Typst: la plantilla del llibre o del manuscrit
+    per enviar (`noto/dades/typst/`) si és el manuscrit; si no (un sol document), l'estil
+    fix de les taules sobre la plantilla de pandoc."""
+    if resultat.pdf == PDF_ENVIAR:
+        return ["--template", str(_PLANTILLES_TYPST / "enviar.typst"),
+                "--variable", f"paraules={_paraules_rodones(resultat.paraules)}"]
+    if resultat.pdf in PDFS:
+        return ["--template", str(_PLANTILLES_TYPST / "llibre.typst"),
+                "--variable", "format-pagina=" + resultat.pdf.removeprefix("llibre-")]
+    estil = temporal / "taules.typ"
+    estil.write_text(ESTIL_TAULES_TYPST, encoding="utf-8", newline="\n")
+    return ["--include-in-header", str(estil)]
+
+
+def _paraules_rodones(n: int) -> str:
+    """Les paraules de la pàgina del títol, arrodonides com es fa en un manuscrit: a la
+    centena (fins a 10.000) o al miler, amb el punt dels milers."""
+    rodo = round(n, -2) if n < 10_000 else round(n, -3)
+    return f"{max(rodo, 100 if n else 0):,}".replace(",", ".")
 
 
 def _pdf_amb_html(cami_pandoc: str, entrada: str, resultat: Resultat, desti: Path,

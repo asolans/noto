@@ -195,7 +195,7 @@ def _compila(args: argparse.Namespace) -> int:
     opcions = compilacio.Opcions(escenes=args.escenes, paragrafs=args.paragrafs,
                                  titols_capitol=not args.sense_titols, salt_de_pagina=args.salt_de_pagina,
                                  conserva_marques=args.conserva_marques, conserva_notes=args.conserva_notes,
-                                 etiquetes=args.etiquetes)
+                                 etiquetes=args.etiquetes, pdf=args.pdf)
     capitols = None
     if args.capitols:
         try:
@@ -345,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--etiquetes", choices=list(etiquetes.MODES), default=etiquetes.SIGNE,
                    help=_("què es fa amb les #etiquetes: sense el #, tal com són o fora (per defecte, %(default)s)"))
     k.add_argument("--capitols", metavar="1-3,5", help=_("només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"))
+    k.add_argument("--pdf", choices=list(compilacio.PDFS), default=compilacio.PDF_LLIBRE_15X23,
+                   help=_("l'aspecte del PDF amb Typst: un llibre de cada mida o el manuscrit per enviar"))
     k.set_defaults(fn=_compila)
 
     s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"),

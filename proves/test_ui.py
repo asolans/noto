@@ -3094,6 +3094,26 @@ class CompilacioUI(BaseFinestra):
         self.assertFalse(desti.exists())
         self.assertEqual(len(self.missatges), 1)
 
+    def test_dialeg_aspecte_del_pdf(self):
+        """L'aspecte del PDF només es veu amb el PDF del manuscrit, i es recorda."""
+        from noto.nucli import compilacio as comp
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        d = DialegCompila("La casa del pou", self.tmp, config())
+        d.c_format.setCurrentIndex(d.c_format.findData("docx"))
+        self.assertTrue(d.c_pdf.isHidden())
+        d.c_format.setCurrentIndex(d.c_format.findData("pdf"))
+        self.assertFalse(d.c_pdf.isHidden())
+        self.assertEqual(d.opcions().pdf, comp.PDF_LLIBRE_15X23)
+        d.c_pdf.setCurrentIndex(d.c_pdf.findData(comp.PDF_ENVIAR))
+        self.assertEqual(d.valors()[0].pdf, comp.PDF_ENVIAR)
+        d2 = DialegCompila("La casa del pou", self.tmp, config())
+        self.assertEqual(d2.opcions().pdf, comp.PDF_ENVIAR)  # es recorda
+        d3 = DialegCompila("La casa del pou", self.tmp, config(), document="Anna Puig", capitol=False)
+        self.assertTrue(d3.c_pdf.isHidden())  # un sol document: l'estil senzill
+        for x in (d, d2, d3):
+            x.close()
+
     def test_dialeg_d_un_document(self):
         from noto.ui.compilacio import DialegCompila
         from noto.ui.config import config

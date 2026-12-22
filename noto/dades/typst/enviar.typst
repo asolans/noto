@@ -1,0 +1,111 @@
+// Plantilla de pandoc per a Typst: el manuscrit per enviar a una editorial o a un concurs
+// (01 - Format, §13). A4, marges de 2,5 cm, lletra de 12 punts, interlineat doble, text sense
+// justificar i sense partició de mots, sagnat de primera línia, cada capítol en una pàgina
+// nova i, a dalt de cada pàgina, l'autor, el títol i el número. La primera pàgina és la del
+// títol, amb les paraules aproximades (la variable `paraules`).
+
+// Els salts de pàgina del text (`SALT_DE_PAGINA`) no hi fan res: cada capítol ja comença en
+// una pàgina nova. Els de la plantilla fan servir `salt`.
+#let salt = pagebreak
+#let pagebreak(..args) = none
+
+#let llengua = "$if(lang)$$lang$$else$ca$endif$".split("-").first()
+#let textos = (
+  ca: (aprox: "aprox. ", paraules: " paraules", per: "per "),
+  es: (aprox: "aprox. ", paraules: " palabras", per: "por "),
+  en: (aprox: "approx. ", paraules: " words", per: "by "),
+).at(llengua, default: (aprox: "aprox. ", paraules: " paraules", per: "per "))
+
+#let divider(..args) = block(sticky: true, above: 1em, below: 1em, width: 100%, align(center)[\#])
+#let horizontalRule = divider()
+
+#set page(
+  paper: "a4",
+  margin: 25mm,
+)
+#set document(
+$if(title)$
+  title: [$title$],
+$endif$
+$if(author)$
+  author: ($for(author)$"$author$"$sep$, $endfor$),
+$endif$
+)
+#set text(
+  font: "Libertinus Serif",
+  size: 12pt,
+$if(lang)$
+  lang: "$lang$",
+$endif$
+  hyphenate: false,
+  costs: (widow: 100%, orphan: 100%),
+)
+// Interlineat doble: una línia en blanc d'alçada entre línia i línia.
+#set par(
+  justify: false,
+  leading: 1.25em,
+  spacing: 1.25em,
+  first-line-indent: (amount: 12.7mm, all: false),
+)
+#show raw: set text(font: "DejaVu Sans Mono", size: 0.85em)
+#set footnote.entry(separator: line(length: 25%, stroke: 0.4pt))
+#show footnote.entry: set par(leading: 0.65em, first-line-indent: 0pt)
+
+#show table: set align(left)
+#show table: set par(justify: false, first-line-indent: 0pt, leading: 0.65em)
+#show table: set text(size: 0.92em)
+#set table(
+  stroke: 0.5pt + luma(140),
+  inset: (x: 5pt, y: 4pt),
+  fill: (x, y) => if y == 0 { luma(232) },
+)
+#show table.cell.where(y: 0): set text(weight: "bold")
+#show table.hline: none
+#show figure.where(kind: table): set figure.caption(position: bottom)
+
+// Cada capítol en una pàgina nova, amb el títol centrat un terç avall.
+#show heading.where(level: 1): it => {
+  salt(weak: true)
+  v(25%)
+  align(center, text(size: 1em, weight: "regular", hyphenate: false, upper(it.body)))
+  v(2em)
+}
+#show heading.where(level: 2): it => align(center, text(size: 1em, weight: "regular", it.body))
+#show heading: set text(size: 1em)
+#show heading: set block(sticky: true)
+
+// A dalt de cada pàgina (menys la primera), a la dreta: autor / títol / número.
+#set page(header: context {
+  if here().page() == 1 { return }
+  set text(size: 10pt)
+  align(right)[$if(author)$$for(author)$$author$$sep$, $endfor$ \/ $endif$$if(title)$$title$ \/ $endif$#counter(page).display()]
+})
+
+$for(header-includes)$
+$header-includes$
+
+$endfor$
+// -- La pàgina del títol
+#page[
+  #set par(leading: 0.65em, first-line-indent: 0pt)
+  #grid(columns: (1fr, auto),
+    [$for(author)$$author$$sep$, $endfor$],
+    [$if(paraules)$#(textos.aprox)$paraules$#(textos.paraules)$endif$],
+  )
+  #v(1fr)
+  #align(center)[
+    #text(size: 14pt, hyphenate: false, upper[$if(title)$$title$$endif$])
+$if(subtitle)$
+    #v(0.6em)
+    #text(hyphenate: false)[$subtitle$]
+$endif$
+$if(author)$
+    #v(1.5em)
+    #(textos.per)$for(author)$$author$$sep$, $endfor$
+$endif$
+  ]
+  #v(1fr)
+  #v(1fr)
+]
+
+$body$

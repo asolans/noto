@@ -288,6 +288,10 @@ msgid "només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"
 msgstr "solo estos capítulos (posiciones desde 1, en el orden del manuscrito)"
 
 #: noto/cli.py
+msgid "l'aspecte del PDF amb Typst: un llibre de cada mida o el manuscrit per enviar"
+msgstr "el aspecto del PDF con Typst: un libro de cada tamaño o el manuscrito para enviar"
+
+#: noto/cli.py
 msgid "cerca a tots els capítols i fitxes"
 msgstr "busca en todos los capítulos y fichas"
 
@@ -1383,6 +1387,22 @@ msgid "Una línia buida separa els paràgrafs (Markdown)"
 msgstr "Una línea en blanco separa los párrafos (Markdown)"
 
 #: noto/ui/compilacio.py
+msgid "Llibre de 15 × 23 cm"
+msgstr "Libro de 15 × 23 cm"
+
+#: noto/ui/compilacio.py
+msgid "Llibre de 14 × 21 cm"
+msgstr "Libro de 14 × 21 cm"
+
+#: noto/ui/compilacio.py
+msgid "Llibre en A5"
+msgstr "Libro en A5"
+
+#: noto/ui/compilacio.py
+msgid "Manuscrit per enviar (A4, interlineat doble)"
+msgstr "Manuscrito para enviar (A4, interlineado doble)"
+
+#: noto/ui/compilacio.py
 msgid "Sense el signe #"
 msgstr "Sin el signo #"
 
@@ -1409,6 +1429,10 @@ msgstr "Automático: si un capítulo corta los párrafos en varias líneas, se l
 #: noto/ui/compilacio.py
 msgid "Què es fa amb les #etiquetes del text: «va a #Delft» queda «va a Delft», tal com és o «va a». Una línia que només té etiquetes se'n va sencera."
 msgstr "Qué se hace con las #etiquetas del texto: «va a #Delft» queda «va a Delft», tal como está o «va a». Una línea que solo tiene etiquetas se quita entera."
+
+#: noto/ui/compilacio.py
+msgid "L'aspecte del PDF. Llibre: portada, capítols en pàgina senar, titolets i folis. Manuscrit per enviar: el format que demanen editorials i concursos."
+msgstr "El aspecto del PDF. Libro: portada, capítulos en página impar, titulillos y folios. Manuscrito para enviar: el formato que piden editoriales y concursos."
 
 #: noto/ui/compilacio.py
 msgid "Cada capítol comença amb el seu títol"
@@ -1474,6 +1498,10 @@ msgstr "&Párrafos:"
 #: noto/ui/compilacio.py
 msgid "Eti&quetes:"
 msgstr "Eti&quetas:"
+
+#: noto/ui/compilacio.py
+msgid "As&pecte del PDF:"
+msgstr "As&pecto del PDF:"
 
 #: noto/ui/compilacio.py
 msgid "&Desa a:"

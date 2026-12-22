@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from dataclasses import replace
 from pathlib import Path
 
 from noto import cli
@@ -186,8 +187,8 @@ class Projecte_(AmbProjecte):
         self.assertIn('lang="ca"', html)
 
     def test_estil_de_les_taules_amb_typst(self):
-        """Amb Typst, pandoc rep l'estil fix de les taules; amb un altre motor, no."""
-        r = comp.compila(Projecte.obre(FABULA_LOREM))
+        """Un sol document amb Typst: pandoc rep l'estil fix de les taules; amb un altre motor, no."""
+        r = comp.compila_document(Projecte.obre(FABULA_LOREM).capitols[0])
         rebut = []
 
         def run(ordre, **_):
@@ -202,6 +203,40 @@ class Projecte_(AmbProjecte):
             comp.exporta(r, self.tmp / "b.pdf", motor="lualatex")
         self.assertEqual(rebut[0], ("/opt/noto/typst/typst", comp.ESTIL_TAULES_TYPST))
         self.assertEqual(rebut[1], ("lualatex", None))
+
+    def test_aspecte_del_pdf(self):
+        """El manuscrit porta l'aspecte triat i les paraules; un sol document, cap (l'estil senzill)."""
+        p = Projecte.obre(FABULA_LOREM)
+        r = comp.compila(p, comp.Opcions(pdf=comp.PDF_LLIBRE_A5))
+        self.assertEqual(r.pdf, comp.PDF_LLIBRE_A5)
+        self.assertGreater(r.paraules, 50)
+        self.assertIsNone(comp.compila_document(p.capitols[0]).pdf)
+        tmp = Path(self.tmp)
+        llibre = comp._opcions_typst(r, tmp)
+        self.assertEqual(llibre[:2], ["--template", str(comp._PLANTILLES_TYPST / "llibre.typst")])
+        self.assertIn("format-pagina=a5", llibre)
+        enviar = comp._opcions_typst(replace(r, pdf=comp.PDF_ENVIAR, paraules=84_321), tmp)
+        self.assertEqual(enviar[1], str(comp._PLANTILLES_TYPST / "enviar.typst"))
+        self.assertIn("paraules=84.000", enviar)
+        senzill = comp._opcions_typst(replace(r, pdf=None), tmp)
+        self.assertEqual(senzill[0], "--include-in-header")
+        for plantilla in ("llibre.typst", "enviar.typst"):
+            self.assertTrue((comp._PLANTILLES_TYPST / plantilla).is_file())
+        self.assertEqual([comp._paraules_rodones(n) for n in (0, 37, 1_249, 9_960, 123_456)],
+                         ["0", "100", "1.200", "10.000", "123.000"])
+        self.assertEqual(comp.perfil_de_dict({"pdf": "rar"})[1].pdf, comp.PDF_LLIBRE_15X23)
+        self.assertEqual(comp.perfil_de_dict({"pdf": comp.PDF_ENVIAR})[1].pdf, comp.PDF_ENVIAR)
+
+    @unittest.skipIf(comp.pandoc() is None or comp.typst() is None, "cal pandoc i Typst")
+    def test_pdf_amb_typst(self):
+        """Els quatre aspectes i l'estil senzill, de debò."""
+        p = Projecte.obre(FABULA_LOREM)
+        for pdf in comp.PDFS:
+            desti = comp.exporta(comp.compila(p, comp.Opcions(pdf=pdf, salt_de_pagina=True)),
+                                 self.tmp / f"{pdf}.pdf")
+            self.assertTrue(desti.read_bytes().startswith(b"%PDF"), pdf)
+        desti = comp.exporta(comp.compila_document(p.capitols[0]), self.tmp / "document.pdf")
+        self.assertTrue(desti.read_bytes().startswith(b"%PDF"))
 
     def test_motor_pdf(self):
         self.assertEqual(comp.motor_pdf(lambda m: None), None)

@@ -697,6 +697,13 @@ les marques de revisió* o *Conserva les notes per a mi*: per a un document que 
 qui t'ajuda a revisar. Les `#etiquetes` es deixen sense el `#` («va a #Delft» queda «va a
 Delft»); a *Etiquetes* es poden deixar tal com són o treure.
 
+En PDF, *Aspecte del PDF* tria com queda el manuscrit: un **llibre** (de 15 × 23 cm, de
+14 × 21 o en A5), amb portada, cada capítol en pàgina senar, el títol del llibre i el del
+capítol a dalt de les pàgines i el número al peu; o el **manuscrit per enviar** a una
+editorial o a un concurs: A4, interlineat doble, una pàgina amb el títol i les paraules
+aproximades, i l'autor, el títol i el número a dalt de cada pàgina. Exportar un sol
+document fa un PDF senzill.
+
 Un **perfil** és un nom per a un joc d'opcions (el format, les escenes, els paràgrafs, els
 títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa com a perfil…*.
 Després n'hi ha prou de triar-lo a *Perfil*. Els perfils serveixen per a tots els llibres;

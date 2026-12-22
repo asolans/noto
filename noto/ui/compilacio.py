@@ -46,6 +46,12 @@ PARAGRAFS = [
     (comp.PARAGRAFS_LINIA, N_("Cada línia és un paràgraf (com a l'editor)")),
     (comp.PARAGRAFS_MARKDOWN, N_("Una línia buida separa els paràgrafs (Markdown)")),
 ]
+PDFS = [
+    (comp.PDF_LLIBRE_15X23, N_("Llibre de 15 × 23 cm")),
+    (comp.PDF_LLIBRE_14X21, N_("Llibre de 14 × 21 cm")),
+    (comp.PDF_LLIBRE_A5, N_("Llibre en A5")),
+    (comp.PDF_ENVIAR, N_("Manuscrit per enviar (A4, interlineat doble)")),
+]
 ETIQUETES = [
     (et.SIGNE, N_("Sense el signe #")),
     (et.CONSERVA, N_("Tal com són")),
@@ -92,6 +98,13 @@ class DialegCompila(QDialog):
         self.c_etiquetes.setToolTip(_(
             "Què es fa amb les #etiquetes del text: «va a #Delft» queda «va a Delft», tal com és "
             "o «va a». Una línia que només té etiquetes se'n va sencera."
+        ))
+        self.c_pdf = QComboBox()
+        for valor, text in PDFS:
+            self.c_pdf.addItem(_(text), valor)
+        self.c_pdf.setToolTip(_(
+            "L'aspecte del PDF. Llibre: portada, capítols en pàgina senar, titolets i folis. "
+            "Manuscrit per enviar: el format que demanen editorials i concursos."
         ))
         self.x_titols = QCheckBox(_("Cada capítol comença amb el seu títol"))
         self.x_salt = QCheckBox(_("Cada capítol comença en una pàgina &nova"))
@@ -141,6 +154,8 @@ class DialegCompila(QDialog):
         form.addRow(_("&Escenes:"), self.c_escenes)
         form.addRow(_("&Paràgrafs:"), self.c_paragrafs)
         form.addRow(_("Eti&quetes:"), self.c_etiquetes)
+        form.addRow(_("As&pecte del PDF:"), self.c_pdf)
+        self._form = form
         form.addRow("", self.x_titols)
         form.addRow("", self.x_salt)
         form.addRow("", self.x_marques)
@@ -188,6 +203,7 @@ class DialegCompila(QDialog):
             form.setRowVisible(self.x_titols, False)
             form.setRowVisible(self.x_salt, False)
             form.setRowVisible(self.c_escenes, capitol)
+            form.setRowVisible(self.c_pdf, False)  # un sol document: l'estil senzill
 
         capa = QVBoxLayout(self)
         capa.addLayout(form)
@@ -206,6 +222,7 @@ class DialegCompila(QDialog):
         self._tria_dades(self.c_escenes, cfg.value("compilacio/escenes", comp.ESCENES_SEPARADOR))
         self._tria_dades(self.c_paragrafs, cfg.value("compilacio/paragrafs", comp.PARAGRAFS_AUTO))
         self._tria_dades(self.c_etiquetes, cfg.value("compilacio/etiquetes", et.SIGNE))
+        self._tria_dades(self.c_pdf, cfg.value("compilacio/pdf", comp.PDF_LLIBRE_15X23))
         self.x_titols.setChecked(cfg.value("compilacio/titols", True) not in (False, "false"))
         self.x_salt.setChecked(cfg.value("compilacio/salt_de_pagina", False) in (True, "true"))
         self.x_marques.setChecked(cfg.value("compilacio/conserva_marques", False) in (True, "true"))
@@ -217,12 +234,14 @@ class DialegCompila(QDialog):
         nom = slug(document if document is not None else titol_projecte) or slug(titol_projecte)
         self.e_desti.setText(str(carpeta / f"{nom}.{self.format()}"))
         self.c_format.currentIndexChanged.connect(self._canvia_extensio)
+        self.c_format.currentIndexChanged.connect(self._mostra_pdf)
+        self._mostra_pdf()
         self.e_desti.textChanged.connect(self._actualitza_compila)
         self._actualitza_compila()
         # El darrer perfil triat, sense tocar les opcions (són les darreres que s'han fet servir).
         self._omple_perfils(str(cfg.value("compilacio/perfil", "") or ""))
         self.c_perfil.activated.connect(lambda _i: self.aplica_perfil(self.perfil()))
-        for combo in (self.c_format, self.c_escenes, self.c_paragrafs, self.c_etiquetes):
+        for combo in (self.c_format, self.c_escenes, self.c_paragrafs, self.c_etiquetes, self.c_pdf):
             combo.currentIndexChanged.connect(self._actualitza_perfil)
         for x in (self.x_titols, self.x_salt, self.x_marques, self.x_notes):
             x.toggled.connect(self._actualitza_perfil)
@@ -256,6 +275,7 @@ class DialegCompila(QDialog):
         self._tria_dades(self.c_escenes, o.escenes)
         self._tria_dades(self.c_paragrafs, o.paragrafs)
         self._tria_dades(self.c_etiquetes, o.etiquetes)
+        self._tria_dades(self.c_pdf, o.pdf)
         self.x_titols.setChecked(o.titols_capitol)
         self.x_salt.setChecked(o.salt_de_pagina)
         self.x_marques.setChecked(o.conserva_marques)
@@ -268,6 +288,7 @@ class DialegCompila(QDialog):
         if self.document is not None:
             dades.pop("titols_capitol", None)
             dades.pop("salt_de_pagina", None)
+            dades.pop("pdf", None)
             if not self.c_escenes.isVisibleTo(self):
                 dades.pop("escenes", None)
         return dades
@@ -357,6 +378,10 @@ class DialegCompila(QDialog):
     def format(self) -> str:
         return self.c_format.currentData()
 
+    def _mostra_pdf(self, *_args) -> None:
+        """L'aspecte del PDF, només per al PDF del manuscrit."""
+        self._form.setRowVisible(self.c_pdf, self.document is None and self.format() == "pdf")
+
     def _canvia_extensio(self) -> None:
         text = self.e_desti.text().strip()
         if text:
@@ -381,6 +406,7 @@ class DialegCompila(QDialog):
             conserva_marques=self.x_marques.isChecked(),
             conserva_notes=self.x_notes.isChecked(),
             etiquetes=self.c_etiquetes.currentData(),
+            pdf=self.c_pdf.currentData(),
         )
 
     def desti(self) -> Path:
@@ -398,6 +424,7 @@ class DialegCompila(QDialog):
         self.cfg.setValue("compilacio/conserva_marques", self.x_marques.isChecked())
         self.cfg.setValue("compilacio/conserva_notes", self.x_notes.isChecked())
         self.cfg.setValue("compilacio/etiquetes", self.c_etiquetes.currentData())
+        self.cfg.setValue("compilacio/pdf", self.c_pdf.currentData())
         self.cfg.setValue("compilacio/perfil", self.perfil() or "")
         self.cfg.setValue("compilacio/carpeta", str(self.desti().parent))
 

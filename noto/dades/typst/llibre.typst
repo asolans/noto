@@ -1,0 +1,156 @@
+// Plantilla de pandoc per a Typst: el manuscrit amb l'aspecte d'un llibre (01 - Format, §13).
+// Noto la passa amb --template en compilar el manuscrit a PDF amb Typst; la variable
+// `format-pagina` (15x23, 14x21, a5) tria la mida de la pàgina i els marges.
+
+// Els salts de pàgina del text (`SALT_DE_PAGINA`) no hi fan res: cada capítol ja comença en
+// pàgina senar. Els de la plantilla fan servir `salt`.
+#let salt = pagebreak
+#let pagebreak(..args) = none
+
+// -- Pàgina: mides i marges (l'interior, més estret que l'exterior; el peu, més gran que el cap)
+#let formats = (
+  "15x23": (width: 150mm, height: 230mm, margin: (inside: 20mm, outside: 24mm, top: 22mm, bottom: 28mm), size: 11pt),
+  "14x21": (width: 140mm, height: 210mm, margin: (inside: 18mm, outside: 22mm, top: 20mm, bottom: 26mm), size: 10.5pt),
+  "a5": (width: 148mm, height: 210mm, margin: (inside: 18mm, outside: 22mm, top: 20mm, bottom: 26mm), size: 10.5pt),
+)
+#let format = formats.at("$if(format-pagina)$$format-pagina$$else$15x23$endif$", default: formats.at("15x23"))
+
+// -- Separador d'escenes: tres asteriscs centrats, que no queden sols al peu de la pàgina.
+#let divider(..args) = block(sticky: true, above: 1.2em, below: 1.2em, width: 100%,
+  align(center, text(tracking: 0.6em)[\*\*\*]))
+#let horizontalRule = divider()
+
+#set page(
+  width: format.width,
+  height: format.height,
+  margin: format.margin,
+  binding: left,
+)
+#set document(
+$if(title)$
+  title: [$title$],
+$endif$
+$if(author)$
+  author: ($for(author)$"$author$"$sep$, $endfor$),
+$endif$
+)
+
+// -- Lletra i paràgrafs: justificats, amb partició de mots, sagnat de primera línia i sense
+// espai entre paràgrafs (el primer després d'un títol o d'un separador, sense sagnat).
+#set text(
+  font: "Libertinus Serif",
+  size: format.size,
+$if(lang)$
+  lang: "$lang$",
+$endif$
+  hyphenate: true,
+  costs: (widow: 100%, orphan: 100%),
+  number-type: "old-style",
+)
+#set par(
+  justify: true,
+  leading: 0.62em,
+  spacing: 0.62em,
+  first-line-indent: (amount: 1.3em, all: false),
+)
+#show raw: set text(font: "DejaVu Sans Mono", size: 0.85em)
+#show quote.where(block: true): set pad(left: 1.5em, right: 1.5em)
+#show quote.where(block: true): set text(size: 0.92em)
+
+// -- Notes al peu: més petites, amb un filet curt
+#set footnote.entry(separator: line(length: 25%, stroke: 0.4pt), gap: 0.5em)
+#show footnote.entry: set text(size: 0.82em)
+#show footnote.entry: set par(first-line-indent: 0pt)
+
+// -- Taules: com en l'estil senzill (`ESTIL_TAULES_TYPST`)
+#show table: set align(left)
+#show table: set par(justify: false, first-line-indent: 0pt)
+#show table: set text(size: 0.92em)
+#set table(
+  stroke: 0.5pt + luma(140),
+  inset: (x: 5pt, y: 4pt),
+  fill: (x, y) => if y == 0 { luma(232) },
+)
+#show table.cell.where(y: 0): set text(weight: "bold")
+#show table.hline: none
+#show figure.where(kind: table): set figure.caption(position: bottom)
+
+// -- Capítols: comencen en pàgina senar, amb el títol centrat i baixat. La marca <fi-capitol>,
+// just abans del salt, diu on acaba el capítol anterior (per a les pàgines en blanc).
+#show heading.where(level: 1): it => {
+  [#metadata(none) <fi-capitol>]
+  salt(weak: true, to: "odd")
+  v(18%)
+  align(center, text(size: 1.6em, weight: "regular", hyphenate: false, it.body))
+  v(2.5em)
+}
+// Escenes amb títol: en versaleta, centrats
+#show heading.where(level: 2): it => {
+  v(1.2em)
+  align(center, text(size: 1em, weight: "regular", smallcaps(it.body)))
+  v(0.6em)
+}
+#show heading.where(level: 3): set text(size: 1em)
+#show heading: set block(sticky: true)
+
+// -- Folis i titolets: el foli al peu, centrat; a dalt, en versaleta, el títol del llibre a la
+// pàgina parella i el del capítol a la senar. Res a les pàgines de davant, a la primera d'un
+// capítol (només el foli) ni a les pàgines en blanc.
+#let es-pagina-buida() = {
+  let p = here().page()
+  let fins = query(<fi-capitol>).map(m => m.location().page())
+  let inicis = query(heading.where(level: 1)).map(h => h.location().page())
+  fins.zip(inicis).any(((f, i)) => f < p and p < i)
+}
+#let es-inici-capitol() = {
+  let p = here().page()
+  query(heading.where(level: 1)).any(h => h.location().page() == p)
+}
+#let capitol-actual() = {
+  let anteriors = query(heading.where(level: 1).before(here()))
+  if anteriors.len() > 0 { anteriors.last().body } else { none }
+}
+#set page(
+  header: context {
+    if here().page() <= 4 or es-inici-capitol() or es-pagina-buida() { return }
+    set text(size: 0.8em, tracking: 0.04em)
+    if calc.even(here().page()) {
+      align(left, smallcaps[$if(title)$$title$$endif$])
+    } else {
+      align(right, smallcaps(capitol-actual()))
+    }
+  },
+  footer: context {
+    if here().page() <= 4 or es-pagina-buida() { return }
+    align(center, text(size: 0.85em, counter(page).display()))
+  },
+)
+
+$for(header-includes)$
+$header-includes$
+
+$endfor$
+// -- Pàgines de davant: portadella, en blanc, portada (autor, títol, subtítol), en blanc
+#page(header: none, footer: none)[
+  #v(30%)
+  #align(center, text(size: 1.3em, hyphenate: false, smallcaps[$if(title)$$title$$endif$]))
+]
+#page(header: none, footer: none)[]
+#page(header: none, footer: none)[
+  #v(20%)
+  #align(center)[
+$if(author)$
+    #text(size: 1.15em, smallcaps[$for(author)$$author$$sep$, $endfor$])
+    #v(3em)
+$endif$
+    #text(size: 2.2em, hyphenate: false)[$if(title)$$title$$endif$]
+$if(subtitle)$
+    #v(0.8em)
+    #text(size: 1.2em, style: "italic", hyphenate: false)[$subtitle$]
+$endif$
+  ]
+]
+#page(header: none, footer: none)[]
+#counter(page).update(5)
+
+$body$

@@ -716,6 +716,13 @@ las marcas de revisión* o *Conservar las notas para mí*: para un documento que
 quien te ayuda a revisar. Las `#etiquetas` se dejan sin el `#` («va a #Delft» queda «va a
 Delft»); en *Etiquetas* se pueden dejar tal como están o quitar.
 
+En PDF, *Aspecto del PDF* elige cómo queda el manuscrito: un **libro** (de 15 × 23 cm, de
+14 × 21 o en A5), con portada, cada capítulo en página impar, el título del libro y el del
+capítulo arriba de las páginas y el número al pie; o el **manuscrito para enviar** a una
+editorial o a un concurso: A4, interlineado doble, una página con el título y las palabras
+aproximadas, y el autor, el título y el número arriba de cada página. Exportar un solo
+documento hace un PDF sencillo.
+
 Un **perfil** es un nombre para un juego de opciones (el formato, las escenas, los párrafos,
 los títulos, el salto de página y las dos de revisión): elige las opciones y *Guardar como
 perfil…*. Después basta con elegirlo en *Perfil*. Los perfiles sirven para todos los libros;
