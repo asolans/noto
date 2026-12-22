@@ -185,6 +185,24 @@ class Projecte_(AmbProjecte):
         self.assertIn("<hr", html)  # el separador d'escenes
         self.assertIn('lang="ca"', html)
 
+    def test_estil_de_les_taules_amb_typst(self):
+        """Amb Typst, pandoc rep l'estil fix de les taules; amb un altre motor, no."""
+        r = comp.compila(Projecte.obre(FABULA_LOREM))
+        rebut = []
+
+        def run(ordre, **_):
+            estil = ordre[ordre.index("--include-in-header") + 1] if "--include-in-header" in ordre else None
+            rebut.append((ordre[ordre.index("--pdf-engine") + 1],
+                          Path(estil).read_text(encoding="utf-8") if estil else None))
+            return mock.Mock(returncode=0, stderr=b"")
+
+        with mock.patch.object(comp, "pandoc", return_value="pandoc"), \
+                mock.patch.object(comp.subprocess, "run", run):
+            comp.exporta(r, self.tmp / "a.pdf", motor="/opt/noto/typst/typst")
+            comp.exporta(r, self.tmp / "b.pdf", motor="lualatex")
+        self.assertEqual(rebut[0], ("/opt/noto/typst/typst", comp.ESTIL_TAULES_TYPST))
+        self.assertEqual(rebut[1], ("lualatex", None))
+
     def test_motor_pdf(self):
         self.assertEqual(comp.motor_pdf(lambda m: None), None)
         self.assertEqual(comp.motor_pdf(lambda m: m if m in ("pdflatex", "typst") else None), "typst")

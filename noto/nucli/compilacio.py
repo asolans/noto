@@ -545,6 +545,22 @@ def pandoc() -> str | None:
 # el PDF el fa Qt (`exporta(..., pdf_de_html=…)`, `noto/ui/pdf.py`) a partir de l'HTML.
 MOTORS_PDF = ("typst", "lualatex", "xelatex", "pdflatex", "tectonic", "weasyprint", "wkhtmltopdf")
 
+# L'estil de les taules al PDF amb Typst (2026-12-22), fix: totes les vores amb una ratlla
+# fina grisa, la capçalera amb fons gris i en negreta, el text a l'esquerra i sense
+# justificar, una mica més petit; el títol de la taula, a sota. Va amb `--include-in-header`.
+ESTIL_TAULES_TYPST = """#show table: set align(left)
+#show table: set par(justify: false)
+#show table: set text(size: 0.92em)
+#set table(
+  stroke: 0.5pt + luma(140),
+  inset: (x: 5pt, y: 4pt),
+  fill: (x, y) => if y == 0 { luma(232) },
+)
+#show table.cell.where(y: 0): set text(weight: "bold")
+#show table.hline: none
+#show figure.where(kind: table): set figure.caption(position: bottom)
+"""
+
 # L'HTML que pandoc dona quan el PDF el fa Qt: el títol i l'autor (de la capçalera de
 # `_capcalera_pandoc`) i el text, sense els estils de pandoc, que Qt no entén.
 _PLANTILLA_HTML_PDF = """<html lang="$lang$"><head><meta charset="utf-8"/><title>$pagetitle$</title></head><body>
@@ -655,6 +671,10 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True,
     with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
         if format_ == "odt" and resultat.salts_de_pagina:
             ordre += ["--reference-doc", str(_referencia_odt(cami_pandoc, Path(temporal)))]
+        if format_ == "pdf" and Path(motor).stem == "typst":
+            estil = Path(temporal) / "taules.typ"
+            estil.write_text(ESTIL_TAULES_TYPST, encoding="utf-8", newline="\n")
+            ordre += ["--include-in-header", str(estil)]
         try:
             r = subprocess.run(
                 ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
