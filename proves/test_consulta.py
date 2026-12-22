@@ -192,6 +192,46 @@ Anna camina pel port. #mar
 """
 
 
+RECERCA = """---
+titol: Setge de Breda
+llocs: ["[[Breda]]", "[[Den Haag|La Haia]]"]
+font: "[[Parker 1972#Capítol 3]]"
+capítol: 3
+---
+Text.
+"""
+
+
+class CampsAmbEnllacos(unittest.TestCase):
+    def test_sense_enllac(self):
+        for valor in ("[[Breda]]", " [[Breda|text]] ", "[[Breda#secció]]", "[[Breda#^bloc|x]]", "Breda"):
+            self.assertEqual(q.sense_enllac(valor).strip(), "Breda", valor)
+        for valor in ("[[Breda]] i [[Delft]]", "[[#secció]]", "[Breda]"):
+            self.assertEqual(q.sense_enllac(valor), valor)
+
+    def test_igual_i_diferent(self):
+        self.assertIsNotNone(trobat("llocs=Breda", RECERCA))
+        self.assertIsNotNone(trobat('llocs="Den Haag"', RECERCA))  # el destí, no el text
+        self.assertIsNone(trobat('llocs="La Haia"', RECERCA))
+        self.assertIsNotNone(trobat('font="Parker 1972"', RECERCA))
+        self.assertIsNotNone(trobat('llocs="[[Breda]]"', RECERCA))  # escrit com a enllaç, també
+        self.assertIsNone(trobat("llocs<>Breda", RECERCA))
+        self.assertIsNotNone(trobat("llocs<>Delft", RECERCA))
+        self.assertIsNotNone(trobat("font>Abc", RECERCA))
+        self.assertIsNotNone(trobat("llocs:Breda", RECERCA))  # com abans
+
+    def test_claus_sense_accents(self):
+        for consulta in ("capitol=3", "CAPITOL:3", "capítol=3", "títol:Breda", "TÍTOL=\"Setge de Breda\""):
+            self.assertIsNotNone(trobat(consulta, RECERCA), consulta)
+        self.assertIsNone(trobat("capitol=4", RECERCA))
+
+    def test_claus_sense_accents_a_les_escenes(self):
+        text = "---\ncapítol: 3\n---\n### Una\n\nA.\n\n### Dues\n\n<!-- capitol: 4 -->\n\nB.\n"
+        camps = [{q.plega_clau(c.clau): c.valor for c in u.camps} for u in q.unitats(text)]
+        self.assertEqual([c["capitol"] for c in camps], ["3", "4"])  # la de l'escena mana
+        self.assertEqual([len(u.camps) for u in q.unitats(text)], [1, 1])
+
+
 class Proximitat(unittest.TestCase):
     def test_analisi(self):
         a = q.analitza("casa NEAR/5 port")
@@ -339,6 +379,13 @@ class Ordenar(unittest.TestCase):
         self.assertEqual(cp.valor_per_ordenar(["Anna", "Pere"]), cp.valor_per_ordenar("Anna"))
         self.assertIsNone(cp.valor_per_ordenar(None))
         self.assertIsNone(cp.valor_per_ordenar(""))
+
+    def test_per_camp_amb_enllacos_i_accents(self):
+        docs = [doc("x", '---\nfont: "[[Zeeland]]"\ncapítol: 2\n---\n'),
+                doc("y", '---\nfont: "[[Amsterdam|la ciutat]]"\ncapitol: 10\n---\n')]
+        self.assertEqual([d.clau for d in cp.ordena(docs, "camp:font")], ["y", "x"])
+        self.assertEqual([d.clau for d in cp.ordena(docs, "camp:capitol")], ["x", "y"])
+        self.assertEqual([d.clau for d in cp.ordena(docs, "camp:Capítol", True)], ["y", "x"])
 
     def test_es_ordre(self):
         for o in (*cp.ORDRES, "camp:any"):

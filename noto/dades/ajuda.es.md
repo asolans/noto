@@ -279,6 +279,9 @@ condiciones a la vez, sobre todo en el vault de investigación:
   `estat:*` (lo tiene), `NOT resum:*` (no lo tiene), `estat<>final`, y comparaciones de
   números y de fechas: `paginas>100`, `data>=1657`, `data<1-11-1657`. Una fecha incompleta
   solo cuenta si es seguro: `data: 1657` no es ni antes ni después del 1 de junio de 1657.
+  La clave no distingue mayúsculas ni acentos (`capitol=3` encuentra `capítol: 3`), y un
+  valor que es un enlace (`llocs: ["[[Breda]]"]`, `font: "[[Parker 1972|Parker]]"`) vale por
+  el nombre de la nota: `llocs=Breda`, `font="Parker 1972"`.
 
 Una búsqueda es una consulta cuando lleva `AND`, `OR` o `NOT` en mayúsculas, un campo con
 valor, un comodín pegado a una palabra, una `palabra~` o una `-palabra` detrás de otra; si no, se busca el texto tal cual, como siempre
@@ -443,6 +446,9 @@ un campo.
   cada carpeta. En un texto, varios valores se separan con punto y coma (`autor: Martínez,
   José; Mesalles, Olga`); una coma sola no separa (`autor: Israel, Jonathan I` es un solo
   autor), salvo en los personajes y las etiquetas.
+- Un valor que es un enlace (`"[[Breda]]"`, `[[Breda|texto]]`) va a la carpeta del
+  nombre de la nota, `Breda`. El campo no distingue mayúsculas ni acentos: `capítol` y
+  `capitol` hacen las mismas carpetas.
 - Un campo con fechas hace una carpeta por año y, dentro, una por mes.
 - Los documentos que no tienen el campo van a *(sin valor)*, al final.
 - En el manuscrito, *Por escenas* agrupa las escenas, con los campos que heredan del capítulo.

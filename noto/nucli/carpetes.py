@@ -101,13 +101,13 @@ def _unitats(index: Index, textos: Iterable[tuple[object, str]], escenes: bool,
 def claus(textos: Iterable[tuple[object, str]], escenes: bool = False,
           es_capitol: Callable[[object], bool] = lambda c: False, index: Index | None = None) -> list[tuple[str, int]]:
     """Les claus que hi ha (amb valor), amb a quants documents o escenes: les més usades primer.
-    El nom, com s'escriu més sovint (sense distingir majúscules)."""
+    El nom, com s'escriu més sovint (sense distingir majúscules ni accents)."""
     index = index or Index()
     comptes: dict[str, dict[str, int]] = {}
     for u in _unitats(index, textos, escenes, es_capitol):
         vistes = set()
         for c in u.camps:
-            k = c.clau.casefold()
+            k = qy.plega_clau(c.clau)
             if k in vistes or not qy._elements(c.valor, c.clau):
                 continue
             vistes.add(k)
@@ -119,8 +119,9 @@ def claus(textos: Iterable[tuple[object, str]], escenes: bool = False,
 
 def valors(valor, clau: str = "") -> list[str]:
     """Els valors on va un document: els de la llista o, d'un text, els trossos separats per `;`
-    (o per comes, als camps de Fàbula; `consulta.trossos`)."""
-    return qy.trossos(valor, clau)
+    (o per comes, als camps de Fàbula; `consulta.trossos`). Un enllaç (`[[Breda]]`), pel nom
+    de la nota (`consulta.sense_enllac`)."""
+    return [qy.sense_enllac(v) for v in qy.trossos(valor, clau)]
 
 
 def _cita(valor: str) -> str:
@@ -138,15 +139,15 @@ def _es_data(v: str) -> bool:
 def agrupa(textos: Iterable[tuple[object, str]], clau: str, escenes: bool = False,
            es_capitol: Callable[[object], bool] = lambda c: False, ordre: str = PER_VALOR,
            index: Index | None = None) -> list[Carpeta]:
-    """Les carpetes del camp `clau` (sense distingir majúscules), en ordre (`PER_VALOR`: números
+    """Les carpetes del camp `clau` (sense distingir majúscules ni accents), en ordre (`PER_VALOR`: números
     i dates de menys a més, i els textos alfabèticament, després; `PER_NOMBRE`: les que en tenen
     més primer). *(sense valor)*, sempre al final. Dins de cada carpeta, en l'ordre de l'arbre."""
     index = index or Index()
-    k = clau.strip().casefold()
+    k = qy.plega_clau(clau)
     unitats = _unitats(index, textos, escenes, es_capitol)
     de_cada: list[tuple[_Unitat, list[str]]] = []
     for u in unitats:
-        camp = next((c for c in u.camps if c.clau.casefold() == k), None)
+        camp = next((c for c in u.camps if qy.plega_clau(c.clau) == k), None)
         de_cada.append((u, valors(camp.valor, camp.clau) if camp is not None else []))
     # Amb alguna data de debò (no només un any), els anys també són dates: carpetes per any i mes.
     amb_dates = any(_es_data(v) for _u, vs in de_cada for v in vs)

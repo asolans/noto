@@ -269,7 +269,10 @@ condicions alhora, sobretot al vault de recerca:
 - Camps de la capçalera: `estat:esborrany` (el conté), `estat=final` (és exactament),
   `estat:*` (en té), `NOT resum:*` (no en té), `estat<>final`, i comparacions de números i
   de dates: `pagines>100`, `data>=1657`, `data<1-11-1657`. Una data incompleta només compta
-  si és segur: `data: 1657` no és ni abans ni després de l'1 de juny de 1657.
+  si és segur: `data: 1657` no és ni abans ni després de l'1 de juny de 1657. La clau no
+  distingeix majúscules ni accents (`capitol=3` troba `capítol: 3`), i un valor que és un
+  enllaç (`llocs: ["[[Breda]]"]`, `font: "[[Parker 1972|Parker]]"`) val pel nom de la nota:
+  `llocs=Breda`, `font="Parker 1972"`.
 
 Una cerca és una consulta quan porta `AND`, `OR` o `NOT` en majúscules, un camp amb valor,
 un comodí enganxat a una paraula, una `paraula~` o una `-paraula` darrere d'una altra; si no, es cerca el text tal com és, com sempre (`què?`
@@ -431,6 +434,9 @@ fan cada vegada amb el que diuen les capçaleres, i canvien soles quan es canvia
   cada carpeta. En un text, diversos valors se separen amb punt i coma (`autor: Martínez,
   José; Mesalles, Olga`); una coma sola no separa (`autor: Israel, Jonathan I` és un sol
   autor), llevat dels personatges i les etiquetes.
+- Un valor que és un enllaç (`"[[Breda]]"`, `[[Breda|text]]`) va a la carpeta del
+  nom de la nota, `Breda`. El camp no distingeix majúscules ni accents: `capítol` i
+  `capitol` fan les mateixes carpetes.
 - Un camp amb dates fa una carpeta per any i, a dins, una per mes.
 - Els documents que no tenen el camp van a *(sense valor)*, al final.
 - Al manuscrit, *Per escenes* agrupa les escenes, amb els camps que hereten del capítol.

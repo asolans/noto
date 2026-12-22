@@ -7,6 +7,7 @@ import unittest
 from noto import cli
 from noto.nucli import carpetes as cr
 from noto.nucli import cerca_projecte as cp
+from noto.nucli import consulta as q
 from noto.nucli.projecte import Capitol, Projecte
 
 from .base import AmbCopia
@@ -77,6 +78,30 @@ class Agrupa(unittest.TestCase):
 
     def test_claus(self):
         self.assertEqual(cr.claus(self.textos)[:2], [("any", 4), ("autor", 4)])  # un valor buit no hi compta
+
+    def test_enllacos(self):
+        textos = [("a", '---\nllocs: ["[[Breda]]", "[[Den Haag|La Haia]]"]\n---\n'),
+                  ("b", '---\nllocs: ["[[Breda#Setge]]"]\n---\n'),
+                  ("c", "---\nllocs: Breda\n---\n")]
+        r = cr.agrupa(textos, "llocs")
+        self.assertEqual(noms(r), [("Breda", 3), ("Den Haag", 1)])
+        self.assertEqual([c.consulta for c in r], ["llocs=Breda", 'llocs="Den Haag"'])
+        # La consulta de cada carpeta troba els seus documents.
+        for c in r:
+            arbre = q.analitza(c.consulta)
+            trobats = [k for k, t in textos if q.avalua(arbre, k, t) is not None]
+            self.assertEqual(trobats, [e.clau for e in c.entrades], c.nom)
+
+    def test_claus_sense_accents(self):
+        textos = [("a", "---\ncapítol: 1\n---\n"), ("b", "---\ncapitol: 2\n---\n"),
+                  ("c", "---\ncapítol: 2\n---\n")]
+        self.assertEqual(cr.claus(textos), [("capítol", 3)])  # una sola clau, com s'escriu més sovint
+        r = cr.agrupa(textos, "CAPITOL")
+        self.assertEqual(noms(r), [("1", 1), ("2", 2)])
+        for c in r:
+            arbre = q.analitza(c.consulta)
+            self.assertEqual([k for k, t in textos if q.avalua(arbre, k, t) is not None],
+                             [e.clau for e in c.entrades])
 
     def test_index(self):
         index = cr.Index()

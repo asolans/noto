@@ -331,7 +331,7 @@ def valor_per_ordenar(valor) -> tuple | None:
     elements = qy._elements(valor)
     if not elements:
         return None
-    v = elements[0].strip()  # d'una llista, el primer
+    v = qy.sense_enllac(elements[0]).strip()  # d'una llista, el primer; d'un enllaç, el nom
     n = qy._numero(v)
     if n is not None:
         return (0, n, "")
@@ -428,10 +428,10 @@ def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bo
         return sorted(documents, key=lambda d: plega(titol_de(d.clau), Opcions())[0], reverse=descendent)
     if ordre == MODIFICAT:
         return sorted(documents, key=lambda d: _modificat(d.clau), reverse=descendent)
-    clau = ordre[len(PREFIX_CAMP):].strip().casefold()
+    clau = qy.plega_clau(ordre[len(PREFIX_CAMP):])
     amb, sense = [], []
     for d in documents:
-        valor = next((c.valor for c in qy.camps_de_capcalera(d.text) if c.clau.casefold() == clau), None)
+        valor = next((c.valor for c in qy.camps_de_capcalera(d.text) if qy.plega_clau(c.clau) == clau), None)
         k = valor_per_ordenar(valor)
         (sense if k is None else amb).append((k, d))
     amb.sort(key=lambda x: x[0], reverse=descendent)

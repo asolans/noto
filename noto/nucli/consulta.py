@@ -410,12 +410,30 @@ def _glob(patro: str) -> re.Pattern:
     return re.compile("".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in patro), re.S)
 
 
+_RE_ENLLAC = re.compile(r"\[\[([^\[\]|#^]+)(?:[#^][^\[\]|]*)?(?:\|[^\[\]]*)?\]\]")
+
+
+def sense_enllac(valor: str) -> str:
+    """El valor d'un camp que és un enllaç d'Obsidian, sense els claudàtors: `[[Breda]]`,
+    `[[Breda|text]]` i `[[Breda#secció]]` són `Breda`. Un altre valor, tal com és."""
+    m = _RE_ENLLAC.fullmatch(valor.strip())
+    return m.group(1).strip() if m else valor
+
+
+def plega_clau(clau: str) -> str:
+    """Una clau de la capçalera per comparar-la: sense majúscules ni accents (`Capítol` i
+    `capitol` són la mateixa), siguin quines siguin les opcions de la cerca."""
+    return plega(clau.strip(), Opcions())[0]
+
+
 def _compara(element: str, op: str, valor: str, frase: bool, opcions: Opcions) -> bool:
     """Si un valor del camp (`element`) compleix la condició `op valor`."""
     if op == ":":
         if not frase and ("*" in valor or "?" in valor):
             return bool(_glob(plega(valor, opcions)[0]).fullmatch(plega(element.strip(), opcions)[0]))
         return bool(Cercador(element, opcions).troba(valor))
+    # Un enllaç (`"[[Breda]]"`) val pel nom de la nota, als dos costats.
+    element, valor = sense_enllac(element), sense_enllac(valor)
     if op in ("=", "<>"):
         if not frase and ("*" in valor or "?" in valor):
             igual = bool(_glob(plega(valor, opcions)[0]).fullmatch(plega(element.strip(), opcions)[0]))
@@ -545,8 +563,8 @@ def unitats(text: str) -> list[Unitat]:
             while b > a and text[b - 1] in "\r\n":
                 b -= 1
             propis = [CampValor(k, v, (a, b)) for k, v in e.metadades.items()]
-        claus = {c.clau.casefold() for c in propis}
-        camps = propis + [c for c in del_capitol if c.clau.casefold() not in claus]
+        claus = {plega_clau(c.clau) for c in propis}
+        camps = propis + [c for c in del_capitol if plega_clau(c.clau) not in claus]
         fi_titol = text.find("\n", desp + e.inici)
         fi_titol = desp + e.fi if fi_titol < 0 else min(fi_titol, desp + e.fi)
         resultat.append(Unitat(e.titol, desp + e.inici, desp + e.fi, camps,
@@ -746,9 +764,9 @@ def _rangs_difusa(t: Terme, cercador: Cercador) -> list[tuple[int, int]]:
 
 
 def _rangs_camp(c: Camp, ctx: _Avaluacio) -> list[tuple[int, int]]:
-    k = c.clau.casefold()
+    k = plega_clau(c.clau)
     for cv in ctx.llista_camps():
-        if cv.clau.casefold() != k:
+        if plega_clau(cv.clau) != k:
             continue
         elements = _elements(cv.valor, cv.clau)
         if not elements:
