@@ -724,8 +724,9 @@ aproximadas, y el autor, el título y el número arriba de cada página. Exporta
 documento hace un PDF sencillo.
 
 En EPUB, el manuscrito también tiene aspecto de libro (párrafos con sangría, `* * *` entre
-escenas) y lleva cubierta: la imagen `coberta.jpg` o `coberta.png` de la carpeta del
-proyecto, si la hay, y si no, una con el título y el autor.
+escenas) y lleva cubierta: la imagen que elijas en *Cubierta* (cualquiera, donde esté: Noto la recuerda
+para el proyecto), o si no, `coberta.jpg` o `coberta.png` de la carpeta del proyecto, y si no
+hay ninguna, una con el título y el autor.
 
 Un **perfil** es un nombre para un juego de opciones (el formato, las escenas, los párrafos,
 los títulos, el salto de página y las dos de revisión): elige las opciones y *Guardar como

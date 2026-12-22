@@ -705,8 +705,9 @@ aproximades, i l'autor, el títol i el número a dalt de cada pàgina. Exportar 
 document fa un PDF senzill.
 
 En EPUB, el manuscrit també té aspecte de llibre (paràgrafs amb sagnat, `* * *` entre
-escenes) i porta coberta: la imatge `coberta.jpg` o `coberta.png` de la carpeta del
-projecte, si n'hi ha, i si no, una amb el títol i l'autor.
+escenes) i porta coberta: la imatge que triïs a *Coberta* (qualsevol, on sigui: Noto la recorda per al
+projecte), o si no, `coberta.jpg` o `coberta.png` de la carpeta del projecte, i si no n'hi
+ha cap, una amb el títol i l'autor.
 
 Un **perfil** és un nom per a un joc d'opcions (el format, les escenes, els paràgrafs, els
 títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa com a perfil…*.

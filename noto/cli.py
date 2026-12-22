@@ -204,6 +204,11 @@ def _compila(args: argparse.Namespace) -> int:
             print(_("--capitols: {}").format(e), file=sys.stderr)
             return 2
     r = compilacio.compila(p, opcions, capitols)
+    if args.coberta:
+        r.coberta = Path(args.coberta).expanduser()
+        if not r.coberta.is_file() or r.coberta.suffix.lower() not in compilacio.FORMATS_COBERTA:
+            print(_("--coberta: cal una imatge JPG, PNG o GIF que existeixi: {}").format(args.coberta), file=sys.stderr)
+            return 2
     if args.sortida:
         try:
             compilacio.exporta(r, args.sortida)
@@ -347,6 +352,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--capitols", metavar="1-3,5", help=_("només aquests capítols (posicions des d'1, en l'ordre del manuscrit)"))
     k.add_argument("--pdf", choices=list(compilacio.PDFS), default=compilacio.PDF_LLIBRE_15X23,
                    help=_("l'aspecte del PDF amb Typst: un llibre de cada mida o el manuscrit per enviar"))
+    k.add_argument("--coberta", metavar=_("IMATGE"),
+                   help=_("la imatge de la coberta de l'EPUB (JPG, PNG o GIF), en lloc de coberta.jpg del projecte"))
     k.set_defaults(fn=_compila)
 
     s = sub.add_parser("cerca", help=_("cerca a tots els capítols i fitxes"),

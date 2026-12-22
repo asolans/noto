@@ -256,6 +256,14 @@ class Projecte_(AmbProjecte):
         ident = amb[amb.index("--metadata") + 1]
         self.assertTrue(ident.startswith("identifier=urn:uuid:"))
         self.assertEqual(ident, comp._opcions_epub(comp.compila(Projecte.obre(arrel)), self.tmp)[5])
+        triada = self.tmp / "portada.gif"
+        triada.write_bytes(b"gif")
+        with mock.patch.object(comp, "typst", return_value=None):
+            self.assertEqual(comp.coberta_epub(p, self.tmp, triada), triada)
+            self.assertEqual(comp.coberta_epub(p, self.tmp, self.tmp / "no.png"), arrel / "coberta.png")
+            webp = self.tmp / "portada.webp"
+            webp.write_bytes(b"webp")
+            self.assertEqual(comp.coberta_epub(p, self.tmp, webp), arrel / "coberta.png")  # la fa PNG la interfície
         document = comp._opcions_epub(comp.compila_document(p.capitols[0], projecte=p), self.tmp)
         self.assertEqual(document, ["--css", str(comp.ESTIL_EPUB), "--toc-depth", "1"])
         self.assertTrue(comp.ESTIL_EPUB.is_file())
@@ -303,6 +311,13 @@ class Projecte_(AmbProjecte):
         self.assertIn('lang="ca"', rebut["html"])
         self.assertIn("page-break-before: always", rebut["html"])
         self.assertNotIn("<style", rebut["html"])
+
+    def test_linia_d_ordres_coberta(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(cli.main(["compila", str(FABULA_LOREM), "-o", str(self.tmp / "l.md"),
+                                       "--coberta", str(self.tmp / "no.jpg")]), 2)
+        self.assertIn("--coberta", err.getvalue())
 
     def test_linia_d_ordres(self):
         self.capitols("U TODO.\n")

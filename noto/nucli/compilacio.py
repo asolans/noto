@@ -57,6 +57,8 @@ _PLANTILLES_TYPST = Path(__file__).resolve().parent.parent / "dades" / "typst"
 # del projecte (`COBERTES`, a l'arrel) o, si no n'hi ha, la tipogràfica, feta amb Typst.
 ESTIL_EPUB = Path(__file__).resolve().parent.parent / "dades" / "epub" / "llibre.css"
 COBERTES = ("coberta.jpg", "coberta.jpeg", "coberta.png")
+# Les imatges que pandoc posa de coberta tal com són; les altres, la interfície les fa PNG.
+FORMATS_COBERTA = (".jpg", ".jpeg", ".png", ".gif")
 
 # El salt de pàgina entre capítols: un bloc de text cru per a cada escriptor de pandoc (els
 # altres el deixen córrer). L'ODT necessita l'estil `Pagebreak`, que `exporta` afegeix a la
@@ -185,6 +187,7 @@ class Resultat:
     pdf: str | None = None  # l'aspecte del PDF amb Typst (`PDFS`): només el manuscrit; None, el senzill
     paraules: int = 0  # les del manuscrit, per a la pàgina del títol del manuscrit per enviar
     projecte: Projecte | None = None  # el manuscrit: per a la coberta i l'identificador de l'EPUB
+    coberta: Path | None = None  # la imatge triada per a la coberta de l'EPUB (té prioritat)
 
     def compte(self, tipus: str) -> int:
         return sum(1 for a in self.avisos if a.tipus == tipus)
@@ -734,7 +737,7 @@ def _opcions_epub(resultat: Resultat, temporal: Path) -> list[str]:
     if projecte is None:
         return ordre
     ordre += ["--metadata", "identifier=" + identificador_epub(projecte)]
-    if coberta := coberta_epub(projecte, temporal):
+    if coberta := coberta_epub(projecte, temporal, resultat.coberta):
         ordre += ["--epub-cover-image", str(coberta)]
     return ordre
 
@@ -745,9 +748,13 @@ def identificador_epub(projecte: Projecte) -> str:
                                         "noto:" + projecte.titol + "\n" + (projecte.autor or "")))
 
 
-def coberta_epub(projecte: Projecte, temporal: Path) -> Path | None:
-    """La coberta de l'EPUB: `coberta.jpg` (o `.jpeg`, `.png`) a l'arrel del projecte; si no
-    n'hi ha, la tipogràfica (`noto/dades/typst/coberta.typ`), si hi ha Typst; si no, cap."""
+def coberta_epub(projecte: Projecte, temporal: Path, triada: Path | None = None) -> Path | None:
+    """La coberta de l'EPUB: la imatge `triada` (al diàleg o amb `--coberta`), si hi és i
+    pandoc la pot posar (`FORMATS_COBERTA`); si no, `coberta.jpg` (o `.jpeg`, `.png`) a l'arrel
+    del projecte; si no n'hi ha, la tipogràfica (`noto/dades/typst/coberta.typ`), si hi ha
+    Typst; si no, cap."""
+    if triada is not None and triada.is_file() and triada.suffix.lower() in FORMATS_COBERTA:
+        return triada
     for nom in COBERTES:
         if (cami := projecte.arrel / nom).is_file():
             return cami

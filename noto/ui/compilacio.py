@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QImageReader
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -69,9 +70,10 @@ class DialegCompila(QDialog):
 
     def __init__(self, titol_projecte: str, carpeta: Path, cfg: QSettings, parent=None,
                  capitols: list[tuple[str, str, bool]] | None = None,
-                 document: str | None = None, capitol: bool = True):
+                 document: str | None = None, capitol: bool = True, coberta: Path | None = None):
         super().__init__(parent)
         self.document = document
+        self._coberta = coberta
         self.titol = _("Exporta el document") if document is not None else _("Compila el manuscrit")
         self.setWindowTitle(self.titol)
         self.cfg = cfg
@@ -106,6 +108,23 @@ class DialegCompila(QDialog):
             "L'aspecte del PDF. Llibre: portada, capítols en pàgina senar, titolets i folis. "
             "Manuscrit per enviar: el format que demanen editorials i concursos."
         ))
+        # La coberta de l'EPUB del manuscrit: qualsevol imatge (la finestra la recorda per al projecte).
+        self.e_coberta = QLineEdit()
+        self.e_coberta.setReadOnly(True)
+        self.e_coberta.setPlaceholderText(_("La del projecte (coberta.jpg) o una amb el títol"))
+        self.b_tria_coberta = QPushButton(_("Tria…"))
+        self.b_tria_coberta.clicked.connect(self.tria_coberta)
+        self.b_treu_coberta = QPushButton(_("Treu"))
+        self.b_treu_coberta.setToolTip(_("Sense imatge triada: la del projecte (coberta.jpg) o una amb el títol"))
+        self.b_treu_coberta.clicked.connect(lambda: self.posa_coberta(None))
+        fila_cob = QHBoxLayout()
+        fila_cob.setContentsMargins(0, 0, 0, 0)
+        fila_cob.addWidget(self.e_coberta, 1)
+        fila_cob.addWidget(self.b_tria_coberta)
+        fila_cob.addWidget(self.b_treu_coberta)
+        self.w_coberta = QWidget()
+        self.w_coberta.setLayout(fila_cob)
+        self.posa_coberta(coberta)
         self.x_titols = QCheckBox(_("Cada capítol comença amb el seu títol"))
         self.x_salt = QCheckBox(_("Cada capítol comença en una pàgina &nova"))
         self.x_salt.setToolTip(_(
@@ -155,6 +174,8 @@ class DialegCompila(QDialog):
         form.addRow(_("&Paràgrafs:"), self.c_paragrafs)
         form.addRow(_("Eti&quetes:"), self.c_etiquetes)
         form.addRow(_("As&pecte del PDF:"), self.c_pdf)
+        form.addRow(_("Co&berta:"), self.w_coberta)
+        form.labelForField(self.w_coberta).setBuddy(self.b_tria_coberta)
         self._form = form
         form.addRow("", self.x_titols)
         form.addRow("", self.x_salt)
@@ -379,8 +400,37 @@ class DialegCompila(QDialog):
         return self.c_format.currentData()
 
     def _mostra_pdf(self, *_args) -> None:
-        """L'aspecte del PDF, només per al PDF del manuscrit."""
+        """L'aspecte del PDF, només per al PDF del manuscrit; la coberta, només per a l'EPUB."""
         self._form.setRowVisible(self.c_pdf, self.document is None and self.format() == "pdf")
+        self._form.setRowVisible(self.w_coberta, self.document is None and self.format() == "epub")
+
+    # -- coberta de l'EPUB
+
+    def coberta(self) -> Path | None:
+        return self._coberta
+
+    def posa_coberta(self, cami: Path | None) -> None:
+        self._coberta = cami
+        self.e_coberta.setText(str(cami) if cami else "")
+        falta = cami is not None and not cami.is_file()
+        self.e_coberta.setToolTip(_("No es troba: es farà servir la del projecte o una amb el títol")
+                                  if falta else (str(cami) if cami else ""))
+        if falta:
+            self.e_coberta.setText(_("{} (no es troba)").format(cami))
+        self.b_treu_coberta.setEnabled(cami is not None)
+
+    def demana_imatge_coberta(self) -> Path | None:
+        """El diàleg per triar la imatge de la coberta (les proves el substitueixen)."""
+        formats = sorted({bytes(f).decode("ascii", "ignore").lower()
+                          for f in QImageReader.supportedImageFormats()} | {"jpg", "jpeg", "png", "gif"})
+        filtre = _("Imatges") + " (" + " ".join(f"*.{f}" for f in formats if f) + ")"
+        inici = str(self._coberta.parent) if self._coberta else str(Path(self.e_desti.text()).parent)
+        cami, _filtre = QFileDialog.getOpenFileName(self, _("Imatge de la coberta"), inici, filtre)
+        return Path(cami) if cami else None
+
+    def tria_coberta(self) -> None:
+        if (cami := self.demana_imatge_coberta()) is not None:
+            self.posa_coberta(cami)
 
     def _canvia_extensio(self) -> None:
         text = self.e_desti.text().strip()

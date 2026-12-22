@@ -9,13 +9,14 @@ import json
 import os
 import posixpath
 import sys
+import tempfile
 import time
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
 from PySide6.QtCore import QBuffer, QByteArray, QEvent, QFile, QFileSystemWatcher, QModelIndex, QObject, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import (
-    QAction, QActionGroup, QDesktopServices, QFont, QIcon, QKeySequence, QPalette, QShortcut, QTextCursor,
+    QAction, QActionGroup, QDesktopServices, QFont, QIcon, QImage, QKeySequence, QPalette, QShortcut, QTextCursor,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -4233,11 +4234,13 @@ class FinestraPrincipal(QMainWindow):
         exclosos = self.posicions.exclosos_compilacio(self.projecte.arrel)
         llista = [(c.titol, (c.capcalera.text_de("estat") or "").strip(), self._clau_compilacio(c) not in exclosos)
                   for c in capitols]
-        dialeg = DialegCompila(self.projecte.titol, carpeta, config(), self, llista)
+        dialeg = DialegCompila(self.projecte.titol, carpeta, config(), self, llista,
+                               coberta=self.posicions.coberta_epub(self.projecte.arrel))
         if dialeg.exec() != QDialog.DialogCode.Accepted:
             return None
         opcions, desti = dialeg.valors()
         triats = dialeg.triats()
+        self.posicions.recorda_coberta_epub(self.projecte.arrel, dialeg.coberta())
         self.posicions.recorda_exclosos_compilacio(
             self.projecte.arrel, {self._clau_compilacio(c) for i, c in enumerate(capitols) if i not in triats})
         return opcions, desti, [capitols[i] for i in triats]
@@ -4258,7 +4261,10 @@ class FinestraPrincipal(QMainWindow):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # pandoc, amb el llibre gran, triga ~1 s
         try:
             resultat = comp.compila(self.projecte, opcions, capitols)
-            comp.exporta(resultat, desti, pdf_de_html=pdf_de_html)
+            with tempfile.TemporaryDirectory(prefix="noto-") as temporal:
+                if desti.suffix.lower() == ".epub":
+                    resultat.coberta = self._coberta_per_exportar(Path(temporal))
+                comp.exporta(resultat, desti, pdf_de_html=pdf_de_html)
         except (comp.ErrorExportacio, OSError) as e:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, _("No s'ha pogut compilar"), str(e))
@@ -4280,6 +4286,19 @@ class FinestraPrincipal(QMainWindow):
             caixa.exec()
         self.statusBar().showMessage(missatge, 8000)
         return True
+
+    def _coberta_per_exportar(self, temporal: Path) -> Path | None:
+        """La imatge triada per a la coberta de l'EPUB (`posicions`), tal com és si pandoc la pot
+        posar (JPG, PNG, GIF) i, si no (WebP, BMP, TIFF, SVG…), feta PNG a `temporal`. None si
+        no n'hi ha de triada, no es troba o no es pot llegir: llavors mana la del projecte."""
+        cami = self.posicions.coberta_epub(self.projecte.arrel)
+        if cami is None or not cami.is_file():
+            return None
+        if cami.suffix.lower() in comp.FORMATS_COBERTA:
+            return cami
+        imatge = QImage(str(cami))
+        desti = temporal / "coberta.png"
+        return desti if not imatge.isNull() and imatge.save(str(desti), "PNG") else None
 
     def _desti_md_valid(self, desti: Path, titol: str) -> bool:
         """Un `.md` compilat no es pot desar dins del projecte ni del vault: es llegiria com

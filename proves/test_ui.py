@@ -3094,6 +3094,73 @@ class CompilacioUI(BaseFinestra):
         self.assertFalse(desti.exists())
         self.assertEqual(len(self.missatges), 1)
 
+    def test_dialeg_coberta_de_l_epub(self):
+        """La coberta només es veu amb l'EPUB del manuscrit; Tria… i Treu."""
+        from noto.ui.compilacio import DialegCompila
+        from noto.ui.config import config
+        imatge = self.tmp / "portada.webp"
+        imatge.write_bytes(b"x")
+        d = DialegCompila("La casa del pou", self.tmp, config(), coberta=imatge)
+        d.c_format.setCurrentIndex(d.c_format.findData("pdf"))
+        self.assertTrue(d.w_coberta.isHidden())
+        d.c_format.setCurrentIndex(d.c_format.findData("epub"))
+        self.assertFalse(d.w_coberta.isHidden())
+        self.assertEqual(d.coberta(), imatge)
+        self.assertEqual(d.e_coberta.text(), str(imatge))
+        d.b_treu_coberta.click()
+        self.assertIsNone(d.coberta())
+        self.assertFalse(d.b_treu_coberta.isEnabled())
+        altra = self.tmp / "altra.png"
+        d.demana_imatge_coberta = lambda: altra
+        d.b_tria_coberta.click()
+        self.assertEqual(d.coberta(), altra)
+        self.assertIn("no es troba", d.e_coberta.text())  # encara no existeix
+        d2 = DialegCompila("La casa del pou", self.tmp, config(), document="Anna Puig", capitol=False)
+        d2.c_format.setCurrentIndex(d2.c_format.findData("epub"))
+        self.assertTrue(d2.w_coberta.isHidden())  # un sol document: sense coberta
+        d.close()
+        d2.close()
+
+    def test_coberta_recordada_per_al_projecte(self):
+        """La imatge triada es recorda per al projecte; la que pandoc no pot posar es fa PNG."""
+        from PySide6.QtGui import QImage
+        arrel = self.f.projecte.arrel
+        self.assertIsNone(self.f.posicions.coberta_epub(arrel))
+        self.assertIsNone(self.f._coberta_per_exportar(self.tmp))
+        png = self.tmp / "portada.png"
+        bmp = self.tmp / "portada.bmp"
+        imatge = QImage(16, 24, QImage.Format.Format_RGB32)
+        imatge.fill(0x336699)
+        self.assertTrue(imatge.save(str(png)) and imatge.save(str(bmp)))
+        self.f.posicions.recorda_coberta_epub(arrel, png)
+        self.assertEqual(self.f._coberta_per_exportar(self.tmp), png)
+        self.f.posicions.recorda_coberta_epub(arrel, bmp)
+        feta = self.f._coberta_per_exportar(self.tmp)
+        self.assertEqual((feta.name, QImage(str(feta)).width()), ("coberta.png", 16))
+        bmp.unlink()
+        self.assertIsNone(self.f._coberta_per_exportar(self.tmp))  # ja no hi és: la del projecte
+        self.f.posicions.recorda_coberta_epub(arrel, None)
+        self.assertIsNone(self.f.posicions.coberta_epub(arrel))
+
+    @unittest.skipIf(shutil.which("pandoc") is None, "pandoc no hi és")
+    def test_compila_epub_amb_la_coberta_triada(self):
+        import zipfile
+        from PySide6.QtGui import QImage
+        from noto.nucli import compilacio as comp
+        tif = self.tmp / "portada.tiff"
+        imatge = QImage(20, 30, QImage.Format.Format_RGB32)
+        imatge.fill(0x804020)
+        self.assertTrue(imatge.save(str(tif)))
+        self.f.posicions.recorda_coberta_epub(self.f.projecte.arrel, tif)
+        desti = self.tmp / "llibre.epub"
+        self.f.demana_compilacio = lambda: (comp.Opcions(), desti)
+        with mock.patch.object(comp, "typst", return_value=None):
+            self.assertTrue(self.f.compila())
+        with zipfile.ZipFile(desti) as z:
+            cobertes = [n for n in z.namelist() if n.startswith("EPUB/media/")]
+            self.assertEqual(len(cobertes), 1)
+            self.assertEqual(QImage.fromData(z.read(cobertes[0])).size().width(), 20)
+
     def test_dialeg_aspecte_del_pdf(self):
         """L'aspecte del PDF només es veu amb el PDF del manuscrit, i es recorda."""
         from noto.nucli import compilacio as comp

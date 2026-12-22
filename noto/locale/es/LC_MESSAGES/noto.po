@@ -185,6 +185,11 @@ msgstr "{} archivos idénticos, {} con diferencias"
 msgid "--capitols: {}"
 msgstr "--capitols: {}"
 
+#: noto/cli.py
+#, python-brace-format
+msgid "--coberta: cal una imatge JPG, PNG o GIF que existeixi: {}"
+msgstr "--coberta: hace falta una imagen JPG, PNG o GIF que exista: {}"
+
 #: noto/cli.py noto/ui/compilacio.py
 msgid "adjunt tret"
 msgstr "adjunto eliminado"
@@ -290,6 +295,14 @@ msgstr "solo estos capítulos (posiciones desde 1, en el orden del manuscrito)"
 #: noto/cli.py
 msgid "l'aspecte del PDF amb Typst: un llibre de cada mida o el manuscrit per enviar"
 msgstr "el aspecto del PDF con Typst: un libro de cada tamaño o el manuscrito para enviar"
+
+#: noto/cli.py
+msgid "IMATGE"
+msgstr "IMAGEN"
+
+#: noto/cli.py
+msgid "la imatge de la coberta de l'EPUB (JPG, PNG o GIF), en lloc de coberta.jpg del projecte"
+msgstr "la imagen de la cubierta del EPUB (JPG, PNG o GIF), en lugar de coberta.jpg del proyecto"
 
 #: noto/cli.py
 msgid "cerca a tots els capítols i fitxes"
@@ -1435,6 +1448,22 @@ msgid "L'aspecte del PDF. Llibre: portada, capítols en pàgina senar, titolets 
 msgstr "El aspecto del PDF. Libro: portada, capítulos en página impar, titulillos y folios. Manuscrito para enviar: el formato que piden editoriales y concursos."
 
 #: noto/ui/compilacio.py
+msgid "La del projecte (coberta.jpg) o una amb el títol"
+msgstr "La del proyecto (coberta.jpg) o una con el título"
+
+#: noto/ui/compilacio.py
+msgid "Tria…"
+msgstr "Elegir…"
+
+#: noto/ui/compilacio.py
+msgid "Treu"
+msgstr "Quitar"
+
+#: noto/ui/compilacio.py
+msgid "Sense imatge triada: la del projecte (coberta.jpg) o una amb el títol"
+msgstr "Sin imagen elegida: la del proyecto (coberta.jpg) o una con el título"
+
+#: noto/ui/compilacio.py
 msgid "Cada capítol comença amb el seu títol"
 msgstr "Cada capítulo empieza con su título"
 
@@ -1504,6 +1533,10 @@ msgid "As&pecte del PDF:"
 msgstr "As&pecto del PDF:"
 
 #: noto/ui/compilacio.py
+msgid "Co&berta:"
+msgstr "Cu&bierta:"
+
+#: noto/ui/compilacio.py
 msgid "&Desa a:"
 msgstr "&Guardar en:"
 
@@ -1564,6 +1597,23 @@ msgstr "Suprimir el perfil"
 #, python-brace-format
 msgid "Vols esborrar el perfil «{}»? Les opcions del diàleg no canvien."
 msgstr "¿Quieres borrar el perfil «{}»? Las opciones del diálogo no cambian."
+
+#: noto/ui/compilacio.py
+msgid "No es troba: es farà servir la del projecte o una amb el títol"
+msgstr "No se encuentra: se usará la del proyecto o una con el título"
+
+#: noto/ui/compilacio.py
+#, python-brace-format
+msgid "{} (no es troba)"
+msgstr "{} (no se encuentra)"
+
+#: noto/ui/compilacio.py
+msgid "Imatges"
+msgstr "Imágenes"
+
+#: noto/ui/compilacio.py
+msgid "Imatge de la coberta"
+msgstr "Imagen de la cubierta"
 
 #: noto/ui/compilacio.py noto/ui/finestra.py noto/ui/mencions.py
 #, python-brace-format

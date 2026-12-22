@@ -183,6 +183,18 @@ class Posicions:
         self._per_escriure(projecte)["compilacio_exclosos"] = sorted(ids)
         self._desa()
 
+    def coberta_epub(self, projecte) -> Path | None:
+        """La imatge triada per a la coberta de l'EPUB del projecte (Compila el manuscrit)."""
+        cami = self._projecte(projecte).get("coberta_epub")
+        return Path(cami) if isinstance(cami, str) and cami else None
+
+    def recorda_coberta_epub(self, projecte, cami: Path | None) -> None:
+        if cami is None:
+            self._per_escriure(projecte).pop("coberta_epub", None)
+        else:
+            self._per_escriure(projecte)["coberta_epub"] = str(cami)
+        self._desa()
+
     def consultes(self, projecte) -> list:
         """Les consultes desades del projecte, tal com són al fitxer (una llista de diccionaris)."""
         self._projectes()
