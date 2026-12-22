@@ -238,6 +238,47 @@ class Projecte_(AmbProjecte):
         desti = comp.exporta(comp.compila_document(p.capitols[0]), self.tmp / "document.pdf")
         self.assertTrue(desti.read_bytes().startswith(b"%PDF"))
 
+    def test_epub(self):
+        """El full d'estil sempre; el manuscrit, també la coberta del projecte i un identificador
+        que no canvia; un sol document, ni coberta ni identificador."""
+        import shutil
+        arrel = self.tmp / "copia-epub"
+        shutil.copytree(FABULA_LOREM, arrel)
+        p = Projecte.obre(arrel)
+        r = comp.compila(p)
+        with mock.patch.object(comp, "typst", return_value=None):
+            sense = comp._opcions_epub(r, self.tmp)
+            self.assertEqual(sense[:4], ["--css", str(comp.ESTIL_EPUB), "--toc-depth", "1"])
+            self.assertNotIn("--epub-cover-image", sense)  # ni imatge ni Typst
+            (arrel / "coberta.png").write_bytes(b"png")
+            amb = comp._opcions_epub(r, self.tmp)
+        self.assertEqual(amb[amb.index("--epub-cover-image") + 1], str(arrel / "coberta.png"))
+        ident = amb[amb.index("--metadata") + 1]
+        self.assertTrue(ident.startswith("identifier=urn:uuid:"))
+        self.assertEqual(ident, comp._opcions_epub(comp.compila(Projecte.obre(arrel)), self.tmp)[5])
+        document = comp._opcions_epub(comp.compila_document(p.capitols[0], projecte=p), self.tmp)
+        self.assertEqual(document, ["--css", str(comp.ESTIL_EPUB), "--toc-depth", "1"])
+        self.assertTrue(comp.ESTIL_EPUB.is_file())
+
+    @unittest.skipIf(comp.typst() is None, "cal Typst")
+    def test_coberta_tipografica(self):
+        p = Projecte.obre(FABULA_LOREM)
+        coberta = comp.coberta_epub(p, self.tmp)
+        self.assertEqual(coberta.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+    @unittest.skipIf(comp.pandoc() is None, "pandoc no hi és")
+    def test_epub_amb_pandoc(self):
+        import zipfile
+        p = Projecte.obre(FABULA_LOREM)
+        with mock.patch.object(comp, "typst", return_value=None):
+            desti = comp.exporta(comp.compila(p), self.tmp / "llibre.epub")
+        with zipfile.ZipFile(desti) as z:
+            noms = z.namelist()
+            css = next(z.read(n) for n in noms if n.endswith(".css")).decode("utf-8")
+            opf = next(z.read(n) for n in noms if n.endswith(".opf")).decode("utf-8")
+        self.assertIn("text-indent: 1.3em", css)
+        self.assertIn(comp.identificador_epub(p), opf)
+
     def test_motor_pdf(self):
         self.assertEqual(comp.motor_pdf(lambda m: None), None)
         self.assertEqual(comp.motor_pdf(lambda m: m if m in ("pdflatex", "typst") else None), "typst")

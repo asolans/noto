@@ -723,6 +723,10 @@ editorial o a un concurso: A4, interlineado doble, una página con el título y 
 aproximadas, y el autor, el título y el número arriba de cada página. Exportar un solo
 documento hace un PDF sencillo.
 
+En EPUB, el manuscrito también tiene aspecto de libro (párrafos con sangría, `* * *` entre
+escenas) y lleva cubierta: la imagen `coberta.jpg` o `coberta.png` de la carpeta del
+proyecto, si la hay, y si no, una con el título y el autor.
+
 Un **perfil** es un nombre para un juego de opciones (el formato, las escenas, los párrafos,
 los títulos, el salto de página y las dos de revisión): elige las opciones y *Guardar como
 perfil…*. Después basta con elegirlo en *Perfil*. Los perfiles sirven para todos los libros;

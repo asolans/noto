@@ -704,6 +704,10 @@ editorial o a un concurs: A4, interlineat doble, una pàgina amb el títol i les
 aproximades, i l'autor, el títol i el número a dalt de cada pàgina. Exportar un sol
 document fa un PDF senzill.
 
+En EPUB, el manuscrit també té aspecte de llibre (paràgrafs amb sagnat, `* * *` entre
+escenes) i porta coberta: la imatge `coberta.jpg` o `coberta.png` de la carpeta del
+projecte, si n'hi ha, i si no, una amb el títol i l'autor.
+
 Un **perfil** és un nom per a un joc d'opcions (el format, les escenes, els paràgrafs, els
 títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa com a perfil…*.
 Després n'hi ha prou de triar-lo a *Perfil*. Els perfils serveixen per a tots els llibres;

@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 import zipfile
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
@@ -51,6 +52,11 @@ PDF_LLIBRE_A5 = "llibre-a5"
 PDF_ENVIAR = "enviar"
 PDFS = (PDF_LLIBRE_15X23, PDF_LLIBRE_14X21, PDF_LLIBRE_A5, PDF_ENVIAR)
 _PLANTILLES_TYPST = Path(__file__).resolve().parent.parent / "dades" / "typst"
+
+# L'EPUB (§13): el full d'estil de llibre, sempre; la coberta, només el manuscrit: la imatge
+# del projecte (`COBERTES`, a l'arrel) o, si no n'hi ha, la tipogràfica, feta amb Typst.
+ESTIL_EPUB = Path(__file__).resolve().parent.parent / "dades" / "epub" / "llibre.css"
+COBERTES = ("coberta.jpg", "coberta.jpeg", "coberta.png")
 
 # El salt de pàgina entre capítols: un bloc de text cru per a cada escriptor de pandoc (els
 # altres el deixen córrer). L'ODT necessita l'estil `Pagebreak`, que `exporta` afegeix a la
@@ -178,6 +184,7 @@ class Resultat:
     marques: bool = False  # porta marques de revisió: pandoc no les ha de llegir com a ratllat
     pdf: str | None = None  # l'aspecte del PDF amb Typst (`PDFS`): només el manuscrit; None, el senzill
     paraules: int = 0  # les del manuscrit, per a la pàgina del títol del manuscrit per enviar
+    projecte: Projecte | None = None  # el manuscrit: per a la coberta i l'identificador de l'EPUB
 
     def compte(self, tipus: str) -> int:
         return sum(1 for a in self.avisos if a.tipus == tipus)
@@ -202,7 +209,7 @@ def compila(projecte: Projecte, opcions: Opcions | None = None,
             trossos.append(cos)
             paraules += recompte.compta(cos)
     return Resultat("\n\n".join(trossos) + "\n", len(capitols), avisos, salts, opcions.conserva_marques,
-                    pdf=opcions.pdf, paraules=paraules)
+                    pdf=opcions.pdf, paraules=paraules, projecte=projecte)
 
 
 def tria_capitols(capitols: list[Capitol], especificacio: str) -> list[Capitol]:
@@ -689,6 +696,8 @@ def exporta(resultat: Resultat, desti: str | Path, sobreescriu: bool = True,
             ordre += ["--reference-doc", str(_referencia_odt(cami_pandoc, Path(temporal)))]
         if format_ == "pdf" and Path(motor).stem == "typst":
             ordre += _opcions_typst(resultat, Path(temporal))
+        if format_ == "epub":
+            ordre += _opcions_epub(resultat, Path(temporal))
         try:
             r = subprocess.run(
                 ordre, input=resultat.text.encode("utf-8"), capture_output=True, timeout=300,
@@ -714,6 +723,48 @@ def _opcions_typst(resultat: Resultat, temporal: Path) -> list[str]:
     estil = temporal / "taules.typ"
     estil.write_text(ESTIL_TAULES_TYPST, encoding="utf-8", newline="\n")
     return ["--include-in-header", str(estil)]
+
+
+def _opcions_epub(resultat: Resultat, temporal: Path) -> list[str]:
+    """El que es passa a pandoc per a un EPUB: el full d'estil i l'índex només amb els capítols;
+    el manuscrit, també la coberta i un identificador que no canvia d'una exportació a l'altra
+    (els lectors hi reconeixen el mateix llibre i no perden on s'era)."""
+    ordre = ["--css", str(ESTIL_EPUB), "--toc-depth", "1"]
+    projecte = resultat.projecte
+    if projecte is None:
+        return ordre
+    ordre += ["--metadata", "identifier=" + identificador_epub(projecte)]
+    if coberta := coberta_epub(projecte, temporal):
+        ordre += ["--epub-cover-image", str(coberta)]
+    return ordre
+
+
+def identificador_epub(projecte: Projecte) -> str:
+    """L'identificador de l'EPUB: el mateix per al mateix títol i autor."""
+    return "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL,
+                                        "noto:" + projecte.titol + "\n" + (projecte.autor or "")))
+
+
+def coberta_epub(projecte: Projecte, temporal: Path) -> Path | None:
+    """La coberta de l'EPUB: `coberta.jpg` (o `.jpeg`, `.png`) a l'arrel del projecte; si no
+    n'hi ha, la tipogràfica (`noto/dades/typst/coberta.typ`), si hi ha Typst; si no, cap."""
+    for nom in COBERTES:
+        if (cami := projecte.arrel / nom).is_file():
+            return cami
+    if (cami_typst := typst()) is None:
+        return None
+    desti = temporal / "coberta.png"
+    entrades = {"titol": projecte.titol, "subtitol": projecte.subtitol or "",
+                "autor": projecte.autor or "", "idioma": projecte.idioma or ""}
+    ordre = [cami_typst, "compile", "--format", "png", "--ppi", "406.4"]
+    for clau, valor in entrades.items():
+        ordre += ["--input", f"{clau}={valor}"]
+    ordre += [str(_PLANTILLES_TYPST / "coberta.typ"), str(desti)]
+    try:
+        r = subprocess.run(ordre, capture_output=True, timeout=120, creationflags=_SENSE_FINESTRA)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return desti if r.returncode == 0 and desti.is_file() else None
 
 
 def _paraules_rodones(n: int) -> str:
