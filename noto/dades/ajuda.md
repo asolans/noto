@@ -573,6 +573,23 @@ Sobre un enllaç a una pàgina web (a l'editor, al panell de consulta, a la lect
 en un PDF), el botó dret porta *Obre l'enllaç al navegador* i *Copia l'adreça de l'enllaç*.
 A l'editor, Ctrl+clic també l'obre; a la lectura i en un EPUB, un clic.
 
+### Plantilles de la recerca
+
+Les plantilles de la recerca són notes del vault, en una carpeta que es tria amb el botó dret
+sobre una carpeta → *Carpeta de plantilles*. Si no se n'ha triat cap, Noto fa servir la que tingui
+configurada Obsidian (el connector *Plantilles* o Templater). A l'arbre, la carpeta de plantilles
+va en cursiva, i les seves notes s'editen com qualsevol altra.
+
+Amb el botó dret sobre una carpeta o una nota del vault, *Nota nova des de plantilla* en llista
+les plantilles (les subcarpetes, en submenús): se'n tria una, s'escriu el nom i la nota nova
+s'obre amb el text de la plantilla. Les marques són les d'Obsidian: `{{title}}` (el nom de la
+nota), `{{date}}` i `{{time}}` (amb el format que tingui Obsidian), `{{date:DD/MM/YYYY}}` o
+`{{time:HH:mm}}` (amb el que s'hi escrigui). També `{{titol}}` i `{{data}}`. Les de Templater
+(`<% … %>`) no s'executen: es queden tal com són.
+
+Les plantilles no surten a la cerca, les mencions, les etiquetes, les marques per a mi, les
+carpetes dinàmiques ni els suggeriments de `[[`, perquè no hi facin soroll.
+
 ### Mida del projecte i del vault
 
 Noto no fa índexs: cerca, troba les mencions i compta les etiquetes amb el text de les notes, que

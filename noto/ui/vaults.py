@@ -5,7 +5,11 @@ dades de Noto. El camí d'un vault és diferent a cada màquina i a cada sistema
 així no es toca res que llegeixi Fàbula (P3). Si el fitxer no es pot llegir o
 escriure, no passa res: el projecte s'obre sense vault.
 
-    {"projectes": {"/camí/del/projecte": "/camí/del/vault"}}
+    {"projectes": {"/camí/del/projecte": "/camí/del/vault"},
+     "plantilles": {"/camí/del/projecte": "Plantilles"}}
+
+`plantilles` és la carpeta de plantilles de la recerca (§19 bis), relativa al vault: `""` vol
+dir cap, i si el projecte no hi és, es fa servir la d'Obsidian.
 """
 
 from __future__ import annotations
@@ -46,10 +50,32 @@ class Vaults:
             projectes[str(arrel)] = str(vault)
         self._desa()
 
+    def plantilles(self, arrel) -> str | None:
+        """La carpeta de plantilles triada per al projecte (relativa al vault; `""`: cap), o None
+        si no se n'ha triat cap (es fa servir la d'Obsidian)."""
+        self._projectes()
+        valor = self._dades.get("plantilles", {}).get(str(arrel)) if isinstance(
+            self._dades.get("plantilles"), dict) else None
+        return valor if isinstance(valor, str) else None
+
+    def posa_plantilles(self, arrel, carpeta: str | None) -> None:
+        """`None`: la d'Obsidian; `""`: cap; si no, la carpeta, relativa al vault."""
+        self._projectes()
+        if not isinstance(self._dades.get("plantilles"), dict):
+            self._dades["plantilles"] = {}
+        if carpeta is None:
+            self._dades["plantilles"].pop(str(arrel), None)
+        else:
+            self._dades["plantilles"][str(arrel)] = carpeta
+        self._desa()
+
     def copia(self, origen, desti) -> None:
-        """El projecte `desti` és una còpia d'`origen`: fa servir el mateix vault."""
+        """El projecte `desti` és una còpia d'`origen`: fa servir el mateix vault i les mateixes
+        plantilles."""
         if (vault := self.de(origen)) is not None:
             self.posa(desti, vault)
+        if (plantilles := self.plantilles(origen)) is not None:
+            self.posa_plantilles(desti, plantilles)
 
     def _desa(self) -> None:
         try:

@@ -590,6 +590,23 @@ Sobre un enlace a una página web (en el editor, en el panel de consulta, en la 
 EPUB o en un PDF), el botón derecho lleva *Abrir el enlace en el navegador* y *Copiar la
 dirección del enlace*. En el editor, Ctrl+clic también lo abre; en la lectura y en un EPUB, un clic.
 
+### Plantillas de la investigación
+
+Las plantillas de la investigación son notas del vault, en una carpeta que se elige con el botón
+derecho sobre una carpeta → *Carpeta de plantillas*. Si no se ha elegido ninguna, Noto usa la que
+tenga configurada Obsidian (el complemento *Plantillas* o Templater). En el árbol, la carpeta de
+plantillas va en cursiva, y sus notas se editan como cualquier otra.
+
+Con el botón derecho sobre una carpeta o una nota del vault, *Nota nueva desde plantilla* lista
+las plantillas (las subcarpetas, en submenús): se elige una, se escribe el nombre y la nota nueva
+se abre con el texto de la plantilla. Las marcas son las de Obsidian: `{{title}}` (el nombre de
+la nota), `{{date}}` y `{{time}}` (con el formato que tenga Obsidian), `{{date:DD/MM/YYYY}}` o
+`{{time:HH:mm}}` (con el que se escriba). También `{{titol}}` y `{{data}}`. Las de Templater
+(`<% … %>`) no se ejecutan: se quedan tal cual.
+
+Las plantillas no salen en la búsqueda, las menciones, las etiquetas, las marcas para mí, las
+carpetas dinámicas ni las sugerencias de `[[`, para que no hagan ruido.
+
 ### Tamaño del proyecto y del vault
 
 Noto no crea índices: busca, encuentra las menciones y cuenta las etiquetas con el texto de las

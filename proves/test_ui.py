@@ -5240,9 +5240,9 @@ class VaultDeRecerca(BaseVault):
         menu.aboutToShow.emit()
         textos = [a.text() for a in menu.actions()]
         self.assertNotIn("Fitxa: Recerca…", textos)
-        self.assertEqual(textos[-2:], ["A la recerca", "&Nota nova…"])
+        self.assertEqual(textos[-3:], ["A la recerca", "&Nota nova…", "Nota nova des de &plantilla"])
         self.f.demana_titol = lambda *a, **k: "Del botó"
-        menu.actions()[-1].trigger()
+        menu.actions()[-2].trigger()
         self.assertEqual(self.f.element.cami, self.vault / "Del botó.md")
 
     def test_sense_vault_es_la_carpeta_del_projecte(self):
@@ -7625,13 +7625,15 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.textos(self.f.menu_arbre()), [
             "Obre a l'&editor", "&Veure", "E&xporta el document…", "Me&ncions…", "Mostra al &gestor de fitxers",
             "Obre un &terminal aquí", "—",
-            "&Porta al projecte…", "&Nota nova…", "&Carpeta nova…", "Canvia el &nom…", "&Mou a…", "—",
+            "&Porta al projecte…", "&Nota nova…", "Nota nova des de &plantilla", "&Carpeta nova…",
+            "Canvia el &nom…", "&Mou a…", "—",
             "&Suprimeix…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
         self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
         self.assertEqual(self.textos(self.f.menu_arbre())[:6], [
-            "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—", "&Nota nova…", "&Carpeta nova…", "—"])
+            "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—", "&Nota nova…",
+            "Nota nova des de &plantilla", "&Carpeta nova…"])
         # Al projecte, el mateix ordre: obrir, crear, canviar, retirar i la vista.
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
@@ -7796,6 +7798,74 @@ class GestioDelVault(BaseFinestra):
             self.f.demana_titol = lambda *a, nom=nom, **k: nom
             self.assertIsNone(self.f.nova_nota_vault(self.vault), nom)
         self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["Fonts", "Idea.md"])
+
+    def test_nota_nova_des_de_plantilla(self):
+        """§19 bis: la carpeta de plantilles es tria al botó dret, i el submenú en llista les notes."""
+        from noto.ui.vaults import Vaults
+        plantilles = self.vault / "Plantilles"
+        (plantilles / "Llibres").mkdir(parents=True)
+        (plantilles / "Persona.md").write_text("---\ntitle: {{title}}\ncreada: {{data}}\n---\n\n# {{title}}\n\n",
+                                               encoding="utf-8", newline="\n")
+        (plantilles / "Llibres/Article.md").write_text("Article\n", encoding="utf-8", newline="\n")
+        self.f._refresca_arbre()
+        submenu = self.accio_del_menu("Fonts/Llibre.md", "Nota nova des de &plantilla")
+        self.assertFalse(submenu.isEnabled())  # encara no hi ha carpeta de plantilles
+        tria = self.accio_del_menu("Plantilles", "Carpeta de p&lantilles")
+        self.assertFalse(tria.isChecked())
+        tria.trigger()
+        self.assertEqual(Vaults(self.f.vaults.cami).plantilles(self.f.projecte.arrel), "Plantilles")  # desat
+        self.assertTrue(self.item("Plantilles").font(0).italic())
+        self.assertTrue(self.accio_del_menu("Plantilles", "Carpeta de p&lantilles").isChecked())
+        submenu = self.accio_del_menu("Fonts/Llibre.md", "Nota nova des de &plantilla").menu()
+        self.assertEqual(self.textos(submenu), ["Persona…", "Llibres"])
+        llibres = next(a for a in submenu.actions() if a.text() == "Llibres").menu()
+        self.assertEqual(self.textos(llibres), ["Article…"])
+        self.f.demana_titol = lambda *a, **k: "%Delft"
+        next(a for a in submenu.actions() if a.text() == "Persona…").trigger()
+        nova = self.vault / "Fonts/%Delft.md"
+        from datetime import date
+        self.assertEqual(nova.read_text(encoding="utf-8"), '---\ntitle: "%Delft"\ncreada: {}\n---\n\n'
+                         "# %Delft\n\n".format(date.today().isoformat()))
+        self.assertEqual(self.f.element.cami, nova)
+        self.assertEqual(self.f.editor.textCursor().position(), len(self.f.editor.toPlainText()))
+        # Tornar-la a triar la treu: cap carpeta de plantilles.
+        self.accio_del_menu("Plantilles", "Carpeta de p&lantilles").trigger()
+        self.assertEqual(self.f.vaults.plantilles(self.f.projecte.arrel), "")
+        self.assertIsNone(self.f.carpeta_plantilles_vault())
+        self.assertFalse(self.item("Plantilles").font(0).italic())
+
+    def test_la_carpeta_de_plantilles_d_obsidian(self):
+        (self.vault / ".obsidian").mkdir()
+        (self.vault / ".obsidian/templates.json").write_text(
+            '{"folder": "Plantilles", "dateFormat": "DD/MM/YYYY"}', encoding="utf-8", newline="\n")
+        (self.vault / "Plantilles").mkdir()
+        (self.vault / "Plantilles/Dia.md").write_text("{{date}}\n", encoding="utf-8", newline="\n")
+        self.assertEqual(self.f.carpeta_plantilles_vault(), self.vault / "Plantilles")
+        self.f.demana_titol = lambda *a, **k: "Avui"
+        nota = self.f.nova_nota_vault(self.vault, plantilla=self.vault / "Plantilles/Dia.md")
+        from datetime import date
+        self.assertEqual(nota.cami.read_text(encoding="utf-8"), date.today().strftime("%d/%m/%Y") + "\n")
+        # Un altre vault: torna a mirar el d'Obsidian (el que s'havia triat era de l'altre).
+        self.f.vaults.posa_plantilles(self.f.projecte.arrel, "")
+        self.assertIsNone(self.f.carpeta_plantilles_vault())
+        altre = self.tmp / "altre"
+        altre.mkdir()
+        self.f.demana_vault = lambda: altre
+        self.assertTrue(self.f.tria_vault())
+        self.assertIsNone(self.f.vaults.plantilles(self.f.projecte.arrel))
+
+    def test_les_plantilles_no_surten_a_la_cerca_ni_als_suggeriments(self):
+        from noto.nucli import cerca_projecte as cp
+        (self.vault / "Plantilles").mkdir()
+        (self.vault / "Plantilles/Font.md").write_text("Text. #etiqueta [[Idea]]\n", encoding="utf-8", newline="\n")
+        self.f.posa_carpeta_plantilles(self.vault / "Plantilles")
+        camins = [c for c, _t in self.f._textos_per_cercar(cp.VAULT)]
+        self.assertNotIn(self.vault / "Plantilles/Font.md", camins)
+        self.assertIn(self.vault / "Idea.md", camins)
+        self.assertIn(self.vault / "Plantilles/Font.md", [c for c, _t in self.f._textos_del_vault(None, plantilles=True)])
+        candidats, _recents = self.f.suggeriments_enllac()
+        self.assertNotIn("Font", [c.nom for c in candidats])
+        self.assertIn("Idea", [c.nom for c in candidats])
 
     def test_la_cerca_al_vault_espera_la_preparacio(self):
         """Si la preparació no s'ha acabat, la cerca al vault ho diu i es fa quan s'acaba (§32);

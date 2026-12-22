@@ -61,6 +61,7 @@ from ..nucli import enllacos as enl
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
+from ..nucli import plantilles_vault as pv
 from ..nucli import suggeriments as sg
 from ..nucli import imatges as nucli_imatges
 from ..nucli import idees, pi, portar, seccions
@@ -1682,13 +1683,17 @@ class FinestraPrincipal(QMainWindow):
             return None
         return self._textos_per_cercar(ambit, escrivint)
 
-    def _textos_del_vault(self, obert: str | None, vigencia: float = 0.0) -> list:
-        """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19)."""
+    def _textos_del_vault(self, obert: str | None, vigencia: float = 0.0, plantilles: bool = False) -> list:
+        """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19).
+        Les de la carpeta de plantilles (§19 bis), només amb `plantilles` (els enllaços que es
+        reescriuen en moure una nota): no són a la cerca, les mencions, les etiquetes…"""
         if self.vault is None or not self.vault.is_dir():
             return []
         if self._textos_vault is None or self._textos_vault.arrel != self.vault:
             self._textos_vault = vlt.Textos(self.vault)
         textos = self._textos_vault.textos(vigencia)
+        if not plantilles and (carpeta := self.carpeta_plantilles_vault()) is not None:
+            textos = [(c, t) for c, t in textos if not pv.es_dins(c, carpeta)]
         if isinstance(self.element, vlt.NotaVault) and obert is not None:
             textos = [(c, obert if c == self.element.cami else t) for c, t in textos]
         return textos
@@ -3140,6 +3145,11 @@ class FinestraPrincipal(QMainWindow):
         fill.setData(0, ROL_VAULT, e)
         fill.setToolTip(0, e.cami.relative_to(self.vault).as_posix() if self.vault else str(e.cami))
         if e.carpeta:
+            if e.cami == self.carpeta_plantilles_vault():
+                font = fill.font(0)
+                font.setItalic(True)
+                fill.setFont(0, font)
+                fill.setToolTip(0, _("{}: la carpeta de plantilles").format(fill.toolTip(0)))
             QTreeWidgetItem(fill, ["…", ""])
 
     @staticmethod
@@ -3538,7 +3548,7 @@ class FinestraPrincipal(QMainWindow):
                 self.avisa_no_es_pot_moure(f"{relatiu}: {e}")
             return False  # en moure (la mateixa carpeta, dins d'ella mateixa…), l'arbre ja no ho deixa fer
         obert_text = self.editor.text_cru() if isinstance(self.element, vlt.NotaVault) else None
-        afectats = vlt.enllacos_afectats(self.vault, self._textos_del_vault(obert_text), entrada.cami, carpeta,
+        afectats = vlt.enllacos_afectats(self.vault, self._textos_del_vault(obert_text, plantilles=True), entrada.cami, carpeta,
                                          vlt.format_enllacos(self.vault), nom)
         actualitza = False
         if afectats:
@@ -3845,6 +3855,8 @@ class FinestraPrincipal(QMainWindow):
         vault = self.demana_vault()
         if vault is None:
             return False
+        if vault != self.vault:
+            self.vaults.posa_plantilles(self.projecte.arrel, None)  # les d'Obsidian del vault nou
         self.vaults.posa(self.projecte.arrel, vault)
         self.vault = vault
         self._index_vault = None
@@ -3866,6 +3878,7 @@ class FinestraPrincipal(QMainWindow):
         if self.projecte is None or self.vault is None:
             return False
         self.vaults.posa(self.projecte.arrel, None)
+        self.vaults.posa_plantilles(self.projecte.arrel, None)
         self.vault = None
         self._index_vault = None
         self._textos_vault = None
@@ -4448,6 +4461,7 @@ class FinestraPrincipal(QMainWindow):
         if te_vault:
             menu.addSection(_("A la recerca"))
             menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault())
+            self._menu_plantilles_vault(menu, self.vault)
 
     def nova_fitxa(self, titol: str | None = None, grup: str | None = None) -> Fitxa | None:
         """Ctrl+Maj+N: una fitxa al grup seleccionat (o el que es triï, o `grup`). Amb `titol`
@@ -5644,7 +5658,7 @@ class FinestraPrincipal(QMainWindow):
             self.statusBar().showMessage(_("Ja són a {}.").format(self._nom_de_carpeta_vault(carpeta)), 6000)
             return False
         obert_text = self.editor.text_cru() if isinstance(self.element, vlt.NotaVault) else None
-        afectats = vlt.enllacos_afectats_diversos(self.vault, self._textos_del_vault(obert_text), trasllats,
+        afectats = vlt.enllacos_afectats_diversos(self.vault, self._textos_del_vault(obert_text, plantilles=True), trasllats,
                                                   vlt.format_enllacos(self.vault))
         actualitza = False
         if afectats:
@@ -5742,6 +5756,7 @@ class FinestraPrincipal(QMainWindow):
                 menu.addAction(_("&Porta al projecte…"), lambda: self.porta_al_projecte(entrada))
             on = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
             menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(on))
+            self._menu_plantilles_vault(menu, on)
             menu.addAction(_("&Carpeta nova…"), lambda: self.nova_carpeta_vault(on))
             if entrada is not None and entrada.cami != self.vault:
                 drecera = self.accions["canvia_titol"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
@@ -5755,6 +5770,13 @@ class FinestraPrincipal(QMainWindow):
             suprimeix.setIcon(self.accions["retira"].icon())
         # El vault del projecte
         menu.addSeparator()
+        if te_vault and self.projecte is not None and entrada is not None and entrada.carpeta \
+                and entrada.cami != self.vault:
+            es_ara = entrada.cami == self.carpeta_plantilles_vault()
+            a = menu.addAction(_("Carpeta de p&lantilles"), lambda: self.posa_carpeta_plantilles(
+                None if es_ara else entrada.cami))
+            a.setCheckable(True)
+            a.setChecked(es_ara)
         menu.addAction(self.accions["vault_recerca"])
         if self.vault is not None:
             menu.addAction(self.accions["treu_vault"])
@@ -6116,9 +6138,12 @@ class FinestraPrincipal(QMainWindow):
             recents_p = [("p", r) for r in self.posicions.recents(self.projecte.arrel)]
         if self.vault is not None and self.vault.is_dir():
             obert = actual.cami if isinstance(actual, vlt.NotaVault) else None
+            plantilles = self.carpeta_plantilles_vault()
             for r in self._index_de(self.vault).camins():
                 if obert is not None and self.vault / r == obert:
                     continue
+                if plantilles is not None and pv.es_dins(self.vault / r, plantilles):
+                    continue  # §19 bis
                 carpeta, nom = posixpath.split(r)
                 if vlt.tipus_de(nom) == vlt.NOTA:
                     nom = nom[:-3]
@@ -6378,13 +6403,23 @@ class FinestraPrincipal(QMainWindow):
             return None
         return [p.strip() for p in parts]
 
-    def nova_nota_vault(self, carpeta: Path | None = None) -> "vlt.NotaVault | None":
+    def nova_nota_vault(self, carpeta: Path | None = None, plantilla: Path | None = None) -> "vlt.NotaVault | None":
         """Botó dret → Nota nova… (o Ctrl+Maj+N dins del vault): una nota buida a la carpeta del
-        vault seleccionada, que s'obre a l'editor. El nom no porta `.md`: s'hi afegeix (§19)."""
+        vault seleccionada, que s'obre a l'editor. El nom no porta `.md`: s'hi afegeix (§19).
+        Amb `plantilla` (*Nota nova des de plantilla*, §19 bis), el text és el de la plantilla,
+        amb les marques canviades, i el cursor va al final."""
         if self.vault is None or not self.vault.is_dir():
             return None
         carpeta = carpeta or self.vault
-        nom = self.demana_titol(_("Nota nova"), _("Nom de la nota (a {}):").format(
+        text_plantilla = ""
+        if plantilla is not None:
+            try:
+                text_plantilla = fitxer.llegeix(plantilla).text
+            except (OSError, UnicodeDecodeError) as e:
+                QMessageBox.warning(self, _("No s'ha pogut llegir la plantilla"), str(e))
+                return None
+        titol = _("Nota nova des de «{}»").format(plantilla.stem) if plantilla is not None else _("Nota nova")
+        nom = self.demana_titol(titol, _("Nom de la nota (a {}):").format(
             carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")))
         if nom is None:
             return None
@@ -6403,9 +6438,15 @@ class FinestraPrincipal(QMainWindow):
             return None
         if not self._prepara_operacio():
             return None
+        text = ""
+        if plantilla is not None:
+            format_data, format_hora = pv.formats(self.vault)
+            idioma = gestio.codi_idioma(self.projecte.idioma) if self.projecte is not None else ""
+            text = pv.aplica(text_plantilla, cami.stem, format_data=format_data, format_hora=format_hora,
+                             llengua=idioma or "ca")
         try:
             cami.parent.mkdir(parents=True, exist_ok=True)
-            fitxer.desa(cami, "", empremta=None)
+            fitxer.desa(cami, text, empremta=None)
         except (OSError, ConflicteExtern) as e:
             QMessageBox.warning(self, _("No s'ha pogut crear la nota"), str(e))
             return None
@@ -6414,8 +6455,56 @@ class FinestraPrincipal(QMainWindow):
         self._refresca_arbre()
         nota = self.nota_del_vault(cami)
         if nota is not None and self.obre_element(nota):
+            if plantilla is not None:
+                self.editor.moveCursor(QTextCursor.MoveOperation.End)
             self.editor.setFocus()
         return nota
+
+    # ------------------------------------------------------------ plantilles de la recerca (§19 bis)
+
+    def carpeta_plantilles_vault(self) -> Path | None:
+        """La carpeta de plantilles del vault: la triada per al projecte o la d'Obsidian."""
+        if self.projecte is None or self.vault is None:
+            return None
+        return pv.carpeta(self.vault, self.vaults.plantilles(self.projecte.arrel))
+
+    def _menu_plantilles_vault(self, menu: QMenu, carpeta: Path) -> None:
+        """El submenú *Nota nova des de plantilla*: una entrada per plantilla (les subcarpetes de
+        la carpeta de plantilles, submenús). Sense plantilles, desactivat i amb el perquè."""
+        submenu = menu.addMenu(_("Nota nova des de &plantilla"))
+        submenu.setToolTipsVisible(True)
+        plantilles = pv.llista(self.carpeta_plantilles_vault())
+        if not plantilles:
+            submenu.setEnabled(False)
+            submenu.setToolTip(_("Cap carpeta del vault és la de plantilles: botó dret sobre una carpeta → "
+                                 "Carpeta de plantilles.") if self.carpeta_plantilles_vault() is None else
+                               _("La carpeta de plantilles no té cap nota."))
+            menu.setToolTipsVisible(True)
+            return
+        menus: dict[tuple[str, ...], QMenu] = {(): submenu}
+        for p in plantilles:
+            for i in range(1, len(p.parts) + 1):
+                if p.parts[:i] not in menus:
+                    menus[p.parts[:i]] = menus[p.parts[:i - 1]].addMenu(p.parts[i - 1].replace("&", "&&"))
+            a = menus[p.parts].addAction(p.nom.replace("&", "&&") + "…",
+                                         lambda c=p.cami: self.nova_nota_vault(carpeta, plantilla=c))
+            a.setToolTip(p.cami.relative_to(self.vault).as_posix())
+
+    def posa_carpeta_plantilles(self, carpeta: Path | None) -> None:
+        """Botó dret sobre una carpeta del vault → *Carpeta de plantilles*: la fa servir (o, amb
+        None, cap) per al projecte. Es desa a `vaults.json`, no al vault (P6)."""
+        if self.projecte is None or self.vault is None:
+            return
+        relativa = "" if carpeta is None else carpeta.relative_to(self.vault).as_posix()
+        self.vaults.posa_plantilles(self.projecte.arrel, relativa)
+        self._refresca_arbre()
+        self._vault_mencions = []  # es tornaran a llegir, sense les plantilles
+        self._documents_canviats()
+        if self._carpetes_visibles():
+            self.carpetes.refes(rellegeix=True)
+        self.statusBar().showMessage(
+            _("Carpeta de plantilles: {}").format(relativa) if carpeta is not None
+            else _("La recerca ja no té carpeta de plantilles."), 5000)
 
     def nova_carpeta_vault(self, carpeta: Path | None = None) -> Path | None:
         """Botó dret → Carpeta nova…: una carpeta buida dins de la carpeta del vault

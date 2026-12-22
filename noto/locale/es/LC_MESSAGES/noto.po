@@ -3276,6 +3276,11 @@ msgid "Vault de recerca: {}"
 msgstr "Vault de investigación: {}"
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: la carpeta de plantilles"
+msgstr "{}: la carpeta de plantillas"
+
+#: noto/ui/finestra.py
 msgid "(buit)"
 msgstr "(vacío)"
 
@@ -4151,6 +4156,10 @@ msgid "Canvia el &nom…"
 msgstr "Cambiar el &nombre…"
 
 #: noto/ui/finestra.py
+msgid "Carpeta de p&lantilles"
+msgstr "Carpeta de p&lantillas"
+
+#: noto/ui/finestra.py
 msgid "No s'ha pogut obrir el gestor de fitxers"
 msgstr "No se ha podido abrir el gestor de archivos"
 
@@ -4234,6 +4243,15 @@ msgid "«{}» no pot ser el nom d'un fitxer."
 msgstr "«{}» no puede ser el nombre de un archivo."
 
 #: noto/ui/finestra.py
+msgid "No s'ha pogut llegir la plantilla"
+msgstr "No se ha podido leer la plantilla"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Nota nova des de «{}»"
+msgstr "Nota nueva desde «{}»"
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Nom de la nota (a {}):"
 msgstr "Nombre de la nota (en {}):"
@@ -4241,6 +4259,27 @@ msgstr "Nombre de la nota (en {}):"
 #: noto/ui/finestra.py
 msgid "No s'ha pogut crear la nota"
 msgstr "No se ha podido crear la nota"
+
+#: noto/ui/finestra.py
+msgid "Nota nova des de &plantilla"
+msgstr "Nota nueva desde &plantilla"
+
+#: noto/ui/finestra.py
+msgid "Cap carpeta del vault és la de plantilles: botó dret sobre una carpeta → Carpeta de plantilles."
+msgstr "Ninguna carpeta del vault es la de plantillas: botón derecho sobre una carpeta → Carpeta de plantillas."
+
+#: noto/ui/finestra.py
+msgid "La carpeta de plantilles no té cap nota."
+msgstr "La carpeta de plantillas no tiene ninguna nota."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Carpeta de plantilles: {}"
+msgstr "Carpeta de plantillas: {}"
+
+#: noto/ui/finestra.py
+msgid "La recerca ja no té carpeta de plantilles."
+msgstr "La investigación ya no tiene carpeta de plantillas."
 
 #: noto/ui/finestra.py
 #, python-brace-format
