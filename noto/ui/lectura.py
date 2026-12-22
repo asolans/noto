@@ -12,7 +12,7 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
 from PySide6.QtGui import (QAction, QFont, QFontMetricsF, QGuiApplication, QImage, QImageReader, QPalette,
-                           QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat)
+                           QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextOption)
 from PySide6.QtWidgets import QMenu, QTextBrowser, QTextEdit, QWidget
 
 from ..i18n import _
@@ -37,6 +37,8 @@ class VistaLectura(QTextBrowser):
         super().__init__(parent)
         self.setOpenLinks(False)
         self.setOpenExternalLinks(False)
+        # Entre paraules i, si una (un camí, un URL) no hi cap, on calgui: cap barra horitzontal.
+        self.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         self.anchorClicked.connect(self._clic)
         self.columna = 0  # caràcters; 0: tota l'amplada
         self._lectura: Lectura | None = None
@@ -110,6 +112,9 @@ class VistaLectura(QTextBrowser):
         cursor.select(QTextCursor.SelectionType.Document)
         f = QTextBlockFormat()
         f.setLineHeight(INTERLINIAT, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        # Els blocs de codi i el `<pre>` també es parteixen: Qt no els partiria mai, i una línia
+        # llarga obligaria a llegir amb la barra horitzontal.
+        f.setNonBreakableLines(False)
         cursor.mergeBlockFormat(f)
         self._amplada_imatges = (0, 0)
         self._ajusta_imatges()

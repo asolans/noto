@@ -2606,6 +2606,23 @@ class LecturaAlPanell(BaseFinestra):
         self.f.tanca_projecte()
         self.assertFalse(boto.isVisible())  # sense projecte, res a crear
 
+    def test_la_lectura_no_desborda_amb_codi_ni_paraules_llargues(self):
+        """Es va escapar: una línia llarga d'un bloc de codi, o un camí sense espais, feia
+        sortir la barra horitzontal al panell de consulta."""
+        from noto.nucli.lectura import Lectura
+        from noto.ui.lectura import VistaLectura
+        v = VistaLectura()
+        v.resize(400, 600)
+        v.show()
+        llarga = "camp: " + ", ".join(f"valor{n}" for n in range(60))
+        v.posa(Lectura(text=f"Prosa.\n\n```yaml\n{llarga}\n```\n\n{'carpeta/' * 60}fitxer.md\n"))
+        self.app.processEvents()
+        self.assertLessEqual(v.document().size().width(), v.viewport().width())
+        self.assertEqual(v.horizontalScrollBar().maximum(), 0)
+        codi = v.document().findBlock(v.document().toPlainText().index("camp:"))
+        self.assertGreater(codi.layout().lineCount(), 1)  # es parteix
+        v.deleteLater()
+
     def test_cerca_a_la_lectura(self):
         self.f.llegeix_document()
         c = self.f.consulta
