@@ -5156,6 +5156,8 @@ class VaultNou(BaseVault):
         self.assertEqual(self.f.vaults.de(self.f.projecte.arrel), nou)
         self.fill(self.grup_recerca(), "Inbox")
         self.fill(self.grup_recerca(), "Plantilles")
+        self.fill(self.grup_recerca(), "Manuals")
+        self.assertIn("Ctrl+S", (nou / "Manuals/Manual de Noto.md").read_text(encoding="utf-8"))
         self.assertEqual(self.f.carpeta_plantilles_vault(), nou / "Plantilles")
         self.assertTrue((self.vault / "Idea.md").is_file())  # el d'abans no es toca
 

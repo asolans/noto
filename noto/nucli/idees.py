@@ -85,7 +85,7 @@ def nova_idea(p: Projecte, idea: Idea, avui: str | None = None) -> Fitxa:
         "seccio": " ".join(idea.seccio.split()),
         "pagina": idea.pagina.strip(),
         "capitol": enllac(idea.capitol),
-        "etiquetes": [e for e in (" ".join(e.split()) for e in idea.etiquetes) if e],
+        "tags": [e for e in (" ".join(e.split()) for e in idea.etiquetes) if e],
     }
     cos = {"cita": cita(idea.cita), "text": idea.text.replace("\r\n", "\n").strip()}
     return gestio.nova_fitxa(p, GRUP, titol, camps=camps, cos=cos, avui=avui)

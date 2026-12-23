@@ -35,7 +35,7 @@ class Idees(AmbCopia):
             "pagina: 12\n"
             'capitol: "[[Lorem ipsum]]"\n'
             "utilitzada: no\n"
-            'etiquetes: [pare, "#mentida"]\n'
+            'tags: [pare, "#mentida"]\n'
             "---\n"
             "\n"
             "# Que el pare menteixi\n"
@@ -80,6 +80,15 @@ class Idees(AmbCopia):
         self.assertNotIn("pagina", text)  # la plantilla no en té: no s'hi afegeix
         # Sense {{cita}} ni {{text}}, van al final.
         self.assertTrue(text.endswith("# T\n\nPer a: \n\n> La cita\n\nEl text\n"), text)
+
+    def test_les_plantilles_de_fabrica_fan_servir_tags(self):
+        """La clau del vault i d'Obsidian, no `etiquetes` (`00 - Principis.md`, 2026-12-23)."""
+        for grup in ("personatges", "llocs", "notes", "idees"):
+            for idioma in ("ca", "es"):
+                with self.subTest(grup=grup, idioma=idioma):
+                    text = gestio.plantilla_de_fabrica(grup, idioma)
+                    self.assertIn("\ntags: []\n", text)
+                    self.assertNotIn("etiquetes:", text)
 
     def test_la_plantilla_de_fabrica_s_edita_al_projecte(self):
         cami = gestio.prepara_plantilla(self.p, "idees")

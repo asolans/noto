@@ -18,6 +18,7 @@ from . import fitxer, paperera, reanomena, versions
 from .capcalera import Capcalera, formata
 from .document import Document
 from .escenes import analitza
+from .etiquetes import CLAUS_CAPCALERA as CLAUS_ETIQUETES
 from .noms import nom_lliure, ordre_natural, slug, treu_prefix
 from .projecte import (
     FITXER_PROJECTE,
@@ -259,8 +260,11 @@ def _omple(plantilla: str, titol: str, avui: str, cos: dict[str, str] | None = N
 
 def _omple_capcalera(cap: Capcalera, camps: dict) -> None:
     """Els camps que la plantilla té a la capçalera, amb valor. Una llista s'afegeix a la que
-    hi ha. Un camp que la plantilla no té no s'hi posa: mana la plantilla."""
+    hi ha. Un camp que la plantilla no té no s'hi posa: mana la plantilla. Les etiquetes (`tags`)
+    van a la clau que la plantilla faci servir (`tags`, `tag` o `etiquetes`)."""
     for clau, valor in camps.items():
+        if clau == "tags":
+            clau = next((c for c in CLAUS_ETIQUETES if c in cap), clau)
         if clau not in cap or not valor:
             continue
         if isinstance(valor, list):

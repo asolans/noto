@@ -285,6 +285,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-12-23 | **Taula de resultats** (P7, P1, P13; `01 - Format.md`, §16 quater; demanat per l'usuari). Els documents o les escenes que troba una consulta, amb els camps de la capçalera en columnes, com el `TABLE` de Dataview, al lloc de l'editor (Ctrl+Alt+Y) i `noto taula`. Fa servir les consultes que ja hi ha, no el llenguatge de Dataview, i només llegeix: editar-hi cel·les voldria dir escriure en documents que no són oberts. Les taules desades són dades de l'usuari, no del projecte, com les consultes. Queda per decidir, segons l'ús, si les notes poden portar blocs `dataview` que la vista de lectura mostri com a taula. |
 | 2026-12-23 | **Les mencions compten els enllaços de la capçalera** (`01 - Format.md`, §28; demanat per l'usuari). A l'annex, els `[[…]]` de l'YAML no compten, com a Fàbula, i continua sent així per compilar i per als enllaços trencats. Però a la recerca amb plantilles gairebé tots els lligams són camps (`font`, `llocs`, `persones`), i sense ells la fitxa d'una font no trobava les seves lectures. Només llegeix. |
 | 2026-12-23 | **Vault de recerca nou** (P6, P12; `01 - Format.md`, §19 ter; demanat per l'usuari). Projecte → *Nou vault de recerca…* crea una carpeta amb un `.obsidian/` mínim, una `Inbox/` i una carpeta de plantilles amb cinc exemples, i la tria per al projecte. Excepció a no tocar `.obsidian/`: només en crear-lo, i mai dins d'una carpeta que ja existia. Canvia també el que es va decidir el 2026-12-22: Noto porta plantilles de fàbrica per a la recerca, però només es copien a un vault nou. |
+| 2026-12-23 | **Etiquetes amb `tags` a les fitxes noves** (P2; `01 - Format.md`, §20, §22 i §30; demanat per l'usuari). Les plantilles de fàbrica del projecte escrivien `etiquetes:` i les del vault, `tags:`, la clau d'Obsidian: una consulta o una carpeta dinàmica pel camp en deixava fora la meitat, i Obsidian no veia les del projecte. Ara totes escriuen `tags:`. `etiquetes:` es continua llegint igual, els fitxers que ja la tenen no es toquen (P3), i si una plantilla del projecte la fa servir, mana la plantilla. Fàbula l'escriu a les seves plantilles però no la llegeix: no l'afecta. |
 | 2026-12-13 | **Versions de correcció** (decidit amb l'usuari). Excepció a publicar només les X.Y.0 (`02 - Empaquetament.md`, *Versions locals*): un error greu d'una versió publicada (que fa petar Noto o perdre feina) es pot corregir amb una release X.Y.n, amb el número de la versió local. Primera: la 0.18.2, perquè moure seccions a l'esquema feia petar la 0.18.0. |
 
 ---
@@ -352,7 +353,7 @@ tancat: si
 
   Camps: `pov`, `lloc`, `data` (`AAAA`, `AAAA-MM` o `AAAA-MM-DD`), `personatges`, `sinopsi`, `estat`. Una escena hereta del capítol el que no diu. Un comentari que no és `clau: valor` es respecta i no es pren per metadades.
 
-**Fitxa** (`personatges/`, `llocs/`, `recerca/`, `notes/`): YAML amb `id`, `tipus`, `alies` (llista) i `etiquetes`, i un cos lliure.
+**Fitxa** (`personatges/`, `llocs/`, `recerca/`, `notes/`): YAML amb `id`, `tipus`, `alies` (llista) i `tags` (o `etiquetes`, a les de Fàbula), i un cos lliure.
 
 **Text**
 

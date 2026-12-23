@@ -97,7 +97,7 @@ class Porta(AmbCopia):
         f = portar.porta(self.p, "personatges", "Barbertje", nota, "Barbertje", self.ORIGEN)
         cap = f.capcalera
         self.assertEqual((cap.text_de("naixement"), cap.text_de("mort")), ("1610-03-02", "1667"))
-        self.assertIn("naixement: 1610-03-02\nmort: 1667\netiquetes:", self.text(f))  # al lloc de la plantilla
+        self.assertIn("naixement: 1610-03-02\nmort: 1667\ntags:", self.text(f))  # al lloc de la plantilla
         # A un altre grup no hi van; i amb una plantilla del projecte que no les té, al final.
         lloc = portar.porta(self.p, "llocs", "Delft", nota, "Delft", "Llocs/Delft.md")
         self.assertIsNone(lloc.capcalera.text_de("naixement"))
@@ -119,7 +119,7 @@ class Porta(AmbCopia):
             "alies: [Bàrbara]\n"
             "naixement:\n"  # la plantilla les porta buides
             "mort:\n"
-            "etiquetes: [dona, partera]\n"
+            "tags: [dona, partera]\n"
             f"origen: {self.ORIGEN}\n"
             "---\n"
             "\n"

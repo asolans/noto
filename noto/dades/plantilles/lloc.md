@@ -1,7 +1,7 @@
 ---
 tipus: lloc
 alies: []
-etiquetes: []
+tags: []
 ---
 
 # {{titol}}

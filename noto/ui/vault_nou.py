@@ -32,7 +32,7 @@ class DialegVaultNou(QDialog):
         self.setWindowTitle(_("Nou vault de recerca"))
         explicacio = QLabel(_(
             "Es crea una carpeta que també es pot obrir amb Obsidian, amb una Inbox per a les notes "
-            "noves i una carpeta de plantilles amb uns quants exemples per adaptar."))
+            "noves, una carpeta de plantilles amb uns quants exemples per adaptar i una altra amb els manuals."))
         explicacio.setWordWrap(True)
         self.nom = QLineEdit(nom)
         self.nom.selectAll()

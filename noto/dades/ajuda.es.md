@@ -169,6 +169,7 @@ Una **etiqueta** es una palabra que empieza con `#`, como `#vestimenta`, escrita
 lugar del texto (al principio de la línea o después de un espacio). `#vestimenta/sombreros`
 es una etiqueta dentro de otra. También cuentan las de la cabecera, en `tags:` o `etiquetes:`
 (`tags: [Delft, Vivienda]`). No distinguen mayúsculas: `#Delft` y `#delft` son la misma.
+Las fichas nuevas llevan `tags:`, como las notas del vault y Obsidian.
 
 *Proyecto → Etiquetas…* (Ctrl+Alt+E) muestra en el lateral derecho todas las del proyecto y
 del vault, en árbol, con cuántas veces salen. Se pueden ordenar alfabéticamente o por
@@ -625,7 +626,9 @@ Lo que se añade, se retira o cambia de nombre en el vault desde fuera (Obsidian
 de archivos) aparece en el árbol solo, sin volver a abrir Noto.
 *Proyecto → Nuevo vault de investigación…* crea uno desde cero y lo elige para el proyecto: una
 carpeta que también se puede abrir con Obsidian, con una `Inbox` para las notas nuevas y una
-carpeta de plantillas con unos ejemplos cortos (hecho, fuente, lectura, lugar y persona) para adaptar.
+carpeta de plantillas con unos ejemplos cortos (hecho, fuente, lectura, lugar y persona) para adaptar. La carpeta
+`Manuales` lleva esta ayuda, la parte de búsquedas y consultas, y una guía de las plantillas; son
+una copia, y no cambian cuando se actualiza Noto.
 *Proyecto → Dejar de usar el vault* vuelve a mostrar la carpeta del proyecto.
 *Abrir un terminal aquí* (botón derecho, también en los capítulos y las fichas) abre el
 terminal en la carpeta del documento.
@@ -770,7 +773,7 @@ que se marcan, en Markdown o, si hay pandoc, en Word, OpenDocument, EPUB, HTML o
 Noto: divide las palabras según el idioma del proyecto y pone las notas a pie de página). Las
 marcas de revisión se aceptan y las notas para ti se quitan, salvo que se marque *Conservar
 las marcas de revisión* o *Conservar las notas para mí*: para un documento que ha de leer
-quien te ayuda a revisar. Las `#etiquetas` se dejan sin el `#` («va a #Delft» queda «va a
+quien te ayuda a revisar. Las `#etiquetas` se dejan sin el `#` (`va a #Delft` queda «va a
 Delft»); en *Etiquetas* se pueden dejar tal como están o quitar.
 
 En PDF, *Aspecto del PDF* elige cómo queda el manuscrito: un **libro** (de 15 × 23 cm, de

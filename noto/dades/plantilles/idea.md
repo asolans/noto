@@ -6,7 +6,7 @@ seccio:
 pagina:
 capitol:
 utilitzada: no
-etiquetes: []
+tags: []
 ---
 
 # {{titol}}

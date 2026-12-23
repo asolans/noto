@@ -3,7 +3,7 @@ tipus: personatge
 alies: []
 naixement:
 mort:
-etiquetes: []
+tags: []
 ---
 
 # {{titol}}

@@ -6014,8 +6014,8 @@ msgid "Nou vault de recerca"
 msgstr "Nuevo vault de investigación"
 
 #: noto/ui/vault_nou.py
-msgid "Es crea una carpeta que també es pot obrir amb Obsidian, amb una Inbox per a les notes noves i una carpeta de plantilles amb uns quants exemples per adaptar."
-msgstr "Se crea una carpeta que también se puede abrir con Obsidian, con una Inbox para las notas nuevas y una carpeta de plantillas con unos cuantos ejemplos para adaptar."
+msgid "Es crea una carpeta que també es pot obrir amb Obsidian, amb una Inbox per a les notes noves, una carpeta de plantilles amb uns quants exemples per adaptar i una altra amb els manuals."
+msgstr "Se crea una carpeta que también se puede abrir con Obsidian, con una Inbox para las notas nuevas, una carpeta de plantillas con unos cuantos ejemplos para adaptar y otra con los manuales."
 
 #: noto/ui/vault_nou.py
 msgid "&Nom:"

@@ -1,7 +1,7 @@
 ---
 tipus: nota
 data: {{data}}
-etiquetes: []
+tags: []
 ---
 
 # {{titol}}

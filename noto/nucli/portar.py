@@ -170,7 +170,7 @@ def porta(p: Projecte, grup: str, titol: str, text: str, nom: str, origen: str,
     afegits = {CLAU_ORIGEN: origen}
     if grup == MANUSCRIT:
         return gestio.nou_capitol(p, titol, cos={"text": cos}, afegits=afegits)
-    camps = {"alies": alies, "etiquetes": etiquetes}
+    camps = {"alies": alies, "tags": etiquetes}
     if grup == GRUP_PERSONATGES and sencera:
         afegits.update(dates_de_vida(text))  # al seu lloc si la plantilla les té; si no, al final
     return gestio.nova_fitxa(p, grup, titol, camps=camps, cos={"text": cos}, avui=avui, afegits=afegits)

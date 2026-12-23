@@ -163,6 +163,7 @@ Una **etiqueta** és una paraula que comença amb `#`, com `#vestimenta`, escrit
 lloc del text (a l'inici de la línia o després d'un espai). `#vestimenta/barrets` és una
 etiqueta dins d'una altra. També compten les de la capçalera, a `tags:` o `etiquetes:`
 (`tags: [Delft, Habitatge]`). No distingeixen majúscules: `#Delft` i `#delft` són la mateixa.
+Les fitxes noves porten `tags:`, com les notes del vault i Obsidian.
 
 *Projecte → Etiquetes…* (Ctrl+Alt+E) mostra al lateral dret totes les del projecte i del
 vault, en arbre, amb quantes vegades surten. Es poden ordenar alfabèticament o per
@@ -609,7 +610,9 @@ El que s'afegeix, es retira o canvia de nom al vault des de fora (Obsidian, el g
 fitxers) surt a l'arbre tot sol, sense tornar a obrir Noto.
 *Projecte → Nou vault de recerca…* en crea un des de zero i el tria per al projecte: una carpeta
 que també es pot obrir amb Obsidian, amb una `Inbox` per a les notes noves i una carpeta
-`Plantilles` amb uns exemples curts (fet, font, lectura, lloc i persona) per adaptar.
+`Plantilles` amb uns exemples curts (fet, font, lectura, lloc i persona) per adaptar. La carpeta
+`Manuals` porta aquesta ajuda, la part de cerques i consultes, i una guia de les plantilles; són
+una còpia, i no canvien quan s'actualitza Noto.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 *Obre un terminal aquí* (botó dret, també als capítols i les fitxes) obre el terminal a la carpeta del document.
 
@@ -750,7 +753,7 @@ marquen, en Markdown o, si hi ha pandoc, en Word, OpenDocument, EPUB, HTML o PDF
 Noto: parteix els mots segons l'idioma del projecte i posa les notes a peu de pàgina). Les
 marques de revisió s'accepten i les notes per a tu es treuen, tret que es marqui *Conserva
 les marques de revisió* o *Conserva les notes per a mi*: per a un document que ha de llegir
-qui t'ajuda a revisar. Les `#etiquetes` es deixen sense el `#` («va a #Delft» queda «va a
+qui t'ajuda a revisar. Les `#etiquetes` es deixen sense el `#` (`va a #Delft` queda «va a
 Delft»); a *Etiquetes* es poden deixar tal com són o treure.
 
 En PDF, *Aspecte del PDF* tria com queda el manuscrit: un **llibre** (de 15 × 23 cm, de

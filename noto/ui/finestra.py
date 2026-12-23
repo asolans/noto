@@ -123,7 +123,7 @@ from .vault_nou import DialegVaultNou
 from .vaults import Vaults
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
 from . import gestor_fitxers, icones, temes, terminal
-from .ajuda import DialegAjuda, DialegQuantA, text_ajuda
+from .ajuda import DialegAjuda, DialegQuantA, taula_dreceres, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import FitxerConsultat, PanellConsulta
 from .visor import FontPdf, pdf_disponible
@@ -3908,15 +3908,15 @@ class FinestraPrincipal(QMainWindow):
         return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
 
     def nou_vault(self) -> bool:
-        """Projecte → Nou vault de recerca…: el crea, amb Inbox i plantilles d'exemple, i passa a
-        ser el del projecte (§19 ter)."""
+        """Projecte → Nou vault de recerca…: el crea, amb Inbox, plantilles d'exemple i
+        manuals, i passa a ser el del projecte (§19 ter)."""
         if self.projecte is None:
             return False
         valors = self.demana_vault_nou()
         if valors is None:
             return False
         try:
-            vault = vault_nou.crea(*valors, self.projecte.idioma)
+            vault = vault_nou.crea(*valors, self.projecte.idioma, taula_dreceres(self._dreceres_ajuda()))
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, _("No s'ha pogut crear el vault"), str(e))
             return False
@@ -8178,14 +8178,18 @@ class FinestraPrincipal(QMainWindow):
         "plega_capcalera", "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
     )
 
-    def mostra_ajuda(self) -> DialegAjuda:
-        """F1: l'ajuda d'ús, amb les dreceres que hi ha ara (també les que ha canviat l'usuari)."""
+    def _dreceres_ajuda(self) -> list[tuple[str, str]]:
+        """Les dreceres que hi ha ara (també les que ha canviat l'usuari), per a l'ajuda."""
         dreceres = []
         for id_ in self.DRECERES_AJUDA:
             if (a := self.accions.get(id_)) is not None:
                 tecles_ = ", ".join(d.toString(QKeySequence.SequenceFormat.NativeText) for d in a.shortcuts())
                 dreceres.append((a.text().replace("&", "").split("\t")[0], tecles_))
-        dialeg = DialegAjuda(text_ajuda(dreceres), self)
+        return dreceres
+
+    def mostra_ajuda(self) -> DialegAjuda:
+        """F1: l'ajuda d'ús."""
+        dialeg = DialegAjuda(text_ajuda(self._dreceres_ajuda()), self)
         dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialeg.show()
         return dialeg
