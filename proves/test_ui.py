@@ -6266,7 +6266,9 @@ class MoureDiversesAlVault(BaseVault):
     def test_el_menu_de_diverses(self):
         self.tria_files("Idea.md", "Fonts/Article.pdf")
         accions = [a.text() for a in self.f.menu_arbre().actions() if not a.isSeparator()]
-        self.assertEqual(accions, ["&Mou a…", "Crea una &subcarpeta amb els elements…"])
+        self.assertEqual(accions, ["&Mou a…", "Crea una &subcarpeta amb els elements…", "Mou a la pape&rera…"])
+        paperera = self.f.menu_arbre().actions()[-1]
+        self.assertFalse(paperera.icon().isNull())
         self.tria_files("Idea.md")  # una sola: el menú de sempre
         self.assertIn("Canvia el &nom…", [a.text().split("\t")[0] for a in self.f.menu_arbre().actions()])
 
@@ -6385,6 +6387,106 @@ class MoureDiversesAlVault(BaseVault):
         arbre.vault_moguts.emit(entrades, carpeta)  # com dropEvent
         self.assertTrue((self.vault / "Arxiu/Idea.md").is_file())
         self.assertTrue((self.vault / "Arxiu/Fonts/Llibre.md").is_file())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class CopiarDeForaAlVault(BaseVault):
+    """Arrossegar fitxers des del gestor de fitxers a una carpeta del vault (`01 - Format.md`, §19)."""
+
+    def setUp(self):
+        super().setUp()
+        self.tria()
+        self.avisos = []
+        self.f.avisa_no_s_ha_copiat = self.avisos.append
+        self.fora = self.tmp / "baixades"
+        self.fora.mkdir()
+        for nom in ("Nou.pdf", "Article.pdf", "dades.zip"):
+            (self.fora / nom).write_bytes(b"de fora")
+
+    def deixa(self, camins, item, accions=None):
+        """Els esdeveniments que envia Qt quan ve d'un altre programa. Torna (es pot deixar
+        allà, l'acció que se li diu a l'altre programa)."""
+        from PySide6.QtCore import QMimeData, QPointF, QUrl
+        from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
+        arbre = self.f.arbre
+        self.app.processEvents()
+        arbre.scrollToItem(item)
+        punt = arbre.visualItemRect(item).center()
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(c)) for c in camins])
+        accions = accions or Qt.DropAction.MoveAction | Qt.DropAction.CopyAction
+        args = (accions, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        entra = QDragEnterEvent(punt, *args)
+        QApplication.sendEvent(arbre.viewport(), entra)
+        if not entra.isAccepted():
+            return False, None
+        mou = QDragMoveEvent(punt, *args)
+        QApplication.sendEvent(arbre.viewport(), mou)
+        self.marcat = arbre.desti_marcat
+        cau = QDropEvent(QPointF(punt), *args)
+        QApplication.sendEvent(arbre.viewport(), cau)
+        self.assertIsNone(arbre.desti_marcat)
+        self.app.processEvents()  # la còpia es fa després de respondre
+        return mou.isAccepted() and cau.isAccepted(), cau.dropAction()
+
+    def test_a_una_carpeta_plegada(self):
+        fonts = self.fill(self.grup_recerca(), "Fonts")
+        self.assertFalse(fonts.isExpanded())
+        fet, accio = self.deixa([self.fora / "Nou.pdf", self.fora / "Article.pdf", self.fora / "dades.zip"], fonts)
+        self.assertTrue(fet)
+        self.assertIs(self.marcat, fonts)
+        # Mai «mogut»: el gestor de fitxers n'esborraria l'original.
+        self.assertEqual(accio, Qt.DropAction.CopyAction)
+        self.assertTrue((self.fora / "Nou.pdf").is_file())
+        self.assertEqual((self.vault / "Fonts/Article.pdf").read_bytes(), b"x")
+        self.assertEqual((self.vault / "Fonts/Article 2.pdf").read_bytes(), b"de fora")
+        self.assertTrue((self.vault / "Fonts/dades.zip").is_file())
+        self.assertEqual({i.text(0) for i in self.f.arbre.selectedItems()}, {"Nou.pdf", "Article 2.pdf"})
+        missatge = self.f.statusBar().currentMessage()
+        self.assertIn("Article.pdf → Article 2.pdf", missatge)
+        self.assertIn("dades.zip", missatge)
+        self.assertEqual(self.avisos, [])
+
+    def test_sobre_un_fitxer_i_a_l_arrel(self):
+        self.assertTrue(self.deixa([self.fora / "Nou.pdf"], self.f._item_del_vault(self.vault / "Fonts/Llibre.md"))[0])
+        self.assertTrue((self.vault / "Fonts/Nou.pdf").is_file())
+        self.assertTrue(self.deixa([self.fora / "Nou.pdf"], self.grup_recerca())[0])
+        self.assertTrue((self.vault / "Nou.pdf").is_file())
+
+    def test_on_no_es_pot(self):
+        abans = sorted(self.vault.rglob("*"))
+        manuscrit = self.f.arbre.manuscrit()
+        self.assertFalse(self.deixa([self.fora / "Nou.pdf"], manuscrit)[0])
+        self.assertFalse(self.deixa([self.fora / "Nou.pdf"], manuscrit.child(0))[0])
+        # Un programa que només deixa moure: no s'accepta.
+        self.assertFalse(self.deixa([self.fora / "Nou.pdf"], self.grup_recerca(), Qt.DropAction.MoveAction)[0])
+        # El que ja és al vault no es duplica.
+        self.deixa([self.vault / "Idea.md"], self.fill(self.grup_recerca(), "Fonts"))
+        self.assertIn("Idea.md", self.f.statusBar().currentMessage())
+        self.assertEqual(sorted(self.vault.rglob("*")), abans)
+
+    def test_a_la_vora_es_desplaca(self):
+        from PySide6.QtCore import QMimeData, QPoint, QUrl
+        from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent
+        arbre = self.f.arbre
+        self.app.processEvents()
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(self.fora / "Nou.pdf"))])
+        alt = arbre.viewport().height()
+        args = (Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(arbre.viewport(), QDragEnterEvent(QPoint(20, alt // 2), *args))
+        for y, pas in ((alt - 2, 1), (alt // 2, 0), (1, -1)):
+            QApplication.sendEvent(arbre.viewport(), QDragMoveEvent(QPoint(20, y), *args))
+            self.assertEqual(arbre._pas_desplaca, pas)
+            self.assertEqual(arbre._t_desplaca.isActive(), pas != 0)
+        QApplication.sendEvent(arbre.viewport(), QDragLeaveEvent())
+        self.assertFalse(arbre._t_desplaca.isActive())
+
+    def test_el_que_falla_es_diu(self):
+        self.deixa([self.fora / "cap.pdf", self.fora / "Nou.pdf"], self.grup_recerca())
+        self.assertTrue((self.vault / "Nou.pdf").is_file())
+        self.assertEqual(len(self.avisos), 1)
+        self.assertIn("cap.pdf", self.avisos[0])
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -7836,7 +7938,7 @@ class GestioDelVault(BaseFinestra):
             "Obre un &terminal aquí", "—",
             "&Porta al projecte…", "&Nota nova…", "Nota nova des de &plantilla", "&Carpeta nova…",
             "Canvia el &nom…", "&Mou a…", "—",
-            "&Suprimeix…", "—",
+            "Mou a la pape&rera…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["nou_vault"].text(),
             self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
@@ -7921,7 +8023,7 @@ class GestioDelVault(BaseFinestra):
         self.assertTrue((self.vault / "Temes/Història").is_dir())
         self.assertEqual(self.f._entrada_vault(self.f.arbre.currentItem()).cami, self.vault / "Temes/Història")
         # I es retira com qualsevol carpeta.
-        self.accio_del_menu("Temes", "&Suprimeix…").trigger()
+        self.accio_del_menu("Temes", "Mou a la pape&rera…").trigger()
         self.assertEqual(self.a_la_paperera, [self.vault / "Temes"])
         self.assertIsNone(self.item("Temes"))
 
@@ -7954,7 +8056,7 @@ class GestioDelVault(BaseFinestra):
         self.assertIn("ja no hi és", avisos[1])
 
     def test_retira_a_la_paperera_del_sistema(self):
-        self.accio_del_menu("Fonts/Article.pdf", "&Suprimeix…").trigger()
+        self.accio_del_menu("Fonts/Article.pdf", "Mou a la pape&rera…").trigger()
         self.assertEqual(self.a_la_paperera, [self.vault / "Fonts/Article.pdf"])
         self.assertIsNone(self.item("Fonts/Article.pdf"))
         self.assertIsNotNone(self.item("Fonts/Llibre.md"))
@@ -7986,6 +8088,65 @@ class GestioDelVault(BaseFinestra):
         QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.No)
         self.assertFalse(self.f.retira_del_vault(self.f._entrada_vault(self.item("Idea.md"))))
         self.assertTrue((self.vault / "Idea.md").exists())
+
+    def tria_files(self, *relatius):
+        self.f.arbre.clearSelection()
+        self.f.arbre.setCurrentItem(self.item(relatius[0]))
+        for r in relatius[1:]:
+            self.item(r).setSelected(True)
+
+    def test_retira_diverses(self):
+        capitol = self.f.element
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))
+        preguntes = []
+        self.f.pregunta_retira_del_vault = lambda text: preguntes.append(text) or len(preguntes) > 1
+        self.tria_files("Idea.md", "Fonts", "Fonts/Article.pdf")
+        accio = next(a for a in self.f.menu_arbre().actions() if a.text() == "Mou a la pape&rera…")
+        accio.trigger()  # es diu que no
+        self.assertEqual(self.a_la_paperera, [])
+        accio.trigger()
+        # La carpeta triada ja porta el que té a dins; una sola pregunta, amb els noms.
+        self.assertEqual(self.a_la_paperera, [self.vault / "Fonts", self.vault / "Idea.md"])
+        self.assertEqual(len(preguntes), 2)
+        self.assertIn("2 elements", preguntes[1])
+        self.assertIn("• Fonts/\n• Idea.md", preguntes[1])
+        self.assertIsNone(self.item("Idea.md"))
+        self.assertIs(self.f.element, capitol)  # la nota oberta hi era: torna al d'abans
+        self.assertIn("S'han mogut 2 elements a la paperera del sistema.", self.f.statusBar().currentMessage())
+
+    def test_supr_amb_diverses(self):
+        self.tria_files("Idea.md", "Fonts/Article.pdf")
+        self.assertTrue(self.f.retira_element())
+        self.assertEqual(self.a_la_paperera, [self.vault / "Fonts/Article.pdf", self.vault / "Idea.md"])
+        self.assertTrue((self.vault / "Fonts/Llibre.md").is_file())
+
+    def test_retira_diverses_si_una_falla(self):
+        def paperera(cami):
+            if cami.name == "Article.pdf":
+                raise OSError("ocupat")
+            return self.paperera(cami)
+        self.f.paperera_del_sistema = paperera
+        avisos = []
+        QMessageBox.warning = staticmethod(lambda *a, **k: avisos.append(a[2]))
+        self.tria_files("Idea.md", "Fonts/Article.pdf")
+        self.assertTrue(self.f.retira_element())
+        self.assertEqual(self.a_la_paperera, [self.vault / "Idea.md"])  # les altres hi van
+        self.assertEqual(avisos, ["Fonts/Article.pdf: ocupat"])
+        self.assertIsNotNone(self.item("Fonts/Article.pdf"))
+
+    def test_retira_diverses_sense_paperera_del_sistema(self):
+        self.f.paperera_del_sistema = lambda cami: False
+        self.tria_files("Idea.md", "Fonts/Article.pdf")
+        self.assertTrue(self.f.retira_element())
+        self.assertTrue((self.vault / ".trash/Idea.md").is_file())
+        self.assertTrue((self.vault / ".trash/Article.pdf").is_file())
+        self.assertIn(".trash/", self.f.statusBar().currentMessage())
+
+    def test_la_pregunta_no_porta_tots_els_noms(self):
+        text = self.f._text_retira_diverses([f"n{i}.md" for i in range(13)], "la paperera del sistema")
+        self.assertIn("• n9.md", text)
+        self.assertNotIn("n10.md", text)
+        self.assertIn("… i 3 més", text)
 
     def test_nota_nova_a_la_carpeta(self):
         self.f.demana_titol = lambda *a, **k: "Apunts"

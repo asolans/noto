@@ -613,8 +613,8 @@ documentos de office, con el programa del sistema. Con el botón derecho, una no
 puede abrir en el panel de consulta, para leerla al lado del capítulo; *Ir → Consultar un
 documento…* también encuentra las notas del vault.
 Con el botón derecho también se crea una *Nota nueva* en la carpeta seleccionada (solo el
-nombre: el `.md` se pone solo; Ctrl+Mayús+N hace lo mismo dentro del vault) y se *Suprime*
-un archivo o una carpeta (Supr): va a la papelera, la del sistema o la `.trash/` del vault,
+nombre: el `.md` se pone solo; Ctrl+Mayús+N hace lo mismo dentro del vault) y *Mover a la
+papelera…* (o Supr) lleva allí un archivo o una carpeta: la del sistema o la `.trash/` del vault,
 según lo tenga Obsidian. *Cambiar el nombre* (F2) cambia el de un archivo o una carpeta (la
 extensión se conserva), y arrastrarlos a otra carpeta, o *Mover a…* del botón derecho, los
 mueve allí; en los dos casos, Noto
@@ -622,6 +622,10 @@ actualiza los enlaces que llevaban a ellos, como Obsidian.
 Con Ctrl+clic o Mayús+clic se pueden elegir varios archivos y carpetas del vault (solo del
 vault): se pueden arrastrar juntos y, con el botón derecho, *Mover a…* los lleva a la carpeta
 que se elija y *Crear una subcarpeta con los elementos…* los reúne en una carpeta nueva.
+*Mover a la papelera…* (o Supr) los retira todos a la vez, después de confirmarlo.
+Para añadir archivos o carpetas del ordenador, arrástralos desde el gestor de archivos hasta la
+carpeta del vault (o hasta *Investigación*, para dejarlos en la raíz). Se hace una copia: los
+originales se quedan donde estaban. Si ya existe el mismo nombre, la copia se llama `nombre 2`.
 Para encontrar notas del vault por sus condiciones (autor, año, estado, etiquetas…), la
 búsqueda en todo el proyecto, en el ámbito *En el vault de investigación*, entiende consultas:
 véase *Buscar en todo el proyecto → Consultas*.

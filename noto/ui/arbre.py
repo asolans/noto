@@ -4,7 +4,10 @@ vault deixada sobre un grup del projecte s'hi porta, com una còpia (§22). Un f
 deixat a una nota del vault oberta a l'editor hi escriu l'enllaç (`MIME_VAULT`).
 
 Al vault, i només al vault, es poden triar diverses files (Ctrl+clic, Maj+clic, Maj+fletxes)
-per moure-les juntes, arrossegant-les o amb el botó dret (§19)."""
+per moure-les juntes, arrossegant-les o amb el botó dret (§19).
+
+Els fitxers i les carpetes que s'arrosseguen des del gestor de fitxers del sistema a una carpeta
+del vault s'hi copien (§19)."""
 
 from __future__ import annotations
 
@@ -27,6 +30,8 @@ GRUP_MANUSCRIT = "\0manuscrit"
 MIME_VAULT = "application/x-noto-fitxer-vault"
 # Arrossegant, una carpeta plegada s'obre si s'hi para el cursor aquesta estona.
 ESPERA_OBRE_MS = 700
+# Arrossegant fitxers de fora, a la vora de l'arbre: cada quant es desplaça una fila.
+PAS_DESPLACA_MS = 80
 # El sagnat de cada nivell, on va la fletxa de plegar, en fracció de l'alçada de la lletra.
 SAGNAT = 1.35
 
@@ -70,6 +75,8 @@ class ArbreProjecte(QTreeWidget):
     # la nota del vault arrossegada (`vault.Entrada`) i el grup del projecte on s'ha deixat
     # (el nom de la carpeta, o `GRUP_MANUSCRIT`): s'hi porta una còpia (§22)
     vault_portat = Signal(object, str)
+    # els fitxers i les carpetes de fora de Noto (`list[Path]`) i la carpeta del vault on s'han deixat
+    fitxers_deixats = Signal(object, object)
     menu_demanat = Signal(object)  # la posició global
     navegat = Signal(object)  # l'element nou, quan es canvia amb el teclat (↑ ↓ Re Pàg Av Pàg Inici Fi ← →)
 
@@ -100,6 +107,12 @@ class ArbreProjecte(QTreeWidget):
         self.per_obrir: QTreeWidgetItem | None = None
         self._t_obre = QTimer(self, singleShot=True, interval=ESPERA_OBRE_MS)
         self._t_obre.timeout.connect(self._obre_en_arrossegar)
+        # Arrossegant fitxers de fora prop de dalt o de baix, l'arbre es desplaça. No és el
+        # desplaçament de Qt (`startAutoScroll`): cada moviment del cursor el torna a començar i,
+        # mentre es mou, no avança.
+        self._pas_desplaca = 0  # -1 amunt, 1 avall
+        self._t_desplaca = QTimer(self, interval=PAS_DESPLACA_MS)
+        self._t_desplaca.timeout.connect(self._desplaca)
         # Un clic obre o tanca els contenidors (grups i carpetes del vault); els documents, amb
         # fills o sense, s'obren a l'editor i es despleguen amb la fletxa o la barra espaiadora.
         # Sense el doble clic de Qt, que tornaria a tancar el que el primer clic ha obert.
@@ -444,7 +457,70 @@ class ArbreProjecte(QTreeWidget):
             item.setExpanded(True)  # una carpeta del vault encara no llegida es llegeix ara
             self.viewport().update()  # el marc del destí n'inclou els fills
 
+    # -- des del gestor de fitxers
+
+    @staticmethod
+    def camins_de_fora(event) -> list[Path]:
+        """Els fitxers i les carpetes que s'arrosseguen des d'un altre programa, si se'n pot fer
+        una còpia; buit si l'arrossegament és de dins de Noto o no porta fitxers locals."""
+        if event.source() is not None or not event.mimeData().hasUrls() \
+                or not (event.possibleActions() & Qt.DropAction.CopyAction):
+            return []
+        return [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile() and u.toLocalFile()]
+
+    def _carpeta_vault_a(self, pos) -> QTreeWidgetItem | None:
+        """La fila de la carpeta del vault que hi ha a `pos`, o la que conté el fitxer (o
+        «(buit)») que hi ha; None fora del vault."""
+        item = self.itemAt(pos)
+        while item is not None and ((e := self._entrada(item)) is None or not e.carpeta):
+            item = item.parent()
+        return item
+
+    def _accepta_de_fora(self, event) -> None:
+        """Sempre una còpia, encara que l'altre programa proposi moure: si se li digués que
+        s'ha mogut, n'esborraria l'original."""
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+
+    def dragEnterEvent(self, event) -> None:
+        if self.camins_de_fora(event):
+            self._accepta_de_fora(event)  # on es pot deixar, ho diu `dragMoveEvent`
+            return
+        super().dragEnterEvent(event)
+
+    def _mou_de_fora(self, event) -> None:
+        pos = event.position().toPoint()
+        self._espera_per_obrir(self.itemAt(pos))
+        desti = self._carpeta_vault_a(pos)
+        self._marca_desti(desti)
+        if desti is not None:
+            self._accepta_de_fora(event)
+        else:
+            event.ignore()
+        marge = self.autoScrollMargin()
+        self._pas_desplaca = -1 if pos.y() < marge else 1 if pos.y() > self.viewport().height() - marge else 0
+        if not self._pas_desplaca:
+            self._t_desplaca.stop()
+        elif not self._t_desplaca.isActive():
+            self._t_desplaca.start()
+
+    def _desplaca(self) -> None:
+        barra = self.verticalScrollBar()
+        barra.setValue(barra.value() + self._pas_desplaca * barra.singleStep())
+
+    def _deixa_de_fora(self, event, camins: list[Path]) -> None:
+        desti = self._carpeta_vault_a(event.position().toPoint())
+        self._acaba_arrossegar()
+        if desti is None:
+            event.ignore()
+            return
+        self._accepta_de_fora(event)
+        self.fitxers_deixats.emit(camins, self._entrada(desti).cami)
+
     def dragMoveEvent(self, event) -> None:
+        if self.camins_de_fora(event):
+            self._mou_de_fora(event)
+            return
         super().dragMoveEvent(event)
         self._espera_per_obrir(self.itemAt(event.position().toPoint()))
         if self._entrada(self.currentItem()) is None:
@@ -464,6 +540,7 @@ class ArbreProjecte(QTreeWidget):
 
     def _acaba_arrossegar(self) -> None:
         self._t_obre.stop()
+        self._t_desplaca.stop()
         self.per_obrir = None
         self._marca_desti(None)
         self.setDropIndicatorShown(True)
@@ -498,6 +575,9 @@ class ArbreProjecte(QTreeWidget):
         pintor.end()
 
     def dropEvent(self, event) -> None:
+        if camins := self.camins_de_fora(event):
+            self._deixa_de_fora(event, camins)
+            return
         arrossegat = self.currentItem()
         posicio = carpeta = grup = None
         diverses = self.seleccionades_vault()

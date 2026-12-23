@@ -863,6 +863,22 @@ msgid "«{}» i «{}» es dirien igual"
 msgstr "«{}» y «{}» se llamarían igual"
 
 #: noto/nucli/vault.py
+msgid "no hi és, o Noto no hi té accés"
+msgstr "no existe, o Noto no tiene acceso"
+
+#: noto/nucli/vault.py
+msgid "és el mateix vault"
+msgstr "es el mismo vault"
+
+#: noto/nucli/vault.py
+msgid "conté el vault"
+msgstr "contiene el vault"
+
+#: noto/nucli/vault.py
+msgid "no és un fitxer ni una carpeta"
+msgstr "no es un archivo ni una carpeta"
+
+#: noto/nucli/vault.py
 msgid "no pot ser el nom d'una carpeta"
 msgstr "no puede ser el nombre de una carpeta"
 
@@ -3479,13 +3495,42 @@ msgid "Es mourà {} a {}. No s'esborra: s'hi pot recuperar."
 msgstr "Se moverá {} a {}. No se borra: se puede recuperar de allí."
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "{} s'ha mogut a {}."
+msgstr "{} se ha movido a {}."
+
+#: noto/ui/finestra.py
+msgid "la paperera del sistema i a .trash/ del vault"
+msgstr "la papelera del sistema y a .trash/ del vault"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha mogut {} element a {}."
+msgid_plural "S'han mogut {} elements a {}."
+msgstr[0] "Se ha movido {} elemento a {}."
+msgstr[1] "Se han movido {} elementos a {}."
+
+#: noto/ui/finestra.py
 msgid "No s'ha pogut retirar"
 msgstr "No se ha podido retirar"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "{} s'ha mogut a {}."
-msgstr "{} se ha movido a {}."
+msgid "Es mourà {} element a {}. No s'esborra: s'hi pot recuperar."
+msgid_plural "Es mouran {} elements a {}. No s'esborren: s'hi poden recuperar."
+msgstr[0] "Se moverá {} elemento a {}. No se borra: se puede recuperar de ahí."
+msgstr[1] "Se moverán {} elementos a {}. No se borran: se pueden recuperar de ahí."
+
+#: noto/ui/finestra.py
+msgid "Les carpetes hi van amb tot el que tenen a dins."
+msgstr "Las carpetas van con todo lo que contienen."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "… i {} més"
+msgid_plural "… i {} més"
+msgstr[0] "… y {} más"
+msgstr[1] "… y {} más"
 
 #: noto/ui/finestra.py
 msgid "l'arrel del vault"
@@ -4252,6 +4297,10 @@ msgid "Crea una &subcarpeta amb els elements…"
 msgstr "Crear una &subcarpeta con los elementos…"
 
 #: noto/ui/finestra.py
+msgid "Mou a la pape&rera…"
+msgstr "Mover a la pape&lera…"
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} element"
 msgid_plural "{} elements"
@@ -4298,16 +4347,35 @@ msgstr[0] "Si se mueve {} elemento, estos enlaces llevarán a otro sitio o a nin
 msgstr[1] "Si se mueven {} elementos, estos enlaces llevarán a otro sitio o a ninguno."
 
 #: noto/ui/finestra.py
-#, python-brace-format
-msgid "Ja són a {}."
-msgstr "Ya están en {}."
+msgid "No s'ha pogut copiar"
+msgstr "No se ha podido copiar"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "S'ha mogut {} element a {}."
-msgid_plural "S'han mogut {} elements a {}."
-msgstr[0] "Se ha movido {} elemento a {}."
-msgstr[1] "Se han movido {} elementos a {}."
+msgid "S'ha copiat {} element a {}."
+msgid_plural "S'han copiat {} elements a {}."
+msgstr[0] "Se ha copiado {} elemento a {}."
+msgstr[1] "Se han copiado {} elementos a {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja hi havia el mateix nom: {}."
+msgstr "Ya existía el mismo nombre: {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No surten a l'arbre, perquè Noto no en mostra el format: {}."
+msgstr "No aparecen en el árbol, porque Noto no muestra su formato: {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja són al vault i no s'han copiat: {}."
+msgstr "Ya están en el vault y no se han copiado: {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja són a {}."
+msgstr "Ya están en {}."
 
 #: noto/ui/finestra.py
 #, python-brace-format

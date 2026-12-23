@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from noto.nucli import vault
 
@@ -94,6 +95,68 @@ class ProvaCreaCarpeta(unittest.TestCase):
         with self.assertRaises(vault.NoEsPotMoure):
             vault.crea_carpeta(self.arrel, self.arrel.parent, "x")
         self.assertEqual(sorted(p.name for p in self.arrel.iterdir()), [".obsidian", "Fonts", "Idea.md"])
+
+
+class ProvaCopiaDeFora(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.fora = Path(self._tmp.name) / "fora"
+        self.arrel = Path(self._tmp.name) / "vault"
+        (self.arrel / "Fonts").mkdir(parents=True)
+        (self.arrel / ".obsidian").mkdir()
+        (self.fora / "carpeta/sub").mkdir(parents=True)
+        for relatiu in ("a.pdf", "b.zip", "carpeta/sub/nota.md"):
+            (self.fora / relatiu).write_bytes(relatiu.encode())
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def noms(self, carpeta):
+        return sorted(p.name for p in carpeta.iterdir())
+
+    def test_copia_fitxers_i_carpetes_i_deixa_els_originals(self):
+        copia = vault.copia_de_fora(self.arrel, [self.fora / "a.pdf", self.fora / "b.zip", self.fora / "carpeta"],
+                                    self.arrel / "Fonts")
+        self.assertEqual(copia.errors, [])
+        self.assertEqual(self.noms(self.arrel / "Fonts"), ["a.pdf", "b.zip", "carpeta"])
+        self.assertEqual((self.arrel / "Fonts/carpeta/sub/nota.md").read_bytes(), b"carpeta/sub/nota.md")
+        self.assertEqual(self.noms(self.fora), ["a.pdf", "b.zip", "carpeta"])
+        self.assertEqual(copia.no_es_veuen, [self.arrel / "Fonts/b.zip"])
+
+    def test_no_sobreescriu_mai(self):
+        (self.arrel / "A.PDF").write_bytes(b"vell")
+        (self.arrel / "carpeta").mkdir()
+        for esperat in ("a 2.pdf", "a 3.pdf"):
+            copia = vault.copia_de_fora(self.arrel, [self.fora / "a.pdf"], self.arrel)
+            self.assertEqual(copia.canviats_de_nom, [(self.fora / "a.pdf", self.arrel / esperat)])
+        copia = vault.copia_de_fora(self.arrel, [self.fora / "carpeta"], self.arrel)
+        self.assertEqual(copia.fets[0][1], self.arrel / "carpeta 2")
+        self.assertEqual((self.arrel / "A.PDF").read_bytes(), b"vell")
+        self.assertEqual(self.noms(self.arrel / "carpeta"), [])
+
+    def test_el_que_no_es_copia(self):
+        dins = self.arrel / "Fonts/dins.md"
+        dins.write_bytes(b"x")
+        copia = vault.copia_de_fora(
+            self.arrel, [dins, self.fora / "no-hi-es.pdf", self.arrel.parent, self.arrel, self.fora / "a.pdf"], self.arrel)
+        self.assertEqual(copia.ja_hi_son, [dins])
+        self.assertEqual([o for o, _m in copia.errors], [self.fora / "no-hi-es.pdf", self.arrel.parent, self.arrel])
+        self.assertEqual([d for _o, d in copia.fets], [self.arrel / "a.pdf"])  # les altres no l'aturen
+        self.assertEqual(self.noms(self.arrel), [".obsidian", "Fonts", "a.pdf"])
+
+    def test_si_falla_a_mig_cami_no_en_queda_res(self):
+        def falla(origen, desti, **_k):
+            Path(desti).write_bytes(b"mig")
+            raise OSError(28, "Ple")
+        with mock.patch.object(vault.shutil, "copy2", falla):
+            copia = vault.copia_de_fora(self.arrel, [self.fora / "a.pdf"], self.arrel)
+        self.assertEqual(copia.errors, [(self.fora / "a.pdf", "Ple")])
+        self.assertEqual(self.noms(self.arrel), [".obsidian", "Fonts"])
+
+    def test_carpetes_de_desti_que_no_valen(self):
+        for carpeta in (self.fora, self.arrel / ".obsidian", self.arrel / "cap"):
+            with self.assertRaises(vault.NoEsPotMoure, msg=str(carpeta)):
+                vault.copia_de_fora(self.arrel, [self.fora / "a.pdf"], carpeta)
 
 
 if __name__ == "__main__":

@@ -7,10 +7,11 @@ import json
 import os
 import posixpath
 import re
+import shutil
 import time
 from urllib.parse import quote, unquote
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..i18n import _
@@ -440,6 +441,97 @@ def carpeta_comuna(arrel: Path, camins: list[Path]) -> Path:
 def canvia_nom(arrel: Path, cami: Path, nom: str) -> Path:
     """Canvia el nom d'un fitxer o d'una carpeta del vault, a la mateixa carpeta (§19)."""
     return mou(arrel, cami, Path(cami).parent, nom)
+
+
+@dataclass
+class CopiaDeFora:
+    """Què ha passat en copiar fitxers de fora al vault (`copia_de_fora`)."""
+
+    fets: list[tuple[Path, Path]] = field(default_factory=list)  # (l'original, la còpia)
+    ja_hi_son: list[Path] = field(default_factory=list)  # ja eren dins del vault: no es dupliquen
+    errors: list[tuple[Path, str]] = field(default_factory=list)
+
+    @property
+    def canviats_de_nom(self) -> list[tuple[Path, Path]]:
+        return [(o, d) for o, d in self.fets if o.name != d.name]
+
+    @property
+    def no_es_veuen(self) -> list[Path]:
+        """Les còpies que l'arbre no mostra: d'un format desconegut o amagades."""
+        return [d for _o, d in self.fets
+                if d.name.startswith(".") or (not d.is_dir() and tipus_de(d.name) is None)]
+
+
+def _nom_per_copiar(carpeta: Path, origen: Path) -> Path:
+    """`nom.pdf` o, si a `carpeta` ja n'hi ha un (sense distingir majúscules), `nom 2.pdf`…"""
+    ocupats = {n.casefold() for n in os.listdir(carpeta)}
+    base, extensio = (origen.name, "") if origen.is_dir() else (origen.stem, origen.suffix)
+    nom, n = origen.name, 2
+    while nom.casefold() in ocupats:
+        nom, n = f"{base} {n}{extensio}", n + 1
+    return carpeta / nom
+
+
+def copia_de_fora(arrel: Path, origens: Iterable[Path], carpeta: Path) -> CopiaDeFora:
+    """Copia fitxers i carpetes de fora del vault a `carpeta` (o a l'arrel), sense tocar els
+    originals ni sobreescriure res (§19). Cada còpia es fa amb un nom provisional amagat i es
+    canvia al final: si falla a mig camí, no en queda cap tros. Una que no es pot copiar no
+    atura les altres. `NoEsPotMoure` si `carpeta` no val."""
+    arrel, carpeta = Path(arrel), Path(carpeta)
+    if not carpeta.is_relative_to(arrel):
+        raise NoEsPotMoure(_("fora del vault"))
+    if any(p.startswith(".") for p in carpeta.relative_to(arrel).parts):
+        raise NoEsPotMoure(_("una carpeta amagada"))
+    if not carpeta.is_dir():
+        raise NoEsPotMoure(_("la carpeta no hi és"))
+    real = arrel.resolve()
+    resultat = CopiaDeFora()
+    for origen in dict.fromkeys(Path(o) for o in origens):
+        provisional = None
+        try:
+            if not origen.exists():
+                raise NoEsPotMoure(_("no hi és, o Noto no hi té accés"))
+            if origen.is_relative_to(arrel) or origen.resolve().is_relative_to(real):
+                if origen.resolve() == real:
+                    raise NoEsPotMoure(_("és el mateix vault"))
+                resultat.ja_hi_son.append(origen)
+                continue
+            if real.is_relative_to(origen.resolve()):
+                raise NoEsPotMoure(_("conté el vault"))
+            if not origen.is_dir() and not origen.is_file():
+                raise NoEsPotMoure(_("no és un fitxer ni una carpeta"))
+            provisional = carpeta / f".noto-copia-{os.getpid()}-{time.monotonic_ns()}"
+            if origen.is_dir():
+                # Els enllaços simbòlics de dins es copien com a enllaços: seguir-los podria no acabar mai.
+                shutil.copytree(origen, provisional, symlinks=True)
+            else:
+                shutil.copy2(origen, provisional)
+            desti = _nom_per_copiar(carpeta, origen)
+            fitxer.reintenta(os.rename, provisional, desti)
+        except (OSError, NoEsPotMoure) as e:  # `shutil.Error` és un OSError
+            if provisional is not None:
+                _treu_provisional(provisional)
+            resultat.errors.append((origen, _missatge_de_copia(e)))
+            continue
+        resultat.fets.append((origen, desti))
+    return resultat
+
+
+def _treu_provisional(cami: Path) -> None:
+    if cami.is_dir():
+        shutil.rmtree(cami, ignore_errors=True)
+        return
+    try:
+        cami.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _missatge_de_copia(e: Exception) -> str:
+    """`copytree` aplega els errors en una llista de (origen, destí, motiu): n'hi ha prou amb el primer."""
+    if isinstance(e, shutil.Error) and e.args and isinstance(e.args[0], list) and e.args[0]:
+        return str(e.args[0][0][-1])
+    return (e.strerror if isinstance(e, OSError) else None) or str(e)
 
 
 def crea_carpeta(arrel: Path, carpeta: Path, nom: str) -> Path:

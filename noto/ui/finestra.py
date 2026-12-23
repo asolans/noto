@@ -177,6 +177,8 @@ ESPERA_PANELL_MS = 150
 
 # Quants documents recorda Ves → Enrere.
 MAX_HISTORIAL = 100
+# Quants noms surten a la pregunta abans de retirar diverses entrades del vault.
+MAX_NOMS_RETIRA = 10
 
 # El grup de l'arbre que mostra el vault de recerca, si el projecte en té (§19).
 VAULT_GRUP = "recerca"
@@ -337,6 +339,8 @@ class FinestraPrincipal(QMainWindow):
         self.arbre.capitol_mogut.connect(self.mou_capitol)
         self.arbre.vault_mogut.connect(self.mou_al_vault)
         self.arbre.vault_moguts.connect(self.mou_diverses_al_vault)
+        # A la cua: el gestor de fitxers espera la resposta fins que s'acaba el `dropEvent`.
+        self.arbre.fitxers_deixats.connect(self.copia_al_vault, Qt.ConnectionType.QueuedConnection)
         self.arbre.vault_portat.connect(
             lambda entrada, grup: self.porta_al_projecte(entrada, MANUSCRIT if grup == GRUP_MANUSCRIT else grup))
         self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
@@ -3305,32 +3309,83 @@ class FinestraPrincipal(QMainWindow):
         resultat = QFile.moveToTrash(str(cami))
         return bool(resultat[0] if isinstance(resultat, tuple) else resultat)
 
+    def pregunta_retira_del_vault(self, text: str) -> bool:
+        return QMessageBox.question(self, _("Suprimeix"), text) == QMessageBox.StandardButton.Yes
+
     def retira_del_vault(self, entrada: "vlt.Entrada") -> bool:
-        """Botó dret → Suprimeix (o Supr): un fitxer o una carpeta del vault van a la
+        """Botó dret → Mou a la paperera (o Supr): un fitxer o una carpeta del vault van a la
         paperera del sistema o a `.trash/`, com ho faria Obsidian (§19). No s'esborra res."""
-        if self.vault is None or entrada.cami == self.vault or not entrada.cami.exists():
+        return self.retira_diverses_del_vault([entrada])
+
+    def retira_diverses_del_vault(self, entrades: list["vlt.Entrada"]) -> bool:
+        """Botó dret → Mou a la paperera (o Supr) amb diverses entrades triades: com
+        `retira_del_vault`, amb una sola pregunta. Una que falla no atura les altres, i es diu."""
+        if self.vault is None:
             return False
-        relatiu = entrada.cami.relative_to(self.vault).as_posix()
+        entrades = [e for e in entrades if e.cami != self.vault and e.cami.exists()]
+        if not entrades:
+            return False
+        relatiu = lambda e: e.cami.relative_to(self.vault).as_posix()  # noqa: E731
         local = vlt.paperera(self.vault) == vlt.PAPERERA_LOCAL
         on = _(".trash/ del vault") if local else _("la paperera del sistema")
-        que = _("la carpeta «{}» i tot el que hi ha a dins").format(relatiu) if entrada.carpeta else f"«{relatiu}»"
-        if QMessageBox.question(self, _("Suprimeix"),
-                                _("Es mourà {} a {}. No s'esborra: s'hi pot recuperar.").format(que, on)
-                                ) != QMessageBox.StandardButton.Yes:
+        if len(entrades) == 1:
+            nom = relatiu(entrades[0])
+            que = _("la carpeta «{}» i tot el que hi ha a dins").format(nom) if entrades[0].carpeta else f"«{nom}»"
+            text = _("Es mourà {} a {}. No s'esborra: s'hi pot recuperar.").format(que, on)
+        else:
+            text = self._text_retira_diverses([relatiu(e) + ("/" if e.carpeta else "") for e in entrades], on)
+        if not self.pregunta_retira_del_vault(text):
             return False
-        dins = lambda c: c == entrada.cami or c.is_relative_to(entrada.cami)  # noqa: E731
+        dins = lambda c, v: c == v or c.is_relative_to(v)  # noqa: E731
+        if self.element is not None and any(dins(self.element.cami, e.cami) for e in entrades) \
+                and not self.deixa_document():
+            return False
+        retirats, a_trash, errors = [], [], []
+        for entrada in entrades:
+            trets = self._deixa_de_vigilar(entrada.cami)
+            try:
+                if local or not self.paperera_del_sistema(entrada.cami):
+                    a_trash.append(vlt.a_trash(self.vault, entrada.cami))
+            except OSError as e:
+                self._torna_a_vigilar(trets)
+                errors.append((entrada, e))
+                continue
+            retirats.append(entrada)
+        if retirats:
+            self._s_ha_retirat_del_vault([e.cami for e in retirats])
+            if len(entrades) == 1:
+                if a_trash:
+                    on = a_trash[0].relative_to(self.vault).as_posix()
+                missatge = _("{} s'ha mogut a {}.").format(relatiu(entrades[0]), on)
+            else:
+                if a_trash and not local:  # la del sistema no els ha volgut tots
+                    on = _(".trash/ del vault") if len(a_trash) == len(retirats) else \
+                        _("la paperera del sistema i a .trash/ del vault")
+                n = len(retirats)
+                missatge = ngettext("S'ha mogut {} element a {}.", "S'han mogut {} elements a {}.", n).format(n, on)
+            self.statusBar().showMessage(missatge, 8000)
+        if errors:
+            QMessageBox.warning(self, _("No s'ha pogut retirar"), str(errors[0][1]) if len(entrades) == 1 else
+                                "\n".join(f"{relatiu(entrada)}: {e}" for entrada, e in errors))
+        return bool(retirats)
+
+    @staticmethod
+    def _text_retira_diverses(noms: list[str], on: str) -> str:
+        """La pregunta abans de retirar diverses entrades, amb els noms (els primers, si n'hi ha molts)."""
+        n = len(noms)
+        text = ngettext("Es mourà {} element a {}. No s'esborra: s'hi pot recuperar.",
+                        "Es mouran {} elements a {}. No s'esborren: s'hi poden recuperar.", n).format(n, on)
+        if any(nom.endswith("/") for nom in noms):
+            text += " " + _("Les carpetes hi van amb tot el que tenen a dins.")
+        llista = [f"• {nom}" for nom in noms[:MAX_NOMS_RETIRA]]
+        if (queden := n - len(llista)) > 0:
+            llista.append(ngettext("… i {} més", "… i {} més", queden).format(queden))
+        return text + "\n\n" + "\n".join(llista)
+
+    def _s_ha_retirat_del_vault(self, camins: list[Path]) -> None:
+        """Després de retirar `camins`: el que hi havia obert, la consulta, l'índex i l'arbre."""
+        dins = lambda c: any(c == v or c.is_relative_to(v) for v in camins)  # noqa: E731
         obert = self.element is not None and dins(self.element.cami)
-        if obert and not self.deixa_document():
-            return False
-        trets = self._deixa_de_vigilar(entrada.cami)
-        try:
-            if local or not self.paperera_del_sistema(entrada.cami):
-                desti = vlt.a_trash(self.vault, entrada.cami)
-                on = desti.relative_to(self.vault).as_posix()
-        except OSError as e:
-            self._torna_a_vigilar(trets)
-            QMessageBox.warning(self, _("No s'ha pogut retirar"), str(e))
-            return False
         if self.consulta.element is not None and dins(self.consulta.element.cami):
             self.consulta.buida()
             if self.a_consulta.isChecked():
@@ -3352,8 +3407,6 @@ class FinestraPrincipal(QMainWindow):
             else:
                 self.editor.posa_text("")
                 self._actualitza_titol()
-        self.statusBar().showMessage(_("{} s'ha mogut a {}.").format(relatiu, on), 8000)
-        return True
 
     def _nom_de_carpeta_vault(self, carpeta: Path) -> str:
         return carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")
@@ -5487,7 +5540,9 @@ class FinestraPrincipal(QMainWindow):
 
     def retira_element(self) -> bool:
         """Mou el capítol o la fitxa seleccionats a .paperera/ (P4). Un fitxer del vault va a la
-        paperera que diu Obsidian."""
+        paperera que diu Obsidian; si n'hi ha diversos de triats, tots."""
+        if not self.outliner_visible() and (entrades := self.arbre.seleccionades_vault()):
+            return self.retira_diverses_del_vault(entrades)
         if (entrada := self._entrada_vault(self._item_seleccionat())) is not None and not self.outliner_visible():
             return self.retira_del_vault(entrada)
         element = self._element_seleccionat()
@@ -5604,7 +5659,7 @@ class FinestraPrincipal(QMainWindow):
         """El menú contextual de l'element seleccionat a l'arbre (a part, per a les proves).
         Va per conceptes, separats: obrir, crear, canviar, retirar i, al final, la vista."""
         menu = QMenu(self)
-        if entrades := self.arbre.seleccionades_vault():  # diverses files del vault: només moure-les
+        if entrades := self.arbre.seleccionades_vault():  # diverses files del vault: moure-les o retirar-les
             self._menu_vault_diverses(menu, entrades)
             return menu
         item = self._item_seleccionat()
@@ -5675,9 +5730,12 @@ class FinestraPrincipal(QMainWindow):
 
     def _menu_vault_diverses(self, menu: QMenu, entrades: list["vlt.Entrada"]) -> None:
         """El botó dret amb diverses entrades del vault triades: no és el menú de sempre, només
-        moure-les juntes (§19)."""
+        moure-les juntes o retirar-les (§19)."""
         menu.addAction(_("&Mou a…"), lambda: self.mou_seleccio_vault(entrades))
         menu.addAction(_("Crea una &subcarpeta amb els elements…"), lambda: self.subcarpeta_amb(entrades))
+        menu.addSeparator()
+        menu.addAction(self.accions["retira"].icon(), _("Mou a la pape&rera…"),
+                       lambda: self.retira_diverses_del_vault(entrades))
 
     def demana_carpeta_vault(self, entrades: list["vlt.Entrada"]) -> Path | None:
         """La carpeta del vault on es mouen `entrades` (*Mou a…*), o None si es cancel·la."""
@@ -5753,6 +5811,51 @@ class FinestraPrincipal(QMainWindow):
                                "Si es mouen {} elements, aquests enllaços portaran a un altre lloc o enlloc.",
                                n).format(n),
             _("Mou i &actualitza els enllaços"), _("Mou &sense actualitzar-los"), afectats)
+
+    def avisa_no_s_ha_copiat(self, text: str) -> None:
+        QMessageBox.warning(self, _("No s'ha pogut copiar"), text)
+
+    def copia_al_vault(self, camins: list[Path], carpeta: Path) -> list[Path]:
+        """Fitxers i carpetes deixats a l'arbre des del gestor de fitxers: se'n fa una còpia a
+        `carpeta` (§19). Els originals no es toquen i no se sobreescriu res. Torna les còpies."""
+        if self.vault is None or not self.vault.is_dir():
+            return []
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            copia = vlt.copia_de_fora(self.vault, camins, carpeta)
+        except vlt.NoEsPotMoure as e:
+            copia = vlt.CopiaDeFora(errors=[(carpeta, str(e))])
+        finally:
+            QApplication.restoreOverrideCursor()
+        nous = [d for _o, d in copia.fets]
+        if nous:
+            if self._index_vault is not None:
+                self._index_vault.invalida()
+            self.actualitza_arbre_vault()
+            items = [i for d in nous if (i := self._item_del_vault(d)) is not None]
+            if items:
+                self.arbre.setCurrentItem(items[0])
+                for item in items[1:]:
+                    item.setSelected(True)
+                self.arbre.scrollToItem(items[0])
+        missatges = []
+        if nous:
+            missatges.append(ngettext("S'ha copiat {} element a {}.", "S'han copiat {} elements a {}.", len(nous)).format(
+                len(nous), self._nom_de_carpeta_vault(carpeta)))
+        if canviats := copia.canviats_de_nom:
+            missatges.append(_("Ja hi havia el mateix nom: {}.").format(
+                ", ".join(f"{o.name} → {d.name}" for o, d in canviats)))
+        if amagats := copia.no_es_veuen:
+            missatges.append(_("No surten a l'arbre, perquè Noto no en mostra el format: {}.").format(
+                ", ".join(d.name for d in amagats)))
+        if copia.ja_hi_son:
+            missatges.append(_("Ja són al vault i no s'han copiat: {}.").format(
+                ", ".join(o.name for o in copia.ja_hi_son)))
+        if missatges:
+            self.statusBar().showMessage(" ".join(missatges), 12000)
+        if copia.errors:
+            self.avisa_no_s_ha_copiat("\n".join(f"{o}: {motiu}" for o, motiu in copia.errors))
+        return nous
 
     def mou_diverses_al_vault(self, entrades: list["vlt.Entrada"], carpeta: Path) -> bool:
         """Diverses entrades del vault a `carpeta`, juntes (arrossegant-les o *Mou a…*, §19):
@@ -5881,8 +5984,8 @@ class FinestraPrincipal(QMainWindow):
         # Retirar
         if entrada is not None and entrada.cami != self.vault:
             menu.addSeparator()
-            suprimeix = menu.addAction(_("&Suprimeix…"), lambda: self.retira_del_vault(entrada))
-            suprimeix.setIcon(self.accions["retira"].icon())
+            menu.addAction(self.accions["retira"].icon(), _("Mou a la pape&rera…"),
+                           lambda: self.retira_del_vault(entrada))
         # El vault del projecte
         menu.addSeparator()
         if te_vault and self.projecte is not None and entrada is not None and entrada.carpeta \
