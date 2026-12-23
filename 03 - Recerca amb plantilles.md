@@ -406,6 +406,12 @@ El fet porta la versió que guanya (`certesa: segura`, `font: "[[Israel 1990]]"`
 
 **Portar-la al projecte**: botó dret sobre la nota → *Porta al projecte…*. Com que és a `Persones/`, Noto proposa el grup `personatges`.
 
+El personatge és una còpia i pot allunyar-se de la història, però no perd la Persona de vista:
+
+- Amb el personatge obert, el panell de metadades (F9) diu *Recerca: Spinola, Ambrogio*. Un clic mostra la Persona al costat del que s'escriu.
+- Les mencions del personatge (Ctrl+Alt+B) tenen el grup *A través de la recerca*: els fets, les lectures i les guies que enllacen la Persona amb el camp `persones` o al text.
+- Des de la Persona, el botó dret → *Obre «Ambrogio Spinola», del projecte*.
+
 ### B6. Llocs
 
 Les tres seccions que no dona una enciclopèdia:

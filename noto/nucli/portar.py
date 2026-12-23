@@ -3,13 +3,16 @@
 Es copia, no s'enllaça: la nota (o un fragment seleccionat) es torna una fitxa o un capítol nou,
 fet amb la plantilla del grup, o s'afegeix al final d'una fitxa que ja hi és. El text perd els
 enllaços al vault (es tornen text pla) i les imatges (una referència de text). Només queda
-`origen:` a la capçalera d'una fitxa nova, el camí de la nota dins del vault.
+`origen:` a la capçalera d'una fitxa nova, el camí de la nota dins del vault. És text, però
+Noto el sap seguir: de la fitxa a la nota i de la nota a la fitxa (`origen_de`, `portades`), i
+segueix la nota si es mou dins del vault (`trasllada_origen`).
 """
 
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from typing import Iterable
 
 from . import dates, enllacos, gestio, vault
 from .document import Document
@@ -149,10 +152,63 @@ def elements(p: Projecte) -> list[Element]:
 
 def ja_portada(p: Projecte, origen: str) -> Element | None:
     """La fitxa o el capítol que ja porta aquesta nota (`origen:` igual), si n'hi ha."""
-    for e in elements(p):
-        if e.capcalera.text_de(CLAU_ORIGEN) == origen:
-            return e
-    return None
+    return next(iter(portades(p, origen)), None)
+
+
+def portades(p: Projecte, origen: str) -> list[Element]:
+    """Les fitxes i els capítols que porten la nota `origen` (camí relatiu dins del vault)."""
+    return [e for e in elements(p) if e.capcalera.text_de(CLAU_ORIGEN) == origen]
+
+
+def origen_de(e: Element) -> str | None:
+    """L'`origen:` d'una fitxa o d'un capítol, si és el camí d'una nota (`.md`) dins del vault.
+    Un altre valor (`origen: Breda`, d'un personatge) és de l'usuari i no vol dir res per a Noto."""
+    valor = (e.capcalera.text_de(CLAU_ORIGEN) or "").strip()
+    cami = PurePosixPath(valor)
+    if vault.tipus_de(valor) != vault.NOTA or cami.is_absolute() or ".." in cami.parts or "\\" in valor:
+        return None
+    return valor
+
+
+def trasllada_origen(origen: str, trasllats: Iterable[tuple[str, str]]) -> str | None:
+    """L'`origen:` nou després de moure o canviar el nom de fitxers o carpetes del vault
+    (parells de camins relatius, d'abans i d'ara), o None si la nota no s'ha mogut."""
+    nou = origen
+    for vell, ara in trasllats:
+        if nou == vell or nou.startswith(vell + "/"):
+            nou = ara + nou[len(vell):]
+    return None if nou == origen else nou
+
+
+def proposa_origen(origen: str, camins: Iterable[str]) -> str | None:
+    """On pot ser ara una nota que ja no és on diu `origen:` (s'ha mogut fora de Noto): l'única
+    del vault amb el mateix nom de fitxer. Si n'hi ha més d'una, no se sap quina és."""
+    nom = origen.rsplit("/", 1)[-1].casefold()
+    trobades = [c for c in camins if c.rsplit("/", 1)[-1].casefold() == nom]
+    return trobades[0] if len(trobades) == 1 else None
+
+
+def amb_origen(text: str, origen: str) -> str:
+    """El text d'una fitxa amb un altre `origen:`; només en canvia aquesta línia (P3)."""
+    doc = Document.de_text(text)
+    doc.capcalera.posa(CLAU_ORIGEN, origen)
+    return doc.text()
+
+
+def posa_origen(e: Element, origen: str) -> None:
+    """Canvia l'`origen:` d'un element que no és obert a l'editor i el desa (amb instantània,
+    P4). Amb canvis sense desar, llança `CalDesar`; un capítol tancat, `CapitolTancat`."""
+    if e.modificat:
+        raise CalDesar(e.relatiu)
+    if e.ha_canviat_al_disc():
+        e.recarrega()
+    abans = e.document
+    e.document = Document.de_text(amb_origen(abans.text(), origen))
+    try:
+        e.desa()
+    except Exception:
+        e.document = abans
+        raise
 
 
 def mateix_titol(p: Projecte, grup: str, titol: str) -> Element | None:

@@ -397,6 +397,7 @@ class FinestraPrincipal(QMainWindow):
         self.panell.canvi.connect(self.aplica_metadada)
         self.panell.obre_tancat.connect(self._obre_tancat)
         self.panell.crea_fitxa.connect(self.crea_fitxa_del_panell)
+        self.panell.origen_demanat.connect(self._segueix_origen)
 
         # El lateral esquerre: l'arbre o, mentre es fa servir, la cerca a tot el projecte.
         # Els textos del projecte i del vault preparats per cercar-hi, un sol cop per a la cerca,
@@ -438,6 +439,7 @@ class FinestraPrincipal(QMainWindow):
         # poden obrir molts seguits: només compta el darrer).
         self._t_mencions = QTimer(self, singleShot=True, interval=ESPERA_MENCIONS_MS)
         self._t_mencions.timeout.connect(self._segueix_document)
+        self._cau_origen: tuple | None = None  # (element, origen, vault) → on pot ser ara la nota
         self._mencions = mn.Mencions(self._preparats)  # cada document preparat, mentre no canvia
         self._vault_mencions: list = []  # les notes del vault de la darrera vegada que s'han llegit
         self.mencions.font_mencions = self._mencions_de
@@ -2258,7 +2260,18 @@ class FinestraPrincipal(QMainWindow):
         if not self._avanca_preparacio(espera):
             return None
         noms_, _per_enllac, clau = self._noms_i_clau(objectiu)
-        return self._mencions.troba(objectiu, noms_, self._textos_de_mencions(rellegeix), clau, self._resol_de)
+        textos = self._textos_de_mencions(rellegeix)
+        resultat = self._mencions.troba(objectiu, noms_, textos, clau, self._resol_de)
+        # Una fitxa portada del vault: també els enllaços a la nota d'on ve (§28). Els de la
+        # mateixa fitxa no hi compten.
+        nota = self.nota_d_origen(objectiu) if isinstance(objectiu, Element) else None
+        if nota is not None:
+            _noms, _per_enllac, clau = self._noms_i_clau(nota)
+            a_la_nota = self._mencions.troba(
+                nota, [], [(f, t) for f, t in textos if f is not objectiu], clau, self._resol_de)
+            resultat.nota = nota
+            resultat.recerca, resultat.total_recerca = a_la_nota.enllacos, a_la_nota.total_enllacos
+        return resultat
 
     def _obre_mencio(self, mencio: mn.Mencio, ves: bool) -> bool:
         """Obre el document on és (si cal) i hi selecciona la menció o l'enllaç."""
@@ -3689,6 +3702,7 @@ class FinestraPrincipal(QMainWindow):
         self._segueix_al_vault(entrada.cami, desti)
         trasllada = lambda c: desti / c.relative_to(entrada.cami) if dins(c) else c  # noqa: E731
         notes, enllacos, fallades = self._reescriu_enllacos(afectats, trasllada) if actualitza else (0, 0, [])
+        origens = self._segueix_origens([(entrada.cami, desti)])
         self._reomple_carpeta_vault(entrada.cami.parent)
         if carpeta != entrada.cami.parent:
             self._reomple_carpeta_vault(carpeta)
@@ -3709,7 +3723,7 @@ class FinestraPrincipal(QMainWindow):
                                _("S'han actualitzat {} enllaços de {} notes.").format(enllacos, notes))
         elif afectats and not actualitza:
             missatge += " " + _("Els enllaços no s'han actualitzat.")
-        self.statusBar().showMessage(missatge, 10000)
+        self.statusBar().showMessage(missatge + origens, 10000)
         if fallades:
             QMessageBox.warning(self, _("Enllaços sense actualitzar"), "\n".join(fallades))
         return True
@@ -4831,6 +4845,122 @@ class FinestraPrincipal(QMainWindow):
         self.statusBar().showMessage(_("Text afegit a {}").format(fitxa.relatiu), 5000)
         return True
 
+    # -- la fitxa i la nota d'on ve (`origen:`, §22)
+
+    def nota_d_origen(self, element: "Element | None") -> Path | None:
+        """La nota del vault d'on s'ha portat una fitxa o un capítol, si encara hi és."""
+        if self.vault is None or element is None or isinstance(element, (vlt.NotaVault, FitxerConsultat)):
+            return None
+        origen = portar.origen_de(element)
+        cami = self.vault / origen if origen else None
+        return cami if cami is not None and cami.is_file() else None
+
+    def _origen_proposat(self, element: Element, origen: str) -> str | None:
+        """On pot ser ara una nota que no és on diu `origen:` (moguda amb Obsidian): es mira el
+        vault un sol cop per document obert, no a cada recompte."""
+        clau = (element, origen, self.vault)
+        if self._cau_origen is None or self._cau_origen[0] != clau:
+            self._cau_origen = (clau, portar.proposa_origen(origen, vlt.fitxers(self.vault)))
+        return self._cau_origen[1]
+
+    def _text_origen(self) -> str:
+        """La línia de la recerca del panell de metadades (HTML), o res si el document obert no ve
+        de cap nota o el projecte no té vault."""
+        e = self.element
+        if e is None or isinstance(e, vlt.NotaVault) or self.vault is None or not self.vault.is_dir():
+            return ""
+        origen = portar.origen_de(e)
+        if origen is None:
+            return ""
+        escapa = lambda t: html.escape(t, quote=False)  # noqa: E731
+        if self.nota_d_origen(e) is not None:
+            return _("Recerca: {}").format(f'<a href="veu">{escapa(PurePosixPath(origen).stem)}</a>')
+        text = "⚠ " + _("La nota de la recerca «{}» ja no hi és.").format(escapa(origen))
+        proposta = self._origen_proposat(e, origen)
+        if proposta is not None:
+            text += " " + _("N'hi ha una amb el mateix nom: {}.").format(
+                f'<a href="proposta">{escapa(proposta)}</a>')
+            if not self._bloquejat() and not e.nomes_lectura:
+                text += f' <a href="actualitza">{escapa(_("És aquesta"))}</a>'
+        return text
+
+    def _segueix_origen(self, que: str) -> bool:
+        """Un enllaç de la línia de la recerca del panell de metadades."""
+        if que == "veu":
+            return self.veu_origen(self.element)
+        origen = portar.origen_de(self.element) if self.element is not None else None
+        proposta = self._origen_proposat(self.element, origen) if origen and self.vault is not None else None
+        if proposta is None:
+            return False
+        if que == "proposta":
+            return self._consulta_del_vault(vlt.Entrada(self.vault / proposta, vlt.NOTA))
+        try:
+            fet = self._posa_origen(self.element, proposta)
+        except (OSError, ValueError, ConflicteExtern, ClauNoInterpretada) as err:
+            self._error_operacio(_("No s'ha pogut canviar l'origen"), err)
+            return False
+        self.actualitza_panell()
+        if self._mencions_visibles():
+            self.mencions.refes()
+        return fet
+
+    def veu_origen(self, element: "Element | None") -> bool:
+        """La nota d'on ve la fitxa, formatada, al panell de consulta: al costat del que s'escriu."""
+        nota = self.nota_d_origen(element)
+        return nota is not None and self._consulta_del_vault(vlt.Entrada(nota, vlt.NOTA))
+
+    def _obre_portada(self, element: Element) -> bool:
+        """Botó dret sobre una nota del vault → la fitxa que se n'ha fet, a l'editor."""
+        self.mostra_editor()
+        return self.obre_element(element)
+
+    def _posa_origen(self, element: Element, origen: str) -> bool:
+        """Escriu l'`origen:` d'un element i el desa: l'obert, a l'editor (es pot desfer). Fals si
+        no s'hi pot escriure (un capítol tancat, un document que és a la Pi)."""
+        if self.a_la_pi(element):
+            return False
+        if element is not self.element:
+            if isinstance(element, Capitol) and element.tancat:
+                return False
+            portar.posa_origen(element, origen)
+            return True
+        if self._bloquejat():
+            return False
+        self._substitueix_text(portar.amb_origen(self.editor.text_cru(), origen))
+        return self.desa()
+
+    def _segueix_origens(self, moguts: list[tuple[Path, Path]]) -> str:
+        """S'han mogut fitxers o carpetes del vault: l'`origen:` de les fitxes del projecte que en
+        venien els segueix, sense preguntar-ho (no és cap enllaç de l'usuari). Torna el que se
+        n'ha de dir a la barra d'estat (amb un espai al davant), o res."""
+        if self.projecte is None or self.vault is None:
+            return ""
+        parells = [(v.relative_to(self.vault).as_posix(), n.relative_to(self.vault).as_posix()) for v, n in moguts]
+        self._cau_origen = None
+        fets, fallades = 0, []
+        for e in portar.elements(self.projecte):
+            origen = portar.origen_de(e)
+            nou = portar.trasllada_origen(origen, parells) if origen else None
+            if nou is None:
+                continue
+            try:
+                fet = self._posa_origen(e, nou)
+            except (OSError, ValueError, ConflicteExtern, CapitolTancat, ClauNoInterpretada, gestio.CalDesar):
+                fet = False
+            if fet:
+                fets += 1
+            else:
+                fallades.append(e.titol)
+        if self.element is not None:
+            self.actualitza_panell()
+        text = ""
+        if fets:
+            text += " " + ngettext("S'ha posat al dia l'origen de {} fitxa.",
+                                   "S'ha posat al dia l'origen de {} fitxes.", fets).format(fets)
+        if fallades:
+            text += " " + _("No s'ha pogut posar al dia l'origen de: {}.").format(", ".join(fallades))
+        return text
+
     # ------------------------------------------------------------ idees
 
     def _idea_del_que_es_llegeix(self, consulta: bool | None) -> idees.Idea:
@@ -5686,6 +5816,9 @@ class FinestraPrincipal(QMainWindow):
         # Obrir
         if element is not None:
             menu.addAction(self._icona_veure(), _("&Veure"), self._consulta_seleccionat)
+            if not grup and self.nota_d_origen(element) is not None:
+                menu.addAction(self._icona_veure(), _("Veure la nota de la &recerca"),
+                               lambda: self.veu_origen(element))
             if element is self.element:  # el document obert: com la creu de la barra del document
                 menu.addAction(self.a_tanca_document)
         # Exportar: el document de la fila, no l'obert (sobre un grup); el Manuscrit, compilar-lo.
@@ -5932,6 +6065,7 @@ class FinestraPrincipal(QMainWindow):
         # Si s'ha aturat a mig camí, els enllaços calculats per a tots no valen: no es toquen.
         notes, enllacos, fallades = (self._reescriu_enllacos(afectats, trasllada) if actualitza and error is None
                                      else (0, 0, []))
+        origens = self._segueix_origens(moguts)
         for pare in dict.fromkeys(v.parent for v, _d in moguts):
             self._reomple_carpeta_vault(pare)
         self._reomple_carpeta_vault(carpeta)
@@ -5953,7 +6087,7 @@ class FinestraPrincipal(QMainWindow):
                                _("S'han actualitzat {} enllaços de {} notes.").format(enllacos, notes))
         elif afectats and moguts:
             missatge += " " + _("Els enllaços no s'han actualitzat.")
-        self.statusBar().showMessage(missatge, 10000)
+        self.statusBar().showMessage(missatge + origens, 10000)
         if error is not None:
             relatiu = error.cami.relative_to(self.vault).as_posix()
             self.avisa_no_es_pot_moure(
@@ -5977,6 +6111,10 @@ class FinestraPrincipal(QMainWindow):
                 menu.addAction(_("E&xporta el document…"), lambda: self._exporta_del_vault(entrada))
                 if self.projecte is not None:
                     menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(entrada.cami))
+                    # Les fitxes (o els capítols) que s'han fet amb aquesta nota (§22).
+                    for e in portar.portades(self.projecte, entrada.cami.relative_to(self.vault).as_posix()):
+                        menu.addAction(_("Obre «{}», del projecte").format(e.titol.replace("&", "&&")),
+                                       lambda e=e: self._obre_portada(e))
             else:
                 if entrada.tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
@@ -7066,6 +7204,7 @@ class FinestraPrincipal(QMainWindow):
         c = self.element if isinstance(self.element, Capitol) else None
         self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._bloquejat(),
                            paraules=recompte)
+        self.panell.mostra_origen(self._text_origen())
 
     def mostra_metadades_escena(self) -> bool:
         """Projecte → Metadades de l'escena (i el botó dret de l'editor): obre el panell de

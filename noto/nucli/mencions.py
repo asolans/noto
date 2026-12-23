@@ -8,6 +8,9 @@ documents del projecte i del vault:
 - **Mencions sense enllaç**: on el text en diu el títol o un àlies (sense majúscules ni
   accents, paraules senceres) fora d'un enllaç, del codi, dels comentaris i de la capçalera.
 
+- **A través de la recerca**: si el document s'ha portat del vault (`origen:`, §22), els
+  enllaços que porten a la nota d'on ve (`recerca`).
+
 Les posicions són les del text sencer de cada document, amb salts `\\n`, com a l'editor.
 
 Rendiment: cada document es prepara un sol cop (zones, enllaços i el text plegat per cercar,
@@ -30,6 +33,8 @@ from .preparat import Preparat, Preparats
 _OPCIONS = Opcions(majuscules=False, accents=False, paraula=True)
 # Més enllà d'aquí es compten però no es mostren.
 MAXIM = 1000
+# Un document i la nota d'on ve: mentre s'escriu, es miren tots dos cada vegada.
+OBJECTIUS = 2
 
 
 @dataclass(frozen=True)
@@ -47,15 +52,19 @@ class Resultat:
     sense_enllac: list[Mencio] = field(default_factory=list)
     total_enllacos: int = 0  # també els que no s'han tornat (`MAXIM`)
     total_sense_enllac: int = 0
+    # Els enllaços a la nota d'on s'ha portat el document, `nota` (None si no ve de cap).
+    recerca: list[Mencio] = field(default_factory=list)
+    total_recerca: int = 0
+    nota: object = None
 
 
 @dataclass(slots=True)
 class _Preparat:
     base: Preparat  # el text preparat, compartit (`Preparats`)
-    # (objectiu i noms, enllaços, mencions): el darrer que s'ha mirat. Només les posicions
-    # (inici, fi): el context es fa per a les que es mostren (amb un vault gran, n'hi pot haver
-    # desenes de milers).
-    resultat: tuple | None = None
+    # (objectiu, noms) → (enllaços, mencions), dels `OBJECTIUS` darrers que s'han mirat. Només
+    # les posicions (inici, fi): el context es fa per a les que es mostren (amb un vault gran,
+    # n'hi pot haver desenes de milers).
+    resultats: dict = field(default_factory=dict)
 
 
 def noms(titol: str, alies: Iterable[str]) -> list[str]:
@@ -103,7 +112,7 @@ class Mencions:
             self.preparats.oblida(vives)
         self._cau = {k: v for k, v in self._cau.items() if k in vives}
         for p in self._cau.values():
-            p.resultat = None  # depèn dels enllaços resolts
+            p.resultats.clear()  # depenen dels enllaços resolts
 
     def troba(
         self,
@@ -127,9 +136,13 @@ class Mencions:
             if font == objectiu:
                 continue
             p = self._prepara(font, text)
-            if p.resultat is None or p.resultat[0] != clau_objectiu:
-                p.resultat = (clau_objectiu, *self._de_la_font(p, font, objectiu, plegats, clau_de, clau, resol))
-            _k, enllacos, sense = p.resultat
+            trobat = p.resultats.get(clau_objectiu)
+            if trobat is None:
+                while len(p.resultats) >= OBJECTIUS:
+                    del p.resultats[next(iter(p.resultats))]  # el més antic
+                trobat = p.resultats[clau_objectiu] = self._de_la_font(
+                    p, font, objectiu, plegats, clau_de, clau, resol)
+            enllacos, sense = trobat
             r.total_enllacos += len(enllacos)
             r.total_sense_enllac += len(sense)
             for a, b in enllacos[: max(maxim - len(r.enllacos), 0)]:

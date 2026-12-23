@@ -166,6 +166,35 @@ class Porta(AmbCopia):
                          "---\nid: a1b2c3d4\n---\r\n\r\n# Anna\r\n\r\nEra.\r\n\r\nI Neus.\r\n")
         self.assertEqual(portar.amb_el_text_afegit("X\n", "", "Anna", "Anna"), "X\n")
 
+    def test_origen_i_portades(self):
+        f = portar.porta(self.p, "personatges", "Pere", "Text.\n", "Pere", "Persones/Pere.md")
+        self.assertEqual(portar.origen_de(f), "Persones/Pere.md")
+        self.assertEqual(portar.portades(self.p, "Persones/Pere.md"), [f])
+        for valor in ("Breda", "/etc/nota.md", "../fora.md", "a\\b.md", ""):  # de l'usuari, o fora del vault
+            f.capcalera.posa("origen", valor)
+            self.assertIsNone(portar.origen_de(f), valor)
+
+    def test_posa_origen(self):
+        f = portar.porta(self.p, "personatges", "Pere", "Text.\n", "Pere", "Persones/Pere.md")
+        abans = self.text(f)
+        portar.posa_origen(f, "Gent/Pere.md")
+        self.assertEqual(self.text(f), abans.replace("Persones/Pere.md", "Gent/Pere.md"))
+
+
+class Origen(unittest.TestCase):
+    def test_trasllada(self):
+        t = portar.trasllada_origen
+        self.assertEqual(t("A/x.md", [("A/x.md", "B/y.md")]), "B/y.md")
+        self.assertEqual(t("A/b/x.md", [("A", "C/A")]), "C/A/b/x.md")
+        self.assertIsNone(t("AB/x.md", [("A", "C")]))
+        self.assertIsNone(t("A/x.md", []))
+
+    def test_proposa(self):
+        p = portar.proposa_origen
+        self.assertEqual(p("A/x.md", ["B/X.md", "B/xx.md"]), "B/X.md")
+        self.assertIsNone(p("A/x.md", ["B/x.md", "C/x.md"]))
+        self.assertIsNone(p("A/x.md", ["B/y.md"]))
+
 
 if __name__ == "__main__":
     unittest.main()

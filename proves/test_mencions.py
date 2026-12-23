@@ -53,6 +53,15 @@ class Troba(unittest.TestCase):
         r = self.troba([("c", "Ànna, Annabel i anna.\n")])
         self.assertEqual([x.context.trobat for x in r.sense_enllac], ["Ànna", "anna"])
 
+    def test_dos_objectius_alhora_es_recorden(self):
+        """Una fitxa i la nota d'on ve: anant de l'un a l'altre, no es torna a mirar cada text."""
+        m, fets = mn.Mencions(), []
+        de_la_font = m._de_la_font
+        m._de_la_font = lambda p, font, objectiu, *a: fets.append(objectiu) or de_la_font(p, font, objectiu, *a)
+        for objectiu in ("anna", "neus", "anna", "neus", "pere", "neus"):
+            m.troba(objectiu, [], [("c", "[[Anna]] [[Neus]]")], lambda d: True, lambda d, _f: self.desti.get(d))
+        self.assertEqual(fets, ["anna", "neus", "pere"])
+
     def test_el_filtre_estalvia_resoldre(self):
         resolts = []
         mn.Mencions().troba("anna", [], [("c", "[[Neus]] [[Anna]] [[Anna]] [[Altre]]")],

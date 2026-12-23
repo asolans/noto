@@ -1,7 +1,8 @@
 """Mencions d'un document (Ctrl+Alt+B, i el botó dret de l'arbre), un panell del lateral dret.
 
 Com el panell *Backlinks* d'Obsidian: els enllaços que hi porten i, a sota, les mencions
-sense enllaç, de tot el projecte i del vault, agrupades per document. Moure-s'hi amb les
+sense enllaç, de tot el projecte i del vault, agrupades per document. D'una fitxa portada del
+vault, també els enllaços a la nota d'on ve (*A través de la recerca*). Moure-s'hi amb les
 fletxes porta l'editor a cada lloc sense treure el focus de la llista; Retorn hi va i Esc torna
 a l'editor. El panell segueix el document obert, llevat dels que s'obren des del mateix panell
 (per recórrer-ne les mencions); ↻ hi torna i també torna a mirar el vault. Amb el
@@ -32,7 +33,7 @@ from ..i18n import _, ngettext
 from ..nucli import mencions as mn
 
 ROL = Qt.ItemDataRole.UserRole
-SECCIO_ENLLACOS, SECCIO_SENSE = "enllacos", "sense"
+SECCIO_ENLLACOS, SECCIO_SENSE, SECCIO_RECERCA = "enllacos", "sense", "recerca"
 
 # Font: (objectiu, rellegeix) -> Resultat, o None si encara no es pot (els textos s'estan
 # preparant: qui la dona torna a cridar `refes` quan ja es pot); Nom: (font) -> el nom que es mostra.
@@ -41,11 +42,14 @@ Nom = Callable[[object], str]
 
 
 def text_resum(r: mn.Resultat) -> str:
-    return " · ".join([
+    parts = [
         ngettext("{} enllaç", "{} enllaços", r.total_enllacos).format(r.total_enllacos),
         ngettext("{} menció sense enllaç", "{} mencions sense enllaç", r.total_sense_enllac).format(
             r.total_sense_enllac),
-    ])
+    ]
+    if r.nota is not None:
+        parts.append(_("{} a través de la recerca").format(r.total_recerca))
+    return " · ".join(parts)
 
 
 def text_mencio(m: mn.Mencio) -> str:
@@ -141,12 +145,18 @@ class PanellMencions(QWidget):
         buida(self.llista)
         seleccio = None
         r = self.resultat
-        for clau, nom, llista, total in (
+        seccions = [
             (SECCIO_ENLLACOS, _("Enllaços"), r.enllacos, r.total_enllacos),
             (SECCIO_SENSE, _("Mencions sense enllaç"), r.sense_enllac, r.total_sense_enllac),
-        ):
+        ]
+        if r.nota is not None:
+            seccions.append((SECCIO_RECERCA, _("A través de la recerca: {}").format(self.nom_de(r.nota)),
+                             r.recerca, r.total_recerca))
+        for clau, nom, llista, total in seccions:
             seccio = QTreeWidgetItem([f"{nom} ({total})"])
             seccio.setData(0, ROL, clau)
+            if clau == SECCIO_RECERCA:
+                seccio.setToolTip(0, _("Els enllaços que porten a la nota de la recerca d'on ve la fitxa"))
             f = seccio.font(0)
             f.setBold(True)
             seccio.setFont(0, f)

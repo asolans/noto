@@ -157,6 +157,8 @@ panell (per recórrer-ne les mencions); ↻ hi torna i també mira si hi ha note
 converteix en enllaç: la del document obert, a l'editor (es desfà amb Ctrl+Z); les altres,
 al fitxer, amb una còpia a les instantànies. El primer cop es prepara el text de tot el
 projecte i el vault, i amb un vault gran triga una mica.
+D'una fitxa portada de la recerca, el grup **A través de la recerca** hi afegeix els enllaços que
+porten a la nota d'on ve: els fets, les cartes o les lectures on surt aquella persona.
 
 ## Etiquetes
 
@@ -633,6 +635,23 @@ canvien a *Preferències → Recerca*, un per línia (`Nom = adreça`, amb `%s` 
 Sobre un enllaç a una pàgina web (a l'editor, al panell de consulta, a la lectura, en un EPUB o
 en un PDF), el botó dret porta *Obre l'enllaç al navegador* i *Copia l'adreça de l'enllaç*.
 A l'editor, Ctrl+clic també l'obre; a la lectura i en un EPUB, un clic.
+
+### De la recerca al projecte, i al revés
+
+El botó dret sobre una nota → *Porta al projecte…* (o arrossegar-la sobre un grup) en fa una
+fitxa o un capítol: una Persona es torna un Personatge. És una **còpia**: pots canviar-la sense
+tocar la recerca, i a l'inrevés. A la capçalera hi queda `origen:`, el camí de la nota, i amb això
+Noto va d'una a l'altra:
+
+- Amb la fitxa oberta, el panell de metadades (F9) diu *Recerca: Spinola, Ambrogio*; un clic mostra
+  la nota al panell de consulta, al costat del que escrius. També, a l'arbre, el botó dret sobre la
+  fitxa → *Veure la nota de la recerca*.
+- El botó dret sobre la nota del vault → *Obre «Ambrogio Spinola», del projecte*.
+- El panell de mencions de la fitxa té el grup *A través de la recerca*.
+
+Si mous la nota o en canvies el nom amb Noto, l'`origen:` la segueix (el d'un capítol tancat, no:
+Noto t'ho diu). Si ho fas amb Obsidian, el panell avisa que ja no hi és i, si al vault n'hi ha una
+de sola amb el mateix nom, te la proposa: *És aquesta* ho corregeix.
 
 ### Plantilles de la recerca
 

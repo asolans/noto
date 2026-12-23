@@ -163,6 +163,9 @@ mención sin enlace (o las de un documento, o todas) se convierte en enlace: la 
 abierto, en el editor (se deshace con Ctrl+Z); las demás, en el archivo, con una copia en las
 instantáneas. La primera vez se prepara el texto de todo el proyecto y el vault, y con un
 vault grande tarda un poco.
+De una ficha llevada desde la investigación, el grupo **A través de la investigación** añade los
+enlaces que llevan a la nota de donde viene: los hechos, las cartas o las lecturas donde sale esa
+persona.
 
 ## Etiquetas
 
@@ -651,6 +654,23 @@ con `%s` donde va el texto).
 Sobre un enlace a una página web (en el editor, en el panel de consulta, en la lectura, en un
 EPUB o en un PDF), el botón derecho lleva *Abrir el enlace en el navegador* y *Copiar la
 dirección del enlace*. En el editor, Ctrl+clic también lo abre; en la lectura y en un EPUB, un clic.
+
+### De la investigación al proyecto, y al revés
+
+El botón derecho sobre una nota → *Llevar al proyecto…* (o arrastrarla sobre un grupo) hace de ella una
+ficha o un capítulo: una Persona se convierte en un Personaje. Es una **copia**: puedes cambiarla
+sin tocar la investigación, y al revés. En la cabecera queda `origen:`, la ruta de la nota, y con
+eso Noto va de una a otra:
+
+- Con la ficha abierta, el panel de metadatos (F9) dice *Investigación: Spinola, Ambrogio*; un clic
+  muestra la nota en el panel de consulta, al lado de lo que escribes. También, en el árbol, el
+  botón derecho sobre la ficha → *Ver la nota de la investigación*.
+- El botón derecho sobre la nota del vault → *Abrir «Ambrogio Spinola», del proyecto*.
+- El panel de menciones de la ficha tiene el grupo *A través de la investigación*.
+
+Si mueves la nota o le cambias el nombre con Noto, el `origen:` la sigue (el de un capítulo
+cerrado, no: Noto te lo dice). Si lo haces con Obsidian, el panel avisa de que ya no está y, si en
+el vault hay una sola con el mismo nombre, te la propone: *Es esta* lo corrige.
 
 ### Plantillas de la investigación
 

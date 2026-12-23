@@ -3962,6 +3962,41 @@ msgid "Portat al projecte: {}"
 msgstr "Llevado al proyecto: {}"
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "Recerca: {}"
+msgstr "Investigación: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La nota de la recerca «{}» ja no hi és."
+msgstr "La nota de la investigación «{}» ya no está."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "N'hi ha una amb el mateix nom: {}."
+msgstr "Hay una con el mismo nombre: {}."
+
+#: noto/ui/finestra.py
+msgid "És aquesta"
+msgstr "Es esta"
+
+#: noto/ui/finestra.py
+msgid "No s'ha pogut canviar l'origen"
+msgstr "No se ha podido cambiar el origen"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha posat al dia l'origen de {} fitxa."
+msgid_plural "S'ha posat al dia l'origen de {} fitxes."
+msgstr[0] "Se ha actualizado el origen de {} ficha."
+msgstr[1] "Se ha actualizado el origen de {} fichas."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No s'ha pogut posar al dia l'origen de: {}."
+msgstr "No se ha podido actualizar el origen de: {}."
+
+#: noto/ui/finestra.py
 msgid "No s'ha pogut desar la idea"
 msgstr "No se ha podido guardar la idea"
 
@@ -4272,6 +4307,10 @@ msgid "Plantilla de {}: {{titol}} i {{data}} es canvien pel títol i la data de 
 msgstr "Plantilla de {}: {{titol}} y {{data}} se cambian por el título y la fecha de cada archivo nuevo."
 
 #: noto/ui/finestra.py
+msgid "Veure la nota de la &recerca"
+msgstr "Ver la nota de la &investigación"
+
+#: noto/ui/finestra.py
 msgid "On &surt al manuscrit…"
 msgstr "&Dónde aparece en el manuscrito…"
 
@@ -4395,6 +4434,11 @@ msgid "{}: {}. Abans s'havia mogut {} element; els enllaços no s'han actualitza
 msgid_plural "{}: {}. Abans s'havien mogut {} elements; els enllaços no s'han actualitzat."
 msgstr[0] "{}: {}. Antes se había movido {} elemento; los enlaces no se han actualizado."
 msgstr[1] "{}: {}. Antes se habían movido {} elementos; los enlaces no se han actualizado."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Obre «{}», del projecte"
+msgstr "Abrir «{}», del proyecto"
 
 #: noto/ui/finestra.py
 msgid "&Obre amb el programa del sistema"
@@ -5248,6 +5292,11 @@ msgstr[0] "{} mención sin enlace"
 msgstr[1] "{} menciones sin enlace"
 
 #: noto/ui/mencions.py
+#, python-brace-format
+msgid "{} a través de la recerca"
+msgstr "{} a través de la investigación"
+
+#: noto/ui/mencions.py
 msgid "Les mencions del document obert"
 msgstr "Las menciones del documento abierto"
 
@@ -5263,6 +5312,15 @@ msgstr "Se están preparando las notas del proyecto y del vault; las menciones s
 #: noto/ui/mencions.py
 msgid "Mencions sense enllaç"
 msgstr "Menciones sin enlace"
+
+#: noto/ui/mencions.py
+#, python-brace-format
+msgid "A través de la recerca: {}"
+msgstr "A través de la investigación: {}"
+
+#: noto/ui/mencions.py
+msgid "Els enllaços que porten a la nota de la recerca d'on ve la fitxa"
+msgstr "Los enlaces que llevan a la nota de la investigación de donde viene la ficha"
 
 #: noto/ui/mencions.py
 msgid "&Ves-hi"

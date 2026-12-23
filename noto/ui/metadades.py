@@ -74,6 +74,7 @@ class _SeguixActivat(QObject):
 class PanellMetadades(QScrollArea):
     canvi = Signal(object, str, object)  # àmbit (CAPITOL o índex d'escena), camp, valor
     obre_tancat = Signal()  # vol desmarcar «tancat»: la finestra ho ha de confirmar
+    origen_demanat = Signal(str)  # un enllaç de la línia de la recerca (`mostra_origen`): el seu destí
     crea_fitxa = Signal(str, str)  # grup, títol: un personatge o un lloc que encara no té fitxa
 
     def __init__(self, pare: QWidget | None = None):
@@ -96,6 +97,13 @@ class PanellMetadades(QScrollArea):
         self.buit.setWordWrap(True)
         self.buit.setAlignment(Qt.AlignmentFlag.AlignTop)
         capsa.addWidget(self.buit)
+
+        # D'on ve una fitxa (o un capítol) portada del vault (§22): l'enllaç per veure la nota.
+        self.origen = QLabel(wordWrap=True)
+        self.origen.setObjectName("origen")
+        self.origen.setTextFormat(Qt.TextFormat.RichText)
+        self.origen.linkActivated.connect(self.origen_demanat)
+        capsa.addWidget(self.origen)
 
         # -- capítol
         self.g_capitol = QGroupBox(_("Capítol"))
@@ -397,6 +405,7 @@ class PanellMetadades(QScrollArea):
         escenes = capitol.escenes if capitol is not None else []
         self.escena = escena if escena is not None and escena < len(escenes) else None
         self.buit.setVisible(capitol is None)
+        self.origen.setVisible(False)  # si en té, després ho diu `mostra_origen`
         self.g_capitol.setVisible(capitol is not None)
         self.g_escena.setVisible(self.escena is not None)
         self.sense_escena.setVisible(capitol is not None and self.escena is None)
@@ -416,6 +425,13 @@ class PanellMetadades(QScrollArea):
                 self._omple_escena(projecte, capitol, escenes[self.escena], editable, paraules)
         finally:
             self._omplint = False
+
+    def mostra_origen(self, text: str) -> None:
+        """La línia de la recerca (HTML) del document obert; d'una fitxa, en lloc de l'avís que les
+        metadades són dels capítols."""
+        self.origen.setText(text)
+        self.origen.setVisible(bool(text))
+        self.buit.setVisible(self.capitol is None and not text)
 
     def _posa(self, w, valor) -> None:
         if isinstance(w, CampLlista):  # les etiquetes, sempre; el que s'hi escriu no es toca

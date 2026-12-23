@@ -9335,6 +9335,134 @@ class ClausDeSincronia(unittest.TestCase):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class FitxaINotaDOrigen(BaseVault):
+    """De la fitxa portada a la nota d'on ve, i al revés (`origen:`, `01 - Format.md`, §22)."""
+
+    NOTA = "Persones/Roig, Pau.md"
+
+    def setUp(self):
+        super().setUp()
+        for relatiu, text in ((self.NOTA, "# Roig, Pau\n\nFill.\n"),
+                              ("Fets/Bateig.md", '---\npersones: ["[[Roig, Pau]]"]\n---\n# Bateig\n\nDe [[Roig, Pau|Pau]].\n')):
+            (self.vault / relatiu).parent.mkdir(exist_ok=True)
+            (self.vault / relatiu).write_text(text, encoding="utf-8", newline="\n")
+        (self.vault / "Arxiu").mkdir()
+        self.tria()
+        self.f.demana_portar = lambda r, g, grup, titol, fragment=False: (grup, titol)
+        self.f.pregunta_mou_amb_enllacos = lambda *a: True
+        self.f.pregunta_canvia_nom_amb_enllacos = lambda *a: True
+        self.fitxa = self.f.porta_al_projecte(self.entrada(self.NOTA))
+        self.assertEqual(self.fitxa.titol, "Pau Roig")
+        self.f.show()
+        self.f.mostra_panell_dret("metadades")
+        self.f.actualitza_panell()
+
+    def entrada(self, relatiu):
+        from noto.nucli import vault as vlt
+        cami = self.vault / relatiu
+        return vlt.Entrada(cami, None if cami.is_dir() else vlt.tipus_de(cami))
+
+    def al_disc(self, element):
+        return element.cami.read_text(encoding="utf-8")
+
+    def accions(self, menu):
+        return {a.text().replace("&", ""): a for a in menu.actions()}
+
+    def test_de_la_fitxa_a_la_nota(self):
+        p = self.f.panell
+        self.assertTrue(p.origen.isVisible())
+        self.assertFalse(p.buit.isVisible())
+        self.assertIn(">Roig, Pau</a>", p.origen.text())
+        p.origen.linkActivated.emit("veu")
+        self.assertEqual(self.f.consulta.element.cami, self.vault / self.NOTA)
+        self.assertTrue(self.f.consulta.en_lectura())
+        self.assertIs(self.f.element, self.fitxa)  # l'editor no es mou
+        self.f.arbre.setCurrentItem(self.f._items[id(self.fitxa)])
+        self.assertIn("Veure la nota de la recerca", self.accions(self.f.menu_arbre()))
+        # Una fitxa que no ve de cap nota, i un `origen:` que no és cap nota: res de nou.
+        altra = next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig")
+        self.f.obre_element(altra)
+        self.assertFalse(p.origen.isVisible())
+        self.assertTrue(p.buit.isVisible())
+        altra.capcalera.posa("origen", "Breda")
+        self.f.actualitza_panell()
+        self.assertFalse(p.origen.isVisible())
+
+    def test_de_la_nota_a_la_fitxa(self):
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.f.arbre.setCurrentItem(self.f._item_del_vault(self.vault / self.NOTA))
+        self.accions(self.f.menu_arbre())["Obre «Pau Roig», del projecte"].trigger()
+        self.assertIs(self.f.element, self.fitxa)
+        self.f.arbre.setCurrentItem(self.f._item_del_vault(self.vault / "Idea.md"))
+        self.assertFalse([t for t in self.accions(self.f.menu_arbre()) if t.startswith("Obre «")])
+
+    def test_canviar_el_nom_amb_la_fitxa_oberta(self):
+        self.f.demana_nom_vault = lambda *a: "Roig i Mas, Pau"
+        self.assertTrue(self.f.canvia_nom_al_vault(self.entrada(self.NOTA)))
+        self.assertIn("origen: Persones/Roig i Mas, Pau.md\n", self.al_disc(self.fitxa))
+        self.assertIn("origen: Persones/Roig i Mas, Pau.md\n", self.f.editor.text_cru())
+        self.assertIn("S'ha posat al dia l'origen de 1 fitxa.", self.f.statusBar().currentMessage())
+        self.assertIn("Roig i Mas, Pau</a>", self.f.panell.origen.text())
+
+    def test_moure_la_carpeta_amb_la_fitxa_tancada(self):
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.assertTrue(self.f.mou_al_vault(self.entrada("Persones"), self.vault / "Arxiu"))
+        self.assertIn("origen: Arxiu/Persones/Roig, Pau.md\n", self.al_disc(self.fitxa))
+        self.assertFalse(self.fitxa.modificat)
+        # I diverses alhora.
+        self.assertTrue(self.f.mou_diverses_al_vault(
+            [self.entrada("Arxiu/Persones/Roig, Pau.md"), self.entrada("Idea.md")], self.vault / "Fets"))
+        self.assertIn("origen: Fets/Roig, Pau.md\n", self.al_disc(self.fitxa))
+
+    def test_un_capitol_tancat_no_es_toca(self):
+        capitol = self.f.projecte.capitols[0]
+        self.f.projecte.capitols[0].capcalera.posa("origen", "Idea.md")
+        capitol.capcalera.posa("tancat", "si")
+        capitol.desa(permet_tancat=True)
+        self.assertTrue(self.f.mou_al_vault(self.entrada("Idea.md"), self.vault / "Arxiu"))
+        self.assertIn("origen: Idea.md\n", self.al_disc(capitol))
+        self.assertIn(f"No s'ha pogut posar al dia l'origen de: {capitol.titol}.", self.f.statusBar().currentMessage())
+
+    def test_moguda_fora_de_noto(self):
+        (self.vault / self.NOTA).rename(self.vault / "Arxiu/Roig, Pau.md")
+        self.f.actualitza_panell()
+        text = self.f.panell.origen.text()
+        self.assertIn("ja no hi és", text)
+        self.assertIn('<a href="proposta">Arxiu/Roig, Pau.md</a>', text)
+        self.assertIsNone(self.f.nota_d_origen(self.fitxa))  # fins que no es confirma, no hi porta
+        self.f.panell.origen.linkActivated.emit("proposta")
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Arxiu/Roig, Pau.md")
+        self.f.panell.origen.linkActivated.emit("actualitza")
+        self.assertIn("origen: Arxiu/Roig, Pau.md\n", self.al_disc(self.fitxa))
+        self.assertIn('href="veu"', self.f.panell.origen.text())
+        (self.vault / "Arxiu/Roig, Pau.md").unlink()
+        self.f.actualitza_panell()
+        self.assertIn("ja no hi és", self.f.panell.origen.text())
+        self.assertNotIn("href", self.f.panell.origen.text())
+
+    def test_sense_vault(self):
+        self.f.treu_vault()
+        self.f.obre_element(self.fitxa)
+        self.assertFalse(self.f.panell.origen.isVisible())
+
+    def test_mencions_a_traves_de_la_recerca(self):
+        p = self.f.mostra_mencions(self.fitxa)
+        while p.esperant is not None:
+            QApplication.processEvents()
+        r = p.resultat
+        self.assertEqual([(m.font.name, m.context.trobat) for m in r.recerca],
+                         [("Bateig.md", "[[Roig, Pau]]"), ("Bateig.md", "[[Roig, Pau|Pau]]")])
+        self.assertEqual(p.llista.topLevelItem(2).text(0), "A través de la recerca: Roig, Pau (2)")
+        self.assertIn("2 a través de la recerca", p.resum.text())
+        self.assertEqual(p.sense_enllac_de(p.llista.topLevelItem(2)), [])
+        self.assertTrue(self.f._obre_mencio(r.recerca[1], ves=False))
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "[[Roig, Pau|Pau]]")
+        # Un document que no ve de cap nota no té la secció.
+        p = self.f.mostra_mencions(next(f for f in self.f.projecte.fitxes if f.titol == "Anna Puig"))
+        self.assertEqual(p.llista.topLevelItemCount(), 2)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class EsquemaDelDocument(BaseVault):
     """L'esquema del document obert, al lateral dret (§31)."""
 
