@@ -23,6 +23,14 @@ _RE_CLAU = re.compile(
 )
 _RE_ELEMENT = re.compile(r"^(?P<sagnat>[ \t]*)-(?:[ \t]+(?P<resta>.*))?$")
 _RE_COMENTARI = re.compile(r"[ \t]#")
+# Enllaços d'Obsidian escrits sense les cometes que YAML demana (`01 - Format.md`, §2).
+_ENLLAC = r"\[\[[^\[\]\r\n]+\]\]"
+_ENLLAC_O_CITAT = rf"(?:{_ENLLAC}|\"{_ENLLAC}\"|'{_ENLLAC}')"
+_ENLLACOS = rf"{_ENLLAC_O_CITAT}(?:[ \t]*(?:[,;][ \t]*)?{_ENLLAC_O_CITAT})*(?:[ \t]*[,;])?"
+_RE_ENLLAC = re.compile(_ENLLAC)
+_RE_NOMES_ENLLACOS = re.compile(
+    rf"[ \t]*(?:(?P<llista>\[[ \t]*{_ENLLACOS}[ \t]*\])|{_ENLLACOS})(?P<comentari>[ \t]+#.*|[ \t]*)$"
+)
 _INICI_ESPECIAL = set("!&*?|>'\"%@`#,[]{}")
 
 
@@ -72,6 +80,24 @@ def _parteix_valor(resta: str) -> tuple[str, str] | None:
     if final.strip() and not re.match(r"[ \t]+#", final):
         return None
     return valor, final
+
+
+def _nomes_enllacos(resta: str) -> tuple[Valor, str] | None:
+    """El valor i el comentari si `resta` només té enllaços (`[[A]][[B]]`, `[[A]], [[B]]`,
+    `[[[A]], [[B]]]`…): un de sol és un text; diversos, o entre claudàtors, una llista."""
+    m = _RE_NOMES_ENLLACOS.match(resta)
+    if m is None:
+        return None
+    valors = _RE_ENLLAC.findall(resta[: m.start("comentari")])
+    return (valors if m.group("llista") or len(valors) > 1 else valors[0]), m.group("comentari")
+
+
+def parteix_enllacos(text: str) -> list[str] | None:
+    """Els enllaços d'un text que no té res més (`[[A]], [[B]]`), o None. Una coma o un punt
+    i coma de dins d'un enllaç (`[[Nassau, Maurits van]]`) no separa res."""
+    if "[[" not in text or _nomes_enllacos(text) is None or _RE_COMENTARI.search(_RE_ENLLAC.sub("", text)):
+        return None
+    return _RE_ENLLAC.findall(text)
 
 
 def _fi_cometes(s: str, i: int) -> int | None:
@@ -249,6 +275,9 @@ class Capcalera:
             return []
         if isinstance(v, list):
             return list(v)
+        enllacos = parteix_enllacos(v)
+        if enllacos is not None:
+            return enllacos
         return [p.strip() for p in v.split(",") if p.strip()]
 
     def cru(self, clau: str) -> str | None:
@@ -343,12 +372,17 @@ class Capcalera:
         clau, prefix = m.group("clau"), m.group("prefix")
         cru_entrada = Entrada(clau, inici, fi, None, "cru")
         parts = _parteix_valor(m.group("resta"))
-        if parts is None:
-            return cru_entrada
-        cru, comentari = parts
         continuacio = [
             contingut(l) for l in self.linies[inici + 1 : fi] if contingut(l).strip()
         ]
+        if parts is None:
+            enllacos = _nomes_enllacos(m.group("resta"))
+            if enllacos is None or continuacio:
+                return cru_entrada
+            valor, comentari = enllacos
+            estil = "en-linia" if isinstance(valor, list) else "text"
+            return Entrada(clau, inici, fi, valor, estil, prefix, comentari)
+        cru, comentari = parts
 
         if cru == "":
             if not continuacio:
@@ -379,14 +413,43 @@ class Capcalera:
             if not m or (sagnat is not None and m.group("sagnat") != sagnat):
                 return None, ""
             sagnat = m.group("sagnat")
-            parts = _parteix_valor(m.group("resta") or "")
+            resta = m.group("resta") or ""
+            parts = _parteix_valor(resta)
             if parts is None:
-                return None, ""
+                enllac = _nomes_enllacos(resta)
+                if enllac is None or not isinstance(enllac[0], str):
+                    return None, ""
+                elements.append(enllac[0])
+                continue
             valor = _escalar(parts[0]) if parts[0] else ""
             if valor is None:
                 return None, ""
             elements.append(valor)
         return elements, sagnat or ""
+
+
+def enllacos_entre_cometes(linies: list[str], i: int) -> str | None:
+    """La línia `i` de la capçalera (`linies`, delimitadors inclosos) amb els enllaços escrits
+    com YAML demana (`llocs: [[A]][[B]]` → `llocs: ["[[A]]", "[[B]]"]`), sense el salt. None si
+    ja ho són, si el valor té res més que enllaços o si Noto no interpreta la clau."""
+    linia = contingut(linies[i])
+    if "[[" not in linia:
+        return None
+    cap = Capcalera(linies)
+    e = next((e for e in cap._entrades.values() if e.inici <= i < e.fi), None)
+    if e is None or not e.interpretada:
+        return None
+    m = _RE_CLAU.match(linia) if i == e.inici else _RE_ELEMENT.match(linia)
+    resta = (m.group("resta") or "") if m else ""
+    if _parteix_valor(resta) is not None:
+        return None  # ja és YAML que s'entén
+    enllacos = _nomes_enllacos(resta)
+    if enllacos is None:
+        return None
+    valor, comentari = enllacos
+    escrit = formata_llista(valor) if isinstance(valor, list) else formata(valor)
+    inici = linia[: len(linia) - len(resta)]
+    return f"{inici.rstrip()} {escrit}{comentari}"
 
 
 def separa(linies_text: list[str], salt: str) -> tuple[Capcalera, int]:

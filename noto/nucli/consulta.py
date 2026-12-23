@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from . import etiquetes as et
+from .capcalera import parteix_enllacos
 from .cerca import Cercador, Opcions, plega
 from .cronologia import interval
 from .document import Document
@@ -475,6 +476,9 @@ def trossos(valor, clau: str = "") -> list[str]:
     if isinstance(valor, list):
         return [str(v).strip() for v in valor if str(v).strip()]
     valor = str(valor)
+    enllacos = parteix_enllacos(valor)
+    if enllacos is not None:
+        return enllacos  # `[[Nassau, Maurits van]]` és un sol valor
     if ";" in valor:
         separador = ";"
     elif clau.strip().casefold() in LLISTES_AMB_COMES:

@@ -1,6 +1,6 @@
 import unittest
 
-from noto.nucli.capcalera import ClauNoInterpretada, formata
+from noto.nucli.capcalera import ClauNoInterpretada, enllacos_entre_cometes, formata
 from noto.nucli.document import Document
 
 
@@ -26,6 +26,39 @@ class Lectura(unittest.TestCase):
         self.assertEqual(doc("---\np: [l'Anna, x\"y]\n---\n").capcalera.get("p"), ["l'Anna", 'x"y'])
         self.assertEqual(c.entrada("b").estil, "bloc")
         self.assertEqual(c.entrada("a").estil, "en-linia")
+
+    def test_enllacos_sense_cometes(self):
+        """Els enllaços d'Obsidian es llegeixen encara que no portin les cometes de YAML (§2)."""
+        def valor(v):
+            return doc(f"---\na: {v}\n---\n").capcalera.get("a")
+
+        dos = ["[[Breda]]", "[[Camí Espanyol]]"]
+        for v in ("[[Breda]][[Camí Espanyol]]", "[[Breda]], [[Camí Espanyol]]", "[[Breda]]; [[Camí Espanyol]]",
+                  "[[Breda]] [[Camí Espanyol]]  # nota", "[[[Breda]], [[Camí Espanyol]]]",
+                  '["[[Breda]]", [[Camí Espanyol]]]', '"[[Breda]]", "[[Camí Espanyol]]"'):
+            self.assertEqual(valor(v), dos, v)
+        self.assertEqual(valor("[[Nassau, Maurits van|Maurici]]"), "[[Nassau, Maurits van|Maurici]]")
+        self.assertEqual(valor("[[[Breda]]]"), ["[[Breda]]"])
+        for v in ("[[A]] i [[B]]", "[[a, b], [c]]", "[[A]", "[x, [[A]]]"):
+            self.assertIsNone(valor(v), v)
+        c = doc("---\na:\n  - [[A]]\n  - x\nb: [[A]][[B]] # c\n---\n").capcalera
+        self.assertEqual(c.get("a"), ["[[A]]", "x"])
+        self.assertEqual(doc('---\na: "[[Nassau, Maurits van]]"\n---\n').capcalera.llista("a"),
+                         ["[[Nassau, Maurits van]]"])
+        c.posa("b", ["[[A]]"])  # en canviar-la, ja amb cometes, i el comentari es conserva
+        self.assertIn('b: ["[[A]]"] # c\n', c.text())
+
+    def test_enllacos_entre_cometes(self):
+        def linia(l, *abans):
+            linies = ["---\n", *(a + "\n" for a in abans), l + "\n", "---\n"]
+            return enllacos_entre_cometes(linies, len(abans) + 1)
+
+        self.assertEqual(linia("llocs: [[A]][[B]]"), 'llocs: ["[[A]]", "[[B]]"]')
+        self.assertEqual(linia("font: [[A|a]]  # x"), 'font: "[[A|a]]"  # x')
+        self.assertEqual(linia("  - [[A]]", "llocs:"), '  - "[[A]]"')
+        for no in ('llocs: ["[[A]]"]', 'font: "[[A]]"', "rol: governador de [[A]]", "a: [x, [[A]]]", "a: b"):
+            self.assertIsNone(linia(no), no)
+        self.assertIsNone(linia("  - [[A]]", "text: |"))  # un text de diverses línies no es toca
 
     def test_comentaris(self):
         c = doc("---\n# sol\na: valor  # comentari\nb: [x]   # altre\n---\n").capcalera

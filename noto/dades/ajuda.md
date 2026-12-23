@@ -48,6 +48,10 @@ plegada (Ctrl+Maj+Y, *Visualitza → Plega la capçalera YAML i els enllaços*),
 `[text](adreça)` només es veu el text, en el color dels enllaços: el que té el cursor es
 veu sencer, per poder-lo editar, i Ctrl+clic sobre el text l'obre.
 
+Als camps de la capçalera, els enllaços s'escriuen sense cometes: `llocs: [[Breda]][[Delft]]`,
+o separats per comes. En sortir de la línia, Noto hi posa les cometes i els claudàtors que
+demana el format (`llocs: ["[[Breda]]", "[[Delft]]"]`); Ctrl+Z ho desfà.
+
 *Visualitza → Números de línia* mostra al marge esquerre el número de cada línia del fitxer
 (el de la línia del cursor, més marcat). Les línies que l'editor amaga, com la separació
 entre paràgrafs o la capçalera plegada, no en tenen, i la numeració hi fa un salt: és la

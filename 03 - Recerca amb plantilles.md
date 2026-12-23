@@ -78,7 +78,7 @@ Les dates són el que fa la cronologia. Les regles:
 
 ### A3. Enllaços
 
-- **A la capçalera, entre cometes**: `font: "[[Parker 1972]]"`, `llocs: ["[[Breda]]"]`. Sense les cometes, YAML els llegeix com una llista dins d'una llista.
+- **A la capçalera**, escriu-los tal com surten: `font: [[Parker 1972]]`, `llocs: [[Breda]][[Camí Espanyol]]` (o separats per comes). En sortir de la línia, Noto hi posa les cometes i els claudàtors que YAML demana: `llocs: ["[[Breda]]", "[[Camí Espanyol]]"]`. Si els escrius amb un altre programa, sense cometes, Noto els entén igualment, però Obsidian no.
 - **El nom de la nota**, sense carpeta: `[[Breda]]`, no `[[Llocs/Breda]]`.
 - **A un lloc que encara no té nota**, també: `[[Amberes]]`, `[[Veere]]`, `[[Hoogstraten]]` hi són sense nota. Ctrl+clic a Noto pregunta si es crea. Un enllaç sense nota és una tasca, no un error.
 - **A una pàgina d'un PDF**: `[[Parker 1972.pdf#page=151|Parker 1972, p. 151]]`. El número de `#page=` és el del fitxer; el del text, el de la pàgina impresa. A Parker coincideixen; a Elliott no (`[[Elliot 1986.pdf#page=273|Elliott 1986, p. 271]]`), ni a Israel (`#page=89`, p. 74). *Cita a la nota* (Ctrl+Alt+Q) des del PDF ho fa sol, amb l'àncora al text citat.
@@ -561,7 +561,7 @@ Totes, a més: `creada` i `tags` (el diari, només `dia`).
 
 - [ ] `tipus` hi és.
 - [ ] Les dates, en forma `AAAA[-MM[-DD]]`, en estil nou, i amb la precisió de la font.
-- [ ] Els enllaços de la capçalera, entre cometes.
+- [ ] Els enllaços de la capçalera, entre cometes (Noto les posa sol).
 - [ ] Els valors tancats, de la llista d'A4.
 - [ ] Cada afirmació, amb la pàgina (o `[?]`).
 - [ ] Les etiquetes, de `tema/`.

@@ -49,6 +49,10 @@ plegada (Ctrl+Mayús+Y, *Ver → Plegar la cabecera YAML y los enlaces*), de los
 `[texto](dirección)` solo se ve el texto, en el color de los enlaces: el que tiene el cursor
 se ve entero, para poder editarlo, y Ctrl+clic sobre el texto lo abre.
 
+En los campos de la cabecera, los enlaces se escriben sin comillas: `llocs: [[Breda]][[Delft]]`,
+o separados por comas. Al salir de la línea, Noto pone las comillas y los corchetes que pide
+el formato (`llocs: ["[[Breda]]", "[[Delft]]"]`); Ctrl+Z lo deshace.
+
 *Ver → Números de línea* muestra en el margen izquierdo el número de cada línea del archivo
 (el de la línea del cursor, más marcado). Las líneas que el editor oculta, como la separación
 entre párrafos o la cabecera plegada, no tienen, y la numeración da un salto: es la del

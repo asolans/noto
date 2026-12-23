@@ -39,6 +39,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QPlainTextDocumentLayout, QPl
 from ..i18n import _
 from ..nucli.corrector import RE_PARAULA, Diccionari, paraules
 from ..nucli import paragrafs as pg
+from ..nucli.capcalera import enllacos_entre_cometes
 from ..nucli.enllacos import Enllac, a_la_columna, de_la_linia
 from ..nucli import imatges as img
 from ..nucli.vault import IMATGE, tipus_de
@@ -750,6 +751,10 @@ class Editor(QPlainTextEdit):
         self._candidats_sugg: tuple[tuple, list, list] | None = None  # ((mode, nota), candidats, recents)
         self.verticalScrollBar().valueChanged.connect(
             lambda: self.llista_suggeriments.isHidden() or self.actualitza_suggeriments())
+        # La línia de la capçalera amb enllaços que s'ha escrit i encara no s'ha deixat (§2).
+        self._linia_enllacos: QTextCursor | None = None
+        self._t_cometes = QTimer(self, singleShot=True, interval=0)
+        self._t_cometes.timeout.connect(self._posa_cometes_enllacos)
         # Després d'un canvi al text, no des de dins del senyal (es toca la maquetació).
         self._t_plegat = QTimer(self, singleShot=True, interval=0)
         self._t_plegat.timeout.connect(self._actualitza_plegat)
@@ -775,6 +780,7 @@ class Editor(QPlainTextEdit):
     def posa_text(self, text: str) -> None:
         self.maquetacio.bloc_nou = -1  # en obrir un document no hi ha cap Retorn pendent
         self._plegat = None  # els blocs nous es veuen tots
+        self._linia_enllacos = None
         self._oblida_imatges()  # un altre document: els destins es tornen a resoldre
         self.ressaltador.bloc_cursor = 0  # on queda el cursor després de setPlainText
         self._sense_cursor, self._enllac_obert = True, None
@@ -1192,6 +1198,10 @@ class Editor(QPlainTextEdit):
         return self._deixable is not None or super().canInsertFromMimeData(source)
 
     def insertFromMimeData(self, source) -> None:
+        self._insereix_mime(source)
+        self._apunta_enllacos()
+
+    def _insereix_mime(self, source) -> None:
         if self._deixable is None:
             if not self._enganxa_enllac(source):
                 super().insertFromMimeData(source)
@@ -1680,6 +1690,38 @@ class Editor(QPlainTextEdit):
         cursor.endEditBlock()
         self.setTextCursor(cursor)
 
+    def _apunta_enllacos(self) -> None:
+        """S'ha escrit a la línia del cursor: si és de la capçalera i té enllaços, en sortir-ne
+        es mirarà si els falten les cometes."""
+        cursor = self.textCursor()
+        if "[[" in cursor.block().text() and cursor.block().userState() == YAML:
+            self._linia_enllacos = QTextCursor(cursor.block())
+
+    def _posa_cometes_enllacos(self) -> None:
+        """`llocs: [[A]][[B]]` es torna `llocs: ["[[A]]", "[[B]]"]` en sortir de la línia (§2), en
+        un pas de desfer propi. Només una línia que s'acaba d'escriure, i no després de desfer
+        (Ctrl+Z torna el que s'havia escrit, i es podria refer)."""
+        lloc = self._linia_enllacos
+        if lloc is None or lloc.blockNumber() == self.textCursor().blockNumber():
+            return
+        self._linia_enllacos = None
+        rang = self.rang_capcalera()
+        if self.isReadOnly() or self.document().isRedoAvailable() or rang is None \
+                or not rang[0] <= lloc.blockNumber() < rang[1]:
+            return
+        linies, bloc = [], self.document().firstBlock()
+        while bloc.isValid() and bloc.blockNumber() <= rang[1]:
+            linies.append(bloc.text() + "\n")
+            bloc = bloc.next()
+        nova = enllacos_entre_cometes(linies, lloc.blockNumber())
+        if nova is None:
+            return
+        cursor = QTextCursor(lloc.block())
+        cursor.beginEditBlock()
+        cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(nova)
+        cursor.endEditBlock()
+
     def _esborra_separacio(self, event: QKeyEvent) -> bool:
         """Retrocés a l'inici d'un paràgraf (o Supr al final) l'ajunta amb l'altre, separació inclosa."""
         cursor = self.textCursor()
@@ -1754,6 +1796,8 @@ class Editor(QPlainTextEdit):
         if self._surt_de_la_separacio():
             return  # setTextCursor torna a cridar aquest mètode
         self._pos_anterior = self.textCursor().position()
+        if self._linia_enllacos is not None:
+            self._t_cometes.start()  # no des de dins del senyal: pot ser a mig canvi
         if not self.llista_suggeriments.isHidden() and self._context_suggeriments() is None:
             self.tanca_suggeriments()
         if self.marge_linies is not None:
@@ -2119,7 +2163,10 @@ class Editor(QPlainTextEdit):
         if not self.llista_suggeriments.isHidden() and not self.isReadOnly() and self._tecla_suggeriments(event):
             event.accept()
             return
+        revisio = self.document().revision()
         self._tecla(event)
+        if self.document().revision() != revisio:
+            self._apunta_enllacos()
         # Sense mirar Ctrl ni Alt: a Windows, AltGr (el `[` del teclat català) és Ctrl+Alt.
         if not self.isReadOnly() and (event.text() and event.text().isprintable() or event.key() == Qt.Key.Key_Backspace):
             self.actualitza_suggeriments(obre=True)

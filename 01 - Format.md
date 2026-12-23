@@ -34,6 +34,11 @@ Els valors són sempre text o llistes de text. La conversió (nombres, dates, `s
 
 Dins d'una llista en línia, una cometa només obre un text entre cometes si és al principi de l'element: `[l'Anna, Neus]` són dos elements.
 
+**Enllaços sense cometes** (2026-12-23; `capcalera._nomes_enllacos`, `parteix_enllacos`). *Fàbula no ho té.* YAML demana cometes al voltant d'un `[[enllaç]]`, però qui escriu no ho ha de saber:
+
+- **En llegir**: un valor que només té enllaços s'interpreta encara que no portin cometes, separats per res, espais, comes o punts i coma, i també entre claudàtors o amb cometes només en alguns: `[[A]][[B]]`, `[[A]], [[B]]`, `[[[A]], [[B]]]`, `["[[A]]", [[B]]]`. Un enllaç sol és un text; diversos, o entre claudàtors, una llista. Un element `- [[A]]` d'una llista en bloc, també. Una coma de dins d'un enllaç (`[[Nassau, Maurits van]]`) no separa mai. Amb res més que enllaços (`[[A]] i [[B]]`), la clau continua sense interpretar-se.
+- **En escriure** (`enllacos_entre_cometes`, `Editor._posa_cometes_enllacos`): en sortir d'una línia de la capçalera on s'acaba d'escriure o d'enganxar, els enllaços es posen com YAML demana (`llocs: ["[[A]]", "[[B]]"]`, `font: "[[A]]"`), perquè Obsidian també els entengui. És un pas de desfer propi, i després de Ctrl+Z no s'hi torna fins que es torni a escriure a la línia. Passar-hi el cursor no canvia res, ni es toquen els valors amb alguna cosa més que enllaços, els textos de diverses línies (`|`, `>`) ni les claus repetides.
+
 **Escriure una clau** (P3):
 
 - Si la clau ja hi és, es reescriuen només les seves línies. Una llista en línia continua en línia; una llista en bloc continua en bloc, amb el mateix sagnat. El comentari al final de la línia es conserva.

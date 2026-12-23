@@ -851,6 +851,54 @@ class Finestra(BaseFinestra):
         prova("Un.\nDos.", "Dos.", [R, U], "Un.\nDos.", 4)  # al final, sense escriure: com abans
         prova("```\nx", "x", [R, "y"], "```\nx\ny", 1)  # codi
 
+    def test_cometes_als_enllacos_de_la_capcalera(self):
+        """En sortir d'una línia de la capçalera s'hi posen les cometes dels enllaços (§2)."""
+        e = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+
+        def situa(text, a):
+            e.posa_text(text)
+            cursor = e.textCursor()
+            cursor.setPosition(text.index(a) + len(a))
+            e.setTextCursor(cursor)
+            self.app.processEvents()
+
+        escrit = "---\nllocs: [[Breda]][[Camí Espanyol]]\nrol: x\n---\n\nText."
+        be = escrit.replace("[[Breda]][[Camí Espanyol]]", '["[[Breda]]", "[[Camí Espanyol]]"]')
+        situa("---\nllocs: [[Breda]]\nrol: x\n---\n\nText.", "[[Breda]]")
+        e.insertFromMimeData(self._mime("[[Camí Espanyol]"))
+        QTest.keyClicks(e, "]")
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), escrit)  # mentre s'hi escriu, res
+        QTest.keyClick(e, Qt.Key.Key_Down)
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), be)
+        self.assertEqual(e.textCursor().block().text(), "rol: x")  # el cursor no es mou
+        e.document().undo()
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), escrit)
+        QTest.keyClick(e, Qt.Key.Key_End)
+        QTest.keyClick(e, Qt.Key.Key_Down)
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), escrit)  # desfet, no s'hi torna
+        # Retorn també en surt
+        situa("---\nllocs: [[A]\n---\n\nText.", "[[A]")
+        QTest.keyClicks(e, "]")
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), '---\nllocs: "[[A]]"\n\n---\n\nText.')
+        # Passar-hi sense escriure no canvia el fitxer
+        situa(escrit, "Espanyol]]")
+        QTest.keyClick(e, Qt.Key.Key_Down)
+        self.app.processEvents()
+        self.assertEqual(e.text_cru(), escrit)
+
+    @staticmethod
+    def _mime(text):
+        m = QMimeData()
+        m.setText(text)
+        return m
+
     def test_retorn_a_les_llistes(self):
         """Retorn continua la llista, renumera la de sota i l'acaba en un element buit (§4 ter)."""
         e = self.f.editor
