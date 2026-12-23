@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from .camps import CampLlista
+from .carpeta_vault import DialegCarpetaVault
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
 from ..nucli import cerca_projecte as cp
@@ -103,6 +104,8 @@ class TaulaResultats(QWidget):
         self.consulta.setToolTip(_("La mateixa sintaxi que la cerca a tot el projecte: text, AND, OR, NOT, "
                                    "camps (estat=pendent, data>1650) i etiquetes (tag:nom)"))
         self.ambit = QComboBox()
+        self.ambit.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._ambit_abans = cp.TOT  # per tornar-hi si no es tria cap carpeta
         self.ambit.addItem(_("A tot el projecte"), cp.TOT)
         self.ambit.addItem(_("Al manuscrit"), cp.MANUSCRIT)
         self.ambit.addItem(_("A les fitxes"), cp.FITXES)
@@ -119,7 +122,7 @@ class TaulaResultats(QWidget):
         dalt.addWidget(self.consulta, 1)
         for w in (self.ambit, self.escenes, self.b_desades, self.b_refes):
             dalt.addWidget(w)
-        self.columnes = CampLlista(_("Afegeix una columna…"))
+        self.columnes = CampLlista(_("Afegeix una columna…"), suggereix=True)
         self.columnes.setToolTip(_("Els camps de la capçalera que fan de columna"))
         etiqueta = QLabel(_("Columnes:"))
         etiqueta.setBuddy(self.columnes)
@@ -164,7 +167,7 @@ class TaulaResultats(QWidget):
         self.consulta.textChanged.connect(lambda _t: self._t_cerca.start())
         self.consulta.returnPressed.connect(self.refes)
         self.consulta.installEventFilter(self)
-        self.ambit.currentIndexChanged.connect(lambda _i: self.refes(omple_camps=True))
+        self.ambit.currentIndexChanged.connect(self._ambit_canviat)
         self.escenes.toggled.connect(lambda _b: self.refes(omple_camps=True))
         self.columnes.canviat.connect(self._columnes_canviades)
 
@@ -176,14 +179,60 @@ class TaulaResultats(QWidget):
         nou = vault is not None and vault != self.vault
         self.vault = vault
         self.ambit.blockSignals(True)
-        i = self.ambit.findData(cp.VAULT)
-        if vault is not None and i < 0:
-            self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
-        elif vault is None and i >= 0:
-            self.ambit.removeItem(i)
+        if vault is None or nou:  # les carpetes triades eren de l'altre
+            for i in reversed(range(self.ambit.count())):
+                if self.ambit.itemData(i) == cp.VAULT or self.ambit.itemData(i).startswith(tl.PREFIX_CARPETA):
+                    self.ambit.removeItem(i)
         if nou:
+            self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
+            self.ambit.addItem(_("A la carpeta…"), tl.PREFIX_CARPETA)
             self.ambit.setCurrentIndex(self.ambit.findData(cp.VAULT))
+        self._ambit_abans = self.ambit.currentData()
         self.ambit.blockSignals(False)
+
+    def posa_ambit(self, ambit: str) -> bool:
+        """Tria l'àmbit sense refer la taula. Una carpeta del vault (`carpeta:Fonts`) ocupa una
+        entrada de la llista, que se substitueix en triar-ne una altra. Torna si s'ha pogut."""
+        carpeta = tl.carpeta_de(ambit)
+        if carpeta is not None and self.vault is None:
+            return False
+        self.ambit.blockSignals(True)
+        if carpeta is not None and self.ambit.findData(ambit) < 0:
+            i = self.ambit.findData(cp.VAULT) + 1
+            if tl.carpeta_de(self.ambit.itemData(i)) is not None:
+                self.ambit.removeItem(i)
+            self.ambit.insertItem(i, _("A la carpeta «{}»").format(carpeta.rpartition("/")[2]), ambit)
+            self.ambit.setItemData(i, carpeta, Qt.ItemDataRole.ToolTipRole)
+        i = self.ambit.findData(ambit)
+        self.ambit.setCurrentIndex(i if i >= 0 else self.ambit.findData(self._ambit_abans))
+        self._ambit_abans = self.ambit.currentData()
+        self.ambit.blockSignals(False)
+        self.ambit.setToolTip(tl.carpeta_de(self._ambit_abans) or "")
+        return i >= 0
+
+    def _ambit_canviat(self, _i: int) -> None:
+        ambit = self.ambit.currentData()
+        if ambit == tl.PREFIX_CARPETA:  # «A la carpeta…»: quina?
+            triada = self.demana_carpeta(self.vault / (tl.carpeta_de(self._ambit_abans) or ""))
+            if triada is None:
+                self.posa_ambit(self._ambit_abans)
+                return
+            relatiu = triada.relative_to(self.vault).as_posix()
+            ambit = cp.VAULT if relatiu == "." else tl.PREFIX_CARPETA + relatiu
+        self.posa_ambit(ambit)
+        self.refes(omple_camps=True)
+
+    def demana_carpeta(self, actual: Path) -> Path | None:
+        """La carpeta del vault on es cerca, o None si es cancel·la."""
+        dialeg = DialegCarpetaVault(self.vault, "", parent=self, cerca=True)
+        dialeg.tria(actual)
+        return dialeg.carpeta() if dialeg.exec() == DialegCarpetaVault.DialogCode.Accepted else None
+
+    def segueix_carpeta(self, trasllada: Callable[[Path], Path]) -> None:
+        """S'ha mogut o canviat de nom una carpeta del vault: si és la triada (o la conté), la segueix."""
+        carpeta = tl.carpeta_de(self.ambit.currentData() or "")
+        if carpeta is not None and (nova := trasllada(self.vault / carpeta)) != self.vault / carpeta:
+            self.posa_ambit(tl.PREFIX_CARPETA + nova.relative_to(self.vault).as_posix())
 
     def oblida(self) -> None:
         """Es canvia de projecte: ni consulta, ni columnes, ni files."""
@@ -233,7 +282,11 @@ class TaulaResultats(QWidget):
         if self.taula.error:
             self.resum.setText(_("No s'entén la consulta: {}").format(self.taula.error))
         elif not n:
-            self.resum.setText(_("No s'ha trobat enlloc.") if consulta else _("No hi ha cap document."))
+            carpeta = tl.carpeta_de(self.ambit.currentData())
+            if carpeta is not None and not (self.vault / carpeta).is_dir():
+                self.resum.setText(_("La carpeta «{}» ja no és al vault.").format(carpeta))
+            else:
+                self.resum.setText(_("No s'ha trobat enlloc.") if consulta else _("No hi ha cap document."))
         else:
             self.resum.setText((ngettext("{} escena o document", "{} escenes o documents", n) if self.per_escenes()
                                 else ngettext("{} document", "{} documents", n)).format(n))
@@ -353,13 +406,12 @@ class TaulaResultats(QWidget):
         return True
 
     def aplica_taula(self, t: tl.TaulaDesada) -> None:
-        for w in (self.consulta, self.ambit, self.escenes):
+        for w in (self.consulta, self.escenes):
             w.blockSignals(True)
         self.consulta.setText(t.consulta)
-        if self.ambit.findData(t.ambit) >= 0:
-            self.ambit.setCurrentIndex(self.ambit.findData(t.ambit))
+        self.posa_ambit(t.ambit)
         self.escenes.setChecked(t.escenes)
-        for w in (self.consulta, self.ambit, self.escenes):
+        for w in (self.consulta, self.escenes):
             w.blockSignals(False)
         self._proposades = False
         self.columnes.setText(", ".join(t.columnes))

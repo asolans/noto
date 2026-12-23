@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Iterable
 
 from . import carpetes as cr
@@ -22,6 +23,8 @@ SEPARADOR = "; "  # entre els valors d'una llista: a `Puig, Joan`, la coma és d
 COLUMNES_PROPOSADES = 4
 # No es proposen com a columna: el títol ja hi és, i l'identificador no diu res a ningú.
 NO_PROPOSADES = ("titol", "title", "id")
+# L'àmbit d'una carpeta del vault, amb les subcarpetes: `carpeta:Fonts/Llibres`.
+PREFIX_CARPETA = "carpeta:"
 TITOL = ""  # l'ordre per la primera columna, el títol (una clau no és mai buida)
 
 
@@ -42,6 +45,16 @@ class Taula:
     columnes: list[str]
     files: list[Fila] = field(default_factory=list)
     error: str | None = None  # la consulta no s'entén
+
+
+def carpeta_de(ambit: str) -> str | None:
+    """La carpeta d'un àmbit `carpeta:…`, relativa al vault; None si no n'és cap."""
+    return ambit[len(PREFIX_CARPETA):] or None if ambit.startswith(PREFIX_CARPETA) else None
+
+
+def a_la_carpeta(textos: Iterable[tuple[Path, str]], carpeta: Path) -> list[tuple[Path, str]]:
+    """Les notes del vault que són a `carpeta` o a les seves subcarpetes."""
+    return [(c, t) for c, t in textos if c.is_relative_to(carpeta)]
 
 
 def proposa(claus: list[tuple[str, int]]) -> list[str]:
@@ -146,9 +159,10 @@ class TaulaDesada:
         if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not d["nom"].strip() \
                 or not isinstance(d.get("consulta"), str) or not isinstance(d.get("columnes"), list):
             return None
+        ambit = d["ambit"] if isinstance(d.get("ambit"), str) else TOT
         return cls(d["nom"].strip(), d["consulta"],
                    sense_repetir(c for c in d["columnes"] if isinstance(c, str)),
-                   d["ambit"] if d.get("ambit") in (TOT, MANUSCRIT, FITXES, VAULT) else TOT,
+                   ambit if ambit in (TOT, MANUSCRIT, FITXES, VAULT) or carpeta_de(ambit) else TOT,
                    d.get("escenes") is True,
                    d["ordre"] if isinstance(d.get("ordre"), str) else None, d.get("descendent") is True)
 

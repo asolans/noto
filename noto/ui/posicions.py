@@ -47,6 +47,7 @@ import os
 from pathlib import Path
 
 from ..nucli import fitxer
+from ..nucli.taula import PREFIX_CARPETA, carpeta_de
 
 MAX_PROJECTES = 50
 MAX_FITXERS = 500
@@ -252,7 +253,7 @@ class Posicions:
     def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:
         """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
         fitxers que s'hi han mogut els segueixen, en el mateix ordre. Amb `projecte` (`arrel`
-        és el seu vault), també el que el projecte n'apunta (darrer document i consulta)."""
+        és el seu vault), també el que el projecte n'apunta (darrer document, consulta i taules)."""
         trasllada = lambda r: nou + r[len(vell):] if r == vell or r.startswith(vell + "/") else r  # noqa: E731
         canviat = False
         p = self._projecte(arrel)
@@ -272,6 +273,10 @@ class Posicions:
             if isinstance(c, dict) and c.get("vault") is True and isinstance(c.get("relatiu"), str) \
                     and trasllada(c["relatiu"]) != c["relatiu"]:
                 c["relatiu"], canviat = trasllada(c["relatiu"]), True
+        for t in self.taules(projecte) if projecte is not None else []:  # les que cerquen en una carpeta
+            carpeta = carpeta_de(t["ambit"]) if isinstance(t, dict) and isinstance(t.get("ambit"), str) else None
+            if carpeta is not None and trasllada(carpeta) != carpeta:
+                t["ambit"], canviat = PREFIX_CARPETA + trasllada(carpeta), True
         if canviat:
             self._desa()
 

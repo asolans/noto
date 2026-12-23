@@ -65,6 +65,9 @@ class Taula(unittest.TestCase):
         self.assertEqual(tl.TaulaDesada.de_dict(t.a_dict()), t)
         self.assertEqual(tl.llegeix_desades([t.a_dict(), {"nom": "FETS", "consulta": "", "columnes": []}, 3,
                                              {"nom": "x", "consulta": "", "columnes": "data"}]), [t])
+        a_carpeta = tl.TaulaDesada("x", "", [], "carpeta:Fonts/sub")
+        self.assertEqual(tl.TaulaDesada.de_dict(a_carpeta.a_dict()), a_carpeta)
+        self.assertEqual(tl.TaulaDesada.de_dict({**a_carpeta.a_dict(), "ambit": "carpeta:"}).ambit, cp.TOT)
         rara = tl.TaulaDesada.de_dict({"nom": "x", "consulta": "", "columnes": ["a", 2], "ambit": "?", "ordre": 3})
         self.assertEqual((rara.columnes, rara.ambit, rara.ordre), (["a"], cp.TOT, None))
 

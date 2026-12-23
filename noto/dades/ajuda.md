@@ -469,11 +469,14 @@ noto agrupa --vault ~/Recerca
 
 ### Taula de resultats
 
-*Visualitza → Taula de resultats* (Ctrl+Alt+Y) posa al lloc de l'editor els documents que
+*Visualitza → Taula de resultats* (Ctrl+Alt+Y, o el botó de la barra) posa al lloc de l'editor els documents que
 troba una consulta, amb els camps de la capçalera que es vulguin en columnes. La consulta és
 la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els documents.
 
-- *Columnes*: s'hi escriu el nom d'un camp i Retorn, i la × d'una etiqueta la treu.
+- *On*: tot el projecte, el manuscrit, les fitxes, el vault o, amb *A la carpeta…*, una
+  carpeta del vault amb les seves subcarpetes.
+- *Columnes*: un clic al camp buit (o ↓) ensenya els camps que hi ha; també s'hi pot
+  escriure el nom i Retorn. La × d'una etiqueta la treu.
   D'entrada hi ha els camps més usats. Arrossegant una capçalera se'n canvia l'ordre.
 - Un clic a una capçalera ordena per aquella columna; un altre, al revés; el tercer torna a
   l'ordre de l'arbre. Les dates s'ordenen com a dates, també `1 d'octubre de 1657`, i els

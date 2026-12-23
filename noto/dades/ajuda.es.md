@@ -481,11 +481,14 @@ noto agrupa --vault ~/Investigacion
 
 ### Tabla de resultados
 
-*Ver → Tabla de resultados* (Ctrl+Alt+Y) pone en el lugar del editor los documentos que
+*Ver → Tabla de resultados* (Ctrl+Alt+Y, o el botón de la barra) pone en el lugar del editor los documentos que
 encuentra una consulta, con los campos de la cabecera que se quieran en columnas. La consulta
 es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos los documentos.
 
-- *Columnas*: se escribe el nombre de un campo e Intro, y la × de una etiqueta la quita.
+- *Dónde*: todo el proyecto, el manuscrito, las fichas, el vault o, con *En la carpeta…*, una
+  carpeta del vault con sus subcarpetas.
+- *Columnas*: un clic en el campo vacío (o ↓) muestra los campos que hay; también se puede
+  escribir el nombre e Intro. La × de una etiqueta la quita.
   Al principio están los campos más usados. Arrastrando una cabecera se cambia el orden.
 - Un clic en una cabecera ordena por esa columna; otro, al revés; el tercero vuelve al orden
   del árbol. Las fechas se ordenan como fechas, también `1 d'octubre de 1657`, y los

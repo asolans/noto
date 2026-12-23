@@ -1027,9 +1027,17 @@ msgstr "Quita «{}»"
 msgid "Afegeix…"
 msgstr "Añade…"
 
+#: noto/ui/carpeta_vault.py noto/ui/taula.py
+msgid "A la carpeta…"
+msgstr "En la carpeta…"
+
 #: noto/ui/carpeta_vault.py
 msgid "Mou a…"
 msgstr "Mover a…"
+
+#: noto/ui/carpeta_vault.py
+msgid "La carpeta on es cerca, amb les subcarpetes:"
+msgstr "La carpeta donde se busca, con las subcarpetas:"
 
 #: noto/ui/carpeta_vault.py
 #, python-brace-format
@@ -1044,6 +1052,10 @@ msgstr "Adónde se mueven {}:"
 #: noto/ui/carpeta_vault.py
 msgid "(arrel del vault)"
 msgstr "(raíz del vault)"
+
+#: noto/ui/carpeta_vault.py
+msgid "&Tria"
+msgstr "&Elegir"
 
 #: noto/ui/carpeta_vault.py
 msgid "&Mou"
@@ -5821,8 +5833,18 @@ msgid "Columnes:"
 msgstr "Columnas:"
 
 #: noto/ui/taula.py
+#, python-brace-format
+msgid "A la carpeta «{}»"
+msgstr "En la carpeta «{}»"
+
+#: noto/ui/taula.py
 msgid "S'estan preparant les notes del vault; la taula es farà quan s'acabi."
 msgstr "Se están preparando las notas del vault; la tabla se hará cuando se acabe."
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "La carpeta «{}» ja no és al vault."
+msgstr "La carpeta «{}» ya no está en el vault."
 
 #: noto/ui/taula.py
 msgid "No hi ha cap document."

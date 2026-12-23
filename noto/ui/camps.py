@@ -7,7 +7,7 @@ genèrics perquè també serveixin per a les propietats d'una fitxa o d'una nota
 
 from __future__ import annotations
 
-from PySide6.QtCore import QDate, QEvent, QObject, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QDate, QEvent, QObject, QRect, QSize, QStringListModel, Qt, QTimer, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -264,6 +264,46 @@ class _Retroces(QObject):
         return False
 
 
+class _EnEntrar(QObject):
+    """Un clic al camp buit, entrar-hi amb el teclat o ↓ mostren els suggeriments. No quan el
+    focus torna en tancar-se la llista mateixa (Esc): es tornaria a obrir."""
+
+    PEL_TECLAT = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason, Qt.FocusReason.ShortcutFocusReason)
+
+    def __init__(self, camp: "CampLlista"):
+        super().__init__(camp)
+        self.camp = camp
+        self._t = QTimer(self, singleShot=True, interval=0)  # quan Qt hagi acabat amb l'esdeveniment
+        self._t.timeout.connect(camp.mostra_suggeriments)
+
+    def eventFilter(self, objecte, event) -> bool:
+        tipus = event.type()
+        if (tipus == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton) \
+                or (tipus == QEvent.Type.FocusIn and event.reason() in self.PEL_TECLAT):
+            self._t.start()
+        elif tipus == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Down and not self.camp.entrada.text():
+            self.camp.mostra_suggeriments()
+            return True
+        return False
+
+
+class _EscDeLaLlista(QObject):
+    """Amb la llista de suggeriments oberta, Esc la tanca i prou: es reclama abans que la
+    drecera de la finestra (que tornaria a l'editor)."""
+
+    def __init__(self, camp: "CampLlista"):
+        super().__init__(camp)
+        self.camp = camp
+
+    def eventFilter(self, objecte, event) -> bool:
+        if event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_Escape:
+            completador = self.camp.entrada.completer()
+            if completador is not None and completador.popup().isVisible():
+                event.accept()
+                return True
+        return False
+
+
 class CampLlista(QWidget):
     """Una llista de noms (els personatges) en etiquetes, amb un camp al final per afegir-ne.
 
@@ -276,8 +316,10 @@ class CampLlista(QWidget):
     canviat = Signal(str)
     crea = Signal(str)
 
-    def __init__(self, guia: str = "", pare: QWidget | None = None):
+    def __init__(self, guia: str = "", pare: QWidget | None = None, suggereix: bool = False):
+        """`suggereix`: en entrar al camp buit ja surten els noms que es poden afegir."""
         super().__init__(pare)
+        self._completables: list[str] = []
         self._noms: list[str] = []
         self._heretats: list[str] = []
         self._coneguts: set[str] | None = None  # en minúscules; None: no se sap (no es marca res)
@@ -290,6 +332,10 @@ class CampLlista(QWidget):
         self.entrada.editingFinished.connect(self._afegeix_entrada)
         self.entrada.textEdited.connect(self._coma)
         self.entrada.installEventFilter(_Retroces(self))
+        self._esc = _EscDeLaLlista(self)
+        self.entrada.installEventFilter(self._esc)
+        if suggereix:
+            self.entrada.installEventFilter(_EnEntrar(self))
         self.flux.omple = self.entrada
         self.flux.addWidget(self.entrada)
         politica = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
@@ -329,11 +375,30 @@ class CampLlista(QWidget):
             self._refes()
 
     def posa_completador(self, noms: list[str]) -> None:
-        completador = QCompleter(noms, self.entrada)
+        self._completables = list(noms)
+        self._model_noms = QStringListModel(noms, self)
+        completador = QCompleter(self._model_noms, self.entrada)
+        completador.setMaxVisibleItems(12)
         completador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completador.setFilterMode(Qt.MatchFlag.MatchContains)
-        completador.activated.connect(lambda _t: self._afegeix_entrada())
+        # En cua: Qt escriu el nom triat al camp després d'avisar, i hi quedaria.
+        completador.activated.connect(self._triat, Qt.ConnectionType.QueuedConnection)
         self.entrada.setCompleter(completador)
+        completador.popup().installEventFilter(self._esc)
+
+    def mostra_suggeriments(self) -> None:
+        """Amb el camp buit, tots els noms que encara no hi són, sense haver d'escriure res."""
+        completador = self.entrada.completer()
+        if completador is None or self.entrada.text() or not self.entrada.hasFocus():
+            return
+        posats = {n.casefold() for n in self.noms()}
+        self._model_noms.setStringList([n for n in self._completables if n.casefold() not in posats])
+        completador.setCompletionPrefix("")
+        completador.complete()
+
+    def _triat(self, nom: str) -> None:
+        self.entrada.clear()
+        self.afegeix(llista_de_text(nom))
 
     # -- canvis de l'usuari
 

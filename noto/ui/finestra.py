@@ -64,6 +64,7 @@ from ..nucli import revisio as rv
 from ..nucli import vault as vlt
 from ..nucli import plantilles_vault as pv
 from ..nucli import suggeriments as sg
+from ..nucli import taula as tl
 from ..nucli import imatges as nucli_imatges
 from ..nucli import idees, pi, portar, seccions
 from ..nucli.preparat import Preparats
@@ -197,7 +198,7 @@ PANELL_ESQUEMA = "esquema"
 # Els del lateral esquerre.
 PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca", "marques", "aparicions"
 BARRA_PER_DEFECTE = (
-    "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
+    "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "taula", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
     "maquina_escriure", "enfocament", "|", "corrector", "tria_idioma", ">", "metadades",
 )
@@ -205,7 +206,7 @@ BARRA_PER_DEFECTE = (
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
     "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
-    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
+    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Vista"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
     "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
     "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"),
     "corrector": N_("Llengua"), "tria_idioma": N_("Llengua"), "metadades": N_("Lateral dret"),
@@ -1709,9 +1710,12 @@ class FinestraPrincipal(QMainWindow):
         """Els textos de la taula de resultats; None si s'ha de cercar al vault i la preparació
         en segon pla no ha acabat (§32). Sense consulta, només en cal la capçalera."""
         espera = 0 if self.taula.esperant else ESPERA_PREPARACIO_MS
+        if (carpeta := tl.carpeta_de(ambit)) is not None:
+            ambit = cp.VAULT
         if consulta and ambit == cp.VAULT and not self._avanca_preparacio(espera):
             return None
-        return self._textos_per_cercar(ambit, escrivint=not rellegeix)
+        textos = self._textos_per_cercar(ambit, escrivint=not rellegeix)
+        return textos if carpeta is None else tl.a_la_carpeta(textos, self.vault / carpeta)
 
     def _textos_del_vault(self, obert: str | None, vigencia: float = 0.0, plantilles: bool = False) -> list:
         """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19).
@@ -3708,6 +3712,7 @@ class FinestraPrincipal(QMainWindow):
                 reubica(consultat)
             self.consulta.refresca()  # el títol i el que vigila
         self.posicions.mou(self.vault, vell_rel, nou_rel, projecte=self.projecte.arrel)
+        self.taula.segueix_carpeta(lambda c: trasllada(c) if dins(c) else c)
         if self._index_vault is not None:
             self._index_vault.invalida()
         if self._textos_vault is not None:

@@ -1487,7 +1487,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
-                                 ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
+                                 ["outliner", "taula", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
                              ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
         self.f.accions["concentracio"].trigger()
@@ -8223,11 +8223,81 @@ class TaulaUI(BaseVault):
         self.t._activa(self.t.model.index(i, 0))
         self.assertEqual(self.f.editor.textCursor().block().text(), "### Quis autem")
 
+    def test_suggeriments_de_columna_amb_el_camp_buit(self):
+        self.fets()
+        entrada = self.t.columnes.entrada
+        completador = entrada.completer()
+        entrada.setFocus()
+        QApplication.processEvents()
+        self.assertFalse(completador.popup().isVisible())
+        QTest.mouseClick(entrada, Qt.MouseButton.LeftButton)
+        QApplication.processEvents()
+        popup = completador.popup()
+        self.assertTrue(popup.isVisible())
+        noms = [popup.model().index(i, 0).data() for i in range(popup.model().rowCount())]
+        self.assertIn("autor", noms)
+        self.assertNotIn("data", noms)  # ja és una columna
+        # Esc la tanca, i el focus que torna al camp no la torna a obrir; ↓ sí.
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        QApplication.processEvents()
+        self.assertFalse(popup.isVisible())
+        self.assertTrue(self.f.taula_visible())  # Esc només tanca la llista
+        QTest.keyClick(entrada, Qt.Key.Key_Down)
+        self.assertTrue(popup.isVisible())
+        i = next(i for i in range(popup.model().rowCount()) if popup.model().index(i, 0).data() == "autor")
+        QTest.mouseClick(popup.viewport(), Qt.MouseButton.LeftButton,
+                         pos=popup.visualRect(popup.model().index(i, 0)).center())
+        QApplication.processEvents()
+        self.assertEqual(self.t.noms_columnes(), ["data", "llocs", "autor"])
+        self.assertEqual(entrada.text(), "")
+
+    def test_a_la_carpeta(self):
+        from noto.nucli import cerca_projecte as cp
+        text = "---\ntipus: fet\n---\n"
+        (self.vault / "Fonts/Dins.md").write_text(text, encoding="utf-8", newline="\n")
+        (self.vault / "Fonts/sub/Endins.md").write_text(text, encoding="utf-8", newline="\n")
+        self.t.refes(rellegeix=True)
+        self.t.consulta.setText("tipus=fet")
+        ambit = self.t.ambit
+        tria = lambda: ambit.setCurrentIndex(ambit.findData("carpeta:"))  # noqa: E731
+        self.t.demana_carpeta = lambda _a: None  # cancel·la: es queda on era
+        tria()
+        self.assertEqual(ambit.currentData(), cp.VAULT)
+        self.t.demana_carpeta = lambda _a: self.vault / "Fonts"
+        tria()
+        self.assertEqual((ambit.currentData(), ambit.currentText()), ("carpeta:Fonts", "A la carpeta «Fonts»"))
+        self.assertEqual(sorted(self.files()), ["Dins", "Endins"])
+        self.t.demana_nom_taula = lambda _p: "Dins"
+        self.t.desa_taula()
+        demanada = []
+        self.t.demana_carpeta = lambda a: demanada.append(a) or self.vault / "Fonts/sub"
+        tria()
+        self.assertEqual(demanada, [self.vault / "Fonts"])  # el diàleg comença a la d'ara
+        self.assertEqual(self.files(), ["Endins"])
+        self.assertLess(ambit.findData("carpeta:Fonts"), 0)
+        # Una carpeta que canvia de nom: la triada i la de la taula desada la segueixen.
+        self.f.pregunta_canvia_nom_amb_enllacos = lambda *_a, **_k: False
+        (self.vault / "Fonts").rename(self.vault / "Llibres")
+        self.f._segueix_al_vault(self.vault / "Fonts", self.vault / "Llibres")
+        self.assertEqual(ambit.currentData(), "carpeta:Llibres/sub")
+        self.t.aplica_taula(self.t.desades()[0])
+        self.assertEqual(ambit.currentData(), "carpeta:Llibres")
+        self.assertEqual(sorted(self.files()), ["Dins", "Endins"])
+        # L'arrel és tot el vault; i una que ja no hi és, es diu.
+        self.t.demana_carpeta = lambda _a: self.vault
+        tria()
+        self.assertEqual(ambit.currentData(), cp.VAULT)
+        self.t.posa_ambit("carpeta:Enlloc")
+        self.t.refes()
+        self.assertIn("ja no és", self.t.resum.text())
+
     def test_treure_el_vault_i_tancar(self):
         from noto.nucli import cerca_projecte as cp
         self.fets()
+        self.t.posa_ambit("carpeta:Fonts")
         self.f.treu_vault()
-        self.assertLess(self.t.ambit.findData(cp.VAULT), 0)
+        self.assertEqual([self.t.ambit.itemData(i) for i in range(self.t.ambit.count())],
+                         [cp.TOT, cp.MANUSCRIT, cp.FITXES])
         self.assertNotIn("Setge", self.files())
         self.f.tanca_projecte()
         self.assertFalse(self.f.taula_visible())
