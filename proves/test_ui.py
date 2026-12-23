@@ -10148,13 +10148,58 @@ class SuggerimentsEnllac(BaseVault):
         QTest.keyClicks(e, " [[No hi es#")
         self.assertEqual(self.llista(), [])
 
-    def test_a_la_capcalera_no(self):
+    def nota_amb_camp(self, linia, columna):
+        """Una nota del vault amb `linia` a la capçalera i el cursor a `columna`."""
+        self.tria()
+        cami = self.vault / "Idea.md"
+        cami.write_text(f"---\n{linia}\n---\n\nText.\n", encoding="utf-8", newline="\n")
         e = self.f.editor
-        self.assertTrue(self.f.obre_element(self.capitol("10-lorem-ipsum.md")))
-        cursor = e.textCursor()
-        cursor.setPosition(4)  # dins de `---`… de la capçalera
-        cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
-        e.setTextCursor(cursor)
-        QTest.keyClicks(e, " [[")
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(cami)))
         self.addCleanup(e.document().setModified, False)
+        cursor = e.textCursor()
+        cursor.setPosition(4 + columna)
+        e.setTextCursor(cursor)
+        return e
+
+    def camp(self):
+        return self.f.editor.text_cru().split("\n")[1]
+
+    def test_a_la_capcalera_entre_cometes(self):
+        """`per_a` d'una nota del vault: un capítol del projecte i un dels seus apartats."""
+        e = self.nota_amb_camp('per_a: ""', len('per_a: "'))
+        QTest.keyClicks(e, "[[lorem")
+        self.assertEqual(self.llista()[0], "Lorem ipsum")
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(self.camp(), 'per_a: "[[Lorem ipsum]]"')
+        self.assertEqual(e.textCursor().positionInBlock(), len(self.camp()) - 1)  # abans de la cometa
+        cursor = e.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.Left, n=2)
+        e.setTextCursor(cursor)
+        QTest.keyClicks(e, "#dol")
+        self.assertEqual(self.llista(), ["Dolor sit amet"])
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(self.camp(), 'per_a: "[[Lorem ipsum#Dolor sit amet]]"')
+
+    def test_a_la_capcalera_sense_cometes(self):
+        """Les cometes es posen en sortir de la línia, també si l'enllaç s'ha triat."""
+        e = self.nota_amb_camp("per_a: ", len("per_a: "))
+        QTest.keyClicks(e, "[[lorem")
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(self.camp(), "per_a: [[Lorem ipsum]]")
+        QTest.keyClick(e, Qt.Key.Key_Down)
+        e._posa_cometes_enllacos()
+        self.assertEqual(self.camp(), 'per_a: "[[Lorem ipsum]]"')
+
+    def test_en_una_llista_de_la_capcalera(self):
+        """El `]]` de l'element següent no és el de l'enllaç que s'escriu."""
+        e = self.nota_amb_camp('per_a: ["", "[[Llibre]]"]', len('per_a: ["'))
+        QTest.keyClicks(e, "[[lorem")
+        QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(self.camp(), 'per_a: ["[[Lorem ipsum]]", "[[Llibre]]"]')
+
+    def test_en_un_bloc_de_codi_no(self):
+        e = self.f.editor
+        self.escriu_al_final(self.capitol("10-lorem-ipsum.md"), "")
+        e.insertPlainText("\n\n```\n")
+        QTest.keyClicks(e, "[[lorem")
         self.assertEqual(self.llista(), [])

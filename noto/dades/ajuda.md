@@ -687,7 +687,8 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
 - `[[Anna Puig]]` enllaça amb una fitxa o un capítol pel títol o per l'àlies.
 - `[[Anna Puig|l'Anna]]` mostra un altre text; `[[el pou#Fons]]` va a una secció.
 - `![[mapa.png]]` és un adjunt. En compilar, els enllaços es queden amb el text que es veu.
-- En escriure `[[`, surt una llista de capítols, fitxes i fitxers del vault per enllaçar: sense
+- En escriure `[[`, al text o a un camp de la capçalera (`per_a: "[[…"`), surt una llista de
+  capítols, fitxes i fitxers del vault per enllaçar: sense
   res escrit, primer els que s'han obert darrerament i després la resta, per ordre alfabètic;
   mentre s'escriu, només els que hi casen (primer els que hi comencen, després els que tenen
   una paraula que hi comença, els que ho contenen i els que tenen les lletres en ordre), i dins

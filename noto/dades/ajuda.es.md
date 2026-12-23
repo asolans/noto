@@ -705,7 +705,8 @@ Son cifras de un ordenador actual; en uno más modesto, o en Windows, todo va al
 - `[[Anna Puig]]` enlaza con una ficha o un capítulo por el título o por el alias.
 - `[[Anna Puig|Anna]]` muestra otro texto; `[[el pozo#Fondo]]` va a una sección.
 - `![[mapa.png]]` es un adjunto. Al compilar, los enlaces se quedan con el texto que se ve.
-- Al escribir `[[`, aparece una lista de capítulos, fichas y archivos del vault para enlazar:
+- Al escribir `[[`, en el texto o en un campo de la cabecera (`per_a: "[[…"`), aparece una
+  lista de capítulos, fichas y archivos del vault para enlazar:
   sin nada escrito, primero los que se han abierto últimamente y después el resto, por orden
   alfabético; mientras se escribe, solo los que coinciden (primero los que empiezan por lo
   escrito, después los que tienen una palabra que empieza así, los que lo contienen y los que

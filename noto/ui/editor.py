@@ -2052,8 +2052,10 @@ class Editor(QPlainTextEdit):
     # -- suggeriments d'enllaços (§6 ter)
 
     def _context_suggeriments(self) -> "sg.Context | None":
+        # També a la capçalera (`per_a: "[[…"`): les cometes que hi faltin es posen en sortir
+        # de la línia (`_posa_cometes_enllacos`).
         cursor = self.textCursor()
-        if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
+        if cursor.hasSelection() or cursor.block().userState() == CODI:
             return None
         return sg.context(cursor.block().text(), cursor.positionInBlock())
 
