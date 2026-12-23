@@ -497,6 +497,10 @@ la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els d
 - El botó de la lupa passa la consulta a la cerca, que ensenya on surt dins del text; a la
   cerca, el botó de la taula fa el camí contrari.
 - **★ → Desa la taula…** la desa amb un nom: la consulta, les columnes i l'ordre.
+- **★ → Exporta les taules…** posa les taules desades que es triïn en un fitxer `.json`, i
+  **★ → Importa taules…** les afegeix a les d'un altre projecte o d'un altre ordinador. Hi van
+  les consultes, no els documents que troben. Si ja n'hi ha una de diferent amb el mateix nom,
+  Noto pregunta si se substitueix o es conserven totes dues.
 
 La taula només llegeix: per canviar un camp, s'obre el document.
 
@@ -739,6 +743,11 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
   tanca la llista. Després de `#` (`[[nota#`, o `[[#` per a la mateixa nota) surten els títols
   de la nota, en l'ordre del text i sagnats per nivell, i després de `#^`, els paràgrafs que ja
   tenen un `^id`.
+- A la capçalera d'una nota del vault, un clic a un camp que sempre té els mateixos valors
+  (`certesa`, `estat`, `genere`…), o escriure-hi, mostra els que ja té a les altres notes del
+  mateix `tipus`, els més usats primer i amb quantes notes els tenen. ↑ i ↓ trien i **Retorn**
+  l'escriu; **Tab** completa el que s'ha començat a escriure. Per posar-ne un de nou, s'escriu i
+  prou. **Ctrl+Espai** mostra els valors de qualsevol camp d'un sol valor.
 - **Ctrl+clic** sobre un enllaç (o *Ves → Segueix l'enllaç* amb el cursor a sobre) obre
   on porta: un capítol, una fitxa o una nota del vault, a l'editor; un PDF o una imatge, al
   panell de consulta; un document d'office, amb el programa del sistema. **Ctrl+Maj+clic** l'obre al panell de consulta.

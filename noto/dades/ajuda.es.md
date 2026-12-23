@@ -511,6 +511,10 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - El botón de la lupa pasa la consulta a la búsqueda, que muestra dónde sale dentro del texto;
   en la búsqueda, el botón de la tabla hace el camino contrario.
 - **★ → Guardar la tabla…** la guarda con un nombre: la consulta, las columnas y el orden.
+- **★ → Exportar las tablas…** pone las tablas guardadas que se elijan en un archivo `.json`, e
+  **★ → Importar tablas…** las añade a las de otro proyecto o de otro ordenador. Van las
+  consultas, no los documentos que encuentran. Si ya hay una distinta con el mismo nombre,
+  Noto pregunta si se sustituye o se conservan las dos.
 
 La tabla solo lee: para cambiar un campo, se abre el documento.
 
@@ -758,6 +762,11 @@ Son cifras de un ordenador actual; en uno más modesto, o en Windows, todo va al
   deja lo escrito; **Esc** cierra la lista. Después de `#` (`[[nota#`, o `[[#` para la misma
   nota) aparecen los títulos de la nota, en el orden del texto y sangrados por nivel, y después
   de `#^`, los párrafos que ya tienen un `^id`.
+- En la cabecera de una nota del vault, un clic en un campo que siempre tiene los mismos valores
+  (`certesa`, `estat`, `genere`…), o escribir en él, muestra los que ya tiene en las demás notas
+  del mismo `tipus`, los más usados primero y con cuántas notas los tienen. ↑ y ↓ eligen e
+  **Intro** lo escribe; **Tab** completa lo que se ha empezado a escribir. Para poner uno nuevo,
+  basta con escribirlo. **Ctrl+Espacio** muestra los valores de cualquier campo de un solo valor.
 - **Ctrl+clic** sobre un enlace (o *Ir → Seguir el enlace* con el cursor encima) abre
   adonde lleva: un capítulo, una ficha o una nota del vault, en el editor; un PDF o una
   imagen, en el panel de consulta; un documento de office, con el programa del sistema.

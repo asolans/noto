@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 import unittest
 
 from noto import cli
@@ -70,6 +71,35 @@ class Taula(unittest.TestCase):
         self.assertEqual(tl.TaulaDesada.de_dict({**a_carpeta.a_dict(), "ambit": "carpeta:"}).ambit, cp.TOT)
         rara = tl.TaulaDesada.de_dict({"nom": "x", "consulta": "", "columnes": ["a", 2], "ambit": "?", "ordre": 3})
         self.assertEqual((rara.columnes, rara.ambit, rara.ordre), (["a"], cp.TOT, None))
+
+    def test_exporta_i_importa(self):
+        taules = [tl.TaulaDesada("Fets à Leiden", 'llocs="Leiden"', ["data", "llocs"], cp.VAULT, False, "data", True),
+                  tl.TaulaDesada("Fonts", "", ["autor"], "carpeta:Fonts/sub")]
+        text = tl.exporta(taules)
+        self.assertIn("à", text)
+        self.assertEqual(tl.importa(text), (taules, 0))
+        dades = json.loads(text)
+        # A mà: sense columnes; el que no és vàlid o té el nom repetit es compta.
+        dades["taules"] = [{"nom": "x", "consulta": "tipus=fet"}, {"nom": "X", "consulta": ""}, {"nom": "y"}, 3]
+        self.assertEqual(tl.importa(json.dumps(dades)), ([tl.TaulaDesada("x", "tipus=fet", [])], 3))
+        for dolent in ("", "{", "[]", "3", "[" * 100000, '{"taules": []}', json.dumps({**dades, "versio": 2}),
+                       json.dumps({**dades, "versio": None}), json.dumps({**dades, "taules": []}),
+                       json.dumps({**dades, "taules": {}})):
+            with self.assertRaises(tl.NoSonTaules):
+                tl.importa(dolent)
+
+    def test_fusiona(self):
+        a, b = tl.TaulaDesada("A", "tipus=fet", []), tl.TaulaDesada("B", "tipus=font", [])
+        a2, c = tl.TaulaDesada("a", "tipus=lloc", []), tl.TaulaDesada("C", "", ["data"])
+        self.assertEqual(tl.en_conflicte([a, b], [a2, b, c]), ["a"])
+        self.assertEqual(tl.fusiona([a, b], [a2, b, c], True), [a2, b, c])
+        amb_dues = tl.fusiona([a, b], [a2, b, c], False)
+        self.assertEqual([(t.nom, t.consulta) for t in amb_dues],
+                         [("A", "tipus=fet"), ("B", "tipus=font"), ("a (2)", "tipus=lloc"), ("C", "")])
+        self.assertEqual(tl.fusiona(amb_dues, [a2, b, c], False), amb_dues)  # un altre cop: res de nou
+        # El número no trepitja una altra del mateix fitxer.
+        a_2 = tl.TaulaDesada("A (2)", "x", [])
+        self.assertEqual([t.nom for t in tl.fusiona([a], [a2, a_2], False)], ["A", "a (3)", "A (2)"])
 
 
 class TaulaDelProjecte(AmbCopia):

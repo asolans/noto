@@ -829,6 +829,22 @@ msgstr "{}: es una copia en conflicto y no se escribe en ella"
 msgid "dos fitxers tindrien el mateix nom"
 msgstr "dos archivos tendrían el mismo nombre"
 
+#: noto/nucli/taula.py
+msgid "no és un fitxer JSON vàlid"
+msgstr "no es un archivo JSON válido"
+
+#: noto/nucli/taula.py
+msgid "no és un fitxer de taules de Noto"
+msgstr "no es un archivo de tablas de Noto"
+
+#: noto/nucli/taula.py
+msgid "és d'una versió més nova de Noto"
+msgstr "es de una versión más nueva de Noto"
+
+#: noto/nucli/taula.py
+msgid "no hi ha cap taula"
+msgstr "no hay ninguna tabla"
+
 #: noto/nucli/vault.py
 msgid "fora del vault"
 msgstr "fuera del vault"
@@ -1091,7 +1107,7 @@ msgstr "&Mover"
 msgid "&Mou-los"
 msgstr "&Moverlos"
 
-#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py
+#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py noto/ui/taula.py
 msgid "Cancel·la"
 msgstr "Cancelar"
 
@@ -2729,6 +2745,10 @@ msgstr "&Negrita\t**"
 #: noto/ui/finestra.py
 msgid "C&ursiva\t*"
 msgstr "C&ursiva\t*"
+
+#: noto/ui/finestra.py
+msgid "Mostra els &suggeriments"
+msgstr "Muestra las &sugerencias"
 
 #: noto/ui/finestra.py
 msgid "&Mou el paràgraf amunt"
@@ -4503,6 +4523,10 @@ msgid "Les imatges ![[…]] i ![](…) no es mostren, i no es llegeix res de la 
 msgstr "Las imágenes ![[…]] y ![](…) no se muestran, y no se lee nada de la red. Clic: mostrarlas."
 
 #: noto/ui/finestra.py
+msgid "No hi ha res per suggerir aquí."
+msgstr "No hay nada que sugerir aquí."
+
+#: noto/ui/finestra.py
 msgid "No hi ha on anar al panell de consulta."
 msgstr "No hay adónde ir en el panel de consulta."
 
@@ -6022,6 +6046,18 @@ msgid "Tanca la marca"
 msgstr "Cerrar la marca"
 
 #: noto/ui/taula.py
+msgid "Exporta les taules"
+msgstr "Exportar las tablas"
+
+#: noto/ui/taula.py
+msgid "&Taules per exportar:"
+msgstr "&Tablas para exportar:"
+
+#: noto/ui/taula.py
+msgid "&Exporta…"
+msgstr "&Exportar…"
+
+#: noto/ui/taula.py
 msgid "Consulta (buida, tots els documents): tipus=fet AND llocs=Leiden"
 msgstr "Consulta (vacía, todos los documentos): tipus=fet AND llocs=Leiden"
 
@@ -6076,6 +6112,14 @@ msgid "Desa la taula…"
 msgstr "Guardar la tabla…"
 
 #: noto/ui/taula.py
+msgid "Importa taules…"
+msgstr "Importar tablas…"
+
+#: noto/ui/taula.py
+msgid "Exporta les taules…"
+msgstr "Exportar las tablas…"
+
+#: noto/ui/taula.py
 msgid "Desa la taula"
 msgstr "Guardar la tabla"
 
@@ -6096,6 +6140,78 @@ msgstr "Suprimir la tabla"
 #, python-brace-format
 msgid "Vols suprimir la taula desada «{}»?"
 msgstr "¿Quieres suprimir la tabla guardada «{}»?"
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "No s'ha pogut desar «{}»: {}"
+msgstr "No se ha podido guardar «{}»: {}"
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "S'ha exportat {} taula a «{}»."
+msgid_plural "S'han exportat {} taules a «{}»."
+msgstr[0] "Se ha exportado {} tabla a «{}»."
+msgstr[1] "Se han exportado {} tablas a «{}»."
+
+#: noto/ui/taula.py
+msgid "Importa taules"
+msgstr "Importar tablas"
+
+#: noto/ui/taula.py
+msgid "no és un fitxer de text UTF-8"
+msgstr "no es un archivo de texto UTF-8"
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "No es pot importar «{}»: {}."
+msgstr "No se puede importar «{}»: {}."
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "S'ha importat {} taula."
+msgid_plural "S'han importat {} taules."
+msgstr[0] "Se ha importado {} tabla."
+msgstr[1] "Se han importado {} tablas."
+
+#: noto/ui/taula.py
+msgid "Les taules del fitxer ja hi eren."
+msgstr "Las tablas del archivo ya estaban."
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "{} no s'ha pogut llegir."
+msgid_plural "{} no s'han pogut llegir."
+msgstr[0] "{} no se ha podido leer."
+msgstr[1] "{} no se han podido leer."
+
+#: noto/ui/taula.py
+msgid "N'hi ha que cerquen al vault de recerca, i el projecte no en té cap."
+msgstr "Algunas buscan en el vault de investigación, y el proyecto no tiene ninguno."
+
+#: noto/ui/taula.py
+msgid "Taules de Noto"
+msgstr "Tablas de Noto"
+
+#: noto/ui/taula.py
+msgid "Tots els fitxers"
+msgstr "Todos los archivos"
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "Ja hi ha taules desades diferents amb aquests noms: {}."
+msgstr "Ya hay tablas guardadas distintas con estos nombres: {}."
+
+#: noto/ui/taula.py
+msgid "Si es conserven totes dues, les importades porten un número al nom."
+msgstr "Si se conservan las dos, las importadas llevan un número en el nombre."
+
+#: noto/ui/taula.py
+msgid "&Conserva totes dues"
+msgstr "&Conservar las dos"
+
+#: noto/ui/taula.py
+msgid "&Substitueix"
+msgstr "&Sustituir"
 
 #: noto/ui/temes.py
 msgid "Del sistema"

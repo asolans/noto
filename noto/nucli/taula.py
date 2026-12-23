@@ -8,8 +8,9 @@ l'àmbit. Els camps són els de les carpetes dinàmiques (`carpetes.Index`). Nom
 
 from __future__ import annotations
 
+import json
 from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable
 
@@ -18,6 +19,7 @@ from . import consulta as qy
 from .cerca import Opcions, plega
 from .cerca_projecte import FITXES, MANUSCRIT, TOT, VAULT, CercaProjecte, titol_de, valor_per_ordenar
 from .projecte import Capitol
+from ..i18n import _
 
 SEPARADOR = "; "  # entre els valors d'una llista: a `Puig, Joan`, la coma és del valor
 COLUMNES_PROPOSADES = 4
@@ -176,3 +178,73 @@ def llegeix_desades(dades) -> list[TaulaDesada]:
         if t is not None:
             resultat.setdefault(t.nom.casefold(), t)
     return list(resultat.values())
+
+
+# ------------------------------------------------------------ exportar i importar
+
+TIPUS_FITXER = "noto-taules"
+VERSIO_FITXER = 1
+
+
+class NoSonTaules(ValueError):
+    """El fitxer no es pot importar; el text diu per què."""
+
+
+def exporta(taules: Iterable[TaulaDesada]) -> str:
+    """El text (JSON) del fitxer que porta les taules a un altre projecte o ordinador."""
+    dades = {"tipus": TIPUS_FITXER, "versio": VERSIO_FITXER, "taules": [t.a_dict() for t in taules]}
+    return json.dumps(dades, ensure_ascii=False, indent=2) + "\n"
+
+
+def importa(text: str) -> tuple[list[TaulaDesada], int]:
+    """Les taules d'un fitxer exportat i quantes no s'han pogut llegir (no vàlides o amb el nom
+    repetit). Les `columnes` hi poden faltar, per a una consulta escrita a mà. Llança
+    `NoSonTaules` si no és un fitxer de taules o no n'hi ha cap de vàlida."""
+    try:
+        dades = json.loads(text)
+    except (ValueError, RecursionError):
+        raise NoSonTaules(_("no és un fitxer JSON vàlid")) from None
+    if not isinstance(dades, dict) or dades.get("tipus") != TIPUS_FITXER or not isinstance(dades.get("taules"), list):
+        raise NoSonTaules(_("no és un fitxer de taules de Noto"))
+    versio = dades.get("versio")
+    if not isinstance(versio, int) or versio > VERSIO_FITXER:
+        raise NoSonTaules(_("és d'una versió més nova de Noto"))
+    crues = dades["taules"]
+    taules = llegeix_desades([{"columnes": [], **d} if isinstance(d, dict) else d for d in crues])
+    if not taules:
+        raise NoSonTaules(_("no hi ha cap taula"))
+    return taules, len(crues) - len(taules)
+
+
+def en_conflicte(desades: Iterable[TaulaDesada], noves: Iterable[TaulaDesada]) -> list[str]:
+    """Els noms de les `noves` que ja són d'una taula desada diferent."""
+    per_nom = {t.nom.casefold(): t for t in desades}
+    return [t.nom for t in noves
+            if (d := per_nom.get(t.nom.casefold())) is not None and replace(d, nom=t.nom) != t]
+
+
+def fusiona(desades: list[TaulaDesada], noves: Iterable[TaulaDesada], substitueix: bool) -> list[TaulaDesada]:
+    """Les desades amb les `noves`. Una d'igual no s'hi repeteix; una de diferent amb el mateix
+    nom substitueix la que hi havia o, sense `substitueix`, hi entra com a «nom (2)»."""
+    noves = list(noves)
+    conflictes = {n.casefold() for n in en_conflicte(desades, noves)}
+    abans = {t.nom.casefold() for t in desades}
+    noms = abans | {t.nom.casefold() for t in noves}
+    resultat = list(desades)
+    for t in noves:
+        clau = t.nom.casefold()
+        if clau in conflictes and not substitueix:
+            # Si ja s'havia importat amb un altre número, tampoc no s'hi repeteix.
+            i = 2
+            while (nom := f"{t.nom} ({i})").casefold() in noms:
+                if any(d.nom.casefold() == nom.casefold() and replace(d, nom=t.nom) == t for d in resultat):
+                    break
+                i += 1
+            else:
+                noms.add(nom.casefold())
+                resultat.append(replace(t, nom=nom))
+        elif clau in conflictes:
+            resultat = [t if d.nom.casefold() == clau else d for d in resultat]
+        elif clau not in abans:
+            resultat.append(t)
+    return resultat

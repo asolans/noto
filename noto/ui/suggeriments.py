@@ -69,14 +69,14 @@ class LlistaSuggeriments(QListWidget):
         self.setBackgroundRole(QPalette.ColorRole.Base)
         self.hide()
 
-    def posa(self, suggeriments: list[Suggeriment]) -> None:
+    def posa(self, suggeriments: list[Suggeriment], tria: bool = True) -> None:
+        """Amb `tria`, el primer queda triat; sense (els valors d'un camp), cap fins a ↑ o ↓."""
         self.clear()
         for s in suggeriments:
             item = QListWidgetItem(s.nom)
             item.setData(Qt.ItemDataRole.UserRole, s)
             self.addItem(item)
-        if suggeriments:
-            self.setCurrentRow(0)
+        self.setCurrentRow(0 if suggeriments and tria else -1)
 
     def triat(self) -> Suggeriment | None:
         item = self.currentItem()
@@ -87,7 +87,10 @@ class LlistaSuggeriments(QListWidget):
         n = self.count()
         if not n:
             return
-        fila = self.currentRow() + passos
+        fila = self.currentRow()
+        if fila < 0 and passos < 0:
+            fila = n  # sense cap de triat, ↑ va al darrer
+        fila += passos
         if abs(passos) == 1:
             fila %= n
         else:

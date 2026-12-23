@@ -11,15 +11,20 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, Qt, QTimer, Signal
+from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMenu,
     QMessageBox,
     QToolButton,
@@ -33,6 +38,7 @@ from .carpeta_vault import DialegCarpetaVault
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
 from ..nucli import cerca_projecte as cp
+from ..nucli import fitxer
 from ..nucli import taula as tl
 from ..nucli.preparat import Preparats
 from ..nucli.projecte import Capitol
@@ -81,9 +87,41 @@ class ModelTaula(QAbstractTableModel):
         return None
 
 
+class DialegExportaTaules(QDialog):
+    """Quines taules desades s'exporten: d'entrada, totes."""
+
+    def __init__(self, taules: list[tl.TaulaDesada], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(_("Exporta les taules"))
+        self.taules = taules
+        self.llista = QListWidget()
+        for t in taules:
+            e = QListWidgetItem(t.nom, self.llista)
+            e.setToolTip(t.consulta or ", ".join(t.columnes))
+            e.setFlags(e.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            e.setCheckState(Qt.CheckState.Checked)
+        etiqueta = QLabel(_("&Taules per exportar:"))
+        etiqueta.setBuddy(self.llista)
+        botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        botons.accepted.connect(self.accept)
+        botons.rejected.connect(self.reject)
+        self.b_exporta = botons.button(QDialogButtonBox.StandardButton.Ok)
+        self.b_exporta.setText(_("&Exporta…"))
+        botons.button(QDialogButtonBox.StandardButton.Cancel).setText(_("Cancel·la"))
+        self.llista.itemChanged.connect(lambda _e: self.b_exporta.setEnabled(bool(self.triades())))
+        capsa = QVBoxLayout(self)
+        capsa.addWidget(etiqueta)
+        capsa.addWidget(self.llista)
+        capsa.addWidget(botons)
+
+    def triades(self) -> list[tl.TaulaDesada]:
+        return [t for i, t in enumerate(self.taules) if self.llista.item(i).checkState() == Qt.CheckState.Checked]
+
+
 class TaulaResultats(QWidget):
     obre = Signal(object, object)  # el document i on comença l'escena (o None)
     a_la_cerca = Signal()  # la mateixa consulta, a la cerca a tot el projecte
+    avis = Signal(str)  # per a la barra d'estat: què s'ha importat o exportat
 
     def __init__(self, preparats: Preparats | None = None, parent=None):
         super().__init__(parent)
@@ -398,6 +436,8 @@ class TaulaResultats(QWidget):
         m.clear()
         m.addAction(_("Desa la taula…"), self.desa_taula).setEnabled(self.escriu_desades is not None)
         desades = self.desades()
+        m.addAction(_("Importa taules…"), self.importa_taules).setEnabled(self.escriu_desades is not None)
+        m.addAction(_("Exporta les taules…"), self.exporta_taules).setEnabled(bool(desades))
         if not desades:
             return
         m.addSeparator()
@@ -448,6 +488,99 @@ class TaulaResultats(QWidget):
         return QMessageBox.question(self, _("Suprimeix la taula"),
                                     _("Vols suprimir la taula desada «{}»?").format(nom)) \
             == QMessageBox.StandardButton.Yes
+
+    # -- exportar i importar les taules desades
+
+    def exporta_taules(self) -> bool:
+        """Desa les taules desades que es triïn en un fitxer, per a un altre projecte o ordinador."""
+        desades = self.desades()
+        if not desades:
+            return False
+        triades = self.demana_taules_per_exportar(desades)
+        if not triades:
+            return False
+        desti = self.demana_fitxer_per_exportar(triades)
+        if desti is None:
+            return False
+        try:  # el diàleg ja ha preguntat si se substitueix
+            fitxer.desa(desti, tl.exporta(triades), empremta=fitxer.empremta_actual(desti))
+        except (OSError, fitxer.ConflicteExtern) as e:
+            self.avisa_error(_("Exporta les taules"), _("No s'ha pogut desar «{}»: {}").format(desti.name, e))
+            return False
+        n = len(triades)
+        self.avis.emit(ngettext("S'ha exportat {} taula a «{}».", "S'han exportat {} taules a «{}».", n)
+                       .format(n, desti.name))
+        return True
+
+    def importa_taules(self) -> bool:
+        """Afegeix a les taules desades les d'un fitxer exportat. No en canvia cap sense preguntar-ho."""
+        if self.escriu_desades is None:
+            return False
+        cami = self.demana_fitxer_per_importar()
+        if cami is None:
+            return False
+        titol = _("Importa taules")
+        try:
+            noves, no_valides = tl.importa(fitxer.llegeix(cami).text)
+        except (OSError, UnicodeDecodeError, tl.NoSonTaules) as e:
+            motiu = _("no és un fitxer de text UTF-8") if isinstance(e, UnicodeDecodeError) else e
+            self.avisa_error(titol, _("No es pot importar «{}»: {}.").format(cami.name, motiu))
+            return False
+        desades = self.desades()
+        substitueix = False
+        if conflictes := tl.en_conflicte(desades, noves):
+            resposta = self.pregunta_taules_repetides(conflictes)
+            if resposta is None:
+                return False
+            substitueix = resposta
+        resultat = tl.fusiona(desades, noves, substitueix)
+        canviades = sum(t not in desades for t in resultat)
+        if canviades:
+            self.escriu_desades([t.a_dict() for t in resultat])
+        text = [ngettext("S'ha importat {} taula.", "S'han importat {} taules.", canviades).format(canviades)
+                if canviades else _("Les taules del fitxer ja hi eren.")]
+        if no_valides:
+            text.append(ngettext("{} no s'ha pogut llegir.", "{} no s'han pogut llegir.", no_valides).format(no_valides))
+        if self.vault is None and any(t.ambit == cp.VAULT or tl.carpeta_de(t.ambit) for t in noves):
+            text.append(_("N'hi ha que cerquen al vault de recerca, i el projecte no en té cap."))
+        self.avis.emit(" ".join(text))
+        return True
+
+    def demana_taules_per_exportar(self, desades: list[tl.TaulaDesada]) -> list[tl.TaulaDesada]:
+        dialeg = DialegExportaTaules(desades, self)
+        return dialeg.triades() if dialeg.exec() == QDialog.DialogCode.Accepted else []
+
+    def demana_fitxer_per_exportar(self, triades: list[tl.TaulaDesada]) -> Path | None:
+        carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))
+        cami, _filtre = QFileDialog.getSaveFileName(
+            self, _("Exporta les taules"), str(carpeta / (_("Taules de Noto") + ".json")), self._filtre_fitxers())
+        return Path(cami) if cami else None
+
+    def demana_fitxer_per_importar(self) -> Path | None:
+        carpeta = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        cami, _filtre = QFileDialog.getOpenFileName(self, _("Importa taules"), carpeta, self._filtre_fitxers())
+        return Path(cami) if cami else None
+
+    @staticmethod
+    def _filtre_fitxers() -> str:
+        return _("Taules de Noto") + " (*.json);;" + _("Tots els fitxers") + " (*)"
+
+    def pregunta_taules_repetides(self, noms: list[str]) -> bool | None:
+        """Ja hi ha taules diferents amb aquests noms: True, se substitueixen; False, es conserven
+        totes dues; None, no s'importa res."""
+        d = QMessageBox(QMessageBox.Icon.Question, _("Importa taules"),
+                        _("Ja hi ha taules desades diferents amb aquests noms: {}.").format(
+                            ", ".join(f"«{n}»" for n in noms)), parent=self)
+        d.setInformativeText(_("Si es conserven totes dues, les importades porten un número al nom."))
+        conserva = d.addButton(_("&Conserva totes dues"), QMessageBox.ButtonRole.AcceptRole)
+        substitueix = d.addButton(_("&Substitueix"), QMessageBox.ButtonRole.DestructiveRole)
+        d.addButton(_("Cancel·la"), QMessageBox.ButtonRole.RejectRole)
+        d.setDefaultButton(conserva)
+        d.exec()
+        return True if d.clickedButton() is substitueix else False if d.clickedButton() is conserva else None
+
+    def avisa_error(self, titol: str, text: str) -> None:
+        QMessageBox.warning(self, titol, text)
 
     # -- navegació
 

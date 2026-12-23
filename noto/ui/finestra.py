@@ -66,6 +66,7 @@ from ..nucli import vault_nou
 from ..nucli import plantilles_vault as pv
 from ..nucli import aplica_plantilla
 from ..nucli import suggeriments as sg
+from ..nucli import valors as vals
 from ..nucli import taula as tl
 from ..nucli import imatges as nucli_imatges
 from ..nucli import idees, pi, portar, seccions
@@ -373,6 +374,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
         self.editor.suggeriments = self.suggeriments_enllac
+        self.editor.suggeriments_valor = self.suggeriments_valor
         self.editor.enllac_suggerit = self.enllac_suggerit
         self.editor.resol_imatge_md = lambda desti: self.imatge_markdown_de(desti, self.element)
         self.editor.menu_cerca = self.menu_cerca_web
@@ -500,6 +502,7 @@ class FinestraPrincipal(QMainWindow):
         self.taula.font_textos = self._textos_per_la_taula
         self.taula.obre.connect(self._obre_de_carpeta)
         self.taula.a_la_cerca.connect(self.taula_a_la_cerca)
+        self.taula.avis.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.cerca_projecte.a_la_taula.connect(self.cerca_a_la_taula)
         self.taula.llegeix_desades = \
             lambda: self.posicions.taules(self.projecte.arrel) if self.projecte is not None else []
@@ -777,6 +780,7 @@ class FinestraPrincipal(QMainWindow):
         seccio_escriptura = edita.addSection(_("Escriptura"))  # «Idea nova…» hi va al davant (es crea a Projecte)
         accio("negreta", _("&Negreta\t**"), ["Ctrl+B"], lambda: self.editor.commuta_format(fmt.NEGRETA), edita)
         accio("cursiva", _("C&ursiva\t*"), ["Ctrl+I"], lambda: self.editor.commuta_format(fmt.CURSIVA), edita)
+        accio("suggeriments", _("Mostra els &suggeriments"), ["Ctrl+Space"], self.mostra_suggeriments, edita)
         # Com Phileas (`ed_move_par`): el paràgraf del cursor, o els de la selecció (§4 bis).
         accio("mou_paragraf_amunt", _("&Mou el paràgraf amunt"), ["Alt+Up"], lambda: self.mou_paragraf(-1), edita)
         accio("mou_paragraf_avall", _("Mou el paràgraf a&vall"), ["Alt+Down"], lambda: self.mou_paragraf(1), edita)
@@ -6505,6 +6509,26 @@ class FinestraPrincipal(QMainWindow):
             else _("Les imatges ![[…]] i ![](…) no es mostren, i no es llegeix res de la xarxa. "
                    "Clic: mostra-les.")
         )
+
+    # -- suggeriments de valors als camps de la capçalera (§6 quater)
+
+    def suggeriments_valor(self, clau: str, tipus: str) -> tuple[list, bool] | None:
+        """Els valors que té el camp `clau` a les altres notes del vault, i si és tancat. Només
+        per a una nota del vault. None mentre els textos es preparen: no es fa esperar qui escriu."""
+        if not isinstance(self.element, vlt.NotaVault):
+            return [], False
+        if not self._avanca_preparacio(0):
+            return None
+        obert = self.element.cami
+        textos = self._textos_del_vault(None, VIGENCIA_VAULT)
+        return vals.proposa((self._preparats.de(c, t).camps for c, t in textos if c != obert), clau, tipus)
+
+    def mostra_suggeriments(self) -> None:
+        """Ctrl+Espai: els valors del camp on és el cursor o, dins d'un `[[`, els enllaços."""
+        self.mostra_editor()
+        self.editor.setFocus()
+        if not self.editor.mostra_suggeriments():
+            self.statusBar().showMessage(_("No hi ha res per suggerir aquí."), 4000)
 
     # -- suggeriments d'enllaços en escriure `[[` (§6 ter)
 

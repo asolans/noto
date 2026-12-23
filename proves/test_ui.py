@@ -8593,6 +8593,60 @@ class TaulaUI(BaseVault):
         self.assertTrue(self.t.suprimeix_desada("Fets"))
         self.assertEqual(self.t.desades(), [])
 
+    def test_exporta_i_importa(self):
+        from noto.nucli import taula as tl
+        from noto.ui.taula import DialegExportaTaules
+        self.assertFalse(self.t.exporta_taules())  # no n'hi ha cap
+        fets, fonts = tl.TaulaDesada("Fets", "tipus=fet", ["data"], "vault"), tl.TaulaDesada("Fonts", "tipus=font", [])
+        self.t.escriu_desades([fets.a_dict(), fonts.a_dict()])
+        d = DialegExportaTaules(self.t.desades(), self.t)
+        self.assertEqual(d.triades(), [fets, fonts])
+        d.llista.item(1).setCheckState(Qt.CheckState.Unchecked)
+        self.assertEqual(d.triades(), [fets])
+        d.llista.item(0).setCheckState(Qt.CheckState.Unchecked)
+        self.assertFalse(d.b_exporta.isEnabled())
+        cami = self.vault.parent / "taules.json"
+        self.t.demana_taules_per_exportar = lambda desades: desades[:1]
+        self.t.demana_fitxer_per_exportar = lambda _t: cami
+        self.assertTrue(self.t.exporta_taules())
+        self.assertTrue(self.t.exporta_taules())  # el diàleg ja ha preguntat si se substitueix
+        self.assertIn("taules.json", self.f.statusBar().currentMessage())
+
+        self.t.demana_fitxer_per_importar = lambda: cami
+        self.assertTrue(self.t.importa_taules())
+        self.assertIn("ja hi eren", self.f.statusBar().currentMessage())
+        self.t.escriu_desades([fonts.a_dict()])
+        self.assertTrue(self.t.importa_taules())
+        self.assertEqual(self.t.desades(), [fonts, fets])
+        # Una de diferent amb el mateix nom: es pregunta.
+        altra = tl.TaulaDesada("Fets", "tipus=fet AND llocs=Breda", ["data"])
+        self.t.escriu_desades([altra.a_dict()])
+        for resposta, noms in ((None, [altra]), (True, [fets])):
+            self.t.pregunta_taules_repetides = lambda _n, r=resposta: r
+            self.assertEqual(self.t.importa_taules(), resposta is not None)
+            self.assertEqual(self.t.desades(), noms)
+        self.t.escriu_desades([altra.a_dict()])
+        self.t.pregunta_taules_repetides = lambda _n: False
+        self.assertTrue(self.t.importa_taules())
+        self.assertEqual([t.nom for t in self.t.desades()], ["Fets", "Fets (2)"])
+        self.t.aplica_taula(self.t.desades()[1])
+        self.assertEqual(sorted(self.files()), ["Motí", "Setge"])
+        # Sense vault, es diu que n'hi ha que hi cerquen.
+        self.t.posa_vault(None)
+        self.t.importa_taules()
+        self.assertIn("vault", self.f.statusBar().currentMessage())
+
+        errors = []
+        self.t.avisa_error = lambda _t, text: errors.append(text)
+        for dades in (b"\xff\xfe", b"{}", b"res"):
+            cami.write_bytes(dades)
+            self.assertFalse(self.t.importa_taules())
+        cami.unlink()
+        self.assertFalse(self.t.importa_taules())
+        self.t.demana_fitxer_per_exportar = lambda _t: cami.parent / "no-hi-es" / "x.json"
+        self.assertFalse(self.t.exporta_taules())
+        self.assertEqual(len(errors), 5)
+
     def test_escenes(self):
         from noto.nucli import cerca_projecte as cp
         self.assertFalse(self.t.escenes.isEnabled())
@@ -10712,3 +10766,125 @@ class SuggerimentsEnllac(BaseVault):
         e.insertPlainText("\n\n```\n")
         QTest.keyClicks(e, "[[lorem")
         self.assertEqual(self.llista(), [])
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class SuggerimentsValors(BaseVault):
+    """Els valors dels camps de la capçalera d'una nota del vault (§6 quater)."""
+
+    NOTA = ("---\ntipus: fet\ncertesa: segura\nestat:\ntitol: \"\"\ntags: []\nfont: \"[[Llibre]]\"\n---\n\n# Nota\n")
+
+    def setUp(self):
+        super().setUp()
+        certeses = ["probable", "segura", "segura", "segura", "dubtosa"]
+        for i, c in enumerate(certeses):
+            self.nota(f"Fets/f{i}.md", f"---\ntipus: fet\ncertesa: {c}\ntitol: Títol {i}\nestat: obert\n---\n")
+            self.nota(f"Fonts/s{i}.md", "---\ntipus: font\nestat: per llegir\n---\n")
+        self.obert = self.nota("Fets/nova.md", self.NOTA)
+        self.tria()
+        self.assertTrue(self.f._avanca_preparacio(5000))
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.obert)))
+        self.addCleanup(self.f.editor.document().setModified, False)
+
+    def nota(self, relatiu, text):
+        cami = self.vault / relatiu
+        cami.parent.mkdir(parents=True, exist_ok=True)
+        cami.write_text(text, encoding="utf-8", newline="\n")
+        return cami
+
+    def linia(self, clau):
+        return next(l for l in self.f.editor.text_cru().split("\n") if l.startswith(clau + ":"))
+
+    def cursor_a(self, clau):
+        """El cursor, al final de la línia del camp."""
+        e = self.f.editor
+        text = e.text_cru()
+        i = text.index(f"\n{clau}:") + 1
+        cursor = e.textCursor()
+        cursor.setPosition(text.index("\n", i))
+        e.setTextCursor(cursor)
+
+    def clic(self, clau):
+        e = self.f.editor
+        self.cursor_a(clau)
+        punt = e.cursorRect().center()
+        QTest.mouseClick(e.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, punt)
+
+    llista = SuggerimentsEnllac.llista
+
+    def tecla(self, *tecles):
+        for t in tecles:
+            QTest.keyClick(self.f.editor, t)
+
+    def test_un_clic_els_mostra_tots_i_retorn_escriu_el_triat(self):
+        self.clic("certesa")
+        self.assertEqual(self.llista(), ["segura", "dubtosa", "probable"])  # els més usats primer
+        self.assertIsNone(self.f.editor.llista_suggeriments.triat())
+        self.tecla(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)
+        self.assertEqual(self.linia("certesa"), "certesa: dubtosa")
+        self.assertEqual(self.llista(), [])
+        self.f.editor.document().undo()  # un sol pas
+        self.assertEqual(self.linia("certesa"), "certesa: segura")
+
+    def test_un_clic_a_la_llista_l_escriu(self):
+        self.clic("certesa")
+        l = self.f.editor.llista_suggeriments
+        QTest.mouseClick(l.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         l.visualItemRect(l.item(2)).center())
+        self.assertEqual(self.linia("certesa"), "certesa: probable")
+        self.assertEqual(self.llista(), [])
+
+    def test_amb_les_fletxes_no_s_obre(self):
+        self.cursor_a("tipus")
+        self.tecla(Qt.Key.Key_Down, Qt.Key.Key_Down)
+        self.assertEqual(self.llista(), [])
+        self.assertEqual(self.f.editor.textCursor().block().text(), "estat:")
+
+    def test_un_valor_nou_i_retorn(self):
+        """Retorn no canvia el que s'ha escrit per un valor que s'hi assembla."""
+        self.cursor_a("certesa")
+        self.tecla(*[Qt.Key.Key_Backspace] * 1)
+        self.assertEqual(self.llista(), ["segura"])
+        self.tecla(Qt.Key.Key_Return)
+        self.assertEqual(self.linia("certesa"), "certesa: segur")
+        self.assertEqual(self.llista(), [])
+
+    def test_en_escriure_nomes_els_del_tipus_i_tab_completa(self):
+        self.cursor_a("estat")
+        self.tecla(Qt.Key.Key_Space)
+        self.assertEqual(self.llista(), ["obert"])  # «per llegir» és de les fonts
+        QTest.keyClicks(self.f.editor, "o")
+        self.tecla(Qt.Key.Key_Tab)
+        self.assertEqual(self.linia("estat"), "estat: obert")
+
+    def test_tab_sense_haver_escrit_no_canvia_res(self):
+        self.clic("certesa")
+        self.tecla(Qt.Key.Key_Tab)
+        self.assertEqual(self.linia("certesa"), "certesa: segura")
+        self.assertEqual(self.f.editor.llista_suggeriments.triat().nom, "segura")
+
+    def test_un_camp_obert_nomes_amb_la_drecera(self):
+        self.clic("titol")
+        self.assertEqual(self.llista(), [])
+        self.cursor_a("titol")
+        self.f.mostra_suggeriments()
+        self.assertEqual(len(self.llista()), 5)
+        self.tecla(Qt.Key.Key_Escape)
+        self.assertEqual(self.llista(), [])
+
+    def test_ni_llistes_ni_enllacos_ni_el_cos(self):
+        for clau in ("tags", "font"):
+            self.clic(clau)
+            self.assertEqual(self.llista(), [], clau)
+        self.f.mostra_suggeriments()
+        self.assertEqual(self.llista(), [])
+
+    def test_en_anar_a_un_altre_camp_es_tanca(self):
+        self.clic("certesa")
+        self.assertTrue(self.llista())
+        self.cursor_a("estat")
+        self.assertEqual(self.llista(), [])
+
+    def test_a_un_capitol_no_n_hi_ha(self):
+        self.assertTrue(self.f.obre_element(self.capitol("10-lorem-ipsum.md")))
+        self.assertEqual(self.f.suggeriments_valor("certesa", ""), ([], False))

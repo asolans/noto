@@ -48,6 +48,7 @@ from ..nucli import llistes
 from ..nucli import etiquetes
 from ..nucli.tipografia import substitucio
 from ..nucli import suggeriments as sg
+from ..nucli import valors as vals
 from . import temes
 from .suggeriments import FILES_VISIBLES, LlistaSuggeriments
 
@@ -747,6 +748,11 @@ class Editor(QPlainTextEdit):
         # (amb `amb_resta`, només el nom: darrere ja hi ha `|` o `#`).
         self.suggeriments: Callable[[str, str], tuple[list, list]] | None = None
         self.enllac_suggerit: Callable[[object, bool], str | None] | None = None
+        # Els valors d'un camp de la capçalera (§6 quater): per a la clau i el `tipus` de la nota,
+        # els candidats i si el camp és tancat; None si encara no se sap (o no és del vault).
+        self.suggeriments_valor: Callable[[str, str], tuple[list, bool] | None] | None = None
+        self._valors_tots = False  # la llista s'ha obert sense escriure: hi surten tots
+        self._valors_demanats = False  # amb la drecera: també d'un camp que no és tancat
         self.llista_suggeriments = LlistaSuggeriments(self.viewport())
         self.llista_suggeriments.itemClicked.connect(lambda _i: self._tria_suggeriment())
         self._candidats_sugg: tuple[tuple, list, list] | None = None  # ((mode, nota), candidats, recents)
@@ -1803,8 +1809,7 @@ class Editor(QPlainTextEdit):
         self._pos_anterior = self.textCursor().position()
         if self._linia_enllacos is not None:
             self._t_cometes.start()  # no des de dins del senyal: pot ser a mig canvi
-        if not self.llista_suggeriments.isHidden() and self._context_suggeriments() is None:
-            self.tanca_suggeriments()
+        self._revisa_suggeriments()
         if self.marge_linies is not None:
             self.marge_linies.update()  # el número de la línia del cursor, més marcat
         if self.ressaltador.amaga_titols or self.ressaltador.amaga_format:
@@ -2056,6 +2061,103 @@ class Editor(QPlainTextEdit):
 
     # -- suggeriments d'enllaços (§6 ter)
 
+    def _camp_del_cursor(self) -> "vals.Camp | None":
+        """El camp d'un sol valor de la capçalera on és el cursor (§6 quater)."""
+        cursor = self.textCursor()
+        if self.suggeriments_valor is None or cursor.hasSelection() or cursor.block().userState() != YAML:
+            return None
+        rang = self.rang_capcalera()
+        if rang is None or not rang[0] <= cursor.blockNumber() < rang[1]:
+            return None
+        linies, bloc = [], self.document().firstBlock()
+        while bloc.isValid() and bloc.blockNumber() <= rang[1]:
+            linies.append(bloc.text() + "\n")
+            bloc = bloc.next()
+        return vals.camp(linies, cursor.blockNumber(), cursor.positionInBlock())
+
+    @staticmethod
+    def _clau_camp(camp: "vals.Camp") -> tuple:
+        return (sg.VALOR, camp.clau, camp.tipus)
+
+    def _revisa_suggeriments(self) -> None:
+        """El cursor s'ha mogut: la llista es tanca si ja no és on s'havia obert."""
+        cau = self._candidats_sugg
+        if cau is not None and cau[0][0] == sg.VALOR:
+            camp = self._camp_del_cursor()
+            if camp is None or self._clau_camp(camp) != cau[0]:
+                self.tanca_suggeriments()
+        elif not self.llista_suggeriments.isHidden() and self._context_suggeriments() is None:
+            self.tanca_suggeriments()
+
+    def _actualitza_valors(self, camp: "vals.Camp") -> None:
+        """La llista amb els valors del camp on és el cursor: tots, o els que casen amb el que
+        s'ha escrit. Cap no queda triat, perquè Retorn no canviï un valor nou per un que s'hi
+        assembla."""
+        llista, clau = self.llista_suggeriments, self._clau_camp(camp)
+        if self._candidats_sugg is None or self._candidats_sugg[0] != clau:
+            trobat = self.suggeriments_valor(camp.clau, camp.tipus)
+            if trobat is None:
+                llista.hide()
+                return
+            self._candidats_sugg = (clau, *trobat)
+        _clau, candidats, tancat = self._candidats_sugg
+        trobats = []
+        if tancat or self._valors_demanats:
+            trobats = sg.filtra(candidats, "" if self._valors_tots else camp.escrit, alfabetic=False)
+        if not trobats or [s.valor for s in trobats] == [camp.valor]:  # no hi ha res per triar
+            llista.hide()
+            return
+        llista.posa(trobats, tria=False)
+        self._situa_suggeriments(camp.inici)
+
+    def _situa_suggeriments(self, columna: int) -> None:
+        cursor = QTextCursor(self.textCursor())
+        cursor.setPosition(cursor.block().position() + columna)
+        self.llista_suggeriments.situa(self.cursorRect(cursor), self.viewport().rect())
+        self.llista_suggeriments.show()
+        self.llista_suggeriments.raise_()
+
+    def obre_valors(self, demanats: bool = False) -> bool:
+        """Tots els valors del camp on és el cursor, sense filtrar pel que ja hi ha: en fer-hi clic
+        (només si és tancat) o, amb `demanats`, amb la drecera. Torna si s'ha obert la llista."""
+        self.tanca_suggeriments()
+        camp = None if self.isReadOnly() else self._camp_del_cursor()
+        if camp is None:
+            return False
+        self._valors_tots, self._valors_demanats = True, demanats
+        self._actualitza_valors(camp)
+        return not self.llista_suggeriments.isHidden()
+
+    def mostra_suggeriments(self) -> bool:
+        """La drecera: els enllaços, dins d'un `[[`, o els valors del camp. Torna si n'hi ha."""
+        if self._context_suggeriments() is not None:
+            self.actualitza_suggeriments(obre=True)
+            return not self.llista_suggeriments.isHidden()
+        return self.obre_valors(demanats=True)
+
+    def _tria_valor(self) -> bool:
+        """Escriu el valor triat al camp, en lloc del que hi havia, en un sol pas de desfer."""
+        s, camp = self.llista_suggeriments.triat(), self._camp_del_cursor()
+        self.tanca_suggeriments()
+        if s is None or camp is None:
+            return False
+        cursor = self.textCursor()
+        bloc = cursor.block()
+        # Qt compta en UTF-16.
+        abans = len(bloc.text()[:camp.fi].encode("utf-16-le")) // 2
+        cursor.beginEditBlock()
+        cursor.setPosition(bloc.position() + camp.inici)
+        cursor.setPosition(bloc.position() + abans, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(vals.text_per_escriure(s.valor))
+        cursor.endEditBlock()
+        self.setTextCursor(cursor)
+        return True
+
+    def mouseReleaseEvent(self, event) -> None:
+        super().mouseReleaseEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton and event.modifiers() == Qt.KeyboardModifier.NoModifier:
+            self.obre_valors()
+
     def _context_suggeriments(self) -> "sg.Context | None":
         # També a la capçalera (`per_a: "[[…"`): les cometes que hi faltin es posen en sortir
         # de la línia (`_posa_cometes_enllacos`).
@@ -2072,7 +2174,13 @@ class Editor(QPlainTextEdit):
             return
         ctx = self._context_suggeriments()
         if ctx is None:
-            self.tanca_suggeriments()
+            camp = self._camp_del_cursor()
+            if camp is None:
+                self.tanca_suggeriments()
+                return
+            if obre:  # s'hi ha escrit: ara es filtra
+                self._valors_tots = False
+            self._actualitza_valors(camp)
             return
         clau = (ctx.mode, ctx.nota)
         if self._candidats_sugg is None or self._candidats_sugg[0] != clau:
@@ -2083,20 +2191,19 @@ class Editor(QPlainTextEdit):
             llista.hide()
             return
         llista.posa(trobats)
-        cursor = QTextCursor(self.textCursor())
-        cursor.setPosition(cursor.block().position() + ctx.inici)
-        llista.situa(self.cursorRect(cursor), self.viewport().rect())
-        llista.show()
-        llista.raise_()
+        self._situa_suggeriments(ctx.inici)
 
     def tanca_suggeriments(self) -> None:
         self.llista_suggeriments.hide()
         self._candidats_sugg = None  # la propera vegada, amb els documents d'aleshores
+        self._valors_tots = self._valors_demanats = False
 
     def _tria_suggeriment(self) -> bool:
         """Escriu el destí del suggeriment triat (el document, el títol o l'id del bloc) on
         s'escrivia, entre `[[` i `]]` (els tanca si no hi eren) i
         deixa el cursor darrere de l'enllaç. Un sol pas de desfer."""
+        if self._de_valors():
+            return self._tria_valor()
         s, ctx = self.llista_suggeriments.triat(), self._context_suggeriments()
         self.tanca_suggeriments()
         if s is None or ctx is None:
@@ -2124,6 +2231,10 @@ class Editor(QPlainTextEdit):
         if j >= 0:
             cursor.setPosition(cursor.block().position() + j + 2)
 
+    def _de_valors(self) -> bool:
+        """Si la llista és dels valors d'un camp, i no d'enllaços."""
+        return self._candidats_sugg is not None and self._candidats_sugg[0][0] == sg.VALOR
+
     def _tecla_suggeriments(self, event: QKeyEvent) -> bool:
         """Les tecles de la llista oberta: ↑, ↓, Re Pàg i Av Pàg hi trien; Retorn i Tab
         escriuen el triat; Maj+Retorn deixa el que s'ha escrit (i surt de l'enllaç); Esc la
@@ -2146,6 +2257,13 @@ class Editor(QPlainTextEdit):
             llista.mou(passos)
             return True
         if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Tab):
+            if self._de_valors() and llista.triat() is None:
+                if tecla != Qt.Key.Key_Tab:  # el que s'ha escrit val: Retorn fa el de sempre
+                    self.tanca_suggeriments()
+                    return False
+                llista.mou(1)
+                if self._valors_tots:  # encara no s'ha escrit res: Tab només hi entra
+                    return True
             return self._tria_suggeriment()
         if tecla == Qt.Key.Key_Escape:
             self.tanca_suggeriments()
