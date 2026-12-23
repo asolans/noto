@@ -4,6 +4,10 @@ notes petites amb la capçalera plena, totes en una carpeta del vault, amb un ll
 `mesura_rendiment.py` mesura l'escriptura i les notes llargues; aquí compta el nombre de fitxers.
 
 Ús:  .venv/bin/python proves/eines/mesura_fets.py [fets]     (5.000 per defecte)
+     .venv/bin/python proves/eines/mesura_fets.py --produccio [escala]
+
+Amb `--produccio`, un vault de tots els tipus de nota i de mides diferents (`genera_recerca.py`;
+escala 1, unes 5.500 notes) i el que es fa en una sessió amb el llibre gairebé acabat.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from noto.nucli import suggeriments as sg, vault as vlt  # noqa: E402
 from noto.ui.finestra import ROL_VAULT, FinestraPrincipal  # noqa: E402
 from proves.eines.genera_llibre_gran import PERSONATGES, genera  # noqa: E402
+from proves.eines.genera_recerca import genera_recerca  # noqa: E402
 
 MOTS = ("carta guerra setge Breda exèrcit paga soldats notícia port vaixell ciutat església pintor "
         "casa gra preu rei governador tropa any").split()
@@ -76,18 +81,70 @@ def escriu_nota(cami: Path, text: str) -> None:
     cami.write_text(text, encoding="utf-8", newline="\n")
 
 
+def sessio(app, f, vault: Path, mesura) -> None:
+    """El que es fa escrivint: canviar de capítol, el panell que es posa al dia quan s'atura
+    d'escriure, i tancar i tornar a obrir-ho tot."""
+    print("Escrivint el llibre")
+    capitols = f.projecte.capitols
+    mesura("canviar de capítol", lambda: f.obre_element(capitols[10]))
+    mesura("obrir un tema (nota llarga)",
+           lambda: f.obre_element(f.nota_del_vault(vault / "Temes" / "Tema 0.md")))
+    f.obre_element(capitols[0])
+    f.cerca_projecte.cerca.blockSignals(True)
+    f.cerca_projecte.cerca.setText("inventari")
+    f.cerca_projecte.cerca.blockSignals(False)
+    mesura("cercar al vault, tornant-lo a mirar", f.cerca_projecte.refes, 3)
+    assert f.cerca_projecte.resultat.documents
+    for nom, mostra, refes in (
+            ("mencions", lambda: f.mostra_mencions(f.projecte.fitxes[0]), lambda: f.mencions.refes()),
+            ("etiquetes", f.mostra_etiquetes, lambda: f.etiquetes.refes()),
+            ("carpetes", lambda: f.mostra_carpetes("data"), lambda: f.carpetes.refes())):
+        mostra()
+        app.processEvents()
+        tecles = escriu(app, f, " i ara una mica mes")
+        print(f"  {f'amb {nom}: una tecla (la pitjor)':<38} {ms(max(tecles))}")
+        mesura(f"amb {nom}: en aturar-se", refes, 3)
+    f.mostra_panell_dret("metadades")
+    mesura("desar el capítol", lambda: f.desa(autodesat=True))
+    carpeta = f.projecte.arrel
+    f.tanca_projecte()
+    app.processEvents()
+    mesura("tornar a obrir el projecte", lambda: f.obre_projecte(carpeta))
+    inici, tecles = time.perf_counter(), []
+    f.obre_element(f.projecte.capitols[3])
+    while not f.preparacio_acabada():
+        tecles += escriu(app, f, "a")
+    print(f"  {'preparació, escrivint alhora':<38} {ms(time.perf_counter() - inici)}")
+    if tecles:
+        tecles.sort()
+        print(f"  {'  una tecla mentrestant (mediana)':<38} {ms(tecles[len(tecles) // 2])}")
+        print(f"  {'  una tecla mentrestant (la pitjor)':<38} {ms(tecles[-1])}")
+    try:
+        import resource
+        print(f"  memòria màxima: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} MB")
+    except ImportError:  # Windows
+        pass
+
+
 def main() -> None:
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 5000
+    produccio = "--produccio" in sys.argv
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    escala = float(args[0]) if args and produccio else 1
+    n = int(args[0]) if args and not produccio else 5000
     base = Path(tempfile.mkdtemp())
     r = random.Random(3)
     vault, fets, llocs = base / "vault", base / "vault" / "Fets", base / "vault" / "Llocs"
-    fets.mkdir(parents=True)
-    llocs.mkdir()
-    for i in range(200):
-        escriu_nota(llocs / f"Lloc {i}.md", f"---\ntipus: lloc\n---\n# Lloc {i}\n")
-    for i in range(n):
-        titol, text = fet(r, i)
-        escriu_nota(fets / f"{titol}.md", text)
+    if produccio:
+        quantes = genera_recerca(vault, escala)
+        n = quantes["Fets"]
+    else:
+        fets.mkdir(parents=True)
+        llocs.mkdir()
+        for i in range(200):
+            escriu_nota(llocs / f"Lloc {i}.md", f"---\ntipus: lloc\n---\n# Lloc {i}\n")
+        for i in range(n):
+            titol, text = fet(r, i)
+            escriu_nota(fets / f"{titol}.md", text)
     genera(base / "llibre", 160_000, realista=True)
     app = QApplication.instance() or QApplication([])
     f = FinestraPrincipal()
@@ -95,7 +152,12 @@ def main() -> None:
     f.show()
     f.obre_projecte(base / "llibre")
     app.processEvents()
-    print(f"{n} fets, tots a la mateixa carpeta")
+    if produccio:
+        mides = [c.stat().st_size for c in vault.rglob("*.md")]
+        print(f"Vault: {len(mides)} notes ({n} fets), {sum(mides) / 1e6:.1f} MB; llibre: "
+              f"{len(f.projecte.capitols)} capítols, {f.projecte.paraules} paraules")
+    else:
+        print(f"{n} fets, tots a la mateixa carpeta")
 
     def mesura(nom: str, accio, vegades: int = 1) -> None:
         temps = []
@@ -146,6 +208,14 @@ def main() -> None:
     mesura("una consulta de camps", cerca_de("tipus:fet AND abast=delft AND data>1640"), 3)
     cerca_de("")()
     mesura("mencions d'un lloc", lambda: f.mostra_mencions(llocs / "Lloc 7.md"))
+    if produccio:
+        r_m = None
+        for nom, cami in (("del lloc més citat", llocs / "Lloc 0.md"),
+                          ("de la persona més citada", vault / "Persones" / "Persona 0.md"),
+                          ("de la font més citada", vault / "Fonts" / "Fitxes" / "Autor 0.md")):
+            mesura(f"mencions {nom}", lambda: f.mostra_mencions(cami))
+            r_m = f.mencions.resultat
+            print(f"      ({r_m.total_enllacos} enllaços, {r_m.total_sense_enllac} sense)")
     mesura("etiquetes", f.mostra_etiquetes)
     mesura("carpetes per data", lambda: f.mostra_carpetes("data"))
     f.taula.consulta.setText("tipus:fet")
@@ -163,6 +233,8 @@ def main() -> None:
     mesura("suggeriments en escriure [[", suggeriments, 3)
     tecles = escriu(app, f, " una frase sense accents")  # `QTest` no en sap teclejar
     print(f"  {'una tecla a l’editor (la pitjor)':<38} {ms(max(tecles))}")
+    if produccio:
+        sessio(app, f, vault, mesura)
     f.editor.document().setModified(False)
     f.close()
     shutil.rmtree(base, ignore_errors=True)
