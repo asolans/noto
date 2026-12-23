@@ -347,7 +347,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_navega.timeout.connect(self.obre_seleccionat)
         self.arbre.navegat.connect(lambda _item: self._t_navega.start())
         self.arbre.menu_demanat.connect(self._menu_arbre)
-        # Supr a l'arbre suprimeix (a la paperera); a l'editor és la tecla de sempre.
+        # Supr a l'arbre mou a la paperera; a l'editor és la tecla de sempre.
         retira = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.arbre)
         retira.setContext(Qt.ShortcutContext.WidgetShortcut)
         retira.activated.connect(self.retira_element)
@@ -749,7 +749,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_compila = accio("compila", _("Co&mpila el manuscrit…"), ["Ctrl+Shift+X"], self.compila, fitxer)
         fitxer.addSection(_("Sincronització"))
         self.a_retira_conflicte = accio(
-            "retira_conflicte", _("Re&tira la còpia en conflicte a la paperera…"), [], self.retira_conflicte, fitxer
+            "retira_conflicte", _("Mou la còpia en conflic&te a la paperera…"), [], self.retira_conflicte, fitxer
         )
         self.a_retira_conflicte.setEnabled(False)
         fitxer.addSeparator()
@@ -895,7 +895,7 @@ class FinestraPrincipal(QMainWindow):
             # Mouen l'escena seleccionada (o la del cursor, a l'editor) o, si no, el capítol (§27).
             accio("mou_amunt", _("Mou a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
             accio("mou_avall", _("Mou a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
-            accio("retira", _("&Suprimeix…"), [], self.retira_element, projecte),
+            accio("retira", _("Mou a la pape&rera…"), [], self.retira_element, projecte),
         ]
         projecte.addSection(_("Plantilles"))
         self.m_plantilles = projecte.addMenu(_("Edita la &plantilla"))
@@ -1209,7 +1209,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
-        # Suprimeix i Veure porten la icona també als menús, a l'esquerra (la paperera i
+        # Mou a la paperera i Veure porten la icona també als menús, a l'esquerra (la paperera i
         # l'ull; el llibre és el panell de consulta, i la pàgina formatada, el seu mode).
         for id_, nom in (("retira", "retira"), ("llegeix_document", "veure")):
             if (a := getattr(self, "accions", {}).get(id_)) is not None:
@@ -3335,7 +3335,7 @@ class FinestraPrincipal(QMainWindow):
         return bool(resultat[0] if isinstance(resultat, tuple) else resultat)
 
     def pregunta_retira_del_vault(self, text: str) -> bool:
-        return QMessageBox.question(self, _("Suprimeix"), text) == QMessageBox.StandardButton.Yes
+        return QMessageBox.question(self, _("Mou a la paperera"), text) == QMessageBox.StandardButton.Yes
 
     def retira_del_vault(self, entrada: "vlt.Entrada") -> bool:
         """Botó dret → Mou a la paperera (o Supr): un fitxer o una carpeta del vault van a la
@@ -3390,7 +3390,7 @@ class FinestraPrincipal(QMainWindow):
                 missatge = ngettext("S'ha mogut {} element a {}.", "S'han mogut {} elements a {}.", n).format(n, on)
             self.statusBar().showMessage(missatge, 8000)
         if errors:
-            QMessageBox.warning(self, _("No s'ha pogut retirar"), str(errors[0][1]) if len(entrades) == 1 else
+            QMessageBox.warning(self, _("No s'ha pogut moure a la paperera"), str(errors[0][1]) if len(entrades) == 1 else
                                 "\n".join(f"{relatiu(entrada)}: {e}" for entrada, e in errors))
         return bool(retirats)
 
@@ -4096,7 +4096,7 @@ class FinestraPrincipal(QMainWindow):
         if p.conflictes:
             linies.append(_(
                 "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, "
-                "només de lectura: compara-les amb l'original, copia'n el que calgui i retira-les a la paperera."
+                "només de lectura: compara-les amb l'original, copia'n el que calgui i mou-les a la paperera."
             ))
             linies += [f"  • {c.relatiu}" for c in p.conflictes]
         if git:
@@ -4136,7 +4136,7 @@ class FinestraPrincipal(QMainWindow):
         if not isinstance(copia, CopiaEnConflicte):
             return False
         resposta = QMessageBox.question(
-            self, _("Retira la còpia en conflicte"),
+            self, _("Mou a la paperera"),
             _("Es mourà «{}» a .paperera/. Ja n'has passat a «{}» el que calia?").format(
                 copia.relatiu, copia.relatiu_original
             ),
@@ -4146,7 +4146,7 @@ class FinestraPrincipal(QMainWindow):
         try:
             desti = self.projecte.retira_conflicte(copia)
         except OSError as e:
-            QMessageBox.warning(self, _("No s'ha pogut retirar"), str(e))
+            QMessageBox.warning(self, _("No s'ha pogut moure a la paperera"), str(e))
             return False
         self._items.pop(id(copia), None)
         self._omple_conflictes()
@@ -4156,7 +4156,7 @@ class FinestraPrincipal(QMainWindow):
         if seguent is not None:
             self.obre_element(seguent)
         self.statusBar().showMessage(
-            _("Retirada a {}").format(desti.relative_to(self.projecte.arrel).as_posix()), 8000
+            _("{} s'ha mogut a {}.").format(copia.relatiu, desti.relative_to(self.projecte.arrel).as_posix()), 8000
         )
         return True
 
@@ -5675,7 +5675,7 @@ class FinestraPrincipal(QMainWindow):
         try:
             gestio.retira(self.projecte, seguent)
         except (OSError, ValueError) as e:
-            self._error_operacio(_("No s'ha pogut retirar"), e)
+            self._error_operacio(_("No s'ha pogut moure a la paperera"), e)
         self._despres_entre_capitols(capitol, primera, self._amb_enllacos(
             _("«{}» s'ha unit a «{}».").format(seguent.titol, capitol.titol), pla))
         return True
@@ -5696,7 +5696,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         avis = _(" Està tancat (tancat: si).") if isinstance(element, Capitol) and element.tancat else ""
         resposta = QMessageBox.question(
-            self, _("Suprimeix"),
+            self, _("Mou a la paperera"),
             _("Es mourà «{}» ({}) a .paperera/. No s'esborra: s'hi pot recuperar.{}").format(
                 element.titol, element.relatiu, avis
             ),
@@ -5706,7 +5706,7 @@ class FinestraPrincipal(QMainWindow):
         try:
             desti = gestio.retira(self.projecte, element, permet_tancat=True)
         except (OSError, ValueError) as e:
-            self._error_operacio(_("No s'ha pogut retirar"), e)
+            self._error_operacio(_("No s'ha pogut moure a la paperera"), e)
             return False
         obert = element is self.element
         if element is self.consulta.element:
@@ -5731,7 +5731,7 @@ class FinestraPrincipal(QMainWindow):
                 self.b_idioma.hide()
                 self._actualitza_titol()
         self.statusBar().showMessage(
-            _("Retirat a {}").format(desti.relative_to(self.projecte.arrel).as_posix()), 8000
+            _("{} s'ha mogut a {}.").format(element.relatiu, desti.relative_to(self.projecte.arrel).as_posix()), 8000
         )
         return True
 
@@ -6894,7 +6894,7 @@ class FinestraPrincipal(QMainWindow):
     def nova_carpeta_vault(self, carpeta: Path | None = None) -> Path | None:
         """Botó dret → Carpeta nova…: una carpeta buida dins de la carpeta del vault
         seleccionada (o a l'arrel), que queda seleccionada a l'arbre (§19). El nom pot portar
-        subcarpetes (`a/b`). Per esborrar-la, *Suprimeix…*."""
+        subcarpetes (`a/b`). Per treure-la, *Mou a la paperera…*."""
         if self.vault is None or not self.vault.is_dir():
             return None
         carpeta = carpeta or self.vault

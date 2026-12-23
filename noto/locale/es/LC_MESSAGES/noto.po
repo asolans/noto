@@ -1415,7 +1415,7 @@ msgstr[1] "Solo dentro de los {} documentos encontrados antes"
 msgid "Desa la consulta…"
 msgstr "Guardar la consulta…"
 
-#: noto/ui/cerca_projecte.py noto/ui/finestra.py noto/ui/taula.py
+#: noto/ui/cerca_projecte.py noto/ui/taula.py
 msgid "Suprimeix"
 msgstr "Suprimir"
 
@@ -2687,8 +2687,8 @@ msgid "Sincronització"
 msgstr "Sincronización"
 
 #: noto/ui/finestra.py
-msgid "Re&tira la còpia en conflicte a la paperera…"
-msgstr "&Retirar la copia en conflicto a la papelera…"
+msgid "Mou la còpia en conflic&te a la paperera…"
+msgstr "Mover la copia en conflic&to a la papelera…"
 
 #: noto/ui/finestra.py
 msgid "&Surt"
@@ -2956,8 +2956,8 @@ msgid "Mou a&vall"
 msgstr "Mover a&bajo"
 
 #: noto/ui/finestra.py
-msgid "&Suprimeix…"
-msgstr "&Suprimir…"
+msgid "Mou a la pape&rera…"
+msgstr "Mover a la pape&lera…"
 
 #: noto/ui/finestra.py
 msgid "Plantilles"
@@ -3481,6 +3481,10 @@ msgid "No s'ha pogut obrir"
 msgstr "No se ha podido abrir"
 
 #: noto/ui/finestra.py
+msgid "Mou a la paperera"
+msgstr "Mover a la papelera"
+
+#: noto/ui/finestra.py
 msgid ".trash/ del vault"
 msgstr ".trash/ del vault"
 
@@ -3515,8 +3519,8 @@ msgstr[0] "Se ha movido {} elemento a {}."
 msgstr[1] "Se han movido {} elementos a {}."
 
 #: noto/ui/finestra.py
-msgid "No s'ha pogut retirar"
-msgstr "No se ha podido retirar"
+msgid "No s'ha pogut moure a la paperera"
+msgstr "No se ha podido mover a la papelera"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -3732,8 +3736,8 @@ msgid "Còpia de {}, feta per una eina de sincronització"
 msgstr "Copia de {}, hecha por una herramienta de sincronización"
 
 #: noto/ui/finestra.py
-msgid "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, només de lectura: compara-les amb l'original, copia'n el que calgui i retira-les a la paperera."
-msgstr "Una herramienta de sincronización ha dejado copias en conflicto. Están al final del árbol, solo de lectura: compáralas con el original, copia lo que haga falta y retíralas a la papelera."
+msgid "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, només de lectura: compara-les amb l'original, copia'n el que calgui i mou-les a la paperera."
+msgstr "Una herramienta de sincronización ha dejado copias en conflicto. Están al final del árbol, solo de lectura: compáralas con el original, copia lo que haga falta y muévelas a la papelera."
 
 #: noto/ui/finestra.py
 msgid "Aquests fitxers tenen marques de conflicte de git (<<<<<<< ======= >>>>>>>):"
@@ -3749,18 +3753,9 @@ msgid "Ha aparegut una còpia en conflicte de {}: {}"
 msgstr "Ha aparecido una copia en conflicto de {}: {}"
 
 #: noto/ui/finestra.py
-msgid "Retira la còpia en conflicte"
-msgstr "Retirar la copia en conflicto"
-
-#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Es mourà «{}» a .paperera/. Ja n'has passat a «{}» el que calia?"
 msgstr "Se moverá «{}» a .paperera/. ¿Ya has pasado a «{}» lo que hacía falta?"
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "Retirada a {}"
-msgstr "Retirada a {}"
 
 #: noto/ui/finestra.py noto/ui/projectes.py
 msgid "(no es troba)"
@@ -4284,11 +4279,6 @@ msgstr "Se moverá «{}» ({}) a .paperera/. No se borra: se puede recuperar de 
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "Retirat a {}"
-msgstr "Retirado a {}"
-
-#: noto/ui/finestra.py
-#, python-brace-format
 msgid "{}: encara és la de Noto; en editar-la, es copia al projecte"
 msgstr "{}: todavía es la de Noto; al editarla, se copia al proyecto"
 
@@ -4338,10 +4328,6 @@ msgstr "&Mover a…"
 #: noto/ui/finestra.py
 msgid "Crea una &subcarpeta amb els elements…"
 msgstr "Crear una &subcarpeta con los elementos…"
-
-#: noto/ui/finestra.py
-msgid "Mou a la pape&rera…"
-msgstr "Mover a la pape&lera…"
 
 #: noto/ui/finestra.py
 #, python-brace-format

@@ -263,7 +263,7 @@ class Finestra(BaseFinestra):
         self.assertEqual([e.titol for e in ordena(entrades, "cer")], ["Cerca", "Recerca d'aigua"])
         self.assertEqual([e.titol for e in ordena(entrades, "CONCENTRACIO")], ["Mode concentració"])
         titols = [e.titol for e in self.f._entrades_accions()]
-        self.assertNotIn("Retira la còpia en conflicte a la paperera…", titols)
+        self.assertNotIn("Mou la còpia en conflicte a la paperera…", titols)
         self.assertIn("Desa", titols)
 
     def test_ves_a_una_escena(self):
@@ -1461,7 +1461,7 @@ class GestioDelProjecte(BaseFinestra):
         c = self.capitol("10-lorem-ipsum.md")
         self.f.obre_element(c)
         self.assertTrue(self.f.retira_element())
-        self.assertEqual(self.missatges, ["Suprimeix"])
+        self.assertEqual(self.missatges, ["Mou a la paperera"])
         self.assertFalse(c.cami.exists())
         self.assertEqual([p.name[16:] for p in (self.projecte / ".paperera").iterdir() if "lorem" in p.name],
                          ["10-lorem-ipsum.md"])
