@@ -665,6 +665,7 @@ class Editor(QPlainTextEdit):
         self.accio_lectura: QAction | None = None  # llegir el document al panell de consulta
         self.accio_exporta: QAction | None = None  # exportar el document (docx, odt…)
         self.accio_obre_editor: QAction | None = None  # al panell de consulta: el document, a l'editor
+        self.menu_plantilla: QMenu | None = None  # aplicar una plantilla a la fitxa o la nota (§19 quater)
         # El candau (tancar o obrir el capítol, `tancat: si`): l'acció, si el document és un capítol.
         self.accio_candau: Callable[[], QAction | None] | None = None
         # Si torna cert, el menú contextual ofereix portar la selecció al projecte (el document és
@@ -1310,6 +1311,10 @@ class Editor(QPlainTextEdit):
         if sencer:
             menu.addSeparator()
             menu.addActions(sencer)
+        if self.menu_plantilla is not None and self.menu_plantilla.isEnabled() and not self.isReadOnly():
+            if not sencer:
+                menu.addSeparator()
+            menu.addMenu(self.menu_plantilla)
         if self.textCursor().hasSelection() and self.menu_cerca is not None:
             cerca = self.menu_cerca(self.textCursor().selectedText(), menu)
             if cerca is not None:

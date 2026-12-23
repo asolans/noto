@@ -580,7 +580,8 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
   - **A la capçalera**, una clau o un element de llista que només té el títol (`title: {{title}}`, `- {{title}}`) el porta entre cometes si cal (P2): `title: "%Delft"`.
   - Les marques de Templater (`<% … %>`) i les desconegudes es queden com són: no s'executa res.
 - **Fora dels índexs**: les notes de la carpeta de plantilles no surten a la cerca al vault (ni a les consultes), les mencions, les etiquetes, les marques per a mi, les carpetes dinàmiques ni els suggeriments de `[[` (`_textos_del_vault`, `suggeriments_enllac`): porten marques, etiquetes i camps buits que només hi farien soroll. Sí que s'hi resolen els enllaços i es troben amb Ctrl+O, i en moure o canviar el nom d'una nota s'hi reescriuen els enllaços (`_textos_del_vault(plantilles=True)`), com a Obsidian.
-- **Queda per a més endavant**: inserir una plantilla a la nota oberta (com el connector d'Obsidian, ajuntant-ne la capçalera) i una plantilla per defecte per carpeta (les *folder templates* de Templater).
+- **Aplicar-ne una a la nota oberta**: §19 quater.
+- **Queda per a més endavant**: una plantilla per defecte per carpeta (les *folder templates* de Templater).
 
 ## 19 ter. Vault de recerca nou
 
@@ -593,6 +594,20 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
   - `Plantilles/`, amb cinc exemples curts, *Fet*, *Font*, *Lectura*, *Lloc* i *Persona* (`noto/dades/plantilles_vault/<idioma>/`), amb claus de `03 - Recerca amb plantilles.md`. Són notes normals: es canvien, s'esborren o se n'hi afegeixen.
   - `Manuals/` (`noto/nucli/manuals.py`): *Manual de Noto* (l'ajuda de F1, amb les dreceres que hi ha en aquell moment), *Cerques i consultes* (l'apartat de la cerca de la mateixa ajuda, amb les consultes, les carpetes dinàmiques i la taula) i *Recerca amb plantilles* (`noto/dades/manuals/`, una guia de les cinc plantilles; `03 - Recerca amb plantilles.md` explica un sistema més gran, el del vault Holanda, i no s'hi copia). Són notes normals, una còpia de la versió de Noto que diu `versio:`: no es posen al dia soles, i F1 sempre és l'ajuda actual. Surten a les cerques; porten `tipus: manual`, i `tipus<>manual` els en treu.
 - **L'idioma** és el del projecte (P12): en castellà, `Manuales/` i `Plantillas/` amb *Fuente*, *Hecho*, *Lectura*, *Lugar* i *Persona*. Les claus de la capçalera i els valors de `tipus` no es tradueixen; la resta de valors, sí.
+
+## 19 quater. Aplicar una plantilla al document obert
+
+`noto/nucli/aplica_plantilla.py` i `FinestraPrincipal.aplica_plantilla` (2026-12-23, demanat per l'usuari). *Aplica una plantilla*, al menú Projecte i al botó dret de l'editor, amb una fitxa del projecte o una nota del vault oberta (no un capítol, ni una plantilla). A una nota, les plantilles del vault (§19 bis); a una fitxa, les dels grups (§11), del projecte o de fàbrica. Les marques s'omplen com en un document nou. *Fàbula no ho té*, i el que en surt és una fitxa normal.
+
+- **La capçalera se substitueix** per la de la plantilla: claus, ordre i valors. Només es conserven, tal com eren, `id` (P5) i `origen` (§22), que són lligams i no dades. Si la plantilla no porta capçalera, la del document es queda.
+  - Els valors que es perden (també els de les claus que Noto no interpreta) s'ensenyen abans, i cal confirmar-ho. Si no se'n perd cap, no es pregunta.
+  - A una fitxa, si el títol només era a `titol:` i la plantilla no en posa cap, `titol:` hi torna.
+- **El cos es fusiona per seccions** (els títols de l'esquema, §31). Cap línia del document no es perd ni canvia d'ordre.
+  - Una secció de la plantilla ja hi és si el document en té una amb el mateix títol (comparat com als enllaços, §19) dins de la mateixa secció o, si a la plantilla el nom no es repeteix, a qualsevol lloc. El `# títol` del document val encara que no es digui com el fitxer.
+  - Les que falten s'hi posen després de la secció germana anterior de la plantilla (amb les seves subseccions) o, si és la primera, al començament de la secció on van. Les seccions pròpies del document es queden.
+  - El text de la plantilla (una guia, una consulta) només va a les seccions noves i a les que eren buides: on ja hi ha text escrit, no s'hi afegeix.
+  - Un document sense títol agafa el `# títol` de la plantilla, i el text solt del començament hi queda a sota. Una plantilla sense seccions afegeix el seu text al final, si no hi és.
+- Aplicar-la dues vegades dona el mateix que una. Es fa a l'editor, en un sol pas de desfer, i abans se'n desa una instantània del disc (P4).
 
 ## 20. Idees
 

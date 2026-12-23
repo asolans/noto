@@ -64,6 +64,7 @@ from ..nucli import revisio as rv
 from ..nucli import vault as vlt
 from ..nucli import vault_nou
 from ..nucli import plantilles_vault as pv
+from ..nucli import aplica_plantilla
 from ..nucli import suggeriments as sg
 from ..nucli import taula as tl
 from ..nucli import imatges as nucli_imatges
@@ -897,6 +898,13 @@ class FinestraPrincipal(QMainWindow):
             accio("mou_avall", _("Mou a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
             accio("retira", _("Mou a la pape&rera…"), [], self.retira_element, projecte),
         ]
+        # A la fitxa o la nota oberta (§19 quater); també al botó dret de l'editor.
+        self.m_aplica_plantilla = QMenu(_("Aplica una &plantilla"), projecte)
+        self.m_aplica_plantilla.setToolTipsVisible(True)
+        self.m_aplica_plantilla.setEnabled(False)
+        self.m_aplica_plantilla.aboutToShow.connect(self._omple_menu_aplica_plantilla)
+        projecte.insertMenu(self.accions["aparicions"], self.m_aplica_plantilla)
+        self.editor.menu_plantilla = self.m_aplica_plantilla
         projecte.addSection(_("Plantilles"))
         self.m_plantilles = projecte.addMenu(_("Edita la &plantilla"))
         self.m_plantilles.setEnabled(False)
@@ -6864,14 +6872,100 @@ class FinestraPrincipal(QMainWindow):
                                _("La carpeta de plantilles no té cap nota."))
             menu.setToolTipsVisible(True)
             return
+        self._llista_plantilles(submenu, plantilles, "…", lambda c: self.nova_nota_vault(carpeta, plantilla=c))
+
+    def _llista_plantilles(self, submenu: QMenu, plantilles: list, sufix: str, fes) -> None:
+        """Una entrada a `submenu` per plantilla del vault, que crida `fes` amb el camí."""
         menus: dict[tuple[str, ...], QMenu] = {(): submenu}
         for p in plantilles:
             for i in range(1, len(p.parts) + 1):
                 if p.parts[:i] not in menus:
                     menus[p.parts[:i]] = menus[p.parts[:i - 1]].addMenu(p.parts[i - 1].replace("&", "&&"))
-            a = menus[p.parts].addAction(p.nom.replace("&", "&&") + "…",
-                                         lambda c=p.cami: self.nova_nota_vault(carpeta, plantilla=c))
+            a = menus[p.parts].addAction(p.nom.replace("&", "&&") + sufix, lambda c=p.cami: fes(c))
             a.setToolTip(p.cami.relative_to(self.vault).as_posix())
+
+    # -- aplicar una plantilla a la fitxa o la nota oberta (§19 quater)
+
+    def _pot_aplicar_plantilla(self) -> bool:
+        """Amb una fitxa del projecte o una nota del vault a l'editor, que no sigui una plantilla."""
+        e = self.element
+        if e is None or e.nomes_lectura or self.a_la_pi():
+            return False
+        if isinstance(e, vlt.NotaVault):
+            return not pv.es_dins(e.cami, self.carpeta_plantilles_vault())
+        return isinstance(e, Fitxa) and e.grup != PLANTILLES
+
+    def _omple_menu_aplica_plantilla(self) -> None:
+        """Les plantilles que hi van: a una nota, les del vault; a una fitxa, les dels grups."""
+        menu = self.m_aplica_plantilla
+        menu.clear()
+        if not self._pot_aplicar_plantilla():
+            return
+        if isinstance(self.element, vlt.NotaVault):
+            self._llista_plantilles(menu, pv.llista(self.carpeta_plantilles_vault()), "", self.aplica_plantilla)
+        else:
+            for grup in self.grups_amb_plantilla():
+                if grup != MANUSCRIT and gestio.te_plantilla(self.projecte, grup):
+                    menu.addAction(self.nom_plantilla(grup), lambda g=grup: self.aplica_plantilla(g))
+        if menu.isEmpty():
+            menu.addAction(_("(cap plantilla)")).setEnabled(False)
+
+    def aplica_plantilla(self, plantilla: "Path | str") -> bool:
+        """Aplica una plantilla al document obert: un grup del projecte (una fitxa) o el fitxer
+        d'una plantilla del vault (una nota). La capçalera passa a ser la de la plantilla i el
+        cos s'hi fusiona, a l'editor i en un sol pas de desfer. Si es perden valors de la
+        capçalera, abans es pregunta."""
+        if not self._pot_aplicar_plantilla() or self.editor.isReadOnly():
+            return False
+        e = self.element
+        es_nota = isinstance(e, vlt.NotaVault)
+        titol = e.cami.stem if es_nota else e.titol
+        try:
+            if es_nota:
+                nom = Path(plantilla).stem
+                format_data, format_hora = pv.formats(self.vault)
+                text_plantilla = pv.aplica(
+                    fitxer.llegeix(plantilla).text.replace("\r\n", "\n"), titol, format_data=format_data,
+                    format_hora=format_hora, llengua=gestio.codi_idioma(self.projecte.idioma) or "ca")
+            else:
+                nom = self.nom_plantilla(plantilla)
+                text_plantilla = gestio.text_plantilla(self.projecte, plantilla, titol)
+        except (OSError, UnicodeDecodeError) as err:
+            QMessageBox.warning(self, _("No s'ha pogut llegir la plantilla"), str(err))
+            return False
+        if text_plantilla is None:
+            return False
+        vell = self.editor.text_cru()
+        resultat = aplica_plantilla.aplica(vell, text_plantilla, titol, posa_titol=not es_nota)
+        if resultat.text == vell:
+            self.statusBar().showMessage(_("El document ja segueix la plantilla «{}».").format(nom), 5000)
+            return False
+        if resultat.perduts and not self.pregunta_aplica_plantilla(nom, resultat.perduts):
+            return False
+        try:  # P4: com era al disc, a més del Ctrl+Z
+            if e.cami.is_file():
+                versions.desa(e.arrel, e.relatiu, e.cami.read_bytes())
+        except OSError as err:
+            QMessageBox.warning(self, _("No s'ha pogut desar la instantània"), str(err))
+            return False
+        self.mostra_editor()
+        self._substitueix_text(resultat.text)
+        self.statusBar().showMessage(ngettext(
+            "Plantilla «{}» aplicada: {} secció afegida (Ctrl+Z ho desfà).",
+            "Plantilla «{}» aplicada: {} seccions afegides (Ctrl+Z ho desfà).",
+            resultat.seccions).format(nom, resultat.seccions), 8000)
+        return True
+
+    def pregunta_aplica_plantilla(self, nom: str, perduts: list[tuple[str, str]]) -> bool:
+        """La capçalera té valors que la plantilla no conserva: quins, i si es continua."""
+        def curt(valor: str) -> str:
+            return valor if len(valor) <= 80 else valor[:79] + "…"
+        text = _("La capçalera serà la de la plantilla «{}», i aquests valors es perdran:").format(nom)
+        text += "\n\n" + "\n".join(f"• {clau}: {curt(valor)}" for clau, valor in perduts[:15])
+        if len(perduts) > 15:
+            text += "\n" + _("… i {} més").format(len(perduts) - 15)
+        text += "\n\n" + _("El text no es perd. Vols aplicar-la?")
+        return QMessageBox.question(self, _("Aplica una plantilla"), text) == QMessageBox.StandardButton.Yes
 
     def posa_carpeta_plantilles(self, carpeta: Path | None) -> None:
         """Botó dret sobre una carpeta del vault → *Carpeta de plantilles*: la fa servir (o, amb
@@ -8502,6 +8596,7 @@ class FinestraPrincipal(QMainWindow):
             ancestres, desti = self.ruta(self.element)
             self.barra_document.posa_titol(self.element.titol, self.element.relatiu, ancestres, desti)
         self.barra_document.mostra_accions(self.element is not None)
+        self.m_aplica_plantilla.setEnabled(self._pot_aplicar_plantilla())
         self.boto_nou.setVisible(self.projecte is not None and self.element is None)
         modificat = self.element is not None and self.editor.document().isModified()
         if self.element is not None:

@@ -1522,6 +1522,32 @@ class GestioDelProjecte(BaseFinestra):
         f = self.f.nova_fitxa()
         self.assertTrue(f.cami.read_text(encoding="utf-8").endswith("## Notes\n"))
 
+    def test_aplica_una_plantilla_a_la_fitxa_oberta(self):
+        """§19 quater: les dels grups; l'id es conserva i sense valors perduts no es pregunta."""
+        self.titols = ["Joan Mas"]
+        self.f.demana_grup = lambda grups, actual: "notes"
+        self.f.arbre.setCurrentItem(None)
+        fitxa = self.f.nova_fitxa()
+        self.assertTrue(self.f.m_aplica_plantilla.isEnabled())
+        self.assertIn(self.f.m_aplica_plantilla.menuAction(),
+                      self.f.editor.menu_contextual(self.f.editor.rect().center()).actions())
+        self.f._omple_menu_aplica_plantilla()
+        self.assertEqual([a.text() for a in self.f.m_aplica_plantilla.actions()],
+                         ["Personatge", "Lloc", "Nota", "Idea"])
+        id_ = fitxa.capcalera.text_de("id")
+        perduts = []
+        self.f.pregunta_aplica_plantilla = lambda nom, p: perduts.extend(c for c, _v in p) or True
+        self.assertTrue(self.f.aplica_plantilla("personatges"))
+        self.assertEqual(perduts, ["tipus", "creada"])
+        self.assertTrue(self.f.desa())
+        text = fitxa.cami.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith(f"---\nid: {id_}\ntipus: personatge\n"), text)
+        self.assertEqual(text.count("# Joan Mas\n"), 1)
+        self.assertIn("## Relacions", text)
+        self.assertFalse(self.f.aplica_plantilla("personatges"))  # ja la segueix
+        self.f.obre_element(self.f.projecte.capitols[0])  # un capítol, no
+        self.assertFalse(self.f.m_aplica_plantilla.isEnabled())
+
     def test_barra_eines(self):
         ids = list(self.f.botons_barra)
         self.assertEqual(ids[0], "arbre")  # els laterals, a cada extrem
@@ -8276,6 +8302,38 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.f.vaults.plantilles(self.f.projecte.arrel), "")
         self.assertIsNone(self.f.carpeta_plantilles_vault())
         self.assertFalse(self.item("Plantilles").font(0).italic())
+
+    def test_aplica_una_plantilla_a_la_nota_oberta(self):
+        """§19 quater: les del vault; la capçalera se substitueix i el cos s'hi fusiona."""
+        (self.vault / "Plantilles/Món").mkdir(parents=True)
+        (self.vault / "Plantilles/Món/Persona.md").write_text(
+            "---\ntipus: persona\ntags: []\n---\n\n# {{title}}\n\n## Fonts\n", encoding="utf-8", newline="\n")
+        cami = self.vault / "Fonts/Carel.md"
+        cami.write_text("---\ntags: [pintor]\n---\nPintor.\n", encoding="utf-8", newline="\n")
+        self.f._refresca_arbre()
+        self.f.posa_carpeta_plantilles(self.vault / "Plantilles")
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(cami)))
+        menu = self.f.m_aplica_plantilla
+        self.assertTrue(menu.isEnabled())
+        self.f._omple_menu_aplica_plantilla()
+        self.assertEqual(self.textos(menu), ["Món"])
+        persona = submenus(menu)[menu.actions()[0]].actions()[0]
+        self.assertEqual(persona.text(), "Persona")
+        preguntes = []
+        self.f.pregunta_aplica_plantilla = lambda nom, perduts: preguntes.append((nom, perduts))
+        abans = self.f.editor.text_cru()
+        persona.trigger()  # es diu que no
+        self.assertEqual(self.f.editor.text_cru(), abans)
+        self.assertEqual(preguntes, [("Persona", [("tags", "pintor")])])
+        self.f.pregunta_aplica_plantilla = lambda *a: True
+        persona.trigger()
+        self.assertEqual(self.f.editor.text_cru(),
+                         "---\ntipus: persona\ntags: []\n---\n\n# Carel\n\nPintor.\n\n## Fonts\n")
+        self.f.editor.undo()  # un sol pas
+        self.assertEqual(self.f.editor.text_cru(), abans)
+        # Sobre una plantilla no n'hi ha.
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Plantilles/Món/Persona.md"))
+        self.assertFalse(menu.isEnabled())
 
     def test_la_carpeta_de_plantilles_d_obsidian(self):
         (self.vault / ".obsidian").mkdir()

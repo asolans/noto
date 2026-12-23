@@ -667,6 +667,13 @@ nota), `{{date}}` i `{{time}}` (amb el format que tingui Obsidian), `{{date:DD/M
 `{{time:HH:mm}}` (amb el que s'hi escrigui). També `{{titol}}` i `{{data}}`. Les de Templater
 (`<% … %>`) no s'executen: es queden tal com són.
 
+Per aplicar una plantilla a un document que ja té text, obre'l i tria *Aplica una plantilla* (botó
+dret a l'editor, o menú *Projecte*): a una nota del vault, les del vault; a una fitxa del projecte,
+les de personatge, lloc, nota… La capçalera passa a ser la de la plantilla (només se'n conserven
+`id` i `origen`); si s'hi han de perdre valors, Noto te'ls ensenya i ho pregunta abans. El text no es
+perd: s'hi afegeixen, al seu lloc, les seccions de la plantilla que falten, i les teves es queden.
+Ctrl+Z ho desfà, i a *Versions anteriors* hi ha el document d'abans.
+
 Les plantilles no surten a la cerca, les mencions, les etiquetes, les marques per a mi, les
 carpetes dinàmiques ni els suggeriments de `[[`, perquè no hi facin soroll.
 

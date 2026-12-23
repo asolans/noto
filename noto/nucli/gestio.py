@@ -207,6 +207,20 @@ def _plantilla(p: Projecte, grup: str) -> str | None:
     return plantilla_de_fabrica(grup, p.idioma)
 
 
+def te_plantilla(p: Projecte, grup: str) -> bool:
+    """Si el grup té plantilla, del projecte o de fàbrica."""
+    return cami_plantilla(p, grup).is_file() or plantilla_de_fabrica(grup, p.idioma) is not None
+
+
+def text_plantilla(p: Projecte, grup: str, titol: str, avui: str | None = None) -> str | None:
+    """La plantilla del grup amb les marques canviades, per aplicar-la a una fitxa que ja hi és
+    (`aplica_plantilla`), o None si el grup no en té. Sempre amb `\\n`."""
+    plantilla = _plantilla(p, grup)
+    if plantilla is None:
+        return None
+    return _omple(plantilla.replace("\r\n", "\n"), titol, avui or date.today().isoformat())
+
+
 def prepara_plantilla(p: Projecte, grup: str) -> Path:
     """La plantilla del grup al projecte, per editar-la. Si no hi és, es crea a partir de la de
     fàbrica (o de la que fa servir Noto quan no n'hi ha cap). Mai no se sobreescriu."""

@@ -102,7 +102,7 @@ Els camps que s'agrupen o es comparen tenen una llista de valors. Una paraula, s
 | `genere` (Font) | llibre · article · capitol · tesi · web · cataleg |
 | `genere` (Document) | carta · informe · cronica · contracte · inventari · testament · sermo · pamflet · registre |
 | `genere` (Imatge) | pintura · gravat · mapa · planol · dibuix · objecte |
-| `genere` (Esdeveniment) | setge · batalla · tractat · moti · revolta · epidemia · inundacio · festa · execucio · viatge |
+| `genere` (Esdeveniment) | setge · batalla · tractat · moti · revolta · epidemia · inundacio · catastrofe · festa · execucio · viatge · etapa |
 | `genere` (Lloc) | ciutat · poble · fortalesa · edifici · carrer · canal · riu · regio · cami |
 | `genere` (Llicència) | invencio · compressio · desplacament · anacronisme · personatge-compost · omissio |
 | `ambit` (Vida material) | vestit · menjar · beguda · moneda · arma · eina · casa · moble · ofici · costum · salut · transport · escriptura · llum |
@@ -229,6 +229,8 @@ Tot el que no ve d'una font del vault porta `[?]`. Ara són 16 notes de recerca:
 2. El nom és el títol de la nota (A7).
 3. Noto omple `{{title}}` i `{{date}}` i obre la nota amb el cursor al final.
 4. Es posen la capçalera i el que se sap. **Les seccions buides es deixen**: són el que falta.
+
+Si la nota ja existeix i no segueix cap plantilla, o n'ha de seguir una altra: s'obre i, botó dret a l'editor → *Aplica una plantilla*. La capçalera passa a ser la de la plantilla (Noto avisa dels valors que es perdran), i al text s'hi afegeixen les seccions que falten.
 
 La nota va a la carpeta on s'ha fet clic. Feta a una altra carpeta, es mou arrossegant-la a l'arbre: Noto reescriu els enllaços que hi porten.
 
@@ -402,6 +404,7 @@ El fet porta la versió que guanya (`certesa: segura`, `font: "[[Israel 1990]]"`
 - `naixement` i `mort` en forma de data: Noto en calcula l'edat i *Porta al projecte* les passa a la fitxa del personatge.
 - **A l'època del relat** és la secció que importa en escriure: quina edat té, què fa, què vol el 1625.
 - **Què en diuen les fonts**: com el veu cadascuna. A *Nassau, Maurits van*, Parker el diu «el temible caudillo enemigo»; Israel diu que als anys 1620 la seva autoritat ja s'erosionava.
+- Si la persona és al centre del relat i la biografia creix, es reparteix en notes (B5 bis).
 - No cal una Persona per a cada nom. Se'n fa una quan surt en dues notes o més o pot ser un personatge. Luis de Velasco, de moment, només és a *Spinola rep el comandament suprem el 1603*.
 
 **Portar-la al projecte**: botó dret sobre la nota → *Porta al projecte…*. Com que és a `Persones/`, Noto proposa el grup `personatges`.
@@ -411,6 +414,85 @@ El personatge és una còpia i pot allunyar-se de la història, però no perd la
 - Amb el personatge obert, el panell de metadades (F9) diu *Recerca: Spinola, Ambrogio*. Un clic mostra la Persona al costat del que s'escriu.
 - Les mencions del personatge (Ctrl+Alt+B) tenen el grup *A través de la recerca*: els fets, les lectures i les guies que enllacen la Persona amb el camp `persones` o al text.
 - Des de la Persona, el botó dret → *Obre «Ambrogio Spinola», del projecte*.
+
+### B5 bis. Una persona central: la biografia repartida
+
+La plantilla Persona fa per a gairebé tothom. Quan la vida d'algú és al centre del relat i se'n sap molt, un sol document no va bé: `data`, `certesa` i `font` valen per a tota la nota, i una biografia té moltes dates, certeses i fonts. Les consultes no hi poden entrar. Llavors la Persona es queda curta i fa de portal, i la vida es reparteix.
+
+L'exemple és Carel Fabritius. Les notes són possibles, no notes del vault, i les dates són de memòria: `[?]`.
+
+| Què | Nota | Exemple |
+|---|---|---|
+| Qui és, en una o dues pàgines | Persona | *Fabritius, Carel* |
+| Un període de la vida | Esdeveniment, amb `genere: etapa` | *Fabritius a Delft* |
+| Una dada amb font | Fet | *Fabritius entra al gremi de Delft el 1652* |
+| Un episodi que no és només seu | Esdeveniment | *Explosió del polvorí de Delft* |
+| Un quadre | Imatge | *Fabritius, La cadernera* |
+| Algú amb pes propi | Persona | *Rembrandt* |
+| Una qüestió per entendre | Tema | *Què aprèn Fabritius de Rembrandt i què en deixa* |
+| Una dada que falta | Pregunta | *Va conèixer Fabritius Vermeer* |
+
+**La Persona.** A *Biografia*, una línia per etapa, amb l'enllaç; la resta de seccions, com sempre (B5):
+
+```markdown
+## Biografia
+
+- 1622-1641 — Infantesa i ofici — [[Fabritius a Middenbeemster]]
+- 1641-1643 — Aprenentatge a Amsterdam — [[Fabritius al taller de Rembrandt]]
+- 1643-1650 — Vidu, torna al poble — [[Fabritius torna a Middenbeemster]]
+- 1650-1654 — Els anys de Delft — [[Fabritius a Delft]]
+- 1654-10-12 — Mor — [[Explosió del polvorí de Delft]]
+```
+
+**Les etapes.** Es fan amb la plantilla Esdeveniment. Expliquen el fil, que els fets sols no donen, i enllacen els fets:
+
+```yaml
+tipus: esdeveniment
+genere: etapa
+data: 1650
+data_fi: 1654-10-12
+certesa: probable
+llocs: ["[[Delft]]"]
+persones: ["[[Fabritius, Carel]]"]
+```
+
+**On van.** Les etapes, a `Esdeveniments/`, com totes les notes d'aquest tipus, en una subcarpeta amb el nom de la Persona:
+
+```
+Persones/
+  Fabritius, Carel.md
+Esdeveniments/
+  Explosió del polvorí de Delft.md
+  Fabritius, Carel/
+    Fabritius a Middenbeemster.md
+    Fabritius al taller de Rembrandt.md
+    Fabritius torna a Middenbeemster.md
+    Fabritius a Delft.md
+```
+
+- L'explosió queda fora de la subcarpeta: és de tota la ciutat, no només seva.
+- Els fets i les imatges van a `Fets/` i `Iconografia/`, sense subcarpeta per persona. Un fet sovint és de dues persones alhora, i el camp `persones` ja els aplega.
+- A l'arbre, les etapes surten per ordre alfabètic. L'ordre cronològic el donen la *Biografia* de la Persona i les consultes.
+
+**El camp `persones` ho lliga tot.** El porten les etapes, els fets, els esdeveniments i les imatges. La cronologia de la vida no es manté a mà, sinó que és una consulta:
+
+| Per veure | Consulta |
+|---|---|
+| La vida sencera, ordenada per `camp:data` | `persones="Fabritius, Carel" AND data:*` |
+| Només les etapes | `persones="Fabritius, Carel" AND genere=etapa` |
+| Els fets que encara no he fet servir | `tipus=fet AND persones="Fabritius, Carel" AND utilitzada<>si` |
+| El que no és segur | `persones="Fabritius, Carel" AND certesa<>segura` |
+
+El Tema i la Pregunta no tenen `persones`: enllacen la Persona al text, i es troben amb les seves mencions (Ctrl+Alt+B).
+
+Perquè no es descontroli:
+
+- **Una dada viu en un sol lloc.** Si té un Fet, l'etapa hi enllaça i no la repeteix.
+- **No tot ha de ser un Fet.** Un detall que no es buscarà mai sol es queda al text de l'etapa, amb la pàgina de la font.
+- **Es parteix quan cal, no abans.** Es comença amb la Persona sola. Quan un apartat passa d'una pàgina, o se'n volen datar les parts, es torna nota.
+- **El que és inventat no hi entra.** Va al personatge del projecte o, si contradiu el que se sap, a una Llicència (B8).
+
+**Si la biografia ja és escrita**, no cal partir-la de cop. Si és d'un altre autor, és una Font, amb les seves Lectures; si és pròpia, es deixa a l'`Inbox/`. Les notes se'n treuen a mesura que el relat les demana.
 
 ### B6. Llocs
 

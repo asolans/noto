@@ -2960,6 +2960,10 @@ msgid "Mou a la pape&rera…"
 msgstr "Mover a la pape&lera…"
 
 #: noto/ui/finestra.py
+msgid "Aplica una &plantilla"
+msgstr "Aplica una &plantilla"
+
+#: noto/ui/finestra.py
 msgid "Plantilles"
 msgstr "Plantillas"
 
@@ -4558,6 +4562,35 @@ msgstr "Ninguna carpeta del vault es la de plantillas: botón derecho sobre una 
 #: noto/ui/finestra.py
 msgid "La carpeta de plantilles no té cap nota."
 msgstr "La carpeta de plantillas no tiene ninguna nota."
+
+#: noto/ui/finestra.py
+msgid "(cap plantilla)"
+msgstr "(ninguna plantilla)"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "El document ja segueix la plantilla «{}»."
+msgstr "El documento ya sigue la plantilla «{}»."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Plantilla «{}» aplicada: {} secció afegida (Ctrl+Z ho desfà)."
+msgid_plural "Plantilla «{}» aplicada: {} seccions afegides (Ctrl+Z ho desfà)."
+msgstr[0] "Plantilla «{}» aplicada: {} sección añadida (Ctrl+Z lo deshace)."
+msgstr[1] "Plantilla «{}» aplicada: {} secciones añadidas (Ctrl+Z lo deshace)."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La capçalera serà la de la plantilla «{}», i aquests valors es perdran:"
+msgstr "La cabecera será la de la plantilla «{}», y estos valores se perderán:"
+
+#: noto/ui/finestra.py
+msgid "El text no es perd. Vols aplicar-la?"
+msgstr "El texto no se pierde. ¿Quieres aplicarla?"
+
+#: noto/ui/finestra.py
+msgid "Aplica una plantilla"
+msgstr "Aplica una plantilla"
 
 #: noto/ui/finestra.py
 #, python-brace-format
