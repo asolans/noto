@@ -496,6 +496,8 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - Intro o un doble clic en una fila abre el documento (una escena, en su sitio). Ctrl+Alt+Y
   vuelve a la tabla, tal como estaba.
 - En el manuscrito, *Por escenas* hace una fila por escena.
+- El botón de la lupa pasa la consulta a la búsqueda, que muestra dónde sale dentro del texto;
+  en la búsqueda, el botón de la tabla hace el camino contrario.
 - **★ → Guardar la tabla…** la guarda con un nombre: la consulta, las columnas y el orden.
 
 La tabla solo lee: para cambiar un campo, se abre el documento.

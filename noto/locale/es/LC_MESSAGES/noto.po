@@ -1321,6 +1321,10 @@ msgid "Consultes desades"
 msgstr "Consultas guardadas"
 
 #: noto/ui/cerca_projecte.py
+msgid "Mostra-ho en una taula"
+msgstr "Mostrarlo en una tabla"
+
+#: noto/ui/cerca_projecte.py
 msgid "Torna a cercar a tot arreu"
 msgstr "Vuelve a buscar en todas partes"
 
@@ -4542,6 +4546,15 @@ msgid "No s'ha canviat: {}"
 msgstr "No se ha cambiado: {}"
 
 #: noto/ui/finestra.py
+msgid "La taula no fa servir «Refina» ni les opcions de majúscules, accents i paraula sencera: hi pot haver més documents que a la cerca."
+msgstr "La tabla no usa «Refinar» ni las opciones de mayúsculas, acentos y palabra completa: puede haber más documentos que en la búsqueda."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La cerca és a tot el vault, no només a la carpeta «{}»."
+msgstr "La búsqueda es en todo el vault, no solo en la carpeta «{}»."
+
+#: noto/ui/finestra.py
 msgid "&Estat"
 msgstr "&Estado"
 
@@ -5819,6 +5832,10 @@ msgstr "En el manuscrito, una fila por escena, con los campos que heredan del ca
 #: noto/ui/taula.py
 msgid "Taules desades"
 msgstr "Tablas guardadas"
+
+#: noto/ui/taula.py
+msgid "Mostra-ho a la cerca"
+msgstr "Mostrarlo en la búsqueda"
 
 #: noto/ui/taula.py
 msgid "Afegeix una columna…"

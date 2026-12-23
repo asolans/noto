@@ -82,6 +82,7 @@ class ModelTaula(QAbstractTableModel):
 
 class TaulaResultats(QWidget):
     obre = Signal(object, object)  # el document i on comença l'escena (o None)
+    a_la_cerca = Signal()  # la mateixa consulta, a la cerca a tot el projecte
 
     def __init__(self, preparats: Preparats | None = None, parent=None):
         super().__init__(parent)
@@ -118,9 +119,12 @@ class TaulaResultats(QWidget):
         self.b_desades.setMenu(self.menu_desades)
         self.b_refes = QToolButton(text="↻", autoRaise=True, toolTip=_("Torna a mirar els documents"))
         self.b_refes.clicked.connect(lambda: self.refes(rellegeix=True))
+        self.b_cerca = QToolButton(autoRaise=True, toolTip=_("Mostra-ho a la cerca"))  # la icona, la finestra
+        self.b_cerca.setEnabled(False)
+        self.b_cerca.clicked.connect(self.a_la_cerca)
         dalt = QHBoxLayout()
         dalt.addWidget(self.consulta, 1)
-        for w in (self.ambit, self.escenes, self.b_desades, self.b_refes):
+        for w in (self.ambit, self.escenes, self.b_cerca, self.b_desades, self.b_refes):
             dalt.addWidget(w)
         self.columnes = CampLlista(_("Afegeix una columna…"), suggereix=True)
         self.columnes.setToolTip(_("Els camps de la capçalera que fan de columna"))
@@ -247,6 +251,7 @@ class TaulaResultats(QWidget):
         self.ordre, self.descendent = None, False
         self._amplades.clear()
         self.esperant = False
+        self.b_cerca.setEnabled(False)
         self.taula = tl.Taula([])
         self.resum.clear()
         self._mostra()
@@ -263,6 +268,7 @@ class TaulaResultats(QWidget):
         self.escenes.setEnabled(self.ambit.currentData() in (cp.TOT, cp.MANUSCRIT))
         consulta = self.consulta.text().strip()
         textos = self.font_textos(self.ambit.currentData(), rellegeix, bool(consulta)) if self.font_textos else []
+        self.b_cerca.setEnabled(bool(consulta))
         self.esperant = textos is None
         if textos is None:
             self.taula = tl.Taula(self.noms_columnes())
@@ -341,6 +347,17 @@ class TaulaResultats(QWidget):
                 if self.vault is not None and clau.is_relative_to(self.vault) else str(clau)
         return getattr(clau, "relatiu", str(clau))
 
+    def posa_consulta(self, consulta: str, ambit: str, escenes: bool) -> None:
+        """La consulta de la cerca a tot el projecte, amb les columnes que hi hagi (sense refer
+        la taula: ho fa qui la mostra)."""
+        for w in (self.consulta, self.escenes):
+            w.blockSignals(True)
+        self.consulta.setText(consulta)
+        self.escenes.setChecked(escenes)
+        for w in (self.consulta, self.escenes):
+            w.blockSignals(False)
+        self.posa_ambit(ambit)
+
     # -- columnes i ordre
 
     def posa_columnes(self, noms: list[str]) -> None:
@@ -406,13 +423,7 @@ class TaulaResultats(QWidget):
         return True
 
     def aplica_taula(self, t: tl.TaulaDesada) -> None:
-        for w in (self.consulta, self.escenes):
-            w.blockSignals(True)
-        self.consulta.setText(t.consulta)
-        self.posa_ambit(t.ambit)
-        self.escenes.setChecked(t.escenes)
-        for w in (self.consulta, self.escenes):
-            w.blockSignals(False)
+        self.posa_consulta(t.consulta, t.ambit, t.escenes)
         self._proposades = False
         self.columnes.setText(", ".join(t.columnes))
         self.ordre, self.descendent = t.ordre, t.descendent

@@ -484,6 +484,8 @@ la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els d
 - Retorn o un doble clic a una fila obre el document (una escena, al seu lloc). Ctrl+Alt+Y
   torna a la taula, tal com era.
 - Al manuscrit, *Per escenes* fa una fila per escena.
+- El botó de la lupa passa la consulta a la cerca, que ensenya on surt dins del text; a la
+  cerca, el botó de la taula fa el camí contrari.
 - **★ → Desa la taula…** la desa amb un nom: la consulta, les columnes i l'ordre.
 
 La taula només llegeix: per canviar un camp, s'obre el document.

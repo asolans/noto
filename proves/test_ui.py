@@ -8251,6 +8251,35 @@ class TaulaUI(BaseVault):
         self.assertEqual(self.t.noms_columnes(), ["data", "llocs", "autor"])
         self.assertEqual(entrada.text(), "")
 
+    def test_de_la_cerca_a_la_taula_i_al_reves(self):
+        from noto.nucli import cerca_projecte as cp
+        c = self.f.cerca_projecte
+        trobats = lambda: sorted(d.clau.stem for d in c.resultat.documents)  # noqa: E731
+        self.assertFalse(self.t.b_cerca.isEnabled())
+        self.assertFalse(c.b_taula.isEnabled())
+        self.assertFalse(self.t.b_cerca.icon().isNull() or c.b_taula.icon().isNull())
+        self.fets()
+        c.paraula.setChecked(True)  # la taula no ho té: la cerca ha de donar el mateix
+        c.dins = set()
+        self.t.b_cerca.click()
+        self.assertTrue(self.f.taula_visible())
+        self.assertIs(self.f.esquerra.currentWidget(), c)
+        self.assertEqual((c.cerca.text(), c.ambit.currentData(), c.dins), ("tipus=fet", cp.VAULT, None))
+        self.assertFalse(c.paraula.isChecked())
+        self.assertEqual(trobats(), sorted(self.files()))
+        # I de la cerca a la taula, que conserva les columnes.
+        self.f.a_taula.trigger()
+        c.cerca.setText("tipus=fet AND llocs=Breda")
+        c.b_taula.click()
+        self.assertTrue(self.f.taula_visible())
+        self.assertEqual((self.files(), self.t.noms_columnes()), (["Setge"], ["data", "llocs"]))
+        # La cerca no té l'àmbit d'una carpeta: es diu.
+        self.t.posa_ambit("carpeta:Fonts")
+        self.t.refes()
+        self.t.b_cerca.click()
+        self.assertEqual(c.ambit.currentData(), cp.VAULT)
+        self.assertIn("«Fonts»", self.f.statusBar().currentMessage())
+
     def test_a_la_carpeta(self):
         from noto.nucli import cerca_projecte as cp
         text = "---\ntipus: fet\n---\n"

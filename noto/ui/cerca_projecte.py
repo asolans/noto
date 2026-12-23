@@ -104,6 +104,7 @@ class PanellCercaProjecte(QWidget):
     tanca = Signal()
     # consulta, opcions, per què se substitueix, àmbit: la finestra pregunta i ho fa
     substitueix = Signal(str, object, str, str)
+    a_la_taula = Signal()  # la mateixa consulta, a la taula de resultats (§16 quater)
 
     def __init__(self, parent=None, preparats=None):
         """`preparats`: els textos preparats que es comparteixen (`nucli/preparat.py`)."""
@@ -190,6 +191,11 @@ class PanellCercaProjecte(QWidget):
         eines.addWidget(self.ordre, 1)
         eines.addWidget(self.b_descendent)
         eines.addWidget(self.b_refina)
+        self.b_taula = QToolButton(autoRaise=True, toolTip=_("Mostra-ho en una taula"))  # la icona, la finestra
+        self.b_taula.setEnabled(False)
+        self.b_taula.clicked.connect(self.a_la_taula)
+        self.cerca.textChanged.connect(lambda t: self.b_taula.setEnabled(bool(t.strip())))
+        eines.addWidget(self.b_taula)
         eines.addWidget(self.b_desades)
         self.etiqueta_dins = QLabel()
         self.etiqueta_dins.setWordWrap(True)
@@ -300,6 +306,7 @@ class PanellCercaProjecte(QWidget):
             self.cerca.blockSignals(True)
             self.cerca.setText(text)
             self.cerca.blockSignals(False)
+            self.b_taula.setEnabled(bool(text.strip()))
         if substitueix:
             self.mostra_substitucio(True)
         casella = self.substitucio if substitueix and self.cerca.text() else self.cerca
@@ -458,6 +465,18 @@ class PanellCercaProjecte(QWidget):
         self._fila_dins.hide()
         self.refes()
 
+    def posa_consulta(self, consulta: str, ambit: str, escenes: bool) -> None:
+        """La consulta de la taula de resultats: ha de trobar el mateix que allà, i per això
+        sense «Refina» ni les opcions que la taula no té."""
+        self.dins = None
+        self._fila_dins.hide()
+        for w, valor in ((self.majuscules, False), (self.accents, False), (self.paraula, False),
+                         (self.escenes, escenes)):
+            w.blockSignals(True)
+            w.setChecked(valor)
+            w.blockSignals(False)
+        self.comenca(consulta, ambit=ambit)
+
     # -- consultes desades (fase 3)
 
     def desades(self) -> list[cp.ConsultaDesada]:
@@ -512,6 +531,7 @@ class PanellCercaProjecte(QWidget):
         self.paraula.setChecked(c.paraula)
         self.escenes.setChecked(c.escenes)
         self.cerca.setText(c.consulta)
+        self.b_taula.setEnabled(bool(c.consulta.strip()))
         for w in (self.ambit, self.majuscules, self.accents, self.paraula, self.escenes, self.cerca):
             w.blockSignals(False)
         self.posa_ordre(c.ordre, c.descendent)  # també torna a cercar

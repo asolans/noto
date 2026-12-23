@@ -489,6 +489,8 @@ class FinestraPrincipal(QMainWindow):
         self.taula = TaulaResultats(self._preparats)
         self.taula.font_textos = self._textos_per_la_taula
         self.taula.obre.connect(self._obre_de_carpeta)
+        self.taula.a_la_cerca.connect(self.taula_a_la_cerca)
+        self.cerca_projecte.a_la_taula.connect(self.cerca_a_la_taula)
         self.taula.llegeix_desades = \
             lambda: self.posicions.taules(self.projecte.arrel) if self.projecte is not None else []
         self.taula.escriu_desades = \
@@ -1200,6 +1202,9 @@ class FinestraPrincipal(QMainWindow):
                 a.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
         if not hasattr(self, "botons_barra"):
             return
+        # De la cerca a la taula de resultats, i al revés.
+        for boto, nom in ((self.cerca_projecte.b_taula, "taula"), (self.taula.b_cerca, "cerca_projecte")):
+            boto.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
         # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
         # El color del text, perquè el marc té el fons del text; premut, el botó té el fons
         # dels botons i la icona, el seu color (a WordPerfect, el text és blau i els botons, grisos).
@@ -7168,6 +7173,27 @@ class FinestraPrincipal(QMainWindow):
             self.mostra_outliner(False)
         elif self.taula_visible():
             self.mostra_taula(False)
+
+    def cerca_a_la_taula(self) -> None:
+        """Botó de la cerca: la mateixa consulta, a la taula. El que la taula no té, es diu."""
+        c = self.cerca_projecte
+        o = c.opcions()
+        self.taula.posa_consulta(c.cerca.text().strip(), c.ambit.currentData(), o.escenes)
+        self.mostra_taula(True)
+        if o.majuscules or o.accents or o.paraula or c.dins is not None:
+            self.statusBar().showMessage(_("La taula no fa servir «Refina» ni les opcions de majúscules, accents i "
+                                           "paraula sencera: hi pot haver més documents que a la cerca."), 8000)
+
+    def taula_a_la_cerca(self) -> None:
+        """Botó de la taula: la mateixa consulta, a la cerca (la taula es queda on és)."""
+        t = self.taula
+        ambit = t.ambit.currentData()
+        carpeta = tl.carpeta_de(ambit)
+        consulta = t.consulta.text().strip()
+        self.cerca_projecte.posa_consulta(consulta, cp.VAULT if carpeta else ambit, t.per_escenes())
+        self.mostra_cerca_projecte(consulta)
+        if carpeta:
+            self.statusBar().showMessage(_("La cerca és a tot el vault, no només a la carpeta «{}».").format(carpeta), 8000)
 
     def mostra_taula(self, visible: bool = True) -> bool:
         """Ctrl+Alt+Y: la taula de resultats en lloc de l'editor (i tornar-hi). Només llegeix: el

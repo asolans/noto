@@ -395,6 +395,7 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
 - **Columnes**: la primera, sempre, el títol (d'una nota del vault, el nom del fitxer; d'una escena, `capítol › escena`). Les altres, claus de la capçalera, sense distingir majúscules ni accents. Mentre l'usuari no en tria cap, els quatre camps més usats de l'àmbit (llevat de `titol`, `title` i `id`).
 - **Valors**: tal com són escrits, també les dates. Una llista, amb `; ` entre els valors; un enllaç d'Obsidian, pel nom de la nota. Sense el camp, la cel·la és buida.
 - **Ordre**: el de l'arbre o el d'una columna. Els números i les dates (§5 bis), pel valor, i després els textos, alfabèticament; d'una llista, compta el primer valor. Els documents sense el camp van sempre al final, també en ordre descendent.
+- **De la cerca a la taula i al revés**: un botó a cada banda passa la consulta, l'àmbit i *Per escenes*. La cerca hi va sense *Refina* ni opcions, perquè trobi el mateix; el que l'altra banda no té (les opcions de la cerca, l'àmbit d'una carpeta) es diu a la barra d'estat.
 - **Taules desades**: nom, consulta, columnes, àmbit, *Per escenes* i ordre, per projecte, a `posicions.json` (clau `taules`), com les consultes desades (§16 bis) però a part.
 - **`noto taula`**: les mateixes files, amb les columnes separades per tabuladors. La primera columna hi és el camí del document.
 
