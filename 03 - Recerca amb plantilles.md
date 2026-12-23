@@ -209,7 +209,7 @@ Amb aquests àlies, les mencions de *Guzmán y Pimentel, Gaspar de* troben totes
 
 ### A8. Marques per a mi
 
-El panell de marques (Ctrl+Alt+M), amb l'àmbit del vault, les llista totes:
+El panell de marques (Ctrl+Alt+M), amb l'àmbit del vault, les llista totes o, amb el segon desplegable, només els `[?]`, els `TODO` o les notes:
 
 | Marca | Vol dir | Exemple |
 |---|---|---|

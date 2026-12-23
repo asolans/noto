@@ -806,7 +806,9 @@ Una marca no puede pasar de un párrafo a otro.
 las del documento abierto, en el lugar del árbol. Si el proyecto tiene un vault de
 investigación, también puedes ver las del vault: solo las notas para ti, los `TODO` y los
 `[?]`, que ayudan a seguir la investigación. Las marcas de revisión son para el texto que se
-compilará, y en las notas del vault no se ponen. Moverte por ellas con las flechas lleva el
+compilará, y en las notas del vault no se ponen. El segundo desplegable elige cuáles se ven:
+por ejemplo, solo los `TODO` (lo que queda por hacer) o solo las dudas `[?]`, tanto en el
+manuscrito como en el vault. Moverte por ellas con las flechas lleva el
 editor a cada marca. *Aceptar* deja el cambio y *Rechazar* vuelve al texto de antes; un
 comentario, un resaltado, una nota, un `TODO` o un `[?]` se cierran con *Cerrar*. Desde el
 editor, Ctrl+Alt+N y Ctrl+Alt+P van a la marca siguiente y a la anterior, y Ctrl+Alt+A y

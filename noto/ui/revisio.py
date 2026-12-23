@@ -41,12 +41,27 @@ ROL_MARCA = Qt.ItemDataRole.UserRole + 1
 ROL_ORDINAL = Qt.ItemDataRole.UserRole + 2
 
 TOTES, REVISIO, COMENTARIS, PER_A_MI = "totes", "revisio", "comentaris", "per_a_mi"
+NOTES, TODOS, DUBTES = "notes", "todos", "dubtes"  # cada tipus de les marques per a mi, sol
 FILTRES = {
     TOTES: set(rv.TIPUS),
     REVISIO: {AFEGIT, TRET, SUBSTITUCIO},
     COMENTARIS: {COMENTARI, RESSALT},
-    PER_A_MI: {NOTA, TODO, DUBTE},
+    PER_A_MI: set(rv.PER_A_MI),
+    NOTES: {NOTA},
+    TODOS: {TODO},
+    DUBTES: {DUBTE},
 }
+NOMS_FILTRES = {
+    TOTES: N_("Totes les marques"),
+    REVISIO: N_("Revisió (afegit, tret, substitució)"),
+    COMENTARIS: N_("Comentaris i ressalts"),
+    PER_A_MI: N_("Per a mi (notes, TODO, [?])"),
+    NOTES: N_("Només les notes per a mi"),
+    TODOS: N_("Només els TODO"),
+    DUBTES: N_("Només els dubtes [?]"),
+}
+# Al vault només hi ha marques per a mi: «totes» ja són aquestes.
+FILTRES_VAULT = (TOTES, NOTES, TODOS, DUBTES)
 NOMS = {
     AFEGIT: N_("Afegit"), TRET: N_("Tret"), SUBSTITUCIO: N_("Substitució"), COMENTARI: N_("Comentari"),
     RESSALT: N_("Ressalt"), NOTA: N_("Nota"), TODO: "TODO", DUBTE: N_("Dubte"),
@@ -117,10 +132,8 @@ class PanellMarques(QWidget):
         self.ambit.addItem(_("A tot el manuscrit"), MANUSCRIT)
         self.ambit.addItem(_("Al document obert"), OBERT)
         self.filtre = QComboBox()
-        self.filtre.addItem(_("Totes les marques"), TOTES)
-        self.filtre.addItem(_("Revisió (afegit, tret, substitució)"), REVISIO)
-        self.filtre.addItem(_("Comentaris i ressalts"), COMENTARIS)
-        self.filtre.addItem(_("Per a mi (notes, TODO, [?])"), PER_A_MI)
+        self._filtre_triat = TOTES  # el que ha triat l'usuari, encara que l'àmbit d'ara no el tingui
+        self._omple_filtre()
         self.resum = QLabel()
         self.resum.setWordWrap(True)
 
@@ -158,14 +171,33 @@ class PanellMarques(QWidget):
         capsa.addWidget(self.llista, 1)
         capsa.addLayout(botons)
 
-        self.ambit.currentIndexChanged.connect(lambda: self.refes())
-        self.filtre.currentIndexChanged.connect(lambda: self.refes())
+        self.ambit.currentIndexChanged.connect(self._ambit_canviat)
+        self.filtre.currentIndexChanged.connect(self._filtre_canviat)
         self.llista.installEventFilter(self)
         self._navegant = False
         self.llista.currentItemChanged.connect(self._actual_canviat)
         self._botons()
 
     # -- dades
+
+    def _omple_filtre(self) -> None:
+        """Els filtres de l'àmbit d'ara. Si no té el que s'havia triat (la revisió, al vault),
+        totes les marques; en tornar a un àmbit que el té, hi torna."""
+        claus = FILTRES_VAULT if self.ambit.currentData() == VAULT else tuple(FILTRES)
+        self.filtre.blockSignals(True)
+        self.filtre.clear()
+        for clau in claus:
+            self.filtre.addItem(_(NOMS_FILTRES[clau]), clau)
+        self.filtre.setCurrentIndex(max(0, self.filtre.findData(self._filtre_triat)))
+        self.filtre.blockSignals(False)
+
+    def _ambit_canviat(self) -> None:
+        self._omple_filtre()
+        self.refes()
+
+    def _filtre_canviat(self) -> None:
+        self._filtre_triat = self.filtre.currentData()
+        self.refes()
 
     def posa_vault(self, vault: Path | None) -> None:
         """L'àmbit «Al vault de recerca», només si el projecte en té un."""
@@ -197,7 +229,6 @@ class PanellMarques(QWidget):
             item = self.llista.currentItem()
             if item is not None and item.data(0, ROL_MARCA) is not None:
                 conserva = (item.data(0, ROL_ELEMENT), item.data(0, ROL_ORDINAL))
-        self.filtre.setEnabled(self.ambit.currentData() != VAULT)  # al vault només n'hi ha per a mi
         self.llista.blockSignals(True)
         buida(self.llista)
         self.capitols = []
@@ -239,9 +270,8 @@ class PanellMarques(QWidget):
         self._botons()
 
     def filtra(self, marques: list[rv.Marca]) -> list[rv.Marca]:
-        """Les marques que es veuen amb el filtre de tipus d'ara (al vault, totes: només n'hi
-        ha per a mi)."""
-        tipus = FILTRES[TOTES if self.ambit.currentData() == VAULT else self.filtre.currentData()]
+        """Les marques que es veuen amb el filtre de tipus d'ara."""
+        tipus = FILTRES[self.filtre.currentData()]
         return [m for m in marques if m.tipus in tipus]
 
     def actual(self) -> tuple[object, rv.Marca, int] | None:

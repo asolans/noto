@@ -785,7 +785,9 @@ Una marca no pot passar d'un paràgraf a un altre.
 les del document obert, al lloc de l'arbre. Si el projecte té un vault de recerca, també
 pots veure les del vault: només les notes per a tu, els `TODO` i els `[?]`, que ajuden a
 seguir la recerca. Les marques de revisió són per al text que es compilarà, i a les notes
-del vault no s'hi posen. Moure-t'hi amb les fletxes porta l'editor a cada
+del vault no s'hi posen. El segon desplegable tria quines es veuen: per exemple, només els
+`TODO` (el que queda per fer) o només els dubtes `[?]`, tant al manuscrit com al vault.
+Moure-t'hi amb les fletxes porta l'editor a cada
 marca. *Accepta* deixa el canvi i *Rebutja* torna al text d'abans; un comentari, un ressalt,
 una nota, un `TODO` o un `[?]` es tanquen amb *Tanca*. Des de l'editor, Ctrl+Alt+N i
 Ctrl+Alt+P van a la marca següent i a l'anterior, i Ctrl+Alt+A i Ctrl+Alt+R accepten o

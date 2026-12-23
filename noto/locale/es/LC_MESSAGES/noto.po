@@ -5945,6 +5945,34 @@ msgid "Es crearà {}"
 msgstr "Se creará {}"
 
 #: noto/ui/revisio.py
+msgid "Totes les marques"
+msgstr "Todas las marcas"
+
+#: noto/ui/revisio.py
+msgid "Revisió (afegit, tret, substitució)"
+msgstr "Revisión (añadido, borrado, sustitución)"
+
+#: noto/ui/revisio.py
+msgid "Comentaris i ressalts"
+msgstr "Comentarios y resaltados"
+
+#: noto/ui/revisio.py
+msgid "Per a mi (notes, TODO, [?])"
+msgstr "Para mí (notas, TODO, [?])"
+
+#: noto/ui/revisio.py
+msgid "Només les notes per a mi"
+msgstr "Solo las notas para mí"
+
+#: noto/ui/revisio.py
+msgid "Només els TODO"
+msgstr "Solo los TODO"
+
+#: noto/ui/revisio.py
+msgid "Només els dubtes [?]"
+msgstr "Solo las dudas [?]"
+
+#: noto/ui/revisio.py
 msgid "Afegit"
 msgstr "Añadido"
 
@@ -5983,22 +6011,6 @@ msgstr "En todo el manuscrito"
 #: noto/ui/revisio.py
 msgid "Al document obert"
 msgstr "En el documento abierto"
-
-#: noto/ui/revisio.py
-msgid "Totes les marques"
-msgstr "Todas las marcas"
-
-#: noto/ui/revisio.py
-msgid "Revisió (afegit, tret, substitució)"
-msgstr "Revisión (añadido, borrado, sustitución)"
-
-#: noto/ui/revisio.py
-msgid "Comentaris i ressalts"
-msgstr "Comentarios y resaltados"
-
-#: noto/ui/revisio.py
-msgid "Per a mi (notes, TODO, [?])"
-msgstr "Para mí (notas, TODO, [?])"
 
 #: noto/ui/revisio.py
 msgid "Accepta"

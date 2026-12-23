@@ -5229,7 +5229,6 @@ class MarquesAlVault(BaseVault):
         p = self.f.mostra_marques()
         self.assertGreaterEqual(p.ambit.findData(rui.VAULT), 0)
         p.ambit.setCurrentIndex(p.ambit.findData(rui.VAULT))
-        self.assertFalse(p.filtre.isEnabled())
         docs = {self.f._nom_a_les_marques(c): [m.tipus for m in ms] for c, ms in p.capitols}
         self.assertEqual(docs, {"Idea": ["nota", "todo"]})
         # Tancar la nota des del panell obre la nota del vault i passa a la següent.
@@ -5249,6 +5248,51 @@ class MarquesAlVault(BaseVault):
         self.assertEqual([m.tipus for _c, ms in p.capitols for m in ms], ["todo"])
         self.assertTrue(self.f.treu_vault())
         self.assertLess(p.ambit.findData(rui.VAULT), 0)
+
+    def test_filtre_todo_o_dubtes(self):
+        """Els TODO i els dubtes es poden veure per separat, al manuscrit i al vault (2026-12-23)."""
+        from noto.ui import revisio as rui
+        (self.vault / "Idea.md").write_text(
+            "# Idea\n\nUn %%per comprovar%% del 1657 [?]\n\nTODO buscar la font\n\nTODO llegir-la\n",
+            encoding="utf-8", newline="\n")
+        cap = self.capitol("20-dolor-sit.md")
+        self.f.obre_element(cap)
+        self.f.editor.setPlainText("# Dolor\n\n{++Afegit++} i %%nota%% del 1657 [?]\n\nTODO refer\n")
+        p = self.f.mostra_marques()
+
+        def tria(combo, clau):
+            self.assertGreaterEqual(combo.findData(clau), 0, clau)
+            combo.setCurrentIndex(combo.findData(clau))
+
+        def tipus():
+            return [m.tipus for _c, ms in p.capitols for m in ms]
+
+        tria(p.ambit, rui.OBERT)
+        for clau, esperat in ((rui.PER_A_MI, ["nota", "dubte", "todo"]), (rui.NOTES, ["nota"]),
+                              (rui.DUBTES, ["dubte"]), (rui.TODOS, ["todo"])):
+            tria(p.filtre, clau)
+            self.assertEqual(tipus(), esperat)
+        # El filtre triat es conserva en passar al vault.
+        tria(p.ambit, rui.VAULT)
+        self.assertEqual(p.filtre.currentData(), rui.TODOS)
+        self.assertEqual(tipus(), ["todo", "todo"])
+        # Tancar-ne un amb el filtre posat treu el que es veu, no una altra marca.
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(1))
+        p.b_accepta.click()
+        self.assertEqual(self.f.editor.text_cru(),
+                         "# Idea\n\nUn %%per comprovar%% del 1657 [?]\n\nTODO buscar la font\n\nllegir-la\n")
+        tria(p.filtre, rui.DUBTES)
+        self.assertEqual(tipus(), ["dubte"])
+        # La revisió no és al vault: totes les marques, i en tornar al manuscrit, la revisió.
+        tria(p.ambit, rui.MANUSCRIT)
+        self.assertEqual(p.filtre.currentData(), rui.DUBTES)
+        tria(p.filtre, rui.REVISIO)
+        tria(p.ambit, rui.VAULT)
+        self.assertLess(p.filtre.findData(rui.REVISIO), 0)
+        self.assertEqual(p.filtre.currentData(), rui.TOTES)
+        self.assertEqual(tipus(), ["nota", "dubte", "todo"])
+        tria(p.ambit, rui.MANUSCRIT)
+        self.assertEqual(p.filtre.currentData(), rui.REVISIO)
 
     def test_editor_i_menu_a_la_nota(self):
         self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
