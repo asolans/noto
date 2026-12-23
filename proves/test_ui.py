@@ -247,6 +247,8 @@ class Finestra(BaseFinestra):
 
     def test_paleta_d_ordres(self):
         paleta = self.f.mostra_paleta()
+        self.assertEqual(paleta.windowTitle(), "Paleta d'ordres")
+        self.assertNotIn("Manuscrit", [e.detall for e in paleta.visibles()])  # només ordres
         QTest.keyClicks(paleta.cercador, "MAQ esc")
         self.assertEqual([e.titol for e in paleta.visibles()], ["Mode màquina d'escriure"])
         self.assertFalse(self.f.a_maquina.isChecked())
@@ -265,7 +267,10 @@ class Finestra(BaseFinestra):
         self.assertIn("Desa", titols)
 
     def test_ves_a_una_escena(self):
+        self.assertEqual(self.f.accions["ves_a"].shortcut().toString(), "Ctrl+O")
+        self.assertEqual(self.f.accions["paleta"].shortcut().toString(), "Ctrl+P")
         paleta = self.f.mostra_paleta(documents=True)
+        self.assertEqual(paleta.windowTitle(), "Ves a un document")
         self.assertNotIn("Desa", [e.titol for e in paleta.visibles()])
         escenes = [e for e in paleta.visibles() if e.detall.startswith("escena de")]
         self.assertTrue(escenes)

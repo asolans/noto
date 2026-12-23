@@ -67,7 +67,8 @@ código, entero. Se deshace con Ctrl+Z.
 {{dreceres}}
 
 Todos los atajos se pueden cambiar en *Editar → Preferencias → Atajos*. La paleta de
-órdenes (Ctrl+Mayús+P) encuentra cualquier acción por el nombre.
+órdenes (Ctrl+P) encuentra cualquier acción por el nombre, y *Ir a un documento…* (Ctrl+O),
+cualquier capítulo, escena, ficha o nota del vault.
 
 ## Datos del proyecto
 

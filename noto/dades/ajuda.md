@@ -66,7 +66,8 @@ sencer. Es desfà amb Ctrl+Z.
 {{dreceres}}
 
 Totes les dreceres es poden canviar a *Edita → Preferències → Dreceres*. La paleta
-d'ordres (Ctrl+Maj+P) troba qualsevol acció pel nom.
+d'ordres (Ctrl+P) troba qualsevol acció pel nom, i *Ves a un document…* (Ctrl+O),
+qualsevol capítol, escena, fitxa o nota del vault.
 
 ## Dades del projecte
 

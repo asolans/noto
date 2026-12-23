@@ -3166,16 +3166,28 @@ msgid "escena de {}"
 msgstr "escena de {}"
 
 #: noto/ui/finestra.py
+msgid "Consulta un document"
+msgstr "Consultar un documento"
+
+#: noto/ui/finestra.py
 msgid "Què vols consultar?"
 msgstr "¿Qué quieres consultar?"
 
 #: noto/ui/finestra.py
-msgid "Capítol, escena o fitxa…"
-msgstr "Capítulo, escena o ficha…"
+msgid "Ves a un document"
+msgstr "Ir a un documento"
 
 #: noto/ui/finestra.py
-msgid "Acció, document o projecte…"
-msgstr "Acción, documento o proyecto…"
+msgid "Capítol, escena, fitxa o nota…"
+msgstr "Capítulo, escena, ficha o nota…"
+
+#: noto/ui/finestra.py
+msgid "Paleta d'ordres"
+msgstr "Paleta de órdenes"
+
+#: noto/ui/finestra.py
+msgid "Ordre o projecte…"
+msgstr "Orden o proyecto…"
 
 #: noto/ui/finestra.py
 msgid "salt"
@@ -5368,10 +5380,6 @@ msgstr "filtrado: se ven {} de {}"
 #: noto/ui/outliner.py
 msgid "Línia temporal"
 msgstr "Línea temporal"
-
-#: noto/ui/paleta.py
-msgid "Paleta d'ordres"
-msgstr "Paleta de órdenes"
 
 #: noto/ui/pi.py
 msgid "La connexió amb la Pi s'ha tallat."

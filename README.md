@@ -48,7 +48,7 @@ Estat: **beta** (versió 0.11.0). Fa tot el que diuen els principis del projecte
 
 ### Treballar còmode
 
-- Paleta d'ordres (Ctrl+Maj+P) i salt ràpid a qualsevol document (Ctrl+P).
+- Paleta d'ordres (Ctrl+P) i salt ràpid a qualsevol document (Ctrl+O).
 - Totes les accions tenen drecera i es poden canviar; barra d'eines configurable.
 - Temes de colors, mida de lletra de la interfície i de l'editor.
 - Composició: desar i restaurar el document, el panell de consulta i les mides dels panells.

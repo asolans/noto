@@ -1,4 +1,4 @@
-"""Paleta d'ordres (P9): trobar una acció o un document pel nom.
+"""Paleta d'ordres i salt a un document (P9): trobar una acció o un document pel nom.
 
 Es cerca sense majúscules ni accents, i totes les paraules han de ser-hi
 («maq esc» troba «Mode màquina d’escriure»). Primer van les que comencen
@@ -13,7 +13,6 @@ from typing import Callable
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
-from ..i18n import _
 from ..nucli.noms import normalitza
 
 MAXIM_VISIBLES = 200
@@ -52,9 +51,9 @@ def ordena(entrades: list[Entrada], consulta: str) -> list[Entrada]:
 
 
 class Paleta(QDialog):
-    def __init__(self, entrades: list[Entrada], text_guia: str, parent=None):
+    def __init__(self, entrades: list[Entrada], text_guia: str, titol: str, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(_("Paleta d'ordres"))
+        self.setWindowTitle(titol)
         self.setModal(True)
         self._entrades = entrades
         self.cercador = QLineEdit(placeholderText=text_guia, clearButtonEnabled=True)

@@ -696,7 +696,7 @@ class FinestraPrincipal(QMainWindow):
         fitxer.addSection(_("Projectes"))
         accio("nou_projecte", _("&Nou projecte…"), [], self.nou_projecte, fitxer)
         accio("projectes", _("&Projectes…"), ["Ctrl+Shift+O"], lambda: self.mostra_projectes(), fitxer)
-        accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), [S.Open], self._dialeg_obre, fitxer)
+        accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), ["Ctrl+Alt+Shift+O"], self._dialeg_obre, fitxer)
         self.m_recents = fitxer.addMenu(_("Projectes &recents"))
         self.m_preferits = fitxer.addMenu(_("Projectes pre&ferits"))
         self.m_recents.aboutToShow.connect(lambda: self._omple_menu_projectes(self.m_recents, self.projectes.recents))
@@ -1042,9 +1042,9 @@ class FinestraPrincipal(QMainWindow):
         # -- Ves
         ves = self.menuBar().addMenu(_("&Ves"))
         ves.addSection(_("Ordres"))
-        accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+Shift+P"], lambda: self.mostra_paleta(), ves)
+        accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+P", "Ctrl+Shift+P"], lambda: self.mostra_paleta(), ves)
         ves.addSection(_("Llocs"))
-        accio("ves_a", _("Ves a un &document…"), ["Ctrl+P"], lambda: self.mostra_paleta(documents=True), ves)
+        accio("ves_a", _("Ves a un &document…"), ["Ctrl+O"], lambda: self.mostra_paleta(documents=True), ves)
         accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre, ves)
         self.a_consulta_document = accio(
             "consulta_document", _("&Consulta un document…"), ["Ctrl+Shift+J"],
@@ -1339,16 +1339,18 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setFocus()
 
     def mostra_paleta(self, documents: bool = False, consulta: bool = False) -> Paleta:
-        """Ctrl+Maj+P: accions i documents. Ctrl+P: només documents. Ctrl+Maj+J: documents
-        per al panell de consulta."""
+        """Ctrl+P: ordres i projectes. Ctrl+O: documents. Ctrl+Maj+J: documents per al panell
+        de consulta. (Les tecles d'Obsidian.)"""
         if consulta:
-            entrades, guia = self._entrades_documents(consulta=True), _("Què vols consultar?")
+            entrades = self._entrades_documents(consulta=True)
+            titol, guia = _("Consulta un document"), _("Què vols consultar?")
         elif documents:
-            entrades, guia = self._entrades_documents(), _("Capítol, escena o fitxa…")
+            entrades = self._entrades_documents()
+            titol, guia = _("Ves a un document"), _("Capítol, escena, fitxa o nota…")
         else:
-            entrades = self._entrades_accions() + self._entrades_documents() + self._entrades_projectes()
-            guia = _("Acció, document o projecte…")
-        paleta = Paleta(entrades, guia, self)
+            entrades = self._entrades_accions() + self._entrades_projectes()
+            titol, guia = _("Paleta d'ordres"), _("Ordre o projecte…")
+        paleta = Paleta(entrades, guia, titol, self)
         paleta.open()
         return paleta
 
