@@ -62,6 +62,7 @@ from ..nucli import enllacos as enl
 from ..nucli import paragrafs
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
+from ..nucli import vault_nou
 from ..nucli import plantilles_vault as pv
 from ..nucli import suggeriments as sg
 from ..nucli import taula as tl
@@ -118,6 +119,7 @@ from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
 from .pi import VigilantPi
 from .posicions import Posicions
+from .vault_nou import DialegVaultNou
 from .vaults import Vaults
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
 from . import gestor_fitxers, icones, temes, terminal
@@ -833,6 +835,7 @@ class FinestraPrincipal(QMainWindow):
         projecte.addSection(_("Recerca"))
         self.accions_projecte += [
             accio("vault_recerca", _("&Vault de recerca…"), [], self.tria_vault, projecte),
+            accio("nou_vault", _("Nou vault de &recerca…"), [], self.nou_vault, projecte),
             accio("treu_vault", _("Deixa de fer servir el va&ult"), [], self.treu_vault, projecte),
             accio("etiquetes", _("E&tiquetes…"), ["Ctrl+Alt+E"], lambda: self.mostra_etiquetes(), projecte),
             accio("carpetes", _("Car&petes dinàmiques…"), ["Ctrl+Alt+C"], lambda: self.mostra_carpetes(), projecte),
@@ -3893,6 +3896,36 @@ class FinestraPrincipal(QMainWindow):
         vault = self.demana_vault()
         if vault is None:
             return False
+        self._posa_vault(vault)
+        self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)
+        return True
+
+    def demana_vault_nou(self) -> tuple[Path, str] | None:
+        """El diàleg del vault nou: (carpeta on es crea, nom), o None. De partida, al costat del
+        vault que ja hi ha o, si no, del projecte."""
+        costat = self.vault if self.vault is not None else self.projecte.arrel
+        dialeg = DialegVaultNou(costat.parent, vault_nou.nom_proposat(self.projecte.titol), self)
+        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+
+    def nou_vault(self) -> bool:
+        """Projecte → Nou vault de recerca…: el crea, amb Inbox i plantilles d'exemple, i passa a
+        ser el del projecte (§19 ter)."""
+        if self.projecte is None:
+            return False
+        valors = self.demana_vault_nou()
+        if valors is None:
+            return False
+        try:
+            vault = vault_nou.crea(*valors, self.projecte.idioma)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, _("No s'ha pogut crear el vault"), str(e))
+            return False
+        self._posa_vault(vault)
+        self.statusBar().showMessage(_("S'ha creat el vault de recerca a {}").format(vault), 8000)
+        return True
+
+    def _posa_vault(self, vault: Path) -> None:
+        """`vault` passa a ser el del projecte obert, i tots els panells el segueixen."""
         if vault != self.vault:
             self.vaults.posa_plantilles(self.projecte.arrel, None)  # les d'Obsidian del vault nou
         self.vaults.posa(self.projecte.arrel, vault)
@@ -3911,8 +3944,6 @@ class FinestraPrincipal(QMainWindow):
             self.taula.refes(rellegeix=True)
         self._refresca_arbre()
         self._mostra_grup_vault()
-        self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)
-        return True
 
     def treu_vault(self) -> bool:
         """Projecte → Deixa de fer servir el vault: el grup Recerca torna a ser la carpeta del projecte."""
@@ -5845,6 +5876,7 @@ class FinestraPrincipal(QMainWindow):
             a.setCheckable(True)
             a.setChecked(es_ara)
         menu.addAction(self.accions["vault_recerca"])
+        menu.addAction(self.accions["nou_vault"])
         if self.vault is not None:
             menu.addAction(self.accions["treu_vault"])
         # Vista

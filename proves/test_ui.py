@@ -5143,6 +5143,44 @@ class BaseVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class VaultNou(BaseVault):
+    """Projecte → Nou vault de recerca… (§19 ter)."""
+
+    def test_es_crea_i_es_el_del_projecte(self):
+        self.tria()
+        self.f.vaults.posa_plantilles(self.projecte, "Fonts")  # les del vault d'abans
+        self.f.demana_vault_nou = lambda: (self.tmp / "recerques", "Delft")
+        self.assertTrue(self.f.nou_vault())
+        nou = self.tmp / "recerques" / "Delft"
+        self.assertEqual(self.f.vault, nou)
+        self.assertEqual(self.f.vaults.de(self.f.projecte.arrel), nou)
+        self.fill(self.grup_recerca(), "Inbox")
+        self.fill(self.grup_recerca(), "Plantilles")
+        self.assertEqual(self.f.carpeta_plantilles_vault(), nou / "Plantilles")
+        self.assertTrue((self.vault / "Idea.md").is_file())  # el d'abans no es toca
+
+    def test_cancel_lar_o_fallar_no_canvia_res(self):
+        self.tria()
+        self.f.demana_vault_nou = lambda: None
+        self.assertFalse(self.f.nou_vault())
+        self.f.demana_vault_nou = lambda: (self.tmp, "a/b")
+        self.assertFalse(self.f.nou_vault())
+        self.assertEqual(self.missatges, ["No s'ha pogut crear el vault"])
+        self.assertEqual(self.f.vault, self.vault)
+
+    def test_dialeg(self):
+        from noto.ui.vault_nou import DialegVaultNou
+        d = DialegVaultNou(self.tmp, "vault", self.f)  # ja n'hi ha un que se'n diu
+        ok = d.botons.button(d.botons.StandardButton.Ok)
+        self.assertTrue(ok.isEnabled())
+        self.assertIn("vault-2", d.resultat.text())
+        d.nom.setText("a:b")
+        self.assertFalse(ok.isEnabled())
+        d.nom.setText(" Delft ")
+        self.assertEqual(d.valors(), (self.tmp, "Delft"))
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class MarquesAlVault(BaseVault):
     """Al vault, la llista de marques i el menú Marques només tenen les marques per a mi (§17)."""
 
@@ -7792,7 +7830,8 @@ class GestioDelVault(BaseFinestra):
             "&Porta al projecte…", "&Nota nova…", "Nota nova des de &plantilla", "&Carpeta nova…",
             "Canvia el &nom…", "&Mou a…", "—",
             "&Suprimeix…", "—",
-            self.f.accions["vault_recerca"].text(), self.f.accions["treu_vault"].text(), "—",
+            self.f.accions["vault_recerca"].text(), self.f.accions["nou_vault"].text(),
+            self.f.accions["treu_vault"].text(), "—",
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
         self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
         self.assertEqual(self.textos(self.f.menu_arbre())[:6], [

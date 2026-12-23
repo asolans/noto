@@ -623,6 +623,9 @@ búsqueda en todo el proyecto, en el ámbito *En el vault de investigación*, en
 véase *Buscar en todo el proyecto → Consultas*.
 Lo que se añade, se retira o cambia de nombre en el vault desde fuera (Obsidian, el gestor
 de archivos) aparece en el árbol solo, sin volver a abrir Noto.
+*Proyecto → Nuevo vault de investigación…* crea uno desde cero y lo elige para el proyecto: una
+carpeta que también se puede abrir con Obsidian, con una `Inbox` para las notas nuevas y una
+carpeta de plantillas con unos ejemplos cortos (hecho, fuente, lectura, lugar y persona) para adaptar.
 *Proyecto → Dejar de usar el vault* vuelve a mostrar la carpeta del proyecto.
 *Abrir un terminal aquí* (botón derecho, también en los capítulos y las fichas) abre el
 terminal en la carpeta del documento.

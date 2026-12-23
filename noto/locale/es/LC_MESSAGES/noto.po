@@ -866,6 +866,20 @@ msgstr "«{}» y «{}» se llamarían igual"
 msgid "no pot ser el nom d'una carpeta"
 msgstr "no puede ser el nombre de una carpeta"
 
+#: noto/nucli/vault_nou.py
+#, python-brace-format
+msgid "{} - recerca"
+msgstr "{} - investigación"
+
+#: noto/nucli/vault_nou.py noto/ui/arbre.py noto/ui/finestra.py noto/ui/preferencies.py
+msgid "Recerca"
+msgstr "Investigación"
+
+#: noto/nucli/vault_nou.py noto/ui/vault_nou.py
+#, python-brace-format
+msgid "«{}» no pot ser el nom d'una carpeta"
+msgstr "«{}» no puede ser el nombre de una carpeta"
+
 #: noto/ui/ajuda.py noto/ui/preferencies.py
 msgid "Acció"
 msgstr "Acción"
@@ -971,10 +985,6 @@ msgstr "Notas"
 #: noto/ui/arbre.py
 msgid "Idees"
 msgstr "Ideas"
-
-#: noto/ui/arbre.py noto/ui/finestra.py noto/ui/preferencies.py
-msgid "Recerca"
-msgstr "Investigación"
 
 #: noto/ui/boto_nou.py noto/ui/finestra.py
 msgid "Nota nova"
@@ -1544,7 +1554,7 @@ msgstr "S&uprimir"
 msgid "Esborra el perfil triat"
 msgstr "Borra el perfil elegido"
 
-#: noto/ui/compilacio.py noto/ui/projectes.py
+#: noto/ui/compilacio.py noto/ui/projectes.py noto/ui/vault_nou.py
 msgid "&Tria…"
 msgstr "&Elegir…"
 
@@ -2830,6 +2840,10 @@ msgid "&Vault de recerca…"
 msgstr "&Vault de investigación…"
 
 #: noto/ui/finestra.py
+msgid "Nou vault de &recerca…"
+msgstr "Nuevo vault de i&nvestigación…"
+
+#: noto/ui/finestra.py
 msgid "Deixa de fer servir el va&ult"
 msgstr "Dejar de usar el va&ult"
 
@@ -3621,6 +3635,15 @@ msgstr "El sistema no tiene ningún programa para abrir {}."
 #: noto/ui/finestra.py
 msgid "Vault de recerca"
 msgstr "Vault de investigación"
+
+#: noto/ui/finestra.py
+msgid "No s'ha pogut crear el vault"
+msgstr "No se ha podido crear el vault"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha creat el vault de recerca a {}"
+msgstr "Se ha creado el vault de investigación en {}"
 
 #: noto/ui/finestra.py
 msgid "⚠ Còpies en conflicte"
@@ -5691,7 +5714,7 @@ msgstr "{} (copia)"
 msgid "&Autoria:"
 msgstr "&Autoría:"
 
-#: noto/ui/projectes.py
+#: noto/ui/projectes.py noto/ui/vault_nou.py
 msgid "&Dins de:"
 msgstr "&Dentro de:"
 
@@ -5711,7 +5734,7 @@ msgstr "Dónde va la copia"
 msgid "On es crea el projecte"
 msgstr "Dónde se crea el proyecto"
 
-#: noto/ui/projectes.py
+#: noto/ui/projectes.py noto/ui/vault_nou.py
 #, python-brace-format
 msgid "Es crearà {}"
 msgstr "Se creará {}"
@@ -5985,6 +6008,26 @@ msgstr "En el proyecto, los documentos que indican uno propio (idioma:) lo conse
 #: noto/ui/tria_idioma.py
 msgid "Llengua:"
 msgstr "Idioma:"
+
+#: noto/ui/vault_nou.py
+msgid "Nou vault de recerca"
+msgstr "Nuevo vault de investigación"
+
+#: noto/ui/vault_nou.py
+msgid "Es crea una carpeta que també es pot obrir amb Obsidian, amb una Inbox per a les notes noves i una carpeta de plantilles amb uns quants exemples per adaptar."
+msgstr "Se crea una carpeta que también se puede abrir con Obsidian, con una Inbox para las notas nuevas y una carpeta de plantillas con unos cuantos ejemplos para adaptar."
+
+#: noto/ui/vault_nou.py
+msgid "&Nom:"
+msgstr "&Nombre:"
+
+#: noto/ui/vault_nou.py
+msgid "&Crea el vault"
+msgstr "&Crear el vault"
+
+#: noto/ui/vault_nou.py
+msgid "On es crea el vault"
+msgstr "Dónde se crea el vault"
 
 #: noto/ui/versions.py
 #, python-brace-format

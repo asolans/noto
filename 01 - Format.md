@@ -575,6 +575,17 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
 - **Fora dels índexs**: les notes de la carpeta de plantilles no surten a la cerca al vault (ni a les consultes), les mencions, les etiquetes, les marques per a mi, les carpetes dinàmiques ni els suggeriments de `[[` (`_textos_del_vault`, `suggeriments_enllac`): porten marques, etiquetes i camps buits que només hi farien soroll. Sí que s'hi resolen els enllaços i es troben amb Ctrl+P, i en moure o canviar el nom d'una nota s'hi reescriuen els enllaços (`_textos_del_vault(plantilles=True)`), com a Obsidian.
 - **Queda per a més endavant**: inserir una plantilla a la nota oberta (com el connector d'Obsidian, ajuntant-ne la capçalera) i una plantilla per defecte per carpeta (les *folder templates* de Templater).
 
+## 19 ter. Vault de recerca nou
+
+`noto/nucli/vault_nou.py`, el diàleg `noto/ui/vault_nou.py` i `FinestraPrincipal.nou_vault` (2026-12-23, demanat per l'usuari). Projecte → *Nou vault de recerca…*, i el botó dret de la recerca, al costat de *Vault de recerca…*: crea la carpeta i passa a ser el vault del projecte.
+
+- **Es demana** el nom (de partida, `<títol del projecte> - recerca`, sense els caràcters que no hi poden anar) i on va (de partida, al costat del vault que ja hi ha o, si no, del projecte). El nom es conserva tal com s'escriu, amb espais i majúscules. Mai no s'escriu dins d'una carpeta que ja hi era: si el nom és ocupat, `-2`, `-3`…, i el diàleg ho mostra. Si falla a mitges, s'esborra el que s'havia creat.
+- **Què s'hi crea**:
+  - `.obsidian/app.json` (`{}`) i `.obsidian/templates.json` (`{"folder": "Plantilles"}`): el mínim perquè Obsidian i Noto (§19 bis) facin servir la mateixa carpeta de plantilles. La resta la posa Obsidian en obrir-lo. És l'única vegada que Noto escriu a `.obsidian/` (P6), perquè la carpeta és nova.
+  - `Inbox/`, buida.
+  - `Plantilles/`, amb cinc exemples curts, *Fet*, *Font*, *Lectura*, *Lloc* i *Persona* (`noto/dades/plantilles_vault/<idioma>/`), amb claus de `03 - Recerca amb plantilles.md`. Són notes normals: es canvien, s'esborren o se n'hi afegeixen.
+- **L'idioma** és el del projecte (P12): en castellà, `Plantillas/` amb *Fuente*, *Hecho*, *Lectura*, *Lugar* i *Persona*. Les claus de la capçalera i els valors de `tipus` no es tradueixen; la resta de valors, sí.
+
 ## 20. Idees
 
 `noto/nucli/idees.py` i la finestra emergent `noto/ui/idees.py`. *Idea nova…* (`nova_idea`, Ctrl+Alt+I), als menús Edita i Projecte i a la barra, i el menú del botó dret de l'editor i del panell de consulta: *Crea una idea…* o, amb text seleccionat, *Crea una idea amb aquest text…*. **No és de Fàbula** (a Fàbula, l'eina encara no hi és), però el que escriu és una fitxa normal: Fàbula la mostra en un grup més.

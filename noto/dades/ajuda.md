@@ -607,6 +607,9 @@ cerca a tot el projecte, a l'àmbit *Al vault de recerca*, entén consultes: veg
 *Cerca a tot el projecte → Consultes*.
 El que s'afegeix, es retira o canvia de nom al vault des de fora (Obsidian, el gestor de
 fitxers) surt a l'arbre tot sol, sense tornar a obrir Noto.
+*Projecte → Nou vault de recerca…* en crea un des de zero i el tria per al projecte: una carpeta
+que també es pot obrir amb Obsidian, amb una `Inbox` per a les notes noves i una carpeta
+`Plantilles` amb uns exemples curts (fet, font, lectura, lloc i persona) per adaptar.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 *Obre un terminal aquí* (botó dret, també als capítols i les fitxes) obre el terminal a la carpeta del document.
 
