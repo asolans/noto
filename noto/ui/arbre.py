@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QAbstractItemView, QStyle, QStyledItemDelegate, QT
 
 from ..i18n import N_, _
 from ..nucli.vault import NOTA, Entrada, sense_inclosos
+from . import fitxers_de_fora
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
@@ -460,13 +461,11 @@ class ArbreProjecte(QTreeWidget):
     # -- des del gestor de fitxers
 
     @staticmethod
-    def camins_de_fora(event) -> list[Path]:
-        """Els fitxers i les carpetes que s'arrosseguen des d'un altre programa, si se'n pot fer
-        una còpia; buit si l'arrossegament és de dins de Noto o no porta fitxers locals."""
-        if event.source() is not None or not event.mimeData().hasUrls() \
-                or not (event.possibleActions() & Qt.DropAction.CopyAction):
-            return []
-        return [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile() and u.toLocalFile()]
+    def ve_de_fora(event) -> bool:
+        """Si s'arrosseguen fitxers des d'un altre programa i se'n pot fer una còpia. Quins són,
+        només es demana en deixar-los (`fitxers_de_fora.camins`)."""
+        return event.source() is None and bool(event.possibleActions() & Qt.DropAction.CopyAction) \
+            and fitxers_de_fora.en_porta(event.mimeData())
 
     def _carpeta_vault_a(self, pos) -> QTreeWidgetItem | None:
         """La fila de la carpeta del vault que hi ha a `pos`, o la que conté el fitxer (o
@@ -483,7 +482,7 @@ class ArbreProjecte(QTreeWidget):
         event.accept()
 
     def dragEnterEvent(self, event) -> None:
-        if self.camins_de_fora(event):
+        if self.ve_de_fora(event):
             self._accepta_de_fora(event)  # on es pot deixar, ho diu `dragMoveEvent`
             return
         super().dragEnterEvent(event)
@@ -508,17 +507,17 @@ class ArbreProjecte(QTreeWidget):
         barra = self.verticalScrollBar()
         barra.setValue(barra.value() + self._pas_desplaca * barra.singleStep())
 
-    def _deixa_de_fora(self, event, camins: list[Path]) -> None:
+    def _deixa_de_fora(self, event) -> None:
         desti = self._carpeta_vault_a(event.position().toPoint())
         self._acaba_arrossegar()
         if desti is None:
             event.ignore()
             return
         self._accepta_de_fora(event)
-        self.fitxers_deixats.emit(camins, self._entrada(desti).cami)
+        self.fitxers_deixats.emit(fitxers_de_fora.camins(event.mimeData()), self._entrada(desti).cami)
 
     def dragMoveEvent(self, event) -> None:
-        if self.camins_de_fora(event):
+        if self.ve_de_fora(event):
             self._mou_de_fora(event)
             return
         super().dragMoveEvent(event)
@@ -575,8 +574,8 @@ class ArbreProjecte(QTreeWidget):
         pintor.end()
 
     def dropEvent(self, event) -> None:
-        if camins := self.camins_de_fora(event):
-            self._deixa_de_fora(event, camins)
+        if self.ve_de_fora(event):
+            self._deixa_de_fora(event)
             return
         arrossegat = self.currentItem()
         posicio = carpeta = grup = None

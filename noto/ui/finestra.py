@@ -5820,6 +5820,9 @@ class FinestraPrincipal(QMainWindow):
         `carpeta` (§19). Els originals no es toquen i no se sobreescriu res. Torna les còpies."""
         if self.vault is None or not self.vault.is_dir():
             return []
+        if not camins:  # l'arrossegament en portava, però no s'ha pogut saber quins
+            self.avisa_no_s_ha_copiat(_("No s'ha pogut saber quins fitxers s'han arrossegat."))
+            return []
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             copia = vlt.copia_de_fora(self.vault, camins, carpeta)

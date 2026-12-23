@@ -6403,7 +6403,7 @@ class CopiarDeForaAlVault(BaseVault):
         for nom in ("Nou.pdf", "Article.pdf", "dades.zip"):
             (self.fora / nom).write_bytes(b"de fora")
 
-    def deixa(self, camins, item, accions=None):
+    def deixa(self, camins, item, accions=None, mime=None):
         """Els esdeveniments que envia Qt quan ve d'un altre programa. Torna (es pot deixar
         allà, l'acció que se li diu a l'altre programa)."""
         from PySide6.QtCore import QMimeData, QPointF, QUrl
@@ -6412,8 +6412,9 @@ class CopiarDeForaAlVault(BaseVault):
         self.app.processEvents()
         arbre.scrollToItem(item)
         punt = arbre.visualItemRect(item).center()
-        mime = QMimeData()
-        mime.setUrls([QUrl.fromLocalFile(str(c)) for c in camins])
+        if mime is None:
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(str(c)) for c in camins])
         accions = accions or Qt.DropAction.MoveAction | Qt.DropAction.CopyAction
         args = (accions, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
         entra = QDragEnterEvent(punt, *args)
@@ -6464,6 +6465,37 @@ class CopiarDeForaAlVault(BaseVault):
         self.deixa([self.vault / "Idea.md"], self.fill(self.grup_recerca(), "Fonts"))
         self.assertIn("Idea.md", self.f.statusBar().currentMessage())
         self.assertEqual(sorted(self.vault.rglob("*")), abans)
+
+    def test_del_nautilus_al_flatpak(self):
+        """Qt hi dona la clau del portal com si fos l'adreça (vist amb el Nautilus i la 6.12)."""
+        from PySide6.QtCore import QMimeData, QUrl
+        from noto.ui import fitxers_de_fora as ff
+        nou = self.fora / "Nou.pdf"
+
+        def mime(text):
+            m = QMimeData()
+            m.setUrls([QUrl("18176994654712803954")])
+            m.setData(ff.MIME_PORTAL, b"18176994654712803954\0")
+            m.setData("text/plain", text.encode())
+            return m
+        claus = []
+        self.assertEqual(ff.camins(mime(""), lambda c: claus.append(c) or [str(nou)]), [nou])
+        self.assertEqual(claus, ["18176994654712803954"])  # sense el caràcter nul
+        # Sense portal: els camins del text, si existeixen tots.
+        self.assertEqual(ff.camins(mime(f"{nou}\n{self.fora}"), lambda c: []), [nou, self.fora])
+        self.assertEqual(ff.camins(mime(f"{nou}\n/no/hi/es"), lambda c: []), [])
+        self.assertEqual(ff.camins(mime("Nou.pdf"), lambda c: []), [])
+        # El portal en dona un que no es pot obrir: el del text o, sense, aquest, perquè es digui.
+        self.assertEqual(ff.camins(mime(str(nou)), lambda c: ["/no/hi/es"]), [nou])
+        self.assertEqual(ff.camins(mime(""), lambda c: ["/no/hi/es"]), [Path("/no/hi/es")])
+        # Sencer, a l'arbre.
+        original, ff._del_portal = ff._del_portal, lambda clau: [str(nou)]
+        self.addCleanup(setattr, ff, "_del_portal", original)
+        self.assertTrue(self.deixa([], self.grup_recerca(), mime=mime(""))[0])
+        self.assertTrue((self.vault / "Nou.pdf").is_file())
+        ff._del_portal = lambda clau: []
+        self.deixa([], self.grup_recerca(), mime=mime(""))
+        self.assertEqual(len(self.avisos), 1)  # no es calla
 
     def test_a_la_vora_es_desplaca(self):
         from PySide6.QtCore import QMimeData, QPoint, QUrl

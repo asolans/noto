@@ -4351,6 +4351,10 @@ msgid "No s'ha pogut copiar"
 msgstr "No se ha podido copiar"
 
 #: noto/ui/finestra.py
+msgid "No s'ha pogut saber quins fitxers s'han arrossegat."
+msgstr "No se ha podido saber qué archivos se han arrastrado."
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "S'ha copiat {} element a {}."
 msgid_plural "S'han copiat {} elements a {}."
