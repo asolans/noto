@@ -1,13 +1,15 @@
 """Etiquetes del projecte i del vault (Ctrl+Alt+E), un panell del lateral dret (§30).
 
 Totes les `#etiquetes` del text i de la capçalera (`tags`, `tag`, `etiquetes`), en arbre (`#a/b`
-és dins d'`a`), amb quantes vegades surten i en quants documents. Es poden ordenar
+és dins d'`a`), amb quantes vegades surten i en quants documents. Si el projecte té un vault,
+es tria si són les del vault (de partida), les del projecte o totes dues. Es poden ordenar
 alfabèticament o per freqüència i filtrar. Triar-ne una (clic, Retorn) obre la cerca a tot el
 projecte amb `tag:nom`. ↻ torna a mirar el vault. El nucli és `noto.nucli.etiquetes`.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
@@ -27,14 +29,18 @@ from PySide6.QtWidgets import (
 
 from .esquema import buida
 from ..i18n import _, ngettext
+from ..nucli import cerca_projecte as cp
 from ..nucli import etiquetes as et
 
 ROL = Qt.ItemDataRole.UserRole
 ESPERA_FILTRE_MS = 120
 
-# Font: (rellegeix) -> {clau: Recompte}, la dona la finestra; None si encara no es pot (els
+# D'on són les etiquetes que es mostren: `cp.VAULT` (de partida), `cp.TOT` (el projecte) o tots dos.
+TOTS_DOS = "tots_dos"
+
+# Font: (rellegeix, àmbit) -> {clau: Recompte}, la dona la finestra; None si encara no es pot (els
 # textos s'estan preparant: la finestra torna a cridar `refes` quan ja es pot).
-Font = Callable[[bool], dict | None]
+Font = Callable[[bool, str], dict | None]
 # Quines fonts són del vault (per dir on surt cada etiqueta).
 DelVault = Callable[[object], bool]
 
@@ -64,6 +70,12 @@ class PanellEtiquetes(QWidget):
 
         self.filtre = QLineEdit(placeholderText=_("Filtra les etiquetes"))
         self.filtre.setClearButtonEnabled(True)
+        self.ambit = QComboBox()
+        self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
+        self.ambit.addItem(_("Al projecte"), cp.TOT)
+        self.ambit.addItem(_("Al projecte i al vault"), TOTS_DOS)
+        self.ambit.hide()  # sense vault no hi ha res per triar (`posa_vault`)
+        self.vault: Path | None = None
         self.ordre = QComboBox()
         self.ordre.addItem(_("Per ordre alfabètic"), et.ALFABETIC)
         self.ordre.addItem(_("Per freqüència"), et.FREQUENCIA)
@@ -84,6 +96,7 @@ class PanellEtiquetes(QWidget):
         capsa.setContentsMargins(6, 4, 6, 4)
         capsa.setSpacing(4)
         capsa.addLayout(capcalera)
+        capsa.addWidget(self.ambit)
         capsa.addWidget(self.filtre)
         capsa.addWidget(self.ordre)
         capsa.addWidget(self.resum)
@@ -92,9 +105,25 @@ class PanellEtiquetes(QWidget):
         self._t_filtre = QTimer(self, singleShot=True, interval=ESPERA_FILTRE_MS)
         self._t_filtre.timeout.connect(self.omple)
         self.filtre.textChanged.connect(self._t_filtre.start)
+        self.ambit.currentIndexChanged.connect(lambda _i: self.refes())
         self.ordre.currentIndexChanged.connect(self.omple)
         self.filtre.installEventFilter(self)
         self.llista.installEventFilter(self)
+
+    def posa_vault(self, vault: Path | None) -> None:
+        """L'àmbit, només si el projecte té un vault; un vault nou queda triat. Qui el posa torna
+        a comptar-les, si cal."""
+        nou = vault is not None and vault != self.vault
+        self.vault = vault
+        self.ambit.setVisible(vault is not None)
+        if nou:
+            self.ambit.blockSignals(True)
+            self.ambit.setCurrentIndex(self.ambit.findData(cp.VAULT))
+            self.ambit.blockSignals(False)
+
+    def ambit_actual(self) -> str:
+        """`cp.VAULT`, `cp.TOT` o `TOTS_DOS`; sense vault, sempre el projecte."""
+        return self.ambit.currentData() if self.vault is not None else cp.TOT
 
     def oblida(self) -> None:
         self.recomptes = {}
@@ -104,7 +133,7 @@ class PanellEtiquetes(QWidget):
 
     def refes(self, rellegeix: bool = False) -> None:
         """Torna a comptar-les. Sense `rellegeix`, el vault no es torna a mirar (mentre s'escriu)."""
-        nou = self.font_etiquetes(rellegeix) if self.font_etiquetes else {}
+        nou = self.font_etiquetes(rellegeix, self.ambit_actual()) if self.font_etiquetes else {}
         if nou is None:
             # Si ja s'esperava amb `rellegeix`, s'hi continua esperant.
             self.esperant = bool(rellegeix or self.esperant)
@@ -175,7 +204,8 @@ class PanellEtiquetes(QWidget):
                   ngettext("{} vegada", "{} vegades", node.total).format(node.total)]
         if node.propi != node.total:
             linies[-1] += " " + _("(amb les de dins)")
-        linies.append(ngettext("{} document del projecte", "{} documents del projecte", al_projecte).format(al_projecte))
+        if self.ambit_actual() != cp.VAULT:  # al vault, no s'han comptat els del projecte
+            linies.append(ngettext("{} document del projecte", "{} documents del projecte", al_projecte).format(al_projecte))
         if al_vault:
             linies.append(ngettext("{} nota del vault", "{} notes del vault", al_vault).format(al_vault))
         return "\n".join(linies)

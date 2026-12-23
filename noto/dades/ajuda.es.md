@@ -171,10 +171,11 @@ es una etiqueta dentro de otra. También cuentan las de la cabecera, en `tags:` 
 (`tags: [Delft, Vivienda]`). No distinguen mayúsculas: `#Delft` y `#delft` son la misma.
 Las fichas nuevas llevan `tags:`, como las notas del vault y Obsidian.
 
-*Proyecto → Etiquetas…* (Ctrl+Alt+E) muestra en el lateral derecho todas las del proyecto y
-del vault, en árbol, con cuántas veces salen. Se pueden ordenar alfabéticamente o por
-frecuencia, y la casilla de arriba las filtra. Haz clic en una (o Intro) y la búsqueda en
-todo el proyecto muestra dónde sale. ↻ vuelve a mirar el vault.
+*Proyecto → Etiquetas…* (Ctrl+Alt+E) las muestra en el lateral derecho, en árbol, con cuántas
+veces salen. Si el proyecto tiene un vault, la lista de arriba elige de dónde son: *En el
+vault de investigación* (de partida), *En el proyecto* o *En el proyecto y en el vault*. Se
+pueden ordenar alfabéticamente o por frecuencia, y la casilla las filtra. Haz clic en una (o
+Intro) y la búsqueda muestra dónde sale. ↻ vuelve a mirar el vault.
 
 ## Esquema del documento
 

@@ -339,7 +339,7 @@ class Fitxes(AmbCopia):
 
     def test_nota_de_fabrica_amb_data(self):
         f = gestio.nova_fitxa(self.p, "notes", "Idea solta")
-        self.assertRegex(f.cami.read_text(encoding="utf-8"), rf"^---\nid: {f.id}\ntipus: nota\ndata: \d{{4}}-\d\d-\d\d\n")
+        self.assertRegex(f.cami.read_text(encoding="utf-8"), rf"^---\nid: {f.id}\ntipus: nota\ncreada: \d{{4}}-\d\d-\d\d\n")
 
     def test_nova_sense_plantilla(self):
         f = gestio.nova_fitxa(self.p, "recerca", "Pous de glaç")

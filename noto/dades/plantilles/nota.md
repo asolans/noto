@@ -1,6 +1,6 @@
 ---
 tipus: nota
-data: {{data}}
+creada: {{data}}
 tags: []
 ---
 

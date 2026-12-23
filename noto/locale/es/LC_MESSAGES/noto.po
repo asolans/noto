@@ -1139,7 +1139,7 @@ msgstr "Campo:"
 msgid "Àmbit:"
 msgstr "Ámbito:"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/revisio.py noto/ui/taula.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/etiquetes.py noto/ui/revisio.py noto/ui/taula.py
 msgid "Al vault de recerca"
 msgstr "En el vault de investigación"
 
@@ -2361,6 +2361,14 @@ msgstr "Vuelve a mirar el proyecto y el vault"
 #: noto/ui/etiquetes.py
 msgid "Filtra les etiquetes"
 msgstr "Filtra las etiquetas"
+
+#: noto/ui/etiquetes.py noto/ui/finestra.py
+msgid "Al projecte"
+msgstr "En el proyecto"
+
+#: noto/ui/etiquetes.py
+msgid "Al projecte i al vault"
+msgstr "En el proyecto y en el vault"
 
 #: noto/ui/etiquetes.py
 msgid "Per ordre alfabètic"
@@ -3804,10 +3812,6 @@ msgstr "Título del capítulo:"
 #: noto/ui/finestra.py
 msgid "No s'ha pogut crear el capítol"
 msgstr "No se ha podido crear el capítulo"
-
-#: noto/ui/finestra.py
-msgid "Al projecte"
-msgstr "En el proyecto"
 
 #: noto/ui/finestra.py
 msgid "&Capítol…"

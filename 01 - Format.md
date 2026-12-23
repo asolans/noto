@@ -599,7 +599,7 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
   ```
   ---
   tipus: idea
-  data: {{data}}
+  creada: {{data}}
   font:
   seccio:
   pagina:
@@ -616,6 +616,7 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
   ```
 
 - **Com s'omple**: a més de `{{titol}}` i `{{data}}` (§11), els camps de la capçalera `font`, `seccio`, `pagina`, `capitol` i `tags` que **la plantilla té** reben el seu valor (les etiquetes s'afegeixen a les que ja hi posa la plantilla, a la clau que faci servir: `tags`, `tag` o `etiquetes`); un camp que la plantilla no té no s'hi afegeix, i un de buit es queda buit, per omplir-lo després. Al cos, `{{cita}}` és la cita amb `> ` a cada línia i `{{text}}`, la idea. Si un d'aquests dos no té valor, la seva línia se'n va (amb la línia buida que la segueix); si la plantilla no el té i hi ha valor, va al final del cos. Una fitxa nova del grup feta amb Ctrl+Maj+N passa per les mateixes regles, sense valors.
+- **`creada`** (abans del 2026-12-23, `data`): el dia que es crea la fitxa, com a les plantilles del vault; `data` queda per al temps històric. També a la plantilla de nota.
 - **`utilitzada`**: es canvia a mà, com qualsevol metadada. Com el `tancat` de Fàbula, només `si` vol dir que sí.
 
 ## 21. Composició
@@ -765,7 +766,7 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **A la capçalera**: les claus `tags` (Obsidian, el vault i, des del 2026-12-23, les plantilles de Noto), `tag` i `etiquetes` (les plantilles de Fàbula i les de Noto d'abans; es continua llegint). Una llista dona una etiqueta per element; un text, o un element amb espais, se separa per comes i espais. El `#` i el `-` del davant no compten: `tags: -Delft -Habitatge -Taller` (que en YAML és un sol text, no una llista) dona `Delft`, `Habitatge` i `Taller`. Noto no les escriu mai així: la forma bona és `tags: [Delft, Habitatge]` o la llista en bloc (`- Delft`).
 - **Niades**: `#a/b` és `b` dins d'`a`. Una mare que no surt mai sola també hi és.
 - **Majúscules**: no es distingeixen (`clau`, `casefold`): `#Delft` i `#delft` són la mateixa. Es mostra la forma que s'hi fa servir més. Els accents sí que es distingeixen (com a Obsidian).
-- **El panell**: totes les etiquetes del projecte (capítols, fitxes, `projecte.md`; l'obert, amb el text de l'editor) i del vault (§19), en arbre, amb quantes vegades surten (una mare, amb les de les filles; el consell diu en quants documents del projecte i notes del vault). *Per ordre alfabètic* (sense accents ni majúscules) o *Per freqüència* (de més a menys vegades, a cada nivell). El filtre (sense majúscules ni accents) deixa les que el contenen, amb les mares que en tenen alguna a dins; una que hi coincideix es queda amb totes les filles. Triar-ne una (clic o Retorn) obre la cerca a tot el projecte amb `tag:nom` (§16), a tot el projecte o, si només surt al vault, al vault. ↻ torna a mirar el vault; quan s'atura d'escriure, només es torna a mirar el document obert (`Index`, cada document recordat mentre el text no canvia), i la llista no es refà si no ha canviat.
+- **El panell**: totes les etiquetes del projecte (capítols, fitxes, `projecte.md`; l'obert, amb el text de l'editor) i del vault (§19), en arbre, amb quantes vegades surten (una mare, amb les de les filles; el consell diu en quants documents del projecte i notes del vault). Amb un vault, l'àmbit tria d'on són (demanat el 2026-12-23): *Al vault de recerca* (de partida, i en canviar de vault), *Al projecte* o *Al projecte i al vault*; sense vault, no es mostra i són les del projecte. *Per ordre alfabètic* (sense accents ni majúscules) o *Per freqüència* (de més a menys vegades, a cada nivell). El filtre (sense majúscules ni accents) deixa les que el contenen, amb les mares que en tenen alguna a dins; una que hi coincideix es queda amb totes les filles. Triar-ne una (clic o Retorn) obre la cerca a tot el projecte amb `tag:nom` (§16), a tot el projecte o, si només surt al vault, al vault. ↻ torna a mirar el vault; quan s'atura d'escriure, només es torna a mirar el document obert (`Index`, cada document recordat mentre el text no canvia), i la llista no es refà si no ha canviat.
 - **Compilació** (§13): sense el signe `#` (per defecte), tal com són o fora. A la vista de lectura (§24), tal com són.
 - **Només llegeix**: res d'això no canvia cap fitxer (P3). Fàbula no té el panell ni la cerca `tag:`; el projecte no canvia.
 

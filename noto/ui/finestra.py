@@ -107,7 +107,7 @@ from .aparicions import PanellAparicions
 from .lateral_dret import Lateral
 from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
-from .etiquetes import PanellEtiquetes
+from .etiquetes import TOTS_DOS, PanellEtiquetes
 from .esquema import PanellEsquema
 from .config import carpeta_dades, config
 from . import editor as editor_mod
@@ -1991,8 +1991,8 @@ class FinestraPrincipal(QMainWindow):
     def _etiquetes_visibles(self) -> bool:
         return self.dret.actual() == PANELL_ETIQUETES and self.etiquetes.isVisible()
 
-    def _etiquetes_de(self, rellegeix: bool) -> dict | None:
-        """Les etiquetes del projecte (amb el text de l'editor) i del vault. Sense `rellegeix`,
+    def _etiquetes_de(self, rellegeix: bool, ambit: str = TOTS_DOS) -> dict | None:
+        """Les etiquetes del projecte (amb el text de l'editor), del vault o de tots dos. Sense `rellegeix`,
         les notes del vault són les de la darrera vegada (mentre s'escriu, només canvia l'obert).
         None si la preparació en segon pla no ha acabat: el panell l'espera, com les mencions."""
         if self.projecte is None:
@@ -2010,6 +2010,10 @@ class FinestraPrincipal(QMainWindow):
         vault = self._vault_etiquetes
         if isinstance(self.element, vlt.NotaVault) and obert is not None:
             vault = [(c, obert if c == self.element.cami else t) for c, t in vault]
+        if ambit == cp.VAULT:
+            textos = []
+        elif ambit == cp.TOT:
+            vault = []
         return self._etiquetes.recompte(textos + vault)
 
     def _documents_canviats(self) -> None:
@@ -3056,6 +3060,7 @@ class FinestraPrincipal(QMainWindow):
         self.carpetes.posa_vault(self.vault)
         self.taula.posa_vault(self.vault)
         self.marques.posa_vault(self.vault)
+        self.etiquetes.posa_vault(self.vault)
         self.carpetes.oblida()
         self.taula.oblida()
         self.marques.oblida()
@@ -3938,12 +3943,20 @@ class FinestraPrincipal(QMainWindow):
         self.carpetes.posa_vault(vault)
         self.taula.posa_vault(vault)
         self.marques.posa_vault(vault)
+        self._vault_a_les_etiquetes(vault)
         if self._carpetes_visibles():
             self.carpetes.refes(rellegeix=True)
         if self.taula_visible():
             self.taula.refes(rellegeix=True)
         self._refresca_arbre()
         self._mostra_grup_vault()
+
+    def _vault_a_les_etiquetes(self, vault: Path | None) -> None:
+        """El projecte obert ha canviat de vault: les etiquetes de l'altre ja no hi compten."""
+        self._vault_etiquetes = []
+        self.etiquetes.posa_vault(vault)
+        if self._etiquetes_visibles():
+            self.etiquetes.refes(rellegeix=True)
 
     def treu_vault(self) -> bool:
         """Projecte → Deixa de fer servir el vault: el grup Recerca torna a ser la carpeta del projecte."""
@@ -3962,6 +3975,7 @@ class FinestraPrincipal(QMainWindow):
         if self.taula_visible():
             self.taula.refes(rellegeix=True)
         self.marques.posa_vault(None)
+        self._vault_a_les_etiquetes(None)
         self._refresca_arbre()
         return True
 
@@ -4243,6 +4257,7 @@ class FinestraPrincipal(QMainWindow):
         self.carpetes.posa_vault(None)
         self.taula.posa_vault(None)
         self.marques.posa_vault(None)
+        self.etiquetes.posa_vault(None)
         self.carpetes.oblida()
         self.taula.oblida()
         self._enrere.clear()

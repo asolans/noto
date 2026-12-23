@@ -1,6 +1,6 @@
 ---
 tipus: idea
-data: {{data}}
+creada: {{data}}
 font:
 seccio:
 pagina:

@@ -29,7 +29,7 @@ class Idees(AmbCopia):
             "---\n"
             f"id: {id_}\n"
             "tipus: idea\n"
-            "data: 2026-11-27\n"
+            "creada: 2026-11-27\n"
             'font: "[[Diari de 1923]]"\n'
             "seccio: Juliol\n"
             "pagina: 12\n"
@@ -89,6 +89,7 @@ class Idees(AmbCopia):
                     text = gestio.plantilla_de_fabrica(grup, idioma)
                     self.assertIn("\ntags: []\n", text)
                     self.assertNotIn("etiquetes:", text)
+                    self.assertNotIn("\ndata:", text)  # `data` és temps històric; el dia de creació, `creada`
 
     def test_la_plantilla_de_fabrica_s_edita_al_projecte(self):
         cami = gestio.prepara_plantilla(self.p, "idees")

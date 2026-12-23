@@ -165,10 +165,11 @@ etiqueta dins d'una altra. També compten les de la capçalera, a `tags:` o `eti
 (`tags: [Delft, Habitatge]`). No distingeixen majúscules: `#Delft` i `#delft` són la mateixa.
 Les fitxes noves porten `tags:`, com les notes del vault i Obsidian.
 
-*Projecte → Etiquetes…* (Ctrl+Alt+E) mostra al lateral dret totes les del projecte i del
-vault, en arbre, amb quantes vegades surten. Es poden ordenar alfabèticament o per
-freqüència, i la casella de dalt les filtra. Fes clic en una (o Retorn) i la cerca a tot el
-projecte en mostra on surt. ↻ torna a mirar el vault.
+*Projecte → Etiquetes…* (Ctrl+Alt+E) les mostra al lateral dret, en arbre, amb quantes
+vegades surten. Si el projecte té un vault, la llista de dalt tria d'on són: *Al vault de
+recerca* (de partida), *Al projecte* o *Al projecte i al vault*. Es poden ordenar
+alfabèticament o per freqüència, i la casella les filtra. Fes clic en una (o Retorn) i la
+cerca en mostra on surt. ↻ torna a mirar el vault.
 
 ## Esquema del document
 
