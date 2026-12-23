@@ -420,7 +420,7 @@ Les tres seccions que no dona una enciclopèdia:
 
 La Pregunta neix escrivint i té un cicle: `oberta` → `parcial` → `resposta` (o `abandonada`).
 
-- **On buscar** és una llista de tasques (`- [ ]`, `- [x]`), amb la graella per desmuntar la pregunta (B7 bis).
+- **On buscar** és una llista de tasques (`- [ ]`, `- [x]`). La plantilla hi porta vuit línies, per a les preguntes de «com era?» (B7 bis); si només falta una dada, s'esborren i s'hi posa on mirar.
 - **El que he trobat** enllaça els fets.
 - **Resposta** és una frase, amb la certesa.
 
@@ -432,27 +432,117 @@ Les tres que hi ha ara:
 
 ### B7 bis. De «com era?» a la Guia d'escriptura
 
-Un Fet respon *quan*, *quant* i *és cert que*. Una pregunta de *com era* («com era la casa d'un pintor de Delft el 1650?») no la respon cap nota sola: es desmunta en peces i es torna a muntar en una pàgina.
+Hi ha preguntes que es responen amb una dada: *Quant trigava una notícia de Breda a Madrid?* Deu dies. N'hi ha que no: *Com era una barraca de soldats a Breda?* Per escriure-hi una escena cal saber quants hi dormien, en què, amb qui, què s'hi sentia i com en deien. No és una pregunta: en són vuit o deu de petites.
 
-1. **Lligar-la a una escena.** A `per_a`, l'escena que la demana: què veu, què toca i amb qui parla el personatge. Sense escena, la pregunta no s'acaba mai.
-2. **Desmuntar-la** amb la graella d'*On buscar*. Les línies que l'escena no demana s'esborren.
-3. **Mirar què hi ha al vault** abans de llegir res: `tipus=material AND ambit=casa`, `tipus=lloc AND taller`, les mencions (Ctrl+Alt+B).
-4. **Llegir només pels buits.** Cada troballa va a la seva nota:
+Aquestes preguntes es treballen en tres passos, i cada pas té la seva nota:
 
-   | Línia de la graella | On va |
-   |---|---|
-   | Espai | Lloc, Imatge |
-   | Objectes, diners | Vida material, Document (inventaris, contractes) |
-   | Gent i qui mana | Persona, Fet |
-   | Gestos i horari | Vida material (`ambit: ofici` o `costum`), Imatge |
-   | Sentits | Lloc, *Com es percep*; Vida material, *Com és* |
-   | Paraules | Terme |
-   | Què no hi havia encara | Lloc, *Avui, i no llavors*; Vida material, *Anacronismes a evitar* |
+| Pas | Nota | Què hi ha |
+|---|---|---|
+| 1. Partir la pregunta gran en preguntes petites | **Pregunta** | El que em falta saber |
+| 2. Buscar cada resposta i desar-la | **Vida material**, Lloc, Terme, Fet… | El que he trobat, amb la font |
+| 3. Ajuntar el que serveix per a l'escena | **Guia d'escriptura** | El que faré servir, en una pàgina |
 
-5. **Muntar la Guia d'escriptura**, a `Relat/`: una pàgina, amb enllaços a les notes d'on surt. El Tema diu què n'entenc; la Guia, què hi poso. El que només val per analogia, s'hi diu. A *Zones lliures*, el que no se sap i es pot inventar.
-6. **Portar-la al projecte** (*Porta al projecte…*) i escriure. Omplir un buit no demana cap Llicència; anar contra el que se sap, sí (B8).
+Si la resposta cap en una frase, no cal res d'això: n'hi ha prou amb la Pregunta (B7).
 
-La pregunta es pot deixar en `parcial` quan l'escena ja es pot escriure.
+L'exemple que segueix fa tot el camí. Les dades són de Parker 1972, p. 138-140. L'escena és inventada, i les notes noves encara no són al vault.
+
+#### Pas 1. Partir la pregunta
+
+**Primer, l'escena.** *Un soldat acabat d'arribar a Breda, l'hivern de 1626, entra de nit a la barraca on ha de dormir.* S'apunta a la Pregunta, a *Per què la necessito*, i l'enllaç a l'escena, a `per_a`. L'escena diu què cal saber i què no. Sense escena, sobre les barraques sempre es pot llegir un llibre més.
+
+**Després, les preguntes petites.** La plantilla de Pregunta porta vuit línies a *On buscar*. A cada línia s'escriu el que l'escena necessita, i les que no necessita s'esborren:
+
+```markdown
+## On buscar
+
+- [ ] Espai: quanta gent hi dormia? De què era feta?
+- [ ] Objectes: hi havia llits? Qui els posava?
+- [ ] Gent i qui mana: només soldats, o també dones?
+- [ ] Sentits: quina llum, quina olor, quin fred?
+- [ ] Paraules: com en deien?
+- [ ] Què no hi havia encara: anaven d'uniforme?
+```
+
+Se n'han esborrat dues: *Diners* (ningú no hi paga res) i *Gestos i horari* (el soldat entra i s'adorm).
+
+#### Pas 2. Buscar i desar
+
+**Primer, al vault.** Potser una part ja hi és. La cerca `barraques` troba la nota *Breda* (els espanyols n'hi van construir després del 1625) i la pregunta *On dormia la tropa a Breda després del 1625*, que dona la pàgina de Parker. I l'última línia ja està resposta: *Banda vermella* diu que no hi havia uniforme.
+
+**Després, als llibres**, només pel que falta. Cada resposta va a la nota que li toca, no a la Pregunta. Així servirà per a altres escenes:
+
+| Pregunta petita | Què he trobat | On ho deso |
+|---|---|---|
+| Quanta gent hi dormia? | Quatre persones en dos llits; a la barraca doble, vuit en quatre llits (p. 140) | Vida material, *Barraca de guarnició* |
+| De què era feta? | De pedra i fusta, en altres ciutats de guarnició (p. 140) | La mateixa nota |
+| Qui posava els llits? | A les ciutadelles, els magistrats de la ciutat, de mala gana (p. 140) | La mateixa nota |
+| També hi havia dones? | Sí: quatre solters o dos casats per barraca (p. 140) | La mateixa nota |
+| Com en deien? | *Barraca*, igual que la cabana de campanya, que es cremava en marxar (p. 139-140) | Terme, *Barraca* |
+| Anaven d'uniforme? | No: una banda o una creu vermelles | Ja hi era: *Banda vermella* |
+| Quina llum, quina olor, quin fred? | No ho he trobat | Enlloc: anirà a *Zones lliures* |
+
+A la Pregunta, es marquen les línies fetes (`- [x]`) i, a *El que he trobat*, s'enllacen les notes.
+
+Per a altres preguntes, aquesta és la nota que sol tocar a cada línia:
+
+| Línia d'*On buscar* | Nota |
+|---|---|
+| Espai | Lloc, si és un lloc concret; Vida material, si és una mena de lloc (una barraca, un taller) |
+| Objectes, Diners | Vida material |
+| Gent i qui mana | Persona, si té nom; si no, Fet o Vida material |
+| Gestos i horari | Vida material, amb `ambit: ofici` o `ambit: costum` |
+| Sentits | Lloc, a *Com es percep*; Vida material, a *Com és* |
+| Paraules | Terme |
+| Què no hi havia encara | Lloc, a *Avui, i no llavors*; Vida material, a *Anacronismes a evitar* |
+
+Si la resposta surt d'un quadre o d'un document d'època (un inventari, un contracte), també se'n fa la nota d'Imatge o de Document: és la font.
+
+#### Pas 3. Fer la Guia
+
+La Guia és la pàgina que es té al costat mentre s'escriu. Es fa a `Relat/`, amb la plantilla *Guia d'escriptura*, i no porta res de nou: tria, de les notes, el que serveix per a aquesta escena.
+
+```markdown
+# Guia La barraca de Breda
+
+## El lloc
+
+Petita: dos llits per a quatre persones ([[Barraca de guarnició]]).
+Pedra i fusta: és d'altres ciutats, no de Breda.
+
+## Qui hi ha i qui mana
+
+Quatre solters, o dos matrimonis. Hi pot haver una dona.
+
+## Què s'hi fa
+
+El soldat ha de compartir llit amb un desconegut.
+
+## Com es parla
+
+En diuen «barraca» ([[Barraca]]).
+
+## Evitar
+
+Uniformes ([[Banda vermella]]). Un dormitori llarg, amb fileres de llits.
+
+## Zones lliures
+
+La llum, l'olor, el fred. Qui li fa lloc al llit, i de mala gana o no.
+```
+
+Tres coses a vigilar:
+
+- **El que ve d'un altre lloc s'ha de dir.** Parker parla de pedra i fusta en altres ciutats. És probable que a Breda fos igual, però no ho diu. (En una nota sobre Delft o Holanda, això es marca amb `abast: analogia`; A4.)
+- **Zones lliures** és el que s'ha buscat i no s'ha trobat. Aquí es pot inventar, i no cal cap Llicència. La Llicència és per anar contra el que se sap: posar-hi vint llits, per exemple (B8).
+- **La Guia no és un Tema.** El Tema explica què n'entenc (*com s'allotjava l'exèrcit, i qui ho pagava*) i serveix per a tot el llibre. La Guia diu què poso en una escena.
+
+Per tenir-la al projecte, botó dret → *Porta al projecte…*. Noto en fa una còpia, on els enllaços es tornen text, i proposa el grup `notes`.
+
+#### Quan es deixa de buscar
+
+Quan l'escena ja es pot escriure, encara que quedin línies sense marcar. La Pregunta es queda en `parcial`, i el que falta és a la vista si algun dia una altra escena ho demana.
+
+A l'exemple, l'arxiu municipal de Breda conserva documents sobre aquelles barraques (els cita Parker, p. 274). Consultar-los no cal per escriure com un soldat hi entra de nit.
 
 ### B8. Llicències i nota de l'autor
 
@@ -480,8 +570,60 @@ Un per dia de recerca (*2026-12-22*): què he fet, què he trobat (enllaços), p
 
 **Fonts de fora:**
 
-- El Web Clipper d'Obsidian fa servir la seva plantilla, amb claus amb accents (`títol`, `descripció`) i `etiquetes`. Convé canviar-la perquè escrigui `tipus: font`, `genere: web`, `titol`, `fitxer` (l'adreça) i `tags`. Mentrestant, es corregeix a mà, com s'ha fet amb el clipping de la Viquipèdia.
+- El Web Clipper d'Obsidian fa servir la seva plantilla, amb claus amb accents (`títol`, `descripció`) i `etiquetes`. S'ha de canviar perquè escrigui els camps d'una Font (a sota). El que s'hagi desat abans es corregeix a mà, com s'ha fet amb el clipping de la Viquipèdia.
 - Una font de fiabilitat baixa és per orientar-se, no per citar. Al clipping de la Viquipèdia, l'enllaç a Alejandro Farnesio porta a un altre Farnesio, del segle XVII.
+
+**El Web Clipper: canviar-ne els camps.** No es fa a l'Obsidian, sinó a l'extensió del navegador:
+
+1. Al navegador, la icona del Web Clipper i després l'engranatge (*Settings*).
+2. A la barra lateral, la plantilla que es fa servir (normalment *Default*), o una de nova amb *New template*.
+3. A *Properties*, cada fila és un camp: el nom i el valor. Es canvien els noms, s'esborren les files que sobren i s'afegeixen les que falten. Els canvis es desen sols.
+
+| Camp | Valor |
+|---|---|
+| `tipus` | `font` |
+| `autor` | `{{author}}` |
+| `titol` (abans `títol`) | `{{title}}` |
+| `any` | `{{published\|date:"YYYY"}}` |
+| `genere` | `web` |
+| `fitxer` | `{{url}}` |
+| `estat` | `per llegir` |
+| `fiabilitat` | (buit) |
+| `creada` | `{{date\|date:"YYYY-MM-DD"}}` |
+| `tags` (abans `etiquetes`) | (buit) |
+
+La `\` d'abans de la barra és només per a la taula: al Web Clipper s'escriu `|` sola.
+
+**O importar la plantilla feta.** Es desa això com a `font-web-clipper.json`:
+
+```json
+{
+  "schemaVersion": "0.1.0",
+  "name": "Font web",
+  "behavior": "create",
+  "noteNameFormat": "{{title}}",
+  "path": "Clippings",
+  "noteContentFormat": "{{content}}",
+  "properties": [
+    {"name": "tipus", "value": "font", "type": "text"},
+    {"name": "autor", "value": "{{author}}", "type": "text"},
+    {"name": "titol", "value": "{{title}}", "type": "text"},
+    {"name": "any", "value": "{{published|date:\"YYYY\"}}", "type": "number"},
+    {"name": "genere", "value": "web", "type": "text"},
+    {"name": "fitxer", "value": "{{url}}", "type": "text"},
+    {"name": "estat", "value": "per llegir", "type": "text"},
+    {"name": "fiabilitat", "value": "", "type": "text"},
+    {"name": "creada", "value": "{{date|date:\"YYYY-MM-DD\"}}", "type": "date"},
+    {"name": "tags", "value": "", "type": "multitext"}
+  ],
+  "triggers": []
+}
+```
+
+1. A l'engranatge, s'obre qualsevol plantilla i es clica *Import*, a dalt a la dreta (o s'hi arrossega el fitxer).
+2. S'arrossega *Font web* al capdamunt de la llista: la primera és la que es fa servir quan cap altra no encaixa amb la pàgina.
+
+Les notes van a la carpeta `Clippings` (`path`). Després de cada captura, cal mirar `any` i `autor`, perquè moltes webs no en donen la data o l'autor, i posar-hi la `fiabilitat`.
 
 ---
 
