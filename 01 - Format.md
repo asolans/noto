@@ -386,6 +386,18 @@ Els documents agrupats pel valor d'un camp de la capçalera, com les *Dynamic Fo
 - **Consulta**: cada carpeta en té una (§16 bis), `camp=valor`, amb el valor entre cometes si té espais, signes o és un operador. Un doble clic la cerca (amb *Per escenes* si les carpetes ho són). La consulta `=` troba el valor dins d'una llista però, sense distingir accents, és la mateixa comparació que fa la carpeta.
 - **Obrir**: un document s'obre a l'editor; una escena, amb el cursor al títol `###` (la més propera a on era quan es va agrupar).
 
+## 16 quater. Taula de resultats
+
+Els documents que troba una consulta, una fila cadascun, amb els camps de la capçalera que es triïn en columnes, com el `TABLE` de Dataview però amb les consultes de Noto (`noto/nucli/taula.py`, la vista `noto/ui/taula.py` al lloc de l'editor, com l'outliner, Ctrl+Alt+Y, i `noto taula`). Només llegeix: no s'hi edita cap camp ni s'escriu res als documents.
+
+- **Consulta**: la de la cerca a tot el projecte (§16 i §16 bis), sense distingir majúscules ni accents. Buida, hi són tots els documents de l'àmbit. Si no s'entén, es diu i la taula queda buida.
+- **Àmbit i unitat**: com les carpetes dinàmiques (§16 ter). Amb *Per escenes*, cada escena que encaixa amb la consulta és una fila, amb els camps propis i els heretats.
+- **Columnes**: la primera, sempre, el títol (d'una nota del vault, el nom del fitxer; d'una escena, `capítol › escena`). Les altres, claus de la capçalera, sense distingir majúscules ni accents. Mentre l'usuari no en tria cap, els quatre camps més usats de l'àmbit (llevat de `titol`, `title` i `id`).
+- **Valors**: tal com són escrits, també les dates. Una llista, amb `; ` entre els valors; un enllaç d'Obsidian, pel nom de la nota. Sense el camp, la cel·la és buida.
+- **Ordre**: el de l'arbre o el d'una columna. Els números i les dates (§5 bis), pel valor, i després els textos, alfabèticament; d'una llista, compta el primer valor. Els documents sense el camp van sempre al final, també en ordre descendent.
+- **Taules desades**: nom, consulta, columnes, àmbit, *Per escenes* i ordre, per projecte, a `posicions.json` (clau `taules`), com les consultes desades (§16 bis) però a part.
+- **`noto taula`**: les mateixes files, amb les columnes separades per tabuladors. La primera columna hi és el camí del document.
+
 ## 17. Llista de marques i revisió
 
 `noto/nucli/revisio.py`, el panell `noto/ui/revisio.py` (Marques → *Llista de marques…*, Ctrl+Alt+M) i les accions de la secció *Revisa* del menú *Marques*.

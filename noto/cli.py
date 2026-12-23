@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import i18n
 from .i18n import _, ngettext
-from .nucli import carpetes, cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia, vault
+from .nucli import carpetes, cerca_projecte, compilacio, estadistiques, etiquetes, fitxer, gestio, historia, taula, vault
 from .nucli.cerca import Opcions as OpcionsCerca
 from .nucli.document import Document
 from .nucli.projecte import Capitol, NoEsProjecte, Projecte
@@ -313,6 +313,23 @@ def _agrupa(args: argparse.Namespace) -> int:
     return 0 if any(not c.sense_valor for c in grups) else 1
 
 
+def _taula(args: argparse.Namespace) -> int:
+    llegit = _textos_i_noms(args)
+    if llegit is None:
+        return 2
+    textos, nom = llegit
+    t = taula.fes(textos, args.consulta or "", args.columnes, args.escenes)
+    if t.error:
+        print(_("No s'entén la consulta: {}").format(t.error), file=sys.stderr)
+        return 2
+    ordre = taula.TITOL if args.ordre == cerca_projecte.TITOL else args.ordre
+    print("\t".join([_("document"), *t.columnes]))
+    for f in taula.ordena(t, ordre, args.desc):
+        escena = f" › {f.entrada.escena}" if f.entrada.escena else ""
+        print("\t".join([nom(f.entrada.clau) + escena, *f.valors]))
+    return 0 if t.files else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     # L'idioma dels missatges, el de l'entorn (LANGUAGE, LANG…) si n'hi ha traducció (P12).
     i18n.posa_idioma(i18n.tria(i18n.SISTEMA, i18n.idiomes_de_l_entorn()))
@@ -393,6 +410,22 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("-c", "--consulta", help=_("només els documents que troba aquesta consulta"))
     g.add_argument("--nombre", action="store_true", help=_("les carpetes amb més documents, primer"))
     g.set_defaults(fn=_agrupa)
+
+    t = sub.add_parser("taula", help=_("els documents que troba una consulta, amb els camps en columnes"),
+                       description=_("Una fila per document i una columna per camp de la capçalera, separades per "
+                                     "tabuladors (es pot obrir amb un full de càlcul). `agrupa` sense camp llista "
+                                     "els camps que hi ha."))
+    t.add_argument("carpeta", help=_("el projecte o, amb --vault, el vault"))
+    t.add_argument("columnes", nargs="*", help=_("les claus de la capçalera (data, lloc, estat…)"))
+    t.add_argument("--vault", action="store_true", help=_("la carpeta és un vault d'Obsidian i no un projecte"))
+    t.add_argument("--ambit", choices=[cerca_projecte.TOT, cerca_projecte.MANUSCRIT, cerca_projecte.FITXES],
+                   default=cerca_projecte.TOT, help=_("on es mira (per defecte, %(default)s)"))
+    t.add_argument("-e", "--escenes", action="store_true",
+                   help=_("cada escena del manuscrit per separat (amb els camps heretats del capítol)"))
+    t.add_argument("-c", "--consulta", help=_("només els documents que troba aquesta consulta"))
+    t.add_argument("-o", "--ordre", help=_("la columna que ordena, o titol (per defecte, l'ordre de l'arbre)"))
+    t.add_argument("-d", "--desc", action="store_true", help=_("en ordre descendent"))
+    t.set_defaults(fn=_taula)
 
     args = parser.parse_args(argv)
     return args.fn(args)

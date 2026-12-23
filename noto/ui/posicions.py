@@ -32,7 +32,8 @@ panell (`consulta_a_sota`, `consulta_primer`). Noto només hi comprova els tipus
 `consultes` (a part de `projectes`, perquè no surtin amb els projectes vells) són les consultes
 desades de la cerca a tot el projecte (`01 - Format.md`, §16 bis), per projecte:
 `{"consultes": {"/camí/del/projecte": [{"nom", "consulta", "ambit", "majuscules", …}]}}`
-(`cerca_projecte.ConsultaDesada`).
+(`cerca_projecte.ConsultaDesada`). `taules`, igual, les taules de resultats desades (§16
+quater; `taula.TaulaDesada`).
 
 Es guarden com a molt `MAX_PROJECTES` projectes i `MAX_FITXERS` fitxers (cursors i
 pàgines, cadascun) per projecte; els que fa més temps que no s'han fet servir surten
@@ -197,18 +198,31 @@ class Posicions:
 
     def consultes(self, projecte) -> list:
         """Les consultes desades del projecte, tal com són al fitxer (una llista de diccionaris)."""
+        return self._desades("consultes", projecte)
+
+    def recorda_consultes(self, projecte, consultes: list[dict]) -> None:
+        self._recorda_desades("consultes", projecte, consultes)
+
+    def taules(self, projecte) -> list:
+        """Les taules de resultats desades del projecte, com les consultes."""
+        return self._desades("taules", projecte)
+
+    def recorda_taules(self, projecte, taules: list[dict]) -> None:
+        self._recorda_desades("taules", projecte, taules)
+
+    def _desades(self, clau: str, projecte) -> list:
         self._projectes()
-        totes = self._dades.get("consultes")
+        totes = self._dades.get(clau)
         llista = totes.get(str(projecte)) if isinstance(totes, dict) else None
         return llista if isinstance(llista, list) else []
 
-    def recorda_consultes(self, projecte, consultes: list[dict]) -> None:
+    def _recorda_desades(self, clau: str, projecte, llista: list[dict]) -> None:
         self._projectes()
-        totes = self._dades.get("consultes")
+        totes = self._dades.get(clau)
         if not isinstance(totes, dict):
-            totes = self._dades["consultes"] = {}
-        if consultes:
-            totes[str(projecte)] = consultes
+            totes = self._dades[clau] = {}
+        if llista:
+            totes[str(projecte)] = llista
         else:
             totes.pop(str(projecte), None)
         self._desa()
@@ -267,8 +281,9 @@ class Posicions:
         if p:
             self._projectes()[str(desti)] = json.loads(json.dumps(p))
             self._desa()
-        if consultes := self.consultes(origen):
-            self.recorda_consultes(desti, json.loads(json.dumps(consultes)))
+        for clau in ("consultes", "taules"):
+            if desades := self._desades(clau, origen):
+                self._recorda_desades(clau, desti, json.loads(json.dumps(desades)))
 
     def _desa(self) -> None:
         try:

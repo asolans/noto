@@ -467,6 +467,36 @@ noto agrupa --vault ~/Recerca autor -c "tag:holanda"
 noto agrupa --vault ~/Recerca
 ```
 
+### Taula de resultats
+
+*Visualitza → Taula de resultats* (Ctrl+Alt+Y) posa al lloc de l'editor els documents que
+troba una consulta, amb els camps de la capçalera que es vulguin en columnes. La consulta és
+la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els documents.
+
+- *Columnes*: s'hi escriu el nom d'un camp i Retorn, i la × d'una etiqueta la treu.
+  D'entrada hi ha els camps més usats. Arrossegant una capçalera se'n canvia l'ordre.
+- Un clic a una capçalera ordena per aquella columna; un altre, al revés; el tercer torna a
+  l'ordre de l'arbre. Les dates s'ordenen com a dates, també `1 d'octubre de 1657`, i els
+  documents sense el camp van al final.
+- Retorn o un doble clic a una fila obre el document (una escena, al seu lloc). Ctrl+Alt+Y
+  torna a la taula, tal com era.
+- Al manuscrit, *Per escenes* fa una fila per escena.
+- **★ → Desa la taula…** la desa amb un nom: la consulta, les columnes i l'ordre.
+
+La taula només llegeix: per canviar un camp, s'obre el document.
+
+| Què es vol veure | Consulta | Columnes |
+|---|---|---|
+| els fets de 1657 a Leiden | `tipus=fet AND data=1657 AND llocs=Leiden` | `data`, `persones`, `font` |
+| les lectures pendents | `tipus:* AND estat=pendent` | `tipus`, `autor`, `any` |
+| les escenes de l'Anna | `pov=Anna`, *Per escenes* | `data`, `lloc`, `estat` |
+
+Des de la línia d'ordres surt separada per tabuladors, per obrir-la amb un full de càlcul:
+
+```
+noto taula --vault ~/Recerca data llocs persones -c "tipus=fet" -o data > fets.tsv
+```
+
 ## Outliner
 
 *Visualitza → Outliner* (Ctrl+Maj+L) mostra el manuscrit en una taula, un capítol o una

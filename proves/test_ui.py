@@ -8112,6 +8112,129 @@ class CarpetesUI(BaseVault):
         self.assertLess(self.p.ambit.findData("vault"), 0)
 
 
+@unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
+class TaulaUI(BaseVault):
+    """La taula de resultats, al lloc de l'editor (§16 quater)."""
+
+    def setUp(self):
+        super().setUp()
+        for nom, cap in (("Setge", "tipus: fet\ndata: 1625-06\nllocs: \"[[Breda]]\""),
+                         ("Motí", "tipus: fet\ndata: 2 de maig de 1574\nllocs: Anvers"),
+                         ("Llibre", "tipus: font\nautor: Puig, Joan")):
+            (self.vault / f"{nom}.md").write_text(f"---\n{cap}\n---\nText.\n", encoding="utf-8", newline="\n")
+        self.tria()
+        self.f.show()
+        self.f.a_taula.trigger()
+        self.t = self.f.taula
+
+    def files(self):
+        return [f.titol for f in self.t.model.files]
+
+    def fets(self):
+        self.t.consulta.setText("tipus=fet")
+        self.t.posa_columnes(["data", "llocs"])
+
+    def test_consulta_columnes_i_ordre(self):
+        from noto.nucli import cerca_projecte as cp
+        self.assertTrue(self.f.taula_visible())
+        self.assertEqual(self.t.ambit.currentData(), cp.VAULT)
+        self.assertIn("tipus", self.t.noms_columnes())  # d'entrada, els camps més usats
+        self.fets()
+        self.assertEqual(sorted(self.files()), ["Motí", "Setge"])
+        cap = self.t.vista.header()
+        cap.setSortIndicator(1, Qt.SortOrder.AscendingOrder)  # com un clic
+        self.assertEqual([f.valors for f in self.t.model.files], [["2 de maig de 1574", "Anvers"], ["1625-06", "Breda"]])
+        cap.setSortIndicator(1, Qt.SortOrder.DescendingOrder)
+        self.assertEqual(self.files(), ["Setge", "Motí"])
+        cap.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.assertIsNone(self.t.ordre)
+        self.t.consulta.setText("(tipus=fet")
+        self.t.refes()
+        self.assertIn("No s'entén", self.t.resum.text())
+        self.assertEqual(self.files(), [])
+
+    def test_arrossegar_una_columna(self):
+        self.fets()
+        self.t.posa_ordre("data")
+        cap = self.t.vista.header()
+        cap.resizeSection(1, 133)
+        cap.moveSection(2, 1)
+        self.t._columnes_mogudes()
+        self.assertEqual(self.t.noms_columnes(), ["llocs", "data"])
+        self.assertEqual([cap.logicalIndex(i) for i in range(3)], [0, 1, 2])
+        self.assertEqual(cap.sectionSize(2), 133)  # l'amplada i l'ordre segueixen la columna
+        self.assertEqual((cap.sortIndicatorSection(), self.files()), (2, ["Motí", "Setge"]))
+
+    def test_obrir_i_tornar(self):
+        self.fets()
+        self.t.posa_ordre("data")
+        self.t.vista.setCurrentIndex(self.t.model.index(1, 0))
+        self.t._activa(self.t.model.index(1, 0))
+        self.assertFalse(self.f.taula_visible())
+        self.assertFalse(self.f.a_taula.isChecked())
+        self.assertEqual(self.f.element.cami, self.vault / "Setge.md")
+        # En tornar-hi, tot és on era, i el que s'ha escrit sense desar ja hi surt.
+        text = self.f.editor.text_cru()
+        self.f.editor.setPlainText(text.replace("1625-06", "1573"))
+        self.f.a_taula.trigger()
+        self.assertEqual(self.files(), ["Setge", "Motí"])
+        self.assertEqual(self.t.fila_actual().titol, "Setge")
+        # El mateix document, des de l'arbre: torna a l'editor.
+        self.assertTrue(self.f.obre_seleccionat())
+        self.assertFalse(self.f.taula_visible())
+
+    def test_outliner_i_escapa(self):
+        self.f.a_outliner.trigger()
+        self.assertTrue(self.f.outliner_visible())
+        self.assertFalse(self.f.a_taula.isChecked())
+        self.f.a_taula.trigger()
+        self.assertTrue(self.f.taula_visible())
+        self.assertFalse(self.f.a_outliner.isChecked())
+        self.t.consulta.setFocus()
+        self.f._escapa()
+        self.assertFalse(self.f.taula_visible())
+
+    def test_desades(self):
+        self.fets()
+        self.t.posa_ordre("data", True)
+        self.t.demana_nom_taula = lambda _p: "Fets"
+        self.assertTrue(self.t.desa_taula())
+        self.t.consulta.setText("")
+        self.t.posa_columnes(["autor"])
+        [desada] = self.t.desades()
+        self.t.aplica_taula(desada)
+        self.assertEqual(self.t.noms_columnes(), ["data", "llocs"])
+        self.assertEqual(self.files(), ["Setge", "Motí"])
+        self.t.pregunta_sobreescriu_taula = lambda _n: False
+        self.assertFalse(self.t.desa_taula())
+        self.assertEqual(self.f.posicions.consultes(self.f.projecte.arrel), [])  # són a part
+        self.t.pregunta_suprimeix_taula = lambda _n: True
+        self.assertTrue(self.t.suprimeix_desada("Fets"))
+        self.assertEqual(self.t.desades(), [])
+
+    def test_escenes(self):
+        from noto.nucli import cerca_projecte as cp
+        self.assertFalse(self.t.escenes.isEnabled())
+        self.t.ambit.setCurrentIndex(self.t.ambit.findData(cp.MANUSCRIT))
+        self.t.escenes.setChecked(True)
+        self.t.consulta.setText("pov=Anna")
+        self.t.posa_columnes(["pov"])
+        i = next(i for i, n in enumerate(self.files()) if n.endswith(" › Quis autem"))
+        self.t._activa(self.t.model.index(i, 0))
+        self.assertEqual(self.f.editor.textCursor().block().text(), "### Quis autem")
+
+    def test_treure_el_vault_i_tancar(self):
+        from noto.nucli import cerca_projecte as cp
+        self.fets()
+        self.f.treu_vault()
+        self.assertLess(self.t.ambit.findData(cp.VAULT), 0)
+        self.assertNotIn("Setge", self.files())
+        self.f.tanca_projecte()
+        self.assertFalse(self.f.taula_visible())
+        self.assertFalse(self.f.a_taula.isEnabled())
+        self.assertEqual((self.files(), self.t.consulta.text(), self.t.noms_columnes()), ([], "", []))
+
+
 class ConsultesUI(BaseVault):
     """Consultes al panell de cerca a tot el projecte, sobretot al vault (§16 bis)."""
 

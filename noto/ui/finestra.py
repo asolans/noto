@@ -112,6 +112,7 @@ from . import editor as editor_mod
 from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
+from .taula import TaulaResultats
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
 from .pi import VigilantPi
@@ -231,6 +232,7 @@ CONSELLS_BARRA = {
     "cerca_projecte": N_("Cerca a tots els capítols i fitxes, també el que no s'ha desat"),
     "paleta": N_("Troba qualsevol ordre o document escrivint-ne una part"),
     "outliner": N_("Tot el manuscrit en una taula: capítols, escenes i metadades"),
+    "taula": N_("Els documents que troba una consulta, amb els camps que es triïn en columnes"),
     "concentracio": N_("Pantalla completa, només amb el text"),
     "consulta": N_("Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"),
     "maquina_escriure": N_("La línia on s'escriu no arriba mai a baix de la pantalla"),
@@ -482,6 +484,16 @@ class FinestraPrincipal(QMainWindow):
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
         self.pila.addWidget(self.outliner)
+        # I la taula de resultats (Visualitza → Taula de resultats, §16 quater).
+        self.taula = TaulaResultats(self._preparats)
+        self.taula.font_textos = self._textos_per_la_taula
+        self.taula.obre.connect(self._obre_de_carpeta)
+        self.taula.llegeix_desades = \
+            lambda: self.posicions.taules(self.projecte.arrel) if self.projecte is not None else []
+        self.taula.escriu_desades = \
+            lambda dades: self.projecte is not None and self.posicions.recorda_taules(self.projecte.arrel, dades)
+        self._t_marques.timeout.connect(lambda: self.taula_visible() and self.taula.refes())
+        self.pila.addWidget(self.taula)
         # El panell de consulta (només lectura) va al costat o a sota de l'editor (P7).
         self.consulta = PanellConsulta()
         # El mateix document a l'editor i al panell es desplacen junts (`_sincronitza`).
@@ -887,6 +899,10 @@ class FinestraPrincipal(QMainWindow):
             "outliner", _("&Outliner"), ["Ctrl+Shift+L"], self.mostra_outliner, vista, checkable=True
         )
         self.a_outliner.setEnabled(False)
+        self.a_taula = accio(
+            "taula", _("Taula de &resultats"), ["Ctrl+Alt+Y"], self.mostra_taula, vista, checkable=True
+        )
+        self.a_taula.setEnabled(False)
         self.a_concentracio = accio(
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
         )
@@ -1305,6 +1321,8 @@ class FinestraPrincipal(QMainWindow):
         return entrades
 
     def _ves_a(self, element: Element, escena: int | None = None) -> None:
+        if self.taula_visible():
+            self.mostra_taula(False)
         if element is not self.element and not self.obre_element(element):
             return
         if escena is not None:
@@ -1483,6 +1501,8 @@ class FinestraPrincipal(QMainWindow):
             self.tanca_cerca_projecte()
         elif self.outliner_visible() and (focus is None or self.outliner.isAncestorOf(focus)):
             self.a_outliner.trigger()  # de l'outliner, a l'editor
+        elif self.taula_visible() and (focus is None or self.taula.isAncestorOf(focus)):
+            self.a_taula.trigger()
         elif self._en_consulta() and self.consulta.cerca_oberta():
             self.consulta.amaga_cerca()  # primer la barra de cerca del panell; després, a l'editor
         elif focus is not None and (
@@ -1685,6 +1705,14 @@ class FinestraPrincipal(QMainWindow):
             return None
         return self._textos_per_cercar(ambit, escrivint)
 
+    def _textos_per_la_taula(self, ambit: str, rellegeix: bool, consulta: bool) -> list | None:
+        """Els textos de la taula de resultats; None si s'ha de cercar al vault i la preparació
+        en segon pla no ha acabat (§32). Sense consulta, només en cal la capçalera."""
+        espera = 0 if self.taula.esperant else ESPERA_PREPARACIO_MS
+        if consulta and ambit == cp.VAULT and not self._avanca_preparacio(espera):
+            return None
+        return self._textos_per_cercar(ambit, escrivint=not rellegeix)
+
     def _textos_del_vault(self, obert: str | None, vigencia: float = 0.0, plantilles: bool = False) -> list:
         """Les notes del vault per cercar-hi; la que és oberta, amb el text de l'editor (§19).
         Les de la carpeta de plantilles (§19 bis), només amb `plantilles` (els enllaços que es
@@ -1705,8 +1733,7 @@ class FinestraPrincipal(QMainWindow):
         """Obre el document i hi selecciona la coincidència `ordinal` (la barra de cerca
         queda oberta amb la mateixa consulta, perquè F3 continuï pel document). Amb `ordinal`
         negatiu (una consulta que no hi marca res, §16 bis), només l'obre."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if isinstance(element, Path):  # una nota del vault
             element = self.nota_del_vault(element)
             if element is None:
@@ -1931,6 +1958,8 @@ class FinestraPrincipal(QMainWindow):
                 self.etiquetes.refes(rellegeix=self.etiquetes.esperant)
             if self.cerca_projecte.esperant and self.cerca_projecte.isVisibleTo(self):
                 self.cerca_projecte.refes()
+            if self.taula.esperant and self.taula_visible():
+                self.taula.refes()
 
     def _avanca_preparacio(self, ms: float) -> bool:
         """Prepara durant `ms` mil·lisegons, com a molt. Torna si ja s'ha acabat."""
@@ -1982,6 +2011,8 @@ class FinestraPrincipal(QMainWindow):
             self._vault_etiquetes = []  # en tornar-lo a mostrar, es tornarà a llegir
         if self.dret.actual() == PANELL_CARPETES and self.carpetes.isVisibleTo(self):
             self.carpetes.refes(rellegeix=True)
+        if self.taula_visible():
+            self.taula.refes(rellegeix=True)
 
     def _cerca_etiqueta(self, cami: str, nomes_vault: bool) -> None:
         """S'ha triat una etiqueta al panell: la cerca a tot el projecte, `tag:nom` (§16). Si
@@ -2017,8 +2048,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _obre_de_carpeta(self, clau, posicio: int | None) -> bool:
         """S'ha triat un document (o una escena) a les carpetes: s'obre i, si és una escena, s'hi va."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         element = self.nota_del_vault(clau) if isinstance(clau, Path) else clau
         if element is None or (element is not self.element and not self.obre_element(element)):
             return False
@@ -2107,8 +2137,7 @@ class FinestraPrincipal(QMainWindow):
         """Porta l'editor a l'inici de la línia `linia` (un títol de l'esquema)."""
         if self.element is None:
             return
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         bloc = self.editor.document().findBlockByNumber(linia)
         if not bloc.isValid():
             return
@@ -2201,8 +2230,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _obre_mencio(self, mencio: mn.Mencio, ves: bool) -> bool:
         """Obre el document on és (si cal) i hi selecciona la menció o l'enllaç."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         font = mencio.font
         element = self.nota_del_vault(font) if isinstance(font, Path) else font
         if element is None:
@@ -2317,8 +2345,7 @@ class FinestraPrincipal(QMainWindow):
     def _obre_aparicio(self, aparicio: "apr.Aparicio", ves: bool) -> bool:
         """Obre el capítol (si cal) i hi selecciona la primera menció de la unitat o, si
         només hi és per les metadades, el títol de l'escena."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         capitol = aparicio.capitol
         if capitol is not self.element and not self.obre_element(capitol):
             return False
@@ -2352,8 +2379,7 @@ class FinestraPrincipal(QMainWindow):
     def _marca_del_panell(self, capitol, ordinal: int) -> tuple[str, rv.Marca] | None:
         """Obre el capítol o la nota del vault (si cal) i hi torna a trobar la marca `ordinal`
         del panell."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if isinstance(capitol, Path):  # una nota del vault
             capitol = self.nota_del_vault(capitol)
             if capitol is None:
@@ -2454,8 +2480,7 @@ class FinestraPrincipal(QMainWindow):
 
     def resol_totes(self, capitol: Capitol, accepta: bool) -> bool:
         """Accepta o rebutja totes les revisions del capítol, en un sol pas de desfer."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if capitol is not self.element and not self.obre_element(capitol):
             return False
         text, marques = self._marques_de_l_editor()
@@ -2545,9 +2570,7 @@ class FinestraPrincipal(QMainWindow):
         e = self.consulta.element
         if not isinstance(e, Element) or e is self.element:
             return False
-        if self.outliner_visible():
-            self.a_outliner.setChecked(False)
-            self.mostra_outliner(False)
+        self.mostra_editor()
         return self.obre_element(e)
 
     def llegeix_document(self) -> bool:
@@ -2571,7 +2594,7 @@ class FinestraPrincipal(QMainWindow):
     def _ajusta_centre(self) -> None:
         """Sense document a l'editor (ni l'outliner), el panell de consulta, si es veu, ocupa
         tot el centre; l'editor torna, amb la mida que tenia, en obrir-ne un o amagar el panell."""
-        sol = self.element is None and not self.outliner_visible() and not self.consulta.isHidden()
+        sol = self.element is None and self._editor_al_centre() and not self.consulta.isHidden()
         if sol and self.pila.isAncestorOf(QApplication.focusWidget()):
             self.consulta.setFocus()
         self.pila.setVisible(not sol)
@@ -3010,6 +3033,7 @@ class FinestraPrincipal(QMainWindow):
             a.setEnabled(True)
         self.m_plantilles.setEnabled(True)
         self.a_outliner.setEnabled(True)
+        self.a_taula.setEnabled(True)
         self.a_consulta.setEnabled(True)
         self.a_consulta_document.setEnabled(True)
         self.a_cerca_projecte.setEnabled(True)
@@ -3018,8 +3042,10 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.oblida()
         self.cerca_projecte.posa_vault(self.vault)
         self.carpetes.posa_vault(self.vault)
+        self.taula.posa_vault(self.vault)
         self.marques.posa_vault(self.vault)
         self.carpetes.oblida()
+        self.taula.oblida()
         self.marques.oblida()
         self.aparicions.oblida()
         self._cau_aparicions.clear()
@@ -3045,6 +3071,8 @@ class FinestraPrincipal(QMainWindow):
         self._omple_arbre()
         if self.outliner_visible():
             self.outliner.omple(projecte)
+        elif self.taula_visible():
+            self.mostra_taula(False)
         if projecte.errors:
             QMessageBox.warning(
                 self, _("Fitxers que no s'han pogut llegir"),
@@ -3216,9 +3244,7 @@ class FinestraPrincipal(QMainWindow):
             nota = self.nota_del_vault(entrada.cami)
             if nota is None:
                 return False
-            if self.outliner_visible():
-                self.a_outliner.setChecked(False)
-                self.mostra_outliner(False)
+            self.mostra_editor()
             return nota is self.element or self.obre_element(nota)
         if not activat:
             return False
@@ -3867,9 +3893,12 @@ class FinestraPrincipal(QMainWindow):
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(vault)
         self.carpetes.posa_vault(vault)
+        self.taula.posa_vault(vault)
         self.marques.posa_vault(vault)
         if self._carpetes_visibles():
             self.carpetes.refes(rellegeix=True)
+        if self.taula_visible():
+            self.taula.refes(rellegeix=True)
         self._refresca_arbre()
         self._mostra_grup_vault()
         self.statusBar().showMessage(_("Vault de recerca: {}").format(vault), 5000)
@@ -3888,6 +3917,9 @@ class FinestraPrincipal(QMainWindow):
         self.editor.refresca_imatges()
         self.cerca_projecte.posa_vault(None)
         self.carpetes.posa_vault(None)
+        self.taula.posa_vault(None)
+        if self.taula_visible():
+            self.taula.refes(rellegeix=True)
         self.marques.posa_vault(None)
         self._refresca_arbre()
         return True
@@ -4131,6 +4163,8 @@ class FinestraPrincipal(QMainWindow):
             self.etiquetes.refes()
         if self._carpetes_visibles():
             self.carpetes.refes()
+        if self.taula_visible():
+            self.taula.refes()
         if self._esquema_visible():
             self._refes_esquema()
         self._ajusta_centre()
@@ -4150,8 +4184,7 @@ class FinestraPrincipal(QMainWindow):
         for t in (self._t_recompte, self._t_autodesat, self._t_recuperacio, self._t_panell, self._t_navega,
                   self._t_marques, self._t_extern):
             t.stop()
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if self.barra_cerca.oberta:
             self.barra_cerca.amaga()
         self.esquerra.setCurrentWidget(self.arbre)
@@ -4164,8 +4197,10 @@ class FinestraPrincipal(QMainWindow):
         self._textos_vault = None
         self.cerca_projecte.posa_vault(None)
         self.carpetes.posa_vault(None)
+        self.taula.posa_vault(None)
         self.marques.posa_vault(None)
         self.carpetes.oblida()
+        self.taula.oblida()
         self._enrere.clear()
         self._endavant.clear()
         self._grups_portats.clear()
@@ -4203,7 +4238,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_text("")
         self.editor.blockSignals(False)
         self.editor.setReadOnly(True)  # sense document, no s'hi pot escriure res que es perdria
-        for a in (*self.accions_projecte, self.a_outliner, self.a_consulta, self.a_consulta_document,
+        for a in (*self.accions_projecte, self.a_outliner, self.a_taula, self.a_consulta, self.a_consulta_document,
                   self.a_cerca_projecte, self.a_substitueix_projecte, self.a_llista_marques, self.a_preferit,
                   self.a_tancat, self.a_retira_conflicte):
             a.setEnabled(False)
@@ -4858,8 +4893,7 @@ class FinestraPrincipal(QMainWindow):
 
     def ves_a_unitat(self, capitol: Capitol, escena: int | None) -> bool:
         """Des de les estadístiques: obre el capítol (si cal) i hi posa el cursor a l'escena."""
-        if self.outliner_visible():
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if capitol is not self.element and not self.obre_element(capitol):
             return False
         if escena is not None:
@@ -5934,6 +5968,8 @@ class FinestraPrincipal(QMainWindow):
         escena = item.data(0, ROL_ESCENA)
         if self.outliner_visible() and isinstance(element, Capitol):
             return self.outliner.selecciona(element, escena)
+        if self.taula_visible():
+            self.mostra_taula(False)
         if element is not self.element and not self.obre_element(element):
             return False
         if escena is not None:
@@ -5961,8 +5997,7 @@ class FinestraPrincipal(QMainWindow):
             if isinstance(element, Capitol):
                 self.outliner.selecciona(element, item.data(0, ROL_ESCENA))
                 return
-            self.a_outliner.setChecked(False)  # una fitxa: a l'editor
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if element is not self.element and not self.obre_element(element):
             return
         escena = item.data(0, ROL_ESCENA)
@@ -6004,6 +6039,8 @@ class FinestraPrincipal(QMainWindow):
                 QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{element.relatiu}: {e}")
                 return False
         self.element = element
+        if un_altre and self.taula_visible():
+            self.mostra_taula(False)
         self._ajusta_centre()
         self._permet_tancat = False
         self._avisat_conflicte = False
@@ -6077,7 +6114,7 @@ class FinestraPrincipal(QMainWindow):
         tots dos a la vista, i l'opció marcada."""
         e = self.consulta.element
         return (self.a_sincronia.isChecked() and isinstance(e, Element) and e is self.element
-                and not self.consulta.isHidden() and not self.outliner_visible())
+                and not self.consulta.isHidden() and self._editor_al_centre())
 
     def _sincronitza(self, des_de_l_editor: bool, vista=None, ara: bool = False) -> None:
         """Una de les dues vistes s'ha desplaçat: l'altra la segueix. Des del panell, només si
@@ -6381,9 +6418,7 @@ class FinestraPrincipal(QMainWindow):
             if enllac.seccio:
                 self._ves_a_seccio(self.consulta.editor, enllac.seccio)
             return True
-        if self.outliner_visible():
-            self.a_outliner.setChecked(False)
-            self.mostra_outliner(False)
+        self.mostra_editor()
         if desti is not self.element and not self.obre_element(desti):
             return False
         if enllac.seccio:
@@ -6522,6 +6557,8 @@ class FinestraPrincipal(QMainWindow):
         self._documents_canviats()
         if self._carpetes_visibles():
             self.carpetes.refes(rellegeix=True)
+        if self.taula_visible():
+            self.taula.refes(rellegeix=True)
         self.statusBar().showMessage(
             _("Carpeta de plantilles: {}").format(relativa) if carpeta is not None
             else _("La recerca ja no té carpeta de plantilles."), 5000)
@@ -6646,6 +6683,8 @@ class FinestraPrincipal(QMainWindow):
             if not obert:
                 de.append((element, posicio))
                 return False
+            if self.taula_visible():
+                self.mostra_taula(False)
             if apunta_actual and actual is not None and actual[0] is not element:
                 cap_a.append(actual)
             cursor = self.editor.textCursor()
@@ -7091,6 +7130,7 @@ class FinestraPrincipal(QMainWindow):
         """Ctrl+Maj+L: l'outliner en lloc de l'editor (i tornar-hi)."""
         if visible:
             if self.projecte is None or not self.deixa_document():
+                self.a_taula.setChecked(self.taula_visible())
                 self.a_outliner.setChecked(False)
                 return False
             if self.barra_cerca.oberta:
@@ -7104,7 +7144,50 @@ class FinestraPrincipal(QMainWindow):
             self.pila.setCurrentWidget(self.zona_editor)
             self.editor.setFocus()
         self.a_outliner.setChecked(visible)
+        self.a_taula.setChecked(False)
         self._ajusta_centre()
+        return True
+
+    # ------------------------------------------------------------ taula de resultats (§16 quater)
+
+    def taula_visible(self) -> bool:
+        return self.pila.currentWidget() is self.taula
+
+    def _editor_al_centre(self) -> bool:
+        """Al centre hi ha l'editor, i no l'outliner ni la taula de resultats."""
+        return self.pila.currentWidget() is self.zona_editor
+
+    def mostra_editor(self) -> None:
+        """Si al centre hi ha l'outliner o la taula de resultats, hi torna l'editor."""
+        if self.outliner_visible():
+            self.mostra_outliner(False)
+        elif self.taula_visible():
+            self.mostra_taula(False)
+
+    def mostra_taula(self, visible: bool = True) -> bool:
+        """Ctrl+Alt+Y: la taula de resultats en lloc de l'editor (i tornar-hi). Només llegeix: el
+        document obert no cal desar-lo, i hi surt amb el text de l'editor."""
+        if visible and self.projecte is None:
+            self.a_taula.setChecked(False)
+            return False
+        # En obrir un document des de l'arbre, el teclat s'hi queda.
+        focus = QApplication.focusWidget()
+        era_aqui = focus is None or self.taula.isAncestorOf(focus)
+        self.pila.setCurrentWidget(self.taula if visible else self.zona_editor)
+        self.a_outliner.setChecked(False)
+        self.a_taula.setChecked(visible)
+        self._ajusta_centre()
+        if not visible:
+            if era_aqui:
+                self.editor.setFocus()
+            return True
+        if self.barra_cerca.oberta:
+            self.barra_cerca.amaga()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.taula.comenca()
+        finally:
+            QApplication.restoreOverrideCursor()
         return True
 
     def _obre_des_de_outliner(self, capitol: Capitol, escena: int | None) -> None:
@@ -7808,7 +7891,8 @@ class FinestraPrincipal(QMainWindow):
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
         if (self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles()
-                or self._etiquetes_visibles() or self._esquema_visible() or self._carpetes_visibles()):
+                or self._etiquetes_visibles() or self._esquema_visible() or self._carpetes_visibles()
+                or self.taula_visible()):
             self._t_marques.start()
         self._actualitza_titol()
 

@@ -211,7 +211,7 @@ msgstr "No es una carpeta: {}"
 msgid "Ordre desconegut: {} (arbre, rellevancia, coincidencies, titol, modificat o camp:clau)"
 msgstr "Orden desconocido: {} (arbre, rellevancia, coincidencies, titol, modificat o camp:clave)"
 
-#: noto/cli.py noto/ui/cerca_projecte.py
+#: noto/cli.py noto/ui/cerca_projecte.py noto/ui/taula.py
 #, python-brace-format
 msgid "No s'entén la consulta: {}"
 msgstr "No se entiende la consulta: {}"
@@ -227,6 +227,10 @@ msgid "{} coincidència en {} document"
 msgid_plural "{} coincidències en {} documents"
 msgstr[0] "{} coincidencia en {} documento"
 msgstr[1] "{} coincidencias en {} documentos"
+
+#: noto/cli.py
+msgid "document"
+msgstr "documento"
 
 #: noto/cli.py
 msgid "Noto, des de la línia d'ordres."
@@ -383,6 +387,26 @@ msgstr "solo los documentos que encuentra esta consulta"
 #: noto/cli.py
 msgid "les carpetes amb més documents, primer"
 msgstr "las carpetas con más documentos, primero"
+
+#: noto/cli.py
+msgid "els documents que troba una consulta, amb els camps en columnes"
+msgstr "los documentos que encuentra una consulta, con los campos en columnas"
+
+#: noto/cli.py
+msgid "Una fila per document i una columna per camp de la capçalera, separades per tabuladors (es pot obrir amb un full de càlcul). `agrupa` sense camp llista els camps que hi ha."
+msgstr "Una fila por documento y una columna por campo de la cabecera, separadas por tabuladores (se puede abrir con una hoja de cálculo). `agrupa` sin campo lista los campos que hay."
+
+#: noto/cli.py
+msgid "les claus de la capçalera (data, lloc, estat…)"
+msgstr "las claves de la cabecera (data, lloc, estat…)"
+
+#: noto/cli.py
+msgid "la columna que ordena, o titol (per defecte, l'ordre de l'arbre)"
+msgstr "la columna que ordena, o titol (por defecto, el orden del árbol)"
+
+#: noto/cli.py
+msgid "en ordre descendent"
+msgstr "en orden descendente"
 
 #: noto/nucli/anotacions.py
 msgid "la selecció ocupa més d'un paràgraf"
@@ -1037,7 +1061,7 @@ msgstr "Cancelar"
 msgid "Carpetes dinàmiques"
 msgstr "Carpetas dinámicas"
 
-#: noto/ui/carpetes.py
+#: noto/ui/carpetes.py noto/ui/taula.py
 msgid "Torna a mirar els documents"
 msgstr "Vuelve a mirar los documentos"
 
@@ -1049,19 +1073,19 @@ msgstr "El campo de la cabecera que forma las carpetas (estat, autor, any, pov�
 msgid "Agrupa per…"
 msgstr "Agrupar por…"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/taula.py
 msgid "A tot el projecte"
 msgstr "En todo el proyecto"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/taula.py
 msgid "Al manuscrit"
 msgstr "En el manuscrito"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/taula.py
 msgid "A les fitxes"
 msgstr "En las fichas"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/taula.py
 msgid "Per escenes"
 msgstr "Por escenas"
 
@@ -1093,11 +1117,11 @@ msgstr "Campo:"
 msgid "Àmbit:"
 msgstr "Ámbito:"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/revisio.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/revisio.py noto/ui/taula.py
 msgid "Al vault de recerca"
 msgstr "En el vault de investigación"
 
-#: noto/ui/carpetes.py noto/ui/cerca_projecte.py
+#: noto/ui/carpetes.py noto/ui/cerca_projecte.py noto/ui/taula.py
 #, python-brace-format
 msgid "{} document"
 msgid_plural "{} documents"
@@ -1115,7 +1139,7 @@ msgid_plural "{} carpetes"
 msgstr[0] "{} carpeta"
 msgstr[1] "{} carpetas"
 
-#: noto/ui/carpetes.py
+#: noto/ui/carpetes.py noto/ui/taula.py
 #, python-brace-format
 msgid "{} escena o document"
 msgid_plural "{} escenes o documents"
@@ -1292,7 +1316,7 @@ msgstr "Vuelve a buscar en todas partes"
 msgid "S'estan preparant les notes del vault; la cerca es farà quan s'acabi."
 msgstr "Se están preparando las notas del vault; la búsqueda se hará cuando termine."
 
-#: noto/ui/cerca_projecte.py noto/ui/finestra.py
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py noto/ui/taula.py
 msgid "No s'ha trobat enlloc."
 msgstr "No se ha encontrado en ninguna parte."
 
@@ -1349,7 +1373,7 @@ msgstr[1] "Solo dentro de los {} documentos encontrados antes"
 msgid "Desa la consulta…"
 msgstr "Guardar la consulta…"
 
-#: noto/ui/cerca_projecte.py noto/ui/finestra.py
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py noto/ui/taula.py
 msgid "Suprimeix"
 msgstr "Suprimir"
 
@@ -2457,6 +2481,10 @@ msgid "Tot el manuscrit en una taula: capítols, escenes i metadades"
 msgstr "Todo el manuscrito en una tabla: capítulos, escenas y metadatos"
 
 #: noto/ui/finestra.py
+msgid "Els documents que troba una consulta, amb els camps que es triïn en columnes"
+msgstr "Los documentos que encuentra una consulta, con los campos que se elijan en columnas"
+
+#: noto/ui/finestra.py
 msgid "Pantalla completa, només amb el text"
 msgstr "Pantalla completa, solo con el texto"
 
@@ -2884,6 +2912,10 @@ msgstr "&Ver"
 #: noto/ui/finestra.py
 msgid "&Outliner"
 msgstr "&Outliner"
+
+#: noto/ui/finestra.py
+msgid "Taula de &resultats"
+msgstr "Tabla de &resultados"
 
 #: noto/ui/finestra.py
 msgid "Mode &concentració"
@@ -5171,7 +5203,7 @@ msgstr "«{}» no está en la lista de estados del proyecto"
 msgid "{} de {} paraules ({:.0f} %)"
 msgstr "{} de {} palabras ({:.0f} %)"
 
-#: noto/ui/outliner.py
+#: noto/ui/outliner.py noto/ui/taula.py
 msgid "Títol"
 msgstr "Título"
 
@@ -5759,6 +5791,68 @@ msgstr "Ninguna marca."
 #: noto/ui/revisio.py
 msgid "Tanca la marca"
 msgstr "Cerrar la marca"
+
+#: noto/ui/taula.py
+msgid "Consulta (buida, tots els documents): tipus=fet AND llocs=Leiden"
+msgstr "Consulta (vacía, todos los documentos): tipus=fet AND llocs=Leiden"
+
+#: noto/ui/taula.py
+msgid "La mateixa sintaxi que la cerca a tot el projecte: text, AND, OR, NOT, camps (estat=pendent, data>1650) i etiquetes (tag:nom)"
+msgstr "La misma sintaxis que la búsqueda en todo el proyecto: texto, AND, OR, NOT, campos (estat=pendent, data>1650) y etiquetas (tag:nombre)"
+
+#: noto/ui/taula.py
+msgid "Al manuscrit, una fila per escena, amb els camps que hereten del capítol"
+msgstr "En el manuscrito, una fila por escena, con los campos que heredan del capítulo"
+
+#: noto/ui/taula.py
+msgid "Taules desades"
+msgstr "Tablas guardadas"
+
+#: noto/ui/taula.py
+msgid "Afegeix una columna…"
+msgstr "Añade una columna…"
+
+#: noto/ui/taula.py
+msgid "Els camps de la capçalera que fan de columna"
+msgstr "Los campos de la cabecera que hacen de columna"
+
+#: noto/ui/taula.py
+msgid "Columnes:"
+msgstr "Columnas:"
+
+#: noto/ui/taula.py
+msgid "S'estan preparant les notes del vault; la taula es farà quan s'acabi."
+msgstr "Se están preparando las notas del vault; la tabla se hará cuando se acabe."
+
+#: noto/ui/taula.py
+msgid "No hi ha cap document."
+msgstr "No hay ningún documento."
+
+#: noto/ui/taula.py
+msgid "Desa la taula…"
+msgstr "Guardar la tabla…"
+
+#: noto/ui/taula.py
+msgid "Desa la taula"
+msgstr "Guardar la tabla"
+
+#: noto/ui/taula.py
+msgid "Nom de la taula:"
+msgstr "Nombre de la tabla:"
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "Ja hi ha una taula «{}». Vols substituir-la?"
+msgstr "Ya hay una tabla «{}». ¿Quieres sustituirla?"
+
+#: noto/ui/taula.py
+msgid "Suprimeix la taula"
+msgstr "Suprimir la tabla"
+
+#: noto/ui/taula.py
+#, python-brace-format
+msgid "Vols suprimir la taula desada «{}»?"
+msgstr "¿Quieres suprimir la tabla guardada «{}»?"
 
 #: noto/ui/temes.py
 msgid "Del sistema"

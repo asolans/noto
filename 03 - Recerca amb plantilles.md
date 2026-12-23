@@ -2,7 +2,7 @@
 
 Com es fa servir un sistema de plantilles de recerca històrica per a una novel·la, amb les eines de Noto per al vault (§19 i §19 bis de `01 - Format.md`): les convencions (A), com s'utilitzen i s'afinen (B) i com se n'aprofiten les cerques i les carpetes dinàmiques (C).
 
-El sistema es va decidir per al vault de recerca del projecte Holanda (`Literatura/recerca/Holanda`), on són les catorze plantilles (`Plantilles/`) i la proposta amb els arguments (`Inbox/Proposta de plantilles.md`). Els exemples són notes reals d'aquell vault, fetes a partir de Parker, Elliott, Israel i González de León; els noms en cursiva són notes del vault. Les consultes amb `=` sobre enllaços i les claus comparades sense accents són de Noto 0.21.9 (commit `c2965e8`).
+El sistema es va decidir per al vault de recerca del projecte Holanda (`Literatura/recerca/Holanda`), on són les quinze plantilles (`Plantilles/`) i la proposta amb els arguments (`Inbox/Proposta de plantilles.md`). Els exemples són notes reals d'aquell vault, fetes a partir de Parker, Elliott, Israel i González de León; els noms en cursiva són notes del vault. Les consultes amb `=` sobre enllaços i les claus comparades sense accents són de Noto 0.21.9 (commit `c2965e8`).
 
 ## 0. El mapa
 
@@ -11,13 +11,13 @@ El sistema es va decidir per al vault de recerca del projecte Holanda (`Literatu
 | Fonts | D'on ho sé? | Font, Lectura, Document, Imatge | `Fonts/`, `Clippings/`, `Iconografia/` |
 | Món | Què hi havia? | Fet, Esdeveniment, Persona, Lloc, Vida material, Terme | `Fets/`, `Esdeveniments/`, `Persones/`, `Llocs/`, `Vida material/`, `Lexic/` |
 | Síntesi | Què n'entenc? | Tema, Pregunta | `Temes/`, `Preguntes/` |
-| Relat | Què en faig? | Llicència, Diari de recerca | `Relat/`, `Diari/` |
+| Relat | Què en faig? | Guia d'escriptura, Llicència, Diari de recerca | `Relat/`, `Diari/` |
 
 Una dada fa aquest camí:
 
 ```
 Inbox → Font → Lectura → Fet (i Persona, Lloc, Terme, Vida material, Esdeveniment)
-                           → Tema i Pregunta → Porta al projecte, Llicència
+                           → Tema i Pregunta → Guia d'escriptura → Porta al projecte, Llicència
 ```
 
 La unitat central és el **Fet**: una afirmació, una data, una font. Com més petita i ben datada és la unitat, més rendeixen les consultes.
@@ -91,10 +91,11 @@ Els camps que s'agrupen o es comparen tenen una llista de valors. Una paraula, s
 | Camp | Valors |
 |---|---|
 | `certesa` | segura · probable · dubtosa · llegenda |
+| `abast` (Fet, Vida material) | delft · holanda · analogia |
 | `fiabilitat` | alta · mitjana · baixa |
 | `estat` (Font) | per llegir · llegint · llegida · consultada |
 | `estat` (Pregunta) | oberta · parcial · resposta · abandonada |
-| `estat` (Tema) | esborrany · madur |
+| `estat` (Tema, Guia) | esborrany · madur |
 | `estat` (Llicència) | proposada · aplicada · descartada |
 | `prioritat` (Pregunta) | 1 (bloqueja l'escriptura) · 2 · 3 |
 | `calendari` | gregorià · julià |
@@ -111,6 +112,8 @@ Els camps que s'agrupen o es comparen tenen una llista de valors. Una paraula, s
 | `utilitzada`, `nota_autor` | si · no |
 
 Si cal un valor nou, s'afegeix aquí abans de fer-lo servir.
+
+**`abast` i `certesa` són dues coses.** `certesa` diu si la dada és bona; `abast`, on val: per a Delft mateix, per a Holanda en general, o només per analogia (una altra ciutat, un altre país o una altra època). Un inventari d'Amsterdam pot ser `certesa: segura` i, per a una casa de Delft, `abast: analogia`. Es deixa buit si la dada no es fa servir per descriure Delft o Holanda (la rendició de Breda, una carta a Madrid): el lloc ja és a `llocs`.
 
 ### A5. Etiquetes o camps
 
@@ -141,6 +144,7 @@ Amb aquests àlies, les mencions de *Guzmán y Pimentel, Gaspar de* troben totes
 | Persona | Cognom, Nom | `Spinola, Ambrogio` |
 | Lloc, Terme, Vida material | El nom | `Breda`, `Electo`, `Banda vermella` |
 | Pregunta | La pregunta, sense `?` | `Quant trigava una notícia de Breda a Madrid` |
+| Guia d'escriptura | Guia i el tema | `Guia El dolhuis de Delft` |
 | Llicència | El que faig, en primera persona | `Faig morir Maurici després de la rendició` |
 | Diari | AAAA-MM-DD | `2026-12-22` |
 
@@ -261,7 +265,7 @@ Les tres seccions que no dona una enciclopèdia:
 
 La Pregunta neix escrivint i té un cicle: `oberta` → `parcial` → `resposta` (o `abandonada`).
 
-- **On buscar** és una llista de tasques (`- [ ]`, `- [x]`).
+- **On buscar** és una llista de tasques (`- [ ]`, `- [x]`), amb la graella per desmuntar la pregunta (B7 bis).
 - **El que he trobat** enllaça els fets.
 - **Resposta** és una frase, amb la certesa.
 
@@ -270,6 +274,30 @@ Les tres que hi ha ara:
 - *Quant trigava una notícia de Breda a Madrid*: resposta (deu dies).
 - *On dormia la tropa a Breda després del 1625*: parcial (Parker cita l'arxiu de Breda).
 - *Quant cobrava un soldat de la guarnició de Breda el 1625*: oberta.
+
+### B7 bis. De «com era?» a la Guia d'escriptura
+
+Un Fet respon *quan*, *quant* i *és cert que*. Una pregunta de *com era* («com era la casa d'un pintor de Delft el 1650?») no la respon cap nota sola: es desmunta en peces i es torna a muntar en una pàgina.
+
+1. **Lligar-la a una escena.** A `per_a`, l'escena que la demana: què veu, què toca i amb qui parla el personatge. Sense escena, la pregunta no s'acaba mai.
+2. **Desmuntar-la** amb la graella d'*On buscar*. Les línies que l'escena no demana s'esborren.
+3. **Mirar què hi ha al vault** abans de llegir res: `tipus=material AND ambit=casa`, `tipus=lloc AND taller`, les mencions (Ctrl+Alt+B).
+4. **Llegir només pels buits.** Cada troballa va a la seva nota:
+
+   | Línia de la graella | On va |
+   |---|---|
+   | Espai | Lloc, Imatge |
+   | Objectes, diners | Vida material, Document (inventaris, contractes) |
+   | Gent i qui mana | Persona, Fet |
+   | Gestos i horari | Vida material (`ambit: ofici` o `costum`), Imatge |
+   | Sentits | Lloc, *Com es percep*; Vida material, *Com és* |
+   | Paraules | Terme |
+   | Què no hi havia encara | Lloc, *Avui, i no llavors*; Vida material, *Anacronismes a evitar* |
+
+5. **Muntar la Guia d'escriptura**, a `Relat/`: una pàgina, amb enllaços a les notes d'on surt. El Tema diu què n'entenc; la Guia, què hi poso. El que només val per analogia, s'hi diu. A *Zones lliures*, el que no se sap i es pot inventar.
+6. **Portar-la al projecte** (*Porta al projecte…*) i escriure. Omplir un buit no demana cap Llicència; anar contra el que se sap, sí (B8).
+
+La pregunta es pot deixar en `parcial` quan l'escena ja es pot escriure.
 
 ### B8. Llicències i nota de l'autor
 
@@ -383,6 +411,10 @@ Consultes reals sobre aquest vault, amb el que donen avui:
 `[?]`
 → 16 notes de recerca (és text, no consulta: troba la marca)
 
+**El que només val per analogia**
+`abast=analogia`
+→ cap encara (el camp és nou: les notes d'abans no el tenen)
+
 **Fonts de poca confiança**
 `tipus=font AND fiabilitat=baixa`
 → el clipping de la Viquipèdia
@@ -457,6 +489,18 @@ Hi surten fets, esdeveniments i imatges junts: és la convenció A2 la que ho pe
 
 Un doble clic a una carpeta en fa la consulta (`llocs=Breda`) al panell de cerca, i a partir d'aquí es pot afinar (C7).
 
+### C6 bis. La taula de resultats
+
+La taula (Ctrl+Alt+Y) ensenya el que troba una consulta amb els camps en columnes. Les carpetes diuen *quants* n'hi ha de cada; la taula deixa *comparar-los* de cop.
+
+| Per veure | Consulta | Columnes |
+|---|---|---|
+| La cronologia, amb qui i on | `tipus=fet` | `data`, `llocs`, `persones`, `certesa` |
+| El que falta comprovar | `certesa=dubtosa OR certesa=llegenda` | `data`, `certesa`, `llocs` |
+| El que encara no s'ha fet servir | `tipus=fet AND utilitzada<>si` | `data`, `llocs`, `persones` |
+
+Un clic a `data` ordena per la data històrica. Una cel·la buida és un camp per omplir: ordenant per la columna, tots queden junts al final. Les que es miren sovint es desen amb la ★.
+
 ### C7. Afinar un resultat
 
 - **Refina**: cerca només dins del resultat que hi ha. Després de `tipus=fet`, *Refina* amb `llocs=Breda` dona els tres fets de Breda; i amb `certesa<>segura`, el que és dubtós (avui, res).
@@ -499,14 +543,15 @@ La línia d'ordres no sap quina és la carpeta de plantilles, i les plantilles h
 | Lectura | `lectura` | font, capitol, pagines |
 | Document | `document` | genere, data, data_original, calendari, autor, destinatari, llocs, persones, arxiu, signatura, edicio, llengua, fitxer, fiabilitat |
 | Imatge | `imatge` | genere, autor, data, conservacio, fitxer, llocs, persones, fiabilitat |
-| Fet | `fet` | data, data_fi, calendari, certesa, llocs, persones, font, utilitzada |
+| Fet | `fet` | data, data_fi, calendari, certesa, abast, llocs, persones, font, utilitzada |
 | Esdeveniment | `esdeveniment` | genere, data, data_fi, calendari, certesa, llocs, persones, utilitzada |
 | Persona | `persona` | aliases, naixement, mort, rol, bandol, confessio, llocs, utilitzada |
 | Lloc | `lloc` | aliases, genere, jurisdiccio, regio, coordenades |
-| Vida material | `material` | ambit, des_de, fins_a, llocs, grup, preu, utilitzada |
+| Vida material | `material` | ambit, des_de, fins_a, abast, llocs, grup, preu, utilitzada |
 | Terme | `terme` | aliases, llengua, categoria, des_de, risc, utilitzada |
 | Tema | `tema` | estat |
 | Pregunta | `pregunta` | estat, prioritat, per_a |
+| Guia d'escriptura | `guia` | estat, per_a |
 | Llicència | `llicencia` | genere, fet, capitol, estat, nota_autor |
 | Diari de recerca | `diari` | dia |
 

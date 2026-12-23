@@ -479,6 +479,36 @@ noto agrupa --vault ~/Investigacion autor -c "tag:holanda"
 noto agrupa --vault ~/Investigacion
 ```
 
+### Tabla de resultados
+
+*Ver → Tabla de resultados* (Ctrl+Alt+Y) pone en el lugar del editor los documentos que
+encuentra una consulta, con los campos de la cabecera que se quieran en columnas. La consulta
+es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos los documentos.
+
+- *Columnas*: se escribe el nombre de un campo e Intro, y la × de una etiqueta la quita.
+  Al principio están los campos más usados. Arrastrando una cabecera se cambia el orden.
+- Un clic en una cabecera ordena por esa columna; otro, al revés; el tercero vuelve al orden
+  del árbol. Las fechas se ordenan como fechas, también `1 d'octubre de 1657`, y los
+  documentos sin el campo van al final.
+- Intro o un doble clic en una fila abre el documento (una escena, en su sitio). Ctrl+Alt+Y
+  vuelve a la tabla, tal como estaba.
+- En el manuscrito, *Por escenas* hace una fila por escena.
+- **★ → Guardar la tabla…** la guarda con un nombre: la consulta, las columnas y el orden.
+
+La tabla solo lee: para cambiar un campo, se abre el documento.
+
+| Qué se quiere ver | Consulta | Columnas |
+|---|---|---|
+| los hechos de 1657 en Leiden | `tipus=fet AND data=1657 AND llocs=Leiden` | `data`, `persones`, `font` |
+| las lecturas pendientes | `tipus:* AND estat=pendent` | `tipus`, `autor`, `any` |
+| las escenas de Anna | `pov=Anna`, *Por escenas* | `data`, `lloc`, `estat` |
+
+Desde la línea de órdenes sale separada por tabuladores, para abrirla con una hoja de cálculo:
+
+```
+noto taula --vault ~/Investigacion data llocs persones -c "tipus=fet" -o data > hechos.tsv
+```
+
 ## Outliner
 
 *Ver → Outliner* (Ctrl+Mayús+L) muestra el manuscrito en una tabla, un capítulo o una escena
