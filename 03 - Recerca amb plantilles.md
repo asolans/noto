@@ -34,7 +34,7 @@ Totes les notes comencen amb una capçalera YAML. Les claus comunes:
 |---|---|---|
 | `tipus` | Quina mena de nota és. A totes, sempre. | `tipus: fet` |
 | `creada` | Quan es va fer la nota (la plantilla la posa sola). | `creada: 2026-12-22` |
-| `tags` | Temes que travessen els tipus. | `tags: [tema/militar]` |
+| `tags` | Agrupacions que surten de l'ús (A5). | `tags: [tema/militar]` |
 | `utilitzada` | Si ja s'ha fet servir al relat (només `si` vol dir sí). | `utilitzada: no` |
 
 Les claus de cada plantilla són a l'annex 1.
@@ -115,12 +115,69 @@ Si cal un valor nou, s'afegeix aquí abans de fer-lo servir.
 
 **`abast` i `certesa` són dues coses.** `certesa` diu si la dada és bona; `abast`, on val: per a Delft mateix, per a Holanda en general, o només per analogia (una altra ciutat, un altre país o una altra època). Un inventari d'Amsterdam pot ser `certesa: segura` i, per a una casa de Delft, `abast: analogia`. Es deixa buit si la dada no es fa servir per descriure Delft o Holanda (la rendició de Breda, una carta a Madrid): el lloc ja és a `llocs`.
 
-### A5. Etiquetes o camps
+### A5. Camps i etiquetes
 
-- **Camp**, si té valors per comparar o agrupar: la data, el lloc, la certesa.
-- **Etiqueta**, si és un tema que travessa els tipus: un fet, una persona i una paraula poden ser tots `tema/militar`.
+Els **camps** organitzen: donen a cada nota una posició fixa (quan, on, de quina mena, amb quina certesa). Les **etiquetes** classifiquen: fan aparèixer agrupacions que no s'havien previst. La utilitat ve de creuar-los, i per això han de ser independents.
 
-Etiquetes del vault (niades sota `tema/`): `tema/militar`, `tema/economia`, `tema/politica`, `tema/religio`, `tema/quotidia`, `tema/art`. A la capçalera, `tags: [tema/militar, tema/economia]`; al text, `#tema/militar` també compta.
+| | Camps | Etiquetes |
+|---|---|---|
+| Es decideixen | Abans, amb la plantilla | Després, amb l'ús |
+| Forma | Els mateixos per a totes les notes d'un tipus | Lliures, a qualsevol nota o paràgraf |
+| Demanen | Constància: un camp a mig omplir enganya | Intenció: una etiqueta posada per rutina no diu res |
+| Responen | El que ja se sap que es voldrà preguntar | El que es comença a veure |
+| Si falten | És un buit per omplir (`NOT data:*`) | No vol dir res |
+
+Una persona, un lloc o una font no són cap etiqueta: tenen nota, i s'hi enllaça des d'un camp (`llocs`, `persones`, `font`).
+
+Els exemples que segueixen són possibles, no notes del vault.
+
+#### Quatre regles
+
+**1. Independència.** Si l'etiqueta es pot endevinar mirant els camps, no aporta res.
+
+- Feble: un fet amb `llocs: ["[[Breda]]"]` i `#breda`, o amb `certesa: dubtosa` i `#dubtós`.
+- Forta: el mateix fet amb `#rumor`, perquè el que interessa és com en corre la veu. Cap camp no ho diu.
+
+**2. Creuament.** L'etiqueta aplega coses dispars; els camps les ordenen i les parteixen. Si `#rumor` és en una carta, un fet, una persona i una paraula d'època:
+
+| Consulta | Què ensenya |
+|---|---|
+| `tag:rumor`, ordenada per `camp:data` | Com viatja una notícia |
+| `tag:rumor AND llocs=Madrid` | Què se sentia dir a Madrid |
+| `tag:rumor AND certesa=llegenda` | El que es deia i no era cert |
+
+Sense l'etiqueta no hi ha conjunt; sense els camps, el conjunt és una pila. Una condició de camp deixa fora les notes que no el tenen: per veure-ho tot, l'etiqueta sola.
+
+**3. Granularitat.** El camp parla de tota la nota; l'etiqueta pot assenyalar un sol paràgraf. En una lectura llarga sobre finances, `#olor` al costat de la frase que descriu un campament la fa trobable el dia que s'escriu l'escena.
+
+**4. Maduració.** L'etiqueta és el lloc de prova de l'estructura. Quan s'ha fet servir prou, es mira què aplega i se'n decideix el futur:
+
+| Què s'hi observa | Es torna |
+|---|---|
+| S'hi distingeixen valors: per carta, de viva veu, imprès | Un **camp** amb valors tancats (`via: carta`), a A4 i a la plantilla |
+| Hi ha una pregunta a dins: per què Madrid ho sap tan tard? | Una **nota** de Pregunta o de Tema |
+| Continua aplegant coses dispars i útils | Una **etiqueta** estable |
+| No s'ha cercat mai | S'esborra |
+
+Els camps, doncs, només augmenten quan l'ús n'ha demostrat la necessitat.
+
+#### La prova
+
+- **Abans de crear un camp**: s'omplirà a totes les notes d'aquest tipus?
+- **Abans de posar una etiqueta**: què es vol trobar junt que ara quedaria separat?
+
+Sense una resposta clara, no cal ni l'un ni l'altra.
+
+#### Com s'escriuen
+
+- **A la capçalera**, `tags: [tema/militar, rumor]`: val per a tota la nota.
+- **Al text**, `#rumor`: val per al paràgraf. Va a l'inici de la línia o després d'un espai.
+- **Niades**, quan una àrea en té diverses a dins: `tag:tema` troba totes les de `tema/…`.
+- **Sempre igual**, en minúscula i sense accents: `tema/política` i `tema/politica` són dues etiquetes.
+
+`tag:rumor` troba les de la capçalera i les del text. Les carpetes dinàmiques i la taula, per `tags`, només miren la capçalera.
+
+Les de `tema/` que ja hi ha al vault (`militar`, `economia`, `politica`, `religio`, `quotidia`, `art`) són un punt de partida, no una llista tancada: maduren amb la regla 4, com qualsevol altra.
 
 ### A6. Àlies
 
@@ -218,20 +275,118 @@ tags: [tema/militar, tema/economia]
 
 ### B3. Fet, Esdeveniment o Tema?
 
+El **Fet** diu què és cert. L'**Esdeveniment** explica com va anar. El **Tema** mira d'entendre per què, o què vol dir.
+
 | | Fet | Esdeveniment | Tema |
 |---|---|---|---|
-| Què és | Una afirmació | Una cosa que passa, amb durada i parts | Una qüestió per entendre |
-| Data | Un instant, o res | Un interval (`data` i `data_fi`) | No |
+| Què és | Una afirmació | Una cosa que passa, amb parts | Una qüestió per entendre |
+| Respon | És cert que…? Quan? Quant? | Què va passar, i en quin ordre? | Per què? Què vol dir? |
+| Data | Un dia, un període (`data_fi`) o cap | Un inici i, si dura, un final (`data_fi`) | Cap; en parla de moltes |
 | Mida | Unes línies | Una pàgina, amb cronologia | El que calgui |
-| Exemple | *La guarnició de Breda surt amb honors* | *Setge de Breda* | *Els motins de l'exèrcit de Flandes* |
+| El títol | Una frase amb verb | Un nom | Un nom, o un problema |
+| S'equivoca si | La font no ho diu, o una altra ho desmenteix | Hi falta una part, o l'ordre no és aquest | L'explicació no aguanta els fets |
+| S'acaba | Quan té la font | Quan se sap com va anar | Mai del tot (`esborrany`, `madur`) |
+| Al vault | *La guarnició de Breda surt amb honors* | *Setge de Breda* | *Els motins de l'exèrcit de Flandes* |
 
-Proves per decidir:
+#### Un exemple sencer: Lisboa, 1755
 
-- Si es pot dir en una frase i és cert o fals, és un **Fet**.
-- Si té un abans, un durant i un després, és un **Esdeveniment**, i la seva cronologia apunta a fets.
-- Si la pregunta és per què, és un **Tema**.
+L'1 de novembre de 1755, dia de Tots Sants, un terratrèmol destrueix Lisboa. Després venen un tsunami i un incendi. Les notes d'aquest exemple no són al vault.
 
-Un fet per afirmació. «Breda es rendeix el 5 de juny i la notícia arriba a Madrid el 15» són dos fets: tenen dates i persones diferents, i un personatge pot saber-ne un i no l'altre.
+**Els fets.** Cadascun es pot comprovar sense els altres:
+
+| Fet | `data` | Per què és un fet a part |
+|---|---|---|
+| *El terratrèmol comença cap a tres quarts de deu del matí* | 1755-11-01 | Una hora, i per tant on era la gent: a missa |
+| *El mar entra a Lisboa uns quaranta minuts després* | 1755-11-01 | Qui havia fugit cap al port encara no ho sabia |
+| *El rei no vol tornar a dormir entre parets* | 1755-11 | Parla d'una persona, no de la ciutat |
+| *La Gazette de París en parla el 22 de novembre* | 1755-11-22 | Un altre lloc i una altra data: tres setmanes de camí |
+| *A Lisboa moren entre 30.000 i 40.000 persones* | 1755-11 | Una xifra discutida: `certesa: probable` i *Altres versions* |
+| *Malagrida publica que el terratrèmol és un càstig de Déu* | 1756 | Una opinió; vegeu més avall |
+
+**L'esdeveniment.** *Terratrèmol de Lisboa* posa els fets en ordre i explica el que cap no diu sol: que una desgràcia porta l'altra.
+
+```markdown
+---
+tipus: esdeveniment
+data: 1755-11-01
+data_fi: 1755-11
+llocs: ["[[Lisboa]]"]
+---
+
+# Terratrèmol de Lisboa
+
+*Un terratrèmol, un tsunami i un incendi destrueixen la ciutat.*
+
+## Cronologia
+
+- 1755-11-01, matí — La terra tremola — [[El terratrèmol comença cap a tres quarts de deu del matí]]
+- 1755-11-01, uns quaranta minuts després — [[El mar entra a Lisboa uns quaranta minuts després]]
+- 1755-11 — La ciutat crema uns cinc dies
+
+## Com es va viure
+
+Les espelmes de Tots Sants, enceses a les esglésies, ajuden a calar foc a la ciutat.
+
+## Qui ho va saber i quan
+
+- París, tres setmanes després — [[La Gazette de París en parla el 22 de novembre]]
+```
+
+El primer dia, l'incendi només és una línia de la cronologia. Si se'n sap prou per explicar-lo (on comença, com s'escampa, qui l'apaga), pot tenir el seu esdeveniment, enllaçat des d'aquest.
+
+**Els temes.** Del mateix esdeveniment en surten més d'un, i cadascun tria uns fets i en deixa d'altres:
+
+- *Càstig de Déu o causa natural?* Hi van Malagrida, que hi veu un càstig; Kant, que el 1756 hi busca causes naturals; i Voltaire, que discuteix que tot estigui bé tal com és. L'hora del terratrèmol hi compta: per què Déu tomba les esglésies a l'hora de missa?
+- *Com una catàstrofe dona poder a un ministre.* Hi van les forques contra els saquejadors, el qüestionari a les parròquies i els plans de reconstrucció del 4 de desembre. Malagrida hi torna a sortir, ara com a enemic de Pombal: desterrat el 1756 i executat el 1761.
+
+Un mateix fet, doncs, serveix per a dos temes i hi vol dir coses diferents. Per això el fet va a part i no s'escriu a dins de cap dels dos.
+
+#### La mateixa cosa, tres vegades
+
+| Assumpte | Fet | Esdeveniment | Tema |
+|---|---|---|---|
+| El Titanic | *El Titanic duia bots per a 1.178 persones i n'hi anaven unes 2.200* | *Enfonsament del Titanic* (14-15 d'abril de 1912) | *Per què complir la norma no va salvar el passatge* |
+| Un casament | *L'àvia es va casar de negre* | *El casament dels avis* | *Què s'esperava d'una núvia* |
+| Un partit | *El gol va arribar al minut 93* | *La final* | *Per què aquell equip no sabia defensar un resultat* |
+
+El fet del Titanic no té hora ni és cap episodi: ja era cert quan el vaixell va salpar. **Un fet no ha de ser una cosa que passa**; n'hi ha prou que sigui cert.
+
+#### Quatre confusions
+
+**1. Un fet gros no és un esdeveniment.** El que compta no és la importància, sinó si té parts per explicar. «Maurici de Nassau mor l'abril de 1625» és importantíssim i és un Fet. Si s'han d'explicar la malaltia, la successió i l'enterrament, llavors cal un Esdeveniment, i el fet s'hi enllaça.
+
+**2. Una opinió pot ser un fet.** «El terratrèmol és un càstig de Déu» no es pot comprovar. «Malagrida ho publica el 1756», sí. S'escriu qui ho diu i quan, i `certesa: segura` vol dir que ho va dir, no que tingués raó.
+
+**3. Un «perquè» no és un fet.** «Lisboa crema perquè és Tots Sants» ajunta un fet (hi havia espelmes enceses) i una explicació. El fet va a la seva nota. L'explicació va a l'Esdeveniment si és un pas de la història, o al Tema si s'ha de discutir.
+
+**4. Una matèria no és un tema.** «La religió» és una etiqueta (`tema/religio`): aplega notes. *Càstig de Déu o causa natural?* és un Tema: hi ha una cosa per entendre, i la nota hi respon. Si la línia de sota del títol (*Què vull entendre*) no surt, encara no hi ha tema.
+
+I entre **Tema i Pregunta**: la Pregunta es tanca quan es troba la dada (*Quant trigava una notícia de Breda a Madrid*: deu dies); el Tema creix amb cada lectura.
+
+#### Com es decideix
+
+Per ordre, i s'atura al primer sí:
+
+1. Es pot dir en una frase i comprovar en una font? **Fet.**
+2. Té un abans, un durant i un després que cal explicar? **Esdeveniment.**
+3. Vull entendre per què, o què vol dir? **Tema.**
+4. Només em falta una dada? **Pregunta** (B7).
+
+Si la frase té una «i», mira si són dos fets. «Breda es rendeix el 5 de juny i la notícia arriba a Madrid el 15» ho són: tenen dates i persones diferents, i un personatge pot saber-ne un i no l'altre.
+
+En cas de dubte, fes un **Fet**. És el més petit i no fa nosa: quan n'hi hagi uns quants que s'expliquin junts, l'Esdeveniment o el Tema es fa enllaçant-los, sense refer res.
+
+#### Prova-ho
+
+| Què has llegit | Què és |
+|---|---|
+| El Consell d'Estat calcula que el 1622 s'han gastat en va uns 3,7 milions de ducats | Fet |
+| Els veterans espanyols ocupen Amberes, trien un electo, negocien i cobren | Esdeveniment |
+| Els soldats s'amotinaven perquè era l'única manera de cobrar sense esperar el final de la guerra | Tema: és una explicació, i es pot discutir |
+| Parker veu en els motins una de les primeres formes de negociació col·lectiva | Va al *Debat* del Tema: és una interpretació moderna, no una dada de l'època |
+| Una carta entre Madrid i els Països Baixos trigava de dotze dies a un mes | Fet, sense data (A2, regla 6) |
+
+*Dades de l'exemple*: [terratrèmol de Lisboa](https://en.wikipedia.org/wiki/1755_Lisbon_earthquake), [Malagrida](https://en.wikipedia.org/wiki/Gabriel_Malagrida), [el poema de Voltaire](https://en.wikipedia.org/wiki/Po%C3%A8me_sur_le_d%C3%A9sastre_de_Lisbonne) i [els bots del Titanic](https://en.wikipedia.org/wiki/Lifeboats_of_the_Titanic), a la Viquipèdia en anglès; la notícia a París, de l'article de Jürgen Wilke a [EGO](https://ego-ploneui.uni-trier.de/resolveuid/0000bc30f95443af84476e6e71589400). Les xifres de morts i la durada de l'incendi varien segons la font. El casament i el partit són inventats.
 
 ### B4. Quan les fonts no coincideixen
 
@@ -564,4 +719,4 @@ Totes, a més: `creada` i `tags` (el diari, només `dia`).
 - [ ] Els enllaços de la capçalera, entre cometes (Noto les posa sol).
 - [ ] Els valors tancats, de la llista d'A4.
 - [ ] Cada afirmació, amb la pàgina (o `[?]`).
-- [ ] Les etiquetes, de `tema/`.
+- [ ] Cada etiqueta diu alguna cosa que els camps no diuen (A5).
