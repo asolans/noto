@@ -2379,6 +2379,14 @@ msgid "Per freqüència"
 msgstr "Por frecuencia"
 
 #: noto/ui/etiquetes.py
+msgid "D'on són les etiquetes que es mostren"
+msgstr "De dónde son las etiquetas que se muestran"
+
+#: noto/ui/etiquetes.py
+msgid "El projecte no té cap vault de recerca: només hi ha les seves etiquetes. Per triar-ne un, Projecte → Vault de recerca…"
+msgstr "El proyecto no tiene ningún vault de investigación: solo están sus etiquetas. Para elegir uno, Proyecto → Vault de investigación…"
+
+#: noto/ui/etiquetes.py
 msgid "S'estan preparant les notes del projecte i del vault; les etiquetes es mostraran quan s'acabi."
 msgstr "Se están preparando las notas del proyecto y del vault; las etiquetas se mostrarán cuando termine."
 

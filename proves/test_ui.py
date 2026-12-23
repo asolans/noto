@@ -9330,7 +9330,7 @@ class EtiquetesDelProjecte(BaseVault):
         """Les del vault (de partida), les del projecte o totes dues; sense vault, les del projecte."""
         p = self.f.mostra_etiquetes()
         self.assertEqual([p.ambit.itemData(i) for i in range(p.ambit.count())], ["vault", "tot", "tots_dos"])
-        self.assertTrue(p.ambit.isVisibleTo(p))
+        self.assertTrue(p.ambit.isEnabled())
         self.assertEqual(p.ambit_actual(), "vault")
         noms = [n for n, _t in self.arrel(p)]
         self.assertIn(("protagonista", "1"), [(n.casefold(), t) for n, t in self.arrel(p)])
@@ -9353,11 +9353,14 @@ class EtiquetesDelProjecte(BaseVault):
         self.posa_ambit(p, "tots_dos")
         self.assertIn(("protagonista", "2"), self.arrel(p))
         self.assertIn(("idea", "1"), self.arrel(p))
-        # Sense vault, no hi ha res per triar.
+        # Sense vault no hi ha res per triar: es veu, desactivat, i el consell diu què cal fer.
         self.posa_ambit(p, "vault")
         self.f.show()
         self.assertTrue(self.f.treu_vault())
-        self.assertFalse(p.ambit.isVisibleTo(p))
+        self.assertTrue(p.ambit.isVisibleTo(p))
+        self.assertFalse(p.ambit.isEnabled())
+        self.assertEqual(p.ambit.currentData(), "tot")
+        self.assertIn("Vault de recerca…", p.ambit.toolTip())
         self.assertEqual(p.ambit_actual(), "tot")
         self.f._avanca_preparacio(10_000)
         p.refes(rellegeix=True)

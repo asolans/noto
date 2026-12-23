@@ -174,7 +174,8 @@ Las fichas nuevas llevan `tags:`, como las notas del vault y Obsidian.
 
 *Proyecto → Etiquetas…* (Ctrl+Alt+E) las muestra en el lateral derecho, en árbol, con cuántas
 veces salen. Si el proyecto tiene un vault, la lista de arriba elige de dónde son: *En el
-vault de investigación* (de partida), *En el proyecto* o *En el proyecto y en el vault*. Se
+vault de investigación* (de partida), *En el proyecto* o *En el proyecto y en el vault*; si no
+tiene ninguno, la lista sale desactivada (se elige uno en *Proyecto → Vault de investigación…*). Se
 pueden ordenar alfabéticamente o por frecuencia, y la casilla las filtra. Haz clic en una (o
 Intro) y la búsqueda muestra dónde sale. ↻ vuelve a mirar el vault.
 

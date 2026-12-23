@@ -74,8 +74,8 @@ class PanellEtiquetes(QWidget):
         self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
         self.ambit.addItem(_("Al projecte"), cp.TOT)
         self.ambit.addItem(_("Al projecte i al vault"), TOTS_DOS)
-        self.ambit.hide()  # sense vault no hi ha res per triar (`posa_vault`)
         self.vault: Path | None = None
+        self.posa_vault(None)
         self.ordre = QComboBox()
         self.ordre.addItem(_("Per ordre alfabètic"), et.ALFABETIC)
         self.ordre.addItem(_("Per freqüència"), et.FREQUENCIA)
@@ -111,14 +111,19 @@ class PanellEtiquetes(QWidget):
         self.llista.installEventFilter(self)
 
     def posa_vault(self, vault: Path | None) -> None:
-        """L'àmbit, només si el projecte té un vault; un vault nou queda triat. Qui el posa torna
-        a comptar-les, si cal."""
+        """L'àmbit només es pot triar si el projecte té un vault; sense, es veu desactivat, amb
+        «Al projecte», i el consell diu com posar-n'hi un. Un vault nou queda triat. Qui el posa
+        torna a comptar-les, si cal."""
         nou = vault is not None and vault != self.vault
         self.vault = vault
-        self.ambit.setVisible(vault is not None)
-        if nou:
+        self.ambit.setEnabled(vault is not None)
+        self.ambit.setToolTip(
+            _("D'on són les etiquetes que es mostren") if vault is not None
+            else _("El projecte no té cap vault de recerca: només hi ha les seves etiquetes. "
+                   "Per triar-ne un, Projecte → Vault de recerca…"))
+        if nou or vault is None:
             self.ambit.blockSignals(True)
-            self.ambit.setCurrentIndex(self.ambit.findData(cp.VAULT))
+            self.ambit.setCurrentIndex(self.ambit.findData(cp.VAULT if nou else cp.TOT))
             self.ambit.blockSignals(False)
 
     def ambit_actual(self) -> str:

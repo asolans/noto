@@ -168,7 +168,8 @@ Les fitxes noves porten `tags:`, com les notes del vault i Obsidian.
 
 *Projecte → Etiquetes…* (Ctrl+Alt+E) les mostra al lateral dret, en arbre, amb quantes
 vegades surten. Si el projecte té un vault, la llista de dalt tria d'on són: *Al vault de
-recerca* (de partida), *Al projecte* o *Al projecte i al vault*. Es poden ordenar
+recerca* (de partida), *Al projecte* o *Al projecte i al vault*; si no en té cap, la llista surt
+desactivada (se'n tria un a *Projecte → Vault de recerca…*). Es poden ordenar
 alfabèticament o per freqüència, i la casella les filtra. Fes clic en una (o Retorn) i la
 cerca en mostra on surt. ↻ torna a mirar el vault.
 
