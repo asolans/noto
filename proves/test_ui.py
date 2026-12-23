@@ -6396,6 +6396,7 @@ class CopiarDeForaAlVault(BaseVault):
     def setUp(self):
         super().setUp()
         self.tria()
+        self.f._canvia_preferencia("tots_els_fitxers", False)  # la configuració és de tota la classe
         self.avisos = []
         self.f.avisa_no_s_ha_copiat = self.avisos.append
         self.fora = self.tmp / "baixades"
@@ -6442,11 +6443,45 @@ class CopiarDeForaAlVault(BaseVault):
         self.assertEqual((self.vault / "Fonts/Article.pdf").read_bytes(), b"x")
         self.assertEqual((self.vault / "Fonts/Article 2.pdf").read_bytes(), b"de fora")
         self.assertTrue((self.vault / "Fonts/dades.zip").is_file())
-        self.assertEqual({i.text(0) for i in self.f.arbre.selectedItems()}, {"Nou.pdf", "Article 2.pdf"})
+        # El `.zip` també es veu: l'arbre passa a mostrar tots els fitxers.
+        self.assertEqual({i.text(0) for i in self.f.arbre.selectedItems()}, {"Nou.pdf", "Article 2.pdf", "dades.zip"})
         missatge = self.f.statusBar().currentMessage()
         self.assertIn("Article.pdf → Article 2.pdf", missatge)
-        self.assertIn("dades.zip", missatge)
+        self.assertIn("mostra tots els fitxers", missatge)
         self.assertEqual(self.avisos, [])
+
+    def test_el_filtre_de_formats(self):
+        noms = lambda: [self.grup_recerca().child(i).text(0)  # noqa: E731
+                        for i in range(self.grup_recerca().childCount())]
+        self.deixa([self.fora / "Nou.pdf"], self.grup_recerca())  # un format conegut no l'obre
+        self.assertFalse(self.f.prefs.tots_els_fitxers)
+        self.assertNotIn("dades.xyz", noms())
+        self.deixa([self.fora / "dades.zip"], self.grup_recerca())
+        self.assertTrue(self.f.a_tots_els_fitxers.isChecked())
+        self.assertIn("dades.zip", noms())
+        self.assertIn("dades.xyz", noms())  # tots, també els que ja hi eren
+        self.assertNotIn(".obsidian", noms())
+        self.f.a_tots_els_fitxers.trigger()  # i es pot tornar a tancar
+        self.assertFalse(self.f.prefs.tots_els_fitxers)
+        self.assertNotIn("dades.zip", noms())
+        self.assertTrue((self.vault / "dades.zip").is_file())
+
+    def test_un_fitxer_que_comenca_per_punt(self):
+        """Es copia, però continua amagat i no obre el filtre; es diu a la barra d'estat."""
+        (self.fora / ".amagat.json").write_bytes(b"x")
+        self.deixa([self.fora / ".amagat.json"], self.fill(self.grup_recerca(), "Fonts"))
+        self.assertTrue((self.vault / "Fonts/.amagat.json").is_file())
+        self.assertFalse(self.f.prefs.tots_els_fitxers)
+        self.assertIn(".amagat.json", self.f.statusBar().currentMessage())
+
+    def test_obrir_un_format_desconegut(self):
+        from noto.nucli import vault as vlt
+        mostrats = []
+        self.f.mostra_al_gestor = lambda cami: mostrats.append(cami) or True
+        for nom in ("dades.zip", "Programa.exe"):
+            self.f._obre_del_vault(vlt.Entrada(self.vault / nom, vlt.ALTRE), activat=True)
+        self.assertEqual(self.oberts, [self.vault / "dades.zip"])
+        self.assertEqual(mostrats, [self.vault / "Programa.exe"])  # no s'executa
 
     def test_sobre_un_fitxer_i_a_l_arrel(self):
         self.assertTrue(self.deixa([self.fora / "Nou.pdf"], self.f._item_del_vault(self.vault / "Fonts/Llibre.md"))[0])
@@ -7973,6 +8008,7 @@ class GestioDelVault(BaseFinestra):
             "Mou a la pape&rera…", "—",
             self.f.accions["vault_recerca"].text(), self.f.accions["nou_vault"].text(),
             self.f.accions["treu_vault"].text(), "—",
+            self.f.accions["tots_els_fitxers"].text(),
             self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
         self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
         self.assertEqual(self.textos(self.f.menu_arbre())[:6], [

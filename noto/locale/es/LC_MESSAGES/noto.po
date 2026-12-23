@@ -3004,6 +3004,10 @@ msgid "N&úmeros de línia"
 msgstr "N&úmeros de línea"
 
 #: noto/ui/finestra.py
+msgid "Mostra tots els fitxers del va&ult"
+msgstr "Mostrar todos los archivos del va&ult"
+
+#: noto/ui/finestra.py
 msgid "Ple&ga-ho tot"
 msgstr "Ple&garlo todo"
 
@@ -4367,9 +4371,13 @@ msgid "Ja hi havia el mateix nom: {}."
 msgstr "Ya existía el mismo nombre: {}."
 
 #: noto/ui/finestra.py
+msgid "L'arbre ara mostra tots els fitxers del vault (es canvia a Visualitza)."
+msgstr "El árbol ahora muestra todos los archivos del vault (se cambia en Ver)."
+
+#: noto/ui/finestra.py
 #, python-brace-format
-msgid "No surten a l'arbre, perquè Noto no en mostra el format: {}."
-msgstr "No aparecen en el árbol, porque Noto no muestra su formato: {}."
+msgid "No surten a l'arbre, perquè són fitxers amagats: {}."
+msgstr "No aparecen en el árbol, porque son archivos ocultos: {}."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5678,6 +5686,10 @@ msgstr "Se aplica al volver a abrir Noto. No cambia el corrector ni la tipograf�
 #: noto/ui/preferencies.py
 msgid "Aparença"
 msgstr "Apariencia"
+
+#: noto/ui/preferencies.py
+msgid "Mostra tots els fitxers del vault, també els de formats que Noto no coneix"
+msgstr "Mostrar todos los archivos del vault, también los de formatos que Noto no conoce"
 
 #: noto/ui/preferencies.py
 msgid "Obre els PDF i les imatges al panell de consulta"

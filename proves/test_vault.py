@@ -46,6 +46,13 @@ class Vault(unittest.TestCase):
         self.assertTrue(entrades[0].carpeta)
         self.assertEqual(entrades[2].nom, "2 nota")  # les notes, sense `.md`
         self.assertEqual(entrades[4].nom, "Article.pdf")
+        for nom in ("desktop.ini", "Thumbs.db", "~$carta.docx.tmp"):
+            self.fitxer(nom)
+        tots = vault.llista(self.arrel, tots=True)
+        self.assertEqual([e.cami.name for e in tots if e not in entrades], ["dades.xyz"])
+        altre = next(e for e in tots if e not in entrades)
+        self.assertEqual((altre.tipus, altre.carpeta, altre.nom), (vault.ALTRE, False, "dades.xyz"))
+        self.assertTrue(vault.es_executable("Instal·la.EXE"))
 
     def test_carpeta_que_no_hi_es(self):
         self.assertEqual(vault.llista(self.arrel / "no-hi-és"), [])
@@ -121,7 +128,17 @@ class ProvaCopiaDeFora(unittest.TestCase):
         self.assertEqual(self.noms(self.arrel / "Fonts"), ["a.pdf", "b.zip", "carpeta"])
         self.assertEqual((self.arrel / "Fonts/carpeta/sub/nota.md").read_bytes(), b"carpeta/sub/nota.md")
         self.assertEqual(self.noms(self.fora), ["a.pdf", "b.zip", "carpeta"])
-        self.assertEqual(copia.no_es_veuen, [self.arrel / "Fonts/b.zip"])
+        self.assertTrue(copia.formats_desconeguts)
+        self.assertEqual(copia.amagats, [])
+
+    def test_formats_desconeguts(self):
+        (self.fora / ".amagat").write_bytes(b"x")
+        for nom, esperat in (("a.pdf", False), ("carpeta", False), (".amagat", False), ("b.zip", True)):
+            copia = vault.copia_de_fora(self.arrel, [self.fora / nom], self.arrel)
+            self.assertEqual(copia.formats_desconeguts, esperat, nom)
+            self.assertEqual(len(copia.amagats), nom == ".amagat")
+        (self.fora / "carpeta/sub/dades.csv").write_bytes(b"x")  # també dins d'una carpeta
+        self.assertTrue(vault.copia_de_fora(self.arrel, [self.fora / "carpeta"], self.arrel).formats_desconeguts)
 
     def test_no_sobreescriu_mai(self):
         (self.arrel / "A.PDF").write_bytes(b"vell")

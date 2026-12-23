@@ -360,6 +360,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_imatges.timeout.connect(self._pinta_arribades)
         self.imatges_xarxa.arribada.connect(lambda url: self._arribades.add(url) or self._t_imatges.start())
         self._mostra_imatges_aplicat: bool | None = None
+        self._tots_els_fitxers_aplicat: bool | None = None
         self.editor = Editor()
         self.editor.textChanged.connect(self._text_canviat)
         self.editor.escriptura_bloquejada.connect(self._demana_editar_tancat)
@@ -937,6 +938,10 @@ class FinestraPrincipal(QMainWindow):
             "numeros_linia", _("N&úmeros de línia"), [],
             lambda v: self._canvia_preferencia("numeros_linia", v), vista, checkable=True,
         )
+        self.a_tots_els_fitxers = accio(
+            "tots_els_fitxers", _("Mostra tots els fitxers del va&ult"), [],
+            lambda v: self._canvia_preferencia("tots_els_fitxers", v), vista, checkable=True,
+        )
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
         accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
         accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
@@ -1425,11 +1430,16 @@ class FinestraPrincipal(QMainWindow):
             (self.a_amaga_titols, p.amaga_titols),
             (self.a_amaga_format, p.amaga_format),
             (self.a_numeros_linia, p.numeros_linia),
+            (self.a_tots_els_fitxers, p.tots_els_fitxers),
         ):
             accio_.blockSignals(True)
             accio_.setChecked(valor)
             accio_.blockSignals(False)
         self._consell_imatges(p.mostra_imatges)
+        if p.tots_els_fitxers != self._tots_els_fitxers_aplicat:
+            if self._tots_els_fitxers_aplicat is not None:  # hi entren o en surten els formats desconeguts
+                self.actualitza_arbre_vault()
+            self._tots_els_fitxers_aplicat = p.tots_els_fitxers
         self._t_autodesat.setInterval(p.autodesat_s * 1000)
         if not p.autodesat:
             self._t_autodesat.stop()
@@ -3177,7 +3187,7 @@ class FinestraPrincipal(QMainWindow):
         if item.childCount() != 1 or item.child(0).data(0, ROL_VAULT) is not None:
             return  # ja s'havia llegit
         item.takeChildren()
-        for e in vlt.llista(entrada.cami):
+        for e in vlt.llista(entrada.cami, self.prefs.tots_els_fitxers):
             self._fill_vault(item, e)
         if item.childCount() == 0:
             self._buit_vault(item)
@@ -3271,6 +3281,8 @@ class FinestraPrincipal(QMainWindow):
             return nota is self.element or self.obre_element(nota)
         if not activat:
             return False
+        if entrada.tipus == vlt.ALTRE and vlt.es_executable(entrada.cami):
+            return self.mostra_al_gestor(entrada.cami)  # obrir-lo l'executaria
         return self._obre_fitxer(entrada.cami)
 
     def _consulta_del_vault(self, entrada: "vlt.Entrada") -> bool:
@@ -3894,7 +3906,7 @@ class FinestraPrincipal(QMainWindow):
     def _actualitza_carpeta_vault(self, item: QTreeWidgetItem, carpeta: Path) -> bool:
         if not carpeta.is_dir():
             return False  # la treu la carpeta de sobre (si és l'arrel, es queda com era)
-        nous = vlt.llista(carpeta)
+        nous = vlt.llista(carpeta, self.prefs.tots_els_fitxers)
         claus = {(e.cami, e.tipus) for e in nous}
 
         def clau(fill: QTreeWidgetItem):
@@ -5831,9 +5843,14 @@ class FinestraPrincipal(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
         nous = [d for _o, d in copia.fets]
+        obre_filtre = False
         if nous:
             if self._index_vault is not None:
                 self._index_vault.invalida()
+            # Si l'arbre no l'hagués de mostrar, semblaria que la còpia ha fallat.
+            obre_filtre = not self.prefs.tots_els_fitxers and copia.formats_desconeguts
+            if obre_filtre:
+                self._canvia_preferencia("tots_els_fitxers", True)
             self.actualitza_arbre_vault()
             items = [i for d in nous if (i := self._item_del_vault(d)) is not None]
             if items:
@@ -5848,8 +5865,10 @@ class FinestraPrincipal(QMainWindow):
         if canviats := copia.canviats_de_nom:
             missatges.append(_("Ja hi havia el mateix nom: {}.").format(
                 ", ".join(f"{o.name} → {d.name}" for o, d in canviats)))
-        if amagats := copia.no_es_veuen:
-            missatges.append(_("No surten a l'arbre, perquè Noto no en mostra el format: {}.").format(
+        if obre_filtre:
+            missatges.append(_("L'arbre ara mostra tots els fitxers del vault (es canvia a Visualitza)."))
+        if amagats := copia.amagats:
+            missatges.append(_("No surten a l'arbre, perquè són fitxers amagats: {}.").format(
                 ", ".join(d.name for d in amagats)))
         if copia.ja_hi_son:
             missatges.append(_("Ja són al vault i no s'han copiat: {}.").format(
@@ -5961,7 +5980,8 @@ class FinestraPrincipal(QMainWindow):
             else:
                 if entrada.tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
-                menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
+                if entrada.tipus != vlt.ALTRE or not vlt.es_executable(entrada.cami):
+                    menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
         if entrada is not None:
             carpeta = entrada.cami if entrada.carpeta else entrada.cami.parent
         else:
@@ -6004,6 +6024,8 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self.accions["treu_vault"])
         # Vista
         menu.addSeparator()
+        if te_vault:
+            menu.addAction(self.a_tots_els_fitxers)
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
 

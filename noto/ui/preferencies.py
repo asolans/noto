@@ -85,6 +85,7 @@ class Preferencies:
     idioma_interficie: str = i18n.SISTEMA  # o un de `i18n.IDIOMES`; s'aplica en tornar a obrir Noto
     # Recerca
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
+    tots_els_fitxers: bool = False  # a l'arbre del vault, també els formats que Noto no coneix
     cercadors: str = CERCADORS_PER_DEFECTE  # «Nom = adreça amb %s», un per línia (§23)
     # BYOK (mode esclau, §29)
     pi_adreca: str = pi.ADRECA  # el nom o l'adreça IP de la Pi a la xarxa local
@@ -116,6 +117,7 @@ class Preferencies:
         "mida_interficie": "aparenca/mida_interficie",
         "idioma_interficie": "aparenca/idioma",
         "visor_intern": "recerca/visor_intern",
+        "tots_els_fitxers": "recerca/tots_els_fitxers",
         "cercadors": "recerca/cercadors",
         "pi_adreca": "byok/adreca",
         "pi_usuari": "byok/usuari",
@@ -337,6 +339,8 @@ class DialegPreferencies(QDialog):
         # -- Recerca
         recerca = QWidget()
         f = QFormLayout(recerca)
+        self.tots_els_fitxers = QCheckBox(_("Mostra tots els fitxers del vault, també els de formats que Noto no coneix"))
+        f.addRow(self.tots_els_fitxers)
         self.visor_intern = QCheckBox(_("Obre els PDF i les imatges al panell de consulta"))
         f.addRow(self.visor_intern)
         nota = QLabel(_(
@@ -457,6 +461,7 @@ class DialegPreferencies(QDialog):
         i = self.idioma_interficie.findData(p.idioma_interficie)
         self.idioma_interficie.setCurrentIndex(i if i >= 0 else 0)
         self.visor_intern.setChecked(p.visor_intern)
+        self.tots_els_fitxers.setChecked(p.tots_els_fitxers)
         self.cercadors.setPlainText(p.cercadors)
         self.pi_adreca.setText(p.pi_adreca)
         self.pi_usuari.setText(p.pi_usuari)
@@ -533,6 +538,7 @@ class DialegPreferencies(QDialog):
                              else self.mida_interficie.value()),
             idioma_interficie=self.idioma_interficie.currentData(),
             visor_intern=self.visor_intern.isChecked(),
+            tots_els_fitxers=self.tots_els_fitxers.isChecked(),
             cercadors=self.cercadors.toPlainText().strip(),
             pi_adreca=self.pi_adreca.text().strip() or pi.ADRECA,
             pi_usuari=self.pi_usuari.text().strip(),

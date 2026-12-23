@@ -26,6 +26,15 @@ OFFICE = "office"
 IMATGE = "imatge"
 EPUB = "epub"
 HTML = "html"
+ALTRE = "altre"  # un format que Noto no coneix: a l'arbre, només si es mostren tots els fitxers
+
+# Fitxers que posa el sistema a les carpetes: no es mostren mai, com els que comencen per punt.
+DEL_SISTEMA = frozenset(("desktop.ini", "thumbs.db"))
+# Obrir-los els executaria: amb un doble clic només es mostren al gestor de fitxers.
+EXECUTABLES = frozenset((
+    ".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".pif", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
+    ".hta", ".lnk", ".url", ".reg", ".jar", ".sh", ".run", ".appimage", ".desktop", ".py", ".pyw", ".app", ".command",
+))
 
 EXTENSIONS: dict[str, str] = {
     ".md": NOTA,
@@ -45,6 +54,15 @@ def tipus_de(nom: str | Path) -> str | None:
     """El tipus d'un fitxer per l'extensió, o `None` si no és d'un format conegut."""
     # Amb text i no amb `Path(nom).suffix`: es crida per cada fitxer del vault, a cada cerca.
     return EXTENSIONS.get(os.path.splitext(os.fspath(nom))[1].casefold())
+
+
+def es_executable(cami: str | Path) -> bool:
+    return os.path.splitext(os.fspath(cami))[1].casefold() in EXECUTABLES
+
+
+def _amagat(nom: str) -> bool:
+    """El que no es mostra mai: el que comença per punt, el del sistema i els `~$…` de l'Office."""
+    return nom.startswith((".", "~$")) or nom.casefold() in DEL_SISTEMA
 
 
 @dataclass(frozen=True)
@@ -72,10 +90,11 @@ def relatiu_o_cami(arrel: Path | None, cami: Path) -> str:
     return text[len(prefix):].replace(os.sep, "/") if text.startswith(prefix) else text
 
 
-def llista(carpeta: Path) -> list[Entrada]:
+def llista(carpeta: Path, tots: bool = False) -> list[Entrada]:
     """El que es mostra d'una carpeta del vault: primer les carpetes, després els fitxers.
 
-    No hi surt res que comenci per punt ni cap fitxer d'un format desconegut. Si la
+    No hi surt res que comenci per punt ni, si no es demanen `tots`, cap fitxer d'un format
+    desconegut (hi van amb el tipus `ALTRE`). Si la
     carpeta no es pot llegir, es torna una llista buida.
     """
     carpetes, fitxers = [], []
@@ -89,6 +108,8 @@ def llista(carpeta: Path) -> list[Entrada]:
                         carpetes.append(Entrada(Path(e.path), None))
                     elif e.is_file() and (t := tipus_de(e.name)) is not None:
                         fitxers.append(Entrada(Path(e.path), t))
+                    elif tots and not _amagat(e.name) and e.is_file():
+                        fitxers.append(Entrada(Path(e.path), ALTRE))
                 except OSError:
                     continue
     except OSError:
@@ -456,10 +477,29 @@ class CopiaDeFora:
         return [(o, d) for o, d in self.fets if o.name != d.name]
 
     @property
-    def no_es_veuen(self) -> list[Path]:
-        """Les còpies que l'arbre no mostra: d'un format desconegut o amagades."""
-        return [d for _o, d in self.fets
-                if d.name.startswith(".") or (not d.is_dir() and tipus_de(d.name) is None)]
+    def amagats(self) -> list[Path]:
+        """Les còpies que l'arbre no mostra mai (el nom comença per punt…)."""
+        return [d for _o, d in self.fets if _amagat(d.name)]
+
+    @property
+    def formats_desconeguts(self) -> bool:
+        """Si s'ha copiat, sol o dins d'una carpeta, algun fitxer que l'arbre només mostra si es
+        demanen tots."""
+        def desconegut(nom: str) -> bool:
+            return not _amagat(nom) and tipus_de(nom) is None
+
+        for _o, d in self.fets:
+            if _amagat(d.name):
+                continue
+            if not d.is_dir():
+                if desconegut(d.name):
+                    return True
+                continue
+            for _c, subcarpetes, noms in os.walk(d):
+                subcarpetes[:] = [s for s in subcarpetes if not s.startswith(".")]
+                if any(map(desconegut, noms)):
+                    return True
+        return False
 
 
 def _nom_per_copiar(carpeta: Path, origen: Path) -> Path:
