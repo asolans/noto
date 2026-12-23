@@ -1,9 +1,11 @@
 """Els textos preparats un sol cop per a la cerca, les mencions i les etiquetes (§32)."""
 
 import unittest
+from unittest import mock
 
-from noto.nucli import etiquetes as et
+from noto.nucli import carpetes as cr, consulta as qy, etiquetes as et, taula as tl
 from noto.nucli.cerca import Opcions
+from noto.nucli.cerca_projecte import CercaProjecte
 from noto.nucli.document import Document, capcalera_de
 from noto.nucli.enllacos import troba as troba_enllacos
 from noto.nucli.marques import zones as calcula_zones
@@ -42,6 +44,29 @@ class PreparatTest(unittest.TestCase):
                 antigues = et.de_capcalera(document) + [
                     et.Etiqueta(e.nom, e.inici + desp, e.fi + desp) for e in et.del_cos(document.cos)]
                 self.assertEqual(et.de_preparat(p), antigues)
+
+    def test_camps(self):
+        for text in TEXTOS:
+            with self.subTest(text=text):
+                self.assertEqual(Preparat(text).camps, qy.camps_de_capcalera(text))
+                p = Preparat(text)
+                p.desplacament
+                self.assertIs(p.camps, p.camps)
+        (a, b), = [c.rang for c in Preparat("---\nany:  1650 \n---\n").camps]
+        self.assertEqual("---\nany:  1650 \n---\n"[a:b], "1650")
+
+    def test_els_camps_es_llegeixen_un_sol_cop(self):
+        """Una consulta, les carpetes i la taula fan servir els camps ja preparats."""
+        text = "---\nany: 1650\n---\nHola\n"
+        pr = Preparats()
+        cerca, index = CercaProjecte(pr), cr.Index(pr)
+        with mock.patch("noto.nucli.preparat.capcalera_de", wraps=capcalera_de) as llegeix:
+            for _i in range(2):
+                self.assertEqual(len(cerca.cerca([("a", text)], "any>1600").documents), 1)
+                cr.agrupa([("a", text)], "any", index=index)
+                self.assertEqual(tl.fes([("a", text)], "any=1650", ["any"], index=index, cerca=cerca).files[0].valors,
+                                 ["1650"])
+        self.assertEqual(llegeix.call_count, 1)
 
     def test_el_plegat_es_comparteix(self):
         p = Preparat("Un Pou")

@@ -10,6 +10,7 @@ import calendar
 import re
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
 from .dates import iso
 from .projecte import Capitol, Projecte
@@ -45,6 +46,7 @@ class Resum:
     salts: int
 
 
+@lru_cache(maxsize=65536)  # les consultes i les taules demanen les mateixes a cada tecla
 def interval(text: str) -> tuple[int, int] | None:
     """`AAAA`, `AAAA-MM` o `AAAA-MM-DD` com a interval de dies (ordinals); None si no s'entén.
     També les altres formes que entén Noto (`dates.iso`: `01-10-1657`, `1 d'octubre de 1657`…)."""

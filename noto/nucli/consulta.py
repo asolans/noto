@@ -24,10 +24,11 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from . import etiquetes as et
+from .camps import CampValor, de_capcalera, plega_clau
 from .capcalera import parteix_enllacos
 from .cerca import Cercador, Opcions, plega
 from .cronologia import interval
-from .document import Document
+from .document import Document, capcalera_de
 from .escenes import analitza as analitza_escenes
 from ..i18n import _
 
@@ -421,12 +422,6 @@ def sense_enllac(valor: str) -> str:
     return m.group(1).strip() if m else valor
 
 
-def plega_clau(clau: str) -> str:
-    """Una clau de la capçalera per comparar-la: sense majúscules ni accents (`Capítol` i
-    `capitol` són la mateixa), siguin quines siguin les opcions de la cerca."""
-    return plega(clau.strip(), Opcions())[0]
-
-
 def _compara(element: str, op: str, valor: str, frase: bool, opcions: Opcions) -> bool:
     """Si un valor del camp (`element`) compleix la condició `op valor`."""
     if op == ":":
@@ -506,14 +501,6 @@ def _elements(valor, clau: str = "") -> list[str]:
 
 
 @dataclass
-class CampValor:
-    """Un camp d'una unitat: la clau, el valor (un text o una llista) i on es marca."""
-    clau: str
-    valor: object
-    rang: tuple[int, int]
-
-
-@dataclass
 class Unitat:
     """Un tros del document que s'avalua tot sol: una escena, o el capítol sencer si no en té."""
     titol: str | None  # el de l'escena; None, el document sencer
@@ -524,28 +511,8 @@ class Unitat:
 
 
 def camps_de_capcalera(text: str) -> list[CampValor]:
-    """Els camps de la capçalera YAML, amb el valor marcat a la línia de la clau (o la clau, si
-    el valor va a les línies de sota)."""
-    cap = Document.de_text(text).capcalera
-    if not cap.existeix:
-        return []
-    resultat = []
-    inici = 0
-    inicis = []
-    for l in cap.linies:
-        inicis.append(inici)
-        inici += len(l)
-    for nom in cap.claus():
-        e = cap.entrada(nom)
-        ini = inicis[e.inici]
-        linia = cap.linies[e.inici].rstrip("\r\n")
-        a, b = ini + len(e.prefix), ini + len(linia.rstrip())
-        while a < b and text[a] in " \t":
-            a += 1
-        if a >= b:
-            a, b = ini, ini + len(e.prefix.rstrip(":"))
-        resultat.append(CampValor(nom, cap.get(nom), (a, max(b, a + 1))))
-    return resultat
+    """Els camps de la capçalera YAML del text (`camps.de_capcalera`)."""
+    return de_capcalera(capcalera_de(text))
 
 
 def unitats(text: str) -> list[Unitat]:
@@ -842,9 +809,10 @@ def _sense_encavalcar(rangs) -> list[tuple[int, int]]:
     return resultat
 
 
-def _avalua(arbre, txt: _Text, unitat: Unitat | None) -> list[tuple[int, int]] | None:
+def _avalua(arbre, txt: _Text, unitat: Unitat | None,
+            camps: Callable[[], list[CampValor]] | None = None) -> list[tuple[int, int]] | None:
     if unitat is None:
-        ctx = _Avaluacio(txt, None, lambda: camps_de_capcalera(txt.text))
+        ctx = _Avaluacio(txt, None, camps or (lambda: camps_de_capcalera(txt.text)))
     else:
         ctx = _Avaluacio(txt, (unitat.inici, unitat.fi), lambda: unitat.camps)
     if not _compleix(arbre, ctx):
@@ -854,13 +822,14 @@ def _avalua(arbre, txt: _Text, unitat: Unitat | None) -> list[tuple[int, int]] |
 
 def avalua(arbre, clau: object, text: str, opcions: Opcions = Opcions(),
            cercador: Callable[[], Cercador] | None = None,
-           etiquetes: Callable[[], list] | None = None) -> list[tuple[int, int]] | None:
+           etiquetes: Callable[[], list] | None = None,
+           camps: Callable[[], list[CampValor]] | None = None) -> list[tuple[int, int]] | None:
     """None si el document no encaixa amb la consulta; si hi encaixa, on són les condicions
     que s'hi compleixen (fora de `NOT`), en ordre i sense encavalcar-se. Pot ser una llista
     buida: `NOT Delft` encaixa amb un document sense «Delft» i no hi marca res.
 
-    `cercador` i `etiquetes` deixen fer servir el que ja es té preparat (`CercaProjecte`)."""
-    return _avalua(arbre, _Text(text, opcions, cercador, etiquetes), None)
+    `cercador`, `etiquetes` i `camps` deixen fer servir el que ja es té preparat (`CercaProjecte`)."""
+    return _avalua(arbre, _Text(text, opcions, cercador, etiquetes), None, camps)
 
 
 def rangs_de_fulles(arbre, text: str, opcions: Opcions = Opcions(),

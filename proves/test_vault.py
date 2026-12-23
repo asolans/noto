@@ -50,6 +50,16 @@ class Vault(unittest.TestCase):
         self.assertEqual(vault.llista(self.arrel / "no-hi-és"), [])
 
 
+class RelatiuOCami(unittest.TestCase):
+    def test_com_relative_to(self):
+        arrel = Path("un") / "vault"
+        for cami in (arrel / "Fets" / "a.md", arrel / "b.md"):
+            self.assertEqual(vault.relatiu_o_cami(arrel, cami), cami.relative_to(arrel).as_posix())
+        fora = Path("un") / "vault2" / "a.md"  # el nom comença igual, però no hi és
+        self.assertEqual(vault.relatiu_o_cami(arrel, fora), str(fora))
+        self.assertEqual(vault.relatiu_o_cami(None, fora), str(fora))
+
+
 class ProvaCreaCarpeta(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

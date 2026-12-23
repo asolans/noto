@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .esquema import buida
 from ..i18n import N_, _
 from ..nucli import revisio as rv
 from ..nucli.anotacions import AFEGIT, COMENTARI, DUBTE, NOTA, RESSALT, SUBSTITUCIO, TODO, TRET
@@ -185,7 +186,7 @@ class PanellMarques(QWidget):
     def oblida(self) -> None:
         self._cau.clear()
         self.capitols = []
-        self.llista.clear()
+        buida(self.llista)
         self.resum.clear()
         self._botons()
 
@@ -198,7 +199,7 @@ class PanellMarques(QWidget):
                 conserva = (item.data(0, ROL_ELEMENT), item.data(0, ROL_ORDINAL))
         self.filtre.setEnabled(self.ambit.currentData() != VAULT)  # al vault només n'hi ha per a mi
         self.llista.blockSignals(True)
-        self.llista.clear()
+        buida(self.llista)
         self.capitols = []
         textos = self.font_textos(self.ambit.currentData()) if self.font_textos else []
         recompte: Counter = Counter()

@@ -148,7 +148,7 @@ l'arbre.
 botó dret sobre un document de l'arbre o una nota de la recerca → *Mencions…*, llista al
 lateral dret, com el panell d'enllaços entrants d'Obsidian, d'on es parla d'aquell
 document a tot el projecte i al vault: a dalt, els **enllaços** `[[…]]` que hi porten (pel
-nom del fitxer, el títol o un àlies); a sota, les **mencions sense enllaç**, on el text en diu
+nom del fitxer, el títol o un àlies), també els de la capçalera (`font: "[[Parker 1972]]"`); a sota, les **mencions sense enllaç**, on el text en diu
 el títol o un àlies sense enllaçar-hi (sense majúscules ni accents; no compten la capçalera,
 el codi ni els comentaris). Les fletxes porten l'editor a cada lloc; Retorn hi va, i Esc torna
 a l'editor. El panell segueix el document que obres, llevat dels que obres des del mateix
@@ -661,6 +661,19 @@ ja s'ha acabat. La *memòria* és la de tot Noto.
 | 10.000 | 17 MB | 3 s | 0,25 s | 0,08 s | 240 MB |
 | 20.000 | 34 MB | 6 s | 0,5 s | 0,16 s | 330 MB |
 | 30.000 | 52 MB | 8,5 s | 0,7 s | 0,24 s | 410 MB |
+
+Amb **moltes notes petites** (un fet per nota, d'1 KB), compta més el nombre de fitxers que el
+text. Temps amb totes en una mateixa carpeta; la *consulta* és de camps (`tipus:fet AND data>1640`),
+i la *taula* i les *carpetes*, obrir-les:
+
+| Fets | Preparació | Obrir un fet | Consulta | Taula | Carpetes per data | Memòria |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1.000 | 0,4 s | 0,02 s | 0,02 s | 0,15 s | 0,1 s | 175 MB |
+| 5.000 | 1,6 s | 0,02 s | 0,1 s | 0,4 s | 0,3 s | 250 MB |
+| 10.000 | 3 s | 0,03 s | 0,15 s | 0,7 s | 0,6 s | 340 MB |
+| 20.000 | 6 s | 0,05 s | 0,3 s | 1,4 s | 1,3 s | 520 MB |
+
+Escriure va igual de ràpid amb qualsevol nombre de notes.
 
 El temps creix en proporció al text: uns 0,3 s per cada 1.000 notes. La primera vegada després
 d'engegar l'ordinador pot trigar més, perquè les notes s'han de llegir del disc.

@@ -33,6 +33,22 @@ class Troba(unittest.TestCase):
         self.assertEqual(primera.context.linia, 6)
         self.assertEqual((r.total_enllacos, r.total_sense_enllac), (2, 2))
 
+    def test_enllacos_de_la_capcalera(self):
+        textos = [
+            ("c1", '---\nfont: "[[Anna]]"\nllocs: [[Neus]][[anna-puig]]\npersones:\n  - "[[Anna#Vida|ella]]"\n'
+                   "# altre: [[Anna]]\npov: Anna\n---\nI al cos, [[Anna]].\n"),
+            ("c2", '---\r\nfont: "[[Anna]]"\r\n---\r\ncos\r\n'),
+        ]
+        r = self.troba(textos)
+        # En l'ordre del text; ni el comentari de l'YAML ni el nom sense claudàtors.
+        self.assertEqual([(x.font, x.context.trobat) for x in r.enllacos],
+                         [("c1", "[[Anna]]"), ("c1", "[[anna-puig]]"), ("c1", "[[Anna#Vida|ella]]"),
+                          ("c1", "[[Anna]]"), ("c2", "[[Anna]]")])
+        for x in r.enllacos:
+            self.assertEqual(dict(textos)[x.font][x.inici:x.fi], x.context.trobat)
+        self.assertEqual([x.context.linia for x in r.enllacos], [2, 3, 5, 9, 2])
+        self.assertEqual(r.sense_enllac, [])
+
     def test_accents_i_paraules_senceres(self):
         r = self.troba([("c", "Ànna, Annabel i anna.\n")])
         self.assertEqual([x.context.trobat for x in r.sense_enllac], ["Ànna", "anna"])

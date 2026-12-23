@@ -15,6 +15,7 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from .esquema import buida
 from ..i18n import N_, _, ngettext
 from ..nucli import aparicions as ap
 
@@ -92,7 +93,7 @@ class PanellAparicions(QWidget):
     def oblida(self) -> None:
         self.fitxa = None
         self.aparicions = []
-        self.llista.clear()
+        buida(self.llista)
         self.titol.clear()
         self.resum.clear()
 
@@ -108,7 +109,7 @@ class PanellAparicions(QWidget):
         self.titol.setText(_("On surt «{}»").format(self.fitxa.titol))
         self.aparicions = self.font_aparicions(self.fitxa) if self.font_aparicions else []
         self.llista.blockSignals(True)
-        self.llista.clear()
+        buida(self.llista)
         pare = None
         seleccio = None
         for a in self.aparicions:

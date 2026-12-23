@@ -32,7 +32,9 @@ from .esquema import buida
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
 from ..nucli import cerca_projecte as cp
+from ..nucli.preparat import Preparats
 from ..nucli.projecte import Capitol
+from ..nucli.vault import relatiu_o_cami
 
 ROL_CARPETA = Qt.ItemDataRole.UserRole
 ROL_ENTRADA = Qt.ItemDataRole.UserRole + 1
@@ -48,13 +50,13 @@ class PanellCarpetes(QWidget):
     cerca = Signal(str, str, bool)  # la consulta d'una carpeta, l'àmbit i si és per escenes
     tanca = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, preparats: Preparats | None = None, parent=None):
         super().__init__(parent)
         self.font_textos: Font | None = None
         # Els documents que ha trobat la cerca a tot el projecte (o None si no n'hi ha).
         self.de_la_cerca: Callable[[], set | None] = lambda: None
         self.vault: Path | None = None
-        self.index = cr.Index()
+        self.index = cr.Index(preparats)
         self.carpetes: list[cr.Carpeta] = []
 
         titol = QLabel(_("Carpetes dinàmiques"))
@@ -242,9 +244,7 @@ class PanellCarpetes(QWidget):
 
     def _consell(self, e: cr.Entrada) -> str:
         if isinstance(e.clau, Path):
-            if self.vault is not None and e.clau.is_relative_to(self.vault):
-                return e.clau.relative_to(self.vault).as_posix()
-            return str(e.clau)
+            return relatiu_o_cami(self.vault, e.clau)
         return getattr(e.clau, "relatiu", str(e.clau))
 
     def _oberts(self) -> set[str]:

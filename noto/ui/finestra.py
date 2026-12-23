@@ -449,7 +449,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.del_vault = lambda font: isinstance(font, Path)
         self.etiquetes.cerca.connect(self._cerca_etiqueta)
         self.etiquetes.tanca.connect(self.editor.setFocus)
-        self.carpetes = PanellCarpetes()
+        self.carpetes = PanellCarpetes(self._preparats)
         self.carpetes.font_textos = lambda ambit, rellegeix: self._textos_per_cercar(ambit, escrivint=not rellegeix)
         self.carpetes.de_la_cerca = self._trobats_a_la_cerca
         self.carpetes.obre.connect(self._obre_de_carpeta)
@@ -1944,8 +1944,8 @@ class FinestraPrincipal(QMainWindow):
             yield
 
     def _prepara_text(self, font, text: str) -> None:
+        self._etiquetes.de(font, text)  # primer: en llegir la capçalera, ja en deixa els camps
         self._preparats.de(font, text).prepara()
-        self._etiquetes.de(font, text)
 
     def _pas_preparacio(self) -> None:
         """Un tros de la preparació en segon pla; el següent, quan la interfície hagi respost."""
@@ -3182,7 +3182,7 @@ class FinestraPrincipal(QMainWindow):
             item.insertChild(posicio, fill)
         ArbreProjecte.marca_vault(fill, e.carpeta)
         fill.setData(0, ROL_VAULT, e)
-        fill.setToolTip(0, e.cami.relative_to(self.vault).as_posix() if self.vault else str(e.cami))
+        fill.setToolTip(0, vlt.relatiu_o_cami(self.vault, e.cami))
         if e.carpeta:
             if e.cami == self.carpeta_plantilles_vault():
                 font = fill.font(0)
@@ -3984,12 +3984,15 @@ class FinestraPrincipal(QMainWindow):
             return
         coneguts = {c.cami for c in self.projecte.conflictes}
         nous = []
+        carpeta, nom, base = element.cami.parent, element.cami.name, element.cami.stem
         try:
-            germans = list(element.cami.parent.iterdir())
+            # Una còpia comença sempre pel nom de l'original: amb milers de notes en una carpeta,
+            # els altres es descarten sense mirar-ne el patró ni fer-ne cap `Path`.
+            germans = [n for n in os.listdir(carpeta) if n != nom and n.startswith(base)]
         except OSError:
             return
-        for cami in germans:
-            if cami not in coneguts and sincronitzacio.original_de(cami.name) == element.cami.name:
+        for cami in (carpeta / n for n in germans if sincronitzacio.original_de(n) == nom):
+            if cami not in coneguts:
                 try:
                     nous.append(CopiaEnConflicte.llegeix(cami, self.projecte.arrel, element.grup))
                 except (OSError, UnicodeDecodeError):

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .esquema import buida
 from ..i18n import _, ngettext
 from ..nucli import mencions as mn
 
@@ -106,14 +107,14 @@ class PanellMencions(QWidget):
         self.objectiu = None
         self.esperant = None
         self.resultat = mn.Resultat()
-        self.llista.clear()
+        buida(self.llista)
         self.titol.clear()
         self.resum.clear()
 
     def posa(self, objectiu, titol: str, rellegeix: bool = True) -> None:
         self.objectiu, self.titol_objectiu = objectiu, titol
         self.resultat = mn.Resultat()
-        self.llista.clear()
+        buida(self.llista)
         self.refes(rellegeix=rellegeix)
 
     def refes(self, rellegeix: bool = False) -> None:
@@ -128,7 +129,7 @@ class PanellMencions(QWidget):
             # Si ja s'esperava amb `rellegeix`, s'hi continua esperant.
             self.esperant = bool(rellegeix or self.esperant)
             self.resultat = mn.Resultat()
-            self.llista.clear()
+            buida(self.llista)
             self.resum.setText(_("S'estan preparant les notes del projecte i del vault; les mencions "
                                  "es mostraran quan s'acabi."))
             return
@@ -137,7 +138,7 @@ class PanellMencions(QWidget):
             return  # mentre s'escriu, el més habitual: no cal refer la llista
         self.resultat = nou
         self.llista.blockSignals(True)
-        self.llista.clear()
+        buida(self.llista)
         seleccio = None
         r = self.resultat
         for clau, nom, llista, total in (

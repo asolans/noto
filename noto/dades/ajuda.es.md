@@ -151,7 +151,8 @@ lugar; Intro va, y Esc vuelve al árbol.
 o el botón derecho sobre un documento del árbol o una nota de la investigación →
 *Menciones…*, lista en el lateral derecho, como el panel de enlaces entrantes de Obsidian,
 desde dónde se habla de ese documento en todo el proyecto y en el vault: arriba, los
-**enlaces** `[[…]]` que llevan a él (por el nombre del archivo, el título o un alias); abajo,
+**enlaces** `[[…]]` que llevan a él (por el nombre del archivo, el título o un alias), también
+los de la cabecera (`font: "[[Parker 1972]]"`); abajo,
 las **menciones sin enlace**, donde el texto dice el título o un alias sin enlazarlo (sin
 mayúsculas ni acentos; no cuentan la cabecera, el código ni los comentarios). Las flechas
 llevan el editor a cada lugar; Intro va, y Esc vuelve al editor. El panel sigue el documento
@@ -678,6 +679,19 @@ preparación ya ha terminado. La *memoria* es la de todo Noto.
 | 10.000 | 17 MB | 3 s | 0,25 s | 0,08 s | 240 MB |
 | 20.000 | 34 MB | 6 s | 0,5 s | 0,16 s | 330 MB |
 | 30.000 | 52 MB | 8,5 s | 0,7 s | 0,24 s | 410 MB |
+
+Con **muchas notas pequeñas** (un hecho por nota, de 1 KB), cuenta más el número de archivos que
+el texto. Tiempos con todas en una misma carpeta; la *consulta* es de campos
+(`tipus:fet AND data>1640`), y la *tabla* y las *carpetas*, abrirlas:
+
+| Hechos | Preparación | Abrir un hecho | Consulta | Tabla | Carpetas por fecha | Memoria |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1.000 | 0,4 s | 0,02 s | 0,02 s | 0,15 s | 0,1 s | 175 MB |
+| 5.000 | 1,6 s | 0,02 s | 0,1 s | 0,4 s | 0,3 s | 250 MB |
+| 10.000 | 3 s | 0,03 s | 0,15 s | 0,7 s | 0,6 s | 340 MB |
+| 20.000 | 6 s | 0,05 s | 0,3 s | 1,4 s | 1,3 s | 520 MB |
+
+Escribir va igual de rápido con cualquier número de notas.
 
 El tiempo crece en proporción al texto: unos 0,3 s por cada 1.000 notas. La primera vez después
 de encender el ordenador puede tardar más, porque las notas se tienen que leer del disco.

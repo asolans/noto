@@ -166,7 +166,8 @@ class CercaProjecte:
             else:
                 rangs = qy.avalua(arbre, clau, text, opcions,
                                   lambda c=clau, t=text: self._cercador(c, t, opcions),
-                                  lambda c=clau, t=text: self._etiquetes.de(c, t))
+                                  lambda c=clau, t=text: self._etiquetes.de(c, t),
+                                  lambda c=clau, t=text: self.preparats.de(c, t).camps)
                 if rangs is None:
                     continue
             queden = max(maxim - mostrades, 0)
@@ -410,12 +411,12 @@ def rellevancia(documents: list[ResultatDocument], cercats: int | None = None,
 
 def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bool = False,
            cercats: int | None = None, consulta: str | None = None,
-           opcions: Opcions = Opcions(), arbre=None, cercador=None) -> list[ResultatDocument]:
+           opcions: Opcions = Opcions(), arbre=None, cercador=None, camps=None) -> list[ResultatDocument]:
     """Els documents en un altre ordre: el de l'arbre (com es cerquen), per rellevància
     (`rellevancia`, amb `cercats`, `consulta` i `opcions`), per nombre de coincidències, per títol, per data de
     modificació del fitxer o pel valor d'un camp (`camp:clau`). Els iguals es queden en
     l'ordre de l'arbre; amb un camp, els que no el tenen van al final, també en ordre
-    descendent."""
+    descendent. `camps(clau, text)`: els de la capçalera, si ja es tenen preparats."""
     if ordre == ARBRE or not es_ordre(ordre):
         return list(reversed(documents)) if descendent else list(documents)
     if ordre == RELLEVANCIA:
@@ -429,9 +430,10 @@ def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bo
     if ordre == MODIFICAT:
         return sorted(documents, key=lambda d: _modificat(d.clau), reverse=descendent)
     clau = qy.plega_clau(ordre[len(PREFIX_CAMP):])
+    camps = camps or (lambda _clau, text: qy.camps_de_capcalera(text))
     amb, sense = [], []
     for d in documents:
-        valor = next((c.valor for c in qy.camps_de_capcalera(d.text) if qy.plega_clau(c.clau) == clau), None)
+        valor = next((c.valor for c in camps(d.clau, d.text) if qy.plega_clau(c.clau) == clau), None)
         k = valor_per_ordenar(valor)
         (sense if k is None else amb).append((k, d))
     amb.sort(key=lambda x: x[0], reverse=descendent)

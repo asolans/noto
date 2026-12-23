@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .marques import Zones, zones as calcula_zones
 
@@ -55,6 +55,19 @@ def troba(cos: str, zones: Zones | None = None) -> list[Enllac]:
         resultat.append(
             Enllac(desti, seccio, text, bool(m.group("adjunt")), m.start(), m.end())
         )
+    return resultat
+
+
+def a_la_capcalera(capcalera: str) -> list[Enllac]:
+    """Els enllaços del text d'una capçalera YAML, també sense cometes (§2); els de les línies
+    de comentari (`# …`), no."""
+    if "[[" not in capcalera:
+        return []
+    resultat, pos = [], 0
+    for linia in capcalera.splitlines(keepends=True):
+        if "[[" in linia and not linia.lstrip().startswith("#"):
+            resultat += [replace(e, inici=pos + e.inici, fi=pos + e.fi) for e in de_la_linia(linia)]
+        pos += len(linia)
     return resultat
 
 

@@ -100,7 +100,8 @@ def fes(textos: Iterable[tuple[object, str]], consulta: str, columnes: Iterable[
     """La taula de la `consulta` (buida: tots els textos), amb una columna per clau. Amb
     `escenes`, cada escena dels capítols és una fila, amb els camps que hereta (§5)."""
     taula = Taula(sense_repetir(columnes))
-    unitats, taula.error = _unitats(list(textos), consulta, escenes, index or cr.Index(), cerca or CercaProjecte())
+    cerca = cerca or CercaProjecte()
+    unitats, taula.error = _unitats(list(textos), consulta, escenes, index or cr.Index(cerca.preparats), cerca)
     claus = [qy.plega_clau(c) for c in taula.columnes]
     for u in unitats:
         camps: dict[str, qy.CampValor] = {}

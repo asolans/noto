@@ -81,6 +81,9 @@ class ArbreProjecte(QTreeWidget):
     def __init__(self):
         super().__init__()
         self.setItemDelegate(DelegatEspaiat(self))
+        # Totes les files fan el mateix: sense això, Qt demana l'alçada de cadascuna, i amb milers
+        # de notes en una carpeta es nota en desplegar-la i en obrir-ne qualsevol.
+        self.setUniformRowHeights(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         # Diverses files, només al vault: `selectionCommand` ho limita.
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)

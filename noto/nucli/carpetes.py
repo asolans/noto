@@ -19,6 +19,7 @@ from typing import Callable, Iterable
 
 from . import consulta as qy
 from .cerca import Opcions, plega
+from .preparat import Preparats
 from ..i18n import _
 
 PER_VALOR, PER_NOMBRE = "valor", "nombre"
@@ -70,7 +71,10 @@ class _Unitat:
 class Index:
     """Les unitats (documents o escenes) de cada text, amb els camps, mentre el text no canvia."""
 
-    def __init__(self):
+    def __init__(self, preparats: Preparats | None = None):
+        """`preparats`: els textos preparats, si es comparteixen (els oblida qui els dona): els
+        camps de cada document ja hi poden ser."""
+        self.preparats = preparats
         self._cau: dict[tuple[object, bool], tuple[str, list[_Unitat]]] = {}
 
     def de(self, clau: object, text: str, escenes: bool) -> list[_Unitat]:
@@ -81,7 +85,8 @@ class Index:
             unitats = [_Unitat(Entrada(clau, u.titol, u.inici if u.titol is not None else None), u.camps)
                        for u in qy.unitats(text)]
         else:
-            unitats = [_Unitat(Entrada(clau), qy.camps_de_capcalera(text))]
+            camps = qy.camps_de_capcalera(text) if self.preparats is None else self.preparats.de(clau, text).camps
+            unitats = [_Unitat(Entrada(clau), camps)]
         self._cau[(clau, escenes)] = (text, unitats)
         return unitats
 

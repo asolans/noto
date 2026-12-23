@@ -36,6 +36,7 @@ from ..nucli import cerca_projecte as cp
 from ..nucli import taula as tl
 from ..nucli.preparat import Preparats
 from ..nucli.projecte import Capitol
+from ..nucli.vault import relatiu_o_cami
 
 ESPERA_CERCA_MS = 250
 AMPLADA_MINIMA, AMPLADA_MAXIMA, AMPLADA_TITOL = 70, 280, 380
@@ -91,7 +92,7 @@ class TaulaResultats(QWidget):
         self.escriu_desades: Callable[[list], object] | None = None
         self.vault: Path | None = None
         self.esperant = False  # la consulta espera que s'acabi la preparació del vault
-        self.index = cr.Index()
+        self.index = cr.Index(preparats)
         self._cerca = cp.CercaProjecte(preparats)
         self.taula = tl.Taula([])
         self.ordre: str | None = None  # la columna que ordena (`tl.TITOL`, el títol; None, l'arbre)
@@ -343,8 +344,7 @@ class TaulaResultats(QWidget):
     def _consell(self, f: tl.Fila) -> str:
         clau = f.entrada.clau
         if isinstance(clau, Path):
-            return clau.relative_to(self.vault).as_posix() \
-                if self.vault is not None and clau.is_relative_to(self.vault) else str(clau)
+            return relatiu_o_cami(self.vault, clau)
         return getattr(clau, "relatiu", str(clau))
 
     def posa_consulta(self, consulta: str, ambit: str, escenes: bool) -> None:

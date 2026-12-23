@@ -61,6 +61,16 @@ class Entrada:
         return self.cami.stem if self.tipus == NOTA else self.cami.name
 
 
+def relatiu_o_cami(arrel: Path | None, cami: Path) -> str:
+    """El camí relatiu al vault (amb `/`) o, si no n'és, sencer. Tallant el text: `Path.relative_to`
+    costa unes deu vegades més, i això es demana per a cada fila de les llistes llargues."""
+    text = os.fspath(cami)
+    if arrel is None:
+        return text
+    prefix = os.path.join(os.fspath(arrel), "")
+    return text[len(prefix):].replace(os.sep, "/") if text.startswith(prefix) else text
+
+
 def llista(carpeta: Path) -> list[Entrada]:
     """El que es mostra d'una carpeta del vault: primer les carpetes, després els fitxers.
 

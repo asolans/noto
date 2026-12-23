@@ -46,8 +46,12 @@ Font = Callable[[], "tuple[str, es.Esquema] | None"]
 def buida(llista: QTreeWidget) -> None:
     """Treu tots els elements, com `clear()`. Amb PySide6 6.12, `clear()` d'un arbre amb
     fills petava (segfault a `~QTreeWidgetItem`) en refer-lo després de moure una secció; treure
-    les files pel model no passa pel codi de PySide que ho fa."""
+    les files pel model no passa pel codi de PySide que ho fa. També és molt més ràpid: amb
+    10.000 files desplegades, `clear()` tarda 1,7 s, i això, 0,01."""
+    # Sense senyals: en treure les files d'una en una, la selecció aniria saltant a la següent.
+    abans = llista.blockSignals(True)
     llista.model().removeRows(0, llista.topLevelItemCount())
+    llista.blockSignals(abans)
 
 
 def _paraules(n: int) -> str:

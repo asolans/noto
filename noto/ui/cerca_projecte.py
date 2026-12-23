@@ -33,12 +33,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .esquema import buida
 from ..i18n import _, ngettext
 from ..nucli import cerca_projecte as cp
 from ..nucli.cerca import Opcions
 from pathlib import Path
 
 from ..nucli.projecte import Capitol
+from ..nucli.vault import relatiu_o_cami
 from .arbre import nom_visible
 
 ESPERA_MS = 150
@@ -290,7 +292,7 @@ class PanellCercaProjecte(QWidget):
         self._fila_dins.hide()
         self.resultat = None
         self.esperant = False
-        self.llista.clear()
+        buida(self.llista)
         self.resum.clear()
         self._actualitza_boto()
 
@@ -328,7 +330,7 @@ class PanellCercaProjecte(QWidget):
         self.b_refina.setEnabled(False)
         self._t_cerca.stop()
         consulta = self.cerca.text()
-        self.llista.clear()
+        buida(self.llista)
         self.esperant = False
         if not consulta or self.font_textos is None:
             self.resultat = None
@@ -346,7 +348,8 @@ class PanellCercaProjecte(QWidget):
         self.resultat = r = self._cerca.cerca(textos, consulta, self.opcions())
         opcions = self.opcions()
         r.documents = cp.ordena(r.documents, self.ordre.currentData(), self.b_descendent.isChecked(), r.cercats,
-                                consulta, opcions, r.arbre, lambda c, t: self._cerca._cercador(c, t, opcions))
+                                consulta, opcions, r.arbre, lambda c, t: self._cerca._cercador(c, t, opcions),
+                                lambda c, t: self._cerca.preparats.de(c, t).camps)
         self.b_refina.setEnabled(bool(r.documents))
         if r.error:
             self.resum.setText(_("No s'entén la consulta: {}").format(r.error))
@@ -366,7 +369,7 @@ class PanellCercaProjecte(QWidget):
         for doc in r.documents:
             e = doc.clau
             if isinstance(e, Path):  # una nota del vault: el camí (el vault, el posa la finestra)
-                relatiu = e.relative_to(self.vault).as_posix() if self.vault and e.is_relative_to(self.vault) else str(e)
+                relatiu = relatiu_o_cami(self.vault, e)
                 titol, consell = e.stem, f"{nom_visible('recerca')} · {relatiu}"
             else:
                 grup = _("Manuscrit") if isinstance(e, Capitol) else nom_visible(e.grup)

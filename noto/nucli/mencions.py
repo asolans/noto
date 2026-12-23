@@ -3,7 +3,7 @@
 Només llegeix. Per a un document (un capítol, una fitxa o una nota del vault), a tots els
 documents del projecte i del vault:
 
-- **Enllaços**: els `[[…]]` que hi porten (amb les regles de §6 i §19, que dona qui crida:
+- **Enllaços**: els `[[…]]` que hi porten, també els de la capçalera (`font: "[[…]]"`; amb les regles de §6 i §19, que dona qui crida:
   `resol`).
 - **Mencions sense enllaç**: on el text en diu el títol o un àlies (sense majúscules ni
   accents, paraules senceres) fora d'un enllaç, del codi, dels comentaris i de la capçalera.
@@ -145,7 +145,8 @@ class Mencions:
         desp = base.desplacament
         carpeta = False  # encara no se sap (`Path.parent` costa, i gairebé mai no cal)
         enllacos: list[tuple[int, int]] = []
-        for e in base.enllacos:
+        tots = [(e, 0) for e in base.enllacos_capcalera] + [(e, desp) for e in base.enllacos]
+        for e, d in tots:
             if not e.desti:
                 continue
             passa = clau_de.get(e.desti)
@@ -161,7 +162,7 @@ class Mencions:
             if k not in self._resolts:
                 self._resolts[k] = resol(e.desti, font)
             if self._resolts[k] == objectiu:
-                enllacos.append((desp + e.inici, desp + e.fi))
+                enllacos.append((d + e.inici, d + e.fi))
         if not plegats:
             return enllacos, []
         cercador = base.cercador(_OPCIONS)  # del text sencer: la capçalera no hi compta

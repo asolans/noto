@@ -9308,6 +9308,23 @@ class MencionsDelDocument(BaseVault):
         return [(s.child(i).text(0), [s.child(i).child(j).text(0) for j in range(s.child(i).childCount())])
                 for i in range(s.childCount())]
 
+    def test_un_enllac_de_la_capcalera(self):
+        """`font: "[[Idea]]"` d'una nota del vault: surt a les mencions i s'hi va, també amb la
+        capçalera plegada."""
+        (self.vault / "Lectura.md").write_text('---\ntipus: lectura\nfont: "[[Idea]]"\n---\n# Lectura\n\nRes.\n',
+                                               encoding="utf-8", newline="\n")
+        self.f.editor.posa_plega_capcalera(True)
+        p = self.f.mostra_mencions(self.vault / "Idea.md")
+        while p.esperant is not None:
+            QApplication.processEvents()
+        p.refes(rellegeix=True)
+        (m,) = p.resultat.enllacos
+        self.assertEqual((m.font.name, m.context.trobat), ("Lectura.md", "[[Idea]]"))
+        self.assertTrue(self.f._obre_mencio(m, ves=False))
+        cursor = self.f.editor.textCursor()
+        self.assertEqual(cursor.selectedText(), "[[Idea]]")
+        self.assertTrue(cursor.block().isVisible())
+
     def test_esperen_la_preparacio(self):
         """Si la preparació en segon pla no s'ha acabat (amb un vault gran), el panell ho diu i
         les mostra quan s'acaba, en lloc de preparar-ho tot de cop (§32)."""
