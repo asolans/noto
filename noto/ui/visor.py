@@ -125,6 +125,7 @@ class FontImatge:
 
     unitat = 1.0  # píxels per unitat al 100 %
     amplia = False  # «ajusta a l'amplada» no la fa més gran que la mida real
+    marge = 0  # ocupa tota l'amplada del panell; si és més petita, va al mig
     te_text = False
 
     def __init__(self, cami: Path):
@@ -157,6 +158,7 @@ class FontPdf:
 
     unitat = 96 / 72  # un punt del PDF, al 100 %, com a la pantalla
     amplia = True
+    marge = MARGE
     te_text = True
 
     def __init__(self, cami: Path):
@@ -740,6 +742,9 @@ class VisorPagines(QWidget):
                 p.setAutoFillBackground(True)  # abans de pintar-la, la pàgina ja hi és
                 self._capsa.addWidget(p, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._pagines.append(p)
+            self._capsa.setContentsMargins(font.marge, font.marge, font.marge, font.marge)
+            self._capsa.setAlignment(Qt.AlignmentFlag.AlignHCenter | (
+                Qt.AlignmentFlag.AlignTop if font.amplia else Qt.AlignmentFlag.AlignVCenter))
         self._maqueta()
         self._ves_a_fraccio(fraccio)
         if not self.barra_cerca.isHidden():
@@ -759,10 +764,26 @@ class VisorPagines(QWidget):
             return 1.0
         if self.zoom is not None:
             return self.zoom
+        if not self.font.amplia:
+            return self._factor_imatge()
         disponible = self.desplacament.viewport().width() - 2 * MARGE
         mes_ampla = max(self.font.mida(i)[0] for i in range(self.font.n)) * self.font.unitat
-        f = max(disponible, 50) / mes_ampla
-        return f if self.font.amplia else min(f, 1.0)
+        return max(disponible, 50) / mes_ampla
+
+    def _factor_imatge(self) -> float:
+        """El d'una imatge ajustada: tota l'amplada del panell o, si és més petita, la mida real.
+        Es calcula amb la mida del panell sense barres, no amb la d'ara: si no, una imatge que hi
+        cap just faria sortir la barra, s'encongiria, la barra marxaria i tornaria a començar."""
+        w, h = self.font.mida(0)
+        vista = self.desplacament.maximumViewportSize()
+        amplada, alcada = max(vista.width(), 50), max(vista.height(), 50)
+        f = min(amplada / w, 1.0)
+        if round(h * f) <= alcada:
+            return f
+        barra = self.desplacament.verticalScrollBar().sizeHint().width()
+        amb_barra = min(max(amplada - barra, 50) / w, 1.0)
+        # Amb el lloc de la barra ja no caldria la barra: tan gran com hi cap sense.
+        return amb_barra if round(h * amb_barra) > alcada else alcada / h
 
     def posa_zoom(self, zoom: float | None) -> None:
         self.zoom = None if zoom is None else max(ZOOMS[0], min(ZOOMS[-1], zoom))
@@ -805,7 +826,7 @@ class VisorPagines(QWidget):
         self._pintades.clear()
         if self.font is not None:
             f = self.factor() * self.font.unitat
-            y = MARGE
+            y = self.font.marge
             for i, p in enumerate(self._pagines):
                 w, h = self.font.mida(i)
                 mida = QSize(max(1, round(w * f)), max(1, round(h * f)))
@@ -908,7 +929,7 @@ class VisorPagines(QWidget):
         if not 0 <= i < len(self._dalts):
             return
         barra = self.desplacament.verticalScrollBar()
-        barra.setValue(self._dalts[i] - MARGE)
+        barra.setValue(self._dalts[i] - self.font.marge)
         self._demanada = (i, barra.value())
         self._pinta_visibles()
         self._actualitza_barra(forca=True)

@@ -3537,6 +3537,11 @@ msgstr "No se ha podido consultar"
 
 #: noto/ui/finestra.py
 #, python-brace-format
+msgid "{} no es pot mostrar al panell de consulta: doble clic per obrir-lo amb el programa del sistema."
+msgstr "{} no se puede mostrar en el panel de consulta: doble clic para abrirlo con el programa del sistema."
+
+#: noto/ui/finestra.py
+#, python-brace-format
 msgid "{} no es pot mostrar al panell de consulta: s'obre amb el programa del sistema."
 msgstr "{} no se puede mostrar en el panel de consulta: se abre con el programa del sistema."
 

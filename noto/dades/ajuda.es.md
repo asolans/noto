@@ -643,8 +643,9 @@ ordenador, normalmente un vault de Obsidian. Entonces el grupo *Investigación* 
 muestra este vault en lugar de la carpeta `recerca/` del proyecto: las carpetas y los
 archivos que Noto sabe abrir. Las notas (`.md`) se abren en el editor, como un capítulo,
 pero no cuentan en el manuscrito; sus instantáneas van a la carpeta `.versions/` del vault.
-Los PDF, los EPUB, las páginas web y las imágenes se abren en el panel de consulta con un doble clic o Intro, y los
-documentos de office, con el programa del sistema. Con el botón derecho, una nota también se
+Los PDF, los EPUB, las páginas web y las imágenes se abren en el panel de consulta con un clic (o Intro), y los
+documentos de office, con el programa del sistema, con un doble clic o Intro. Una imagen ocupa todo el
+ancho del panel; si es más pequeña, se ve a su tamaño real, en el centro. Con el botón derecho, una nota también se
 puede abrir en el panel de consulta, para leerla al lado del capítulo; *Ir → Consultar un
 documento…* también encuentra las notas del vault.
 Con el botón derecho también se crea una *Nota nueva* en la carpeta seleccionada (solo el

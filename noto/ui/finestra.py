@@ -2838,16 +2838,21 @@ class FinestraPrincipal(QMainWindow):
         return True
 
     def consulta_fitxer(self, cami: Path, pagina: int | None = None, seccio: str | None = None,
-                        ancora: tuple[str, str] | None = None) -> bool:
+                        ancora: tuple[str, str] | None = None, fora: bool = True) -> bool:
         """Un PDF, una imatge o un EPUB, al panell de consulta; amb `pagina` (0, la primera), s'hi
         va (si ja hi era, sense tornar-lo a llegir; un EPUB no té pàgines). Si no s'hi pot mostrar
         (un format que Qt no llegeix, un PDF malmès o sense pypdfium2, un EPUB amb DRM), amb el
-        programa del sistema, sense la pàgina. D'un EPUB, `seccio` és el títol d'una entrada de
+        programa del sistema, sense la pàgina (amb `fora=False`, només s'avisa). D'un EPUB, `seccio` és el títol d'una entrada de
         l'índex, on es va (com `#page=` en un PDF). D'un PDF, `ancora` (`cita.llegeix_ancora`)
         és el text de la pàgina on es va, seleccionat; si no hi és, la pàgina."""
         arrel = self.vault if self.vault is not None and cami.is_relative_to(self.vault) else cami.parent
         nou = not (self.consulta.es_fitxer() and self.consulta.element.cami == cami)
         if not self.consulta.mostra_fitxer(cami, arrel):
+            if not fora:
+                self.statusBar().showMessage(
+                    _("{} no es pot mostrar al panell de consulta: doble clic per obrir-lo amb el programa del "
+                      "sistema.").format(cami.name), 6000)
+                return False
             self.statusBar().showMessage(
                 _("{} no es pot mostrar al panell de consulta: s'obre amb el programa del sistema.").format(cami.name),
                 6000)
@@ -3435,9 +3440,9 @@ class FinestraPrincipal(QMainWindow):
         return entrada if isinstance(entrada, vlt.Entrada) else None
 
     def _obre_del_vault(self, entrada: "vlt.Entrada", activat: bool) -> bool:
-        """Una nota s'obre a l'editor; un PDF o una imatge, al panell de consulta (amb la
-        preferència), i un document, amb el programa del sistema; tots tres, només si
-        s'activen (no en passar-hi amb les fletxes)."""
+        """Una nota s'obre a l'editor; un PDF, un llibre o una imatge, al panell de consulta (amb
+        la preferència), també amb un sol clic; un document, amb el programa del sistema, només
+        si s'activa (doble clic o Retorn). Passar-hi amb les fletxes només obre les notes."""
         if entrada.carpeta:
             return False
         if entrada.tipus == vlt.NOTA:
@@ -3447,7 +3452,7 @@ class FinestraPrincipal(QMainWindow):
             self.mostra_editor()
             return nota is self.element or self.obre_element(nota)
         if not activat:
-            return False
+            return self.es_visible_al_panell(entrada.cami) and self.consulta_fitxer(entrada.cami, fora=False)
         if entrada.tipus == vlt.ALTRE and vlt.es_executable(entrada.cami):
             return self.mostra_al_gestor(entrada.cami)  # obrir-lo l'executaria
         return self._obre_fitxer(entrada.cami)

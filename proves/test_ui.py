@@ -7724,9 +7724,64 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(v._pagines[0].width(), 40)
         self.assertEqual(self.oberts, [])
 
-    def test_un_clic_no_l_obre(self):
+    def test_un_clic_l_obre_al_panell(self):
+        g = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
+                 if self.f.arbre.topLevelItem(i).text(0) == "Recerca")
+        g.setExpanded(True)
+        fonts = next(g.child(i) for i in range(g.childCount()) if g.child(i).text(0) == "Fonts")
+        fonts.setExpanded(True)
+        foto = next(fonts.child(i) for i in range(fonts.childCount()) if fonts.child(i).text(0) == "foto.png")
+        element = self.f.element
+        self.f.arbre.scrollToItem(foto)
+        QTest.mouseClick(self.f.arbre.viewport(), Qt.MouseButton.LeftButton,
+                         pos=self.f.arbre.visualItemRect(foto).center())
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Fonts/foto.png")
+        self.assertTrue(self.f.a_consulta.isChecked())
+        self.assertIs(self.f.element, element)
+        self.assertEqual(self.oberts, [])
+
+    def test_un_clic_no_obre_cap_programa(self):
+        self.assertFalse(self.f._obre_del_vault(self.entrada("Fonts/Malmes.pdf"), activat=False))
+        self.f.prefs.visor_intern = False
         self.assertFalse(self.f._obre_del_vault(self.entrada("Fonts/foto.png"), activat=False))
         self.assertIsNone(self.f.consulta.element)
+        self.assertEqual(self.oberts, [])
+
+    def test_la_imatge_ocupa_el_panell_o_va_al_mig(self):
+        from PySide6.QtGui import QImage
+
+        self.f.show()
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        QTest.qWait(150)
+        v = self.f.consulta.visor
+        W, H = v.desplacament.maximumViewportSize().toTuple()
+        barra = v.desplacament.verticalScrollBar()
+
+        def mostra(w, h):
+            cami = self.vault / f"Fonts/mida-{w}x{h}.png"
+            imatge = QImage(w, h, QImage.Format.Format_RGB32)
+            imatge.fill(0)
+            imatge.save(str(cami))
+            self.assertTrue(self.f.consulta_fitxer(cami))
+            QTest.qWait(150)  # més que `ESPERA_MAQUETA_MS`: que no es torni a maquetar sola
+            p = v._pagines[0]
+            r = p.rect().translated(p.mapTo(v.desplacament.viewport(), QPoint(0, 0)))
+            self.assertEqual(v.desplacament.horizontalScrollBar().maximum(), 0)
+            return r
+
+        r = mostra(W * 2, H)  # gran i apaïsada: tota l'amplada, al mig d'alt a baix
+        self.assertEqual((r.x(), r.width(), barra.maximum()), (0, W, 0))
+        self.assertAlmostEqual(r.y(), (H - r.height()) / 2, delta=1)
+        self.assertEqual(mostra(W, 20).width(), W)  # justa
+        r = mostra(W * 2, H * 6)  # alta: l'amplada que deixa la barra
+        self.assertEqual((r.x(), r.y(), r.width()), (0, 0, v.desplacament.viewport().width()))
+        self.assertGreater(barra.maximum(), 0)
+        r = mostra(W * 2, H * 2 + 4)  # no hi cap per poc: sense barra que vagi i vingui
+        self.assertEqual((r.height(), barra.maximum()), (H, 0))
+        r = mostra(40, 30)  # petita: a la mida real, al mig
+        self.assertEqual((r.width(), r.height()), (40, 30))
+        self.assertAlmostEqual(r.x(), (W - 40) / 2, delta=1)
+        self.assertAlmostEqual(r.y(), (H - 30) / 2, delta=1)
 
     def test_si_no_es_pot_llegir_s_obre_fora(self):
         self.assertTrue(self.f._obre_del_vault(self.entrada("Fonts/Malmes.pdf"), activat=True))
