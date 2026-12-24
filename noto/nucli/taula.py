@@ -139,6 +139,9 @@ def ordena(taula: Taula, columna: str | None, descendent: bool = False) -> list[
 # ------------------------------------------------------------ taules desades
 
 
+AMPLADA_MAXIMA = 10000  # d'una columna desada: més enllà, el fitxer és erroni
+
+
 @dataclass
 class TaulaDesada:
     """Una taula amb nom, per tornar-hi. Es desen per projecte, a les dades de l'usuari, com les
@@ -151,10 +154,12 @@ class TaulaDesada:
     escenes: bool = False
     ordre: str | None = None
     descendent: bool = False
+    amplades: dict[str, int] = field(default_factory=dict)  # en píxels, per columna (`TITOL`, el títol)
 
     def a_dict(self) -> dict:
         return {"nom": self.nom, "consulta": self.consulta, "columnes": list(self.columnes), "ambit": self.ambit,
-                "escenes": self.escenes, "ordre": self.ordre, "descendent": self.descendent}
+                "escenes": self.escenes, "ordre": self.ordre, "descendent": self.descendent,
+                "amplades": dict(self.amplades)}
 
     @classmethod
     def de_dict(cls, d) -> "TaulaDesada | None":
@@ -162,12 +167,14 @@ class TaulaDesada:
         if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not d["nom"].strip() \
                 or not isinstance(d.get("consulta"), str) or not isinstance(d.get("columnes"), list):
             return None
+        amplades = d["amplades"] if isinstance(d.get("amplades"), dict) else {}
         ambit = d["ambit"] if isinstance(d.get("ambit"), str) else TOT
         return cls(d["nom"].strip(), d["consulta"],
                    sense_repetir(c for c in d["columnes"] if isinstance(c, str)),
                    ambit if ambit in (TOT, MANUSCRIT, FITXES, VAULT) or carpeta_de(ambit) else TOT,
                    d.get("escenes") is True,
-                   d["ordre"] if isinstance(d.get("ordre"), str) else None, d.get("descendent") is True)
+                   d["ordre"] if isinstance(d.get("ordre"), str) else None, d.get("descendent") is True,
+                   {c: a for c, a in amplades.items() if type(a) is int and 0 < a <= AMPLADA_MAXIMA})
 
 
 def llegeix_desades(dades) -> list[TaulaDesada]:

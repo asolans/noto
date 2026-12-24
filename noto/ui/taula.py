@@ -289,6 +289,7 @@ class TaulaResultats(QWidget):
         self._proposades = True
         self.ordre, self.descendent = None, False
         self._amplades.clear()
+        self._mostrat = None  # ni les amplades de les columnes que es veien
         self.esperant = False
         self.b_cerca.setEnabled(False)
         self.taula = tl.Taula([])
@@ -346,9 +347,8 @@ class TaulaResultats(QWidget):
         nou = (list(claus), [(id(f.entrada.clau), f.entrada.posicio, f.titol, f.valors) for f in files])
         if nou != self._mostrat:  # mentre s'escriu, el més habitual és que no canviï res
             cap = self.vista.header()
-            for i, nom in enumerate([tl.TITOL, *self.model.columnes]):
-                if self._mostrat is not None:
-                    self._amplades[nom] = cap.sectionSize(i)
+            if self._mostrat is not None:
+                self._amplades.update(self._amplades_actuals())
             actual = self.fila_actual()
             on = self.vista.verticalScrollBar().value()
             self._mostrat = nou
@@ -373,6 +373,13 @@ class TaulaResultats(QWidget):
         cap.setSortIndicator(i, Qt.SortOrder.DescendingOrder if self.descendent else Qt.SortOrder.AscendingOrder)
         cap.blockSignals(False)
         cap.viewport().update()
+
+    def _amplades_actuals(self) -> dict[str, int]:
+        """L'amplada de cada columna que es veu. Sense files, només les que ja en tenien una: les
+        altres encara no s'han ajustat al que hi ha."""
+        cap = self.vista.header()
+        return {nom: cap.sectionSize(i) for i, nom in enumerate([tl.TITOL, *self.model.columnes])
+                if self.model.files or nom in self._amplades}
 
     def _amplada_justa(self, columna: int) -> int:
         cap = self.vista.header()
@@ -429,7 +436,7 @@ class TaulaResultats(QWidget):
     def actual(self, nom: str = "") -> tl.TaulaDesada:
         """La taula com està ara, per desar-la."""
         return tl.TaulaDesada(nom, self.consulta.text().strip(), self.noms_columnes(), self.ambit.currentData(),
-                              self.per_escenes(), self.ordre, self.descendent)
+                              self.per_escenes(), self.ordre, self.descendent, self._amplades_actuals())
 
     def _omple_desades(self) -> None:
         m = self.menu_desades
@@ -467,6 +474,8 @@ class TaulaResultats(QWidget):
         self._proposades = False
         self.columnes.setText(", ".join(t.columnes))
         self.ordre, self.descendent = t.ordre, t.descendent
+        self._amplades.update({**self._amplades_actuals(), **t.amplades})
+        self._mostrat = None  # que es tornin a posar, encara que les files siguin les mateixes
         self.refes(omple_camps=True)
 
     def suprimeix_desada(self, nom: str) -> bool:

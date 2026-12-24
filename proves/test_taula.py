@@ -62,7 +62,8 @@ class Taula(unittest.TestCase):
                          ["a", "b", "c", "d"])
 
     def test_desades(self):
-        t = tl.TaulaDesada("Fets", "tipus=fet", ["data", "llocs"], cp.VAULT, False, "data", True)
+        t = tl.TaulaDesada("Fets", "tipus=fet", ["data", "llocs"], cp.VAULT, False, "data", True,
+                           {tl.TITOL: 300, "data": 90})
         self.assertEqual(tl.TaulaDesada.de_dict(t.a_dict()), t)
         self.assertEqual(tl.llegeix_desades([t.a_dict(), {"nom": "FETS", "consulta": "", "columnes": []}, 3,
                                              {"nom": "x", "consulta": "", "columnes": "data"}]), [t])
@@ -71,9 +72,13 @@ class Taula(unittest.TestCase):
         self.assertEqual(tl.TaulaDesada.de_dict({**a_carpeta.a_dict(), "ambit": "carpeta:"}).ambit, cp.TOT)
         rara = tl.TaulaDesada.de_dict({"nom": "x", "consulta": "", "columnes": ["a", 2], "ambit": "?", "ordre": 3})
         self.assertEqual((rara.columnes, rara.ambit, rara.ordre), (["a"], cp.TOT, None))
+        self.assertEqual(rara.amplades, {})  # les taules d'abans no en tenen
+        for dolentes, bones in ((3, {}), ({"a": 80, "b": "80", "c": 0, "d": True, "e": 10 ** 12, "f": 9.5}, {"a": 80})):
+            self.assertEqual(tl.TaulaDesada.de_dict({**t.a_dict(), "amplades": dolentes}).amplades, bones)
 
     def test_exporta_i_importa(self):
-        taules = [tl.TaulaDesada("Fets à Leiden", 'llocs="Leiden"', ["data", "llocs"], cp.VAULT, False, "data", True),
+        taules = [tl.TaulaDesada("Fets à Leiden", 'llocs="Leiden"', ["data", "llocs"], cp.VAULT, False, "data", True,
+                                 {tl.TITOL: 300, "data": 90}),
                   tl.TaulaDesada("Fonts", "", ["autor"], "carpeta:Fonts/sub")]
         text = tl.exporta(taules)
         self.assertIn("à", text)

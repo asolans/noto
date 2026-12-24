@@ -8637,6 +8637,39 @@ class TaulaUI(BaseVault):
         self.assertTrue(self.t.suprimeix_desada("Fets"))
         self.assertEqual(self.t.desades(), [])
 
+    def test_desades_amb_amplades(self):
+        self.fets()
+        cap = self.t.vista.header()
+        for i, amplada in enumerate((222, 133, 144)):
+            cap.resizeSection(i, amplada)
+        self.t.demana_nom_taula = lambda _p: "Fets"
+        self.assertTrue(self.t.desa_taula())
+        [desada] = self.t.desades()
+        self.assertEqual(desada.amplades, {"": 222, "data": 133, "llocs": 144})
+        # Amb la mateixa taula a la vista.
+        cap.resizeSection(1, 200)
+        self.t.aplica_taula(desada)
+        self.assertEqual([cap.sectionSize(i) for i in range(3)], [222, 133, 144])
+        # Des d'una altra, amb columnes comunes d'una altra amplada.
+        self.t.posa_columnes(["llocs", "autor"])
+        cap.resizeSection(0, 111)
+        cap.resizeSection(1, 99)
+        self.t.aplica_taula(desada)
+        self.assertEqual([cap.sectionSize(i) for i in range(3)], [222, 133, 144])
+        # Desada sense cap fila a la vista, conserva les que tenia.
+        self.t.consulta.setText("tipus=res")
+        self.t.refes()
+        self.assertEqual(self.files(), [])
+        self.assertEqual(self.t.actual().amplades, desada.amplades)
+        # En canviar de projecte s'obliden, i la desada les torna a posar.
+        self.t.oblida()
+        self.assertNotIn("data", self.t._amplades)
+        self.t.aplica_taula(desada)
+        self.assertEqual([cap.sectionSize(i) for i in range(3)], [222, 133, 144])
+        # Una taula d'abans, sense amplades, s'obre igualment.
+        self.t.aplica_taula(type(desada)("Vella", "tipus=fet", ["data"]))
+        self.assertEqual(cap.sectionSize(1), 133)
+
     def test_exporta_i_importa(self):
         from noto.nucli import taula as tl
         from noto.ui.taula import DialegExportaTaules

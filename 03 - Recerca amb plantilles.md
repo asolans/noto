@@ -884,7 +884,7 @@ La taula (Ctrl+Alt+Y) ensenya el que troba una consulta amb els camps en columne
 | El que falta comprovar | `certesa=dubtosa OR certesa=llegenda` | `data`, `certesa`, `llocs` |
 | El que encara no s'ha fet servir | `tipus=fet AND utilitzada<>si` | `data`, `llocs`, `persones` |
 
-Un clic a `data` ordena per la data històrica. Una cel·la buida és un camp per omplir: ordenant per la columna, tots queden junts al final. Les que es miren sovint es desen amb la ★. I des de la mateixa ★ s'exporten a un fitxer i s'importen en un altre projecte (*Exporta les taules…*, *Importa taules…*).
+Un clic a `data` ordena per la data històrica. Una cel·la buida és un camp per omplir: ordenant per la columna, tots queden junts al final. Les que es miren sovint es desen amb la ★, també amb l'amplada de les columnes. I des de la mateixa ★ s'exporten a un fitxer i s'importen en un altre projecte (*Exporta les taules…*, *Importa taules…*).
 
 ### C7. Afinar un resultat
 

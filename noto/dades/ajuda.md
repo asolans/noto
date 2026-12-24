@@ -496,7 +496,8 @@ la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els d
 - Al manuscrit, *Per escenes* fa una fila per escena.
 - El botó de la lupa passa la consulta a la cerca, que ensenya on surt dins del text; a la
   cerca, el botó de la taula fa el camí contrari.
-- **★ → Desa la taula…** la desa amb un nom: la consulta, les columnes i l'ordre.
+- **★ → Desa la taula…** la desa amb un nom: la consulta, les columnes amb la seva
+  amplada i l'ordre. Per canviar-la, es torna a desar amb el mateix nom.
 - **★ → Exporta les taules…** posa les taules desades que es triïn en un fitxer `.json`, i
   **★ → Importa taules…** les afegeix a les d'un altre projecte o d'un altre ordinador. Hi van
   les consultes, no els documents que troben. Si ja n'hi ha una de diferent amb el mateix nom,
