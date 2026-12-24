@@ -11,7 +11,7 @@ msgstr ""
 msgid "Personatges"
 msgstr "Personajes"
 
-#: noto/cli.py noto/ui/arbre.py noto/ui/finestra.py
+#: noto/cli.py noto/ui/arbre.py
 msgid "Llocs"
 msgstr "Lugares"
 
@@ -920,7 +920,7 @@ msgstr "no puede ser el nombre de una carpeta"
 msgid "{} - recerca"
 msgstr "{} - investigación"
 
-#: noto/nucli/vault_nou.py noto/ui/arbre.py noto/ui/finestra.py noto/ui/preferencies.py
+#: noto/nucli/vault_nou.py noto/ui/arbre.py noto/ui/finestra.py noto/ui/menus.py noto/ui/preferencies.py
 msgid "Recerca"
 msgstr "Investigación"
 
@@ -1321,7 +1321,7 @@ msgstr[1] "{} escenas o documentos"
 msgid "Doble clic: cerca «{}»"
 msgstr "Doble clic: busca «{}»"
 
-#: noto/ui/cerca.py noto/ui/finestra.py
+#: noto/ui/cerca.py noto/ui/menus.py
 msgid "Cerca"
 msgstr "Buscar"
 
@@ -2263,7 +2263,7 @@ msgstr "El punto de vista a lo largo del libro: cada tramo es una escena, tan an
 msgid "Personatge"
 msgstr "Personaje"
 
-#: noto/ui/estadistiques.py noto/ui/finestra.py
+#: noto/ui/estadistiques.py noto/ui/menus.py
 msgid "Escenes"
 msgstr "Escenas"
 
@@ -2590,7 +2590,7 @@ msgstr "Lateral izquierdo"
 msgid "Navega"
 msgstr "Navegar"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/menus.py
 msgid "Crea"
 msgstr "Crear"
 
@@ -2606,11 +2606,11 @@ msgstr "Vista"
 msgid "Taula de resultats"
 msgstr "Tabla de resultados"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/menus.py
 msgid "Composició"
 msgstr "Composición"
 
-#: noto/ui/finestra.py noto/ui/preferencies.py
+#: noto/ui/finestra.py noto/ui/menus.py noto/ui/preferencies.py
 msgid "Escriptura"
 msgstr "Escritura"
 
@@ -2747,10 +2747,6 @@ msgid "&Fitxer"
 msgstr "&Archivo"
 
 #: noto/ui/finestra.py noto/ui/projectes.py
-msgid "Projectes"
-msgstr "Proyectos"
-
-#: noto/ui/finestra.py noto/ui/projectes.py
 msgid "&Nou projecte…"
 msgstr "&Nuevo proyecto…"
 
@@ -2780,11 +2776,7 @@ msgstr "Guardar el proyecto &como…"
 
 #: noto/ui/finestra.py
 msgid "&Tanca el projecte"
-msgstr "&Cerrar el proyecto"
-
-#: noto/ui/finestra.py
-msgid "Document"
-msgstr "Documento"
+msgstr "Cerrar el proyec&to"
 
 #: noto/ui/finestra.py
 msgid "&Tanca el document"
@@ -2807,10 +2799,6 @@ msgid "&Aparella amb la Pi…"
 msgstr "&Emparejar con la Pi…"
 
 #: noto/ui/finestra.py
-msgid "Instantànies"
-msgstr "Instantáneas"
-
-#: noto/ui/finestra.py
 msgid "Desa una &instantània"
 msgstr "Guardar una &instantánea"
 
@@ -2819,16 +2807,8 @@ msgid "&Versions anteriors…"
 msgstr "&Versiones anteriores…"
 
 #: noto/ui/finestra.py
-msgid "Exporta"
-msgstr "Exportar"
-
-#: noto/ui/finestra.py
 msgid "Co&mpila el manuscrit…"
 msgstr "Co&mpilar el manuscrito…"
-
-#: noto/ui/finestra.py
-msgid "Sincronització"
-msgstr "Sincronización"
 
 #: noto/ui/finestra.py
 msgid "Mou la còpia en conflic&te a la paperera…"
@@ -2914,7 +2894,7 @@ msgstr "&Preferencias…"
 msgid "&Marques"
 msgstr "&Marcas"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/menus.py
 msgid "Revisió"
 msgstr "Revisión"
 
@@ -2943,7 +2923,7 @@ msgstr "&Comentario\t{>> <<}"
 msgid "&Ressalta\t{== ==}"
 msgstr "&Resaltar\t{== ==}"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/menus.py
 msgid "Per a mi"
 msgstr "Para mí"
 
@@ -2958,10 +2938,6 @@ msgstr "T&ODO"
 #: noto/ui/finestra.py
 msgid "&Dubte\t[?]"
 msgstr "&Duda\t[?]"
-
-#: noto/ui/finestra.py
-msgid "Revisa"
-msgstr "Revisar"
 
 #: noto/ui/finestra.py
 msgid "&Llista de marques…"
@@ -2984,16 +2960,12 @@ msgid "Re&butja el canvi"
 msgstr "Re&chazar el cambio"
 
 #: noto/ui/finestra.py
-msgid "Notes al peu"
-msgstr "Notas al pie"
-
-#: noto/ui/finestra.py
 msgid "&Insereix una nota al peu\t[^1]"
 msgstr "&Insertar una nota al pie\t[^1]"
 
 #: noto/ui/finestra.py
 msgid "&Ves a la nota o torna al text"
-msgstr "&Ir a la nota o volver al texto"
+msgstr "Ir a la nota o &volver al texto"
 
 #: noto/ui/finestra.py
 msgid "&Renumera les notes"
@@ -3080,10 +3052,6 @@ msgid "Metadades de &l'escena…"
 msgstr "Metadatos de &la escena…"
 
 #: noto/ui/finestra.py
-msgid "Capítol o fitxa seleccionats"
-msgstr "Capítulo o ficha seleccionados"
-
-#: noto/ui/finestra.py
 msgid "Canvia el &títol…"
 msgstr "Cambiar el &título…"
 
@@ -3110,10 +3078,6 @@ msgstr "Mover a la pape&lera…"
 #: noto/ui/finestra.py
 msgid "Aplica una &plantilla"
 msgstr "Aplica una &plantilla"
-
-#: noto/ui/finestra.py
-msgid "Plantilles"
-msgstr "Plantillas"
 
 #: noto/ui/finestra.py
 msgid "Edita la &plantilla"
@@ -3176,10 +3140,6 @@ msgid "&Desplega-ho tot"
 msgstr "&Desplegarlo todo"
 
 #: noto/ui/finestra.py
-msgid "Panells"
-msgstr "Paneles"
-
-#: noto/ui/finestra.py
 msgid "&Barra d'eines"
 msgstr "&Barra de herramientas"
 
@@ -3209,7 +3169,7 @@ msgstr "Panel de consulta arriba o &debajo"
 
 #: noto/ui/finestra.py
 msgid "Panell de consulta a l'altre &costat"
-msgstr "Panel de consulta al otro &lado"
+msgstr "Panel de consulta al o&tro lado"
 
 #: noto/ui/finestra.py
 msgid "Panell de consulta a &dalt o a baix"
@@ -3260,10 +3220,6 @@ msgid "Mode &enfocament"
 msgstr "Modo &enfoque"
 
 #: noto/ui/finestra.py
-msgid "Lletra"
-msgstr "Letra"
-
-#: noto/ui/finestra.py
 msgid "Amp&lia la lletra"
 msgstr "Ampl&iar la letra"
 
@@ -3276,20 +3232,12 @@ msgid "Mida o&riginal"
 msgstr "Tamaño o&riginal"
 
 #: noto/ui/finestra.py
-msgid "Temes"
-msgstr "Temas"
-
-#: noto/ui/finestra.py
 msgid "&Edita els temes…"
 msgstr "&Editar los temas…"
 
 #: noto/ui/finestra.py
 msgid "&Ves"
 msgstr "&Ir"
-
-#: noto/ui/finestra.py
-msgid "Ordres"
-msgstr "Órdenes"
 
 #: noto/ui/finestra.py
 msgid "&Paleta d'ordres…"
@@ -3312,12 +3260,8 @@ msgid "Ves al panell de c&onsulta"
 msgstr "Ir al panel de c&onsulta"
 
 #: noto/ui/finestra.py
-msgid "Ves a la &pàgina del PDF…"
-msgstr "Ir a la &página del PDF…"
-
-#: noto/ui/finestra.py noto/ui/mencions.py
-msgid "Enllaços"
-msgstr "Enlaces"
+msgid "Ves a la pà&gina del PDF…"
+msgstr "Ir a la pá&gina del PDF…"
 
 #: noto/ui/finestra.py
 msgid "&Segueix l'enllaç"
@@ -3328,8 +3272,8 @@ msgid "&Enrere"
 msgstr "&Atrás"
 
 #: noto/ui/finestra.py
-msgid "En&davant"
-msgstr "A&delante"
+msgid "E&ndavant"
+msgstr "Adela&nte"
 
 #: noto/ui/finestra.py
 msgid "&Ajuda"
@@ -5535,6 +5479,10 @@ msgid "S'estan preparant les notes del projecte i del vault; les mencions es mos
 msgstr "Se están preparando las notas del proyecto y del vault; las menciones se mostrarán cuando termine."
 
 #: noto/ui/mencions.py
+msgid "Enllaços"
+msgstr "Enlaces"
+
+#: noto/ui/mencions.py
 msgid "Mencions sense enllaç"
 msgstr "Menciones sin enlace"
 
@@ -5562,6 +5510,58 @@ msgstr "Convierte &todas en enlace"
 #: noto/ui/mencions.py
 msgid "Converteix en &enllaç les d'aquest document"
 msgstr "Convierte en &enlace las de este documento"
+
+#: noto/ui/menus.py noto/ui/projectes.py
+msgid "Projectes"
+msgstr "Proyectos"
+
+#: noto/ui/menus.py
+msgid "Versions"
+msgstr "Versiones"
+
+#: noto/ui/menus.py
+msgid "Pi (mode esclau)"
+msgstr "Pi (modo esclavo)"
+
+#: noto/ui/menus.py noto/ui/preferencies.py
+msgid "Corrector"
+msgstr "Corrector"
+
+#: noto/ui/menus.py
+msgid "Revisa"
+msgstr "Revisar"
+
+#: noto/ui/menus.py
+msgid "Notes al peu"
+msgstr "Notas al pie"
+
+#: noto/ui/menus.py
+msgid "Capítol o fitxa seleccionats"
+msgstr "Capítulo o ficha seleccionados"
+
+#: noto/ui/menus.py
+msgid "Panells"
+msgstr "Paneles"
+
+#: noto/ui/menus.py
+msgid "Panell de consulta"
+msgstr "Panel de consulta"
+
+#: noto/ui/menus.py
+msgid "Document"
+msgstr "Documento"
+
+#: noto/ui/menus.py
+msgid "Arbre i outliner"
+msgstr "Árbol y outliner"
+
+#: noto/ui/menus.py
+msgid "Lletra"
+msgstr "Letra"
+
+#: noto/ui/menus.py
+msgid "Temes"
+msgstr "Temas"
 
 #: noto/ui/metadades.py
 msgid "Les metadades són dels capítols. Obre'n un per veure-les."
@@ -5925,10 +5925,6 @@ msgstr "Idioma por defecto:"
 #: noto/ui/preferencies.py
 msgid "L'idioma del document o del projecte (idioma: a la capçalera) té prioritat. També és el que es proposa per a un projecte nou."
 msgstr "El idioma del documento o del proyecto (idioma: en la cabecera) tiene prioridad. También es el que se propone para un proyecto nuevo."
-
-#: noto/ui/preferencies.py
-msgid "Corrector"
-msgstr "Corrector"
 
 #: noto/ui/preferencies.py
 msgid "Desa automàticament"

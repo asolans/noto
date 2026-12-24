@@ -198,7 +198,7 @@ class PanellConsulta(QWidget):
     def posa_accions(self, *accions: QAction) -> None:
         """Botons d'icona a la capçalera, abans del ✕ (girar el panell, canviar-lo de banda)."""
         for a in accions:
-            b = QToolButton()
+            b = icones.BotoIcona()
             b.setDefaultAction(a)
             b.setAutoRaise(True)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
@@ -212,8 +212,8 @@ class PanellConsulta(QWidget):
         color = pal.color(QPalette.ColorRole.WindowText)
         for b, nom in self._icones.items():
             icona = icones.icona(nom, color, pal.color(QPalette.ColorRole.ButtonText))
-            if b.defaultAction() is not None:
-                b.defaultAction().setIcon(icona)
+            if isinstance(b, icones.BotoIcona):
+                b.posa_icona(icona)
             else:
                 b.setIcon(icona)
 

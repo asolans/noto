@@ -88,7 +88,7 @@ class BarraDocument(QWidget):
         self._pinta_icones()
 
     def _nou_boto(self, a: QAction, original: QAction | None = None) -> QToolButton:
-        b = QToolButton()
+        b = icones.BotoIcona()
         b.setDefaultAction(a)
         b.setAutoRaise(True)
         b.setIconSize(self.mida_icones)
@@ -112,7 +112,7 @@ class BarraDocument(QWidget):
             # Premut, el fons és el de la selecció: la icona, del color del text seleccionat.
             premuda = pal.color(QPalette.ColorRole.HighlightedText if b.defaultAction().isCheckable()
                                 else QPalette.ColorRole.ButtonText)
-            b.defaultAction().setIcon(icones.icona(nom, color, premuda))
+            b.posa_icona(icones.icona(nom, color, premuda))
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

@@ -130,7 +130,8 @@ from .vault_nou import DialegVaultNou
 from .vaults import Vaults
 from .barra import AccioDeBarra, BARRA_PER_DEFECTE, accions_de, nom_icona, nom_net, parteix
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
-from . import gestor_fitxers, icones, temes, terminal
+from . import gestor_fitxers, icones, menus, temes, terminal
+from .menus import submenus
 from .ajuda import DialegAjuda, DialegQuantA, taula_dreceres, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
 from .consulta import FitxerConsultat, Lloc, PanellConsulta
@@ -253,60 +254,6 @@ CONSELLS_BARRA = {
 
 CONSERVA, DESPRES = "conserva", "despres"
 DESA, DESCARTA = "desa", "descarta"  # canvis sense desar, amb el desat automàtic apagat
-
-
-def _lletra(text: str) -> str:
-    """La tecla d'accés d'un text de menú («Co&mpila…» → «m»), o buit."""
-    text = text.replace("&&", "")
-    i = text.find("&")
-    return text[i + 1].lower() if 0 <= i < len(text) - 1 else ""
-
-
-def submenus(arrel: QObject) -> dict[QAction, QMenu]:
-    """Els submenús de dins d'`arrel`, per l'acció que els obre. No es fa servir
-    `QAction.menu()`: al PySide6 6.8 (el de Debian 13) lliga el menú a l'objecte Python de
-    l'acció i, quan aquest desapareix, invalida el menú i els seus submenús («Internal C++
-    object already deleted»)."""
-    return {m.menuAction(): m for m in arrel.findChildren(QMenu)}
-
-
-def seccions_en_submenus(menu: QMenu) -> None:
-    """Cada secció amb títol de `menu` que té més d'una opció passa a ser un submenú amb el
-    nom de la secció; les d'una sola opció i les que no en tenen es queden al menú, entre
-    separadors. Les accions són les mateixes (dreceres, estat, paleta d'ordres)."""
-    grups: list[tuple[str, list[QAction]]] = [("", [])]
-    for a in menu.actions():
-        if a.isSeparator():
-            grups.append((a.text(), []))
-        else:
-            grups[-1][1].append(a)
-    grups = [(titol, accions) for titol, accions in grups if accions]
-    if not any(titol and len(accions) > 1 for titol, accions in grups):
-        return
-    for a in menu.actions():
-        menu.removeAction(a)
-    usades = {_lletra(a.text()) for titol, accions in grups if not titol or len(accions) == 1 for a in accions}
-    anterior_soltes = False
-    for titol, accions in grups:
-        if titol and len(accions) > 1:
-            if anterior_soltes:
-                menu.addSeparator()
-            # La tecla d'accés: la primera inicial de paraula lliure i, si no n'hi ha, qualsevol lletra.
-            inicials = [j for j, c in enumerate(titol) if j == 0 or titol[j - 1] == " "]
-            lliures = [j for j in inicials + list(range(len(titol)))
-                       if titol[j].isalpha() and titol[j].lower() not in usades]
-            text = titol
-            if lliures:
-                usades.add(titol[lliures[0]].lower())
-                text = titol[:lliures[0]] + "&" + titol[lliures[0]:]
-            sub = menu.addMenu(text)
-            sub.addActions(accions)
-            anterior_soltes = False
-        else:
-            if menu.actions():
-                menu.addSeparator()
-            menu.addActions(accions)
-            anterior_soltes = True
 
 
 @dataclass
@@ -718,51 +665,47 @@ class FinestraPrincipal(QMainWindow):
                 llista += QKeySequence.keyBindings(d) if isinstance(d, QKeySequence.StandardKey) else [QKeySequence(d)]
             return list({d.toString(): d for d in llista if not d.isEmpty()}.values())
 
-        def accio(id_, text, dreceres, fn, menu, checkable=False):
+        def accio(id_, text, dreceres, fn, checkable=False):
             a = QAction(text, self, checkable=checkable)
             a.setObjectName(id_)
             a.setShortcuts(tecles(*dreceres))
             a.triggered.connect(fn)
-            menu.addAction(a)
             self.addAction(a)  # també funciona amb el menú amagat
             self.accions[id_] = a
             return a
 
         S = QKeySequence.StandardKey
 
-        # Cada menú, per seccions amb títol (en alguns estils, només una línia).
+        # On va cada acció, als menús: `noto/ui/menus.py`.
         # -- Fitxer
         fitxer = self.menuBar().addMenu(_("&Fitxer"))
-        fitxer.addSection(_("Projectes"))
-        accio("nou_projecte", _("&Nou projecte…"), [], self.nou_projecte, fitxer)
-        accio("projectes", _("&Projectes…"), ["Ctrl+Shift+O"], lambda: self.mostra_projectes(), fitxer)
-        accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), ["Ctrl+Alt+Shift+O"], self._dialeg_obre, fitxer)
-        self.m_recents = fitxer.addMenu(_("Projectes &recents"))
-        self.m_preferits = fitxer.addMenu(_("Projectes pre&ferits"))
+        accio("nou_projecte", _("&Nou projecte…"), [], self.nou_projecte)
+        accio("projectes", _("&Projectes…"), ["Ctrl+Shift+O"], lambda: self.mostra_projectes())
+        accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), ["Ctrl+Alt+Shift+O"], self._dialeg_obre)
+        self.m_recents = QMenu(_("Projectes &recents"))
+        self.m_preferits = QMenu(_("Projectes pre&ferits"))
         self.m_recents.aboutToShow.connect(lambda: self._omple_menu_projectes(self.m_recents, self.projectes.recents))
         self.m_preferits.aboutToShow.connect(
             lambda: self._omple_menu_projectes(self.m_preferits, self.projectes.preferits)
         )
         self.a_preferit = accio(
-            "preferit", _("Projecte pr&eferit"), [], self._commuta_preferit, fitxer, checkable=True
+            "preferit", _("Projecte pr&eferit"), [], self._commuta_preferit, checkable=True
         )
         self.a_preferit.setEnabled(False)
         self.a_desa_com = accio("desa_projecte_com", _("Desa el projecte &com…"), [S.SaveAs, "Ctrl+Shift+S"],
-                                self.desa_projecte_com, fitxer)
+                                self.desa_projecte_com)
         self.a_tanca_projecte = accio("tanca_projecte", _("&Tanca el projecte"), ["Ctrl+Shift+W"],
-                                      self.tanca_projecte, fitxer)
-        fitxer.addSection(_("Document"))
-        accio("desa", _("&Desa"), [S.Save], lambda: self.desa(), fitxer)
+                                      self.tanca_projecte)
+        accio("desa", _("&Desa"), [S.Save], lambda: self.desa())
         self.a_tanca_document = accio("tanca_document", _("&Tanca el document"), [S.Close, "Ctrl+W"],
-                                      lambda: self.tanca_document(), fitxer)
-        # Al grup del document, i no al d'Exporta: Compila el manuscrit hi queda sol, a la vista.
-        accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document, fitxer)
+                                      lambda: self.tanca_document())
+        accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document)
         self.editor.accio_exporta = self.accions["exporta_document"]
         # Mode esclau (§29): el document obert s'escriu a la Pi de BYOK i hi torna sol.
-        self.a_envia_pi = accio("envia_pi", _("Envia a la &Pi (mode esclau)"), [], self.envia_a_la_pi, fitxer)
-        self.a_recupera_pi = accio("recupera_pi", _("Recupera de la P&i"), [], self.recupera_de_la_pi, fitxer)
+        self.a_envia_pi = accio("envia_pi", _("Envia a la &Pi (mode esclau)"), [], self.envia_a_la_pi)
+        self.a_recupera_pi = accio("recupera_pi", _("Recupera de la P&i"), [], self.recupera_de_la_pi)
         self.a_recupera_pi.setEnabled(False)
-        accio("aparella_pi", _("&Aparella amb la Pi…"), [], self.aparella_amb_la_pi, fitxer)
+        accio("aparella_pi", _("&Aparella amb la Pi…"), [], self.aparella_amb_la_pi)
         # Al botó dret de l'editor, el candau del capítol (no tanca el document). Al panell de
         # consulta no: no s'hi edita. Una fitxa o una nota del vault no en tenen.
         self.a_candau = QAction(self)
@@ -773,63 +716,56 @@ class FinestraPrincipal(QMainWindow):
         # cursor de l'editor si hi era, i si no, sobre la selecció de l'arbre o de l'outliner.
         self._focus_a_l_editor = False
         QApplication.instance().focusChanged.connect(self._focus_canviat)
-        fitxer.addSection(_("Instantànies"))
         self.a_instantania = accio("instantania", _("Desa una &instantània"), ["Ctrl+Alt+S"],
-                                   lambda: self.desa_instantania(), fitxer)
+                                   lambda: self.desa_instantania())
         self.a_versions = accio("versions", _("&Versions anteriors…"), ["Ctrl+Alt+V"],
-                                lambda: self.mostra_versions(), fitxer)
-        fitxer.addSection(_("Exporta"))
-        self.a_compila = accio("compila", _("Co&mpila el manuscrit…"), ["Ctrl+Shift+X"], self.compila, fitxer)
-        fitxer.addSection(_("Sincronització"))
+                                lambda: self.mostra_versions())
+        self.a_compila = accio("compila", _("Co&mpila el manuscrit…"), ["Ctrl+Shift+X"], self.compila)
         self.a_retira_conflicte = accio(
-            "retira_conflicte", _("Mou la còpia en conflic&te a la paperera…"), [], self.retira_conflicte, fitxer
+            "retira_conflicte", _("Mou la còpia en conflic&te a la paperera…"), [], self.retira_conflicte
         )
         self.a_retira_conflicte.setEnabled(False)
-        fitxer.addSeparator()
-        accio("surt", _("&Surt"), [S.Quit], self.close, fitxer)
+        accio("surt", _("&Surt"), [S.Quit], self.close)
 
         # -- Edita
         edita = self.menuBar().addMenu(_("&Edita"))
-        edita.addSection(_("Cerca"))
         accio("cerca", _("&Cerca…"), [S.Find],
-              lambda: self.consulta.mostra_cerca() if self._en_consulta() else self.barra_cerca.mostra(), edita)
-        accio("substitueix", _("&Substitueix…"), [S.Replace], lambda: self.barra_cerca.mostra(substitueix=True), edita)
+              lambda: self.consulta.mostra_cerca() if self._en_consulta() else self.barra_cerca.mostra())
+        accio("substitueix", _("&Substitueix…"), [S.Replace], lambda: self.barra_cerca.mostra(substitueix=True))
         accio("cerca_seguent", _("Cerca la se&güent"), [S.FindNext],
-              lambda: self.consulta.cerca_seguent() if self._en_consulta() else self.barra_cerca.seguent(), edita)
+              lambda: self.consulta.cerca_seguent() if self._en_consulta() else self.barra_cerca.seguent())
         accio("cerca_anterior", _("Cerca l'&anterior"), [S.FindPrevious],
               lambda: self.consulta.cerca_seguent(enrere=True) if self._en_consulta()
-              else self.barra_cerca.seguent(enrere=True), edita)
+              else self.barra_cerca.seguent(enrere=True))
         self.a_cerca_projecte = accio("cerca_projecte", _("Cerca a tot el &projecte…"), ["Ctrl+Shift+I"],
-                                      lambda: self.mostra_cerca_projecte(), edita)
+                                      lambda: self.mostra_cerca_projecte())
         self.a_cerca_projecte.setEnabled(False)
         self.a_substitueix_projecte = accio(
             "substitueix_projecte", _("Substitueix a tot el pro&jecte…"), ["Ctrl+Alt+H"],
-            lambda: self.mostra_cerca_projecte(substitueix=True), edita)
+            lambda: self.mostra_cerca_projecte(substitueix=True))
         self.a_substitueix_projecte.setEnabled(False)
-        seccio_escriptura = edita.addSection(_("Escriptura"))  # «Idea nova…» hi va al davant (es crea a Projecte)
-        accio("negreta", _("&Negreta\t**"), ["Ctrl+B"], lambda: self.editor.commuta_format(fmt.NEGRETA), edita)
-        accio("cursiva", _("C&ursiva\t*"), ["Ctrl+I"], lambda: self.editor.commuta_format(fmt.CURSIVA), edita)
-        accio("suggeriments", _("Mostra els &suggeriments"), ["Ctrl+Space"], self.mostra_suggeriments, edita)
+        accio("negreta", _("&Negreta\t**"), ["Ctrl+B"], lambda: self.editor.commuta_format(fmt.NEGRETA))
+        accio("cursiva", _("C&ursiva\t*"), ["Ctrl+I"], lambda: self.editor.commuta_format(fmt.CURSIVA))
+        accio("suggeriments", _("Mostra els &suggeriments"), ["Ctrl+Space"], self.mostra_suggeriments)
         # Com Phileas (`ed_move_par`): el paràgraf del cursor, o els de la selecció (§4 bis).
-        accio("mou_paragraf_amunt", _("&Mou el paràgraf amunt"), ["Alt+Up"], lambda: self.mou_paragraf(-1), edita)
-        accio("mou_paragraf_avall", _("Mou el paràgraf a&vall"), ["Alt+Down"], lambda: self.mou_paragraf(1), edita)
+        accio("mou_paragraf_amunt", _("&Mou el paràgraf amunt"), ["Alt+Up"], lambda: self.mou_paragraf(-1))
+        accio("mou_paragraf_avall", _("Mou el paràgraf a&vall"), ["Alt+Down"], lambda: self.mou_paragraf(1))
         self.a_tipografia = accio(
             "tipografia", _("&Tipografia automàtica (« » — … ’)"), [],
-            lambda v: self._canvia_preferencia("tipografia", v), edita, checkable=True,
+            lambda v: self._canvia_preferencia("tipografia", v), checkable=True,
         )
         self.a_corrector = accio(
             "corrector", _("Corrector &ortogràfic"), ["F7"],
-            lambda v: self._canvia_preferencia("corrector", v), edita, checkable=True,
+            lambda v: self._canvia_preferencia("corrector", v), checkable=True,
         )
         self.a_idioma_corrector = accio(
             "idioma_corrector", _("Canvia la &llengua del corrector"), ["Shift+F7"],
-            self.canvia_idioma_corrector, edita,
+            self.canvia_idioma_corrector,
         )
-        accio("tria_idioma", _("Tria la llen&gua del corrector…"), [], self.tria_idioma, edita)
+        accio("tria_idioma", _("Tria la llen&gua del corrector…"), [], self.tria_idioma)
         self.a_tancat = accio("edita_tancat", _("Perm&et editar el capítol tancat…"), [],
-                              self._demana_editar_tancat, edita)
-        edita.addSeparator()
-        accio("preferencies", _("&Preferències…"), ["Ctrl+,"], self._dialeg_preferencies, edita)
+                              self._demana_editar_tancat)
+        accio("preferencies", _("&Preferències…"), ["Ctrl+,"], self._dialeg_preferencies)
 
         # -- Marques (noto/nucli/anotacions.py)
         self.m_marques = marques = self.menuBar().addMenu(_("&Marques"))
@@ -847,75 +783,63 @@ class FinestraPrincipal(QMainWindow):
                 (an.DUBTE, _("&Dubte\t[?]"), "Ctrl+Shift+D"),
             )),
         ):
-            marques.addSection(seccio)
             for tipus, text, drecera in llista:
-                accio(f"marca_{tipus}", text, [drecera], lambda _v=False, t=tipus: self.marca(t), marques)
-        marques.addSection(_("Revisa"))
+                accio(f"marca_{tipus}", text, [drecera], lambda _v=False, t=tipus: self.marca(t))
         self.a_llista_marques = accio("llista_marques", _("&Llista de marques…"), ["Ctrl+Alt+M"],
-                                      lambda: self.mostra_marques(), marques)
+                                      lambda: self.mostra_marques())
         self.a_llista_marques.setEnabled(False)
-        accio("marca_seguent", _("Marca s&egüent"), ["Ctrl+Alt+N"], lambda: self.salta_marca(1), marques)
-        accio("marca_anterior", _("Marca a&nterior"), ["Ctrl+Alt+P"], lambda: self.salta_marca(-1), marques)
+        accio("marca_seguent", _("Marca s&egüent"), ["Ctrl+Alt+N"], lambda: self.salta_marca(1))
+        accio("marca_anterior", _("Marca a&nterior"), ["Ctrl+Alt+P"], lambda: self.salta_marca(-1))
         accio("accepta_marca", _("Accepta o tan&ca la marca"), ["Ctrl+Alt+A"],
-              lambda: self.resol_marca(True), marques)
-        accio("rebutja_marca", _("Re&butja el canvi"), ["Ctrl+Alt+R"], lambda: self.resol_marca(False), marques)
-        marques.addSection(_("Notes al peu"))
-        accio("nota_peu", _("&Insereix una nota al peu\t[^1]"), ["Ctrl+Alt+F"], lambda: self.nota_peu(), marques)
-        accio("salta_nota", _("&Ves a la nota o torna al text"), ["Ctrl+Shift+F"], lambda: self.salta_nota(), marques)
-        accio("renumera_notes", _("&Renumera les notes"), [], lambda: self.renumera_notes(), marques)
+              lambda: self.resol_marca(True))
+        accio("rebutja_marca", _("Re&butja el canvi"), ["Ctrl+Alt+R"], lambda: self.resol_marca(False))
+        accio("nota_peu", _("&Insereix una nota al peu\t[^1]"), ["Ctrl+Alt+F"], lambda: self.nota_peu())
+        accio("salta_nota", _("&Ves a la nota o torna al text"), ["Ctrl+Shift+F"], lambda: self.salta_nota())
+        accio("renumera_notes", _("&Renumera les notes"), [], lambda: self.renumera_notes())
         self.editor.menu_marques = marques
 
         # -- Projecte
         projecte = self.menuBar().addMenu(_("&Projecte"))
         self.accions_projecte = [
-            accio("dades_projecte", _("&Dades del projecte…"), [], self.dades_projecte, projecte),
-            accio("estadistiques", _("&Estadístiques…"), [], lambda: self.mostra_estadistiques(), projecte),
+            accio("dades_projecte", _("&Dades del projecte…"), [], self.dades_projecte),
+            accio("estadistiques", _("&Estadístiques…"), [], lambda: self.mostra_estadistiques()),
             accio("separa_paragrafs", _("&Separa els paràgrafs amb una línia buida…"), [],
-                  lambda: self.separa_paragrafs(), projecte),
+                  lambda: self.separa_paragrafs()),
         ]
-        projecte.addSection(_("Recerca"))
         self.accions_projecte += [
-            accio("vault_recerca", _("&Vault de recerca…"), [], self.tria_vault, projecte),
-            accio("nou_vault", _("Nou vault de &recerca…"), [], self.nou_vault, projecte),
-            accio("treu_vault", _("Deixa de fer servir el va&ult"), [], self.treu_vault, projecte),
-            accio("etiquetes", _("E&tiquetes…"), ["Ctrl+Alt+E"], lambda: self.mostra_etiquetes(), projecte),
-            accio("carpetes", _("Car&petes dinàmiques…"), ["Ctrl+Alt+C"], lambda: self.mostra_carpetes(), projecte),
+            accio("vault_recerca", _("&Vault de recerca…"), [], self.tria_vault),
+            accio("nou_vault", _("Nou vault de &recerca…"), [], self.nou_vault),
+            accio("treu_vault", _("Deixa de fer servir el va&ult"), [], self.treu_vault),
+            accio("etiquetes", _("E&tiquetes…"), ["Ctrl+Alt+E"], lambda: self.mostra_etiquetes()),
+            accio("carpetes", _("Car&petes dinàmiques…"), ["Ctrl+Alt+C"], lambda: self.mostra_carpetes()),
         ]
-        projecte.addSection(_("Crea"))
         self.accions_projecte += [
-            accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol, projecte),
-            accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], lambda: self.nova_fitxa(), projecte),
-            accio("nova_idea", _("&Idea nova…"), ["Ctrl+Alt+I"], lambda: self.nova_idea(), projecte),
+            accio("nou_capitol", _("Capítol &nou…"), [S.New], self.nou_capitol),
+            accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], lambda: self.nova_fitxa()),
+            accio("nova_idea", _("&Idea nova…"), ["Ctrl+Alt+I"], lambda: self.nova_idea()),
         ]
         for vista in (self.editor, self.consulta.editor, self.consulta.lectura, self.consulta.epub,
                       self.consulta.visor):
             vista.accio_idea = self.accions["nova_idea"]
-        # Idees i cites: el que es recull mentre es llegeix (es torna el submenú Edita › Recerca).
-        edita.insertSection(seccio_escriptura, _("Recerca"))
-        edita.insertAction(seccio_escriptura, self.accions["nova_idea"])
+        # Idees i cites: el que es recull mentre es llegeix (Edita › Recerca).
         self.consulta.visor.accio_cita = self.consulta.epub.accio_cita = accio(
-            "cita_a_la_nota", _("Ci&ta a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota(), edita)
-        edita.insertAction(seccio_escriptura, self.consulta.visor.accio_cita)
+            "cita_a_la_nota", _("Ci&ta a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota())
         self.consulta.visor.accio_enllac = accio(
-            "enllac_a_la_nota", _("&Enllaça aquí a la nota"), [], lambda: self.enllaca_a_la_nota(), edita)
-        edita.insertAction(seccio_escriptura, self.consulta.visor.accio_enllac)
+            "enllac_a_la_nota", _("&Enllaça aquí a la nota"), [], lambda: self.enllaca_a_la_nota())
         # Retallar una zona del PDF: l'acció és del visor (n'és l'estat); aquí, la drecera i el menú.
         zona = self.consulta.visor.a_zona
         zona.setShortcuts(tecles())
-        edita.insertAction(seccio_escriptura, zona)
         self.addAction(zona)
         self.accions["retalla_zona"] = zona
-        projecte.addSection(_("Escenes"))
         self.accions_escena = [
-            accio("escena_nova", _("&Escena nova…"), [], lambda: self.escena_nova(), projecte),
-            accio("divideix_escena", _("&Divideix l'escena aquí…"), [], lambda: self.divideix_escena(), projecte),
+            accio("escena_nova", _("&Escena nova…"), [], lambda: self.escena_nova()),
+            accio("divideix_escena", _("&Divideix l'escena aquí…"), [], lambda: self.divideix_escena()),
             accio("mou_escena_capitol", _("Mou l'escena a un &altre capítol…"), [],
-                  lambda: self.mou_escena_a_capitol(), projecte),
+                  lambda: self.mou_escena_a_capitol()),
             accio("divideix_capitol", _("Divideix el &capítol en aquesta escena…"), [],
-                  lambda: self.divideix_capitol(), projecte),
-            accio("uneix_capitol", _("&Uneix amb el capítol següent…"), [], lambda: self.uneix_capitol(), projecte),
-            accio("metadades_escena", _("Metadades de &l'escena…"), [], lambda: self.mostra_metadades_escena(),
-                  projecte),
+                  lambda: self.divideix_capitol()),
+            accio("uneix_capitol", _("&Uneix amb el capítol següent…"), [], lambda: self.uneix_capitol()),
+            accio("metadades_escena", _("Metadades de &l'escena…"), [], lambda: self.mostra_metadades_escena()),
         ]
         self.accions_projecte += self.accions_escena
         # Les que actuen sobre l'escena del cursor, al menú del botó dret de l'editor.
@@ -923,25 +847,22 @@ class FinestraPrincipal(QMainWindow):
             "escena_nova", "divideix_escena", "mou_escena_capitol", "metadades_escena")]
         # Només amb un capítol a l'editor: una fitxa o una nota del vault no tenen escenes.
         self.editor.te_escenes = lambda: isinstance(self.element, Capitol)
-        projecte.addSection(_("Capítol o fitxa seleccionats"))
         self.accions_projecte += [
-            accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol, projecte),
-            accio("aparicions", _("&On surt la fitxa…"), ["Ctrl+Alt+U"], lambda: self.mostra_aparicions(), projecte),
-            accio("mencions", _("Me&ncions del document…"), ["Ctrl+Alt+B"], lambda: self.mostra_mencions(), projecte),
+            accio("canvia_titol", _("Canvia el &títol…"), ["F2"], self.canvia_titol),
+            accio("aparicions", _("&On surt la fitxa…"), ["Ctrl+Alt+U"], lambda: self.mostra_aparicions()),
+            accio("mencions", _("Me&ncions del document…"), ["Ctrl+Alt+B"], lambda: self.mostra_mencions()),
             # Mouen l'escena seleccionada (o la del cursor, a l'editor) o, si no, el capítol (§27).
-            accio("mou_amunt", _("Mou a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1), projecte),
-            accio("mou_avall", _("Mou a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1), projecte),
-            accio("retira", _("Mou a la pape&rera…"), [], self.retira_element, projecte),
+            accio("mou_amunt", _("Mou a&munt"), ["Alt+Shift+Up"], lambda: self.mou_capitol_pas(-1)),
+            accio("mou_avall", _("Mou a&vall"), ["Alt+Shift+Down"], lambda: self.mou_capitol_pas(1)),
+            accio("retira", _("Mou a la pape&rera…"), [], self.retira_element),
         ]
         # A la fitxa o la nota oberta (§19 quater); també al botó dret de l'editor.
-        self.m_aplica_plantilla = QMenu(_("Aplica una &plantilla"), projecte)
+        self.m_aplica_plantilla = QMenu(_("Aplica una &plantilla"))
         self.m_aplica_plantilla.setToolTipsVisible(True)
         self.m_aplica_plantilla.setEnabled(False)
         self.m_aplica_plantilla.aboutToShow.connect(self._omple_menu_aplica_plantilla)
-        projecte.insertMenu(self.accions["aparicions"], self.m_aplica_plantilla)
         self.editor.menu_plantilla = self.m_aplica_plantilla
-        projecte.addSection(_("Plantilles"))
-        self.m_plantilles = projecte.addMenu(_("Edita la &plantilla"))
+        self.m_plantilles = QMenu(_("Edita la &plantilla"))
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
         self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte, self.a_tanca_document]
@@ -950,81 +871,79 @@ class FinestraPrincipal(QMainWindow):
 
         # -- Visualitza
         vista = self.menuBar().addMenu(_("&Visualitza"))
-        vista.addSection(_("Vista"))
         self.a_outliner = accio(
-            "outliner", _("&Outliner"), ["Ctrl+Shift+L"], self.mostra_outliner, vista, checkable=True
+            "outliner", _("&Outliner"), ["Ctrl+Shift+L"], self.mostra_outliner, checkable=True
         )
         self.a_outliner.setEnabled(False)
         self.a_taula = accio(
-            "taula", _("Taula de &resultats"), ["Ctrl+Alt+Y"], self.mostra_taula, vista, checkable=True
+            "taula", _("Taula de &resultats"), ["Ctrl+Alt+Y"], self.mostra_taula, checkable=True
         )
         self.a_taula.setIconText(_("Taula"))  # el text del botó de la barra
         self.a_taula.setEnabled(False)
         self.a_concentracio = accio(
-            "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
+            "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, checkable=True
         )
         self.a_plega_capcalera = accio(
             "plega_capcalera", _("Plega la capçalera &YAML i els enllaços"), ["Ctrl+Shift+Y"],
-            lambda v: self._canvia_preferencia("plega_capcalera", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("plega_capcalera", v), checkable=True,
         )
         self.a_mostra_imatges = accio(
             "mostra_imatges", _("Mostra les &imatges"), [],
-            lambda v: self._canvia_preferencia("mostra_imatges", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("mostra_imatges", v), checkable=True,
         )
         self.a_mostra_imatges.toggled.connect(self._consell_imatges)
         self.a_amaga_titols = accio(
             "amaga_titols", _("Amaga els # dels &títols"), [],
-            lambda v: self._canvia_preferencia("amaga_titols", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("amaga_titols", v), checkable=True,
         )
         self.a_amaga_format = accio(
             "amaga_format", _("Amaga els signes de &format (** * ==)"), [],
-            lambda v: self._canvia_preferencia("amaga_format", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("amaga_format", v), checkable=True,
         )
         self.a_numeros_linia = accio(
             "numeros_linia", _("N&úmeros de línia"), [],
-            lambda v: self._canvia_preferencia("numeros_linia", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("numeros_linia", v), checkable=True,
         )
         self.a_fons_grafic = accio(
             "fons_grafic", _("Fo&ns gràfic del tema"), [],
-            lambda v: self._canvia_preferencia("fons_grafic", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("fons_grafic", v), checkable=True,
         )
         self.a_tots_els_fitxers = accio(
             "tots_els_fitxers", _("Mostra tots els fitxers del va&ult"), [],
-            lambda v: self._canvia_preferencia("tots_els_fitxers", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("tots_els_fitxers", v), checkable=True,
         )
         # A l'outliner, si es veu; si no, a l'arbre del projecte.
-        accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True), vista)
-        accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False), vista)
-        vista.addSection(_("Panells"))
+        accio("plega_tot", _("Ple&ga-ho tot"), [], lambda: self.plega_tot(True))
+        accio("desplega_tot", _("&Desplega-ho tot"), [], lambda: self.plega_tot(False))
         self.a_barra = accio(
-            "barra_eines", _("&Barra d'eines"), [], self._mostra_barra, vista, checkable=True
+            "barra_eines", _("&Barra d'eines"), [], self._mostra_barra, checkable=True
         )
-        accio("personalitza_barra", _("Personalitza la barra d'eines…"), [], self.personalitza_barra, vista)
+        accio("personalitza_barra", _("Personalitza la barra d'eines…"), [], self.personalitza_barra)
         self.a_arbre = accio(
-            "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
+            "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, checkable=True
         )
         self.a_panell = accio(
-            "metadades", _("&Panell lateral dret (metadades, mencions)"), ["F9"], self._mostra_panell, vista, checkable=True
+            "metadades", _("&Panell lateral dret (metadades, mencions)"), ["F9"], self._mostra_panell, checkable=True
         )
-        accio("esquema", _("Esque&ma del document"), ["Ctrl+Alt+O"], lambda: self.mostra_esquema(), vista)
+        accio("esquema", _("Esque&ma del document"), ["Ctrl+Alt+O"], lambda: self.mostra_esquema())
         self.a_consulta = accio(
-            "consulta", _("Panell de co&nsulta"), [], self._mostra_consulta, vista, checkable=True
+            "consulta", _("Panell de co&nsulta"), [], self._mostra_consulta, checkable=True
         )
         self.a_consulta.setEnabled(False)
         self.a_consulta_a_sota = accio(
-            "consulta_a_sota", _("Panell de consulta a dalt o a &sota"), [], self._consulta_a_sota, vista,
+            "consulta_a_sota", _("Panell de consulta a dalt o a &sota"), [], self._consulta_a_sota,
             checkable=True,
         )
         self.a_consulta_costat = accio(
             "consulta_costat", _("Panell de consulta a l'altre &costat"), [],
-            lambda: self.mou_consulta(vertical=False), vista,
+            lambda: self.mou_consulta(vertical=False),
         )
         self.a_consulta_dalt_baix = accio(
             "consulta_dalt_baix", _("Panell de consulta a &dalt o a baix"), [],
-            lambda: self.mou_consulta(vertical=True), vista,
+            lambda: self.mou_consulta(vertical=True),
         )
         self.a_consulta_lectura = accio(
-            "consulta_lectura", _("Panell de consulta en mode &lectura"), [], self._consulta_lectura, vista,
+            "consulta_lectura", _("Panell de consulta en mode &lectura"), [], self._consulta_lectura,
             checkable=True,
         )
         # El botó de la capçalera del panell només canvia el mode del que s'hi veu; el del menú
@@ -1033,7 +952,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_lectura_panell.setObjectName("consulta_lectura")  # la icona
         self.a_lectura_panell.triggered.connect(self._posa_mode_lectura)
         # L'identificador (la clau de la drecera) es queda: el nom és Veure.
-        accio("llegeix_document", _("&Veure"), ["Ctrl+Alt+L"], self.llegeix_document, vista)
+        accio("llegeix_document", _("&Veure"), ["Ctrl+Alt+L"], self.llegeix_document)
         # Sobre l'editor: Veure (el llibre obert), les imatges, els números de línia i, al final,
         # només una creu, com una pestanya.
         self.barra_document.posa_accions(
@@ -1042,7 +961,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.accio_lectura = self.accions["llegeix_document"]  # al panell no: ja hi és
         # El cicle a l'inrevés: el document del panell, a l'editor (si no hi és ja).
         self.a_obre_consulta = accio("obre_consulta_a_editor", _("Obre a l'&editor"), [],
-                                     self.obre_consulta_a_editor, vista)
+                                     self.obre_consulta_a_editor)
         self.consulta.editor.accio_obre_editor = self.consulta.lectura.accio_obre_editor = self.a_obre_consulta
         # Exportar el document del panell (un .md: no un PDF ni una imatge), al seu botó dret.
         self.a_exporta_consulta = QAction(_("E&xporta el document…"), self)
@@ -1050,11 +969,11 @@ class FinestraPrincipal(QMainWindow):
             lambda: isinstance(self.consulta.element, Element) and self.exporta_document(self.consulta.element))
         self.consulta.editor.accio_exporta = self.consulta.lectura.accio_exporta = self.a_exporta_consulta
         # L'historial del panell: Alt+← i Alt+→ amb el teclat al panell (`PanellConsulta.eventFilter`).
-        accio("consulta_enrere", _("Enrere al panell de consulta"), [], self.consulta_enrere, vista)
-        accio("consulta_endavant", _("Endavant al panell de consulta"), [], self.consulta_endavant, vista)
+        accio("consulta_enrere", _("Enrere al panell de consulta"), [], self.consulta_enrere)
+        accio("consulta_endavant", _("Endavant al panell de consulta"), [], self.consulta_endavant)
         # El mateix document a l'editor i al panell: es desplacen junts (`_sincronitza`).
         self.a_sincronia = accio("sincronitza_consulta", _("Desplaça &junts l'editor i el panell"), [],
-                                 self._commuta_sincronia, vista, checkable=True)
+                                 self._commuta_sincronia, checkable=True)
         self.a_sincronia.setChecked(config().value("finestra/consulta_sincronitzada", True) not in (False, "false"))
         self._consell_sincronia(self.a_sincronia.isChecked())
         self.consulta.posa_accions(self.accions["consulta_enrere"], self.accions["consulta_endavant"],
@@ -1068,56 +987,49 @@ class FinestraPrincipal(QMainWindow):
         self.barra_document.titol.seguit.connect(self.ves_a_ruta)
         self.consulta.canvia.connect(self._alinea_consulta)
         self._actualitza_obre_consulta()
-        vista.addSection(_("Composició"))
-        accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio, vista)
-        accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio, vista)
-        vista.addSection(_("Escriptura"))
+        accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio)
+        accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio)
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
-            lambda v: self._canvia_preferencia("maquina_escriure", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("maquina_escriure", v), checkable=True,
         )
         self.a_maquina_mode = accio(
-            "maquina_mode", _("Canvia el despla&çament: salt, fixa, clàssic"), ["F10"], self.canvia_maquina_mode, vista,
+            "maquina_mode", _("Canvia el despla&çament: salt, fixa, clàssic"), ["F10"], self.canvia_maquina_mode,
         )
         self.a_enfocament = accio(
             "enfocament", _("Mode &enfocament"), ["Ctrl+Shift+E"],
-            lambda v: self._canvia_preferencia("enfocament", v), vista, checkable=True,
+            lambda v: self._canvia_preferencia("enfocament", v), checkable=True,
         )
-        vista.addSection(_("Lletra"))
         # Ctrl++ (teclat català: la tecla «+»), Ctrl+= (teclats on «+» va amb majúscules)
         # i la del sistema.
         accio("amplia_lletra", _("Amp&lia la lletra"), [S.ZoomIn, "Ctrl++", "Ctrl+=", "Ctrl+Shift+="],
-              lambda: self.editor.canvia_mida(1), vista)
-        accio("redueix_lletra", _("Re&dueix la lletra"), [S.ZoomOut], lambda: self.editor.canvia_mida(-1), vista)
-        accio("mida_original", _("Mida o&riginal"), ["Ctrl+0"], self.editor.restableix_mida, vista)
-        vista.addSection(_("Temes"))
+              lambda: self.editor.canvia_mida(1))
+        accio("redueix_lletra", _("Re&dueix la lletra"), [S.ZoomOut], lambda: self.editor.canvia_mida(-1))
+        accio("mida_original", _("Mida o&riginal"), ["Ctrl+0"], self.editor.restableix_mida)
         grup_tema = QActionGroup(self)
         self.accions_tema = {}
         for codi, _nom in temes.noms_de_fabrica():  # els de l'usuari, a `_omple_temes`
             a = accio(f"tema_{codi}", temes.nom_accio(codi), [],
-                      lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi), vista, checkable=True)
+                      lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi), checkable=True)
             grup_tema.addAction(a)
             self.accions_tema[codi] = a
-        accio("edita_temes", _("&Edita els temes…"), [], self.edita_temes, vista)
+        accio("edita_temes", _("&Edita els temes…"), [], self.edita_temes)
 
         # -- Ves
         ves = self.menuBar().addMenu(_("&Ves"))
-        ves.addSection(_("Ordres"))
-        accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+P", "Ctrl+Shift+P"], lambda: self.mostra_paleta(), ves)
-        ves.addSection(_("Llocs"))
-        accio("ves_a", _("Ves a un &document…"), ["Ctrl+O"], lambda: self.mostra_paleta(documents=True), ves)
-        accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre, ves)
+        accio("paleta", _("&Paleta d'ordres…"), ["Ctrl+P", "Ctrl+Shift+P"], lambda: self.mostra_paleta())
+        accio("ves_a", _("Ves a un &document…"), ["Ctrl+O"], lambda: self.mostra_paleta(documents=True))
+        accio("ves_a_arbre", _("Ves a l'&arbre del projecte"), ["Ctrl+1"], self.ves_a_arbre)
         self.a_consulta_document = accio(
             "consulta_document", _("&Consulta un document…"), ["Ctrl+Shift+J"],
-            lambda: self.mostra_paleta(documents=True, consulta=True), ves,
+            lambda: self.mostra_paleta(documents=True, consulta=True),
         )
         self.a_consulta_document.setEnabled(False)
-        accio("ves_a_consulta", _("Ves al panell de c&onsulta"), ["Ctrl+2"], self.ves_a_consulta, ves)
-        accio("ves_a_pagina", _("Ves a la &pàgina del PDF…"), ["Ctrl+Alt+G"], self.ves_a_pagina, ves)
-        ves.addSection(_("Enllaços"))
-        accio("segueix_enllac", _("&Segueix l'enllaç"), ["Alt+Return"], lambda: self.segueix_enllac(), ves)
-        accio("enrere", _("&Enrere"), [S.Back], self.enrere, ves)
-        accio("endavant", _("En&davant"), [S.Forward], self.endavant, ves)
+        accio("ves_a_consulta", _("Ves al panell de c&onsulta"), ["Ctrl+2"], self.ves_a_consulta)
+        accio("ves_a_pagina", _("Ves a la pà&gina del PDF…"), ["Ctrl+Alt+G"], self.ves_a_pagina)
+        accio("segueix_enllac", _("&Segueix l'enllaç"), ["Alt+Return"], lambda: self.segueix_enllac())
+        accio("enrere", _("&Enrere"), [S.Back], self.enrere)
+        accio("endavant", _("E&ndavant"), [S.Forward], self.endavant)
         # També a la barra del document, a l'esquerra del nom, amb la llista de l'historial.
         self.barra_document.posa_navegacio(self.accions["enrere"], self.accions["endavant"])
         for id_, pila in (("enrere", self._enrere), ("endavant", self._endavant)):
@@ -1125,17 +1037,17 @@ class FinestraPrincipal(QMainWindow):
 
         # -- Ajuda (l'últim de la barra)
         ajuda = self.menuBar().addMenu(_("&Ajuda"))
-        accio("ajuda", _("&Ajuda d'ús…"), [S.HelpContents, "F1"], self.mostra_ajuda, ajuda)
-        ajuda.addSeparator()
-        accio("quant_a", _("&Quant a Noto…"), [], self.mostra_quant_a, ajuda)
-        accio("quant_a_qt", _("Quant a Q&t…"), [], lambda: QMessageBox.aboutQt(self), ajuda)
+        accio("ajuda", _("&Ajuda d'ús…"), [S.HelpContents, "F1"], self.mostra_ajuda)
+        accio("quant_a", _("&Quant a Noto…"), [], self.mostra_quant_a)
+        accio("quant_a_qt", _("Quant a Q&t…"), [], lambda: QMessageBox.aboutQt(self))
 
-        menus = submenus(self.menuBar())
-        for a in self.menuBar().actions():
-            if a in menus:
-                seccions_en_submenus(menus[a])
+        menus.omple({"fitxer": fitxer, "edita": edita, "marques": marques, "projecte": projecte,
+                     "visualitza": vista, "ves": ves, "ajuda": ajuda}, self.accions,
+                    {"recents": self.m_recents, "preferits": self.m_preferits, "plantilles": self.m_plantilles,
+                     "aplica_plantilla": self.m_aplica_plantilla})
         self._grup_tema = grup_tema
         self.m_temes = next(m for m in submenus(self.menuBar()).values() if self.accions["edita_temes"] in m.actions())
+        self.m_temes.insertActions(self.accions["edita_temes"], list(self.accions_tema.values()))
         self._fi_temes = self.m_temes.insertSeparator(self.accions["edita_temes"])
         self.m_temes.insertSeparator(self._fi_temes)  # els de l'usuari hi van al mig; sense, se'n veu un de sol
 
@@ -1223,10 +1135,8 @@ class FinestraPrincipal(QMainWindow):
             capsa.setSpacing(1)
             for id_ in grup:
                 a = self.accions[id_]
-                boto = QToolButton()
-                if id_ in BARRA_PER_DEFECTE:
-                    a.setIconVisibleInMenu(False)  # les icones són per a la barra; el menú ja té el text
-                else:
+                boto = icones.BotoIcona()  # la icona, del color de la barra: la de l'acció és la del menú
+                if id_ not in BARRA_PER_DEFECTE:
                     a = AccioDeBarra(a, boto)
                 boto.setObjectName(f"barra_{id_}")
                 boto.setDefaultAction(a)
@@ -1287,13 +1197,9 @@ class FinestraPrincipal(QMainWindow):
 
     def _pinta_icones(self) -> None:
         """Les icones i els marcs dels grups, del color del tema (es tornen a pintar si canvia)."""
-        # Mou a la paperera i Veure porten la icona també als menús, a l'esquerra (la paperera i
-        # l'ull; el llibre és el panell de consulta, i la pàgina formatada, el seu mode).
-        for id_, nom in (("retira", "retira"), ("llegeix_document", "veure")):
-            if (a := getattr(self, "accions", {}).get(id_)) is not None:
-                a.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
         if not hasattr(self, "botons_barra"):
             return
+        menus.pinta(self.menuBar(), self.accions)  # els botons de la barra i dels panells en tenen una de pròpia
         # De la cerca a la taula de resultats, i al revés.
         for boto, nom in ((self.cerca_projecte.b_taula, "taula"), (self.taula.b_cerca, "cerca_projecte")):
             boto.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
@@ -1307,10 +1213,9 @@ class FinestraPrincipal(QMainWindow):
         color = pal.color(QPalette.ColorRole.Text)
         premuda = pal.color(QPalette.ColorRole.ButtonText)
         for id_, boto in self.botons_barra.items():
-            a = boto.defaultAction()
             if icones.existeix(nom_icona(id_)):
-                a.setIcon(icones.icona(nom_icona(id_), color, premuda))
-            if a.icon().isNull():
+                boto.posa_icona(icones.icona(nom_icona(id_), color, premuda))
+            else:
                 boto.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         for marc in self._grups_barra:
             marc.setStyleSheet(ESTIL_GRUP_BARRA)  # torna a llegir palette(): el tema pot haver canviat

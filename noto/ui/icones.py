@@ -12,6 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QToolButton
 
 CARPETA = Path(__file__).resolve().parents[1] / "dades" / "icones"
 MIDES = (16, 20, 24, 32, 48, 64)
@@ -21,8 +22,9 @@ def existeix(nom: str) -> bool:
     return (CARPETA / f"{nom}.svg").is_file()
 
 
-def icona(nom: str, color: QColor, premuda: QColor | None = None) -> QIcon:
+def icona(nom: str, color: QColor, premuda: QColor | None = None, triada: QColor | None = None) -> QIcon:
     """La icona `nom`, pintada amb `color` i, si és un botó premut, amb `premuda`. Buida si no n'hi ha.
+    `triada` és el color a la fila triada d'un menú, que té el fons de la selecció.
 
     Si hi ha `<nom>_off.svg`, és la del botó sense prémer (un estat que s'ha de veure d'una
     ullada: la imatge ratllada quan les imatges no es mostren)."""
@@ -32,10 +34,13 @@ def icona(nom: str, color: QColor, premuda: QColor | None = None) -> QIcon:
     except OSError:
         return QIcon()
     resultat = QIcon()
-    estats = [(color, QIcon.State.Off, svg_off)]
+    N, A = QIcon.Mode.Normal, QIcon.Mode.Active
+    estats = [(color, QIcon.State.Off, svg_off, N)]
     if premuda is not None and (premuda != color or svg_off is not svg):
-        estats.append((premuda, QIcon.State.On, svg))
-    for c, estat, svg in estats:
+        estats.append((premuda, QIcon.State.On, svg, N))
+    if triada is not None:
+        estats.append((triada, QIcon.State.Off, svg_off, A))
+    for c, estat, svg, mode in estats:
         renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", c.name()).encode("utf-8")))
         if not renderer.isValid():
             return QIcon()
@@ -46,5 +51,21 @@ def icona(nom: str, color: QColor, premuda: QColor | None = None) -> QIcon:
             pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
             renderer.render(pintor, QRectF(0, 0, mida, mida))
             pintor.end()
-            resultat.addPixmap(pixmap, QIcon.Mode.Normal, estat)
+            resultat.addPixmap(pixmap, mode, estat)
     return resultat
+
+
+class BotoIcona(QToolButton):
+    """Un botó amb una icona pròpia, que no és la de la seva acció: el fons d'un botó premut és
+    un altre, i l'acció pot ser alhora a un menú, on la icona ha de tenir el color del menú."""
+
+    _icona: QIcon | None = None
+
+    def posa_icona(self, icona: QIcon) -> None:
+        self._icona = icona
+        self.setIcon(icona)
+
+    def actionEvent(self, event) -> None:
+        super().actionEvent(event)  # si l'acció ha canviat, torna a posar-ne la icona
+        if self._icona is not None:
+            self.setIcon(self._icona)

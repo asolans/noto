@@ -38,7 +38,13 @@ AMB_TEXT_PER_DEFECTE = "taula"
 ICONES, ICONES_I_TEXT, TEXT = "icones", "icones_i_text", "text"
 ESTILS = (ICONES, ICONES_I_TEXT, TEXT)
 # Les accions que tenen una icona amb un altre nom que el seu identificador.
-NOM_ICONA = {"llegeix_document": "veure"}
+NOM_ICONA = {
+    "llegeix_document": "veure", "tanca_document": "tanca", "exporta_document": "exporta",
+    "nou_projecte": "carpeta_nova", "desa_projecte_com": "copia_a", "obre_projecte": "carpeta_oberta", "versions": "historic", "edita_tancat": "candau",
+    "llista_marques": "lateral_marques", "rebutja_marca": "tanca", "canvia_titol": "llapis",
+    "aparicions": "lateral_aparicions", "metadades_escena": "panell_metadades",
+    "mou_escena_capitol": "mou_a", "consulta_document": "consulta", "ves_a": "document",
+}
 
 
 def nom_icona(id_: str) -> str:

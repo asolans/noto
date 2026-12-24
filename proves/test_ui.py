@@ -1584,8 +1584,8 @@ class GestioDelProjecte(BaseFinestra):
         for id_ in ids:
             a = self.f.accions[id_]
             self.assertFalse(a.icon().isNull(), id_)
-            self.assertFalse(a.isIconVisibleInMenu())
             boto = self.f.botons_barra[id_]
+            self.assertFalse(boto.icon().isNull(), id_)
             self.assertIs(boto.defaultAction(), a)
             S = Qt.ToolButtonStyle
             self.assertEqual(boto.toolButtonStyle(), S.ToolButtonTextBesideIcon if id_ == "taula" else S.ToolButtonIconOnly)
@@ -3046,7 +3046,8 @@ class TemesPropis(BaseFinestra):
         a = self.f.accions["tema_propi_tema-nit"]
         self.assertTrue(a.isChecked())
         self.assertIn(a, self.f.m_temes.actions())
-        self.assertEqual([x.isSeparator() for x in self.f.m_temes.actions()[-4:]], [True, False, True, False])
+        self.assertEqual([x.isSeparator() for x in self.f.m_temes.actions()[-5:]],
+                         [True, False, True, False, False])  # Edita els temes i Fons gràfic, al final
         self.assertIn("Tema «Nit»  ✓", {e.titol for e in self.f._entrades_accions()})
         self.f.accions["tema_clar"].trigger()
         self.assertFalse(a.isChecked())
@@ -3987,6 +3988,17 @@ class DesatManual(BaseFinestra):
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class Menus(BaseFinestra):
+    def test_en_castella_tampoc_no_hi_ha_tecles_repetides(self):
+        from noto import i18n
+        from noto.ui.menus import lletra
+        i18n.posa_idioma("es")
+        self.addCleanup(i18n.posa_idioma, "ca")
+        f = FinestraPrincipal(obre_darrer=False)
+        self.addCleanup(f.deleteLater)
+        for menu in submenus(f.menuBar()).values():
+            lletres = [x for x in (lletra(a.text()) for a in menu.actions()) if x]
+            self.assertEqual(len(lletres), len(set(lletres)), [a.text() for a in menu.actions()])
+
     def test_les_seccions_son_submenus_sense_tecles_repetides(self):
         def revisa(menu, cami):
             visibles = [a for a in menu.actions() if not a.isSeparator()]  # recents i plantilles: buits fins que s'obren
@@ -4003,19 +4015,55 @@ class Menus(BaseFinestra):
         fitxer = menus[self.f.menuBar().actions()[0]]
         projectes = next(menus[a] for a in fitxer.actions() if a.text().replace("&", "") == "Projectes")
         self.assertIn(self.f.accions["nou_projecte"], projectes.actions())
-        # Una secció d'una sola opció no fa submenú.
-        self.assertIn(self.f.accions["compila"], fitxer.actions())
+        # Les més corrents, sense submenú.
+        for id_ in ("desa", "tanca_document", "exporta_document", "compila", "surt"):
+            self.assertIn(self.f.accions[id_], fitxer.actions())
         # La lletra i els temes, dos submenús de Visualitza, sense cap altre nivell.
         visualitza = next(menus[a] for a in self.f.menuBar().actions() if a.text().replace("&", "") == "Visualitza")
         dins = {a.text().replace("&", ""): menus[a] for a in visualitza.actions() if a in menus}
         self.assertEqual(dins["Lletra"].actions(),
                          [self.f.accions[i] for i in ("amplia_lletra", "redueix_lletra", "mida_original")])
         self.assertEqual([a for a in dins["Temes"].actions() if not a.isSeparator()],
-                         [*self.f.accions_tema.values(), self.f.accions["edita_temes"]])
+                         [*self.f.accions_tema.values(), self.f.accions["edita_temes"], self.f.accions["fons_grafic"]])
         self.assertNotIn("Lletra i colors", dins)
         # La paleta d'ordres diu on és cada acció.
         entrada = next(e for e in self.f._entrades_accions() if e.titol == "Nou projecte…")
         self.assertIn("Fitxer › Projectes", entrada.detall)
+
+    def test_totes_les_accions_son_a_un_menu(self):
+        """Una acció nova s'ha de posar a `noto/ui/menus.py`: si no, no surt enlloc, ni a la paleta."""
+        hi_son = {a for m in submenus(self.f.menuBar()).values() for a in m.actions()}
+        self.assertEqual([i for i, a in self.f.accions.items() if a not in hi_son], [])
+
+    def test_cap_separador_sobrer(self):
+        for menu in submenus(self.f.menuBar()).values():
+            separadors = [a.isSeparator() for a in menu.actions()]
+            if separadors and menu is not self.f.m_temes:  # el dels temes de l'usuari, que hi van al mig
+                self.assertFalse(separadors[0] or separadors[-1], menu.title())
+                self.assertNotIn((True, True), list(zip(separadors, separadors[1:])), menu.title())
+
+    def test_icones_dels_menus(self):
+        from noto.ui import icones, menus
+        for entrades in menus.MENUS.values():
+            for e in entrades:
+                if isinstance(e, menus.Submenu):
+                    self.assertTrue(icones.existeix(e.icona), e)
+        n = self.f.accions
+        for id_ in ("desa", "compila", "preferencies", "nou_capitol", "nova_fitxa", "retira", "retalla_zona", "ajuda"):
+            self.assertFalse(n[id_].icon().isNull(), id_)
+            self.assertTrue(n[id_].isIconVisibleInMenu(), id_)
+        # Una opció que es marca ensenya la casella, no la icona (que sí que és al botó de la barra).
+        for id_ in ("arbre", "outliner", "mostra_imatges", "corrector"):
+            self.assertFalse(n[id_].isIconVisibleInMenu(), id_)
+
+    def test_la_icona_del_boto_no_es_la_del_menu(self):
+        """Marcar l'acció, que torna a posar la seva icona al botó, no treu la del botó."""
+        boto, accio = self.f.botons_barra["cerca"], self.f.accions["cerca"]
+        clau = boto.icon().cacheKey()
+        accio.setToolTip("un altre consell")
+        accio.setIcon(self.f.accions["desa"].icon())
+        self.assertEqual(boto.icon().cacheKey(), clau)
+        self.f._pinta_icones()
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
@@ -8947,7 +8995,6 @@ class GestioDelVault(BaseFinestra):
         capitol = amb_icona(self.f.arbre.manuscrit().child(0))
         self.assertLessEqual({n[a].text() for a in ("tanca_document", "nou_capitol", "nova_fitxa", "canvia_titol",
                                                     "retira")}, capitol)
-        self.assertFalse(n["nou_capitol"].isIconVisibleInMenu())  # al menú Projecte, sense
 
     def test_el_menu_de_l_arbre_amb_l_outliner(self):
         """Amb l'outliner a la vista, les accions del menú van sobre la fila de l'arbre."""
