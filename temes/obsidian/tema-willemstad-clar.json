@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Willemstad clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#000000",
+    "fons_panells": "#f8f8f8",
+    "text_panells": "#2e2e2e",
+    "seleccio": "#ffae00",
+    "text_seleccio": "#000000",
+    "enllac": "#0d5257"
+  },
+  "editor": {
+    "titol": "#0d5257",
+    "negreta": "#000000",
+    "cursiva": "#000000",
+    "signe": "#808080",
+    "yaml": "#808080",
+    "yaml_clau": "#2e2e2e",
+    "comentari": "#808080",
+    "codi": "#000000",
+    "adreca": "#808080",
+    "etiqueta": "#0d5257",
+    "afegit": "#07aa48",
+    "tret": "#e93147",
+    "ressalt": "#ffc300",
+    "ressalt_text": "#000000",
+    "vermell": "#e93147"
+  }
+}

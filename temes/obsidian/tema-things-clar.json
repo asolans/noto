@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Things clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#222222",
+    "fons_panells": "#f6f7f8",
+    "text_panells": "#555e68",
+    "seleccio": "#dee9fa",
+    "text_seleccio": "#222222",
+    "enllac": "#4d8ce6"
+  },
+  "editor": {
+    "titol": "#222222",
+    "negreta": "#dc739b",
+    "cursiva": "#dc739b",
+    "signe": "#9ca3ac",
+    "yaml": "#9ca3ac",
+    "yaml_clau": "#555e68",
+    "comentari": "#9ca3ac",
+    "codi": "#222222",
+    "adreca": "#9ca3ac",
+    "etiqueta": "#1d694b",
+    "afegit": "#0eab4c",
+    "tret": "#e4374b",
+    "ressalt": "#ffec99",
+    "ressalt_text": "#222222",
+    "vermell": "#e4374b"
+  }
+}

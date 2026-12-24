@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Tokyo Night clar",
+  "colors": {
+    "fons": "#d5d6db",
+    "text": "#343b58",
+    "fons_panells": "#cbccd1",
+    "text_panells": "#272e4b",
+    "seleccio": "#6c81a3",
+    "text_seleccio": "#000000",
+    "enllac": "#5a4a78"
+  },
+  "editor": {
+    "titol": "#8c4351",
+    "negreta": "#0f4b6e",
+    "cursiva": "#0f4b6e",
+    "signe": "#828694",
+    "yaml": "#828694",
+    "yaml_clau": "#272e4b",
+    "comentari": "#828694",
+    "codi": "#343b58",
+    "adreca": "#828694",
+    "etiqueta": "#5a4a78",
+    "afegit": "#33635c",
+    "tret": "#8c4351",
+    "ressalt": "#c5b4ae",
+    "ressalt_text": "#343b58",
+    "vermell": "#8c4351"
+  }
+}

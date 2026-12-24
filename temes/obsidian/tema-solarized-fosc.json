@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Solarized fosc",
+  "colors": {
+    "fons": "#002b36",
+    "text": "#839496",
+    "fons_panells": "#002b36",
+    "text_panells": "#7e9097",
+    "seleccio": "#43362b",
+    "text_seleccio": "#ffffff",
+    "enllac": "#268bd2"
+  },
+  "editor": {
+    "titol": "#2aa198",
+    "negreta": "#839496",
+    "cursiva": "#839496",
+    "signe": "#586e75",
+    "yaml": "#586e75",
+    "yaml_clau": "#657b83",
+    "comentari": "#586e75",
+    "codi": "#839496",
+    "adreca": "#586e75",
+    "etiqueta": "#cb4b16",
+    "afegit": "#859900",
+    "tret": "#dc322f",
+    "ressalt": "#cb4b16",
+    "ressalt_text": "#ffffff",
+    "vermell": "#dc322f"
+  }
+}

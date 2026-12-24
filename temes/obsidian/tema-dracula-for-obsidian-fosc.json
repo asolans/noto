@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Dracula for Obsidian fosc",
+  "colors": {
+    "fons": "#282a36",
+    "text": "#f8f8f2",
+    "fons_panells": "#44475a",
+    "text_panells": "#f8f8f2",
+    "seleccio": "#6272a4",
+    "text_seleccio": "#ffffff",
+    "enllac": "#ffb86c"
+  },
+  "editor": {
+    "titol": "#ff79c6",
+    "negreta": "#50fa7b",
+    "cursiva": "#f8f8f2",
+    "signe": "#bd93f9",
+    "yaml": "#bd93f9",
+    "yaml_clau": "#f8f8f2",
+    "comentari": "#bd93f9",
+    "codi": "#bd93f9",
+    "adreca": "#bd93f9",
+    "etiqueta": "#8be9fd",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#ff5555",
+    "ressalt_text": "#000000",
+    "vermell": "#fb464c"
+  }
+}

@@ -5875,8 +5875,8 @@ msgid "Mostra el fons gràfic del tema, si en té"
 msgstr "Mostrar el fondo gráfico del tema, si lo tiene"
 
 #: noto/ui/preferencies.py
-msgid "La quadrícula i la resplendor que es posen a Visualitza → Temes → Edita els temes…"
-msgstr "La cuadrícula y el resplandor que se ponen en Ver → Temas → Editar los temas…"
+msgid "La pauta i la resplendor que es posen a Visualitza → Temes → Edita els temes…"
+msgstr "La pauta y el resplandor que se ponen en Ver → Temas → Editar los temas…"
 
 #: noto/ui/preferencies.py
 msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."
@@ -6529,8 +6529,36 @@ msgid "Enllaços i escenes:"
 msgstr "Enlaces y escenas:"
 
 #: noto/ui/temes_propis.py
-msgid "&Quadrícula"
-msgstr "&Cuadrícula"
+msgid "Quadrícula"
+msgstr "Cuadrícula"
+
+#: noto/ui/temes_propis.py
+msgid "Punts"
+msgstr "Puntos"
+
+#: noto/ui/temes_propis.py
+msgid "Creus"
+msgstr "Cruces"
+
+#: noto/ui/temes_propis.py
+msgid "Ratlles"
+msgstr "Rayas"
+
+#: noto/ui/temes_propis.py
+msgid "Quadern francès (Seyès)"
+msgstr "Cuaderno francés (Seyès)"
+
+#: noto/ui/temes_propis.py
+msgid "Isomètrica"
+msgstr "Isométrica"
+
+#: noto/ui/temes_propis.py
+msgid "Paper verjurat"
+msgstr "Papel verjurado"
+
+#: noto/ui/temes_propis.py
+msgid "&Pauta"
+msgstr "&Pauta"
 
 #: noto/ui/temes_propis.py
 msgid "&Resplendor a dalt"
@@ -6602,8 +6630,12 @@ msgid "Intensitat"
 msgstr "Intensidad"
 
 #: noto/ui/temes_propis.py
-msgid "Distància entre les línies"
-msgstr "Distancia entre las líneas"
+msgid "Mida del dibuix"
+msgstr "Tamaño del dibujo"
+
+#: noto/ui/temes_propis.py
+msgid "Dibuix de la pauta"
+msgstr "Dibujo de la pauta"
 
 #: noto/ui/temes_propis.py
 msgid "Els temes de fàbrica i el del sistema no es canvien. «Duplica» en fa una còpia que sí que es pot editar."

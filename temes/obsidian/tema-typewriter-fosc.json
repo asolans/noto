@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Typewriter fosc",
+  "colors": {
+    "fons": "#262626",
+    "text": "#c5b8a1",
+    "fons_panells": "#3a342e",
+    "text_panells": "#9d9d9d",
+    "seleccio": "#17304d",
+    "text_seleccio": "#c5b8a1",
+    "enllac": "#a68af9"
+  },
+  "editor": {
+    "titol": "#c5b8a1",
+    "negreta": "#c5b8a1",
+    "cursiva": "#c5b8a1",
+    "signe": "#9e9e9e",
+    "yaml": "#9e9e9e",
+    "yaml_clau": "#999999",
+    "comentari": "#9e9e9e",
+    "codi": "#6c99bb",
+    "adreca": "#9e9e9e",
+    "etiqueta": "#a68af9",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#685032",
+    "ressalt_text": "#ffffff",
+    "vermell": "#fb464c"
+  }
+}

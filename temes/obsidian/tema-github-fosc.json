@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "GitHub fosc",
+  "colors": {
+    "fons": "#0d1117",
+    "text": "#c9d1d9",
+    "fons_panells": "#161b22",
+    "text_panells": "#8b949e",
+    "seleccio": "#2b4c74",
+    "text_seleccio": "#c9d1d9",
+    "enllac": "#439bff"
+  },
+  "editor": {
+    "titol": "#7ee787",
+    "negreta": "#c9d1d9",
+    "cursiva": "#c9d1d9",
+    "signe": "#6e7681",
+    "yaml": "#6e7681",
+    "yaml_clau": "#8b949e",
+    "comentari": "#6e7681",
+    "codi": "#8b949e",
+    "adreca": "#6e7681",
+    "etiqueta": "#439bff",
+    "afegit": "#7ee787",
+    "tret": "#f47067",
+    "ressalt": "#6e5d0e",
+    "ressalt_text": "#ffffff",
+    "vermell": "#f47067"
+  }
+}

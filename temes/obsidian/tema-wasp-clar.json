@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Wasp clar",
+  "colors": {
+    "fons": "#faf6f0",
+    "text": "#2c2419",
+    "fons_panells": "#e8dfd0",
+    "text_panells": "#5c5044",
+    "seleccio": "#e4c07a",
+    "text_seleccio": "#2c2419",
+    "enllac": "#9b3a1a"
+  },
+  "editor": {
+    "titol": "#9a4e12",
+    "negreta": "#2c2419",
+    "cursiva": "#2c2419",
+    "signe": "#6b5e4f",
+    "yaml": "#6b5e4f",
+    "yaml_clau": "#5c5044",
+    "comentari": "#6b5e4f",
+    "codi": "#2c2419",
+    "adreca": "#6b5e4f",
+    "etiqueta": "#9b3a1a",
+    "afegit": "#0da447",
+    "tret": "#e93147",
+    "ressalt": "#f0e0b8",
+    "ressalt_text": "#2c2419",
+    "vermell": "#e93147"
+  }
+}

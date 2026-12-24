@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "AnuPpuccin clar",
+  "colors": {
+    "fons": "#eff1f5",
+    "text": "#4c4f69",
+    "fons_panells": "#e6e9ef",
+    "text_panells": "#666879",
+    "seleccio": "#ddd8f5",
+    "text_seleccio": "#4c4f69",
+    "enllac": "#8a5cf5"
+  },
+  "editor": {
+    "titol": "#4c4f69",
+    "negreta": "#4c4f69",
+    "cursiva": "#4c4f69",
+    "signe": "#6c6f85",
+    "yaml": "#6c6f85",
+    "yaml_clau": "#7c7f93",
+    "comentari": "#6c6f85",
+    "codi": "#4c4f69",
+    "adreca": "#6c6f85",
+    "etiqueta": "#8a5cf5",
+    "afegit": "#409e2c",
+    "tret": "#d20f39",
+    "ressalt": "#eddeca",
+    "ressalt_text": "#4c4f69",
+    "vermell": "#d20f39"
+  }
+}

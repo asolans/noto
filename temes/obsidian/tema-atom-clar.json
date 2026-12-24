@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Atom clar",
+  "colors": {
+    "fons": "#fafafa",
+    "text": "#383a42",
+    "fons_panells": "#eaeaeb",
+    "text_panells": "#69696b",
+    "seleccio": "#d5e7fb",
+    "text_seleccio": "#383a42",
+    "enllac": "#1592ff"
+  },
+  "editor": {
+    "titol": "#383a42",
+    "negreta": "#383a42",
+    "cursiva": "#383a42",
+    "signe": "#999999",
+    "yaml": "#999999",
+    "yaml_clau": "#8e8e90",
+    "comentari": "#999999",
+    "codi": "#383a42",
+    "adreca": "#999999",
+    "etiqueta": "#e35649",
+    "afegit": "#0fa74c",
+    "tret": "#e93147",
+    "ressalt": "#fcfc96",
+    "ressalt_text": "#383a42",
+    "vermell": "#e93147"
+  }
+}

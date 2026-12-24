@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Blue Topaz clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#0e0e0e",
+    "fons_panells": "#fcfcfc",
+    "text_panells": "#272727",
+    "seleccio": "#e1efec",
+    "text_seleccio": "#0e0e0e",
+    "enllac": "#2f93e4"
+  },
+  "editor": {
+    "titol": "#08377d",
+    "negreta": "#000000",
+    "cursiva": "#099d4e",
+    "signe": "#7f7f7f",
+    "yaml": "#7f7f7f",
+    "yaml_clau": "#7f7f7f",
+    "comentari": "#7f7f7f",
+    "codi": "#e95d00",
+    "adreca": "#7f7f7f",
+    "etiqueta": "#2f93e4",
+    "afegit": "#08ab49",
+    "tret": "#e93147",
+    "ressalt": "#ffdaa9",
+    "ressalt_text": "#0e0e0e",
+    "vermell": "#e93147"
+  }
+}

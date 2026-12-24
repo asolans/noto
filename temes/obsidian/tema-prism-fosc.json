@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Prism fosc",
+  "colors": {
+    "fons": "#141414",
+    "text": "#e8e8e8",
+    "fons_panells": "#141414",
+    "text_panells": "#dbdbdb",
+    "seleccio": "#51336e",
+    "text_seleccio": "#e8e8e8",
+    "enllac": "#bc9ee0"
+  },
+  "editor": {
+    "titol": "#e8e8e8",
+    "negreta": "#e8e8e8",
+    "cursiva": "#e8e8e8",
+    "signe": "#cfcfcf",
+    "yaml": "#cfcfcf",
+    "yaml_clau": "#dbdbdb",
+    "comentari": "#cfcfcf",
+    "codi": "#e8e8e8",
+    "adreca": "#cfcfcf",
+    "etiqueta": "#844cb8",
+    "afegit": "#51c259",
+    "tret": "#ee928c",
+    "ressalt": "#361c4f",
+    "ressalt_text": "#e8e8e8",
+    "vermell": "#ee928c"
+  }
+}

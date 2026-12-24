@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Minimal fosc",
+  "colors": {
+    "fons": "#262626",
+    "text": "#d1d1d1",
+    "fons_panells": "#212121",
+    "text_panells": "#999999",
+    "seleccio": "#2a3e48",
+    "text_seleccio": "#d1d1d1",
+    "enllac": "#889eaa"
+  },
+  "editor": {
+    "titol": "#d1d1d1",
+    "negreta": "#d1d1d1",
+    "cursiva": "#d1d1d1",
+    "signe": "#636363",
+    "yaml": "#636363",
+    "yaml_clau": "#999999",
+    "comentari": "#636363",
+    "codi": "#d1d1d1",
+    "adreca": "#636363",
+    "etiqueta": "#999999",
+    "afegit": "#a8c373",
+    "tret": "#d04255",
+    "ressalt": "#685032",
+    "ressalt_text": "#d1d1d1",
+    "vermell": "#d04255"
+  }
+}

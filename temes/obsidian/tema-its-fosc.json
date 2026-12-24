@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "ITS fosc",
+  "colors": {
+    "fons": "#1a1e24",
+    "text": "#bccad8",
+    "fons_panells": "#1a1e24",
+    "text_panells": "#bccad8",
+    "seleccio": "#401a1e",
+    "text_seleccio": "#bccad8",
+    "enllac": "#61afef"
+  },
+  "editor": {
+    "titol": "#c14343",
+    "negreta": "#bccad8",
+    "cursiva": "#bccad8",
+    "signe": "#505d71",
+    "yaml": "#505d71",
+    "yaml_clau": "#97a1b9",
+    "comentari": "#505d71",
+    "codi": "#fa4545",
+    "adreca": "#505d71",
+    "etiqueta": "#e5ebee",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#532a2e",
+    "ressalt_text": "#bccad8",
+    "vermell": "#fb464c"
+  }
+}

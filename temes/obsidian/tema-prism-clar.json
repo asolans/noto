@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Prism clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#262626",
+    "fons_panells": "#ffffff",
+    "text_panells": "#333333",
+    "seleccio": "#dbd3fb",
+    "text_seleccio": "#262626",
+    "enllac": "#845ae7"
+  },
+  "editor": {
+    "titol": "#262626",
+    "negreta": "#262626",
+    "cursiva": "#262626",
+    "signe": "#595959",
+    "yaml": "#595959",
+    "yaml_clau": "#333333",
+    "comentari": "#595959",
+    "codi": "#262626",
+    "adreca": "#595959",
+    "etiqueta": "#845ae7",
+    "afegit": "#3e8a00",
+    "tret": "#d83a31",
+    "ressalt": "#e7e2fd",
+    "ressalt_text": "#262626",
+    "vermell": "#d83a31"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Nord fosc",
+  "colors": {
+    "fons": "#2e3440",
+    "text": "#eceff4",
+    "fons_panells": "#3b4252",
+    "text_panells": "#e5e9f0",
+    "seleccio": "#864f5a",
+    "text_seleccio": "#eceff4",
+    "enllac": "#d08770"
+  },
+  "editor": {
+    "titol": "#bf616a",
+    "negreta": "#ebcb8b",
+    "cursiva": "#ebcb8b",
+    "signe": "#d8dee9",
+    "yaml": "#d8dee9",
+    "yaml_clau": "#e5e9f0",
+    "comentari": "#d8dee9",
+    "codi": "#88c0d0",
+    "adreca": "#d8dee9",
+    "etiqueta": "#8fbcbb",
+    "afegit": "#a3be8c",
+    "tret": "#bf616a",
+    "ressalt": "#88c0d0",
+    "ressalt_text": "#2e3440",
+    "vermell": "#bf616a"
+  }
+}

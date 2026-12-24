@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "GitHub clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#24292f",
+    "fons_panells": "#f6f8fa",
+    "text_panells": "#57606a",
+    "seleccio": "#cee2f8",
+    "text_seleccio": "#24292f",
+    "enllac": "#096cdc"
+  },
+  "editor": {
+    "titol": "#24292f",
+    "negreta": "#24292f",
+    "cursiva": "#24292f",
+    "signe": "#6e7781",
+    "yaml": "#6e7781",
+    "yaml_clau": "#57606a",
+    "comentari": "#6e7781",
+    "codi": "#57606a",
+    "adreca": "#6e7781",
+    "etiqueta": "#096cdc",
+    "afegit": "#0eab4d",
+    "tret": "#cf222e",
+    "ressalt": "#ffec99",
+    "ressalt_text": "#24292f",
+    "vermell": "#cf222e"
+  }
+}

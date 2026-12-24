@@ -3096,23 +3096,23 @@ class TemesPropis(BaseFinestra):
 
         def fes(d):
             d.tria("fosc")
-            self.assertFalse(d.parts["quadricula"].isEnabled())
+            self.assertFalse(d.parts["pauta"].isEnabled())
             d.duplica()
             self.assertFalse(d.tema().grafic)  # de partida, llis
             self.assertIsNone(ed._grafic)
-            d.parts["quadricula"].click()
-            d.nombres_fons["quadricula", "mida"].setValue(40)
-            d.nombres_fons["quadricula", "intensitat"].setValue(50)
-            d.canvia_part("quadricula", color="#ff0000")
+            d.parts["pauta"].click()
+            d.nombres_fons["pauta", "mida"].setValue(40)
+            d.nombres_fons["pauta", "intensitat"].setValue(50)
+            d.canvia_part("pauta", color="#ff0000")
             self.assertEqual(ed._grafic, d.tema().grafic)  # es veu a l'instant
             d.parts["resplendor"].click()
-            d.parts["quadricula"].click()
-            self.assertIsNone(d.tema().grafic.quadricula)
-            d.parts["quadricula"].click()  # torna com era
+            d.parts["pauta"].click()
+            self.assertIsNone(d.tema().grafic.pauta)
+            d.parts["pauta"].click()  # torna com era
             d.parts["resplendor"].click()
             d._canvia_nom("Nit")
         self.edita(fes)
-        grafic = tp.FonsGrafic(tp.Quadricula("#ff0000", 40, 50))
+        grafic = tp.FonsGrafic(tp.Pauta("#ff0000", 40, 50))
         self.assertEqual(temes.fons_grafic(), grafic)
         self.assertEqual(tp.llegeix_fitxer(self.f.carpeta_temes / "tema-nit.json").grafic, grafic)
         # La línia de y = 39 és la mateixa al marge i a la columna, i no es mou en desplaçar-se.
@@ -3137,6 +3137,41 @@ class TemesPropis(BaseFinestra):
         self.assertEqual(self.color_a(10, 39), self.fons())
         self.assertFalse(self.f.accions["fons_grafic"].isEnabled())
 
+    def test_pautes(self):
+        from PySide6.QtCore import QSize
+        from PySide6.QtGui import QColor
+        from noto.nucli import temes_propis as tp
+        from noto.ui import fons
+        from noto.ui.temes_propis import NOMS_PAUTES
+        self.assertEqual(set(fons._PAUTES), set(tp.PAUTES))
+        self.assertEqual(set(NOMS_PAUTES), set(tp.PAUTES))
+        vistes = set()
+        for tipus in tp.PAUTES:
+            for mida in (tp.PAS_MINIM, 25, tp.PAS_MAXIM):
+                for densitat in (1, 1.25, 2):
+                    imatge = fons.pinta(QSize(300, 200), densitat, QColor("#ffffff"), tp.FonsGrafic(
+                        tp.Pauta("#000000", mida, 50, tipus))).toImage()
+                    self.assertEqual(imatge.width(), 300 * densitat)
+                    colors = {imatge.pixelColor(x, y).name() for x in range(imatge.width())
+                              for y in range(0, imatge.height(), 1 if densitat == 1 else 7)}
+                    if densitat == 1:
+                        self.assertGreater(len(colors), 1, (tipus, mida))  # hi ha dibuix
+                        self.assertIn("#ffffff", colors, (tipus, mida))  # i no ho tapa tot
+                    if (mida, densitat) == (25, 1):
+                        vistes.add(bytes(imatge.constBits()))
+        self.assertEqual(len(vistes), len(tp.PAUTES))  # cada una és diferent
+
+        def fes(d):
+            d.tria("sepia")
+            d.duplica()
+            self.assertFalse(d.tipus_pauta.isEnabled())
+            d.parts["pauta"].click()
+            d.tipus_pauta.setCurrentIndex(d.tipus_pauta.findData("verjurat"))
+            self.assertEqual(self.f.editor._grafic.pauta.tipus, "verjurat")
+            d._canvia_nom("Paper")
+        self.edita(fes)
+        self.assertEqual(tp.llegeix_fitxer(self.f.carpeta_temes / "tema-paper.json").grafic.pauta.tipus, "verjurat")
+
     def test_desplacar_se_repinta_tot_el_fons(self):
         """Qt mou els píxels en desplaçar-se: sense repintar-ho tot, el fons aniria amb el text."""
         from unittest import mock
@@ -3149,7 +3184,7 @@ class TemesPropis(BaseFinestra):
         self.addCleanup(ed.document().setModified, False)
         self.f.show()
         self.addCleanup(self.f.hide)
-        with mock.patch("noto.ui.temes.fons_grafic", lambda: tp.FonsGrafic(tp.Quadricula("#ff0000"))):
+        with mock.patch("noto.ui.temes.fons_grafic", lambda: tp.FonsGrafic(tp.Pauta("#ff0000"))):
             ed.colors_canviats()
             ed.verticalScrollBar().setValue(0)
             self.app.processEvents()

@@ -61,21 +61,35 @@ class TemesPropis(unittest.TestCase):
         self.assertFalse(llis.grafic)
         self.assertNotIn("fons_grafic", json.loads(tp.exporta(llis)))
         self.assertEqual(tp.importa(tp.exporta(llis)), llis)
-        q, r = tp.Quadricula("#2b3e62", 30, 45), tp.Resplendor("#5ec4d6", 17)
+        q, r = tp.Pauta("#2b3e62", 30, 45, "verjurat"), tp.Resplendor("#5ec4d6", 17)
         for grafic in (tp.FonsGrafic(q), tp.FonsGrafic(None, r), tp.FonsGrafic(q, r)):
             tema = tp.Tema("Nit", COLORS, {}, grafic)
             self.assertTrue(tema.grafic)
             self.assertEqual(tp.importa(tp.exporta(tema)), tema)
 
     def test_un_fons_grafic_mal_escrit_no_fa_perdre_el_tema(self):
-        for dolent in (3, None, [], {}, {"quadricula": 1}, {"quadricula": {"mida": 20}},
+        for dolent in (3, None, [], {}, {"pauta": 1}, {"pauta": {"mida": 20}},
                        {"resplendor": {"color": "red"}}):
             self.assertEqual(tp.importa(self.text(fons_grafic=dolent)), tp.Tema("Nit", COLORS), dolent)
         tema = tp.importa(self.text(fons_grafic={
-            "quadricula": {"color": "#ABCDEF", "mida": 0, "intensitat": float("inf")},
+            "pauta": {"color": "#ABCDEF", "mida": 0, "tipus": ["x"], "intensitat": float("inf")},
             "resplendor": {"color": "#abcdef", "intensitat": float("nan")}}))
         self.assertEqual(tema.grafic, tp.FonsGrafic(
-            tp.Quadricula("#abcdef", tp.PAS_MINIM, tp.INTENSITAT_MAXIMA), tp.Resplendor("#abcdef", tp.INTENSITAT)))
+            tp.Pauta("#abcdef", tp.PAS_MINIM, tp.INTENSITAT_MAXIMA), tp.Resplendor("#abcdef", tp.INTENSITAT)))
+
+    def test_la_quadricula_de_la_0_23_4(self):
+        tema = tp.importa(self.text(fons_grafic={"quadricula": {"color": "#abcdef", "mida": 30, "intensitat": 20}}))
+        self.assertEqual(tema.grafic, tp.FonsGrafic(tp.Pauta("#abcdef", 30, 20, tp.QUADRICULA)))
+
+    def test_els_temes_del_repositori(self):
+        """Els de `temes/obsidian/`: tots s'importen, es llegeixen bé i tenen un nom diferent."""
+        carpeta = Path(__file__).resolve().parents[1] / "temes" / "obsidian"
+        temes, dolents = tp.llegeix_carpeta(carpeta)
+        self.assertEqual(dolents, [])
+        self.assertGreater(len(temes), 40)
+        self.assertEqual(len({t.nom for t in temes.values()}), len(temes))
+        for tema in temes.values():
+            self.assertEqual(tp.poc_contrast(tema.colors, tema.grafic), [], tema.nom)
 
     def test_contrast_amb_resplendor(self):
         colors = {**COLORS, "text": "#808080"}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Atom fosc",
+  "colors": {
+    "fons": "#272b34",
+    "text": "#dcddde",
+    "fons_panells": "#20242b",
+    "text_panells": "#8a8a8a",
+    "seleccio": "#1f3a5d",
+    "text_seleccio": "#dcddde",
+    "enllac": "#61afef"
+  },
+  "editor": {
+    "titol": "#dcddde",
+    "negreta": "#dcddde",
+    "cursiva": "#dcddde",
+    "signe": "#636873",
+    "yaml": "#636873",
+    "yaml_clau": "#888888",
+    "comentari": "#636873",
+    "codi": "#dcddde",
+    "adreca": "#636873",
+    "etiqueta": "#e5c07b",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#7d801f",
+    "ressalt_text": "#000000",
+    "vermell": "#fb464c"
+  }
+}

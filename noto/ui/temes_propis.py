@@ -16,6 +16,7 @@ from PySide6.QtCore import QLocale, QStandardPaths, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QColorDialog,
+    QComboBox,
     QCheckBox,
     QDialog,
     QDialogButtonBox,
@@ -43,7 +44,11 @@ NOMS_COLORS = {
     "fons_panells": N_("Fons dels panells i els menús:"), "text_panells": N_("Text dels panells i els menús:"),
     "seleccio": N_("Selecció:"), "text_seleccio": N_("Text seleccionat:"), "enllac": N_("Enllaços i escenes:"),
 }
-PARTS_FONS = {"quadricula": N_("&Quadrícula"), "resplendor": N_("&Resplendor a dalt")}
+NOMS_PAUTES = {
+    "quadricula": N_("Quadrícula"), "punts": N_("Punts"), "creus": N_("Creus"), "ratlles": N_("Ratlles"),
+    "seyes": N_("Quadern francès (Seyès)"), "isometrica": N_("Isomètrica"), "verjurat": N_("Paper verjurat"),
+}
+PARTS_FONS = {"pauta": N_("&Pauta"), "resplendor": N_("&Resplendor a dalt")}
 AVISOS = {
     ("text", "fons"): N_("el text de l'editor"),
     ("text_panells", "fons_panells"): N_("el text dels panells"),
@@ -68,7 +73,7 @@ class DialegTemes(QDialog):
         # El fons i els colors del ressaltat que tenia cada tema: van junts (`posa_color`).
         self._ressaltat = {codi: (t.colors["fons"], t.editor) for codi, t in self._propis.items()}
         # Les parts del fons que s'han desmarcat: si es tornen a marcar, tornen com eren.
-        self._parts_tretes: dict[tuple[str, str], tp.Quadricula | tp.Resplendor] = {}
+        self._parts_tretes: dict[tuple[str, str], tp.Pauta | tp.Resplendor] = {}
         self._nous = 0
 
         self.llista = QListWidget()
@@ -136,7 +141,7 @@ class DialegTemes(QDialog):
             avis.setTextFormat(Qt.TextFormat.PlainText)
             disposicio.addWidget(avis)
         disposicio.addWidget(self.botons)
-        self.resize(760, 560)
+        self.resize(760, 590)
 
         self._omple(actual if temes.existeix(actual) else temes.SISTEMA)
         self._mostra()
@@ -164,8 +169,8 @@ class DialegTemes(QDialog):
             intensitat = QSpinBox(suffix=" %", toolTip=_("Intensitat"))
             intensitat.setRange(tp.INTENSITAT_MINIMA, tp.INTENSITAT_MAXIMA)
             nombres = [("intensitat", intensitat)]
-            if part == "quadricula":
-                mida = QSpinBox(suffix=" px", toolTip=_("Distància entre les línies"))
+            if part == "pauta":
+                mida = QSpinBox(suffix=" px", toolTip=_("Mida del dibuix"))
                 mida.setRange(tp.PAS_MINIM, tp.PAS_MAXIM)
                 nombres.append(("mida", mida))
             for camp, giny in nombres:
@@ -175,6 +180,14 @@ class DialegTemes(QDialog):
                 fila.addWidget(giny)
             fila.addStretch(1)
             formulari.addRow(casella, fila)
+            if part == "pauta":
+                self.tipus_pauta = QComboBox()
+                self.tipus_pauta.setAccessibleName(_("Dibuix de la pauta"))
+                for tipus in tp.PAUTES:
+                    self.tipus_pauta.addItem(_(NOMS_PAUTES[tipus]), tipus)
+                self.tipus_pauta.currentIndexChanged.connect(
+                    lambda _i: self.canvia_part("pauta", tipus=self.tipus_pauta.currentData()))
+                formulari.addRow("", self.tipus_pauta)
 
     # -- la llista
 
@@ -231,6 +244,11 @@ class DialegTemes(QDialog):
 
     def _mostra_fons_grafic(self) -> None:
         tema = self.tema()
+        pauta = tema.grafic.pauta if tema is not None else None
+        self.tipus_pauta.setEnabled(pauta is not None)
+        self.tipus_pauta.blockSignals(True)
+        self.tipus_pauta.setCurrentIndex(tp.PAUTES.index(pauta.tipus) if pauta is not None else 0)
+        self.tipus_pauta.blockSignals(False)
         for part, casella in self.parts.items():
             valor = getattr(tema.grafic, part) if tema is not None else None
             casella.setEnabled(tema is not None)
@@ -308,7 +326,7 @@ class DialegTemes(QDialog):
             return
         # La primera vegada, colors del mateix tema, que hi van bé sempre.
         nova = self._parts_tretes.get((codi, part)) or (
-            tp.Quadricula(tema.colors["text"]) if part == "quadricula" else tp.Resplendor(tema.colors["enllac"]))
+            tp.Pauta(tema.colors["text"]) if part == "pauta" else tp.Resplendor(tema.colors["enllac"]))
         self._canvia_fons(part, nova)
 
     def canvia_part(self, part: str, **canvis) -> None:
@@ -325,7 +343,7 @@ class DialegTemes(QDialog):
         if color is not None:
             self.canvia_part(part, color=color.name())
 
-    def _canvia_fons(self, part: str, valor: tp.Quadricula | tp.Resplendor | None) -> None:
+    def _canvia_fons(self, part: str, valor: tp.Pauta | tp.Resplendor | None) -> None:
         tema = self.tema()
         self._propis[self.triat()] = replace(tema, grafic=replace(tema.grafic, **{part: valor}))
         self._mostra_colors()

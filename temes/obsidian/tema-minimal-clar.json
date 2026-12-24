@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Minimal clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#0f0f0f",
+    "fons_panells": "#f5f5f5",
+    "text_panells": "#707070",
+    "seleccio": "#e3eff6",
+    "text_seleccio": "#0f0f0f",
+    "enllac": "#6a8695"
+  },
+  "editor": {
+    "titol": "#0f0f0f",
+    "negreta": "#0f0f0f",
+    "cursiva": "#0f0f0f",
+    "signe": "#a3a3a3",
+    "yaml": "#a3a3a3",
+    "yaml_clau": "#757575",
+    "comentari": "#a3a3a3",
+    "codi": "#0f0f0f",
+    "adreca": "#a3a3a3",
+    "etiqueta": "#757575",
+    "afegit": "#869b5d",
+    "tret": "#d04255",
+    "ressalt": "#fff07f",
+    "ressalt_text": "#0f0f0f",
+    "vermell": "#d04255"
+  }
+}

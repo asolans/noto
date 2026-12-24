@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Tokyo Night fosc",
+  "colors": {
+    "fons": "#1a1b26",
+    "text": "#c0caf5",
+    "fons_panells": "#16161e",
+    "text_panells": "#a9b1d6",
+    "seleccio": "#304070",
+    "text_seleccio": "#c0caf5",
+    "enllac": "#bb9af7"
+  },
+  "editor": {
+    "titol": "#ff757f",
+    "negreta": "#7dcfff",
+    "cursiva": "#7dcfff",
+    "signe": "#565f89",
+    "yaml": "#565f89",
+    "yaml_clau": "#a9b1d6",
+    "comentari": "#565f89",
+    "codi": "#c0caf5",
+    "adreca": "#565f89",
+    "etiqueta": "#bb9af7",
+    "afegit": "#9ece6a",
+    "tret": "#ff757f",
+    "ressalt": "#533c36",
+    "ressalt_text": "#c0caf5",
+    "vermell": "#ff757f"
+  }
+}

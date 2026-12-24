@@ -98,10 +98,11 @@ dels panells, els de la selecció i el dels enllaços; els altres es calculen.
 - *Exporta…* desa el tema en un fitxer `.json`, i *Importa…* n'afegeix un, per portar-lo a un altre
   ordinador o passar-lo a algú. Un tema només porta colors i, si en té, el fons gràfic.
 
-**Fons gràfic**, si en vols: al mateix diàleg, una *quadrícula* de línies fines i una *resplendor* a
-dalt, darrere del text de l'editor. Cada una es posa i es treu amb la seva casella, i se'n tria el
-color i la intensitat (i, de la quadrícula, la distància entre les línies). És fix: no es mou amb el
-text. *Visualitza → Fons gràfic del tema* l'amaga sense canviar el tema.
+**Fons gràfic**, si en vols: al mateix diàleg, una *pauta* i una *resplendor* a dalt, darrere del text
+de l'editor. Cada una es posa i es treu amb la seva casella, i se'n tria el color i la intensitat (i,
+de la pauta, la mida). La pauta pot ser una quadrícula, punts, creus, ratlles, un quadern francès
+(Seyès), una isomètrica o paper verjurat, el paper antic fet a mà. És fixa: no es mou amb el text ni
+s'hi alinea. *Visualitza → Fons gràfic del tema* l'amaga sense canviar el tema.
 
 Els temes són teus, no del projecte. Com qualsevol acció, un tema propi pot tenir drecera.
 

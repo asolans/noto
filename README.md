@@ -50,7 +50,7 @@ Estat: **beta** (versió 0.23.0). Fa tot el que diuen els principis del projecte
 
 - Paleta d'ordres (Ctrl+P) i salt ràpid a qualsevol document (Ctrl+O).
 - Totes les accions tenen drecera i es poden canviar; barra d'eines configurable.
-- Temes de colors, mida de lletra de la interfície i de l'editor.
+- Temes de colors propis, amb fons gràfic si es vol ([temes d'Obsidian per importar](temes/obsidian/)), mida de lletra de la interfície i de l'editor.
 - Composició: desar i restaurar el document, el panell de consulta i les mides dels panells.
 
 ## Instal·lació

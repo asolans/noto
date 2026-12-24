@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Everforest clar",
+  "colors": {
+    "fons": "#fdf6e3",
+    "text": "#5c6a72",
+    "fons_panells": "#f3efda",
+    "text_panells": "#646f63",
+    "seleccio": "#ddd1bb",
+    "text_seleccio": "#000000",
+    "enllac": "#6696a4"
+  },
+  "editor": {
+    "titol": "#f85552",
+    "negreta": "#5c6a72",
+    "cursiva": "#5c6a72",
+    "signe": "#939f91",
+    "yaml": "#939f91",
+    "yaml_clau": "#879686",
+    "comentari": "#939f91",
+    "codi": "#5c6a72",
+    "adreca": "#939f91",
+    "etiqueta": "#6696a4",
+    "afegit": "#849646",
+    "tret": "#f85552",
+    "ressalt": "#a4bb4a",
+    "ressalt_text": "#000000",
+    "vermell": "#f85552"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Obsidianite fosc",
+  "colors": {
+    "fons": "#100e17",
+    "text": "#bebebe",
+    "fons_panells": "#191621",
+    "text_panells": "#b3b3b3",
+    "seleccio": "#0f2f3c",
+    "text_seleccio": "#bebebe",
+    "enllac": "#0fb6d6"
+  },
+  "editor": {
+    "titol": "#0fb6d6",
+    "negreta": "#7aa2f7",
+    "cursiva": "#bb9af7",
+    "signe": "#7aa2f7",
+    "yaml": "#7aa2f7",
+    "yaml_clau": "#b3b3b3",
+    "comentari": "#7aa2f7",
+    "codi": "#0ebfe1",
+    "adreca": "#7aa2f7",
+    "etiqueta": "#0fb6d6",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#492138",
+    "ressalt_text": "#ffffff",
+    "vermell": "#fb464c"
+  }
+}

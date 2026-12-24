@@ -94,7 +94,7 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     finestra.editor.posa_numeros_linia(False)
 
     # El fons gràfic del tema (§33): escriure i desplaçar-se, amb el fons i sense.
-    grafic = temes_propis.FonsGrafic(temes_propis.Quadricula("#2b3e62"), temes_propis.Resplendor("#5ec4d6"))
+    grafic = temes_propis.FonsGrafic(temes_propis.Pauta("#2b3e62"), temes_propis.Resplendor("#5ec4d6"))
     abans, barra = temes.fons_grafic, editor.verticalScrollBar()
     lloc = barra.value()
     for etiqueta_, valor in (("sense fons gràfic", abans()), ("amb fons gràfic", grafic)):

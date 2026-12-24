@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Shimmering Focus fosc",
+  "colors": {
+    "fons": "#1a1c23",
+    "text": "#c3c8df",
+    "fons_panells": "#1c1e26",
+    "text_panells": "#b0b3c4",
+    "seleccio": "#1a3d45",
+    "text_seleccio": "#c3c8df",
+    "enllac": "#18c1cd"
+  },
+  "editor": {
+    "titol": "#8c96d9",
+    "negreta": "#ed5aa8",
+    "cursiva": "#ed5aa8",
+    "signe": "#575c75",
+    "yaml": "#575c75",
+    "yaml_clau": "#b0b3c4",
+    "comentari": "#575c75",
+    "codi": "#da975d",
+    "adreca": "#575c75",
+    "etiqueta": "#da975d",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#5c511b",
+    "ressalt_text": "#c3c8df",
+    "vermell": "#fb464c"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Gruvbox clar",
+  "colors": {
+    "fons": "#f9f5d7",
+    "text": "#282828",
+    "fons_panells": "#ebdbb2",
+    "text_panells": "#504945",
+    "seleccio": "#dd7867",
+    "text_seleccio": "#282828",
+    "enllac": "#d65d0e"
+  },
+  "editor": {
+    "titol": "#cc241d",
+    "negreta": "#b68422",
+    "cursiva": "#b68422",
+    "signe": "#665c54",
+    "yaml": "#665c54",
+    "yaml_clau": "#504945",
+    "comentari": "#665c54",
+    "codi": "#759287",
+    "adreca": "#665c54",
+    "etiqueta": "#669968",
+    "afegit": "#92911b",
+    "tret": "#cc241d",
+    "ressalt": "#fabd2f",
+    "ressalt_text": "#282828",
+    "vermell": "#cc241d"
+  }
+}

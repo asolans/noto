@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Cupertino fosc",
+  "colors": {
+    "fons": "#1d1d20",
+    "text": "#ffffff",
+    "fons_panells": "#2e2e32",
+    "text_panells": "#d2d2d2",
+    "seleccio": "#413166",
+    "text_seleccio": "#ffffff",
+    "enllac": "#a68af9"
+  },
+  "editor": {
+    "titol": "#ffffff",
+    "negreta": "#ffffff",
+    "cursiva": "#ffffff",
+    "signe": "#99999b",
+    "yaml": "#99999b",
+    "yaml_clau": "#d2d2d2",
+    "comentari": "#99999b",
+    "codi": "#c9d1d9",
+    "adreca": "#99999b",
+    "etiqueta": "#a68af9",
+    "afegit": "#26a269",
+    "tret": "#e01b24",
+    "ressalt": "#5e4f1b",
+    "ressalt_text": "#ffffff",
+    "vermell": "#e01b24"
+  }
+}

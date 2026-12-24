@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Shimmering Focus clar",
+  "colors": {
+    "fons": "#fbfcfd",
+    "text": "#1f295c",
+    "fons_panells": "#e8e8ed",
+    "text_panells": "#434a70",
+    "seleccio": "#cde8ea",
+    "text_seleccio": "#1f295c",
+    "enllac": "#1396a0"
+  },
+  "editor": {
+    "titol": "#5460ab",
+    "negreta": "#dc388f",
+    "cursiva": "#dc388f",
+    "signe": "#969dc0",
+    "yaml": "#969dc0",
+    "yaml_clau": "#434a70",
+    "comentari": "#969dc0",
+    "codi": "#c67e3f",
+    "adreca": "#969dc0",
+    "etiqueta": "#c67e3f",
+    "afegit": "#0ba950",
+    "tret": "#e93147",
+    "ressalt": "#f9f0c5",
+    "ressalt_text": "#1f295c",
+    "vermell": "#e93147"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Border clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#1d1d20",
+    "fons_panells": "#ffffff",
+    "text_panells": "#545664",
+    "seleccio": "#e0e4ff",
+    "text_seleccio": "#1d1d20",
+    "enllac": "#6279fd"
+  },
+  "editor": {
+    "titol": "#1d1d20",
+    "negreta": "#dd2c38",
+    "cursiva": "#de7417",
+    "signe": "#989bae",
+    "yaml": "#989bae",
+    "yaml_clau": "#545664",
+    "comentari": "#989bae",
+    "codi": "#dd1399",
+    "adreca": "#989bae",
+    "etiqueta": "#6279fd",
+    "afegit": "#1da51d",
+    "tret": "#dd2c38",
+    "ressalt": "#ffec99",
+    "ressalt_text": "#1d1d20",
+    "vermell": "#dd2c38"
+  }
+}

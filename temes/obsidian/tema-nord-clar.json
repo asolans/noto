@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Nord clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#434c5e",
+    "fons_panells": "#eceff4",
+    "text_panells": "#3b4252",
+    "seleccio": "#d9a0a6",
+    "text_seleccio": "#000000",
+    "enllac": "#c8836f"
+  },
+  "editor": {
+    "titol": "#bf616a",
+    "negreta": "#859b7e",
+    "cursiva": "#859b7e",
+    "signe": "#2e3440",
+    "yaml": "#2e3440",
+    "yaml_clau": "#3b4252",
+    "comentari": "#2e3440",
+    "codi": "#729bac",
+    "adreca": "#2e3440",
+    "etiqueta": "#4c566a",
+    "afegit": "#859b7e",
+    "tret": "#bf616a",
+    "ressalt": "#ebcb8b",
+    "ressalt_text": "#2e3440",
+    "vermell": "#bf616a"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Things fosc",
+  "colors": {
+    "fons": "#1c2127",
+    "text": "#dadada",
+    "fons_panells": "#181c20",
+    "text_panells": "#bec6cf",
+    "seleccio": "#283c57",
+    "text_seleccio": "#dadada",
+    "enllac": "#79a9ec"
+  },
+  "editor": {
+    "titol": "#dadada",
+    "negreta": "#ff82b2",
+    "cursiva": "#ff82b2",
+    "signe": "#5d6d7e",
+    "yaml": "#5d6d7e",
+    "yaml_clau": "#bec6cf",
+    "comentari": "#5d6d7e",
+    "codi": "#dadada",
+    "adreca": "#5d6d7e",
+    "etiqueta": "#ffffff",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#776717",
+    "ressalt_text": "#ffffff",
+    "vermell": "#fb464c"
+  }
+}

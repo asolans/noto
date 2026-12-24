@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Dracula fosc",
+  "colors": {
+    "fons": "#282a36",
+    "text": "#f8f8f2",
+    "fons_panells": "#20212b",
+    "text_panells": "#bababa",
+    "seleccio": "#335e48",
+    "text_seleccio": "#f8f8f2",
+    "enllac": "#3ff96e"
+  },
+  "editor": {
+    "titol": "#bd93f9",
+    "negreta": "#ffb86c",
+    "cursiva": "#50fa7b",
+    "signe": "#676767",
+    "yaml": "#676767",
+    "yaml_clau": "#bababa",
+    "comentari": "#676767",
+    "codi": "#f8f8f2",
+    "adreca": "#676767",
+    "etiqueta": "#50fa7b",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#f1fa8c",
+    "ressalt_text": "#282a36",
+    "vermell": "#fb464c"
+  }
+}

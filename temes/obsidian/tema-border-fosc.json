@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Border fosc",
+  "colors": {
+    "fons": "#27282e",
+    "text": "#d3d5de",
+    "fons_panells": "#27282e",
+    "text_panells": "#b8bac7",
+    "seleccio": "#44496a",
+    "text_seleccio": "#d3d5de",
+    "enllac": "#909cd0"
+  },
+  "editor": {
+    "titol": "#d3d5de",
+    "negreta": "#ff7881",
+    "cursiva": "#fbbb83",
+    "signe": "#74778b",
+    "yaml": "#74778b",
+    "yaml_clau": "#b8bac7",
+    "comentari": "#74778b",
+    "codi": "#f2b6de",
+    "adreca": "#74778b",
+    "etiqueta": "#909cd0",
+    "afegit": "#7cd37c",
+    "tret": "#ff7881",
+    "ressalt": "#7d6b1c",
+    "ressalt_text": "#ffffff",
+    "vermell": "#ff7881"
+  }
+}

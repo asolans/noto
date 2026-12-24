@@ -1,0 +1,42 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Deep Space Observatory",
+  "colors": {
+    "fons": "#0b1424",
+    "text": "#d6dfee",
+    "fons_panells": "#080f1c",
+    "text_panells": "#93a2bf",
+    "seleccio": "#1f3e4f",
+    "text_seleccio": "#d6dfee",
+    "enllac": "#5ec4d6"
+  },
+  "editor": {
+    "titol": "#d6dfee",
+    "negreta": "#d6dfee",
+    "cursiva": "#d6dfee",
+    "signe": "#5c6b8b",
+    "yaml": "#5c6b8b",
+    "yaml_clau": "#93a2bf",
+    "comentari": "#5c6b8b",
+    "codi": "#d6dfee",
+    "adreca": "#5c6b8b",
+    "etiqueta": "#c3b5f6",
+    "afegit": "#5ed3a0",
+    "tret": "#ee7885",
+    "ressalt": "#1d3b4b",
+    "vermell": "#ee7885"
+  },
+  "fons_grafic": {
+    "pauta": {
+      "color": "#2b3e62",
+      "mida": 24,
+      "intensitat": 45,
+      "tipus": "quadricula"
+    },
+    "resplendor": {
+      "color": "#5ec4d6",
+      "intensitat": 17
+    }
+  }
+}

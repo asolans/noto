@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Wasp fosc",
+  "colors": {
+    "fons": "#242424",
+    "text": "#faf2d6",
+    "fons_panells": "#191919",
+    "text_panells": "#bdae93",
+    "seleccio": "#f8c537",
+    "text_seleccio": "#000000",
+    "enllac": "#f8c537"
+  },
+  "editor": {
+    "titol": "#f8c537",
+    "negreta": "#faf2d6",
+    "cursiva": "#faf2d6",
+    "signe": "#bdae93",
+    "yaml": "#bdae93",
+    "yaml_clau": "#bdae93",
+    "comentari": "#bdae93",
+    "codi": "#faf2d6",
+    "adreca": "#bdae93",
+    "etiqueta": "#f8c537",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#640211",
+    "ressalt_text": "#faf2d6",
+    "vermell": "#fb464c"
+  }
+}

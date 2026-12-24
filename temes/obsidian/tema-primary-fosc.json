@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Primary fosc",
+  "colors": {
+    "fons": "#2e261f",
+    "text": "#d7c0a3",
+    "fons_panells": "#26211c",
+    "text_panells": "#ab916d",
+    "seleccio": "#3e3329",
+    "text_seleccio": "#d7c0a3",
+    "enllac": "#e5aa1f"
+  },
+  "editor": {
+    "titol": "#ebdac6",
+    "negreta": "#f35044",
+    "cursiva": "#4db2d1",
+    "signe": "#917959",
+    "yaml": "#917959",
+    "yaml_clau": "#ab916d",
+    "comentari": "#917959",
+    "codi": "#f7685e",
+    "adreca": "#917959",
+    "etiqueta": "#4197b9",
+    "afegit": "#50c465",
+    "tret": "#c04e4e",
+    "ressalt": "#584319",
+    "ressalt_text": "#d7c0a3",
+    "vermell": "#c04e4e"
+  }
+}

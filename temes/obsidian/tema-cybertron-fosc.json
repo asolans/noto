@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Cybertron fosc",
+  "colors": {
+    "fons": "#2f3136",
+    "text": "#5dbcd2",
+    "fons_panells": "#141414",
+    "text_panells": "#aaaaaa",
+    "seleccio": "#164f92",
+    "text_seleccio": "#ffffff",
+    "enllac": "#d669bc"
+  },
+  "editor": {
+    "titol": "#c7c400",
+    "negreta": "#9e8aff",
+    "cursiva": "#bac04f",
+    "signe": "#999999",
+    "yaml": "#999999",
+    "yaml_clau": "#aaaaaa",
+    "comentari": "#999999",
+    "codi": "#aaaaaa",
+    "adreca": "#999999",
+    "etiqueta": "#d669bc",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#786a23",
+    "ressalt_text": "#ffffff",
+    "vermell": "#fb464c"
+  }
+}

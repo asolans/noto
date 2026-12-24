@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Solarized clar",
+  "colors": {
+    "fons": "#fdf6e3",
+    "text": "#5f747b",
+    "fons_panells": "#fdf6e3",
+    "text_panells": "#667375",
+    "seleccio": "#f3d4ba",
+    "text_seleccio": "#000000",
+    "enllac": "#268bd2"
+  },
+  "editor": {
+    "titol": "#2d9e96",
+    "negreta": "#657b83",
+    "cursiva": "#657b83",
+    "signe": "#92a0a0",
+    "yaml": "#92a0a0",
+    "yaml_clau": "#839496",
+    "comentari": "#92a0a0",
+    "codi": "#657b83",
+    "adreca": "#92a0a0",
+    "etiqueta": "#cb4b16",
+    "afegit": "#849802",
+    "tret": "#dc322f",
+    "ressalt": "#cb4b16",
+    "ressalt_text": "#ffffff",
+    "vermell": "#dc322f"
+  }
+}

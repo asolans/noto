@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Primary clar",
+  "colors": {
+    "fons": "#f8f5f1",
+    "text": "#593e22",
+    "fons_panells": "#eee7dd",
+    "text_panells": "#7b6242",
+    "seleccio": "#f2ebe3",
+    "text_seleccio": "#593e22",
+    "enllac": "#bb831b"
+  },
+  "editor": {
+    "titol": "#432e14",
+    "negreta": "#bf3f36",
+    "cursiva": "#22729b",
+    "signe": "#b29877",
+    "yaml": "#b29877",
+    "yaml_clau": "#836b49",
+    "comentari": "#b29877",
+    "codi": "#d4726a",
+    "adreca": "#b29877",
+    "etiqueta": "#22729b",
+    "afegit": "#509d6c",
+    "tret": "#cd4242",
+    "ressalt": "#f9e9c1",
+    "ressalt_text": "#593e22",
+    "vermell": "#cd4242"
+  }
+}

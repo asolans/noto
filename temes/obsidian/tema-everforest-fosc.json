@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Everforest fosc",
+  "colors": {
+    "fons": "#2f383e",
+    "text": "#d3c6aa",
+    "fons_panells": "#374247",
+    "text_panells": "#a3afa6",
+    "seleccio": "#525c62",
+    "text_seleccio": "#ffffff",
+    "enllac": "#569d79"
+  },
+  "editor": {
+    "titol": "#da6362",
+    "negreta": "#d3c6aa",
+    "cursiva": "#d3c6aa",
+    "signe": "#859289",
+    "yaml": "#859289",
+    "yaml_clau": "#9aa79d",
+    "comentari": "#859289",
+    "codi": "#d3c6aa",
+    "adreca": "#859289",
+    "etiqueta": "#569d79",
+    "afegit": "#a7c080",
+    "tret": "#e67e80",
+    "ressalt": "#404d44",
+    "ressalt_text": "#d3c6aa",
+    "vermell": "#e67e80"
+  }
+}

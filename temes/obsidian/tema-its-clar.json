@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "ITS clar",
+  "colors": {
+    "fons": "#f8fbff",
+    "text": "#30353a",
+    "fons_panells": "#f8fbff",
+    "text_panells": "#30353a",
+    "seleccio": "#f1d5d8",
+    "text_seleccio": "#30353a",
+    "enllac": "#5497cd"
+  },
+  "editor": {
+    "titol": "#c14343",
+    "negreta": "#30353a",
+    "cursiva": "#30353a",
+    "signe": "#4e5b6f",
+    "yaml": "#4e5b6f",
+    "yaml_clau": "#697580",
+    "comentari": "#4e5b6f",
+    "codi": "#ea4262",
+    "adreca": "#4e5b6f",
+    "etiqueta": "#8c9296",
+    "afegit": "#0da84b",
+    "tret": "#e93147",
+    "ressalt": "#f9c6c9",
+    "ressalt_text": "#30353a",
+    "vermell": "#e93147"
+  }
+}

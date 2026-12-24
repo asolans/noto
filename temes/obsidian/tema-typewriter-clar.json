@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Typewriter clar",
+  "colors": {
+    "fons": "#fcf5e4",
+    "text": "#262626",
+    "fons_panells": "#e4dcc8",
+    "text_panells": "#595959",
+    "seleccio": "#cde6ff",
+    "text_seleccio": "#262626",
+    "enllac": "#519d5c"
+  },
+  "editor": {
+    "titol": "#262626",
+    "negreta": "#262626",
+    "cursiva": "#262626",
+    "signe": "#9c9c9c",
+    "yaml": "#9c9c9c",
+    "yaml_clau": "#595959",
+    "comentari": "#9c9c9c",
+    "codi": "#6893b4",
+    "adreca": "#9c9c9c",
+    "etiqueta": "#519d5c",
+    "afegit": "#0ca448",
+    "tret": "#e93147",
+    "ressalt": "#feeb72",
+    "ressalt_text": "#262626",
+    "vermell": "#e93147"
+  }
+}

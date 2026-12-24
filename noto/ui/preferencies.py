@@ -68,7 +68,7 @@ class Preferencies:
     amaga_titols: bool = True  # els # dels títols, amagats fora de la línia del cursor (només la vista)
     amaga_format: bool = True  # ** * _ ==, amagats fora de la línia del cursor (només la vista)
     numeros_linia: bool = False  # el número de cada línia del fitxer, al marge esquerre
-    fons_grafic: bool = True  # la quadrícula i la resplendor de l'editor, si el tema en té
+    fons_grafic: bool = True  # la pauta i la resplendor de l'editor, si el tema en té
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -267,7 +267,7 @@ class DialegPreferencies(QDialog):
             "(la separació entre paràgrafs, la capçalera plegada) no en tenen."))
         f.addRow(self.numeros)
         self.fons_grafic = QCheckBox(_("Mostra el fons gràfic del tema, si en té"))
-        self.fons_grafic.setToolTip(_("La quadrícula i la resplendor que es posen a Visualitza → Temes → Edita els temes…"))
+        self.fons_grafic.setToolTip(_("La pauta i la resplendor que es posen a Visualitza → Temes → Edita els temes…"))
         f.addRow(self.fons_grafic)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))

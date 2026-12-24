@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Sanctum clar",
+  "colors": {
+    "fons": "#f4f4f0",
+    "text": "#161616",
+    "fons_panells": "#f4f4f0",
+    "text_panells": "#545151",
+    "seleccio": "#f5c09b",
+    "text_seleccio": "#161616",
+    "enllac": "#cb763c"
+  },
+  "editor": {
+    "titol": "#161616",
+    "negreta": "#161616",
+    "cursiva": "#161616",
+    "signe": "#9c9b98",
+    "yaml": "#9c9b98",
+    "yaml_clau": "#545151",
+    "comentari": "#9c9b98",
+    "codi": "#545151",
+    "adreca": "#9c9b98",
+    "etiqueta": "#cb763c",
+    "afegit": "#0aa246",
+    "tret": "#e93147",
+    "ressalt": "#f5ac77",
+    "ressalt_text": "#161616",
+    "vermell": "#e93147"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Cupertino clar",
+  "colors": {
+    "fons": "#ffffff",
+    "text": "#333338",
+    "fons_panells": "#ebebed",
+    "text_panells": "#5c5c60",
+    "seleccio": "#eae3fd",
+    "text_seleccio": "#333338",
+    "enllac": "#8a5cf5"
+  },
+  "editor": {
+    "titol": "#333338",
+    "negreta": "#333338",
+    "cursiva": "#333338",
+    "signe": "#858587",
+    "yaml": "#858587",
+    "yaml_clau": "#5c5c60",
+    "comentari": "#858587",
+    "codi": "#1f2328",
+    "adreca": "#858587",
+    "etiqueta": "#8a5cf5",
+    "afegit": "#2fa871",
+    "tret": "#ed333b",
+    "ressalt": "#fcf2c0",
+    "ressalt_text": "#333338",
+    "vermell": "#ed333b"
+  }
+}

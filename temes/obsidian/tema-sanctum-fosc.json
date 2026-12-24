@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Sanctum fosc",
+  "colors": {
+    "fons": "#161616",
+    "text": "#f4f4f0",
+    "fons_panells": "#161616",
+    "text_panells": "#c7c5c2",
+    "seleccio": "#3e583c",
+    "text_seleccio": "#f4f4f0",
+    "enllac": "#669961"
+  },
+  "editor": {
+    "titol": "#f4f4f0",
+    "negreta": "#f4f4f0",
+    "cursiva": "#f4f4f0",
+    "signe": "#706e6d",
+    "yaml": "#706e6d",
+    "yaml_clau": "#c7c5c2",
+    "comentari": "#706e6d",
+    "codi": "#c7c5c2",
+    "adreca": "#706e6d",
+    "etiqueta": "#669961",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#4f714b",
+    "ressalt_text": "#f4f4f0",
+    "vermell": "#fb464c"
+  }
+}

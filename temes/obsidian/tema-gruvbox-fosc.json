@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Gruvbox fosc",
+  "colors": {
+    "fons": "#282828",
+    "text": "#fbf1c7",
+    "fons_panells": "#1d2021",
+    "text_panells": "#d5c4a1",
+    "seleccio": "#8a2621",
+    "text_seleccio": "#fbf1c7",
+    "enllac": "#d65d0e"
+  },
+  "editor": {
+    "titol": "#d1382e",
+    "negreta": "#d79921",
+    "cursiva": "#d79921",
+    "signe": "#ebdbb2",
+    "yaml": "#ebdbb2",
+    "yaml_clau": "#d5c4a1",
+    "comentari": "#ebdbb2",
+    "codi": "#83a598",
+    "adreca": "#ebdbb2",
+    "etiqueta": "#8ec07c",
+    "afegit": "#98971a",
+    "tret": "#d1382e",
+    "ressalt": "#d79921",
+    "ressalt_text": "#1d2021",
+    "vermell": "#d1382e"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Willemstad fosc",
+  "colors": {
+    "fons": "#070707",
+    "text": "#f8f8f8",
+    "fons_panells": "#0f0f0f",
+    "text_panells": "#989898",
+    "seleccio": "#ffae00",
+    "text_seleccio": "#000000",
+    "enllac": "#00bf6f"
+  },
+  "editor": {
+    "titol": "#e1fdff",
+    "negreta": "#f8f8f8",
+    "cursiva": "#f8f8f8",
+    "signe": "#5d5d5d",
+    "yaml": "#5d5d5d",
+    "yaml_clau": "#989898",
+    "comentari": "#5d5d5d",
+    "codi": "#f8f8f8",
+    "adreca": "#5d5d5d",
+    "etiqueta": "#00bf6f",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#ffc300",
+    "ressalt_text": "#000000",
+    "vermell": "#fb464c"
+  }
+}

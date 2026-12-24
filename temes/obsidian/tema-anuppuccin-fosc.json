@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "AnuPpuccin fosc",
+  "colors": {
+    "fons": "#1e1e2e",
+    "text": "#c6d0f5",
+    "fons_panells": "#181825",
+    "text_panells": "#8e95b3",
+    "seleccio": "#413270",
+    "text_seleccio": "#c6d0f5",
+    "enllac": "#a68af9"
+  },
+  "editor": {
+    "titol": "#c6d0f5",
+    "negreta": "#c6d0f5",
+    "cursiva": "#c6d0f5",
+    "signe": "#a1a8c9",
+    "yaml": "#a1a8c9",
+    "yaml_clau": "#8e95b3",
+    "comentari": "#a1a8c9",
+    "codi": "#c6d0f5",
+    "adreca": "#a1a8c9",
+    "etiqueta": "#a68af9",
+    "afegit": "#a6e3a1",
+    "tret": "#f38ba8",
+    "ressalt": "#4a4548",
+    "ressalt_text": "#c6d0f5",
+    "vermell": "#f38ba8"
+  }
+}

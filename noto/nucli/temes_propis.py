@@ -31,8 +31,12 @@ CLAUS_EDITOR = ("titol", "negreta", "cursiva", "escena", "signe", "yaml", "yaml_
 PARELLES = (("text", "fons", 4.5), ("text_panells", "fons_panells", 4.5), ("text_seleccio", "seleccio", 3.0),
             ("enllac", "fons", 3.0))
 
-# El fons gràfic, facultatiu: el pas de la quadrícula, en píxels, i l'opacitat dels colors, en %.
+# El fons gràfic, facultatiu: el pas de la pauta, en píxels, i l'opacitat dels colors, en %.
 # Amb més de la meitat, el dibuix es menjaria el text.
+# «verjurat» és el paper fet a mà d'abans del segle XIX, amb la marca dels fils de la forma; «seyes»,
+# el dels quaderns francesos.
+QUADRICULA = "quadricula"
+PAUTES = (QUADRICULA, "punts", "creus", "ratlles", "seyes", "isometrica", "verjurat")
 PAS_MINIM, PAS_MAXIM, PAS = 8, 120, 24
 INTENSITAT_MINIMA, INTENSITAT_MAXIMA, INTENSITAT = 1, 50, 15
 
@@ -44,10 +48,11 @@ class NoEsUnTema(ValueError):
 
 
 @dataclass(frozen=True)
-class Quadricula:
+class Pauta:
     color: str
     mida: int = PAS
     intensitat: int = INTENSITAT
+    tipus: str = QUADRICULA  # un de `PAUTES`
 
 
 @dataclass(frozen=True)
@@ -59,11 +64,11 @@ class Resplendor:
 @dataclass(frozen=True)
 class FonsGrafic:
     """El que es dibuixa darrere del text de l'editor. Sense res, el fons és llis."""
-    quadricula: Quadricula | None = None
+    pauta: Pauta | None = None
     resplendor: Resplendor | None = None
 
     def __bool__(self) -> bool:
-        return self.quadricula is not None or self.resplendor is not None
+        return self.pauta is not None or self.resplendor is not None
 
 
 @dataclass(frozen=True)
@@ -154,7 +159,7 @@ def exporta(tema: Tema) -> str:
     if tema.editor:
         dades["editor"] = {c: tema.editor[c] for c in CLAUS_EDITOR if c in tema.editor}
     if tema.grafic:
-        dades["fons_grafic"] = {nom: asdict(part) for nom in ("quadricula", "resplendor")
+        dades["fons_grafic"] = {nom: asdict(part) for nom in ("pauta", "resplendor")
                                 if (part := getattr(tema.grafic, nom)) is not None}
     return json.dumps(dades, ensure_ascii=False, indent=2) + "\n"
 
@@ -167,15 +172,17 @@ def _nombre(valor: object, minim: int, maxim: int, defecte: int) -> int:
 
 def _llegeix_grafic(dades: object) -> FonsGrafic:
     """El fons gràfic d'un fitxer. Una part sense un color vàlid no hi és, i un nombre fora dels
-    límits s'hi ajusta: un dibuix mal escrit no ha de fer perdre el tema."""
+    límits s'hi ajusta, i una pauta que no es coneix és la quadrícula: un dibuix mal escrit no ha de fer perdre el tema."""
     dades = dades if isinstance(dades, dict) else {}
-    q, r = dades.get("quadricula"), dades.get("resplendor")
+    # `quadricula`: el nom de la pauta a la 0.23.4, quan no n'hi havia cap altra.
+    q, r = dades.get("pauta", dades.get("quadricula")), dades.get("resplendor")
 
     def intensitat(part: dict) -> int:
         return _nombre(part.get("intensitat"), INTENSITAT_MINIMA, INTENSITAT_MAXIMA, INTENSITAT)
 
     return FonsGrafic(
-        Quadricula(q["color"].lower(), _nombre(q.get("mida"), PAS_MINIM, PAS_MAXIM, PAS), intensitat(q))
+        Pauta(q["color"].lower(), _nombre(q.get("mida"), PAS_MINIM, PAS_MAXIM, PAS), intensitat(q),
+              q["tipus"] if q.get("tipus") in PAUTES else QUADRICULA)
         if isinstance(q, dict) and es_color(q.get("color")) else None,
         Resplendor(r["color"].lower(), intensitat(r))
         if isinstance(r, dict) and es_color(r.get("color")) else None)

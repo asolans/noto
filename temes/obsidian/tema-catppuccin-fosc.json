@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Catppuccin fosc",
+  "colors": {
+    "fons": "#1e1e2e",
+    "text": "#cdd6f4",
+    "fons_panells": "#181825",
+    "text_panells": "#a6adc8",
+    "seleccio": "#414356",
+    "text_seleccio": "#cdd6f4",
+    "enllac": "#89b4fa"
+  },
+  "editor": {
+    "titol": "#b4befe",
+    "negreta": "#74c7ec",
+    "cursiva": "#a6e3a1",
+    "signe": "#7f849c",
+    "yaml": "#7f849c",
+    "yaml_clau": "#a6adc8",
+    "comentari": "#7f849c",
+    "codi": "#cba6f7",
+    "adreca": "#7f849c",
+    "etiqueta": "#b4befe",
+    "afegit": "#a6e3a1",
+    "tret": "#f38ba8",
+    "ressalt": "#f5e0dc",
+    "ressalt_text": "#181825",
+    "vermell": "#f38ba8"
+  }
+}

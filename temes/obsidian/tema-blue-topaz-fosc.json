@@ -1,0 +1,31 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Blue Topaz fosc",
+  "colors": {
+    "fons": "#202020",
+    "text": "#c6c6c6",
+    "fons_panells": "#151515",
+    "text_panells": "#b3b3b3",
+    "seleccio": "#2a403f",
+    "text_seleccio": "#c6c6c6",
+    "enllac": "#2d82cd"
+  },
+  "editor": {
+    "titol": "#96c22e",
+    "negreta": "#e7e7e7",
+    "cursiva": "#a4ca8e",
+    "signe": "#797979",
+    "yaml": "#797979",
+    "yaml_clau": "#8a8a8a",
+    "comentari": "#797979",
+    "codi": "#d58000",
+    "adreca": "#797979",
+    "etiqueta": "#2d82cd",
+    "afegit": "#44cf6e",
+    "tret": "#fb464c",
+    "ressalt": "#59562e",
+    "ressalt_text": "#ffffff",
+    "vermell": "#fb464c"
+  }
+}
