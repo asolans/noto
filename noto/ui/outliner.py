@@ -33,6 +33,7 @@ from ..nucli import cronologia as cr
 from ..nucli import metadades as md
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
+from .camps import TriaEstat
 
 (COL_TITOL, COL_ESTAT, COL_POV, COL_LLOC, COL_DATA, COL_PERSONATGES, COL_SINOPSI,
  COL_PARAULES, COL_OBJECTIU, COL_TANCAT) = range(10)
@@ -152,8 +153,8 @@ class _Delegat(QStyledItemDelegate):
 
     def createEditor(self, pare, opcio, index):
         if index.column() == COL_ESTAT:
-            w = QComboBox(pare, editable=True)
-            w.addItems(["", *self.outliner.estats])
+            w = TriaEstat(pare)
+            w.setAutoFillBackground(True)  # no és editable: si no, a sota s'hi veuria la cel·la
             return w
         noms, titols = self.outliner.noms, self.outliner.titols
         if index.column() in (COL_POV, COL_LLOC):
@@ -180,13 +181,19 @@ class _Delegat(QStyledItemDelegate):
 
     def setEditorData(self, editor, index) -> None:
         propi = index.data(ROL_PROPI) or ""
-        if isinstance(editor, QComboBox):
+        if isinstance(editor, TriaEstat):
+            escena = index.siblingAtColumn(0).data(ROL_ESCENA) is not None
+            editor.posa(self.outliner.estats, propi, _("El del capítol") if escena else _("Sense estat"))
+        elif isinstance(editor, QComboBox):
             editor.setCurrentText(propi)
         else:
             editor.setText(propi)
 
     def setModelData(self, editor, model, index) -> None:
-        text = editor.currentText() if isinstance(editor, QComboBox) else editor.text()
+        if isinstance(editor, TriaEstat):
+            text = editor.valor()
+        else:
+            text = editor.currentText() if isinstance(editor, QComboBox) else editor.text()
         if text.strip() != (index.data(ROL_PROPI) or "").strip():
             self.outliner.edita(index, text)
 
@@ -292,7 +299,7 @@ class Outliner(QWidget):
             if not self.vista.isExpanded(self.filtre.mapFromSource(self.model.index(i, 0)))
         }
         self.projecte = projecte
-        self.estats = projecte.estats if projecte else []
+        self.estats = projecte.estats_per_triar if projecte else []
         grups = projecte.grups if projecte else {}
         self.noms = {
             grup: sorted({n for f in grups.get(grup, []) for n in (f.titol, *f.alies)}, key=str.casefold)

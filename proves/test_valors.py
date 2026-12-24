@@ -4,7 +4,7 @@ import unittest
 
 from noto.nucli.camps import de_capcalera
 from noto.nucli.capcalera import Capcalera
-from noto.nucli.valors import camp, proposa, text_per_escriure
+from noto.nucli.valors import camp, camp_escena, d_estats, proposa, text_per_escriure, tram_estat
 
 
 def nota(*linies):
@@ -77,6 +77,35 @@ class QuinsValors(unittest.TestCase):
     def test_el_que_s_escriu(self):
         self.assertEqual(text_per_escriure("per llegir"), " per llegir")
         self.assertEqual(text_per_escriure("a: b"), ' "a: b"')
+        self.assertEqual(text_per_escriure("no", escena=True), " no")  # el comentari no és YAML
+
+
+class Estats(unittest.TestCase):
+    """L'estat dels documents del projecte: de la seva llista."""
+
+    ESCENA = "<!-- pov: Neus; estat: a mitges; lloc: El pou -->"
+
+    def test_el_comentari_d_una_escena(self):
+        inici = self.ESCENA.index("a mitges")
+        c = camp_escena(self.ESCENA, inici + 3)
+        self.assertEqual((c.clau, c.escrit, c.valor, self.ESCENA[c.inici:c.fi]), ("estat", "a m", "a mitges", " a mitges"))
+        self.assertIsNone(camp_escena(self.ESCENA, inici - 8))  # la clau
+        self.assertIsNone(camp_escena("<!-- un comentari -->", 8))
+        buit = "<!-- estat: -->"
+        c = camp_escena(buit, buit.index(" -->"))
+        self.assertEqual((c.valor, c.inici, c.fi), ("", 11, 11))
+
+    def test_on_es_l_estat(self):
+        for linia, escena, valor in (("estat: final  # vist", False, "final"), ('estat: "a mitges"', False, "a mitges"),
+                                     (self.ESCENA, True, "a mitges")):
+            inici, fi, v = tram_estat(linia, escena)
+            self.assertEqual((v, linia[inici:fi].strip('"')), (valor, valor))
+        self.assertIsNone(tram_estat("estat:"))
+        self.assertIsNone(tram_estat("estats: [a, b]"))
+        self.assertIsNone(tram_estat("<!-- pov: Neus -->", True))
+
+    def test_en_l_ordre_del_projecte(self):
+        self.assertEqual([s.valor for s in d_estats(["revisat", "esborrany"])], ["revisat", "esborrany"])
 
 
 if __name__ == "__main__":

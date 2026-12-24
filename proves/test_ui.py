@@ -1864,11 +1864,101 @@ class PanellDeMetadades(BaseFinestra):
 
     def test_estat_amb_la_llista_del_projecte(self):
         w = self.p.c["estat"]
-        self.assertEqual([w.itemText(i) for i in range(w.count())], ["", "esborrany", "revisat", "final"])
+        self.assertFalse(w.isEditable())  # es tria: no s'hi escriu
+        self.assertEqual([w.itemText(i) for i in range(w.count())], ["Sense estat", "esborrany", "revisat", "final"])
         w.setCurrentIndex(3)
         w.activated.emit(3)
         self.assertIn("estat: final\n", self.c.cami.read_text(encoding="utf-8"))
         self.assertIn("estat final", self.f._items[id(self.c)].toolTip(0).replace(":", ""))
+        w.setCurrentIndex(0)
+        w.activated.emit(0)
+        self.assertNotIn("\nestat:", self.c.cami.read_text(encoding="utf-8").split("---")[1])
+
+    def test_un_estat_que_no_es_a_la_llista(self):
+        """Es conserva i es diu, i en triar-ne un altre deixa de sortir."""
+        w, avis = self.p.c["estat"], self.p.avisos[("capitol", "estat")]
+        self.assertFalse(avis.isVisibleTo(self.p))
+        self.f.aplica_metadada("capitol", "estat", "a mitges")
+        self.f.actualitza_panell()
+        self.assertEqual((w.valor(), w.currentText()), ("a mitges", "a mitges (no és a la llista)"))
+        self.assertTrue(avis.isVisibleTo(self.p))
+        obertes = []
+        self.f.demana_dades_projecte = lambda: obertes.append(1)
+        avis.linkActivated.emit("estats")
+        self.assertEqual(obertes, [1])
+        w.setCurrentIndex(1)
+        w.activated.emit(1)
+        self.assertIn("estat: esborrany\n", self.c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(w.count(), 4)
+        self.assertFalse(avis.isVisibleTo(self.p))
+
+    def test_l_estat_de_l_escena(self):
+        self.f.aplica_metadada("capitol", "estat", "revisat")
+        self.cursor_a("Duis aute")
+        w = self.p.e["estat"]
+        self.assertEqual((w.valor(), w.currentText()), ("", "El del capítol: revisat"))
+        w.setCurrentIndex(3)
+        w.activated.emit(3)
+        self.assertIn("estat: final -->", self.c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(w.valor(), "final")
+
+    def test_la_roda_no_canvia_l_estat(self):
+        from PySide6.QtCore import QPoint, QPointF
+        from PySide6.QtGui import QWheelEvent
+        w = self.p.c["estat"]
+        abans = w.valor()
+        for d in (120, -120):
+            QApplication.sendEvent(w, QWheelEvent(
+                QPointF(5, 5), QPointF(w.mapToGlobal(QPoint(5, 5))), QPoint(), QPoint(0, d), Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
+        self.assertEqual(w.valor(), abans)
+
+    def test_sense_llista_d_estats_els_de_fabrica(self):
+        self.f.projecte.capcalera.treu("estats")
+        self.f.actualitza_panell()
+        self.assertEqual(self.p.c["estat"].count(), 4)
+
+    # -- a l'editor (§6 quater)
+
+    def _subratllats(self):
+        """Els trossos subratllats de les línies amb un estat."""
+        trossos, bloc = [], self.f.editor.document().firstBlock()
+        while bloc.isValid():
+            if "estat:" in bloc.text():
+                trossos += [bloc.text()[r.start:r.start + r.length] for r in bloc.layout().formats()
+                            if r.format.underlineStyle() != r.format.UnderlineStyle.NoUnderline]
+            bloc = bloc.next()
+        return trossos
+
+    def test_l_editor_subratlla_l_estat_que_no_es_a_la_llista(self):
+        self.f.aplica_metadada("capitol", "estat", "final")
+        self.f.aplica_metadada(1, "estat", "revisat")
+        self.assertEqual(self._subratllats(), [])
+        self.f.aplica_metadada("capitol", "estat", "a mitges")
+        self.f.aplica_metadada(1, "estat", "un altre")
+        self.assertEqual(self._subratllats(), ["a mitges", "un altre"])
+        self.f.demana_dades_projecte = lambda: ({}, ["esborrany", "a mitges", "un altre", "final"], {})
+        self.assertTrue(self.f.dades_projecte())
+        self.assertEqual(self._subratllats(), [])
+
+    def test_l_editor_proposa_els_estats(self):
+        self.f.editor.posa_plega_capcalera(False)
+        self.f.aplica_metadada("capitol", "estat", "final")
+        self.f.aplica_metadada(1, "estat", "final")
+        e = self.f.editor
+        for abans, triat in (("\nestat: ", "estat: esborrany"), ("; estat: ", "; estat: esborrany -->")):
+            text = e.text_cru()
+            cursor = e.textCursor()
+            cursor.setPosition(text.index(abans) + len(abans))
+            e.setTextCursor(cursor)
+            self.assertTrue(e.obre_valors())
+            l = e.llista_suggeriments
+            self.assertEqual([l.item(i).text() or l.item(i).data(Qt.ItemDataRole.UserRole).nom
+                              for i in range(l.count())], ["esborrany", "revisat", "final"])
+            QTest.keyClick(e, Qt.Key.Key_Down)
+            QTest.keyClick(e, Qt.Key.Key_Return)
+            self.assertTrue(e.textCursor().block().text().endswith(triat), e.textCursor().block().text())
+        self.assertEqual(self.f.suggeriments_valor("pov", ""), ([], False))
 
     def test_valor_no_valid(self):
         abans = self.c.cami.read_bytes()
@@ -3432,6 +3522,22 @@ class OutlinerUI(BaseFinestra):
         self.assertIn("estat: revisat", self.f.editor.text_cru())
         self.f.editor.undo()
         self.assertIn("estat: final", self.f.editor.text_cru())
+
+    def test_delegat_de_l_estat(self):
+        delegat = self.ol.vista.itemDelegate()
+        c = self.capitol("10-lorem-ipsum.md")
+        for escena, buit in ((None, "Sense estat"), (1, "El del capítol")):
+            index = self.cel("10-lorem-ipsum.md", self.o.COL_ESTAT, escena=escena)
+            editor = delegat.createEditor(self.ol.vista, None, index)
+            delegat.setEditorData(editor, index)
+            self.assertFalse(editor.isEditable())
+            self.assertEqual(editor.itemText(0), buit)
+            abans = c.cami.read_bytes()
+            delegat.setModelData(editor, self.ol.filtre, index)  # sense triar res, no canvia
+            self.assertEqual(c.cami.read_bytes(), abans)
+            editor.setCurrentIndex(editor.findData("final"))
+            delegat.setModelData(editor, self.ol.filtre, index)
+        self.assertEqual(c.cami.read_text(encoding="utf-8").count("estat: final"), 2)
 
     def test_delegat_edita_el_valor_propi(self):
         from PySide6.QtWidgets import QComboBox

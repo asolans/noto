@@ -21,6 +21,7 @@ MANUSCRIT = "manuscrit"
 PLANTILLES = "plantilles"
 FITXER_PROJECTE = "projecte.md"
 DIARI = Path(".fabula") / "diari.csv"
+ESTATS_DE_FABRICA = ["esborrany", "revisat", "final"]  # els de Fàbula, sense `estats:`
 VALORS_SI = {"si"}  # Fàbula no accepta cap altre valor
 
 # Ordre dels grups a l'arbre i a les llistes: primer els de fàbrica i després la resta,
@@ -435,8 +436,13 @@ class Projecte:
     def estats(self) -> list[str]:
         return self.capcalera.llista("estats")
 
+    @property
+    def estats_per_triar(self) -> list[str]:
+        """Els estats que pot tenir un document: els de la llista o, sense `estats:`, els de Fàbula."""
+        return self.estats or list(ESTATS_DE_FABRICA)
+
     def estat_conegut(self, estat: str | None) -> bool:
-        return estat is None or estat in self.estats
+        return estat is None or estat in self.estats_per_triar
 
     @property
     def paraules(self) -> int:

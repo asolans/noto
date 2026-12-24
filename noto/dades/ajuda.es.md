@@ -119,6 +119,11 @@ confirmarlo y con una copia de cada archivo en `.versions/`. Quitar un estado de
 no cambia ningún archivo: lo que lo usaba lo conserva y se muestra como desconocido. La
 lista no puede quedar vacía. Fàbula hace lo mismo con la tecla D.
 
+El estado de un capítulo o de una escena se elige de esta lista, en el panel de metadatos y en
+el outliner. En la cabecera (o en la línea de comentario de la escena), un clic en `estat:`
+muestra los estados para elegir; uno que no está en la lista queda subrayado, y el panel lo
+dice. Para usar uno nuevo, primero se añade aquí.
+
 Un documento puede tener otro idioma para el corrector: lo dice el botón de la barra de estado
 (`ca`, `es`…). Un clic (o Mayús+F7) pasa al idioma siguiente de los que tienen diccionario
 (`ca` es el catalán de Cataluña; `es`, el castellano de España) y lo escribe en la cabecera del

@@ -21,6 +21,7 @@ from .escenes import analitza
 from .etiquetes import CLAUS_CAPCALERA as CLAUS_ETIQUETES
 from .noms import nom_lliure, ordre_natural, slug, treu_prefix
 from .projecte import (
+    ESTATS_DE_FABRICA,
     FITXER_PROJECTE,
     MANUSCRIT,
     ORDRE_GRUPS,
@@ -37,7 +38,6 @@ PAS = 10  # en reordenar, 10-, 20-, 30-…
 GRUPS_DE_FABRICA = ORDRE_GRUPS
 # Les carpetes d'un projecte nou: les mateixes que crea Fàbula. `idees/` es crea amb la primera idea.
 CARPETES_PROJECTE_NOU = ("personatges", "llocs", "notes", "recerca")
-ESTATS_DE_FABRICA = ["esborrany", "revisat", "final"]  # els de Fàbula, sense `estats:`
 # Els estats d'un projecte nou, en l'idioma del projecte (P12): són dades, no interfície.
 ESTATS_PER_IDIOMA = {"ca": ESTATS_DE_FABRICA, "es": ["borrador", "revisado", "final"]}
 # El títol del primer capítol d'un projecte nou, també en l'idioma del projecte.

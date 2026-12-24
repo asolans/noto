@@ -1136,6 +1136,11 @@ msgstr "Solo el mes y el año"
 msgid "Només l'any"
 msgstr "Solo el año"
 
+#: noto/ui/camps.py noto/ui/finestra.py
+#, python-brace-format
+msgid "{} (no és a la llista)"
+msgstr "{} (no está en la lista)"
+
 #: noto/ui/camps.py
 msgid "Tria la data al calendari"
 msgstr "Elige la fecha en el calendario"
@@ -4914,18 +4919,13 @@ msgstr "La búsqueda es en todo el vault, no solo en la carpeta «{}»."
 msgid "&Estat"
 msgstr "&Estado"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/metadades.py noto/ui/outliner.py
 msgid "Sense estat"
 msgstr "Sin estado"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/outliner.py
 msgid "El del capítol"
 msgstr "El del capítulo"
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "{} (no és a la llista)"
-msgstr "{} (no está en la lista)"
 
 #: noto/ui/finestra.py
 msgid "Edita el &POV…"
@@ -5613,6 +5613,11 @@ msgid "«{nom}» no té fitxa. <a href=\"{href}\">Crea-la</a>"
 msgstr "«{nom}» no tiene ficha. <a href=\"{href}\">Créala</a>"
 
 #: noto/ui/metadades.py
+#, python-brace-format
+msgid "«{nom}» no és a la llista d'estats del projecte. <a href=\"estats\">Edita la llista…</a>"
+msgstr "«{nom}» no está en la lista de estados del proyecto. <a href=\"estats\">Editar la lista…</a>"
+
+#: noto/ui/metadades.py
 msgid "&Tancat"
 msgstr "&Cerrado"
 
@@ -5628,15 +5633,15 @@ msgstr "Pon el cursor dentro de una escena para ver y cambiar sus metadatos."
 msgid "Aquest capítol no té escenes. Les escenes comencen amb un títol ### (Projecte → Escena nova…)."
 msgstr "Este capítulo no tiene escenas. Las escenas empiezan con un título ### (Proyecto → Escena nueva…)."
 
-#: noto/ui/metadades.py noto/ui/outliner.py
-#, python-brace-format
-msgid "«{}» no és a la llista d'estats del projecte"
-msgstr "«{}» no está en la lista de estados del proyecto"
-
 #: noto/ui/metadades.py
 #, python-brace-format
 msgid "{} de {} paraules ({:.0f} %)"
 msgstr "{} de {} palabras ({:.0f} %)"
+
+#: noto/ui/metadades.py
+#, python-brace-format
+msgid "El del capítol: {}"
+msgstr "El del capítulo: {}"
 
 #: noto/ui/outliner.py noto/ui/taula.py
 msgid "Títol"
@@ -5703,6 +5708,11 @@ msgstr "No es una fecha: escríbela como 1657-10-01, 01/10/1657 o 1 de octubre d
 #, python-brace-format
 msgid "Escena de «{}»"
 msgstr "Escena de «{}»"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "«{}» no és a la llista d'estats del projecte"
+msgstr "«{}» no está en la lista de estados del proyecto"
 
 #: noto/ui/outliner.py
 #, python-brace-format

@@ -338,6 +338,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
         self.editor.suggeriments = self.suggeriments_enllac
         self.editor.suggeriments_valor = self.suggeriments_valor
+        self.editor.ressaltador.estat_desconegut = self._estat_desconegut
         self.editor.enllac_suggerit = self.enllac_suggerit
         self.editor.resol_imatge_md = lambda desti: self.imatge_markdown_de(desti, self.element)
         self.editor.menu_cerca = self.menu_cerca_web
@@ -367,6 +368,7 @@ class FinestraPrincipal(QMainWindow):
         self.panell.canvi.connect(self.aplica_metadada)
         self.panell.obre_tancat.connect(self._obre_tancat)
         self.panell.crea_fitxa.connect(self.crea_fitxa_del_panell)
+        self.panell.estats_demanats.connect(self.dades_projecte)
         self.panell.origen_demanat.connect(self._segueix_origen)
 
         # El lateral esquerre: l'arbre o, mentre es fa servir, la cerca a tot el projecte.
@@ -5430,7 +5432,7 @@ class FinestraPrincipal(QMainWindow):
             if QMessageBox.question(self, _("Canvi de nom d'estats"), text) != QMessageBox.StandardButton.Yes:
                 return False
             permis = bool(pla.tancats)
-        idioma_abans = self.projecte.idioma
+        idioma_abans, estats_abans = self.projecte.idioma, self.projecte.estats_per_triar
         try:
             canviats = dp.aplica(self.projecte, camps, estats, noms, permet_tancat=permis)
         except (OSError, ValueError, CapitolTancat, ConflicteExtern, gestio.CalDesar) as e:
@@ -5440,6 +5442,8 @@ class FinestraPrincipal(QMainWindow):
         if self.element in canviats:
             self._mostra_text(conserva_posicio=True)
             self.editor.document().setModified(False)
+        elif self.projecte.estats_per_triar != estats_abans:
+            self.editor.ressaltador.rehighlight()  # els estats que no són a la llista, subratllats
         if self.projecte.idioma != idioma_abans:
             self._diccionaris.clear()
             self.editor.posa_corrector(self._corrector())
@@ -6863,14 +6867,22 @@ class FinestraPrincipal(QMainWindow):
 
     def suggeriments_valor(self, clau: str, tipus: str) -> tuple[list, bool] | None:
         """Els valors que té el camp `clau` a les altres notes del vault, i si és tancat. Només
-        per a una nota del vault. None mentre els textos es preparen: no es fa esperar qui escriu."""
+        per a una nota del vault. None mentre els textos es preparen: no es fa esperar qui escriu.
+        En un document del projecte, només l'`estat`: els de la llista del projecte."""
         if not isinstance(self.element, vlt.NotaVault):
+            if clau == "estat" and self.projecte is not None and self.element is not None:
+                return vals.d_estats(self.projecte.estats_per_triar), True
             return [], False
         if not self._avanca_preparacio(0):
             return None
         obert = self.element.cami
         textos = self._textos_del_vault(None, VIGENCIA_VAULT)
         return vals.proposa((self._preparats.de(c, t).camps for c, t in textos if c != obert), clau, tipus)
+
+    def _estat_desconegut(self, estat: str) -> bool:
+        """Si l'estat del capítol obert (o d'una escena) no és a la llista: l'editor el subratlla."""
+        return isinstance(self.element, Capitol) and self.projecte is not None \
+            and not self.projecte.estat_conegut(estat)
 
     def mostra_suggeriments(self) -> None:
         """Ctrl+Espai: els valors del camp on és el cursor o, dins d'un `[[`, els enllaços."""
@@ -8066,8 +8078,8 @@ class FinestraPrincipal(QMainWindow):
         m_estat = menu.addMenu(_("&Estat"))
         grup = QActionGroup(m_estat)
         opcions = [("", _("Sense estat") if escena is None else _("El del capítol"))]
-        opcions += [(e, e) for e in self.projecte.estats]
-        if propi and propi not in self.projecte.estats:
+        opcions += [(e, e) for e in self.projecte.estats_per_triar]
+        if propi and not self.projecte.estat_conegut(propi):
             opcions.append((propi, _("{} (no és a la llista)").format(propi)))
         for valor, nom in opcions:
             a = m_estat.addAction(nom)
@@ -8116,7 +8128,7 @@ class FinestraPrincipal(QMainWindow):
         escenes = any(e is not None for _c, e in files)
         m_estat = menu.addMenu(_("&Estat de les {} files").format(len(files)))
         opcions = [("", _("Sense estat (les escenes, el del capítol)") if escenes else _("Sense estat"))]
-        opcions += [(e, e) for e in self.projecte.estats]
+        opcions += [(e, e) for e in self.projecte.estats_per_triar]
         for valor, nom in opcions:
             m_estat.addAction(nom, lambda v=valor: self.estat_a_files(files, v))
         if all(c.tancat for c, _e in files):

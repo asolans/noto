@@ -53,7 +53,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 - `manuscrit/` conté els capítols. Qualsevol altra carpeta de primer nivell que no tingui punt i no sigui `plantilles/` és un **grup de fitxes** (`personatges/`, `llocs/`, `recerca/`, `notes/` o d'altres).
 - Dins de cada grup es llegeixen només els fitxers `.md` del primer nivell. S'ignoren els fitxers i carpetes amb punt, els enllaços simbòlics i les subcarpetes.
 - Ordre: natural pel nom de fitxer, sense distingir majúscules (`5-` abans de `10-`).
-- `estats:` de `projecte.md` és la llista d'estats. Un estat que no hi és es mostra tal com és i es marca com a desconegut.
+- `estats:` de `projecte.md` és la llista d'estats. Un estat que no hi és es mostra tal com és i es marca com a desconegut. Sense `estats:`, valen els de Fàbula (`Projecte.estats_per_triar`). L'estat d'un document es tria d'aquesta llista (§12 i §6 quater).
 
 ## 3 bis. Dades del projecte
 
@@ -173,7 +173,8 @@ Els paràgrafs se separen amb una **línia buida**, com els desa Phileas (`SEGUI
 - **Quan**: d'un camp tancat, en fer-hi clic (surten tots, encara que ja tingui valor) i en escriure-hi (els que hi casen). **No** en passar-hi amb les fletxes: ↓ hi quedaria atrapada. Amb Ctrl+Espai (*Edita → Mostra els suggeriments*), també d'un camp que no és tancat; dins d'un `[[`, els enllaços. Si l'únic valor per triar és el que ja hi ha, no surt res.
 - **Tecles**: cap valor no surt triat. ↑ i ↓ trien i Retorn l'escriu; sense cap de triat, Retorn fa el de sempre i el valor nou es queda com s'ha escrit (`segur` no es torna `segura`). Tab completa amb el primer si s'ha escrit alguna cosa; si no, hi entra. Esc tanca.
 - **Què s'escriu**: el valor, en lloc del que hi havia, amb cometes només si YAML les demana; el comentari del final es conserva. Un sol pas de desfer.
-- Un valor nou no es pregunta ni s'avisa. Mentre els textos del vault es preparen (§32), la llista no surt.
+- **L'`estat` d'un document del projecte** (2026-12-24, demanat per l'usuari): a la capçalera d'un capítol o d'una fitxa i al comentari d'una escena (`valors.camp_escena`), la mateixa llista proposa els estats de `projecte.md`, en el seu ordre (`valors.d_estats`). És l'únic camp del projecte que en té. En un capítol, un estat que no hi és se subratlla a l'editor com una falta (`Ressaltador.estat_desconegut`), però es pot escriure: el document mana (P1). A les fitxes no se subratlla, perquè la llista és la del manuscrit.
+- Al vault, un valor nou no es pregunta ni s'avisa. Mentre els textos del vault es preparen (§32), la llista no surt.
 
 ## 7. Recompte de paraules
 
@@ -288,6 +289,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 - `data`: el calendari (`camps.TriaData`) escriu la data amb la precisió triada: el dia (`AAAA-MM-DD`), només el mes (`AAAA-MM`) o només l'any (`AAAA`). En obrir-lo, es posa a la data del camp (o a la que s'hereta) i a la seva precisió. Mentre s'escriu una data que no és vàlida, es diu a sota, sense escriure res.
 - `personatges`: etiquetes (`camps.CampLlista`) amb la creu per treure'n un i un camp al final per afegir-ne (Retorn, una coma o triar-lo del completador). Retrocés amb el camp buit treu l'últim. El valor és el mateix text que abans, i s'escriu igual (en línia o en bloc segons com hi fos). A una escena que no en diu cap, les etiquetes són les heretades, en gris, i un canvi en parteix (com el menú de triar).
 - Un nom que no és el títol ni un àlies de cap fitxa (POV i personatges, a `personatges/`; lloc, a `llocs/`) es marca: sota el POV i el lloc, *«Joan» no té fitxa. Crea-la*; a les etiquetes, la vora puntejada i un menú. Crear-la és `gestio.nova_fitxa` amb aquest títol (`FinestraPrincipal.crea_fitxa_del_panell`): no s'obre, i el capítol no canvia.
+- `estat` (2026-12-24, demanat per l'usuari): es tria i prou (`camps.TriaEstat`, també a l'outliner), dels estats del projecte; no s'hi pot escriure un de nou. La primera entrada el treu (*Sense estat*; en una escena, *El del capítol: revisat*). Un valor del document que no és a la llista hi surt com una entrada més, *(no és a la llista)*, i no es perd fins que se'n tria un altre; a sota, l'avís porta a les dades del projecte. La roda del ratolí no el canvia.
 - Un valor que no s'escriu (`ValorNoValid`, una clau no interpretada) es diu sota el seu camp (`PanellMetadades.mostra_error`), a més de la barra d'estat, fins que es torna a canviar aquell camp o es canvia d'escena.
 - Sense cap escena al cursor, el panell diu on són les metadades d'escena. *Projecte → Metadades de l'escena…* (`metadades_escena`, també al botó dret de l'editor) mostra el panell amb l'escena del cursor i hi porta el teclat.
 

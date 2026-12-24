@@ -29,6 +29,7 @@ from PySide6.QtGui import (
     QPalette,
     QPixmap,
     QSyntaxHighlighter,
+    QTextBlock,
     QTextCharFormat,
     QTextCursor,
     QTextFormat,
@@ -129,6 +130,18 @@ def _barreja(a: QColor, b: QColor, t: float) -> QColor:
     )
 
 
+def es_comentari_d_escena(bloc: QTextBlock) -> bool:
+    """Si la línia és el comentari de metadades d'una escena: just sota el `###`, o amb una sola
+    línia buida entremig (§5)."""
+    if not bloc.text().lstrip().startswith("<!--"):
+        return False
+    dalt = bloc.previous()
+    if dalt.isValid() and not dalt.text().strip():
+        dalt = dalt.previous()
+    m = _RE_TITOL.match(dalt.text()) if dalt.isValid() and dalt.userState() not in (YAML, CODI) else None
+    return m is not None and len(m.group(1)) == 3
+
+
 class Ressaltador(QSyntaxHighlighter):
     def __init__(self, document):
         super().__init__(document)
@@ -145,6 +158,8 @@ class Ressaltador(QSyntaxHighlighter):
         self._formats_enllac: dict[tuple[str, str], QTextCharFormat] = {}
         self._signes: list[tuple[int, int]] = []  # els d'aquesta línia, que `_en_linia` apunta
         self.bloc_cursor = -1
+        # Si un `estat:` no és a la llista del projecte: se subratlla (el posa la finestra).
+        self.estat_desconegut: Callable[[str], bool] | None = None
         self.actualitza_colors()
 
     def actualitza_colors(self) -> None:
@@ -252,6 +267,8 @@ class Ressaltador(QSyntaxHighlighter):
         self._en_linia(text)
         self._multilinia(text, anterior)
         self._corregeix(text)
+        if self.estat_desconegut is not None and es_comentari_d_escena(self.currentBlock()):
+            self._marca_estat(text, escena=True)
         if m and self.amaga_titols and bloc != self.bloc_cursor and m.group(2).strip():
             # Els `#` i l'espai que els separa del títol (si només hi ha `#`, es veuen).
             self.setFormat(0, len(m.group(1)) + 1, self.f_amagat)
@@ -329,7 +346,22 @@ class Ressaltador(QSyntaxHighlighter):
         m = _RE_CLAU_YAML.match(text)
         if m:
             self.setFormat(0, m.end(), self.f_yaml_clau)
+            self._marca_estat(text)
         self.setCurrentBlockState(YAML)
+
+    def _marca_estat(self, text: str, escena: bool = False) -> None:
+        """Un estat que no és a la llista del projecte, subratllat com una falta."""
+        if self.estat_desconegut is None:
+            return
+        tram = vals.tram_estat(text, escena)
+        if tram is None or not self.estat_desconegut(tram[2]):
+            return
+        # Qt compta en UTF-16.
+        inici, fi = (len(text[:n].encode("utf-16-le")) // 2 for n in tram[:2])
+        f = self.format(inici)
+        f.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
+        f.setUnderlineColor(self.vermell)
+        self.setFormat(inici, fi - inici, f)
 
     def _marca(self, inici, fi, f, signe_inici=0, signe_fi=0):
         self.setFormat(inici, fi - inici, f)
@@ -2111,10 +2143,16 @@ class Editor(QPlainTextEdit):
     # -- suggeriments d'enllaços (§6 ter)
 
     def _camp_del_cursor(self) -> "vals.Camp | None":
-        """El camp d'un sol valor de la capçalera on és el cursor (§6 quater)."""
+        """El camp d'un sol valor de la capçalera, o del comentari d'una escena, on és el cursor
+        (§6 quater)."""
         cursor = self.textCursor()
-        if self.suggeriments_valor is None or cursor.hasSelection() or cursor.block().userState() != YAML:
+        if self.suggeriments_valor is None or cursor.hasSelection():
             return None
+        if cursor.block().userState() != YAML:
+            if cursor.block().userState() == CODI or not es_comentari_d_escena(cursor.block()) \
+                    or self.te_escenes is None or not self.te_escenes():
+                return None
+            return vals.camp_escena(cursor.block().text(), cursor.positionInBlock())
         rang = self.rang_capcalera()
         if rang is None or not rang[0] <= cursor.blockNumber() < rang[1]:
             return None
@@ -2126,7 +2164,7 @@ class Editor(QPlainTextEdit):
 
     @staticmethod
     def _clau_camp(camp: "vals.Camp") -> tuple:
-        return (sg.VALOR, camp.clau, camp.tipus)
+        return (sg.VALOR, camp.clau, camp.tipus, camp.escena)
 
     def _revisa_suggeriments(self) -> None:
         """El cursor s'ha mogut: la llista es tanca si ja no és on s'havia obert."""
@@ -2197,7 +2235,7 @@ class Editor(QPlainTextEdit):
         cursor.beginEditBlock()
         cursor.setPosition(bloc.position() + camp.inici)
         cursor.setPosition(bloc.position() + abans, QTextCursor.MoveMode.KeepAnchor)
-        cursor.insertText(vals.text_per_escriure(s.valor))
+        cursor.insertText(vals.text_per_escriure(s.valor, camp.escena))
         cursor.endEditBlock()
         self.setTextCursor(cursor)
         return True

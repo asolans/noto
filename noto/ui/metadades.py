@@ -38,7 +38,7 @@ from ..i18n import _, ngettext
 from ..nucli import dates
 from ..nucli import metadades as md
 from ..nucli.projecte import Capitol, Projecte
-from .camps import CampLlista, TriaData
+from .camps import CampLlista, TriaData, TriaEstat
 
 CAPITOL = "capitol"  # l'àmbit d'un canvi; el d'una escena és el seu índex
 ESCENA = "escena"  # el grup de camps de l'escena (l'àmbit del canvi és l'índex)
@@ -75,6 +75,7 @@ class PanellMetadades(QScrollArea):
     canvi = Signal(object, str, object)  # àmbit (CAPITOL o índex d'escena), camp, valor
     obre_tancat = Signal()  # vol desmarcar «tancat»: la finestra ho ha de confirmar
     origen_demanat = Signal(str)  # un enllaç de la línia de la recerca (`mostra_origen`): el seu destí
+    estats_demanats = Signal()  # vol canviar la llista d'estats del projecte
     crea_fitxa = Signal(str, str)  # grup, títol: un personatge o un lloc que encara no té fitxa
 
     def __init__(self, pare: QWidget | None = None):
@@ -85,6 +86,7 @@ class PanellMetadades(QScrollArea):
         self.setMinimumWidth(240)
         self._omplint = False
         self.capitol: Capitol | None = None
+        self._projecte: Projecte | None = None
         self.escena: int | None = None
         self._personatges: list[str] = []
         self._coneguts: dict[str, set[str]] | None = None  # grup → títols i àlies, en minúscules
@@ -322,17 +324,27 @@ class PanellMetadades(QScrollArea):
         return _("«{nom}» no té fitxa. <a href=\"{href}\">Crea-la</a>").format(
             nom=html.escape(nom, quote=False), href=html.escape(nom))
 
+    def _avis_estat(self, valor: str) -> str:
+        if not valor or self._projecte is None or self._projecte.estat_conegut(valor):
+            return ""
+        return _("«{nom}» no és a la llista d'estats del projecte. <a href=\"estats\">Edita la llista…</a>").format(
+            nom=html.escape(valor, quote=False))
+
     def _crea_de_l_avis(self, camp: str, nom: str) -> None:
+        if camp == "estat":
+            self.estats_demanats.emit()
+            return
         if (grup := GRUP_DE_CAMP.get(camp)) is not None:
             self.crea_fitxa.emit(grup, html.unescape(nom))
 
     def _posa_avisos(self, grup: str, valors: dict[str, str]) -> None:
         """Els avisos d'un grup de camps per als valors que hi ha al document."""
+        self._mostra_avis(grup, "estat", self._avis_estat(valors.get("estat", "")))
         for camp in ("pov", "lloc", "data"):
             valor = valors.get(camp, "")
             self._mostra_avis(grup, camp, self._avis_data(valor) if camp == "data" else self._avis_fitxa(camp, valor))
         for camp in self.c if grup == CAPITOL else self.e:
-            if camp not in ("pov", "lloc", "data"):
+            if camp not in ("estat", "pov", "lloc", "data"):
                 self._mostra_avis(grup, camp, "")
         if self._error is not None:
             capitol, escena, g, camp, missatge = self._error
@@ -345,14 +357,11 @@ class PanellMetadades(QScrollArea):
         w.editingFinished.connect(lambda: w.isModified() and self._emet(ambit, camp, w.text()))
         return w
 
-    def _estat(self, ambit) -> QComboBox:
-        w = QComboBox(editable=True)
+    def _estat(self, ambit) -> TriaEstat:
+        """Només els estats del projecte: la llista es canvia a les dades del projecte."""
+        w = TriaEstat()
         w.setObjectName(f"{ambit}_estat")
-        w.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        w.activated.connect(lambda _i: self._emet(ambit, "estat", w.currentText()))
-        w.lineEdit().editingFinished.connect(
-            lambda: w.lineEdit().isModified() and self._emet(ambit, "estat", w.currentText())
-        )
+        w.activated.connect(lambda _i: self._emet(ambit, "estat", w.valor()))
         return w
 
     def _sinopsi(self) -> QPlainTextEdit:
@@ -402,6 +411,7 @@ class PanellMetadades(QScrollArea):
                editable: bool = True, paraules: tuple[int, list[int]] | None = None) -> None:
         """Omple el panell. Els camps on s'està escrivint no es toquen."""
         self.capitol = capitol
+        self._projecte = projecte
         escenes = capitol.escenes if capitol is not None else []
         self.escena = escena if escena is not None and escena < len(escenes) else None
         self.buit.setVisible(capitol is None)
@@ -455,15 +465,8 @@ class PanellMetadades(QScrollArea):
         elif isinstance(w, QCheckBox):
             w.setChecked(bool(valor))
 
-    def _estats(self, w: QComboBox, projecte: Projecte | None, actual: str) -> None:
-        estats = ["", *(projecte.estats if projecte else [])]
-        if [w.itemText(i) for i in range(w.count())] != estats:
-            text = w.currentText()
-            w.clear()
-            w.addItems(estats)
-            w.setCurrentText(text)
-        conegut = projecte is None or projecte.estat_conegut(actual or None)
-        w.setToolTip("" if conegut else _("«{}» no és a la llista d'estats del projecte").format(actual))
+    def _estats(self) -> list[str]:
+        return self._projecte.estats_per_triar if self._projecte is not None else []
 
     def oblida_llistes(self) -> None:
         """Hi ha fitxes noves: les llistes (i els avisos de «no té fitxa») s'han de tornar a fer."""
@@ -501,12 +504,12 @@ class PanellMetadades(QScrollArea):
         if projecte is not None and getattr(self, "_completat", None) is not projecte:
             self._completa(projecte)
             self._completat = projecte
-        self._estats(self.c["estat"], projecte, cap.text_de("estat") or "")
-        for camp in ("estat", "pov", "lloc", "data", "sinopsi", "objectiu"):
+        self.c["estat"].posa(self._estats(), cap.text_de("estat") or "", _("Sense estat"))
+        for camp in ("pov", "lloc", "data", "sinopsi", "objectiu"):
             self._posa(self.c[camp], cap.text_de(camp) or "")
         self._posa(self.c["personatges"], ", ".join(cap.llista("personatges")))
         self._posa(self.c["tancat"], capitol.tancat)
-        self._posa_avisos(CAPITOL, {camp: cap.text_de(camp) or "" for camp in ("pov", "lloc", "data")})
+        self._posa_avisos(CAPITOL, {camp: cap.text_de(camp) or "" for camp in ("estat", "pov", "lloc", "data")})
         for camp, w in self.c.items():
             w.setEnabled(editable or camp == "tancat")
         total = paraules[0]
@@ -522,10 +525,15 @@ class PanellMetadades(QScrollArea):
         n = paraules[1][self.escena] if self.escena < len(paraules[1]) else 0
         self.e_titol.setText(escena.titol + "  ·  " + ngettext("{} paraula", "{} paraules", n).format(n))
         propis = escena.metadades or {}
-        self._estats(self.e["estat"], projecte, propis.get("estat", ""))
         cap = capitol.capcalera
+        heretat = cap.text_de("estat") or ""
+        self.e["estat"].posa(self._estats(), propis.get("estat", ""),
+                             _("El del capítol: {}").format(heretat) if heretat else _("Sense estat"))
+        self.e["estat"].setEnabled(editable)
         hereta = False
         for camp, w in self.e.items():
+            if camp == "estat":  # el del capítol ja el diu la primera entrada
+                continue
             # El que l'escena no diu, ho hereta del capítol (annex A): es veu com a guia, en gris.
             del_capitol = ", ".join(cap.llista(camp)) if camp in md.LLISTES else (cap.text_de(camp) or "")
             hereta = hereta or bool(del_capitol and camp not in propis)

@@ -117,6 +117,11 @@ de confirmar-ho i amb una còpia de cada fitxer a `.versions/`. Treure un estat 
 no canvia cap fitxer: el que el feia servir el conserva i es mostra com a desconegut. La
 llista no pot quedar buida. Fàbula fa el mateix amb la tecla D.
 
+L'estat d'un capítol o d'una escena es tria d'aquesta llista, al panell de metadades i a
+l'outliner. A la capçalera (o a la línia de comentari de l'escena), un clic a `estat:` mostra
+els estats per triar; un que no és a la llista queda subratllat, i el panell ho diu. Per
+fer-ne servir un de nou, primer s'afegeix aquí.
+
 Un document pot tenir una altra llengua per al corrector: la diu el botó de la barra d'estat
 (`ca`, `es`…). Un clic (o Maj+F7) passa a la llengua següent de les que tenen diccionari
 (`ca` és el català de Catalunya; `es`, el castellà d'Espanya) i l'escriu a la capçalera del

@@ -12,6 +12,7 @@ from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCalendarWidget,
+    QComboBox,
     QCompleter,
     QFrame,
     QHBoxLayout,
@@ -36,6 +37,35 @@ from . import icones
 DIA, MES, ANY = "dia", "mes", "any"
 PRECISIONS = ((DIA, N_("Dia, mes i any")), (MES, N_("Només el mes i l'any")), (ANY, N_("Només l'any")))
 _FORMATS = {DIA: "yyyy-MM-dd", MES: "yyyy-MM", ANY: "yyyy"}
+
+
+class TriaEstat(QComboBox):
+    """L'estat d'un capítol o d'una escena: es tria de la llista del projecte, no s'hi escriu.
+
+    El valor que ja té el document i no és a la llista hi surt com una entrada més: el document
+    mana, i no s'ha de perdre només per mirar-lo."""
+
+    def __init__(self, pare: QWidget | None = None):
+        super().__init__(pare)
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(8)
+
+    def posa(self, estats: list[str], actual: str, buit: str) -> None:
+        """`buit`: com es diu l'entrada que treu l'estat."""
+        entrades = [(buit, ""), *((e, e) for e in estats)]
+        if actual and actual not in estats:
+            entrades.append((_("{} (no és a la llista)").format(actual), actual))
+        if [(self.itemText(i), self.itemData(i)) for i in range(self.count())] != entrades:
+            self.clear()
+            for nom, valor in entrades:
+                self.addItem(nom, valor)
+        self.setCurrentIndex(self.findData(actual))
+
+    def valor(self) -> str:
+        return self.currentData() or ""
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()  # la roda desplaça el panell: no ha de canviar (i desar) l'estat
 
 
 def precisio_de(valor: str) -> str:

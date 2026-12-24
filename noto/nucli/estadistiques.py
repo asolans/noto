@@ -256,10 +256,10 @@ def estats(projecte: Projecte) -> list[FilaEstat]:
     capítols sense estat."""
     files = capitols(projecte)
     resultat = []
-    for e in projecte.estats:
+    for e in projecte.estats_per_triar:
         del_estat = [f for f in files if f.estat == e]
         resultat.append(FilaEstat(e, True, len(del_estat), sum(f.paraules for f in del_estat)))
-    coneguts = set(projecte.estats)
+    coneguts = set(projecte.estats_per_triar)
     altres = sorted({f.estat for f in files if f.estat not in coneguts and f.estat != SENSE_ESTAT})
     for e in altres + ([SENSE_ESTAT] if any(f.estat == SENSE_ESTAT for f in files) else []):
         del_estat = [f for f in files if f.estat == e]
