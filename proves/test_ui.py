@@ -8637,6 +8637,52 @@ class TaulaUI(BaseVault):
         self.assertTrue(self.t.suprimeix_desada("Fets"))
         self.assertEqual(self.t.desades(), [])
 
+    def test_desades_amb_ambit(self):
+        for carpeta in ("Fonts/sub", "Fets"):
+            (self.vault / carpeta).mkdir(parents=True, exist_ok=True)
+        self.fets()
+        ambits = ["tot", "manuscrit", "fitxes", "vault", "carpeta:Fonts/sub", "carpeta:Fets"]
+        for ambit in ambits:
+            self.assertTrue(self.t.posa_ambit(ambit))
+            self.t.demana_nom_taula = lambda _p, a=ambit: a
+            self.assertTrue(self.t.desa_taula())
+        for desada in self.t.desades() + self.t.desades()[::-1]:
+            self.t.aplica_taula(desada)
+            self.assertEqual(self.t.ambit.currentData(), desada.nom)
+        self.t.aplica_taula(self.t.desades()[-1])
+        self.assertEqual(self.t.ambit.currentText(), "A la carpeta «Fets»")
+
+    def test_proposa_el_nom_de_la_desada(self):
+        propostes = []
+        self.t.demana_nom_taula = lambda p: propostes.append(p) or "Fets"
+        self.t.pregunta_sobreescriu_taula = lambda _n: True
+        self.t.pregunta_suprimeix_taula = lambda _n: True
+        self.fets()
+        self.t.desa_taula()
+        self.t.consulta.setText("tipus=fet AND llocs=Breda")  # la mateixa, retocada
+        self.t.desa_taula()
+        self.assertEqual(propostes, ["tipus=fet", "Fets"])
+        self.assertEqual([t.consulta for t in self.t.desades()], ["tipus=fet AND llocs=Breda"])
+
+        def proposta():
+            self.t.demana_nom_taula = lambda p: propostes.append(p)
+            self.assertFalse(self.t.desa_taula())
+            return propostes[-1]
+        self.t.consulta.clear()
+        self.t.consulta.setText("tipus=font")  # començada de nou
+        self.assertEqual(proposta(), "tipus=font")
+        [desada] = self.t.desades()
+        self.t.aplica_taula(desada)
+        self.assertEqual(proposta(), "Fets")
+        self.t.posa_consulta("tipus=lloc", "vault", False)  # una altra, de la cerca
+        self.assertEqual(proposta(), "tipus=lloc")
+        self.t.aplica_taula(desada)
+        self.t.suprimeix_desada("fets")
+        self.assertEqual(proposta(), desada.consulta)
+        self.t.aplica_taula(desada)
+        self.t.oblida()
+        self.assertEqual(proposta(), "")
+
     def test_desades_amb_amplades(self):
         self.fets()
         cap = self.t.vista.header()
@@ -8947,6 +8993,34 @@ class ConsultesUI(BaseVault):
         self.assertEqual(sorted(self.documents()), ["Idea.md", "Llibre.md"])
         self.p.comenca("res de res")
         self.assertFalse(self.p.b_refina.isEnabled())
+
+    def test_proposa_el_nom_de_la_desada(self):
+        propostes = []
+        self.p.demana_nom_consulta = lambda p: propostes.append(p) or "Antics"
+        self.p.pregunta_sobreescriu_consulta = lambda _n: True
+        self.p.pregunta_suprimeix_consulta = lambda _n: True
+        self.p.comenca("any<1700")
+        self.p.desa_consulta()
+        self.p.cerca.setText("any<1600")  # la mateixa, retocada
+        self.p.desa_consulta()
+        self.assertEqual(propostes, ["any<1700", "Antics"])
+        self.assertEqual([c.consulta for c in self.p.desades()], ["any<1600"])
+
+        def proposta():
+            self.p.demana_nom_consulta = lambda p: propostes.append(p)
+            self.assertFalse(self.p.desa_consulta())
+            return propostes[-1]
+        self.p.comenca("tag:rumor")  # una altra, des d'un altre panell
+        self.assertEqual(proposta(), "tag:rumor")
+        [desada] = self.p.desades()
+        self.p.aplica_consulta(desada)
+        self.assertEqual(proposta(), "Antics")
+        self.p.cerca.clear()
+        self.p.cerca.setText("estat:*")
+        self.assertEqual(proposta(), "estat:*")
+        self.p.aplica_consulta(desada)
+        self.p.suprimeix_desada("antics")
+        self.assertEqual(proposta(), "any<1600")
 
     def test_consultes_desades(self):
         from noto.nucli import cerca_projecte as cp

@@ -510,8 +510,9 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - En el manuscrito, *Por escenas* hace una fila por escena.
 - El botón de la lupa pasa la consulta a la búsqueda, que muestra dónde sale dentro del texto;
   en la búsqueda, el botón de la tabla hace el camino contrario.
-- **★ → Guardar la tabla…** la guarda con un nombre: la consulta, las columnas con su anchura
-  y el orden. Para cambiarla, se vuelve a guardar con el mismo nombre.
+- **★ → Guardar la tabla…** la guarda con un nombre: la consulta, dónde se busca (el proyecto,
+  el vault, una carpeta…), las columnas con su anchura y el orden. Para cambiar una, se abre, se
+  retoca y se vuelve a guardar: Noto ya propone el nombre que tenía.
 - **★ → Exportar las tablas…** pone las tablas guardadas que se elijan en un archivo `.json`, e
   **★ → Importar tablas…** las añade a las de otro proyecto o de otro ordenador. Van las
   consultas, no los documentos que encuentran. Si ya hay una distinta con el mismo nombre,

@@ -118,6 +118,7 @@ class PanellCercaProjecte(QWidget):
         # les desa la finestra (`posicions.json`).
         self.llegeix_desades: Callable[[], list] | None = None
         self.escriu_desades: Callable[[list], None] | None = None
+        self.nom_desada = ""  # la consulta desada d'on ve la del panell: el nom que es proposa en desar
         self.dins: set | None = None  # «Refina»: només es cerca en aquests documents
         self._cerca = cp.CercaProjecte(preparats)
         self.resultat: cp.Resultat | None = None
@@ -236,6 +237,7 @@ class PanellCercaProjecte(QWidget):
         self._t_cerca.timeout.connect(self._refes_escrivint)
         self.cerca.textChanged.connect(self._t_cerca.start)
         self.ambit.currentIndexChanged.connect(self.refes)
+        self.cerca.textChanged.connect(self._oblida_nom)
         for c in (self.majuscules, self.accents, self.paraula, self.escenes):
             c.toggled.connect(self.refes)
         self.ordre.currentIndexChanged.connect(self._ordre_canviat)
@@ -288,6 +290,7 @@ class PanellCercaProjecte(QWidget):
     def oblida(self) -> None:
         """S'ha obert un altre projecte: fora resultats, memòria cau i «Refina»."""
         self._cerca.oblida()
+        self.nom_desada = ""
         self.dins = None
         self._fila_dins.hide()
         self.resultat = None
@@ -305,6 +308,8 @@ class PanellCercaProjecte(QWidget):
             self.ambit.setCurrentIndex(self.ambit.findData(ambit))
             self.ambit.blockSignals(False)
         if text:
+            if text.strip() != self.cerca.text().strip():
+                self.nom_desada = ""
             self.cerca.blockSignals(True)
             self.cerca.setText(text)
             self.cerca.blockSignals(False)
@@ -510,17 +515,23 @@ class PanellCercaProjecte(QWidget):
         for c in desades:
             suprimeix.addAction(c.nom, lambda nom=c.nom: self.suprimeix_desada(nom))
 
+    def _oblida_nom(self, text: str) -> None:
+        """La casella s'ha buidat: el que s'hi escrigui ja no ve de la desada."""
+        if not text.strip():
+            self.nom_desada = ""
+
     def desa_consulta(self) -> bool:
         """Desa la consulta del panell amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
         if not self.cerca.text().strip() or self.escriu_desades is None:
             return False
-        nom = self.demana_nom_consulta(self.cerca.text().strip()[:40])
+        nom = self.demana_nom_consulta(self.nom_desada or self.cerca.text().strip()[:40])
         if not nom:
             return False
         desades = self.desades()
         if any(c.nom.casefold() == nom.casefold() for c in desades) and not self.pregunta_sobreescriu_consulta(nom):
             return False
         self.escriu_desades([c.a_dict() for c in cp.desa_consulta(desades, self.actual(nom))])
+        self.nom_desada = nom
         return True
 
     def aplica_consulta(self, c: cp.ConsultaDesada) -> None:
@@ -534,6 +545,7 @@ class PanellCercaProjecte(QWidget):
         self.paraula.setChecked(c.paraula)
         self.escenes.setChecked(c.escenes)
         self.cerca.setText(c.consulta)
+        self.nom_desada = c.nom
         self.b_taula.setEnabled(bool(c.consulta.strip()))
         for w in (self.ambit, self.majuscules, self.accents, self.paraula, self.escenes, self.cerca):
             w.blockSignals(False)
@@ -544,6 +556,8 @@ class PanellCercaProjecte(QWidget):
         if self.escriu_desades is None or not self.pregunta_suprimeix_consulta(nom):
             return False
         self.escriu_desades([c.a_dict() for c in cp.suprimeix_consulta(self.desades(), nom)])
+        if self.nom_desada.casefold() == nom.casefold():
+            self.nom_desada = ""
         return True
 
     def demana_nom_consulta(self, proposta: str) -> str | None:

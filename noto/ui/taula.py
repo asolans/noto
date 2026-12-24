@@ -137,6 +137,7 @@ class TaulaResultats(QWidget):
         self.descendent = False
         self._proposades = True  # les columnes són les proposades: l'usuari encara no n'ha triat
         self._amplades: dict[str, int] = {}
+        self.nom_desada = ""  # la taula desada d'on ve la que es veu: el nom que es proposa en desar
         self._mostrat: tuple | None = None
 
         self.consulta = QLineEdit(clearButtonEnabled=True)
@@ -208,6 +209,7 @@ class TaulaResultats(QWidget):
         self._t_cerca = QTimer(self, singleShot=True, interval=ESPERA_CERCA_MS)
         self._t_cerca.timeout.connect(self.refes)
         self.consulta.textChanged.connect(lambda _t: self._t_cerca.start())
+        self.consulta.textChanged.connect(self._oblida_nom)
         self.consulta.returnPressed.connect(self.refes)
         self.consulta.installEventFilter(self)
         self.ambit.currentIndexChanged.connect(self._ambit_canviat)
@@ -289,6 +291,7 @@ class TaulaResultats(QWidget):
         self._proposades = True
         self.ordre, self.descendent = None, False
         self._amplades.clear()
+        self.nom_desada = ""
         self._mostrat = None  # ni les amplades de les columnes que es veien
         self.esperant = False
         self.b_cerca.setEnabled(False)
@@ -395,6 +398,8 @@ class TaulaResultats(QWidget):
     def posa_consulta(self, consulta: str, ambit: str, escenes: bool) -> None:
         """La consulta de la cerca a tot el projecte, amb les columnes que hi hagi (sense refer
         la taula: ho fa qui la mostra)."""
+        if consulta != self.consulta.text().strip():
+            self.nom_desada = ""
         for w in (self.consulta, self.escenes):
             w.blockSignals(True)
         self.consulta.setText(consulta)
@@ -456,21 +461,28 @@ class TaulaResultats(QWidget):
         for t in desades:
             suprimeix.addAction(t.nom, lambda nom=t.nom: self.suprimeix_desada(nom))
 
+    def _oblida_nom(self, text: str) -> None:
+        """La casella s'ha buidat: el que s'hi escrigui ja no ve de la desada."""
+        if not text.strip():
+            self.nom_desada = ""
+
     def desa_taula(self) -> bool:
         """Desa la taula amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
         if self.escriu_desades is None:
             return False
-        nom = self.demana_nom_taula(self.consulta.text().strip()[:40])
+        nom = self.demana_nom_taula(self.nom_desada or self.consulta.text().strip()[:40])
         if not nom:
             return False
         desades = self.desades()
         if any(t.nom.casefold() == nom.casefold() for t in desades) and not self.pregunta_sobreescriu_taula(nom):
             return False
         self.escriu_desades([t.a_dict() for t in cp.desa_consulta(desades, self.actual(nom))])
+        self.nom_desada = nom
         return True
 
     def aplica_taula(self, t: tl.TaulaDesada) -> None:
         self.posa_consulta(t.consulta, t.ambit, t.escenes)
+        self.nom_desada = t.nom
         self._proposades = False
         self.columnes.setText(", ".join(t.columnes))
         self.ordre, self.descendent = t.ordre, t.descendent
@@ -482,6 +494,8 @@ class TaulaResultats(QWidget):
         if self.escriu_desades is None or not self.pregunta_suprimeix_taula(nom):
             return False
         self.escriu_desades([t.a_dict() for t in cp.suprimeix_consulta(self.desades(), nom)])
+        if self.nom_desada.casefold() == nom.casefold():
+            self.nom_desada = ""
         return True
 
     def demana_nom_taula(self, proposta: str) -> str | None:
