@@ -70,6 +70,21 @@ Todos los atajos se pueden cambiar en *Editar → Preferencias → Atajos*. La p
 órdenes (Ctrl+P) encuentra cualquier acción por el nombre, y *Ir a un documento…* (Ctrl+O),
 cualquier capítulo, escena, ficha o nota del vault.
 
+## La barra de herramientas
+
+Clic derecho en la barra (o *Ver → Personalizar la barra de herramientas…*, o *Editar →
+Preferencias → Barra*) y eliges qué botones hay y en qué orden. A la izquierda están todas las
+acciones, con un filtro; a la derecha, las de la barra: *Añadir* y *Quitar* (o un doble clic)
+las pasan de un lado al otro, y se ordenan arrastrándolas o con *Arriba* y *Abajo*.
+
+- *Separador* empieza un grupo nuevo de botones.
+- *A la derecha* empuja los que vienen después hacia el extremo derecho.
+- La casilla de un botón le pone el texto al lado del icono. Una acción sin icono siempre
+  sale con texto.
+
+La barra cambia mientras lo pruebas, y con *Cancelar* vuelve a ser como era. *Volver a la barra
+de fábrica* deshace todos los cambios. Si falta algún botón de fábrica, la pestaña dice cuál.
+
 ## Datos del proyecto
 
 *Proyecto → Datos del proyecto…* cambia el título, el subtítulo, la autoría, el idioma
@@ -500,7 +515,7 @@ noto agrupa --vault ~/Investigacion
 
 ### Tabla de resultados
 
-*Ver → Tabla de resultados* (Ctrl+Alt+Y, o el botón de la barra) pone en el lugar del editor los documentos que
+*Ver → Tabla de resultados* (Ctrl+Alt+Y, o el botón *Tabla* de la barra) pone en el lugar del editor los documentos que
 encuentra una consulta, con los campos de la cabecera que se quieran en columnas. La consulta
 es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos los documentos.
 

@@ -69,6 +69,21 @@ Totes les dreceres es poden canviar a *Edita → Preferències → Dreceres*. La
 d'ordres (Ctrl+P) troba qualsevol acció pel nom, i *Ves a un document…* (Ctrl+O),
 qualsevol capítol, escena, fitxa o nota del vault.
 
+## La barra d'eines
+
+Clic dret a la barra (o *Visualitza → Personalitza la barra d'eines…*, o *Edita →
+Preferències → Barra*) i tries quins botons hi ha i en quin ordre. A l'esquerra hi ha totes
+les accions, amb un filtre; a la dreta, les de la barra: *Afegeix* i *Treu* (o un doble clic)
+les passen d'una banda a l'altra, i s'ordenen arrossegant-les o amb *Amunt* i *Avall*.
+
+- *Separador* comença un grup nou de botons.
+- *A la dreta* empeny els que venen després cap a l'extrem dret.
+- La casella d'un botó hi posa el text al costat de la icona. Una acció sense icona sempre
+  surt amb text.
+
+La barra canvia mentre ho proves, i amb *Cancel·la* torna a ser com era. *Torna a la barra de
+fàbrica* en desfà tots els canvis. Si en falta algun botó de fàbrica, la pestanya diu quin.
+
 ## Dades del projecte
 
 *Projecte → Dades del projecte…* canvia el títol, el subtítol, l'autoria, l'idioma
@@ -486,7 +501,7 @@ noto agrupa --vault ~/Recerca
 
 ### Taula de resultats
 
-*Visualitza → Taula de resultats* (Ctrl+Alt+Y, o el botó de la barra) posa al lloc de l'editor els documents que
+*Visualitza → Taula de resultats* (Ctrl+Alt+Y, o el botó *Taula* de la barra) posa al lloc de l'editor els documents que
 troba una consulta, amb els camps de la capçalera que es vulguin en columnes. La consulta és
 la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els documents.
 

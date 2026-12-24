@@ -1560,14 +1560,17 @@ class GestioDelProjecte(BaseFinestra):
             self.assertFalse(a.isIconVisibleInMenu())
             boto = self.f.botons_barra[id_]
             self.assertIs(boto.defaultAction(), a)
-            self.assertEqual(boto.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
+            S = Qt.ToolButtonStyle
+            self.assertEqual(boto.toolButtonStyle(), S.ToolButtonTextBesideIcon if id_ == "taula" else S.ToolButtonIconOnly)
+        self.assertEqual(self.f.botons_barra["taula"].text(), "Taula")  # el menú diu «Taula de resultats»
+        self.assertIn("Taula de resultats", self.f.accions["taula"].toolTip())
         self.assertIn("Ctrl+N", self.f.accions["nou_capitol"].toolTip())
         self.assertIn("Crea un capítol", self.f.accions["nou_capitol"].toolTip())
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
-                                 ["outliner", "taula", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
-                             ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["metadades"]])
+                                 ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
+                             ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["taula"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())
@@ -1576,6 +1579,95 @@ class GestioDelProjecte(BaseFinestra):
         self.f.a_barra.trigger()
         self.assertFalse(self.f.barra.isVisibleTo(self.f))
         self.f.a_barra.trigger()
+
+    def dialeg_barra(self):
+        from noto.ui.preferencies import DialegPreferencies
+
+        accions = [(i, a.text(), self.f.dreceres_defecte[i]) for i, a in self.f.accions.items()]
+        return DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte, self.f, self.f._vista_previa, accions)
+
+    def test_personalitza_la_barra(self):
+        from noto.ui.barra import BARRA_PER_DEFECTE
+        from noto.ui.preferencies import Preferencies
+
+        self.addCleanup(lambda: Preferencies().desa())
+        de_fabrica = list(self.f.botons_barra)
+        d = self.dialeg_barra()
+        b = d.barra
+        self.assertEqual((b.ids(), b.accions(), b.amb_text()), (list(BARRA_PER_DEFECTE), "", "taula"))
+        self.assertTrue(b.falten.isHidden())
+        # Treu l'arbre i posa, després del que queda triat, una acció sense icona i una que en té al menú.
+        b.llista.setCurrentRow(0)
+        b.treu()
+        self.assertIn("Arbre", b.falten.text())
+        b.llista.setCurrentRow(b.ids().index("taula"))
+        b.filtre.setText("negreta")
+        visibles = [b.disponibles.item(i) for i in range(b.disponibles.count()) if not b.disponibles.item(i).isHidden()]
+        self.assertEqual([i.text() for i in visibles], ["Negreta"])  # sense la pista del menú
+        visibles[0].setSelected(True)
+        b.afegeix()
+        b._insereix(["retira"])
+        self.assertEqual(b.ids()[-5:], ["taula", "negreta", "retira", ">", "metadades"])
+        b.mou(-1)
+        self.assertEqual(b.ids()[-5:], ["taula", "retira", "negreta", ">", "metadades"])
+        b.llista.item(b.ids().index("consulta")).setCheckState(Qt.CheckState.Checked)
+        self.assertEqual(b.amb_text(), "consulta, taula")
+        # Es veu a la barra abans d'acceptar.
+        S = Qt.ToolButtonStyle
+        botons = self.f.botons_barra
+        self.assertNotIn("arbre", botons)
+        self.assertEqual(botons["consulta"].toolButtonStyle(), S.ToolButtonTextBesideIcon)
+        self.assertEqual((botons["negreta"].toolButtonStyle(), botons["negreta"].text()), (S.ToolButtonTextOnly, "Negreta"))
+        self.assertIsNot(botons["retira"].defaultAction(), self.f.accions["retira"])
+        self.assertTrue(self.f.accions["retira"].isIconVisibleInMenu())  # al menú, com sempre
+        # Cancel·lat, torna la d'abans; acceptat, es desa i es llegeix igual.
+        noves = d.valors()
+        self.f.aplica_preferencies()
+        self.assertEqual(list(self.f.botons_barra), de_fabrica)
+        noves.desa()
+        llegides = Preferencies.llegeix()
+        self.assertEqual((llegides.barra_accions, llegides.barra_amb_text), (noves.barra_accions, noves.barra_amb_text))
+        self.f.prefs = llegides
+        self.f.aplica_preferencies()
+        self.assertEqual(list(self.f.botons_barra)[-3:], ["retira", "negreta", "metadades"])
+        self.assertEqual(self.dialeg_barra().valors().barra_accions, noves.barra_accions)
+        # La de fàbrica es treu del fitxer.
+        d = self.dialeg_barra()
+        d.barra.fabrica()
+        self.assertEqual(d.valors().barra_accions, "")
+        self.assertEqual(list(self.f.botons_barra), de_fabrica)
+
+    def test_boto_afegit_a_la_barra_fa_l_accio(self):
+        self.f.prefs.barra_accions = "arbre, |, numeros_linia, no_existeix, arbre"
+        self.f.aplica_preferencies()
+        self.assertEqual(list(self.f.botons_barra), ["arbre", "numeros_linia"])
+        boto, original = self.f.botons_barra["numeros_linia"], self.f.accions["numeros_linia"]
+        abans = original.isChecked()
+        boto.click()
+        QApplication.processEvents()
+        self.assertEqual((original.isChecked(), boto.isChecked()), (not abans, not abans))
+        original.trigger()  # des del menú: el botó ho segueix
+        self.assertEqual(self.f.botons_barra["numeros_linia"].isChecked(), abans)
+        self.f.prefs.barra_accions = ""
+        self.f.aplica_preferencies()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        original.trigger()  # el representant ja no hi és
+        original.trigger()
+
+    def test_personalitza_obre_la_pestanya(self):
+        from unittest import mock
+        from noto.ui.preferencies import DialegPreferencies
+
+        vistes = []
+
+        def exec_(dialeg):
+            vistes.append(dialeg.pestanyes.currentWidget() is dialeg.barra)
+            return DialegPreferencies.DialogCode.Rejected
+
+        with mock.patch.object(DialegPreferencies, "exec", exec_):
+            self.f.accions["personalitza_barra"].trigger()
+            self.f.accions["preferencies"].trigger()
+        self.assertEqual(vistes, [True, False])
 
     def test_icones_del_color_del_tema(self):
         from PySide6.QtGui import QPalette

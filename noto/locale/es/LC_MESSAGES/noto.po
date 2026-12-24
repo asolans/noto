@@ -1018,6 +1018,87 @@ msgstr "Notas"
 msgid "Idees"
 msgstr "Ideas"
 
+#: noto/ui/barra.py
+msgid "Filtra les accions"
+msgstr "Filtrar las acciones"
+
+#: noto/ui/barra.py
+msgid "Arrossega els botons per canviar-ne l'ordre"
+msgstr "Arrastra los botones para cambiar su orden"
+
+#: noto/ui/barra.py
+msgid "Afegeix →"
+msgstr "Añadir →"
+
+#: noto/ui/barra.py
+msgid "← Treu"
+msgstr "← Quitar"
+
+#: noto/ui/barra.py
+msgid "Amunt"
+msgstr "Arriba"
+
+#: noto/ui/barra.py
+msgid "Avall"
+msgstr "Abajo"
+
+#: noto/ui/barra.py
+msgid "Separador"
+msgstr "Separador"
+
+#: noto/ui/barra.py
+msgid "Comença un grup nou de botons"
+msgstr "Empieza un grupo nuevo de botones"
+
+#: noto/ui/barra.py
+msgid "A la dreta"
+msgstr "A la derecha"
+
+#: noto/ui/barra.py
+msgid "Empeny els botons que venen després cap a l'extrem dret de la barra"
+msgstr "Empuja los botones que vienen después hacia el extremo derecho de la barra"
+
+#: noto/ui/barra.py
+msgid "Torna a la barra de fàbrica"
+msgstr "Volver a la barra de fábrica"
+
+#: noto/ui/barra.py
+msgid "Icones, i text als marcats"
+msgstr "Iconos, y texto en los marcados"
+
+#: noto/ui/barra.py
+msgid "Icones i text a tots"
+msgstr "Iconos y texto en todos"
+
+#: noto/ui/barra.py
+msgid "Només text"
+msgstr "Solo texto"
+
+#: noto/ui/barra.py
+msgid "Accions:"
+msgstr "Acciones:"
+
+#: noto/ui/barra.py
+msgid "A la barra (marcats, amb text):"
+msgstr "En la barra (marcados, con texto):"
+
+#: noto/ui/barra.py
+msgid "Botons:"
+msgstr "Botones:"
+
+#: noto/ui/barra.py
+msgid "— Separador —"
+msgstr "— Separador —"
+
+#: noto/ui/barra.py
+msgid "→ A la dreta →"
+msgstr "→ A la derecha →"
+
+#: noto/ui/barra.py
+#, python-brace-format
+msgid "De fàbrica i ara no hi són: {}."
+msgstr "De fábrica y ahora no están: {}."
+
 #: noto/ui/boto_nou.py noto/ui/finestra.py
 msgid "Nota nova"
 msgstr "Nota nueva"
@@ -2486,6 +2567,10 @@ msgstr "Encontrar"
 msgid "Vista"
 msgstr "Vista"
 
+#: noto/ui/finestra.py noto/ui/tira_taula.py
+msgid "Taula de resultats"
+msgstr "Tabla de resultados"
+
 #: noto/ui/finestra.py
 msgid "Composició"
 msgstr "Composición"
@@ -3012,6 +3097,10 @@ msgid "Taula de &resultats"
 msgstr "Tabla de &resultados"
 
 #: noto/ui/finestra.py
+msgid "Taula"
+msgstr "Tabla"
+
+#: noto/ui/finestra.py
 msgid "Mode &concentració"
 msgstr "Modo &concentración"
 
@@ -3054,6 +3143,10 @@ msgstr "Paneles"
 #: noto/ui/finestra.py
 msgid "&Barra d'eines"
 msgstr "&Barra de herramientas"
+
+#: noto/ui/finestra.py
+msgid "Personalitza la barra d'eines…"
+msgstr "Personalizar la barra de herramientas…"
 
 #: noto/ui/finestra.py
 msgid "&Arbre del projecte"
@@ -5801,6 +5894,10 @@ msgid "Aparença"
 msgstr "Apariencia"
 
 #: noto/ui/preferencies.py
+msgid "Barra"
+msgstr "Barra"
+
+#: noto/ui/preferencies.py
 msgid "Mostra tots els fitxers del vault, també els de formats que Noto no coneix"
 msgstr "Mostrar todos los archivos del vault, también los de formatos que Noto no conoce"
 
@@ -6333,10 +6430,6 @@ msgstr "Quitar esta tira (el documento queda abierto)"
 #, python-brace-format
 msgid "Taula: {}"
 msgstr "Tabla: {}"
-
-#: noto/ui/tira_taula.py
-msgid "Taula de resultats"
-msgstr "Tabla de resultados"
 
 #: noto/ui/tira_taula.py
 msgid "Torna a la taula de resultats, tal com era"

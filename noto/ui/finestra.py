@@ -125,6 +125,7 @@ from .pi import VigilantPi
 from .posicions import Posicions
 from .vault_nou import DialegVaultNou
 from .vaults import Vaults
+from .barra import AccioDeBarra, BARRA_PER_DEFECTE, accions_de, nom_icona, nom_net, parteix
 from .preferencies import DialegPreferencies, Preferencies, font_interficie_sistema, tecles
 from . import gestor_fitxers, icones, temes, terminal
 from .ajuda import DialegAjuda, DialegQuantA, taula_dreceres, text_ajuda
@@ -205,22 +206,21 @@ PANELL_CARPETES = "carpetes"
 PANELL_ESQUEMA = "esquema"
 # Els del lateral esquerre.
 PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca", "marques", "aparicions"
-BARRA_PER_DEFECTE = (
-    "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|", "cerca", "cerca_projecte", "paleta", "|", "outliner", "taula", "concentracio", "consulta", "|",
-    "desa_composicio", "restaura_composicio", "|",
-    "maquina_escriure", "enfocament", "|", "corrector", "tria_idioma", ">", "metadades",
-)
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
     "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
-    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Vista"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
+    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Taula de resultats"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
     "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
     "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"),
     "corrector": N_("Llengua"), "tria_idioma": N_("Llengua"), "metadades": N_("Lateral dret"),
 }
 ESTIL_GRUP_BARRA = (
     "QFrame#grupBarra { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }"
+    # El text d'un botó, com la seva icona: el fons és el del marc o, premut o amb el ratolí, el dels botons.
+    "QFrame#grupBarra QToolButton { color: palette(text); }"
+    "QFrame#grupBarra QToolButton:checked, QFrame#grupBarra QToolButton:hover, QFrame#grupBarra QToolButton:pressed"
+    " { color: palette(button-text); }"
 )
 # El consell de cada botó: què fa (el títol és el text del menú, i la drecera s'hi afegeix).
 CONSELLS_BARRA = {
@@ -657,8 +657,8 @@ class FinestraPrincipal(QMainWindow):
         self.projectes = LlistaProjectes(config())
         self.posicions = Posicions(carpeta_dades() / "posicions.json")
         self.vaults = Vaults(carpeta_dades() / "vaults.json")
+        self.prefs = Preferencies.llegeix()  # abans de les accions: diuen quina barra s'ha de fer
         self._accions()
-        self.prefs = Preferencies.llegeix()
         self.aplica_preferencies()
         estat_divisor = config().value("finestra/divisor")
         if isinstance(estat_divisor, QByteArray):
@@ -948,6 +948,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_taula = accio(
             "taula", _("Taula de &resultats"), ["Ctrl+Alt+Y"], self.mostra_taula, vista, checkable=True
         )
+        self.a_taula.setIconText(_("Taula"))  # el text del botó de la barra
         self.a_taula.setEnabled(False)
         self.a_concentracio = accio(
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, vista, checkable=True
@@ -984,6 +985,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_barra = accio(
             "barra_eines", _("&Barra d'eines"), [], self._mostra_barra, vista, checkable=True
         )
+        accio("personalitza_barra", _("Personalitza la barra d'eines…"), [], self.personalitza_barra, vista)
         self.a_arbre = accio(
             "arbre", _("&Arbre del projecte"), ["F8"], self._mostra_arbre, vista, checkable=True
         )
@@ -1141,22 +1143,42 @@ class FinestraPrincipal(QMainWindow):
         self.barra.setMovable(False)
         self.barra.setFloatable(False)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.barra)
-        cfg = config()
-        ids = cfg.value("barra/accions")
-        if ids is None:
-            ids = BARRA_PER_DEFECTE
-        elif isinstance(ids, str):
-            ids = [ids]
+        self.barra.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.barra.customContextMenuRequested.connect(self._menu_barra)
+        self._barra_feta = None
+        self._omple_barra()
+
+    def _menu_barra(self, pos) -> None:
+        menu = QMenu(self)
+        menu.addAction(self.accions["personalitza_barra"].text())
+        if menu.exec(self.barra.mapToGlobal(pos)) is not None:
+            QTimer.singleShot(0, self.personalitza_barra)  # el clic ha d'haver acabat: refà la barra
+        menu.deleteLater()
+
+    def _omple_barra(self) -> None:
+        """Els botons que diuen les preferències. Si no han canviat, no fa res."""
+        p = self.prefs
+        demanada = (p.barra_accions, p.barra_estil, p.barra_amb_text)
+        if demanada == self._barra_feta:
+            return
+        self._barra_feta = demanada
+        for a in self.barra.actions():  # la d'abans: l'acció de cada giny se l'endú en esborrar-se
+            self.barra.removeAction(a)
+            a.deleteLater()
+        for boto in getattr(self, "botons_barra", {}).values():
+            if isinstance(boto.defaultAction(), AccioDeBarra):
+                boto.defaultAction().deixa()
         S = Qt.ToolButtonStyle
         estil = {"text": S.ToolButtonTextOnly, "icones_i_text": S.ToolButtonTextBesideIcon}.get(
-            str(cfg.value("barra/estil", "icones")), S.ToolButtonIconOnly)
+            p.barra_estil, S.ToolButtonIconOnly)
+        ids, amb_text = accions_de(p.barra_accions), parteix(p.barra_amb_text)
         self.botons_barra: dict[str, QToolButton] = {}
         self._grups_barra: list[QFrame] = []
         grups: list[list[str]] = [[]]
-        for id_ in (str(i).strip() for i in ids):
+        for id_ in ids:
             if id_ in ("|", ">"):
                 grups.append([id_] if id_ == ">" else [])
-            elif id_ in self.accions:
+            elif id_ in self.accions and not any(id_ in g for g in grups):
                 grups[-1].append(id_)
         primer = True
         for grup in grups:
@@ -1181,12 +1203,15 @@ class FinestraPrincipal(QMainWindow):
             capsa.setSpacing(1)
             for id_ in grup:
                 a = self.accions[id_]
-                a.setIconVisibleInMenu(False)  # les icones són per a la barra; el menú ja té el text
                 boto = QToolButton()
+                if id_ in BARRA_PER_DEFECTE:
+                    a.setIconVisibleInMenu(False)  # les icones són per a la barra; el menú ja té el text
+                else:
+                    a = AccioDeBarra(a, boto)
                 boto.setObjectName(f"barra_{id_}")
                 boto.setDefaultAction(a)
                 boto.setAutoRaise(True)
-                boto.setToolButtonStyle(estil)
+                boto.setToolButtonStyle(S.ToolButtonTextBesideIcon if id_ in amb_text and estil == S.ToolButtonIconOnly else estil)
                 boto.setIconSize(self.barra.iconSize())
                 capsa.addWidget(boto)
                 self.botons_barra[id_] = boto
@@ -1263,8 +1288,8 @@ class FinestraPrincipal(QMainWindow):
         premuda = pal.color(QPalette.ColorRole.ButtonText)
         for id_, boto in self.botons_barra.items():
             a = boto.defaultAction()
-            if icones.existeix(id_):
-                a.setIcon(icones.icona(id_, color, premuda))
+            if icones.existeix(nom_icona(id_)):
+                a.setIcon(icones.icona(nom_icona(id_), color, premuda))
             if a.icon().isNull():
                 boto.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         for marc in self._grups_barra:
@@ -1272,16 +1297,16 @@ class FinestraPrincipal(QMainWindow):
 
     def _actualitza_consells(self) -> None:
         """El consell emergent de cada botó: què és, la drecera (que es pot haver canviat) i què fa."""
-        for boto in self.botons_barra.values():
-            a = boto.defaultAction()
-            text = a.text().replace("&", "").rstrip("…")
+        for id_, boto in self.botons_barra.items():
+            a = self.accions[id_]
+            text = nom_net(a.text())
             drecera = a.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
             consell = f"<b>{html.escape(text)}</b>"
             if drecera:
                 consell += f"&nbsp;&nbsp;<span style='opacity:.7'>{html.escape(drecera)}</span>"
             if a.objectName() in CONSELLS_BARRA:
                 consell += f"<br>{html.escape(_(CONSELLS_BARRA[a.objectName()]))}"
-            a.setToolTip(consell)
+            boto.defaultAction().setToolTip(consell)
 
     def _mostra_barra(self, visible: bool) -> None:
         config().setValue("finestra/barra", visible)
@@ -1485,6 +1510,7 @@ class FinestraPrincipal(QMainWindow):
             propi = p.dreceres.get(id_)
             a.setShortcuts(tecles(propi) if propi is not None else [QKeySequence(d) for d in self.dreceres_defecte[id_]])
         self.editor.posa_corrector(self._corrector())
+        self._omple_barra()
         self._pinta_icones()
         self._actualitza_consells()
 
@@ -1528,10 +1554,15 @@ class FinestraPrincipal(QMainWindow):
             self.editor.blockSignals(False)
             self.prefs = desades
 
-    def _dialeg_preferencies(self) -> None:
+    def personalitza_barra(self) -> None:
+        self._dialeg_preferencies(pestanya="barra")
+
+    def _dialeg_preferencies(self, *_args, pestanya: str = "") -> None:
         accions = [(id_, a.text().replace("&&", "\0").replace("&", "").replace("\0", "&"), self.dreceres_defecte[id_])
                    for id_, a in self.accions.items()]
         dialeg = DialegPreferencies(self.prefs, self.editor.font_per_defecte, self, self._vista_previa, accions)
+        if pestanya:
+            dialeg.mostra_pestanya(pestanya)
         if dialeg.exec() != QDialog.DialogCode.Accepted:
             self.aplica_preferencies()  # cancel·lat: es torna al que hi havia
         else:

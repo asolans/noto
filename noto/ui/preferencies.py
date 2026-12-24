@@ -37,7 +37,7 @@ from .. import i18n
 from ..i18n import _
 from ..nucli import pi
 from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
-from . import temes
+from . import barra, temes
 from .config import config
 from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, FIXA, MIDA_MAXIMA, MIDA_MINIMA, MODES_MAQUINA, SALT
 
@@ -83,6 +83,10 @@ class Preferencies:
     tema: str = temes.SISTEMA
     mida_interficie: int = 0  # en punts, la lletra de menús, arbre i panells; 0: la del sistema
     idioma_interficie: str = i18n.SISTEMA  # o un de `i18n.IDIOMES`; s'aplica en tornar a obrir Noto
+    # Barra d'eines (`barra.py`): identificadors separats per comes
+    barra_accions: str = ""  # buit: la de fàbrica
+    barra_estil: str = barra.ICONES
+    barra_amb_text: str = barra.AMB_TEXT_PER_DEFECTE  # amb text encara que l'estil sigui el d'icones
     # Recerca
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
     tots_els_fitxers: bool = False  # a l'arbre del vault, també els formats que Noto no coneix
@@ -116,6 +120,9 @@ class Preferencies:
         "tema": "aparenca/tema",
         "mida_interficie": "aparenca/mida_interficie",
         "idioma_interficie": "aparenca/idioma",
+        "barra_accions": "barra/accions",
+        "barra_estil": "barra/estil",
+        "barra_amb_text": "barra/amb_text",
         "visor_intern": "recerca/visor_intern",
         "tots_els_fitxers": "recerca/tots_els_fitxers",
         "cercadors": "recerca/cercadors",
@@ -172,6 +179,8 @@ class Preferencies:
             p.idioma_interficie = cls.idioma_interficie
         if p.tema not in dict(temes.noms()):
             p.tema = cls.tema
+        if p.barra_estil not in barra.ESTILS:
+            p.barra_estil = cls.barra_estil
         return p
 
     def idioma_per_defecte(self) -> str:
@@ -182,7 +191,11 @@ class Preferencies:
     def desa(self) -> None:
         cfg = config()
         for f in fields(self):
-            if f.name != "dreceres":
+            if f.name == "barra_accions" and self.barra_accions:  # una llista, com quan s'escrivia a mà
+                cfg.setValue(self.CLAUS[f.name], barra.parteix(self.barra_accions))
+            elif f.name == "barra_accions":
+                cfg.remove(self.CLAUS[f.name])
+            elif f.name != "dreceres":
                 cfg.setValue(self.CLAUS[f.name], getattr(self, f.name))
         cfg.remove(self.CLAUS["dreceres"])
         for id_, tecles in sorted(self.dreceres.items()):
@@ -211,7 +224,8 @@ class DialegPreferencies(QDialog):
         self._vista_previa = vista_previa
         self.setWindowTitle(_("Preferències"))
         self._font_sistema = font_sistema
-        pestanyes = QTabWidget()
+        self.pestanyes = pestanyes = QTabWidget()
+        pestanyes.setUsesScrollButtons(False)  # totes a la vista: el diàleg s'eixampla
 
         # -- Editor
         editor = QWidget()
@@ -336,6 +350,10 @@ class DialegPreferencies(QDialog):
         f.addRow(nota)
         pestanyes.addTab(aparenca, _("Aparença"))
 
+        # -- Barra d'eines
+        self.barra = barra.PestanyaBarra(self._accions)
+        pestanyes.addTab(self.barra, _("Barra"))
+
         # -- Recerca
         recerca = QWidget()
         f = QFormLayout(recerca)
@@ -424,9 +442,13 @@ class DialegPreferencies(QDialog):
             for senyal in (
                 self.familia.currentFontChanged, self.mida.valueChanged,
                 self.columna.valueChanged, self.espai.valueChanged, self.tema.currentIndexChanged,
-                self.plega.toggled, self.mida_interficie.valueChanged,
+                self.plega.toggled, self.barra.canviada, self.mida_interficie.valueChanged,
             ):
                 senyal.connect(lambda *_: self._vista_previa(self.valors()))
+
+    def mostra_pestanya(self, nom: str) -> None:
+        """Obre el diàleg per una pestanya: el nom de l'atribut que la té (`barra`)."""
+        self.pestanyes.setCurrentWidget(getattr(self, nom))
 
     def _mostra(self, p: Preferencies) -> None:
         self._mostrades = p
@@ -460,6 +482,7 @@ class DialegPreferencies(QDialog):
         self._mida_interficie_mostrada = self.mida_interficie.value()
         i = self.idioma_interficie.findData(p.idioma_interficie)
         self.idioma_interficie.setCurrentIndex(i if i >= 0 else 0)
+        self.barra.mostra(p.barra_accions, p.barra_estil, p.barra_amb_text)
         self.visor_intern.setChecked(p.visor_intern)
         self.tots_els_fitxers.setChecked(p.tots_els_fitxers)
         self.cercadors.setPlainText(p.cercadors)
@@ -537,6 +560,9 @@ class DialegPreferencies(QDialog):
                              if self.mida_interficie.value() == self._mida_interficie_mostrada
                              else self.mida_interficie.value()),
             idioma_interficie=self.idioma_interficie.currentData(),
+            barra_accions=self.barra.accions(),
+            barra_estil=self.barra.valor_estil(),
+            barra_amb_text=self.barra.amb_text(),
             visor_intern=self.visor_intern.isChecked(),
             tots_els_fitxers=self.tots_els_fitxers.isChecked(),
             cercadors=self.cercadors.toPlainText().strip(),
