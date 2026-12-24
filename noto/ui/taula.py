@@ -170,8 +170,13 @@ class TaulaResultats(QWidget):
         dalt = QHBoxLayout()
         dalt.addWidget(self.b_desades)
         dalt.addWidget(self.consulta, 1)
-        for w in (self.ambit, self.escenes, self.b_previa, self.b_cerca, self.b_refes):
-            dalt.addWidget(w)
+        # A sota, i no al costat: amb el panell de consulta obert, la consulta no hi cabia.
+        opcions = QHBoxLayout()
+        opcions.addWidget(self.ambit)
+        opcions.addWidget(self.escenes)
+        opcions.addStretch(1)
+        for w in (self.b_previa, self.b_cerca, self.b_refes):
+            opcions.addWidget(w)
         self.columnes = CampLlista(_("Afegeix una columna…"), suggereix=True)
         self.columnes.setToolTip(_("Els camps de la capçalera que fan de columna"))
         etiqueta = QLabel(_("Columnes:"))
@@ -214,6 +219,7 @@ class TaulaResultats(QWidget):
         capsa = QVBoxLayout(self)
         capsa.setContentsMargins(8, 6, 8, 6)
         capsa.addLayout(dalt)
+        capsa.addLayout(opcions)
         capsa.addLayout(fila)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.vista, 1)
