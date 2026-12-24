@@ -887,14 +887,18 @@ ha añadido. Las flechas van de un cambio a otro. El botón derecho sobre un doc
 una nota de la investigación → *Abrir el historial de versiones…* lo muestra sin abrirlo en el
 editor; solo se abre si se recupera una. El historial sigue al documento cuando se
 reordenan los capítulos y cuando, en Noto, se mueve una nota o una carpeta del vault o se le
-cambia el nombre (si se hace desde Obsidian o el gestor de archivos, no). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 20 de
-cada documento; las más antiguas van a `.paperera/`.
+cambia el nombre (si se hace desde Obsidian o el gestor de archivos, no). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 50 de
+cada documento. Cuando no caben más, se van aclarando, cuanto más antiguas más: se quedan todas las
+de los dos últimos días, la última de cada día durante un mes y, de antes, la última de cada semana
+(también las hechas a mano). Las demás van a `.paperera/`.
 
 Por defecto, Noto guarda solo cuando dejas de escribir unos segundos, cuando cambias de
 documento y cuando sales. Se puede desactivar en *Preferencias → Guardado*: entonces solo
 se guarda con Ctrl+S, y al cambiar de documento o al salir se pregunta qué hacer con los
 cambios. Siempre se guarda una copia de recuperación por si el ordenador o Noto fallan, y
 antes del primer guardado de cada documento se guarda la versión anterior en `.versions/`.
+Mientras sigues escribiendo en él, se guarda otra como mucho cada hora. Si abres el proyecto con
+Fàbula, de los documentos que abras en ella solo deja las 20 más nuevas; el resto van a `.paperera/`.
 
 ## Escribir en la Pi de BYOK
 

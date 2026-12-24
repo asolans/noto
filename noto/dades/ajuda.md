@@ -866,14 +866,18 @@ canvi a l'altre. El botó dret sobre un document de l'arbre o una nota de la rec
 l'històric de versions…* ho mostra sense obrir-lo a l'editor; només s'obre si se'n recupera una.
 L'històric segueix el document quan es reordenen els capítols i quan, a Noto, es mou una nota
 o una carpeta del vault o se'n canvia el nom (si es fa des d'Obsidian o del gestor de fitxers, no).
-Són les mateixes instantànies que fa i llegeix Fàbula. Se'n guarden 20 de cada document; les
-més antigues van a `.paperera/`.
+Són les mateixes instantànies que fa i llegeix Fàbula. Se'n guarden 50 de cada document. Quan
+no n'hi caben més, s'aclareixen, com més antigues més: es queden totes les dels dos darrers dies,
+l'última de cada dia durant un mes i, d'abans, l'última de cada setmana (també les fetes a mà).
+Les altres van a `.paperera/`.
 
 Per defecte, Noto desa sol quan deixes d'escriure uns segons, quan canvies de document i
 quan surts. Es pot apagar a *Preferències → Desat*: aleshores només es desa amb Ctrl+S, i
 en canviar de document o en sortir es pregunta què fer amb els canvis. Sempre es guarda
 una còpia de recuperació per si l'ordinador o Noto fallen, i abans del primer desat de
-cada document se'n guarda la versió anterior a `.versions/`.
+cada document se'n guarda la versió anterior a `.versions/`. Mentre hi continues escrivint, se'n
+guarda una altra com a molt cada hora. Si obres el projecte amb Fàbula, dels documents que hi obris
+només en deixa les 20 més noves; la resta van a `.paperera/`.
 
 ## Escriure a la Pi de BYOK
 

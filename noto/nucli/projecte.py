@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -54,7 +55,7 @@ class Element:
         self.cami = cami
         self.arrel = arrel
         self.relatiu = cami.relative_to(arrel).as_posix()
-        self.instantania: Path | None = None  # la d'aquesta sessió, si se n'ha fet
+        self.instantania = None
         self.grup = grup
         self.bom = llegit.bom
         self.original = llegit.text
@@ -65,6 +66,20 @@ class Element:
     @classmethod
     def llegeix(cls, cami: Path, arrel: Path, grup: str):
         return cls(cami, arrel, grup, fitxer.llegeix(cami))
+
+    @property
+    def instantania(self) -> Path | None:
+        """La darrera automàtica d'aquesta sessió, si se n'ha fet."""
+        return self._instantania
+
+    @instantania.setter
+    def instantania(self, cami: Path | None) -> None:
+        self._instantania = cami
+        self._hora_instantania = time.time()
+
+    def _cal_instantania(self) -> bool:
+        """Abans del primer desat de la sessió i, després, si fa una hora de la darrera."""
+        return self.instantania is None or abs(time.time() - self._hora_instantania) >= versions.INTERVAL_S
 
     def reubica(self, cami: Path) -> None:
         """El fitxer s'ha reanomenat (el contingut és el mateix)."""
@@ -184,8 +199,8 @@ class Element:
             return
         elif self.ha_canviat_al_disc():
             raise fitxer.ConflicteExtern(self.cami, "ha canviat al disc des que es va llegir")
-        if self.instantania is None:
-            # P4: abans del primer canvi de la sessió, una còpia exacta a .versions/.
+        if self._cal_instantania():
+            # P4: una còpia exacta a .versions/ del que hi ha al disc, abans de canviar-ho.
             original = fitxer.codifica(self.original, self.bom)
             self.instantania = versions.desa(self.arrel, self.relatiu, original)
         text = self.document.text()

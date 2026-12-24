@@ -11,7 +11,7 @@ del fitxer (`01 - Format.md`, §9; Fàbula: `fabula/project.c`, `project_snapsho
   vell (moure-les no serviria: la sincronització de Fàbula les hi tornaria a posar). Les que
   no porten cap `id:`, pel nom. Al vault, on les notes no en tenen, sempre pel nom, i Noto
   les mou amb la nota (`mou`).
-- De cada document se'n guarden `MAXIM`; les més antigues van a la paperera com a
+- De cada document se'n guarden `MAXIM`; les que en passen (`sobreres`) van a la paperera com a
   `versio-<nom de la instantània>`, com fa Fàbula. Mai no s'esborra res.
 """
 
@@ -32,7 +32,9 @@ from .noms import es_id_valid
 from .recompte import compta
 
 CARPETA = ".versions"
-MAXIM = 20  # FK_VERSIONS_MAX
+MAXIM = 50  # Fàbula, de moment, 20 (FK_VERSIONS_MAX): retalla les dels documents que hi obre
+DIES_TOTES, DIES_UNA_AL_DIA = 2, 30  # en passar de `MAXIM`, quines es conserven (`sobreres`)
+INTERVAL_S = 3600  # mentre s'escriu, una com a molt cada hora (com FK_SNAPSHOT_GAP)
 # Els noms de Fàbula i, per llegir les que hagi fet una versió anterior de Noto, amb `-2`.
 # Prou per a qualsevol capçalera: d'una instantània llarga no cal llegir-ne tot el text.
 _MIDA_CAPCALERA = 65_536
@@ -125,10 +127,42 @@ def desa(arrel: Path, relatiu: str, dades: bytes, moment: datetime | None = None
     return cami
 
 
+def sobreres(moments: list[datetime], maxim: int = MAXIM) -> list[int]:
+    """Quines (els índexs) s'han de treure perquè en quedin `maxim`; `moments`, de la més antiga
+    a la més nova. Com més antigues, menys: es conserven totes les dels darrers dos dies en què
+    se n'ha fet, l'última de cada dia durant un mes i, d'abans, l'última de cada setmana. Només
+    se'n treuen les que calen, i primer les més antigues de les que no s'han de conservar."""
+    calen = len(moments) - maxim
+    if calen <= 0:
+        return []
+    avui = moments[-1].date()  # no el rellotge: després d'una pausa, el que hi ha no envelleix
+    recents = [n for n, m in enumerate(moments) if (avui - m.date()).days < DIES_TOTES]
+    darreres: dict[object, int] = {}
+    darreres_del_dia: dict[object, int] = {}
+    for n, m in enumerate(moments):
+        dia = m.date()
+        darreres_del_dia[dia] = n
+        darreres[dia if (avui - dia).days < DIES_UNA_AL_DIA else dia.isocalendar()[:2]] = n
+    conserva = {*recents, *darreres.values()}
+    treu = [n for n in range(len(moments)) if n not in conserva][:calen]
+    # Una tongada de versions en dos dies no ha de fer fora les de fa mesos: ocupen mitja llista.
+    del_dia = set(darreres_del_dia.values())
+    massa = min(calen - len(treu), len(recents) - maxim // 2)
+    if massa > 0:
+        treu += [n for n in recents if n not in del_dia][:massa]
+    fora = set(treu)
+    treu += [n for n in range(len(moments)) if n not in fora][:calen - len(treu)]
+    return sorted(treu)
+
+
 def poda(arrel: Path, relatiu: str, id_: str | None = None, maxim: int = MAXIM) -> list[Path]:
-    """Mou a la paperera les instantànies que passen de `maxim`, les més antigues."""
-    sobren = llista(arrel, relatiu, id_)[:-maxim] if maxim else []
-    return [paperera.mou(arrel, p, f"versio-{p.name}") for p in sobren]
+    """Mou a la paperera les instantànies que passen de `maxim` (`sobreres`)."""
+    trobades = _trobades(arrel, relatiu, id_)
+    if len(trobades) <= maxim:
+        return []
+    moments = [datetime.strptime(marca, "%Y%m%d-%H%M%S") for marca, _n, _p in trobades]
+    camins = [trobades[n][2] for n in sobreres(moments, maxim)]
+    return [paperera.mou(arrel, p, f"versio-{p.name}") for p in camins]
 
 
 def mou(arrel: Path, vell: str, nou: str) -> None:

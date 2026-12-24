@@ -1,5 +1,6 @@
 import re
-from datetime import datetime
+import unittest
+from datetime import datetime, timedelta
 
 from noto.nucli import fitxer, versions
 from noto.nucli.projecte import Projecte
@@ -126,6 +127,32 @@ class CanvisExterns(AmbCopia):
         self.c.desa()
         self.assertIn(b"extern\n", self.noves(abans))
 
+    def test_una_cada_hora_mentre_s_escriu(self):
+        from unittest import mock
+
+        c = Projecte.obre(self.projecte).capitols[0]
+        abans = versions.llista(self.projecte, c.relatiu)
+        inici = 1_800_000_000.0
+
+        def escriu(text, segons):
+            c.document.cos += text
+            with mock.patch("noto.nucli.projecte.time.time", return_value=inici + segons):
+                c.desa()
+
+        def noves():
+            return [p for p in versions.llista(self.projecte, c.relatiu, c.id) if p not in abans]
+
+        escriu("un\n", 0)  # l'estat d'abans de començar
+        quantes = len(noves())
+        escriu("dos\n", 1800)
+        escriu("tres\n", 3599)
+        self.assertEqual(len(noves()), quantes)
+        escriu("quatre\n", 3600)  # el que hi havia al disc: fins a «tres»
+        self.assertEqual(len(noves()), quantes + 1)
+        self.assertTrue(noves()[-1].read_text(encoding="utf-8").endswith("dos\ntres\n"))
+        escriu("cinc\n", 7199)  # l'hora torna a comptar des d'aquesta
+        self.assertEqual(len(noves()), quantes + 1)
+
     def test_recarrega_sense_canvis_no_fa_instantania(self):
         c = Projecte.obre(self.projecte).capitols[0]
         abans = versions.llista(self.projecte, c.relatiu)
@@ -136,6 +163,52 @@ class CanvisExterns(AmbCopia):
 
 def nota(id_, text):
     return (f"---\nid: {id_}\n---\n" if id_ else "") + text + "\n"
+
+
+class Aclarida(unittest.TestCase):
+    """En passar del límit, com més antigues, menys (`01 - Format.md`, §9)."""
+
+    ARA = datetime(2026, 12, 24, 18)
+
+    def queden(self, moments, maxim=versions.MAXIM):
+        fora = set(versions.sobreres(moments, maxim))
+        return [m for n, m in enumerate(moments) if n not in fora]
+
+    def test_amb_lloc_no_se_n_treu_cap(self):
+        self.assertEqual(versions.sobreres([self.ARA - timedelta(days=400 - n) for n in range(50)]), [])
+
+    def test_primer_les_repetides_del_dia_mes_antic(self):
+        dies = [self.ARA - timedelta(days=d, hours=h) for d in (10, 5, 0) for h in (3, 2, 1)]
+        self.assertEqual(versions.sobreres(dies, 8), [0])
+        self.assertEqual(versions.sobreres(dies, 5), [0, 1, 3, 4])  # la 2 i la 5, les últimes del dia
+
+    def test_mesos_de_feina(self):
+        """Quatre hores cada dia, durant mig any, amb una versió cada hora."""
+        vives = []
+        inici = datetime(2026, 1, 5, 15)
+        for dia in range(180):
+            for hora in range(4):
+                vives = self.queden([*vives, inici + timedelta(days=dia, hours=hora)])
+                self.assertLessEqual(len(vives), versions.MAXIM)
+        avui = vives[-1].date()
+        dies = [(avui - m.date()).days for m in vives]
+        self.assertEqual((dies.count(0), dies.count(1)), (4, 4))
+        self.assertEqual(sorted({d for d in dies if d < 30}), list(range(30)))  # cap dia sense
+        self.assertGreater(max(dies), 85)
+        velles = [m for m, d in zip(vives, dies) if d >= 30]
+        self.assertEqual(len({m.isocalendar()[:2] for m in velles}), len(velles))  # una per setmana
+
+    def test_una_tongada_no_fa_fora_les_antigues(self):
+        velles = [self.ARA - timedelta(weeks=20 - n) for n in range(10)]
+        vives = list(velles)
+        for n in range(200):
+            vives = self.queden([*vives, self.ARA + timedelta(minutes=n)])
+        self.assertEqual(vives[:10], velles)
+        self.assertEqual(len(vives), versions.MAXIM)
+        self.assertEqual(vives[-1], self.ARA + timedelta(minutes=199))
+
+    def test_la_darrera_es_queda_sempre(self):
+        self.assertEqual(self.queden([self.ARA - timedelta(weeks=9 - n) for n in range(10)], 1), [self.ARA])
 
 
 class SegueixenElDocument(AmbCopia):
