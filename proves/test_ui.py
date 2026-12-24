@@ -7573,6 +7573,19 @@ class VisorAlPanell(BaseFinestra):
         self.assertFalse(v.te_seleccio())
         self.assertFalse(any(a.isEnabled() for a in v.menu().actions()))
 
+    def mides_del_centre(self):
+        """Quan ja no canvien: després d'obrir un fitxer al panell, la finestra encara es
+        maqueta una estona, i abans l'editor pot ser més estret que el seu mínim."""
+        mides, iguals = self.f.centre.sizes(), 0
+        for _ in range(100):  # 2 s com a molt
+            QTest.qWait(20)
+            ara = self.f.centre.sizes()
+            iguals = iguals + 1 if ara == mides else 0
+            mides = ara
+            if iguals == 5:
+                return mides
+        self.fail(f"les mides del centre no s'aturen: {mides}")
+
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_desa_i_restaura_la_composicio(self):
         escriu_pdf(self.vault / "Fonts/Llarg.pdf", 12)
@@ -7589,7 +7602,7 @@ class VisorAlPanell(BaseFinestra):
         QTest.qWait(20)
         f.consulta.visor.posa_zoom(1.5)
         f.consulta.visor.ves_a_pagina(5)
-        mides = f.centre.sizes()
+        mides = self.mides_del_centre()
         desada = f.desa_composicio()
         self.assertEqual(desada["document"]["relatiu"], capitol.relatiu)
         self.assertEqual(desada["consulta"]["zoom"], 1.5)
@@ -7600,14 +7613,14 @@ class VisorAlPanell(BaseFinestra):
         f.a_consulta.trigger()
         self.assertFalse(f.a_consulta.isChecked())
         self.assertTrue(f.restaura_composicio())
-        QTest.qWait(50)
+        restaurades = self.mides_del_centre()
         self.assertIs(f.element, capitol)
         self.assertEqual(f.editor.textCursor().position(), 40)
         self.assertTrue(f.a_consulta.isChecked() and f.consulta.isVisible())
         self.assertFalse(f.a_consulta_a_sota.isChecked())
         self.assertEqual(f.consulta.element.cami, self.vault / "Fonts/Llarg.pdf")
         self.assertEqual((f.consulta.visor.pagina_actual(), f.consulta.visor.zoom), (5, 1.5))
-        for ara, abans in zip(f.centre.sizes(), mides):  # la maquetació hi pot moure algun píxel
+        for ara, abans in zip(restaurades, mides):  # la maquetació hi pot moure algun píxel
             self.assertAlmostEqual(ara, abans, delta=8)
         # Es guarda amb les posicions: també en tornar a obrir Noto.
         self.assertEqual(f.posicions.composicio(self.projecte)["document"]["relatiu"], capitol.relatiu)
