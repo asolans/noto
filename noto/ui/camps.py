@@ -7,11 +7,13 @@ genèrics perquè també serveixin per a les propietats d'una fitxa o d'una nota
 
 from __future__ import annotations
 
-from PySide6.QtCore import QDate, QEvent, QObject, QRect, QSize, QStringListModel, Qt, QTimer, Signal
-from PySide6.QtGui import QPalette
+from PySide6.QtCore import QDate, QEvent, QObject, QPointF, QRect, QRectF, QSize, QStringListModel, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QCalendarWidget,
+    QCheckBox,
     QComboBox,
     QCompleter,
     QFrame,
@@ -31,12 +33,89 @@ from PySide6.QtWidgets import (
 from ..i18n import N_, _
 from ..nucli import dates
 from ..nucli.metadades import llista_de_text
-from . import icones
+from . import icones, temes
 
 # La precisió d'una data (`01 - Format.md`, §5: AAAA, AAAA-MM o AAAA-MM-DD).
 DIA, MES, ANY = "dia", "mes", "any"
 PRECISIONS = ((DIA, N_("Dia, mes i any")), (MES, N_("Només el mes i l'any")), (ANY, N_("Només l'any")))
 _FORMATS = {DIA: "yyyy-MM-dd", MES: "yyyy-MM", ANY: "yyyy"}
+
+
+def pinta_fletxa(giny: QWidget, centre: QPointF) -> None:
+    """La fletxa d'un desplegable: un angle fi, del color del text."""
+    pintor = QPainter(giny)
+    pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+    grup = QPalette.ColorGroup.Active if giny.isEnabled() else QPalette.ColorGroup.Disabled
+    pal = QApplication.palette()
+    color = temes.barreja(pal.color(QPalette.ColorRole.Base), pal.color(grup, QPalette.ColorRole.Text), 0.7)
+    e = max(1.0, giny.fontMetrics().height() / 20)  # creix amb la lletra de la interfície
+    pintor.setPen(QPen(color, 1.6 * e, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    pintor.drawPolyline([centre + QPointF(-4, -2) * e, centre + QPointF(0, 2) * e, centre + QPointF(4, -2) * e])
+    pintor.end()
+
+
+class EtiquetaCamp(QLabel):
+    """El nom d'un camp, a sobre seu. La tecla d'accés (Alt i la lletra) funciona, però no se
+    subratlla: la diu el consell."""
+
+    def __init__(self, text: str, pare: QWidget | None = None):
+        super().__init__(text, pare)
+        self.setToolTip(QKeySequence.mnemonic(text).toString(QKeySequence.SequenceFormat.NativeText))
+
+    def paintEvent(self, event) -> None:
+        pintor = QPainter(self)
+        pintor.setPen(self.palette().color(self.foregroundRole()))
+        pintor.drawText(self.contentsRect(), Qt.TextFlag.TextHideMnemonic | Qt.AlignmentFlag.AlignLeft
+                        | Qt.AlignmentFlag.AlignVCenter, self.text())
+        pintor.end()
+
+
+class Interruptor(QCheckBox):
+    """Una casella en forma d'interruptor, amb el text a l'esquerra."""
+
+    def _pista(self) -> QSize:
+        alt = max(16, round(self.fontMetrics().height() * 0.85))
+        return QSize(round(alt * 1.8), alt)
+
+    def sizeHint(self) -> QSize:
+        text = self.fontMetrics().size(Qt.TextFlag.TextShowMnemonic, self.text())
+        pista = self._pista()
+        return QSize(text.width() + 12 + pista.width(), max(text.height(), pista.height()) + 8)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def hitButton(self, punt) -> bool:
+        return self.rect().contains(punt)
+
+    def paintEvent(self, event) -> None:
+        R = QPalette.ColorRole
+        pal = QApplication.palette()
+        grup = QPalette.ColorGroup.Active if self.isEnabled() else QPalette.ColorGroup.Disabled
+        fons, text = pal.color(grup, R.Window), pal.color(grup, R.WindowText)
+        mida = self._pista()
+        pista = QRectF(self.width() - mida.width() - 1, (self.height() - mida.height()) / 2, mida.width(), mida.height())
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pintor.setPen(text)
+        pintor.drawText(self.rect(), Qt.TextFlag.TextHideMnemonic | Qt.AlignmentFlag.AlignLeft
+                        | Qt.AlignmentFlag.AlignVCenter, self.text())
+        color = pal.color(R.Accent) if self.isChecked() else temes.barreja(fons, text, 0.35)
+        if not self.isEnabled():
+            color = temes.barreja(fons, color, 0.5)
+        radi = pista.height() / 2
+        if self.hasFocus():
+            pintor.setPen(QPen(text, 1.2))
+        else:
+            pintor.setPen(Qt.PenStyle.NoPen)
+        pintor.setBrush(color)
+        pintor.drawRoundedRect(pista, radi, radi)
+        x = pista.right() - radi if self.isChecked() else pista.left() + radi
+        pintor.setPen(Qt.PenStyle.NoPen)
+        # El botó ha de destacar de la pista, també amb un accent clar.
+        pintor.setBrush(QColor("#1a1a1a") if color.lightness() > 170 else QColor("#ffffff"))
+        pintor.drawEllipse(QPointF(x, pista.center().y()), radi - 3, radi - 3)
+        pintor.end()
 
 
 class TriaEstat(QComboBox):
@@ -94,10 +173,16 @@ class _AmbIcona(QToolButton):
     def __init__(self, nom: str, pare: QWidget | None = None):
         super().__init__(pare)
         self._nom = nom
+        self._rol = QPalette.ColorRole.ButtonText
+        self._pinta()
+
+    def posa_rol(self, rol: QPalette.ColorRole) -> None:
+        """El color de la icona: `Text` si el botó és dins d'un camp, i no té fons propi."""
+        self._rol = rol
         self._pinta()
 
     def _pinta(self) -> None:
-        self.setIcon(icones.icona(self._nom, self.palette().color(QPalette.ColorRole.ButtonText)))
+        self.setIcon(icones.icona(self._nom, QApplication.palette().color(self._rol)))
 
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.PaletteChange:
@@ -250,10 +335,9 @@ class Etiqueta(QFrame):
         super().__init__(camp)
         self.nom = nom
         self.setObjectName("etiqueta")
-        estil = "dashed" if sense_fitxa else "solid"
-        self.setStyleSheet(f"QFrame#etiqueta {{ border: 1px {estil} palette(mid); border-radius: 9px; }}")
+        self._heretat, self._sense_fitxa = heretat, sense_fitxa
         capsa = QHBoxLayout(self)
-        capsa.setContentsMargins(6, 0, 0, 0)
+        capsa.setContentsMargins(3, 1, 3, 1)
         capsa.setSpacing(0)
         self.boto = QToolButton(self)
         self.boto.setObjectName("nom")
@@ -268,7 +352,6 @@ class Etiqueta(QFrame):
             menu.addAction(_("&Crea la fitxa «{}»").format(nom), lambda: camp.crea.emit(nom))
             self.boto.setMenu(menu)
             self.boto.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-            self.boto.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0; }")
         self.treu = QToolButton(self)
         self.treu.setObjectName("treu")
         self.treu.setText("×")
@@ -277,6 +360,31 @@ class Etiqueta(QFrame):
         self.treu.clicked.connect(lambda: camp.treu(nom))
         capsa.addWidget(self.boto)
         capsa.addWidget(self.treu)
+        self._estil = ""
+        self._pinta()
+
+    def _pinta(self) -> None:
+        """Una pastilla d'un to entre el fons i el text, que se segueix distingint amb qualsevol tema."""
+        R = QPalette.ColorRole
+        pal = QApplication.palette()
+        fons, text = pal.color(R.Base), pal.color(R.Text)
+        to = lambda t: temes.barreja(fons, text, t).name()
+        vora = f"1px dashed {to(0.5)}" if self._sense_fitxa else f"1px solid {to(0.12)}"
+        color = pal.color(R.PlaceholderText).name() if self._heretat else text.name()
+        estil = (
+            f"QFrame#etiqueta {{ background: {to(0.04 if self._heretat else 0.12)}; border: {vora}; border-radius: 8px; }}"
+            f"QToolButton {{ background: transparent; border: none; border-radius: 6px; padding: 1px 2px; margin: 0; color: {color}; }}"
+            f"QToolButton:hover, QToolButton:focus {{ background: {to(0.25)}; color: {text.name()}; }}"
+            f"QToolButton:disabled {{ color: {pal.color(QPalette.ColorGroup.Disabled, R.Text).name()}; }}"
+            "QToolButton::menu-indicator { image: none; width: 0; }")
+        if estil != self._estil:
+            self._estil = estil
+            self.setStyleSheet(estil)
+
+    def changeEvent(self, event) -> None:
+        if event.type() == QEvent.Type.PaletteChange and getattr(self, "_estil", ""):
+            self._pinta()
+        super().changeEvent(event)
 
 
 class _Retroces(QObject):

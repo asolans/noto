@@ -211,12 +211,15 @@ def fons_grafic() -> tp.FonsGrafic:
     return _Estat.taules[3]
 
 
-def color_separador(pal: QPalette, grup: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> QColor:
-    """El de les ratlles que separen els grups d'un menú: entre el fons i el text."""
-    fons, text = pal.color(grup, R.Window), pal.color(grup, R.WindowText)
-    t = 0.35
+def barreja(fons: QColor, text: QColor, t: float) -> QColor:
+    """Un color entre `fons` (t = 0) i `text` (t = 1): les vores i els textos atenuats d'un tema."""
     return QColor(round(fons.red() * (1 - t) + text.red() * t), round(fons.green() * (1 - t) + text.green() * t),
                   round(fons.blue() * (1 - t) + text.blue() * t))
+
+
+def color_separador(pal: QPalette, grup: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> QColor:
+    """El de les ratlles que separen els grups d'un menú: entre el fons i el text."""
+    return barreja(pal.color(grup, R.Window), pal.color(grup, R.WindowText), 0.35)
 
 
 class EstilTema(QProxyStyle):

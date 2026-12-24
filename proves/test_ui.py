@@ -2135,6 +2135,31 @@ class PanellDeMetadades(BaseFinestra):
         self.escriu_camp(self.p.c["data"], "octubre de 1657")
         self.assertIn("data: 1657-10\n", self.c.cami.read_text(encoding="utf-8"))
 
+    def test_aspecte_del_panell(self):
+        objectiu = self.p.c["objectiu"]  # el full d'estil l'havia deixat sense lloc per al valor
+        self.assertGreater(objectiu.lineEdit().width(), 60)
+        self.assertTrue(self.p.c_barra.isVisible())
+        tancat = self.p.c["tancat"]
+        QTest.mouseClick(tancat, Qt.MouseButton.LeftButton, pos=tancat.rect().center())  # tota la fila
+        self.assertTrue(self.c.tancat)
+
+    def test_els_noms_dels_camps_conserven_la_tecla(self):
+        from noto.ui.camps import EtiquetaCamp
+        noms = [w for w in self.p.g_capitol.findChildren(EtiquetaCamp)]
+        self.assertEqual(len(noms), 7)
+        for w in noms:
+            self.assertIn("&", w.text())
+            self.assertIn(w.buddy(), self.p.c.values())
+
+    def test_el_panell_segueix_el_tema(self):
+        from noto.ui import temes
+        abans = temes.actual()
+        self.addCleanup(temes.aplica, abans)
+        for tema in (temes.CLAR, temes.SEPIA):
+            temes.aplica(tema)
+            QTest.qWait(1)
+            self.assertIn(temes.COLORS[tema][QPalette.ColorRole.Base], self.p.widget().styleSheet())
+
     def test_sense_escena_ho_explica(self):
         self.assertFalse(self.p.sense_escena.isHidden())
         self.assertIn("escena", self.p.sense_escena.text())
