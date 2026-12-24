@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
+    QStyle,
     QToolButton,
     QTreeView,
     QVBoxLayout,
@@ -44,6 +45,7 @@ from ..nucli.projecte import Capitol
 from ..nucli.vault import relatiu_o_cami
 
 ESPERA_CERCA_MS = 250
+ESPERA_PREVIA_MS = 120
 AMPLADA_MINIMA, AMPLADA_MAXIMA, AMPLADA_TITOL = 70, 280, 380
 
 # Font: (àmbit, rellegeix, si hi ha consulta) -> [(clau, text)], o None si encara es prepara el vault.
@@ -119,6 +121,7 @@ class DialegExportaTaules(QDialog):
 
 class TaulaResultats(QWidget):
     obre = Signal(object, object)  # el document i on comença l'escena (o None)
+    previa = Signal(object, object)  # la fila triada, amb la vista prèvia: com `obre`, al panell de consulta
     a_la_cerca = Signal()  # la mateixa consulta, a la cerca a tot el projecte
     avis = Signal(str)  # per a la barra d'estat: què s'ha importat o exportat
 
@@ -158,10 +161,16 @@ class TaulaResultats(QWidget):
         self.b_cerca = QToolButton(autoRaise=True, toolTip=_("Mostra-ho a la cerca"))  # la icona, la finestra
         self.b_cerca.setEnabled(False)
         self.b_cerca.clicked.connect(self.a_la_cerca)
+        # La fila triada, al panell de consulta, sense deixar la taula (el que hi fa, la finestra).
+        self.b_previa = QToolButton(autoRaise=True, checkable=True, toolTip=_(
+            "Vista prèvia: la fila triada es mostra al panell de consulta, i un doble clic l'obre a l'editor"))
+        self.b_previa.setAccessibleName(_("Vista prèvia"))
+        self.b_previa.setStyleSheet(
+            "QToolButton:checked { background: palette(highlight); border-radius: 3px; }")
         dalt = QHBoxLayout()
         dalt.addWidget(self.b_desades)
         dalt.addWidget(self.consulta, 1)
-        for w in (self.ambit, self.escenes, self.b_cerca, self.b_refes):
+        for w in (self.ambit, self.escenes, self.b_previa, self.b_cerca, self.b_refes):
             dalt.addWidget(w)
         self.columnes = CampLlista(_("Afegeix una columna…"), suggereix=True)
         self.columnes.setToolTip(_("Els camps de la capçalera que fan de columna"))
@@ -180,7 +189,14 @@ class TaulaResultats(QWidget):
         self.vista.setAlternatingRowColors(True)
         self.vista.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.vista.setModel(self.model)
-        self.vista.activated.connect(self._activa)
+        self.vista.activated.connect(self._activada)
+        self.vista.clicked.connect(self._clicada)
+        self.vista.doubleClicked.connect(self._doble_clic)
+        self._clic_simple = False
+        # Passant per les files amb ↑ ↓, no s'obre cada una.
+        self._t_previa = QTimer(self, singleShot=True, interval=ESPERA_PREVIA_MS)
+        self._t_previa.timeout.connect(self.previsualitza)
+        self.vista.selectionModel().currentRowChanged.connect(lambda *_a: self._demana_previa())
         cap = self.vista.header()
         cap.setStretchLastSection(False)
         cap.setSectionsMovable(True)
@@ -624,7 +640,42 @@ class TaulaResultats(QWidget):
                 self.vista.setCurrentIndex(self.model.index(i, 0))
                 return
 
+    # On un sol clic activa (el KDE), amb la vista prèvia només tria la fila: n'obre una el doble clic.
+
+    def _clic_activa(self) -> bool:
+        return self.b_previa.isChecked() and bool(self.vista.style().styleHint(
+            QStyle.StyleHint.SH_ItemView_ActivateItemOnSingleClick, None, self.vista))
+
+    def _clicada(self, _index: QModelIndex) -> None:
+        self._clic_simple = self._clic_activa()  # Qt emet `activated` tot seguit
+        self._demana_previa()  # també si ja era la fila triada: el panell pot mostrar una altra cosa
+
+    def _doble_clic(self, index: QModelIndex) -> None:
+        if self._clic_activa():
+            self._activa(index)
+
+    def _activada(self, index: QModelIndex) -> None:
+        clic, self._clic_simple = self._clic_simple, False
+        if not clic:
+            self._activa(index)
+
+    def _demana_previa(self) -> None:
+        if self.b_previa.isChecked():
+            self._t_previa.start()
+
+    def previsualitza(self) -> None:
+        """La fila triada (o la primera, si no n'hi ha cap), al panell de consulta."""
+        self._t_previa.stop()
+        if not self.b_previa.isChecked() or not self.model.files:
+            return
+        if self.fila_actual() is None:
+            self.vista.setCurrentIndex(self.model.index(0, 0))
+            self._t_previa.stop()
+        e = self.fila_actual().entrada
+        self.previa.emit(e.clau, e.posicio)
+
     def _activa(self, index: QModelIndex) -> None:
+        self._t_previa.stop()
         if index.isValid():
             e = self.model.files[index.row()].entrada
             self.obre.emit(e.clau, e.posicio)

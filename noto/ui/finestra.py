@@ -11,6 +11,7 @@ import posixpath
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
@@ -128,7 +129,7 @@ from .preferencies import DialegPreferencies, Preferencies, font_interficie_sist
 from . import gestor_fitxers, icones, temes, terminal
 from .ajuda import DialegAjuda, DialegQuantA, taula_dreceres, text_ajuda
 from .compilacio import DialegCompila, resum_avisos
-from .consulta import FitxerConsultat, PanellConsulta
+from .consulta import FitxerConsultat, Lloc, PanellConsulta
 from .visor import FontPdf, pdf_disponible
 from .xarxa import ImatgesXarxa
 from .dades_projecte import DialegDadesProjecte
@@ -303,6 +304,16 @@ def seccions_en_submenus(menu: QMenu) -> None:
                 menu.addSeparator()
             menu.addActions(accions)
             anterior_soltes = True
+
+
+@dataclass
+class _Previa:
+    """La vista prèvia de la taula: el que hi havia al panell de consulta i el que s'hi mostra."""
+    abans: Lloc | None
+    visible: bool  # el panell, a Visualitza
+    es_veia: bool  # i de debò (en mode concentració, no)
+    element: object = None
+    posicio: int | None = None
 
 
 class FinestraPrincipal(QMainWindow):
@@ -506,6 +517,11 @@ class FinestraPrincipal(QMainWindow):
         self.taula = TaulaResultats(self._preparats)
         self.taula.font_textos = self._textos_per_la_taula
         self.taula.obre.connect(self._obre_de_la_taula)
+        self.taula.previa.connect(self._previsualitza)
+        self._previa: _Previa | None = None  # el panell de consulta mostra la fila triada de la taula
+        self.taula.b_previa.setChecked(config().value("finestra/taula_previa", False) not in (False, "false"))
+        self.taula.b_previa.toggled.connect(self._commuta_previa)
+        self.pila.currentChanged.connect(lambda _i: self.taula_visible() or self._acaba_previa())
         self.taula.a_la_cerca.connect(self.taula_a_la_cerca)
         self.taula.avis.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.cerca_projecte.a_la_taula.connect(self.cerca_a_la_taula)
@@ -1236,6 +1252,9 @@ class FinestraPrincipal(QMainWindow):
         # De la cerca a la taula de resultats, i al revés.
         for boto, nom in ((self.cerca_projecte.b_taula, "taula"), (self.taula.b_cerca, "cerca_projecte")):
             boto.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
+        self.taula.b_previa.setIcon(icones.icona(
+            "veure", QApplication.palette().color(QPalette.ColorRole.WindowText),
+            QApplication.palette().color(QPalette.ColorRole.HighlightedText)))
         # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
         # El color del text, perquè el marc té el fons del text; premut, el botó té el fons
         # dels botons i la icona, el seu color (a WordPerfect, el text és blau i els botons, grisos).
@@ -2122,6 +2141,67 @@ class FinestraPrincipal(QMainWindow):
         self._actualitza_tira_taula()
         return obert
 
+    def _commuta_previa(self, activa: bool) -> None:
+        """El botó de la taula: la vista prèvia de la fila triada, al panell de consulta."""
+        config().setValue("finestra/taula_previa", activa)
+        if not activa:
+            self._acaba_previa()
+        elif self.taula_visible():
+            self.taula.previsualitza()
+
+    def _previsualitza(self, clau, posicio: int | None) -> bool:
+        """La fila triada de la taula, al panell de consulta (una escena, al seu lloc). El teclat es
+        queda a la taula. El que hi havia al panell torna en acabar (`_acaba_previa`)."""
+        if not self.taula_visible() or self.projecte is None:
+            return False
+        c, p = self.consulta, self._previa
+        element = self.nota_del_vault(clau, avisa=False) if isinstance(clau, Path) else clau
+        if p is not None and element is not None and c.element is element \
+                and (p.element, p.posicio) == (element, posicio):
+            return c.refresca()  # la mateixa fila (la taula s'ha refet): on s'era
+        if element is None or not element.cami.exists():
+            self.statusBar().showMessage(_("Aquest document ja no es pot llegir."), 4000)
+            return False
+        if p is None:
+            p = self._previa = _Previa(c.on_soc(), self.a_consulta.isChecked(), not c.isHidden())
+        p.element, p.posicio = element, posicio
+        if not c.mostra(element):
+            return False
+        if not self.a_consulta.isChecked():
+            self.a_consulta.trigger()
+        if self.a_concentracio.isChecked():
+            c.show()
+        if posicio is not None:
+            text = c.editor.text_cru()
+            inicis = [u.inici for u in qy.unitats(text) if u.titol is not None]
+            if inicis:
+                c.ves_a_escena(min(range(len(inicis)), key=lambda i: abs(inicis[i] - posicio)))
+        return True
+
+    def _acaba_previa(self) -> None:
+        """Es deixa la taula o la vista prèvia: el panell de consulta, com era. Si des del panell
+        s'ha anat a un altre document (un enllaç), s'hi queda."""
+        p, self._previa = self._previa, None
+        c = self.consulta
+        if p is None or c.element is not p.element:
+            return
+        abans = p.abans
+        if abans is None:
+            c.buida()
+        elif isinstance(e := abans.element, FitxerConsultat):
+            if c.mostra_fitxer(e.cami, e.arrel):
+                self._restaura_fitxer_consultat()  # la pàgina i el zoom
+            else:
+                c.buida()
+        elif e is p.element or e.cami.exists() and c.mostra(e):
+            c.ves_al_lloc(abans)
+        else:
+            c.buida()
+        if self.a_consulta.isChecked() and (not p.visible or c.element is None):
+            self.a_consulta.trigger()
+        elif self.a_concentracio.isChecked():
+            c.setVisible(p.es_veia)
+
     def torna_a_la_taula(self) -> bool:
         """El botó de la tira: la taula, amb la fila de l'últim resultat que s'ha obert."""
         if (entrada := self.tira_taula.actual()) is not None:
@@ -2583,6 +2663,9 @@ class FinestraPrincipal(QMainWindow):
 
     def _mostra_consulta(self, visible: bool) -> None:
         """Visualitza → Panell de consulta. Si encara no hi ha res, s'hi posa el document obert."""
+        if not visible and self._previa is not None:  # s'ha tancat el panell: ja no es vol la vista prèvia
+            self._previa.visible = False
+            self.taula.b_previa.setChecked(False)
         if visible and self.consulta.element is None:
             if self.element is None:
                 self.a_consulta.setChecked(False)
@@ -2805,6 +2888,7 @@ class FinestraPrincipal(QMainWindow):
         """En deixar el projecte: què hi ha al panell de consulta, on s'és i si es veu."""
         if self.projecte is None:
             return
+        self._acaba_previa()
         self._recorda_fitxer_consultat()
         self.posicions.recorda_consulta(self.projecte.arrel, self._estat_consulta())
 
@@ -3353,7 +3437,7 @@ class FinestraPrincipal(QMainWindow):
         nota = self.nota_del_vault(entrada.cami)
         return nota is not None and self.exporta_document(nota)
 
-    def nota_del_vault(self, cami: Path) -> "vlt.NotaVault | None":
+    def nota_del_vault(self, cami: Path, avisa: bool = True) -> "vlt.NotaVault | None":
         """La nota del vault, sempre el mateix objecte per a un mateix fitxer (com els elements
         del projecte): així es conserva què s'ha desat i la instantània de la sessió."""
         nota = self._notes_vault.get(cami)
@@ -3363,7 +3447,8 @@ class FinestraPrincipal(QMainWindow):
             nota = vlt.NotaVault.llegeix(cami, self.vault if self.vault and cami.is_relative_to(self.vault)
                                          else cami.parent, "")
         except (OSError, UnicodeDecodeError) as e:
-            QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{cami}: {e}")
+            if avisa:
+                QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{cami}: {e}")
             return None
         self._notes_vault[cami] = nota
         return nota
@@ -6508,8 +6593,8 @@ class FinestraPrincipal(QMainWindow):
     def _alinea_consulta(self) -> None:
         """El panell, on és l'editor (en posar-hi el document, canviar el mode o tornar a
         marcar l'opció), quan Qt ja l'ha maquetat."""
-        if hasattr(self, "_sincronia"):
-            QTimer.singleShot(0, lambda: self._sincronitza(True))
+        if hasattr(self, "_sincronia"):  # amb la taula al centre, l'editor no es veu: res a seguir
+            QTimer.singleShot(0, lambda: self.taula_visible() or self._sincronitza(True))
 
     def _commuta_sincronia(self, actiu: bool) -> None:
         config().setValue("finestra/consulta_sincronitzada", actiu)
@@ -7686,6 +7771,8 @@ class FinestraPrincipal(QMainWindow):
             self.taula.comenca()
         finally:
             QApplication.restoreOverrideCursor()
+        if self.taula.fila_actual() is not None:
+            self.taula.previsualitza()
         return True
 
     def _obre_des_de_outliner(self, capitol: Capitol, escena: int | None) -> None:

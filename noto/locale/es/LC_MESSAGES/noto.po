@@ -3335,6 +3335,10 @@ msgid "Per veure'n les mencions, obre o selecciona un document."
 msgstr "Para ver sus menciones, abre o selecciona un documento."
 
 #: noto/ui/finestra.py
+msgid "Aquest document ja no es pot llegir."
+msgstr "Este documento ya no se puede leer."
+
+#: noto/ui/finestra.py
 msgid "Aquest document no es pot canviar."
 msgstr "Este documento no se puede cambiar."
 
@@ -6096,6 +6100,14 @@ msgstr "Tablas guardadas"
 #: noto/ui/taula.py
 msgid "Mostra-ho a la cerca"
 msgstr "Mostrarlo en la búsqueda"
+
+#: noto/ui/taula.py
+msgid "Vista prèvia: la fila triada es mostra al panell de consulta, i un doble clic l'obre a l'editor"
+msgstr "Vista previa: la fila elegida se muestra en el panel de consulta, y un doble clic la abre en el editor"
+
+#: noto/ui/taula.py
+msgid "Vista prèvia"
+msgstr "Vista previa"
 
 #: noto/ui/taula.py
 msgid "Afegeix una columna…"

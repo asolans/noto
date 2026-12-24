@@ -8608,6 +8608,103 @@ class TaulaUI(BaseVault):
         self.assertTrue(self.f.obre_seleccionat())
         self.assertFalse(self.f.taula_visible())
 
+    def tria_fila(self, i):
+        """Un clic a la fila `i`, i el temps d'espera de la vista prèvia."""
+        r = self.t.vista.visualRect(self.t.model.index(i, 0))
+        QTest.mouseClick(self.t.vista.viewport(), Qt.MouseButton.LeftButton, pos=r.center())
+        if self.t._t_previa.isActive():
+            self.t._t_previa.stop()
+            self.t.previsualitza()
+
+    def previa(self, activa=True):
+        self.addCleanup(self.t.b_previa.setChecked, False)
+        self.t.b_previa.setChecked(activa)
+
+    def test_vista_previa(self):
+        c = self.f.consulta
+        self.fets()
+        self.t.posa_ordre("data")  # Motí, Setge
+        self.tria_fila(0)
+        self.assertIsNone(c.element)  # sense el botó, triar no mostra res
+        self.previa()
+        self.assertEqual(c.element.cami, self.vault / "Motí.md")
+        self.assertTrue(c.isVisible() and self.f.taula_visible())
+        self.t.vista.setFocus()
+        self.tria_fila(1)
+        self.assertEqual(c.element.cami, self.vault / "Setge.md")
+        self.assertTrue(self.f.taula_visible())
+        self.assertFalse(c.isAncestorOf(QApplication.focusWidget()))
+        # S'obre: el panell, amagat com era, i en tornar a la taula, la fila torna a ser-hi.
+        self.t._activa(self.t.model.index(1, 0))
+        self.assertFalse(c.isVisible() or self.f.a_consulta.isChecked())
+        self.assertIsNone(c.element)
+        self.f.tira_taula.b_torna.click()
+        self.assertEqual(c.element.cami, self.vault / "Setge.md")
+        self.assertTrue(c.isVisible())
+        # Tancar el panell treu la vista prèvia.
+        self.f.a_consulta.trigger()
+        self.assertFalse(c.isVisible() or self.t.b_previa.isChecked())
+        self.assertIsNone(self.f._previa)
+
+    def test_vista_previa_torna_el_que_hi_havia(self):
+        c = self.f.consulta
+        llibre = self.f.nota_del_vault(self.vault / "Llibre.md")
+        self.fets()
+        self.t.posa_ordre("data")
+        self.f.consulta_element(llibre)
+        self.previa()
+        self.tria_fila(1)
+        self.assertEqual(c.element.cami, self.vault / "Setge.md")
+        self.t.b_previa.setChecked(False)
+        self.assertIs(c.element, llibre)
+        self.assertTrue(c.isVisible())
+        # El que es recorda en deixar el projecte és el de l'usuari, no la vista prèvia.
+        self.t.b_previa.setChecked(True)
+        self.assertIsNot(c.element, llibre)
+        self.f._recorda_consulta()
+        self.assertEqual(self.f.posicions.consulta(self.f.projecte.arrel)["relatiu"], "Llibre.md")
+        # Si al panell s'ha anat a un altre document, s'hi queda.
+        self.t.previsualitza()
+        self.f.consulta_element(self.f.projecte.capitols[0])
+        self.t.b_previa.setChecked(False)
+        self.assertIs(c.element, self.f.projecte.capitols[0])
+        # Una nota esborrada: es diu, sense cap diàleg.
+        self.t.b_previa.setChecked(True)
+        (self.vault / "Motí.md").unlink()
+        self.tria_fila(0)
+        self.assertEqual(c.element.cami, self.vault / "Setge.md")
+
+    def test_vista_previa_un_sol_clic_no_obre(self):
+        """Al KDE, un sol clic activa: amb la vista prèvia, només tria la fila."""
+        self.fets()
+        self.t.posa_ordre("data")
+        self.previa()
+        with mock.patch.object(self.t, "_clic_activa", return_value=True):
+            index = self.t.model.index(1, 0)
+            self.t._clicada(index)
+            self.t._activada(index)
+            self.assertTrue(self.f.taula_visible())
+            self.t._activada(index)  # Retorn
+            self.assertFalse(self.f.taula_visible())
+            self.f.a_taula.trigger()
+            self.t._doble_clic(index)
+            self.assertFalse(self.f.taula_visible())
+
+    def test_vista_previa_per_escenes(self):
+        from noto.nucli import cerca_projecte as cp
+        self.t.posa_ambit(cp.MANUSCRIT)
+        self.t.escenes.setChecked(True)
+        files = self.t.model.files
+        i = next(i for i, (a, b) in enumerate(zip(files, files[1:])) if a.entrada.clau is b.entrada.clau)
+        self.previa()
+        cursors = []
+        for k in (i, i + 1):
+            self.t.vista.setCurrentIndex(self.t.model.index(k, 0))
+            self.t.previsualitza()
+            self.assertIs(self.f.consulta.element, files[k].entrada.clau)
+            cursors.append(self.f.consulta.editor.textCursor().position())
+        self.assertEqual(cursors, [files[k].entrada.posicio for k in (i, i + 1)])
+
     def test_tira_de_retorn(self):
         tira = self.f.tira_taula
         self.fets()

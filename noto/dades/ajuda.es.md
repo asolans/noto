@@ -515,6 +515,8 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - Intro o un doble clic en una fila abre el documento (una escena, en su sitio). Encima sale
   una tira: *Tabla: …* vuelve a la tabla, tal como estaba, y las flechas pasan al
   resultado anterior o al siguiente sin volver a ella. La × quita la tira.
+- El botón del ojo activa la *vista previa*: la fila elegida, con un clic o ↑ ↓, se lee en el
+  panel de consulta sin dejar la tabla. Al salir de la tabla, el panel vuelve a ser como era.
 - En el manuscrito, *Por escenas* hace una fila por escena.
 - El botón de la lupa pasa la consulta a la búsqueda, que muestra dónde sale dentro del texto;
   en la búsqueda, el botón de la tabla hace el camino contrario.
