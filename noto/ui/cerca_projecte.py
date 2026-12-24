@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
-    QMenu,
     QMessageBox,
     QLineEdit,
     QPushButton,
@@ -33,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desades import BotoDesades, demana_nom, omple_arbre
 from .esquema import buida
 from ..i18n import _, ngettext
 from ..nucli import cerca_projecte as cp
@@ -184,11 +184,12 @@ class PanellCercaProjecte(QWidget):
         self.b_refina = QToolButton(text=_("Refina"), autoRaise=True, toolTip=_(
             "Les cerques següents es fan només dins dels documents trobats ara"))
         self.b_refina.clicked.connect(self.refina)
-        self.b_desades = QToolButton(text="★", autoRaise=True, toolTip=_("Consultes desades"))
-        self.b_desades.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.menu_desades = QMenu(self.b_desades)
-        self.menu_desades.aboutToShow.connect(self._omple_desades)
-        self.b_desades.setMenu(self.menu_desades)
+        self.b_desades = BotoDesades(_("Consultes desades"), self._omple_desades)
+        self.menu_desades = self.b_desades.menu_desades
+        fila_cerca = QHBoxLayout()
+        fila_cerca.setContentsMargins(0, 0, 0, 0)
+        fila_cerca.addWidget(self.b_desades)
+        fila_cerca.addWidget(self.cerca, 1)
         eines = QHBoxLayout()
         eines.setContentsMargins(0, 0, 0, 0)
         eines.addWidget(self.ordre, 1)
@@ -199,7 +200,6 @@ class PanellCercaProjecte(QWidget):
         self.b_taula.clicked.connect(self.a_la_taula)
         self.cerca.textChanged.connect(lambda t: self.b_taula.setEnabled(bool(t.strip())))
         eines.addWidget(self.b_taula)
-        eines.addWidget(self.b_desades)
         self.etiqueta_dins = QLabel()
         self.etiqueta_dins.setWordWrap(True)
         b_treu = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a cercar a tot arreu"))
@@ -224,7 +224,7 @@ class PanellCercaProjecte(QWidget):
         capsa.setContentsMargins(6, 4, 6, 4)
         capsa.setSpacing(4)
         capsa.addLayout(capcalera)
-        capsa.addWidget(self.cerca)
+        capsa.addLayout(fila_cerca)
         capsa.addWidget(self.ambit)
         capsa.addLayout(opcions)
         capsa.addLayout(fila)
@@ -498,22 +498,16 @@ class PanellCercaProjecte(QWidget):
                                  self.b_descendent.isChecked())
 
     def _omple_desades(self) -> None:
-        m = self.menu_desades
-        m.clear()
+        m = self.b_desades.buida()
         a = m.addAction(_("Desa la consulta…"), self.desa_consulta)
         a.setEnabled(bool(self.cerca.text().strip()) and self.escriu_desades is not None)
         desades = self.desades()
         if not desades:
             return
         m.addSeparator()
-        for c in desades:
-            accio = m.addAction(c.nom, lambda c=c: self.aplica_consulta(c))
-            accio.setToolTip(c.consulta)
-        m.setToolTipsVisible(True)
+        omple_arbre(m, desades, self.aplica_consulta, lambda c: c.consulta)
         m.addSeparator()
-        suprimeix = m.addMenu(_("Suprimeix"))
-        for c in desades:
-            suprimeix.addAction(c.nom, lambda nom=c.nom: self.suprimeix_desada(nom))
+        omple_arbre(m.addMenu(_("Suprimeix")), desades, lambda c: self.suprimeix_desada(c.nom), lambda c: c.consulta)
 
     def _oblida_nom(self, text: str) -> None:
         """La casella s'ha buidat: el que s'hi escrigui ja no ve de la desada."""
@@ -524,7 +518,7 @@ class PanellCercaProjecte(QWidget):
         """Desa la consulta del panell amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
         if not self.cerca.text().strip() or self.escriu_desades is None:
             return False
-        nom = self.demana_nom_consulta(self.nom_desada or self.cerca.text().strip()[:40])
+        nom = cp.nom_desada(self.demana_nom_consulta(self.nom_desada or self.cerca.text().strip()[:40]) or "")
         if not nom:
             return False
         desades = self.desades()
@@ -561,8 +555,7 @@ class PanellCercaProjecte(QWidget):
         return True
 
     def demana_nom_consulta(self, proposta: str) -> str | None:
-        nom, ok = QInputDialog.getText(self, _("Desa la consulta"), _("Nom de la consulta:"), text=proposta)
-        return nom.strip() if ok and nom.strip() else None
+        return demana_nom(self, _("Desa la consulta"), _("Nom de la consulta:"), proposta, self.desades())
 
     def pregunta_sobreescriu_consulta(self, nom: str) -> bool:
         return QMessageBox.question(self, _("Desa la consulta"),

@@ -443,6 +443,55 @@ def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bo
 # ------------------------------------------------------------ consultes desades (fase 3)
 
 
+def nom_desada(nom: str) -> str:
+    """El nom d'una desada, net. Si comença amb `/`, és un camí: les seccions i, al final, el nom
+    (`/Biografies/Fabritius, Carel`). Sense la `/` del davant no n'hi ha cap, encara que en porti
+    a dins (una consulta com `tag:lloc/delft`)."""
+    nom = nom.strip()
+    if not nom.startswith("/"):
+        return nom
+    trossos = [t.strip() for t in nom.split("/") if t.strip()]
+    return "/" + "/".join(trossos) if len(trossos) > 1 else "".join(trossos)
+
+
+def _cami_desada(nom: str) -> list[str]:
+    return nom[1:].split("/") if nom.startswith("/") else [nom]
+
+
+@dataclass
+class Seccio:
+    """Una secció de les desades: les de dins, per ordre alfabètic, i les seves desades (el nom
+    sense el camí i la desada), en l'ordre en què es van desar."""
+    nom: str = ""
+    seccions: list["Seccio"] = field(default_factory=list)
+    desades: list[tuple[str, object]] = field(default_factory=list)
+
+
+def arbre_desades(desades: Iterable) -> Seccio:
+    """Les consultes o taules desades, per seccions. Com els noms, les seccions no distingeixen
+    majúscules: mana la primera que es troba."""
+    arrel = Seccio()
+    for d in desades:
+        *cami, nom = _cami_desada(d.nom)
+        on = arrel
+        for tros in cami:
+            dins = next((s for s in on.seccions if s.nom.casefold() == tros.casefold()), None)
+            if dins is None:
+                dins = Seccio(tros)
+                on.seccions.append(dins)
+                on.seccions.sort(key=lambda s: plega(s.nom, Opcions())[0])
+            on = dins
+        on.desades.append((nom, d))
+    return arrel
+
+
+def seccions_desades(desades: Iterable) -> list[str]:
+    """Els camins de totes les seccions (`/Biografies/`), per proposar-los en desar."""
+    def camins(s: Seccio, davant: str) -> list[str]:
+        return [c for x in s.seccions for c in (f"{davant}{x.nom}/", *camins(x, f"{davant}{x.nom}/"))]
+    return camins(arbre_desades(desades), "/")
+
+
 @dataclass
 class ConsultaDesada:
     """Una consulta amb nom, per tornar-hi: el text, on, les opcions i l'ordre. Es desen per
@@ -468,13 +517,13 @@ class ConsultaDesada:
     @classmethod
     def de_dict(cls, d) -> "ConsultaDesada | None":
         """La consulta d'un diccionari desat, o None si no és vàlid (el que no s'entén, per defecte)."""
-        if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not d["nom"].strip() \
+        if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not nom_desada(d["nom"]) \
                 or not isinstance(d.get("consulta"), str):
             return None
         bools = {k: d.get(k) is True for k in ("majuscules", "accents", "paraula", "escenes", "descendent")}
         ambit = d.get("ambit") if d.get("ambit") in (TOT, MANUSCRIT, FITXES, VAULT) else TOT
         ordre = d.get("ordre") if isinstance(d.get("ordre"), str) and es_ordre(d["ordre"]) else ARBRE
-        return cls(d["nom"].strip(), d["consulta"], ambit, ordre=ordre, **bools)
+        return cls(nom_desada(d["nom"]), d["consulta"], ambit, ordre=ordre, **bools)
 
 
 def llegeix_desades(dades) -> list[ConsultaDesada]:

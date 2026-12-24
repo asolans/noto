@@ -423,9 +423,14 @@ hablan de Fabritius, que hay pocas, o que llevan Vermeer en el título.
 encontrados ahora, para ir estrechando paso a paso; se puede refinar más de una vez, y la ✕
 de la franja que lo indica vuelve a buscar en todas partes.
 
-La **★** guarda la consulta que hay (el texto, dónde se busca, las opciones y el orden) con un
+La **★**, a la izquierda de la consulta, guarda la consulta que hay (el texto, dónde se busca, las opciones y el orden) con un
 nombre, y la lista de las guardadas vuelve a ella con un clic. También se pueden eliminar. Se
 guardan para cada proyecto, en los datos de Noto del ordenador, no dentro del proyecto.
+
+Para clasificarlas, el nombre puede llevar una sección delante: guardada como
+`/Biografías/Fabritius, Carel`, sale en el menú de la ★ dentro de *Biografías*. Puede haber una
+dentro de otra (`/Lugares/Delft/Explosión`), y al escribir la `/` se proponen las que ya hay.
+Para mover una ya guardada, se abre, se guarda con el nombre nuevo y se elimina la antigua.
 
 Por ejemplo, en el vault de investigación:
 
@@ -513,9 +518,10 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - **★ → Guardar la tabla…** la guarda con un nombre: la consulta, dónde se busca (el proyecto,
   el vault, una carpeta…), las columnas con su anchura y el orden. Para cambiar una, se abre, se
   retoca y se vuelve a guardar: Noto ya propone el nombre que tenía.
+  Como las consultas, se pueden clasificar en secciones: `/Biografías/Fabritius, Carel`.
 - **★ → Exportar las tablas…** pone las tablas guardadas que se elijan en un archivo `.json`, e
   **★ → Importar tablas…** las añade a las de otro proyecto o de otro ordenador. Van las
-  consultas, no los documentos que encuentran. Si ya hay una distinta con el mismo nombre,
+  consultas, con su sección, no los documentos que encuentran. Si ya hay una distinta con el mismo nombre,
   Noto pregunta si se sustituye o se conservan las dos.
 
 La tabla solo lee: para cambiar un campo, se abre el documento.

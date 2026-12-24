@@ -410,9 +410,14 @@ de Fabritius, que n'hi ha poques, o que porten Vermeer al títol.
 anar estrenyent pas a pas; es pot refinar més d'una vegada, i la ✕ de la franja que ho diu
 torna a cercar a tot arreu.
 
-La **★** desa la consulta que hi ha (el text, on es cerca, les opcions i l'ordre) amb un nom,
+La **★**, a l'esquerra de la consulta, desa la consulta que hi ha (el text, on es cerca, les opcions i l'ordre) amb un nom,
 i la llista de les desades hi torna amb un clic. També s'hi poden suprimir. Es desen per a
 cada projecte, a les dades de Noto de l'ordinador, no dins del projecte.
+
+Per classificar-les, el nom pot portar una secció al davant: desada com a
+`/Biografies/Fabritius, Carel`, surt al menú de la ★ dins de *Biografies*. N'hi pot haver una
+dins d'una altra (`/Llocs/Delft/Explosió`), i en escriure la `/` es proposen les que ja hi ha.
+Per moure'n una que ja és desada, s'obre, es desa amb el nom nou i se suprimeix l'antiga.
 
 Per exemple, al vault de recerca:
 
@@ -499,9 +504,10 @@ la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els d
 - **★ → Desa la taula…** la desa amb un nom: la consulta, on es cerca (el projecte,
   el vault, una carpeta…), les columnes amb la seva amplada i l'ordre. Per canviar-ne una, s'obre,
   es retoca i es torna a desar: Noto ja proposa el nom que tenia.
+  Com les consultes, es poden classificar en seccions: `/Biografies/Fabritius, Carel`.
 - **★ → Exporta les taules…** posa les taules desades que es triïn en un fitxer `.json`, i
   **★ → Importa taules…** les afegeix a les d'un altre projecte o d'un altre ordinador. Hi van
-  les consultes, no els documents que troben. Si ja n'hi ha una de diferent amb el mateix nom,
+  les consultes, amb la seva secció, no els documents que troben. Si ja n'hi ha una de diferent amb el mateix nom,
   Noto pregunta si se substitueix o es conserven totes dues.
 
 La taula només llegeix: per canviar un camp, s'obre el document.

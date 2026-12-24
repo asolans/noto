@@ -20,12 +20,10 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMenu,
     QMessageBox,
     QToolButton,
     QTreeView,
@@ -35,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from .camps import CampLlista
 from .carpeta_vault import DialegCarpetaVault
+from .desades import BotoDesades, demana_nom, omple_arbre
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
 from ..nucli import cerca_projecte as cp
@@ -152,19 +151,17 @@ class TaulaResultats(QWidget):
         self.ambit.addItem(_("A les fitxes"), cp.FITXES)
         self.escenes = QCheckBox(_("Per escenes"), toolTip=_(
             "Al manuscrit, una fila per escena, amb els camps que hereten del capítol"))
-        self.b_desades = QToolButton(text="★", autoRaise=True, toolTip=_("Taules desades"))
-        self.b_desades.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.menu_desades = QMenu(self.b_desades)
-        self.menu_desades.aboutToShow.connect(self._omple_desades)
-        self.b_desades.setMenu(self.menu_desades)
+        self.b_desades = BotoDesades(_("Taules desades"), self._omple_desades)
+        self.menu_desades = self.b_desades.menu_desades
         self.b_refes = QToolButton(text="↻", autoRaise=True, toolTip=_("Torna a mirar els documents"))
         self.b_refes.clicked.connect(lambda: self.refes(rellegeix=True))
         self.b_cerca = QToolButton(autoRaise=True, toolTip=_("Mostra-ho a la cerca"))  # la icona, la finestra
         self.b_cerca.setEnabled(False)
         self.b_cerca.clicked.connect(self.a_la_cerca)
         dalt = QHBoxLayout()
+        dalt.addWidget(self.b_desades)
         dalt.addWidget(self.consulta, 1)
-        for w in (self.ambit, self.escenes, self.b_cerca, self.b_desades, self.b_refes):
+        for w in (self.ambit, self.escenes, self.b_cerca, self.b_refes):
             dalt.addWidget(w)
         self.columnes = CampLlista(_("Afegeix una columna…"), suggereix=True)
         self.columnes.setToolTip(_("Els camps de la capçalera que fan de columna"))
@@ -444,8 +441,7 @@ class TaulaResultats(QWidget):
                               self.per_escenes(), self.ordre, self.descendent, self._amplades_actuals())
 
     def _omple_desades(self) -> None:
-        m = self.menu_desades
-        m.clear()
+        m = self.b_desades.buida()
         m.addAction(_("Desa la taula…"), self.desa_taula).setEnabled(self.escriu_desades is not None)
         desades = self.desades()
         m.addAction(_("Importa taules…"), self.importa_taules).setEnabled(self.escriu_desades is not None)
@@ -453,13 +449,11 @@ class TaulaResultats(QWidget):
         if not desades:
             return
         m.addSeparator()
-        for t in desades:
-            m.addAction(t.nom, lambda t=t: self.aplica_taula(t)).setToolTip(t.consulta or ", ".join(t.columnes))
-        m.setToolTipsVisible(True)
+        def consell(t):
+            return t.consulta or ", ".join(t.columnes)
+        omple_arbre(m, desades, self.aplica_taula, consell)
         m.addSeparator()
-        suprimeix = m.addMenu(_("Suprimeix"))
-        for t in desades:
-            suprimeix.addAction(t.nom, lambda nom=t.nom: self.suprimeix_desada(nom))
+        omple_arbre(m.addMenu(_("Suprimeix")), desades, lambda t: self.suprimeix_desada(t.nom), consell)
 
     def _oblida_nom(self, text: str) -> None:
         """La casella s'ha buidat: el que s'hi escrigui ja no ve de la desada."""
@@ -470,7 +464,7 @@ class TaulaResultats(QWidget):
         """Desa la taula amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
         if self.escriu_desades is None:
             return False
-        nom = self.demana_nom_taula(self.nom_desada or self.consulta.text().strip()[:40])
+        nom = cp.nom_desada(self.demana_nom_taula(self.nom_desada or self.consulta.text().strip()[:40]) or "")
         if not nom:
             return False
         desades = self.desades()
@@ -499,8 +493,7 @@ class TaulaResultats(QWidget):
         return True
 
     def demana_nom_taula(self, proposta: str) -> str | None:
-        nom, ok = QInputDialog.getText(self, _("Desa la taula"), _("Nom de la taula:"), text=proposta)
-        return nom.strip() if ok and nom.strip() else None
+        return demana_nom(self, _("Desa la taula"), _("Nom de la taula:"), proposta, self.desades())
 
     def pregunta_sobreescriu_taula(self, nom: str) -> bool:
         return QMessageBox.question(self, _("Desa la taula"),

@@ -17,7 +17,7 @@ from typing import Iterable
 from . import carpetes as cr
 from . import consulta as qy
 from .cerca import Opcions, plega
-from .cerca_projecte import FITXES, MANUSCRIT, TOT, VAULT, CercaProjecte, titol_de, valor_per_ordenar
+from .cerca_projecte import FITXES, MANUSCRIT, TOT, VAULT, CercaProjecte, nom_desada, titol_de, valor_per_ordenar
 from .projecte import Capitol
 from ..i18n import _
 
@@ -164,12 +164,12 @@ class TaulaDesada:
     @classmethod
     def de_dict(cls, d) -> "TaulaDesada | None":
         """La taula d'un diccionari desat, o None si no és vàlid (el que no s'entén, per defecte)."""
-        if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not d["nom"].strip() \
+        if not isinstance(d, dict) or not isinstance(d.get("nom"), str) or not nom_desada(d["nom"]) \
                 or not isinstance(d.get("consulta"), str) or not isinstance(d.get("columnes"), list):
             return None
         amplades = d["amplades"] if isinstance(d.get("amplades"), dict) else {}
         ambit = d["ambit"] if isinstance(d.get("ambit"), str) else TOT
-        return cls(d["nom"].strip(), d["consulta"],
+        return cls(nom_desada(d["nom"]), d["consulta"],
                    sense_repetir(c for c in d["columnes"] if isinstance(c, str)),
                    ambit if ambit in (TOT, MANUSCRIT, FITXES, VAULT) or carpeta_de(ambit) else TOT,
                    d.get("escenes") is True,

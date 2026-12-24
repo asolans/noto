@@ -76,6 +76,24 @@ class Taula(unittest.TestCase):
         for dolentes, bones in ((3, {}), ({"a": 80, "b": "80", "c": 0, "d": True, "e": 10 ** 12, "f": 9.5}, {"a": 80})):
             self.assertEqual(tl.TaulaDesada.de_dict({**t.a_dict(), "amplades": dolentes}).amplades, bones)
 
+    def test_seccions(self):
+        for nom, net in (("/Biografies/Fabritius, Carel", "/Biografies/Fabritius, Carel"), ("Fets", "Fets"),
+                         (" / Biografies // Carel / ", "/Biografies/Carel"), ("/Carel", "Carel"), ("//", ""),
+                         ("tag:lloc/delft", "tag:lloc/delft")):
+            self.assertEqual(cp.nom_desada(nom), net)
+        noms = ["Fonts", "/Llocs/Delft/Explosió", "/Biografies/Carel", "tag:a/b", "/biografies/Anna", "/Àmbits/X"]
+        taules = [tl.TaulaDesada(n, "", []) for n in noms]
+        arrel = cp.arbre_desades(taules)
+        self.assertEqual([s.nom for s in arrel.seccions], ["Àmbits", "Biografies", "Llocs"])
+        self.assertEqual([n for n, _t in arrel.desades], ["Fonts", "tag:a/b"])
+        self.assertEqual(arrel.seccions[1].desades, [("Carel", taules[2]), ("Anna", taules[4])])
+        self.assertEqual(arrel.seccions[2].seccions[0].desades, [("Explosió", taules[1])])
+        self.assertEqual(cp.seccions_desades(taules), ["/Àmbits/", "/Biografies/", "/Llocs/", "/Llocs/Delft/"])
+        # El nom porta la secció: s'exporta i s'importa amb ella.
+        self.assertEqual(tl.importa(tl.exporta(taules)), (taules, 0))
+        self.assertIsNone(tl.TaulaDesada.de_dict({"nom": "/", "consulta": "", "columnes": []}))
+        self.assertEqual(cp.ConsultaDesada.de_dict({"nom": "/A//b", "consulta": "x"}).nom, "/A/b")
+
     def test_exporta_i_importa(self):
         taules = [tl.TaulaDesada("Fets à Leiden", 'llocs="Leiden"', ["data", "llocs"], cp.VAULT, False, "data", True,
                                  {tl.TITOL: 300, "data": 90}),
