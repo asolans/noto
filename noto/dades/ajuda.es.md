@@ -659,6 +659,8 @@ Con Ctrl+clic o Mayús+clic se pueden elegir varios archivos y carpetas del vaul
 vault): se pueden arrastrar juntos y, con el botón derecho, *Mover a…* los lleva a la carpeta
 que se elija y *Crear una subcarpeta con los elementos…* los reúne en una carpeta nueva.
 *Mover a la papelera…* (o Supr) los retira todos a la vez, después de confirmarlo.
+El botón derecho sobre una carpeta también tiene *Plegarlo desde aquí* y *Desplegarlo desde aquí*,
+para esa carpeta y todas las de dentro.
 Para añadir archivos o carpetas del ordenador, arrástralos desde el gestor de archivos hasta la
 carpeta del vault (o hasta *Investigación*, para dejarlos en la raíz). Se hace una copia: los
 originales se quedan donde estaban. Si ya existe el mismo nombre, la copia se llama `nombre 2`.

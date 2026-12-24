@@ -6409,6 +6409,10 @@ class FinestraPrincipal(QMainWindow):
             self._separa(menu)
             menu.addAction(self.accions["retira"].icon(), _("Mou a la pape&rera…"),
                            lambda: self.retira_del_vault(entrada))
+            if entrada.carpeta:  # la vista, a partir d'aquesta carpeta
+                self._separa(menu)
+                menu.addAction(_("Pleg&a-ho des d'aquí"), lambda: self.plega_carpeta_vault(entrada.cami, True))
+                menu.addAction(_("&Desplega-ho des d'aquí"), lambda: self.plega_carpeta_vault(entrada.cami, False))
             return
         # Només a l'arrel: el vault del projecte i la vista, que és de tot l'arbre
         self._separa(menu)
@@ -7416,11 +7420,37 @@ class FinestraPrincipal(QMainWindow):
 
     def plega_tot(self, plega: bool) -> None:
         """Visualitza → Plega-ho tot / Desplega-ho tot: a l'outliner, si es veu; si no, a l'arbre."""
-        vista = self.outliner.vista if self.outliner_visible() else self.arbre
+        vista = self.outliner.vista if self._mana_l_outliner() else self.arbre
         if plega:
             vista.collapseAll()
         else:
             vista.expandAll()
+
+    def plega_carpeta_vault(self, carpeta: Path, plega: bool) -> None:
+        """Botó dret sobre una carpeta del vault → Plega-ho (o Desplega-ho) des d'aquí: la carpeta
+        i totes les de dins. Desplegant, es llegeixen les que encara no s'havien llegit."""
+        item = self._item_del_vault(carpeta)
+        if item is None:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        self.arbre.setUpdatesEnabled(False)
+        try:
+            vistes: set[Path] = set()  # un enllaç simbòlic pot tornar a una carpeta de més amunt
+            pila = [item]
+            while pila:
+                actual = pila.pop()
+                entrada = self._entrada_vault(actual)
+                if entrada is None or not entrada.carpeta:
+                    continue
+                if not plega:
+                    if (real := entrada.cami.resolve()) in vistes:
+                        continue
+                    vistes.add(real)
+                actual.setExpanded(not plega)  # en desplegar-la, `_desplega_vault` la llegeix
+                pila.extend(actual.child(i) for i in range(actual.childCount()))
+        finally:
+            self.arbre.setUpdatesEnabled(True)
+            QApplication.restoreOverrideCursor()
 
     def _mostra_text(self, conserva_posicio: bool = False) -> None:
         """Posa a l'editor el text de l'element obert."""

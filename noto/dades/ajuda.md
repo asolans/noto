@@ -642,6 +642,8 @@ Amb Ctrl+clic o Maj+clic es poden triar diversos fitxers i carpetes del vault (n
 es poden arrossegar junts i, amb el botó dret, *Mou a…* els porta a la carpeta que es tria i
 *Crea una subcarpeta amb els elements…* els aplega en una carpeta nova. *Mou a la paperera…*
 (o Supr) els retira tots alhora, després de confirmar-ho.
+El botó dret sobre una carpeta també porta *Plega-ho des d'aquí* i *Desplega-ho des d'aquí*, per a
+aquella carpeta i totes les de dins.
 Per afegir-hi fitxers o carpetes de l'ordinador, arrossega'ls des del gestor de fitxers fins a
 la carpeta del vault (o fins a *Recerca*, per deixar-los a l'arrel). Se'n fa una còpia: els
 originals es queden on eren. Si ja hi ha el mateix nom, la còpia es diu `nom 2`.

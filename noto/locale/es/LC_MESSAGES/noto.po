@@ -4597,6 +4597,14 @@ msgid "Des de la carpeta del &vault"
 msgstr "Desde la carpeta del &vault"
 
 #: noto/ui/finestra.py
+msgid "Pleg&a-ho des d'aquí"
+msgstr "Pleg&arlo desde aquí"
+
+#: noto/ui/finestra.py
+msgid "&Desplega-ho des d'aquí"
+msgstr "&Desplegarlo desde aquí"
+
+#: noto/ui/finestra.py
 msgid "C&opia el camí"
 msgstr "C&opiar la ruta"
 

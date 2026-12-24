@@ -3,6 +3,7 @@
 import gc
 import os
 import shutil
+import sys
 from pathlib import Path
 import tempfile
 import time
@@ -8381,7 +8382,7 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.item("Fonts"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
             *crear, "—", "Canvia el &nom…", "&Mou a…", "Carpeta de p&lantilles", "—", *sistema, "—",
-            "Mou a la pape&rera…"])
+            "Mou a la pape&rera…", "—", "Pleg&a-ho des d'aquí", "&Desplega-ho des d'aquí"])
         # L'arrel no canvia de nom ni es retira, i és l'única que té el vault del projecte i la vista.
         self.f.arbre.setCurrentItem(self.grup())
         self.assertEqual(self.textos(self.f.menu_arbre()), [
@@ -8402,6 +8403,34 @@ class GestioDelVault(BaseFinestra):
         self.assertTrue(textos[2].startswith("Edita la plantilla"))
         self.assertEqual(textos[:2] + textos[3:], [
             n["nou_capitol"], n["nova_fitxa"], "—", n["compila"], "—", *sistema, "—", *vista])
+
+    def test_plega_i_desplega_des_d_una_carpeta(self):
+        for relatiu in ("Fonts/a/b/c", "Altres/x"):
+            (self.vault / relatiu).mkdir(parents=True)
+            (self.vault / relatiu / "Nota.md").write_text("x", encoding="utf-8", newline="")
+        self.f._refresca_arbre()
+        fonts, altres = self.item("Fonts"), self.item("Altres")
+        fonts.setExpanded(False)
+        altres.setExpanded(False)
+        self.accio_del_menu("Fonts", "&Desplega-ho des d'aquí").trigger()  # també el que no s'havia llegit
+        desplegades = lambda: {c.relative_to(self.vault).as_posix()  # noqa: E731
+                               for c in self.f._carpetes_desplegades_vault() if c != self.vault}
+        self.assertEqual(desplegades(), {"Fonts", "Fonts/a", "Fonts/a/b", "Fonts/a/b/c"})
+        self.accio_del_menu("Fonts/a", "Pleg&a-ho des d'aquí").trigger()
+        self.assertEqual(desplegades(), {"Fonts"})
+        self.assertTrue(self.grup().isExpanded())
+        self.item("Fonts/a").setExpanded(True)  # les de dins també han quedat plegades
+        self.assertEqual(desplegades(), {"Fonts", "Fonts/a"})
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))  # una nota no en té
+        self.assertNotIn("&Desplega-ho des d'aquí", self.textos(self.f.menu_arbre()))
+
+    @unittest.skipIf(sys.platform == "win32", "els enllaços simbòlics demanen permisos a Windows")
+    def test_desplega_amb_un_enllac_que_torna_enrere(self):
+        (self.vault / "Fonts/volta").symlink_to(self.vault / "Fonts", target_is_directory=True)
+        self.f._refresca_arbre()
+        self.f.plega_carpeta_vault(self.vault / "Fonts", False)
+        self.assertTrue(self.item("Fonts").isExpanded())
+        self.assertFalse(self.item("Fonts/volta").isExpanded())
 
     def test_el_menu_d_una_escena(self):
         """El títol i la paperera serien del capítol sencer: des d'una escena no hi són."""
