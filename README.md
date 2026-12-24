@@ -4,7 +4,7 @@
 
 Noto és una aplicació d'escriptori per escriure textos llargs (novel·les, assaigs, tesis), organitzar-los en projectes i documentar-ne la recerca. Funciona a Linux (GNOME i KDE, Wayland i X11) i a Windows 10/11. Està feta en Python amb Qt 6 (PySide6) i és programari lliure (GPL-3.0 o posterior).
 
-Estat: **beta** (versió 0.11.0). Fa tot el que diuen els principis del projecte; el que queda és polir.
+Estat: **beta** (versió 0.23.0). Fa tot el que diuen els principis del projecte; el que queda és polir.
 
 ## Per què Noto
 
