@@ -621,6 +621,12 @@ Les pàgines web desades (`.html`, `.htm`) es llegeixen igual: el text i l'estru
 maqueta ni els scripts de la pàgina, amb les imatges que té al costat o a dins, i les de la xarxa
 si *Mostra les imatges* és encès. L'índex són els seus títols, i *Cita a la nota* hi funciona com amb un EPUB.
 
+Si el que llegeixes et fa venir una idea per al llibre, selecciona el text i, amb el botó dret,
+tria *Crea una idea amb aquest text…* (o Ctrl+Alt+I). Funciona amb un PDF, un EPUB, una pàgina
+web, una nota o un capítol: la finestra ja porta la cita i la font, i la idea es desa al grup
+*Idees* del projecte sense obrir-se, perquè puguis continuar llegint. La font és un enllaç al
+lloc exacte (la pàgina, el capítol o l'apartat): Ctrl+clic, a la fitxa de la idea, hi torna.
+
 ## Recerca: el vault d'Obsidian
 
 A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'ordinador,
@@ -642,6 +648,9 @@ Amb Ctrl+clic o Maj+clic es poden triar diversos fitxers i carpetes del vault (n
 es poden arrossegar junts i, amb el botó dret, *Mou a…* els porta a la carpeta que es tria i
 *Crea una subcarpeta amb els elements…* els aplega en una carpeta nova. *Mou a la paperera…*
 (o Supr) els retira tots alhora, després de confirmar-ho.
+*Copia a…*, també al botó dret i també amb diversos de triats, en fa una còpia a la carpeta que es
+tria i deixa els originals on eren. Si ja hi ha el mateix nom, la còpia es diu `nom 2`. Els enllaços
+no es toquen: si hi ha dues notes amb el mateix nom, `[[nom]]` porta a la més propera.
 El botó dret sobre una carpeta també porta *Plega-ho des d'aquí* i *Desplega-ho des d'aquí*, per a
 aquella carpeta i totes les de dins.
 Per afegir-hi fitxers o carpetes de l'ordinador, arrossega'ls des del gestor de fitxers fins a

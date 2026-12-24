@@ -559,6 +559,7 @@ class VisorPagines(QWidget):
     """Les pàgines, una sota l'altra, amb zoom (−, +, amplada) i on s'és (pàgina x de n)."""
 
     zoom_canviat = Signal()
+    idea_demanada = Signal()  # «Crea una idea…» del botó dret
     url_demanat = Signal(str)  # «Obre l'enllaç al navegador», del botó dret
     # Una zona triada (Alt+arrossegar o l'acció `a_zona`): la pàgina i el rectangle, en fraccions
     # de la pàgina (0-1). La finestra la retalla (`retalla`) i la porta a la nota.
@@ -599,6 +600,7 @@ class VisorPagines(QWidget):
         self.menu_cerca = None
         # «Cita a la nota» (una QAction de la finestra), al menú amb text seleccionat (§19).
         self.accio_cita = None
+        self.accio_idea = None  # *Idea nova…*: si es pot fer (la posa la finestra)
         # *Enllaça aquí a la nota*, al botó dret sense selecció (la posa la finestra), i el punt
         # del botó dret (pàgina, punt) mentre el menú és obert.
         self.accio_enllac = None
@@ -1388,6 +1390,9 @@ class VisorPagines(QWidget):
         if self.accio_enllac is not None and not self.te_seleccio() and isinstance(self.font, FontPdf):
             self._lloc_menu = lloc
             menu.addAction(self.accio_enllac)
+        if self.accio_idea is not None and self.accio_idea.isEnabled():
+            text = _("Crea una &idea amb aquest text…") if self.te_seleccio() else _("Crea una &idea…")
+            menu.addAction(text, self.idea_demanada.emit)
         tot = menu.addAction(_("Selecciona la &pàgina") + "\t" + QKeySequence(
             QKeySequence.StandardKey.SelectAll).toString(QKeySequence.SequenceFormat.NativeText),
             self.selecciona_la_pagina)

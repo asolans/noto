@@ -30,6 +30,7 @@ MOSTRA_SAGNAT = "000. "  # el sagnat de les llistes hi ha de cabre: Qt hi pinta 
 
 class VistaLectura(QTextBrowser):
     enllac_seguit = Signal(object, bool)  # l'`Enllac`; True amb Ctrl (a l'editor)
+    idea_demanada = Signal()  # «Crea una idea…» del botó dret
     enllac_de_fora = Signal(str)  # un enllaç `http:`, `https:`, `ftp:` o `mailto:`, per al navegador
     ESQUEMA_IMATGES = ESQUEMA_IMATGE  # les imatges que llegeix i encaixa la vista
 
@@ -46,6 +47,7 @@ class VistaLectura(QTextBrowser):
         self.document().setDocumentMargin(MARGE)
         self.accio_obre_editor: QAction | None = None  # el document, a l'editor (al botó dret)
         self.accio_exporta: QAction | None = None  # exportar el document (al botó dret)
+        self.accio_idea: QAction | None = None  # *Idea nova…*: si es pot fer (la posa la finestra)
         # El submenú *Cerca a Internet* amb la selecció (§23): el posa la finestra.
         self.menu_cerca: Callable[[str, QWidget], QMenu | None] | None = None
         self._naturals: dict[str, tuple[int, int]] = {}  # la mida de cada imatge llegida
@@ -76,6 +78,10 @@ class VistaLectura(QTextBrowser):
             menu.insertAction(primera, obre)
             if primera is not None:
                 menu.insertSeparator(primera)
+        if self.accio_idea is not None and self.accio_idea.isEnabled():
+            menu.addSeparator()
+            text = _("Crea una &idea amb aquest text…") if self.textCursor().hasSelection() else _("Crea una &idea…")
+            menu.addAction(text, self.idea_demanada.emit)
         if self.textCursor().hasSelection() and self.menu_cerca is not None:
             cerca = self.menu_cerca(self.textCursor().selectedText().replace("\u2029", "\n"), menu)
             if cerca is not None:
@@ -87,6 +93,19 @@ class VistaLectura(QTextBrowser):
             menu.addSeparator()
             menu.addActions(sencer)
         return menu
+
+    def text_seleccionat(self) -> str:
+        """La selecció, amb els paràgrafs separats per una línia buida (com les vol `cita`)."""
+        return self.textCursor().selectedText().replace("\u2029", "\n\n").replace("\u2028", "\n")
+
+    def seccio_a(self, posicio: int) -> str:
+        """El text del títol sota el qual és `posicio`, o buit."""
+        bloc = self.document().findBlock(posicio)
+        while bloc.isValid():
+            if bloc.blockFormat().headingLevel():
+                return " ".join(bloc.text().split())
+            bloc = bloc.previous()
+        return ""
 
     # -- contingut
 

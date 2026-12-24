@@ -172,6 +172,16 @@ class Index:
             trobat = self._resol(desti, origen)
         return None if trobat is None else self.arrel / trobat
 
+    def al_cami(self, desti: str) -> str | None:
+        """El fitxer que és exactament a `desti`, un camí amb carpeta des de l'arrel (una nota,
+        també sense `.md`), o None."""
+        d = desti.strip().replace("\\", "/").lstrip("/")
+        if "/" not in d:
+            return None
+        if tipus_de(d) is None:
+            d += ".md"
+        return self._index().get(posixpath.normpath(d).casefold())
+
     def _resol(self, desti: str, origen: Path | None) -> str | None:
         d = desti.strip().replace("\\", "/").lstrip("/")
         if not d:
@@ -512,8 +522,15 @@ def _nom_per_copiar(carpeta: Path, origen: Path) -> Path:
     return carpeta / nom
 
 
-def copia_de_fora(arrel: Path, origens: Iterable[Path], carpeta: Path) -> CopiaDeFora:
-    """Copia fitxers i carpetes de fora del vault a `carpeta` (o a l'arrel), sense tocar els
+def copia_dins(arrel: Path, camins: Iterable[Path], carpeta: Path) -> CopiaDeFora:
+    """Copia fitxers i carpetes del vault a `carpeta`, també del vault (*Copia a…*, §19), amb les
+    regles de `copia_de_fora`: a la mateixa carpeta, la còpia es diu `nom 2`. El que és dins
+    d'una carpeta de la llista ja hi va amb ella. Les còpies són idèntiques: no es reescriu cap enllaç."""
+    return copia_de_fora(arrel, sense_inclosos(list(camins)), carpeta, dins=True)
+
+
+def copia_de_fora(arrel: Path, origens: Iterable[Path], carpeta: Path, dins: bool = False) -> CopiaDeFora:
+    """Copia fitxers i carpetes de fora del vault (o, amb `dins`, del vault mateix) a `carpeta` (o a l'arrel), sense tocar els
     originals ni sobreescriure res (§19). Cada còpia es fa amb un nom provisional amagat i es
     canvia al final: si falla a mig camí, no en queda cap tros. Una que no es pot copiar no
     atura les altres. `NoEsPotMoure` si `carpeta` no val."""
@@ -534,8 +551,11 @@ def copia_de_fora(arrel: Path, origens: Iterable[Path], carpeta: Path) -> CopiaD
             if origen.is_relative_to(arrel) or origen.resolve().is_relative_to(real):
                 if origen.resolve() == real:
                     raise NoEsPotMoure(_("és el mateix vault"))
-                resultat.ja_hi_son.append(origen)
-                continue
+                if not dins:
+                    resultat.ja_hi_son.append(origen)
+                    continue
+                if origen.is_dir() and carpeta.resolve().is_relative_to(origen.resolve()):
+                    raise NoEsPotMoure(_("una carpeta no pot anar dins d'ella mateixa"))
             if real.is_relative_to(origen.resolve()):
                 raise NoEsPotMoure(_("conté el vault"))
             if not origen.is_dir() and not origen.is_file():

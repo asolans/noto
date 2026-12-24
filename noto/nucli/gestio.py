@@ -240,7 +240,7 @@ def prepara_plantilla(p: Projecte, grup: str) -> Path:
 
 
 # Els espais del cos que s'omplen en crear una fitxa (una idea: la cita i el text).
-CAMPS_DEL_COS = ("cita", "text")
+CAMPS_DEL_COS = ("text", "cita")  # l'ordre, al final del cos, si la plantilla no els té
 
 
 def _posa_al_cos(cos: str, nom: str, valor: str, salt: str) -> str:

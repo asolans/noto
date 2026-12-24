@@ -557,7 +557,8 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
         self.consulta.obre_url.connect(lambda url: self.obre_url(url))
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
-        self.consulta.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
+        for vista in (self.consulta.editor, self.consulta.lectura, self.consulta.epub, self.consulta.visor):
+            vista.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
         self.consulta.editor.pot_portar = lambda: (self.projecte is not None
                                                    and isinstance(self.consulta.element, vlt.NotaVault))
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
@@ -881,7 +882,9 @@ class FinestraPrincipal(QMainWindow):
             accio("nova_fitxa", _("&Fitxa nova…"), ["Ctrl+Shift+N"], lambda: self.nova_fitxa(), projecte),
             accio("nova_idea", _("&Idea nova…"), ["Ctrl+Alt+I"], lambda: self.nova_idea(), projecte),
         ]
-        self.editor.accio_idea = self.consulta.editor.accio_idea = self.accions["nova_idea"]
+        for vista in (self.editor, self.consulta.editor, self.consulta.lectura, self.consulta.epub,
+                      self.consulta.visor):
+            vista.accio_idea = self.accions["nova_idea"]
         # Idees i cites: el que es recull mentre es llegeix (es torna el submenú Edita › Recerca).
         edita.insertSection(seccio_escriptura, _("Recerca"))
         edita.insertAction(seccio_escriptura, self.accions["nova_idea"])
@@ -5153,33 +5156,76 @@ class FinestraPrincipal(QMainWindow):
     # ------------------------------------------------------------ idees
 
     def _idea_del_que_es_llegeix(self, consulta: bool | None) -> idees.Idea:
-        """El que ja se sap de la idea: d'on ve (el document del panell de consulta, si s'hi és,
-        o el de l'editor), la secció, la pàgina i el text seleccionat."""
+        """El que ja se sap de la idea: el text seleccionat i d'on ve (el document del panell de
+        consulta, si s'hi és, o el de l'editor), amb un enllaç al lloc exacte (§20)."""
         if consulta is None:
             focus = QApplication.focusWidget()
             consulta = self.consulta.isVisible() and focus is not None and self.consulta.isAncestorOf(focus)
         element = self.consulta.element if consulta else self.element
-        idea = idees.Idea()
-        if isinstance(element, Capitol):
-            idea.capitol = element.titol
-        if isinstance(element, FitxerConsultat):
-            idea.font = element.cami.name  # Obsidian enllaça els PDF i les imatges amb l'extensió
-            if self.consulta.es_epub():  # sense pàgines: la cita, si n'hi ha
-                idea.cita = self.consulta.epub.textCursor().selectedText().replace("\u2029", "\n")
-            else:
-                idea.pagina = self.consulta.visor.etiqueta_actual()
-            return idea
         if element is None:
-            return idea
-        idea.font = element.cami.stem if isinstance(element, vlt.NotaVault) else element.titol
-        editor = self.consulta.editor if consulta else self.editor
-        cursor = editor.textCursor()
-        idea.cita = cursor.selectedText().replace("\u2029", "\n")
-        idea.seccio = idees.seccio_a(editor.toPlainText(), cursor.selectionStart(), element.titol)
-        return idea
+            return idees.Idea()
+        if isinstance(element, FitxerConsultat):
+            return self._idea_d_un_fitxer(element)
+        if consulta and self.consulta.en_lectura():
+            lectura = self.consulta.lectura
+            text = lectura.text_seleccionat()
+            seccio = lectura.seccio_a(lectura.textCursor().selectionStart()) if text else ""
+            if seccio.casefold() == element.titol.strip().casefold():
+                seccio = ""  # no diu res que no digui el document
+        else:
+            editor = self.consulta.editor if consulta else self.editor
+            cursor = editor.textCursor()
+            text = cursor.selectedText().replace("\u2029", "\n")
+            seccio = idees.seccio_a(editor.toPlainText(), cursor.selectionStart(), element.titol)
+            if not text and not consulta and not isinstance(element, vlt.NotaVault):
+                return idees.Idea()  # s'escriu el llibre: la idea no en ve
+        if isinstance(element, vlt.NotaVault):
+            desti = self._desti_des_del_projecte(element.cami, element.arrel) or element.cami.stem
+        else:
+            desti = element.titol
+        return idees.Idea(cita=text, font=idees.enllac_a_seccio(desti, seccio))
 
-    def demana_idea(self, idea: idees.Idea, capitols: list[str]) -> idees.Idea | None:
-        dialeg = DialegIdea(idea, capitols, self)
+    def _idea_d_un_fitxer(self, element: FitxerConsultat) -> idees.Idea:
+        """La idea d'un PDF, un EPUB, una pàgina HTML o una imatge del panell de consulta."""
+        nom = element.cami.stem
+        # Obsidian enllaça els PDF i les imatges amb l'extensió.
+        desti = self._desti_des_del_projecte(element.cami, element.arrel) or element.cami.name
+        if self.consulta.es_epub():
+            epub = self.consulta.epub
+            text = epub.text_seleccionat()
+            entrada = epub.entrada_a(epub.textCursor().selectionStart() if text else epub.posicio())
+            return idees.Idea(cita=text, font=cita.referencia_llibre(desti, nom, entrada.titol if entrada else None))
+        visor = self.consulta.visor
+        pagines = visor.pagines_seleccionades()
+        if pagines is not None:
+            primera, darrera = pagines
+            ref = cita.referencia(desti, nom, primera + 1, visor.etiqueta(primera), visor.etiqueta(darrera),
+                                  cita.ancora(visor.text_per_ancora()))
+            # Les línies del PDF s'ajunten en paràgrafs, com a *Cita a la nota*.
+            return idees.Idea(cita="\n\n".join(cita.paragrafs(visor.text_seleccionat())), font=ref)
+        lloc = visor.lloc_per_enllac()  # la línia del botó dret o la pàgina que es veu
+        if lloc is None:  # una imatge
+            return idees.Idea(font=idees.enllac(desti))
+        i, ancora = lloc
+        return idees.Idea(font=cita.referencia(desti, nom, i + 1, visor.etiqueta(i), ancora=ancora))
+
+    def _desti_des_del_projecte(self, cami: Path, arrel: Path) -> str | None:
+        """El que ha d'anar dins de `[[…]]` a una fitxa perquè porti a un fitxer del vault: el
+        que demana Obsidian o, si així portaria a un altre lloc (una fitxa amb el mateix nom, que
+        des del projecte passa davant), el camí des de l'arrel. None si no és del vault."""
+        if self.vault is None or not cami.is_relative_to(self.vault):
+            return None
+        enllac = vlt.enllac_a(self._index_de(self.vault), self.vault / "_.md", cami)
+        if enllac is None:
+            return None
+        relatiu = cami.relative_to(self.vault).as_posix()
+        if vlt.tipus_de(relatiu) == vlt.NOTA:
+            relatiu = relatiu[:-3]
+        curt = enllac[2:-2]
+        return next((d for d in (curt, relatiu) if self._destinacio(d, None) == cami), curt)
+
+    def demana_idea(self, idea: idees.Idea) -> idees.Idea | None:
+        dialeg = DialegIdea(idea, self)
         if dialeg.exec() != QDialog.DialogCode.Accepted:
             return None
         return dialeg.idea()
@@ -5189,8 +5235,7 @@ class FinestraPrincipal(QMainWindow):
         idea i d'on ve. No s'obre: es continua llegint o escrivint on s'era."""
         if self.projecte is None:
             return None
-        idea = self.demana_idea(self._idea_del_que_es_llegeix(consulta),
-                                [c.titol for c in self.projecte.capitols])
+        idea = self.demana_idea(self._idea_del_que_es_llegeix(consulta))
         if idea is None:
             return None
         try:
@@ -6149,19 +6194,21 @@ class FinestraPrincipal(QMainWindow):
 
     def _menu_vault_diverses(self, menu: QMenu, entrades: list["vlt.Entrada"]) -> None:
         """El botó dret amb diverses entrades del vault triades: no és el menú de sempre, només
-        moure-les juntes o retirar-les (§19)."""
+        moure-les o copiar-les juntes, o retirar-les (§19)."""
         menu.addAction(self._icona_menu("mou_a"), _("&Mou a…"), lambda: self.mou_seleccio_vault(entrades))
+        menu.addAction(self._icona_menu("copia_a"), _("Cop&ia a…"), lambda: self.copia_seleccio_vault(entrades))
         menu.addAction(self._icona_menu("carpeta_nova"), _("Crea una &subcarpeta amb els elements…"),
                        lambda: self.subcarpeta_amb(entrades))
         menu.addSeparator()
         menu.addAction(self.accions["retira"].icon(), _("Mou a la pape&rera…"),
                        lambda: self.retira_diverses_del_vault(entrades))
 
-    def demana_carpeta_vault(self, entrades: list["vlt.Entrada"]) -> Path | None:
-        """La carpeta del vault on es mouen `entrades` (*Mou a…*), o None si es cancel·la."""
+    def demana_carpeta_vault(self, entrades: list["vlt.Entrada"], copia: bool = False) -> Path | None:
+        """La carpeta del vault on es mouen (*Mou a…*) o es copien (*Copia a…*) `entrades`, o None si es cancel·la."""
         n = len(entrades)
         que = f"«{entrades[0].cami.name}»" if n == 1 else ngettext("{} element", "{} elements", n).format(n)
-        dialeg = DialegCarpetaVault(self.vault, que, [e.cami for e in entrades if e.carpeta], self, una=n == 1)
+        dialeg = DialegCarpetaVault(self.vault, que, [e.cami for e in entrades if e.carpeta], self, una=n == 1,
+                                    copia=copia)
         pares = {e.cami.parent for e in entrades}
         dialeg.tria(pares.pop() if len(pares) == 1 else self.vault)
         return dialeg.carpeta() if dialeg.exec() == QDialog.DialogCode.Accepted else None
@@ -6180,6 +6227,20 @@ class FinestraPrincipal(QMainWindow):
             self.statusBar().showMessage(_("Ja és a {}.").format(self._nom_de_carpeta_vault(carpeta)), 6000)
             return False
         return self.mou_al_vault(entrades[0], carpeta)
+
+    def copia_seleccio_vault(self, entrades: list["vlt.Entrada"]) -> list[Path]:
+        """Botó dret → Copia a…, amb una entrada del vault o diverses de triades (§19): les còpies
+        queden seleccionades i no s'obren. El document obert, si es copia, es desa abans (o es
+        pregunta), perquè la còpia sigui el que es veu. Torna les còpies."""
+        if self.vault is None or not self.vault.is_dir() or not entrades:
+            return []
+        carpeta = self.demana_carpeta_vault(entrades, copia=True)
+        if carpeta is None:
+            return []
+        if self.element is not None and any(self.element.cami.is_relative_to(e.cami) for e in entrades) \
+                and not self.deixa_document():
+            return []
+        return self.copia_al_vault([e.cami for e in entrades], carpeta, dins=True)
 
     def demana_nom_subcarpeta(self, carpeta: Path) -> str | None:
         return self.demana_titol(_("Subcarpeta amb els elements"), _("Nom de la carpeta nova (a {}):").format(
@@ -6235,9 +6296,10 @@ class FinestraPrincipal(QMainWindow):
     def avisa_no_s_ha_copiat(self, text: str) -> None:
         QMessageBox.warning(self, _("No s'ha pogut copiar"), text)
 
-    def copia_al_vault(self, camins: list[Path], carpeta: Path) -> list[Path]:
+    def copia_al_vault(self, camins: list[Path], carpeta: Path, dins: bool = False) -> list[Path]:
         """Fitxers i carpetes deixats a l'arbre des del gestor de fitxers: se'n fa una còpia a
-        `carpeta` (§19). Els originals no es toquen i no se sobreescriu res. Torna les còpies."""
+        `carpeta` (§19). Els originals no es toquen i no se sobreescriu res. Amb `dins`, els
+        originals són del mateix vault (*Copia a…*). Torna les còpies."""
         if self.vault is None or not self.vault.is_dir():
             return []
         if not camins:  # l'arrossegament en portava, però no s'ha pogut saber quins
@@ -6245,7 +6307,7 @@ class FinestraPrincipal(QMainWindow):
             return []
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            copia = vlt.copia_de_fora(self.vault, camins, carpeta)
+            copia = (vlt.copia_dins if dins else vlt.copia_de_fora)(self.vault, camins, carpeta)
         except vlt.NoEsPotMoure as e:
             copia = vlt.CopiaDeFora(errors=[(carpeta, str(e))])
         finally:
@@ -6256,7 +6318,7 @@ class FinestraPrincipal(QMainWindow):
             if self._index_vault is not None:
                 self._index_vault.invalida()
             # Si l'arbre no l'hagués de mostrar, semblaria que la còpia ha fallat.
-            obre_filtre = not self.prefs.tots_els_fitxers and copia.formats_desconeguts
+            obre_filtre = not dins and not self.prefs.tots_els_fitxers and copia.formats_desconeguts
             if obre_filtre:
                 self._canvia_preferencia("tots_els_fitxers", True)
             self.actualitza_arbre_vault()
@@ -6418,6 +6480,8 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self._icona_menu("llapis"), _("Canvia el &nom…") + (f"\t{drecera}" if drecera else ""),
                            lambda: self.canvia_nom_al_vault(entrada))
             menu.addAction(self._icona_menu("mou_a"), _("&Mou a…"), lambda: self.mou_seleccio_vault([entrada]))
+            menu.addAction(self._icona_menu("copia_a"), _("Cop&ia a…"),
+                           lambda: self.copia_seleccio_vault([entrada]))
             if entrada.carpeta and self.projecte is not None:
                 es_ara = entrada.cami == self.carpeta_plantilles_vault()
                 a = menu.addAction(_("Carpeta de p&lantilles"), lambda: self.posa_carpeta_plantilles(
@@ -6736,6 +6800,14 @@ class FinestraPrincipal(QMainWindow):
                 return None if trobat is None else self._index_vault.arrel / trobat
             return self._index_vault.resol(desti, nota_vault)
 
+        if not del_vault and "/" in desti and (trobat := al_projecte()) is not None:
+            # El projecte només mira el nom: un camí sencer del vault (`[[Persones/Anna]]`) hi porta,
+            # encara que hi hagi una fitxa que es digui igual, si no és el camí de la fitxa.
+            escrit = desti.strip().casefold().removesuffix(".md")
+            if trobat.relatiu.casefold().removesuffix(".md") != escrit and self.vault is not None \
+                    and self.vault.is_dir() and self._index_de(self.vault).al_cami(desti) is not None:
+                return self.vault / self._index_de(self.vault).al_cami(desti)
+            return trobat
         for busca in ((al_vault, al_projecte) if del_vault else (al_projecte, al_vault)):
             if (trobat := busca()) is not None:
                 return trobat

@@ -26,8 +26,9 @@ from urllib.parse import unquote
 _ESPAIS = re.compile(r"[ \t]+")
 _TRETS = re.compile(r"[#|^:%\[\]]")  # el que un enllaç d'Obsidian no pot portar a la secció
 PARAULES_ANCORA = 4  # les primeres i les darreres paraules de la selecció, a `&text=`
-# Dins de l'àncora es codifiquen (`%XX`) el que l'enllaç no pot portar i els separadors.
-_CODIFICATS = frozenset("%#|^[]&=,")
+# Dins de l'àncora es codifiquen (`%XX`) el que l'enllaç no pot portar, els separadors i el que
+# s'hauria d'escapar en una capçalera YAML (`font:` d'una idea, §20).
+_CODIFICATS = frozenset("%#|^[]&=,\"\\")
 
 
 def paragrafs(text: str) -> list[str]:
@@ -115,10 +116,15 @@ def espai_davant(abans: str) -> str:
     return " " if abans and not abans.isspace() and abans not in "([{«“‘\"'¡¿" else ""
 
 
+def seccio_neta(titol: str | None) -> str:
+    """El títol d'una secció sense els caràcters que un enllaç no pot portar."""
+    return " ".join(_TRETS.sub(" ", titol).split()) if titol else ""
+
+
 def referencia_llibre(desti: str, nom: str, capitol: str | None) -> str:
     """`[[desti#capitol|nom, «capitol»]]`, o `[[desti|nom]]` sense capítol. El capítol, sense
     els caràcters que l'enllaç no pot portar."""
-    net = " ".join(_TRETS.sub(" ", capitol).split()) if capitol else ""
+    net = seccio_neta(capitol)
     if not net:
         return f"[[{desti}|{nom}]]"
     return f"[[{desti}#{net}|{nom}, «{net}»]]"

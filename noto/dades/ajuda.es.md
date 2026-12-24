@@ -636,6 +636,12 @@ Las páginas web guardadas (`.html`, `.htm`) se leen igual: el texto y la estruc
 maqueta ni los scripts de la página, con las imágenes que tiene al lado o dentro, y las de la red
 si *Mostrar las imágenes* está activado. El índice son sus títulos, y *Citar en la nota* funciona como con un EPUB.
 
+Si lo que lees te sugiere una idea para el libro, selecciona el texto y, con el botón derecho,
+elige *Crear una idea con este texto…* (o Ctrl+Alt+I). Funciona con un PDF, un EPUB, una página
+web, una nota o un capítulo: la ventana ya lleva la cita y la fuente, y la idea se guarda en
+el grupo *Ideas* del proyecto sin abrirse, para que puedas seguir leyendo. La fuente es un enlace
+al lugar exacto (la página, el capítulo o el apartado): Ctrl+clic, en la ficha de la idea, vuelve a él.
+
 ## Investigación: el vault de Obsidian
 
 En *Proyecto → Vault de investigación…* se elige una carpeta de cualquier lugar del
@@ -659,6 +665,9 @@ Con Ctrl+clic o Mayús+clic se pueden elegir varios archivos y carpetas del vaul
 vault): se pueden arrastrar juntos y, con el botón derecho, *Mover a…* los lleva a la carpeta
 que se elija y *Crear una subcarpeta con los elementos…* los reúne en una carpeta nueva.
 *Mover a la papelera…* (o Supr) los retira todos a la vez, después de confirmarlo.
+*Copiar a…*, también en el botón derecho y también con varios elegidos, hace una copia en la carpeta
+que se elija y deja los originales donde estaban. Si ya existe el mismo nombre, la copia se llama
+`nombre 2`. Los enlaces no se tocan: si hay dos notas con el mismo nombre, `[[nombre]]` lleva a la más próxima.
 El botón derecho sobre una carpeta también tiene *Plegarlo desde aquí* y *Desplegarlo desde aquí*,
 para esa carpeta y todas las de dentro.
 Para añadir archivos o carpetas del ordenador, arrástralos desde el gestor de archivos hasta la

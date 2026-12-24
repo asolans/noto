@@ -170,6 +170,18 @@ class ProvaCopiaDeFora(unittest.TestCase):
         self.assertEqual(copia.errors, [(self.fora / "a.pdf", "Ple")])
         self.assertEqual(self.noms(self.arrel), [".obsidian", "Fonts"])
 
+    def test_copia_dins(self):
+        (self.arrel / "Fonts/sub").mkdir()
+        (self.arrel / "Fonts/sub/n.md").write_bytes(b"n\r\n")
+        copia = vault.copia_dins(self.arrel, [self.arrel / "Fonts", self.arrel / "Fonts/sub/n.md"], self.arrel)
+        self.assertEqual(copia.fets, [(self.arrel / "Fonts", self.arrel / "Fonts 2")])
+        self.assertEqual((self.arrel / "Fonts 2/sub/n.md").read_bytes(), b"n\r\n")
+        # Una carpeta no es copia dins d'ella mateixa, i l'arrel no es copia.
+        for origen, carpeta in ((self.arrel / "Fonts", self.arrel / "Fonts/sub"), (self.arrel, self.arrel / "Fonts")):
+            copia = vault.copia_dins(self.arrel, [origen], carpeta)
+            self.assertEqual((copia.fets, [o for o, _m in copia.errors]), ([], [origen]))
+        self.assertEqual(self.noms(self.arrel / "Fonts/sub"), ["n.md"])
+
     def test_carpetes_de_desti_que_no_valen(self):
         for carpeta in (self.fora, self.arrel / ".obsidian", self.arrel / "cap"):
             with self.assertRaises(vault.NoEsPotMoure, msg=str(carpeta)):

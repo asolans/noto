@@ -6559,7 +6559,7 @@ class MoureDiversesAlVault(BaseVault):
     def test_el_menu_de_diverses(self):
         self.tria_files("Idea.md", "Fonts/Article.pdf")
         accions = [a.text() for a in self.f.menu_arbre().actions() if not a.isSeparator()]
-        self.assertEqual(accions, ["&Mou a…", "Crea una &subcarpeta amb els elements…", "Mou a la pape&rera…"])
+        self.assertEqual(accions, ["&Mou a…", "Cop&ia a…", "Crea una &subcarpeta amb els elements…", "Mou a la pape&rera…"])
         paperera = self.f.menu_arbre().actions()[-1]
         self.assertFalse(paperera.icon().isNull())
         self.tria_files("Idea.md")  # una sola: el menú de sempre
@@ -6592,6 +6592,53 @@ class MoureDiversesAlVault(BaseVault):
         dialeg = DialegCarpetaVault(self.vault, "«Idea.md»", parent=self.f, una=True)
         self.assertEqual(dialeg.b_mou.text(), "&Mou")
         dialeg.close()
+        dialeg = DialegCarpetaVault(self.vault, "«Idea.md»", parent=self.f, una=True, copia=True)
+        self.assertEqual((dialeg.windowTitle(), dialeg.b_mou.text()), ("Copia a…", "&Copia"))
+        dialeg.close()
+
+    def copia_a(self, carpeta):
+        """Tria *Copia a…* al menú, amb `carpeta` com a resposta (None, es cancel·la)."""
+        demanades = []
+        self.f.demana_carpeta_vault = lambda e, copia=False: demanades.append((self.noms(e), copia)) or carpeta
+        next(a for a in self.f.menu_arbre().actions() if a.text() == "Cop&ia a…").trigger()
+        return demanades
+
+    def test_copia_a_una_sola(self):
+        original = (self.vault / "Fonts/Llibre.md").read_bytes()
+        self.tria_files("Fonts/Llibre.md")
+        self.assertEqual(self.copia_a(None), [(["Fonts/Llibre.md"], True)])
+        self.assertEqual(list((self.vault / "Arxiu").iterdir()), [])
+        obert = self.f.element
+        self.copia_a(self.vault / "Arxiu")
+        self.assertEqual((self.vault / "Arxiu/Llibre.md").read_bytes(), original)
+        self.assertEqual((self.vault / "Fonts/Llibre.md").read_bytes(), original)
+        self.assertEqual(self.f.arbre.selectedItems(), [self.item("Arxiu/Llibre.md")])
+        self.assertIs(self.f.element, obert)  # la còpia no s'obre
+        # A la mateixa carpeta, un altre nom.
+        self.copia_a(self.vault / "Arxiu")
+        self.assertEqual((self.vault / "Arxiu/Llibre 2.md").read_bytes(), original)
+        self.assertIn("Llibre.md → Llibre 2.md", self.f.statusBar().currentMessage())
+
+    def test_copia_a_diverses(self):
+        self.item("Fonts/sub")
+        self.tria_files("Fonts/Llibre.md", "Fonts/sub", "Fonts/sub/foto.png", "Idea.md")
+        self.assertEqual(len(self.copia_a(self.vault / "Arxiu")), 1)
+        for r in ("Llibre.md", "sub/foto.png", "Idea.md"):
+            self.assertTrue((self.vault / "Arxiu" / r).is_file(), r)
+        for r in ("Fonts/Llibre.md", "Fonts/sub/foto.png", "Idea.md"):
+            self.assertTrue((self.vault / r).is_file(), r)
+        self.assertFalse((self.vault / "Arxiu/foto.png").exists())  # ja va amb la carpeta
+        self.assertEqual(sorted(self.noms(self.f.arbre.seleccionades_vault())),
+                         ["Arxiu/Idea.md", "Arxiu/Llibre.md", "Arxiu/sub"])
+        self.assertIn("S'han copiat 3 elements a Arxiu/.", self.f.statusBar().currentMessage())
+
+    def test_copia_a_amb_canvis_sense_desar(self):
+        self.clica(self.item("Idea.md"))
+        QTest.keyClicks(self.f.editor, "text acabat de posar ")
+        self.tria_files("Idea.md")
+        self.copia_a(self.vault / "Arxiu")
+        self.assertIn("text acabat de posar", (self.vault / "Arxiu/Idea.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.f.element.cami, self.vault / "Idea.md")
 
     def test_mou_a(self):
         fitxa = self.vault / "Arxiu/Fitxa.md"
@@ -7153,13 +7200,13 @@ class VisorAlPanell(BaseFinestra):
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_idea_d_un_pdf_porta_la_pagina(self):
         proposades = []
-        self.f.demana_idea = lambda idea, capitols: proposades.append(idea)
+        self.f.demana_idea = lambda idea: proposades.append(idea)
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
         QTest.qWait(20)
         self.f.consulta.visor.ves_a_pagina(1)
         self.f.consulta.dona_focus()
         self.f.nova_idea()
-        self.assertEqual((proposades[0].font, proposades[0].pagina, proposades[0].cita), ("Real.pdf", "2", ""))
+        self.assertEqual((proposades[0].font, proposades[0].cita), ("[[Real.pdf#page=2|Real, p. 2]]", ""))
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_cada_pdf_recorda_la_pagina_i_el_zoom(self):
@@ -7394,6 +7441,53 @@ class VisorAlPanell(BaseFinestra):
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
         self.assertFalse(v.mostra_cerca())
 
+    def test_idea_d_una_nota_del_vault(self):
+        proposades = []
+        self.f.demana_idea = lambda idea: proposades.append(idea)
+        for nom in ("Delft", "Anna Puig"):  # la segona es diu com una fitxa del projecte
+            (self.vault / f"Fonts/{nom}.md").write_text("Abans\n\n## El port\n\nHi ha barques\n",
+                                                        encoding="utf-8", newline="\n")
+        for nom, font in (("Delft", "[[Delft#El port]]"), ("Anna Puig", "[[Fonts/Anna Puig#El port]]")):
+            cami = self.vault / f"Fonts/{nom}.md"
+            self.f.obre_element(self.f.nota_del_vault(cami))
+            cursor = self.f.editor.textCursor()
+            cursor.setPosition(self.f.editor.toPlainText().index("barques"))
+            self.f.editor.setTextCursor(cursor)
+            self.f.nova_idea(consulta=False)  # una nota es llegeix: la font hi és sense selecció
+            self.assertEqual(proposades[-1].font, font)
+            self.assertEqual(self.f._destinacio(font[2:].partition("#")[0], None), cami)
+
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_idea_amb_el_text_d_un_pdf(self):
+        proposades = []
+        self.f.demana_idea = lambda idea: proposades.append(idea)
+        v = self.obre_pdf_amb_text()
+        self.f.editor.setFocus()  # el botó dret sap d'on ve, no el focus
+        entrada = lambda nom: next(a for a in v.menu().actions() if a.text() == nom)  # noqa: E731
+        entrada("Crea una &idea…").trigger()
+        self.assertEqual((proposades[0].font, proposades[0].cita), ("[[Text.pdf#page=1|Text, p. 1]]", ""))
+        v.selecciona_la_pagina()
+        QTest.mouseClick(v._pagines[1], Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
+                         self.punt(v, 1, 66, 362))
+        entrada("Crea una &idea amb aquest text…").trigger()
+        # Les línies, ajuntades; les pàgines, les de la selecció.
+        self.assertEqual((proposades[1].font, proposades[1].cita),
+                         ("[[Text.pdf#page=1&text=Primera linia de text,amb paraula partida Altra|Text, p. 1-2]]",
+                          "Primera linia de text segona amb paraula partida Altra"))
+        # De la fitxa, la font torna al lloc exacte, amb el text marcat.
+        self.f.demana_idea = lambda idea: idea
+        fitxa = self.f.nova_idea(consulta=True)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Real.pdf"))
+        self.f.obre_element(fitxa)
+        cursor = self.f.editor.textCursor()
+        cursor.setPosition(self.f.editor.toPlainText().index("[[Text.pdf") + 5)
+        self.f.editor.setTextCursor(cursor)
+        self.assertTrue(self.f.segueix_enllac())
+        self.assertEqual(self.f.consulta.element.cami, self.vault / "Fonts/Text.pdf")
+        self.assertEqual(v.text_seleccionat(), "Primera linia de text\nsegona amb paraula partida\nAltra")
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertFalse([a for a in v.menu().actions() if "&idea" in a.text()])
+
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_cita_a_la_nota(self):
         v = self.obre_pdf_amb_text()
@@ -7594,7 +7688,8 @@ class VisorAlPanell(BaseFinestra):
         v = self.f.consulta.visor
         v.selecciona_la_pagina()
         self.assertFalse(v.te_seleccio())
-        self.assertFalse(any(a.isEnabled() for a in v.menu().actions()))
+        # Res a copiar ni a seleccionar; una idea sobre la imatge, sí.
+        self.assertEqual([a.text() for a in v.menu().actions() if a.isEnabled()], ["Crea una &idea…"])
 
     def mides_del_centre(self):
         """Quan ja no canvien: després d'obrir un fitxer al panell, la finestra encara es
@@ -8397,12 +8492,12 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
             "Obre a l'&editor", "&Veure", "—", "Me&ncions…", "Obre l'&històric de versions…", "—",
-            *crear, "—", "Canvia el &nom…", "&Mou a…", "—",
+            *crear, "—", "Canvia el &nom…", "&Mou a…", "Cop&ia a…", "—",
             "&Porta al projecte…", "E&xporta el document…", "—", *sistema, "C&opia el camí", "—",
             "Mou a la pape&rera…"])
         self.f.arbre.setCurrentItem(self.item("Fonts"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            *crear, "—", "Canvia el &nom…", "&Mou a…", "Carpeta de p&lantilles", "—", *sistema, "—",
+            *crear, "—", "Canvia el &nom…", "&Mou a…", "Cop&ia a…", "Carpeta de p&lantilles", "—", *sistema, "—",
             "Mou a la pape&rera…", "—", "Pleg&a-ho des d'aquí", "&Desplega-ho des d'aquí"])
         # L'arrel no canvia de nom ni es retira, i és l'única que té el vault del projecte i la vista.
         self.f.arbre.setCurrentItem(self.grup())
@@ -8471,7 +8566,7 @@ class GestioDelVault(BaseFinestra):
         n = self.f.accions
         nota = amb_icona(self.item("Fonts/Llibre.md"))
         self.assertLessEqual({"&Veure", "Me&ncions…", "Obre l'&històric de versions…", "&Nota nova…", "&Carpeta nova…",
-                              "Canvia el &nom…", "&Mou a…", "&Porta al projecte…", "E&xporta el document…",
+                              "Canvia el &nom…", "&Mou a…", "Cop&ia a…", "&Porta al projecte…", "E&xporta el document…",
                               "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "C&opia el camí",
                               "Mou a la pape&rera…"}, nota)
         self.assertNotIn("Obre a l'&editor", nota)
@@ -9781,8 +9876,8 @@ class IdeesUI(BaseFinestra):
         self.proposades = []
         self.resposta = lambda idea: idea
 
-        def demana(idea, capitols):
-            self.proposades.append((idea, capitols))
+        def demana(idea):
+            self.proposades.append(idea)
             return self.resposta(idea)
 
         self.f.demana_idea = demana
@@ -9810,14 +9905,12 @@ class IdeesUI(BaseFinestra):
             return idea
         self.resposta = escriu
         fitxa = self.f.nova_idea()
-        idea, capitols = self.proposades[0]
-        self.assertEqual((idea.font, idea.seccio, idea.cita, idea.capitol, idea.pagina),
-                         ("Lorem ipsum", "Consectetur", "Duis aute irure dolor", "Lorem ipsum", ""))
-        self.assertIn("Lorem ipsum", capitols)
+        idea = self.proposades[0]
+        self.assertEqual((idea.font, idea.cita), ("[[Lorem ipsum#Consectetur]]", "Duis aute irure dolor"))
         self.assertEqual(self.idees(), [fitxa.cami])
         text = fitxa.cami.read_text(encoding="utf-8")
-        self.assertIn('font: "[[Lorem ipsum]]"\nseccio: Consectetur\n', text)
-        self.assertIn("\n> Duis aute irure dolor\n\nQue la Neus ho sàpiga\n", text)
+        self.assertIn('font: "[[Lorem ipsum#Consectetur]]"\nutilitzada: no\n', text)
+        self.assertIn("\nQue la Neus ho sàpiga\n\n> Duis aute irure dolor\n", text)
         # Es continua al capítol, que no s'ha tocat, i la idea és a l'arbre.
         self.assertIs(self.f.element, capitol)
         self.assertEqual(capitol.cami.read_bytes(), abans)
@@ -9909,19 +10002,19 @@ class IdeesUI(BaseFinestra):
 
         def menu():
             return {a.text(): a for a in e.menu_contextual(QPoint(5, 5)).actions()}
-        # Sense selecció, també: la idea va sense cita.
+        # Sense selecció, també: la idea va sense cita ni font (s'escriu el llibre, no s'hi llegeix).
         self.resposta = lambda idea: setattr(idea, "text", "Una idea") or idea
         cursor = e.textCursor()
         cursor.setPosition(e.toPlainText().index("Duis aute"))
         e.setTextCursor(cursor)
         self.assertNotIn("Crea una &idea amb aquest text…", menu())
         menu()["Crea una &idea…"].trigger()
-        self.assertEqual((self.proposades[0][0].cita, self.proposades[0][0].seccio), ("", "Consectetur"))
+        self.assertEqual((self.proposades[0].cita, self.proposades[0].font), ("", ""))
         self.selecciona(e, "Ut enim ad minim veniam")
         self.assertNotIn("Crea una &idea…", menu())
         menu()["Crea una &idea amb aquest text…"].trigger()
-        self.assertEqual(self.proposades[1][0].cita, "Ut enim ad minim veniam")
-        self.assertEqual(self.proposades[1][0].seccio, "Dolor sit amet")
+        self.assertEqual(self.proposades[1].cita, "Ut enim ad minim veniam")
+        self.assertEqual(self.proposades[1].font, "[[Lorem ipsum#Dolor sit amet]]")
         self.assertEqual(len(self.idees()), 2)
         # Sense projecte, no hi és.
         self.assertTrue(self.f.tanca_projecte())
@@ -9944,14 +10037,32 @@ class IdeesUI(BaseFinestra):
         self.f.consulta_element(anna)
         self.selecciona(self.f.consulta.editor, "Germana de")
         self.f.consulta.editor.idea_demanada.emit()
-        idea = self.proposades[0][0]
-        self.assertEqual((idea.font, idea.cita, idea.capitol), ("Anna Puig", "Germana de", ""))
+        idea = self.proposades[0]
+        self.assertEqual((idea.font, idea.cita), ("[[Anna Puig]]", "Germana de"))
         # Amb el focus al panell, Ctrl+Alt+I també agafa el que s'hi llegeix.
         self.f.consulta.editor.setFocus()
         self.app.processEvents()
         self.f.accions["nova_idea"].trigger()
-        self.assertEqual(self.proposades[1][0].font, "Anna Puig")
+        self.assertEqual(self.proposades[1].font, "[[Anna Puig]]")
         self.assertEqual(len(self.idees()), 2)
+
+    def test_des_de_la_lectura(self):
+        from noto.nucli import gestio
+        lectura = self.f.consulta.lectura
+        self.f.consulta.posa_lectura(True)
+
+        def idea_amb(element, text):
+            self.f.consulta_element(element)
+            lectura.setTextCursor(lectura.document().find(text))
+            menu = {a.text(): a for a in lectura.menu_contextual(QPoint(5, 5)).actions()}
+            menu["Crea una &idea amb aquest text…"].trigger()
+            return self.proposades[-1].font, self.proposades[-1].cita
+        # La lectura d'un capítol no té els títols de les escenes (§24).
+        self.assertEqual(idea_amb(self.capitol("10-lorem-ipsum.md"), "Duis aute irure dolor"),
+                         ("[[Lorem ipsum]]", "Duis aute irure dolor"))
+        fitxa = gestio.nova_fitxa(self.f.projecte, "notes", "Delft", cos={"text": "Abans\n\n## El port\n\nHi ha barques"})
+        self.assertEqual(idea_amb(fitxa, "Abans"), ("[[Delft]]", "Abans"))
+        self.assertEqual(idea_amb(fitxa, "barques"), ("[[Delft#El port]]", "barques"))
 
     def test_sense_projecte_no_fa_res(self):
         self.assertTrue(self.f.tanca_projecte())
@@ -9962,15 +10073,17 @@ class IdeesUI(BaseFinestra):
     def test_dialeg(self):
         from noto.nucli.idees import Idea
         from noto.ui.idees import DialegIdea
-        d = DialegIdea(Idea(font="F", cita="", capitol="Lorem ipsum"), ["Lorem ipsum", "Dolor sit"])
+        d = DialegIdea(Idea(font="[[F.pdf#page=3|F, p. 1]]"))
         self.assertFalse(d.b_desa.isEnabled())  # buida, no es pot desar
-        self.assertEqual(d.c_capitol.currentText(), "Lorem ipsum")
+        self.assertEqual(d.e_font.text(), "F, p. 1")  # es llegeix; es desa l'enllaç sencer
         d.e_text.setPlainText("Una idea nova")
         self.assertTrue(d.b_desa.isEnabled())
         self.assertEqual(d.e_titol.placeholderText(), "Una idea nova")
         d.e_etiquetes.setText("a, , b ")
         idea = d.idea()
-        self.assertEqual((idea.text, idea.font, idea.etiquetes, idea.titol), ("Una idea nova", "F", ["a", "b"], ""))
+        self.assertEqual((idea.text, idea.font, idea.etiquetes, idea.titol), ("Una idea nova", "[[F.pdf#page=3|F, p. 1]]", ["a", "b"], ""))
+        d.e_font.setText("Un altre llibre")
+        self.assertEqual(d.idea().font, "Un altre llibre")
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
@@ -11314,7 +11427,7 @@ class EpubAlPanell(BaseFinestra):
 
     def test_idea_porta_la_cita(self):
         proposades = []
-        self.f.demana_idea = lambda idea, capitols: proposades.append(idea)
+        self.f.demana_idea = lambda idea: proposades.append(idea)
         self.f.activateWindow()
         QTest.qWaitForWindowActive(self.f)
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.epub"))
@@ -11323,8 +11436,13 @@ class EpubAlPanell(BaseFinestra):
         c.epub.setTextCursor(cursor)
         c.dona_focus()
         self.f.nova_idea()
-        self.assertEqual((proposades[0].font, proposades[0].pagina, proposades[0].cita),
-                         ("Llibre.epub", "", "La balena blanca"))
+        self.assertEqual((proposades[0].font, proposades[0].cita),
+                         ("[[Llibre.epub#Segon|Llibre, «Segon»]]", "La balena blanca"))
+        # Pel botó dret, encara que el teclat sigui a l'editor.
+        self.f.editor.setFocus()
+        menu = {a.text(): a for a in c.epub.menu_contextual(QPoint(0, 0)).actions()}
+        menu["Crea una &idea amb aquest text…"].trigger()
+        self.assertEqual(proposades[1], proposades[0])
 
     def test_recorda_on_s_era(self):
         llibre = self.vault / "Fonts/Llibre.epub"

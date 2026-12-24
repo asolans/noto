@@ -1,9 +1,9 @@
 """Idees: fitxes curtes del grup `idees/`, creades mentre es llegeix (`01 - Format.md`, §20).
 
 Una idea és una fitxa com les altres, feta amb la plantilla del grup (`plantilles/idea.md`
-si el projecte en té; si no, la de fàbrica). La capçalera diu d'on ve (`font`, `seccio`,
-`pagina`), on pot anar (`capitol`) i si ja s'ha fet servir (`utilitzada`); el cos porta la
-cita, si se n'ha triat una, i el text de la idea.
+si el projecte en té; si no, la de fàbrica). La capçalera diu d'on ve (`font`, un enllaç al
+lloc exacte: la pàgina d'un PDF, el capítol d'un EPUB, l'apartat d'una nota) i si ja s'ha fet
+servir (`utilitzada`); el cos porta el text de la idea i la cita, si se n'ha triat una.
 """
 
 from __future__ import annotations
@@ -13,12 +13,14 @@ from dataclasses import dataclass, field
 
 from ..i18n import _
 from . import gestio, seccions
+from .cita import seccio_neta
 from .projecte import Fitxa, Projecte
 
 GRUP = "idees"
 PARAULES_TITOL = 8
 LLARGADA_TITOL = 60
 
+_RE_ENLLAC = re.compile(r"\[\[([^\[\]]+)\]\]")
 _RE_MARCATGE = re.compile(r"[#>*_`\[\]|]+")
 
 
@@ -27,17 +29,36 @@ class Idea:
     titol: str = ""
     text: str = ""
     cita: str = ""
-    font: str = ""  # el nom del document, sense claudàtors: s'hi posen en escriure-la
-    seccio: str = ""
-    pagina: str = ""
-    capitol: str = ""  # el títol del capítol
+    font: str = ""  # l'enllaç sencer (`[[…]]`) o un nom: els claudàtors s'hi posen en escriure-la
     etiquetes: list[str] = field(default_factory=list)
 
 
 def enllac(nom: str) -> str:
-    """`[[nom]]`, com un enllaç d'Obsidian a la capçalera. Buit si no hi ha nom."""
+    """`[[nom]]`, com un enllaç d'Obsidian a la capçalera; un enllaç sencer, tal com és. Buit si
+    no hi ha nom."""
+    nom = nom.strip()
+    if _RE_ENLLAC.fullmatch(nom):
+        return nom
     nom = " ".join(nom.replace("[", "").replace("]", "").replace("|", " ").split())
     return f"[[{nom}]]" if nom else ""
+
+
+def enllac_a_seccio(desti: str, seccio: str = "") -> str:
+    """`[[desti#seccio]]`, o `[[desti]]` sense secció."""
+    seccio = seccio_neta(seccio)
+    return f"[[{desti}#{seccio}]]" if seccio else enllac(desti)
+
+
+def font_visible(font: str) -> str:
+    """Com es llegeix la font: el text de l'enllaç o, si no en porta, `Nota › Apartat`."""
+    m = _RE_ENLLAC.fullmatch(font.strip())
+    if m is None:
+        return font
+    desti, _barra, text = m.group(1).partition("|")
+    if text.strip():
+        return text.strip()
+    desti, _coixinet, seccio = desti.partition("#")
+    return f"{desti} › {seccio}" if seccio else desti
 
 
 def cita(text: str) -> str:
@@ -82,10 +103,7 @@ def nova_idea(p: Projecte, idea: Idea, avui: str | None = None) -> Fitxa:
         raise ValueError(_("la idea és buida"))
     camps = {
         "font": enllac(idea.font),
-        "seccio": " ".join(idea.seccio.split()),
-        "pagina": idea.pagina.strip(),
-        "capitol": enllac(idea.capitol),
         "tags": [e for e in (" ".join(e.split()) for e in idea.etiquetes) if e],
     }
-    cos = {"cita": cita(idea.cita), "text": idea.text.replace("\r\n", "\n").strip()}
+    cos = {"text": idea.text.replace("\r\n", "\n").strip(), "cita": cita(idea.cita)}
     return gestio.nova_fitxa(p, GRUP, titol, camps=camps, cos=cos, avui=avui)

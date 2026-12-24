@@ -1,14 +1,13 @@
 """La finestra emergent d'*Idea nova…* (`noto/nucli/idees.py`).
 
-S'obre amb el que ja se sap d'on ve la idea (el document que es llegeix, la secció, la
-pàgina del PDF i el text seleccionat) i només cal escriure-la. Aquí no s'escriu res al
+S'obre amb el que ja se sap d'on ve la idea (l'enllaç al lloc que es llegeix i el text
+seleccionat) i només cal escriure-la. Aquí no s'escriu res al
 disc: el diàleg torna la idea i la finestra la desa.
 """
 
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -18,11 +17,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _
-from ..nucli.idees import Idea, titol_per_defecte
+from ..nucli.idees import Idea, font_visible, titol_per_defecte
 
 
 class DialegIdea(QDialog):
-    def __init__(self, idea: Idea, capitols: list[str], parent=None):
+    def __init__(self, idea: Idea, parent=None):
         super().__init__(parent)
         self.setWindowTitle(_("Idea nova"))
         self.resize(560, 0)
@@ -36,14 +35,9 @@ class DialegIdea(QDialog):
         self.e_cita.setTabChangesFocus(True)
         self.e_cita.setPlaceholderText(_("El text que l'ha fet venir (va a la fitxa com a cita)."))
         self.e_cita.setFixedHeight(self.e_cita.fontMetrics().lineSpacing() * 3 + 12)
-        self.e_font = QLineEdit(idea.font)
-        self.e_font.setToolTip(_("El document on s'ha llegit. A la fitxa és un enllaç: [[…]]."))
-        self.e_seccio = QLineEdit(idea.seccio)
-        self.e_pagina = QLineEdit(idea.pagina)
-        self.c_capitol = QComboBox(editable=True)
-        self.c_capitol.addItems(["", *capitols])
-        self.c_capitol.setCurrentText(idea.capitol)
-        self.c_capitol.setToolTip(_("El capítol on es podria fer servir (opcional)."))
+        self.e_font = QLineEdit(font_visible(idea.font))
+        self._font = idea.font  # l'enllaç sencer: el camp en mostra només el que es llegeix
+        self.e_font.setToolTip(_("On s'ha llegit. A la fitxa és un enllaç que hi porta: [[…]]."))
         self.e_etiquetes = QLineEdit(", ".join(idea.etiquetes))
         self.e_etiquetes.setPlaceholderText(_("separades per comes"))
         botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -61,9 +55,6 @@ class DialegIdea(QDialog):
         f.addRow(_("&Títol:"), self.e_titol)
         f.addRow(_("&Cita:"), self.e_cita)
         f.addRow(_("&Font:"), self.e_font)
-        f.addRow(_("&Secció:"), self.e_seccio)
-        f.addRow(_("&Pàgina:"), self.e_pagina)
-        f.addRow(_("Capít&ol:"), self.c_capitol)
         f.addRow(_("&Etiquetes:"), self.e_etiquetes)
         capsa = QVBoxLayout(self)
         capsa.addLayout(f)
@@ -78,13 +69,11 @@ class DialegIdea(QDialog):
         self.b_desa.setEnabled(bool(suggerit or self.e_titol.text().strip()))
 
     def idea(self) -> Idea:
+        font = self.e_font.text().strip()
         return Idea(
             titol=self.e_titol.text().strip(),
             text=self.e_text.toPlainText(),
             cita=self.e_cita.toPlainText(),
-            font=self.e_font.text().strip(),
-            seccio=self.e_seccio.text().strip(),
-            pagina=self.e_pagina.text().strip(),
-            capitol=self.c_capitol.currentText().strip(),
+            font=self._font if font == font_visible(self._font).strip() else font,
             etiquetes=[e.strip() for e in self.e_etiquetes.text().split(",") if e.strip()],
         )

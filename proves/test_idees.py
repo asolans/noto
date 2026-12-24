@@ -19,7 +19,7 @@ class Idees(AmbCopia):
     def test_idea_amb_tot(self):
         f = idees.nova_idea(self.p, idees.Idea(
             text="Que el pare menteixi.\nI ningú no ho sàpiga.", cita="Va dir: «mai»\n\ni se'n va anar",
-            font="Diari de 1923", seccio="  Juliol  ", pagina="12", capitol="Lorem ipsum",
+            font="Diari de 1923",
             etiquetes=["pare", " ", "#mentida"]), avui="2026-11-27")
         self.assertEqual(f.cami, self.projecte / "idees" / "que-el-pare-menteixi.md")
         self.assertEqual(f.grup, "idees")
@@ -31,21 +31,18 @@ class Idees(AmbCopia):
             "tipus: idea\n"
             "creada: 2026-11-27\n"
             'font: "[[Diari de 1923]]"\n'
-            "seccio: Juliol\n"
-            "pagina: 12\n"
-            'capitol: "[[Lorem ipsum]]"\n'
             "utilitzada: no\n"
             'tags: [pare, "#mentida"]\n'
             "---\n"
             "\n"
             "# Que el pare menteixi\n"
             "\n"
+            "Que el pare menteixi.\n"
+            "I ningú no ho sàpiga.\n"
+            "\n"
             "> Va dir: «mai»\n"
             ">\n"
             "> i se'n va anar\n"
-            "\n"
-            "Que el pare menteixi.\n"
-            "I ningú no ho sàpiga.\n"
         ))
 
     def test_sense_cita_ni_text_no_queden_espais(self):
@@ -73,13 +70,13 @@ class Idees(AmbCopia):
             "---\ntipus: idea\nfont:\netiquetes: [idea]\n---\n\n# {{titol}}\n\nPer a: \n",
             encoding="utf-8", newline="\n")
         f = idees.nova_idea(self.p, idees.Idea(
-            titol="T", text="El text", cita="La cita", font="F", pagina="3", etiquetes=["nova", "idea"]))
+            titol="T", text="El text", cita="La cita", font="F", etiquetes=["nova", "idea"]))
         text = self.text(f)
         self.assertIn('font: "[[F]]"\n', text)
         self.assertIn("etiquetes: [idea, nova]\n", text)
-        self.assertNotIn("pagina", text)  # la plantilla no en té: no s'hi afegeix
+        self.assertNotIn("utilitzada", text)  # la plantilla no en té: no s'hi afegeix
         # Sense {{cita}} ni {{text}}, van al final.
-        self.assertTrue(text.endswith("# T\n\nPer a: \n\n> La cita\n\nEl text\n"), text)
+        self.assertTrue(text.endswith("# T\n\nPer a: \n\nEl text\n\n> La cita\n"), text)
 
     def test_les_plantilles_de_fabrica_fan_servir_tags(self):
         """La clau del vault i d'Obsidian, no `etiquetes` (`00 - Principis.md`, 2026-12-23)."""
@@ -105,6 +102,11 @@ class Idees(AmbCopia):
     def test_enllac_i_cita(self):
         self.assertEqual(idees.enllac("a [b] | c"), "[[a b c]]")
         self.assertEqual(idees.enllac("  "), "")
+        sencer = "[[a.pdf#page=3&text=x,y|a, p. 1]]"
+        self.assertEqual(idees.enllac(sencer), sencer)
+        self.assertEqual(idees.enllac_a_seccio("N", "Què: [res] #1"), "[[N#Què res 1]]")
+        self.assertEqual([idees.font_visible(f) for f in (sencer, "[[N#S]]", "[[N]]", "N", "")],
+                         ["a, p. 1", "N › S", "N", "N", ""])
         self.assertEqual(idees.cita("a\u2029b\n"), "> a\n> b")
         self.assertEqual(idees.cita("\n\n"), "")
 

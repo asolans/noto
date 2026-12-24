@@ -1155,12 +1155,26 @@ msgid "A la carpeta…"
 msgstr "En la carpeta…"
 
 #: noto/ui/carpeta_vault.py
+msgid "Copia a…"
+msgstr "Copiar a…"
+
+#: noto/ui/carpeta_vault.py
 msgid "Mou a…"
 msgstr "Mover a…"
 
 #: noto/ui/carpeta_vault.py
 msgid "La carpeta on es cerca, amb les subcarpetes:"
 msgstr "La carpeta donde se busca, con las subcarpetas:"
+
+#: noto/ui/carpeta_vault.py
+#, python-brace-format
+msgid "On es copia {}:"
+msgstr "Dónde se copia {}:"
+
+#: noto/ui/carpeta_vault.py
+#, python-brace-format
+msgid "On es copien {}:"
+msgstr "Dónde se copian {}:"
 
 #: noto/ui/carpeta_vault.py
 #, python-brace-format
@@ -1179,6 +1193,10 @@ msgstr "(raíz del vault)"
 #: noto/ui/carpeta_vault.py
 msgid "&Tria"
 msgstr "&Elegir"
+
+#: noto/ui/carpeta_vault.py noto/ui/visor.py
+msgid "&Copia"
+msgstr "&Copiar"
 
 #: noto/ui/carpeta_vault.py
 msgid "&Mou"
@@ -1943,11 +1961,11 @@ msgstr "&Abrir el enlace en el navegador"
 msgid "Copia l'&adreça de l'enllaç"
 msgstr "Copiar la &dirección del enlace"
 
-#: noto/ui/editor.py
+#: noto/ui/editor.py noto/ui/lectura.py noto/ui/visor.py
 msgid "Crea una &idea amb aquest text…"
 msgstr "Crear una &idea con este texto…"
 
-#: noto/ui/editor.py
+#: noto/ui/editor.py noto/ui/lectura.py noto/ui/visor.py
 msgid "Crea una &idea…"
 msgstr "Crear una &idea…"
 
@@ -4472,6 +4490,10 @@ msgid "&Mou a…"
 msgstr "&Mover a…"
 
 #: noto/ui/finestra.py
+msgid "Cop&ia a…"
+msgstr "Cop&iar a…"
+
+#: noto/ui/finestra.py
 msgid "Crea una &subcarpeta amb els elements…"
 msgstr "Crear una &subcarpeta con los elementos…"
 
@@ -5420,12 +5442,8 @@ msgid "El text que l'ha fet venir (va a la fitxa com a cita)."
 msgstr "El texto que la ha provocado (va a la ficha como cita)."
 
 #: noto/ui/idees.py
-msgid "El document on s'ha llegit. A la fitxa és un enllaç: [[…]]."
-msgstr "El documento donde se ha leído. En la ficha es un enlace: [[…]]."
-
-#: noto/ui/idees.py
-msgid "El capítol on es podria fer servir (opcional)."
-msgstr "El capítulo donde se podría usar (opcional)."
+msgid "On s'ha llegit. A la fitxa és un enllaç que hi porta: [[…]]."
+msgstr "Dónde se ha leído. En la ficha es un enlace que lleva allí: [[…]]."
 
 #: noto/ui/idees.py
 msgid "separades per comes"
@@ -5446,18 +5464,6 @@ msgstr "&Cita:"
 #: noto/ui/idees.py
 msgid "&Font:"
 msgstr "&Fuente:"
-
-#: noto/ui/idees.py
-msgid "&Secció:"
-msgstr "&Sección:"
-
-#: noto/ui/idees.py
-msgid "&Pàgina:"
-msgstr "&Página:"
-
-#: noto/ui/idees.py
-msgid "Capít&ol:"
-msgstr "Capít&ulo:"
 
 #: noto/ui/idees.py
 msgid "&Etiquetes:"
@@ -6627,10 +6633,6 @@ msgstr "de {}"
 #, python-brace-format
 msgid "{} de {} (pàg. {})"
 msgstr "{} de {} (pág. {})"
-
-#: noto/ui/visor.py
-msgid "&Copia"
-msgstr "&Copiar"
 
 #: noto/ui/visor.py
 msgid "Selecciona la &pàgina"

@@ -1,9 +1,9 @@
-"""El diàleg de *Mou a…* per a una o diverses entrades del vault triades a l'arbre (`01 - Format.md`, §19).
+"""El diàleg de *Mou a…* i *Copia a…* per a una o diverses entrades del vault triades a l'arbre (`01 - Format.md`, §19).
 
 També serveix per triar la carpeta on cerca la taula de resultats (§16 quater).
 
 Mostra les carpetes del vault (sense les amagades ni les que es mouen, ni el que tenen a dins) i
-torna la triada. Aquí no es mou res: ho fa la finestra.
+torna la triada. Aquí no es mou ni es copia res: ho fa la finestra.
 """
 
 from __future__ import annotations
@@ -39,15 +39,17 @@ def carpetes(arrel: Path, excloses: list[Path] = ()) -> list[Path]:
 
 class DialegCarpetaVault(QDialog):
     def __init__(self, arrel: Path, que: str, excloses: list[Path] = (), parent=None, una: bool = False,
-                 cerca: bool = False):
+                 cerca: bool = False, copia: bool = False):
         """`que`: el que es mou, per al títol (`3 elements` o, amb `una`, `«Idea.md»`).
         `excloses`: les carpetes que es mouen, que no poden ser el destí. Amb `cerca`, no es mou
-        res: es tria on es cerca (la taula de resultats, §16 quater)."""
+        res: es tria on es cerca (la taula de resultats, §16 quater). Amb
+        `copia`, els textos són els de *Copia a…*."""
         super().__init__(parent)
         self.arrel = Path(arrel)
-        self.setWindowTitle(_("A la carpeta…") if cerca else _("Mou a…"))
+        self.setWindowTitle(_("A la carpeta…") if cerca else _("Copia a…") if copia else _("Mou a…"))
         self.resize(420, 480)
         etiqueta = QLabel(_("La carpeta on es cerca, amb les subcarpetes:") if cerca else
+                          (_("On es copia {}:") if una else _("On es copien {}:")).format(que) if copia else
                           (_("On es mou {}:") if una else _("On es mouen {}:")).format(que))
         etiqueta.setWordWrap(True)
         self.arbre = QTreeWidget()
@@ -65,7 +67,7 @@ class DialegCarpetaVault(QDialog):
         botons.accepted.connect(self.accept)
         botons.rejected.connect(self.reject)
         self.b_mou = botons.button(QDialogButtonBox.StandardButton.Ok)
-        self.b_mou.setText(_("&Tria") if cerca else _("&Mou") if una else _("&Mou-los"))
+        self.b_mou.setText(_("&Tria") if cerca else _("&Copia") if copia else _("&Mou") if una else _("&Mou-los"))
         botons.button(QDialogButtonBox.StandardButton.Cancel).setText(_("Cancel·la"))
         self.arbre.currentItemChanged.connect(lambda actual, _abans: self.b_mou.setEnabled(actual is not None))
         self.arbre.itemDoubleClicked.connect(lambda _item, _col: self.accept())

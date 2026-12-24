@@ -51,10 +51,6 @@ class VistaEpub(VistaLectura):
             menu.addAction(self.accio_cita)
         return menu
 
-    def text_seleccionat(self) -> str:
-        """La selecció, amb els paràgrafs separats per una línia buida (com les vol `cita`)."""
-        return self.textCursor().selectedText().replace("\u2029", "\n\n").replace("\u2028", "\n")
-
     def posa_llibre(self, llibre: Llibre | None, conserva_posicio: bool = False) -> None:
         on = self.posicio() if conserva_posicio and self.llibre is not None else 0
         self.llibre = llibre
