@@ -17,9 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -32,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from .esquema import buida
+from .estil_panell import Desplegable, vesteix
 from ..i18n import N_, _
 from ..nucli import revisio as rv
 from ..nucli.anotacions import AFEGIT, COMENTARI, DUBTE, NOTA, RESSALT, SUBSTITUCIO, TODO, TRET
@@ -118,9 +117,6 @@ class PanellMarques(QWidget):
         self._cau: dict[object, tuple[str, bool, list[rv.Marca]]] = {}
 
         titol = QLabel(_("Marques"))
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        titol.setFont(f)
         b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))
         b_tanca.clicked.connect(self.tanca)
         capcalera = QHBoxLayout()
@@ -128,10 +124,10 @@ class PanellMarques(QWidget):
         capcalera.addWidget(titol, 1)
         capcalera.addWidget(b_tanca)
 
-        self.ambit = QComboBox()
+        self.ambit = Desplegable()
         self.ambit.addItem(_("A tot el manuscrit"), MANUSCRIT)
         self.ambit.addItem(_("Al document obert"), OBERT)
-        self.filtre = QComboBox()
+        self.filtre = Desplegable()
         self._filtre_triat = TOTES  # el que ha triat l'usuari, encara que l'àmbit d'ara no el tingui
         self._omple_filtre()
         self.resum = QLabel()
@@ -162,14 +158,13 @@ class PanellMarques(QWidget):
             botons.addWidget(b)
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.ambit)
         capsa.addWidget(self.filtre)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
         capsa.addLayout(botons)
+        vesteix(self, titol, self.resum)
 
         self.ambit.currentIndexChanged.connect(self._ambit_canviat)
         self.filtre.currentIndexChanged.connect(self._filtre_canviat)

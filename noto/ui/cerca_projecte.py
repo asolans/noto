@@ -14,8 +14,6 @@ from typing import Callable
 from PySide6.QtCore import QEvent, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QPalette
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -32,8 +30,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .camps import Flux
 from .desades import BotoDesades, Resum, demana_nom, omple_arbre
 from .esquema import buida
+from .estil_panell import Desplegable, Pastilla, vesteix
 from ..i18n import _, ngettext
 from ..nucli import cerca_projecte as cp
 from ..nucli.cerca import Opcions
@@ -124,9 +124,6 @@ class PanellCercaProjecte(QWidget):
         self.resultat: cp.Resultat | None = None
 
         titol = QLabel(_("Cerca a tot el projecte"))
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        titol.setFont(f)
         b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))
         b_tanca.clicked.connect(self.tanca)
         capcalera = QHBoxLayout()
@@ -143,21 +140,19 @@ class PanellCercaProjecte(QWidget):
             "Proximitat: Anna NEAR carta (a 10 paraules), NEAR/5, NEAR/S (la mateixa frase), "
             "NEAR/P (el mateix paràgraf)."))
         self.cerca.setClearButtonEnabled(True)
-        self.ambit = QComboBox()
+        self.ambit = Desplegable()
         self.ambit.addItem(_("A tot el projecte"), cp.TOT)
         self.ambit.addItem(_("Al manuscrit"), cp.MANUSCRIT)
         self.ambit.addItem(_("A les fitxes"), cp.FITXES)
-        self.majuscules = QCheckBox(_("Majúscules"), toolTip=_("Distingeix majúscules i minúscules"))
-        self.accents = QCheckBox(_("Accents"), toolTip=_("Distingeix les lletres amb accent i sense"))
-        self.paraula = QCheckBox(_("Paraula sencera"))
-        self.escenes = QCheckBox(_("Per escenes"), toolTip=_(
+        self.majuscules = Pastilla(_("Majúscules"), toolTip=_("Distingeix majúscules i minúscules"))
+        self.accents = Pastilla(_("Accents"), toolTip=_("Distingeix les lletres amb accent i sense"))
+        self.paraula = Pastilla(_("Paraula sencera"))
+        self.escenes = Pastilla(_("Per escenes"), toolTip=_(
             "Amb una consulta, cada escena del manuscrit es mira per separat, amb els seus camps "
             "(pov, lloc, data…) i els que hereta del capítol. El preàmbul no és de cap escena."))
-        opcions = QHBoxLayout()
-        opcions.setContentsMargins(0, 0, 0, 0)
+        opcions = Flux(espai=5)  # salten de línia: quatre caselles en una fila fixaven l'amplada del lateral
         for c in (self.majuscules, self.accents, self.paraula, self.escenes):
             opcions.addWidget(c)
-        opcions.addStretch(1)
         self.substitucio = QLineEdit(placeholderText=_("Substitueix per"))
         self.b_substitueix = QPushButton(_("Substitueix-les &totes…"))
         self.b_substitueix.setToolTip(_(
@@ -172,7 +167,7 @@ class PanellCercaProjecte(QWidget):
         self.resum = Resum()
 
         # Ordre dels resultats, cercar dins dels resultats i consultes desades (fase 3).
-        self.ordre = QComboBox(toolTip=_("Ordre dels documents trobats"))
+        self.ordre = Desplegable(toolTip=_("Ordre dels documents trobats"))
         for text, ordre in ((_("Ordre de l'arbre"), cp.ARBRE), (_("Per rellevància"), cp.RELLEVANCIA),
                             (_("Per coincidències"), cp.COINCIDENCIES),
                             (_("Per títol"), cp.TITOL), (_("Per data de modificació"), cp.MODIFICAT),
@@ -220,8 +215,6 @@ class PanellCercaProjecte(QWidget):
         self.llista.currentItemChanged.connect(self._actual_canviat)
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
         capsa.addLayout(capcalera)
         capsa.addLayout(fila_cerca)
         capsa.addWidget(self.ambit)
@@ -231,6 +224,7 @@ class PanellCercaProjecte(QWidget):
         capsa.addWidget(self._fila_dins)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
+        vesteix(self, titol, self.resum)
 
         self._t_cerca = QTimer(self, singleShot=True, interval=ESPERA_MS)
         self._t_cerca.timeout.connect(self._refes_escrivint)

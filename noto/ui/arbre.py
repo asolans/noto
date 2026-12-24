@@ -15,11 +15,19 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QPointF, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen
-from PySide6.QtWidgets import QAbstractItemView, QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QFrame,
+    QStyle,
+    QStyledItemDelegate,
+    QTreeWidget,
+    QTreeWidgetItem,
+)
 
 from ..i18n import N_, _
 from ..nucli.vault import NOTA, Entrada, sense_inclosos
 from . import fitxers_de_fora
+from .estil_panell import Vestidor, full_de_capcalera
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
@@ -88,6 +96,8 @@ class ArbreProjecte(QTreeWidget):
 
     def __init__(self):
         super().__init__()
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        Vestidor(self.header(), full=full_de_capcalera)  # només la capçalera: les files, amb el tema
         self.setItemDelegate(DelegatEspaiat(self))
         # Totes les files fan el mateix: sense això, Qt demana l'alçada de cadascuna, i amb milers
         # de notes en una carpeta es nota en desplegar-la i en obrir-ne qualsevol.

@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -29,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from .esquema import buida
+from .estil_panell import vesteix
 from ..i18n import _, ngettext
 from ..nucli import mencions as mn
 
@@ -75,9 +75,6 @@ class PanellMencions(QWidget):
 
         self.titol = QLabel()
         self.titol.setWordWrap(True)
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        self.titol.setFont(f)
         self.b_document = QToolButton(text="↻", autoRaise=True, toolTip=_("Les mencions del document obert"))
         self.b_document.clicked.connect(self.del_document)
         capcalera = QHBoxLayout()
@@ -97,11 +94,10 @@ class PanellMencions(QWidget):
             lambda pos: self.menu(self.llista.itemAt(pos)).exec(self.llista.viewport().mapToGlobal(pos)))
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
+        vesteix(self, self.titol, self.resum)
 
         self.llista.installEventFilter(self)
         self._navegant = False

@@ -12,10 +12,10 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from .esquema import buida
+from .estil_panell import vesteix
 from ..i18n import N_, _, ngettext
 from ..nucli import aparicions as ap
 
@@ -61,9 +61,6 @@ class PanellAparicions(QWidget):
 
         self.titol = QLabel()
         self.titol.setWordWrap(True)
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        self.titol.setFont(f)
         b_tanca = QToolButton(text="✕", autoRaise=True, toolTip=_("Torna a l'arbre del projecte (Esc)"))
         b_tanca.clicked.connect(self.tanca)
         capcalera = QHBoxLayout()
@@ -80,11 +77,10 @@ class PanellAparicions(QWidget):
         self.llista.itemClicked.connect(lambda item: self._ves(item, ves=False))
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
+        vesteix(self, self.titol, self.resum)
 
         self.llista.installEventFilter(self)
         self._navegant = False

@@ -2158,7 +2158,20 @@ class PanellDeMetadades(BaseFinestra):
         for tema in (temes.CLAR, temes.SEPIA):
             temes.aplica(tema)
             QTest.qWait(1)
-            self.assertIn(temes.COLORS[tema][QPalette.ColorRole.Base], self.p.widget().styleSheet())
+            fons = temes.COLORS[tema][QPalette.ColorRole.Base]
+            self.assertIn(fons, self.p.widget().styleSheet())
+            for panell in (self.f.cerca_projecte, self.f.marques, self.f.aparicions, self.f.mencions,
+                           self.f.etiquetes, self.f.esquema, self.f.carpetes):
+                with self.subTest(tema=tema, panell=type(panell).__name__):
+                    self.assertIn(fons, panell.styleSheet())
+            self.assertIn(temes.COLORS[tema][QPalette.ColorRole.Window], self.f.arbre.header().styleSheet())
+
+    def test_les_pastilles_no_fixen_l_amplada_del_lateral(self):
+        cerca = self.f.cerca_projecte
+        caselles = [cerca.majuscules, cerca.accents, cerca.paraula, cerca.escenes]
+        self.assertLess(cerca.minimumSizeHint().width(), sum(c.sizeHint().width() for c in caselles))
+        QTest.mouseClick(cerca.paraula, Qt.MouseButton.LeftButton, pos=cerca.paraula.rect().center())
+        self.assertTrue(cerca.opcions().paraula)
 
     def test_sense_escena_ho_explica(self):
         self.assertFalse(self.p.sense_escena.isHidden())

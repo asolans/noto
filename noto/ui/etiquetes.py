@@ -13,9 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -28,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from .esquema import buida
+from .estil_panell import Desplegable, vesteix
 from ..i18n import _, ngettext
 from ..nucli import cerca_projecte as cp
 from ..nucli import etiquetes as et
@@ -58,9 +57,6 @@ class PanellEtiquetes(QWidget):
         self.recomptes: dict[str, et.Recompte] = {}
 
         self.titol = QLabel(_("Etiquetes"))
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        self.titol.setFont(f)
         self.b_refes = QToolButton(text="↻", autoRaise=True, toolTip=_("Torna a mirar el projecte i el vault"))
         self.b_refes.clicked.connect(lambda: self.refes(rellegeix=True))
         capcalera = QHBoxLayout()
@@ -70,13 +66,13 @@ class PanellEtiquetes(QWidget):
 
         self.filtre = QLineEdit(placeholderText=_("Filtra les etiquetes"))
         self.filtre.setClearButtonEnabled(True)
-        self.ambit = QComboBox()
+        self.ambit = Desplegable()
         self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
         self.ambit.addItem(_("Al projecte"), cp.TOT)
         self.ambit.addItem(_("Al projecte i al vault"), TOTS_DOS)
         self.vault: Path | None = None
         self.posa_vault(None)
-        self.ordre = QComboBox()
+        self.ordre = Desplegable()
         self.ordre.addItem(_("Per ordre alfabètic"), et.ALFABETIC)
         self.ordre.addItem(_("Per freqüència"), et.FREQUENCIA)
         self.resum = QLabel()
@@ -93,14 +89,13 @@ class PanellEtiquetes(QWidget):
         self.llista.itemClicked.connect(self._tria)
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.ambit)
         capsa.addWidget(self.filtre)
         capsa.addWidget(self.ordre)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
+        vesteix(self, self.titol, self.resum)
 
         self._t_filtre = QTimer(self, singleShot=True, interval=ESPERA_FILTRE_MS)
         self._t_filtre.timeout.connect(self.omple)

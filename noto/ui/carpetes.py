@@ -13,9 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QFormLayout,
     QHBoxLayout,
@@ -28,7 +26,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .camps import Flux
 from .esquema import buida
+from .estil_panell import Desplegable, Pastilla, paper, vesteix
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
 from ..nucli import cerca_projecte as cp
@@ -60,9 +60,6 @@ class PanellCarpetes(QWidget):
         self.carpetes: list[cr.Carpeta] = []
 
         titol = QLabel(_("Carpetes dinàmiques"))
-        f = QFont()
-        f.setBold(True)
-        titol.setFont(f)
         self.b_refes = QToolButton(text="↻", autoRaise=True, toolTip=_("Torna a mirar els documents"))
         self.b_refes.clicked.connect(lambda: self.refes(rellegeix=True))
         capcalera = QHBoxLayout()
@@ -70,20 +67,20 @@ class PanellCarpetes(QWidget):
         capcalera.addWidget(titol, 1)
         capcalera.addWidget(self.b_refes)
 
-        self.camp = QComboBox(editable=True, toolTip=_(
+        self.camp = Desplegable(editable=True, toolTip=_(
             "El camp de la capçalera que fa les carpetes (estat, autor, any, pov…). "
             "Els més usats surten primer; se'n pot escriure un altre."))
         self.camp.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.camp.lineEdit().setPlaceholderText(_("Agrupa per…"))
-        self.ambit = QComboBox()
+        self.ambit = Desplegable()
         self.ambit.addItem(_("A tot el projecte"), cp.TOT)
         self.ambit.addItem(_("Al manuscrit"), cp.MANUSCRIT)
         self.ambit.addItem(_("A les fitxes"), cp.FITXES)
-        self.escenes = QCheckBox(_("Per escenes"), toolTip=_(
+        self.escenes = Pastilla(_("Per escenes"), toolTip=_(
             "Al manuscrit, agrupa les escenes, amb els camps que hereten del capítol"))
-        self.nomes_cerca = QCheckBox(_("Només els de la cerca"), toolTip=_(
+        self.nomes_cerca = Pastilla(_("Només els de la cerca"), toolTip=_(
             "Només els documents que ha trobat la cerca a tot el projecte"))
-        self.ordre = QComboBox()
+        self.ordre = Desplegable()
         self.ordre.addItem(_("Ordenar per valor"), cr.PER_VALOR)
         self.ordre.addItem(_("Ordenar per nombre de documents"), cr.PER_NOMBRE)
         triar = QFormLayout()
@@ -92,15 +89,12 @@ class PanellCarpetes(QWidget):
         triar.setVerticalSpacing(ESPAI)
         triar.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         triar.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        triar.addRow(_("Camp:"), self.camp)
-        triar.addRow(_("Àmbit:"), self.ambit)
+        triar.addRow(paper(QLabel(_("Camp:")), "camp"), self.camp)
+        triar.addRow(paper(QLabel(_("Àmbit:")), "camp"), self.ambit)
         triar.addRow(self.ordre)
-        opcions = QHBoxLayout()
-        opcions.setContentsMargins(0, ESPAI // 2, 0, ESPAI // 2)
-        opcions.setSpacing(2 * ESPAI)
+        opcions = Flux(espai=5)
         opcions.addWidget(self.escenes)
         opcions.addWidget(self.nomes_cerca)
-        opcions.addStretch(1)
         self.resum = QLabel()
         self.resum.setWordWrap(True)
 
@@ -115,13 +109,12 @@ class PanellCarpetes(QWidget):
         self.llista.itemClicked.connect(self._clic)
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(ESPAI)
         capsa.addLayout(capcalera)
         capsa.addLayout(triar)
         capsa.addLayout(opcions)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
+        vesteix(self, titol, self.resum)
 
         self.camp.activated.connect(lambda _i: self.refes())
         self.camp.lineEdit().returnPressed.connect(self.refes)

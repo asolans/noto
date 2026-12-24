@@ -14,7 +14,6 @@ import unicodedata
 from typing import Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
@@ -28,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .estil_panell import vesteix
 from ..i18n import _, ngettext
 from ..nucli import esquema as es
 
@@ -71,9 +71,6 @@ class PanellEsquema(QWidget):
         self._plegats: set[tuple[int, str]] = set()  # (nivell, text) dels títols plegats a mà
 
         self.titol = QLabel(_("Esquema"))
-        f = QFont()  # només la negreta: la mida segueix la de la interfície
-        f.setBold(True)
-        self.titol.setFont(f)
         self.titol.setWordWrap(True)
         self.b_desplega = QToolButton(text="⊞", autoRaise=True, toolTip=_("Desplega-ho tot"))
         self.b_desplega.clicked.connect(self.desplega_tot)
@@ -103,12 +100,11 @@ class PanellEsquema(QWidget):
         self.llista.itemExpanded.connect(lambda item: self._plegats.discard(self._id(item)))
 
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 4, 6, 4)
-        capsa.setSpacing(4)
         capsa.addLayout(capcalera)
         capsa.addWidget(self.filtre)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
+        vesteix(self, self.titol, self.resum)
 
         self._t_filtre = QTimer(self, singleShot=True, interval=ESPERA_FILTRE_MS)
         self._t_filtre.timeout.connect(self.aplica_filtre)

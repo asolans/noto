@@ -17,7 +17,6 @@ import html
 from PySide6.QtCore import QEvent, QLocale, QObject, QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QFrame,
     QHBoxLayout,
@@ -40,8 +39,8 @@ from ..i18n import _, ngettext
 from ..nucli import dates
 from ..nucli import metadades as md
 from ..nucli.projecte import Capitol, Projecte
-from . import temes
 from .camps import CampLlista, EtiquetaCamp, Interruptor, TriaData, TriaEstat, pinta_fletxa
+from .estil_panell import AmbFletxa, Desplegable, Vestidor, paper, posa_propietat
 
 CAPITOL = "capitol"  # l'àmbit d'un canvi; el d'una escena és el seu índex
 ESCENA = "escena"  # el grup de camps de l'escena (l'àmbit del canvi és l'índex)
@@ -61,15 +60,6 @@ class _SortidaDeFocus(QObject):
         return False
 
 
-def _propietat(w: QWidget, nom: str, valor) -> None:
-    """Una propietat que mira el full d'estil: cal tornar-lo a aplicar al giny quan canvia."""
-    if w.property(nom) != valor:
-        w.setProperty(nom, valor)
-        w.style().unpolish(w)
-        w.style().polish(w)
-        w.update()
-
-
 class _SeguixCamp(QObject):
     """Un camp amb un botó (la data, els personatges) es veu com un de sol: el marc i el botó,
     si n'hi ha, s'activen amb el camp, i el marc es ressalta quan s'hi escriu."""
@@ -86,30 +76,18 @@ class _SeguixCamp(QObject):
     def _activa(self) -> None:
         if self.boto is not None:
             self.boto.setEnabled(self.camp.isEnabled())
-        _propietat(self.marc, "apagat", not self.camp.isEnabled())
+        posa_propietat(self.marc, "apagat", not self.camp.isEnabled())
 
     def eventFilter(self, objecte, event) -> bool:
         tipus = event.type()
         if tipus == QEvent.Type.EnabledChange and objecte is self.camp:
             self._activa()
         elif tipus in (QEvent.Type.FocusIn, QEvent.Type.FocusOut) and objecte is self.entrada:
-            _propietat(self.marc, "actiu", tipus == QEvent.Type.FocusIn)
+            posa_propietat(self.marc, "actiu", tipus == QEvent.Type.FocusIn)
         return False
 
 
-class _AmbFletxa:
-    """Un desplegable pla: la fletxa es pinta aquí (un full d'estil la voldria en un fitxer, d'un sol color)."""
-
-    def paintEvent(self, event) -> None:
-        super().paintEvent(event)
-        pinta_fletxa(self, QPointF(self.width() - 14, self.height() / 2))
-
-
-class _Desplegable(_AmbFletxa, QComboBox):
-    pass
-
-
-class _TriaEstat(_AmbFletxa, TriaEstat):
+class _TriaEstat(AmbFletxa, TriaEstat):
     pass
 
 
@@ -117,49 +95,6 @@ class _BotoFletxa(QToolButton):
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
         pinta_fletxa(self, QPointF(self.width() / 2, self.height() / 2))
-
-
-def full_d_estil(pal: QPalette, punts: float) -> str:
-    """Camps plans i arrodonits, amb la vora fina, i els noms petits i atenuats. Tots els colors
-    són de la paleta o barreges seves: segueixen qualsevol tema, també els de l'usuari."""
-    R, D = QPalette.ColorRole, QPalette.ColorGroup.Disabled
-    finestra, text_finestra = pal.color(R.Window), pal.color(R.WindowText)
-    fons, text = pal.color(R.Base), pal.color(R.Text)
-    vora = temes.barreja(finestra, text_finestra, 0.18).name()
-    vora_sobre = temes.barreja(finestra, text_finestra, 0.38).name()
-    atenuat = temes.barreja(finestra, text_finestra, 0.7).name()
-    accent = pal.color(R.Accent).name()
-    camps = [f'{c}[camp="true"]' for c in ("QLineEdit", "QComboBox", "QPlainTextEdit", "QFrame")]
-    tots = lambda estat: ", ".join(c + estat for c in camps)
-    return f"""
-        {tots("")} {{ background: {fons.name()}; color: {text.name()}; border: 1px solid {vora};
-            border-radius: 6px; placeholder-text-color: {pal.color(R.PlaceholderText).name()};
-            selection-background-color: {pal.color(R.Highlight).name()};
-            selection-color: {pal.color(R.HighlightedText).name()}; }}
-        QLineEdit[camp="true"], QComboBox[camp="true"] {{ padding: 4px 7px; }}
-        QComboBox[camp="true"] {{ padding-right: 0; }}
-        QPlainTextEdit[camp="true"] {{ padding: 2px 3px; }}
-        {tots(":hover")} {{ border-color: {vora_sobre}; }}
-        {tots(":focus")}, QFrame[actiu="true"] {{ border-color: {accent}; }}
-        {tots(":disabled")}, QFrame[apagat="true"] {{ background: {pal.color(D, R.Base).name()};
-            color: {pal.color(D, R.Text).name()}; border-color: {vora}; }}
-        QComboBox[camp="true"]::drop-down {{ border: none; width: 26px; }}
-        QComboBox[camp="true"]::down-arrow {{ image: none; }}
-        QComboBox[camp="true"] QLineEdit, QFrame[camp="true"] QLineEdit {{ background: transparent; border: none;
-            padding: 0; color: {text.name()}; placeholder-text-color: {pal.color(R.PlaceholderText).name()}; }}
-        QComboBox[camp="true"] QLineEdit:disabled, QFrame[camp="true"] QLineEdit:disabled {{
-            color: {pal.color(D, R.Text).name()}; }}
-        QToolButton[pla="true"] {{ background: transparent; border: none; border-radius: 4px; padding: 3px; }}
-        QToolButton[pla="true"]:hover, QToolButton[pla="true"]:focus, QToolButton[pla="true"]:open {{
-            background: {temes.barreja(fons, text, 0.14).name()}; }}
-        QToolButton[pla="true"]::menu-indicator {{ image: none; width: 0; }}
-        QLabel[paper="camp"], QLabel[paper="nota"] {{ color: {atenuat}; font-size: {punts * 0.88:.1f}pt; }}
-        QLabel[paper="seccio"] {{ color: {atenuat}; font-size: {punts * 0.88:.1f}pt; font-weight: 600; }}
-        QLabel[paper="titol"] {{ font-size: {punts * 1.15:.1f}pt; font-weight: 600; }}
-        QFrame[paper="ratlla"] {{ background: {vora}; border: none; }}
-        QProgressBar {{ background: {vora}; border: none; border-radius: 2px; }}
-        QProgressBar::chunk {{ background: {accent}; border-radius: 2px; }}
-    """
 
 
 class PanellMetadades(QScrollArea):
@@ -173,7 +108,6 @@ class PanellMetadades(QScrollArea):
         super().__init__(pare)
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
-        self._estil = ""
         # Si el panell és més estret que els camps, es pot desplaçar: mai no se'n talla un tros.
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setMinimumWidth(240)
@@ -221,14 +155,14 @@ class PanellMetadades(QScrollArea):
         self.c_barra = QProgressBar(textVisible=False)
         self.c_barra.setFixedHeight(4)
         f.addRow(self.c_barra)
-        self.c_progres = self._paper(QLabel(wordWrap=True), "nota")
+        self.c_progres = paper(QLabel(wordWrap=True), "nota")
         f.addRow(self.c_progres)
         f.addRow(self.c["tancat"])
         capsa.addWidget(self.g_capitol)
         # Sense escena: on són les seves metadades (per a qui no sap què és una escena `###`).
         self.sense_escena = QLabel(wordWrap=True)
-        self._paper(self.sense_escena, "nota")
-        self.ratlla = self._paper(QFrame(), "ratlla")
+        paper(self.sense_escena, "nota")
+        self.ratlla = paper(QFrame(), "ratlla")
         self.ratlla.setFixedHeight(1)
         capsa.addSpacing(4)
         capsa.addWidget(self.ratlla)
@@ -250,7 +184,7 @@ class PanellMetadades(QScrollArea):
                 f.labelForField(fila).setBuddy(self.e[camp])
                 f.addRow(self._avis(ESCENA, camp))
         self.e_herencia = QLabel(_("En gris, el que l'escena hereta del capítol."), wordWrap=True)
-        self._paper(self.e_herencia, "nota")
+        paper(self.e_herencia, "nota")
         f.addRow(self.e_herencia)
         capsa.addWidget(self.g_escena)
         capsa.addStretch(1)
@@ -258,40 +192,22 @@ class PanellMetadades(QScrollArea):
             if isinstance(w, (QComboBox, QPlainTextEdit)) or w is self.e["sinopsi"]:
                 w.setProperty("camp", True)  # els altres van dins d'un marc (`_marc`)
         self.setWidget(contingut)
-        self._posa_estil()
+        self._vestidor = Vestidor(contingut, self._mides)
         self.mostra(None, None)
 
     # -- aspecte
 
-    def _posa_estil(self) -> None:
-        contingut = self.widget()
-        if contingut is None:
-            return
-        font = QApplication.font()
-        estil = full_d_estil(QApplication.palette(), font.pointSizeF() if font.pointSizeF() > 0 else 10)
-        if estil != self._estil:
-            self._estil = estil
-            contingut.setStyleSheet(estil)
-            sinopsi = self.c["sinopsi"]
-            sinopsi.setFixedHeight(sinopsi.fontMetrics().lineSpacing() * 4 + 16)
-            costat = max(16, round(self.fontMetrics().height() * 0.8))
-            for boto in contingut.findChildren(QToolButton):
-                if boto.property("pla"):
-                    boto.setIconSize(QSize(costat, costat))
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.FontChange) and getattr(self, "_estil", ""):
-            self._posa_estil()
-
-    @staticmethod
-    def _paper(w: QWidget, paper: str) -> QWidget:
-        """Quin paper hi fa (nom de camp, nota, títol…): el full d'estil en decideix l'aspecte."""
-        w.setProperty("paper", paper)
-        return w
+    def _mides(self) -> None:
+        """El que depèn de la lletra i no és al full d'estil: es refà amb ell."""
+        sinopsi = self.c["sinopsi"]
+        sinopsi.setFixedHeight(sinopsi.fontMetrics().lineSpacing() * 4 + 16)
+        costat = max(16, round(self.fontMetrics().height() * 0.8))
+        for boto in self.widget().findChildren(QToolButton):
+            if boto.property("pla"):
+                boto.setIconSize(QSize(costat, costat))
 
     def _nom_camp(self, etiqueta: str) -> QLabel:
-        w = self._paper(EtiquetaCamp(etiqueta.rstrip(":")), "camp")
+        w = paper(EtiquetaCamp(etiqueta.rstrip(":")), "camp")
         w.setContentsMargins(1, 8, 0, 0)  # més a prop del seu camp que del de sobre
         return w
 
@@ -300,8 +216,8 @@ class PanellMetadades(QScrollArea):
         w = QWidget()
         w.setAccessibleName(nom)
         f = self._formulari(w)
-        f.addRow(self._paper(QLabel(nom), "seccio"))
-        titol = self._paper(QLabel(wordWrap=True), "titol")
+        f.addRow(paper(QLabel(nom), "seccio"))
+        titol = paper(QLabel(wordWrap=True), "titol")
         f.addRow(titol)
         return w, f, titol
 
@@ -327,7 +243,7 @@ class PanellMetadades(QScrollArea):
 
     def _desplegable(self, ambit, camp: str) -> QComboBox:
         """POV i lloc: es tria de la llista (les fitxes del projecte) o s'escriu."""
-        w = _Desplegable(editable=True)
+        w = Desplegable(editable=True)
         w.setObjectName(f"{ambit}_{camp}")
         w.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         w.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -396,7 +312,7 @@ class PanellMetadades(QScrollArea):
 
     def _avis(self, ambit, camp: str) -> QLabel:
         """Sota cada camp: per què no s'ha escrit un valor, o que un nom no té fitxa (amb l'enllaç per crear-la)."""
-        w = self._paper(QLabel(wordWrap=True), "nota")
+        w = paper(QLabel(wordWrap=True), "nota")
         w.setObjectName(f"{ambit}_{camp}_avis")
         w.setTextFormat(Qt.TextFormat.RichText)
         w.setVisible(False)
