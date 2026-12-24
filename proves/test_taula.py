@@ -91,6 +91,8 @@ class Taula(unittest.TestCase):
         self.assertEqual(cp.seccions_desades(taules), ["/Àmbits/", "/Biografies/", "/Llocs/", "/Llocs/Delft/"])
         # El nom porta la secció: s'exporta i s'importa amb ella.
         self.assertEqual(tl.importa(tl.exporta(taules)), (taules, 0))
+        self.assertEqual([cp.nom_visible_desada(n) for n in noms[1:4]],
+                         ["Llocs › Delft › Explosió", "Biografies › Carel", "tag:a/b"])
         self.assertIsNone(tl.TaulaDesada.de_dict({"nom": "/", "consulta": "", "columnes": []}))
         self.assertEqual(cp.ConsultaDesada.de_dict({"nom": "/A//b", "consulta": "x"}).nom, "/A/b")
 

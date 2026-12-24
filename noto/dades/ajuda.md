@@ -417,7 +417,9 @@ cada projecte, a les dades de Noto de l'ordinador, no dins del projecte.
 Per classificar-les, el nom pot portar una secció al davant: desada com a
 `/Biografies/Fabritius, Carel`, surt al menú de la ★ dins de *Biografies*. N'hi pot haver una
 dins d'una altra (`/Llocs/Delft/Explosió`), i en escriure la `/` es proposen les que ja hi ha.
-Per moure'n una que ja és desada, s'obre, es desa amb el nom nou i se suprimeix l'antiga.
+El nom de la que es fa servir es veu en negreta davant del nombre de documents trobats, amb
+«(modificada)» si s'ha retocat. Per moure'n una que ja és desada, s'obre, es desa amb el nom
+nou i se suprimeix l'antiga.
 
 Per exemple, al vault de recerca:
 

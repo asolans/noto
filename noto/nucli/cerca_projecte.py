@@ -458,6 +458,11 @@ def _cami_desada(nom: str) -> list[str]:
     return nom[1:].split("/") if nom.startswith("/") else [nom]
 
 
+def nom_visible_desada(nom: str) -> str:
+    """El nom per mostrar, amb les seccions: `Biografies › Fabritius, Carel`."""
+    return " › ".join(_cami_desada(nom))
+
+
 @dataclass
 class Seccio:
     """Una secció de les desades: les de dins, per ordre alfabètic, i les seves desades (el nom

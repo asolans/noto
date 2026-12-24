@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 
 from .camps import CampLlista
 from .carpeta_vault import DialegCarpetaVault
-from .desades import BotoDesades, demana_nom, omple_arbre
+from .desades import BotoDesades, Resum, demana_nom, omple_arbre
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
 from ..nucli import cerca_projecte as cp
@@ -170,8 +170,7 @@ class TaulaResultats(QWidget):
         fila = QHBoxLayout()
         fila.addWidget(etiqueta)
         fila.addWidget(self.columnes, 1)
-        self.resum = QLabel()
-        self.resum.setWordWrap(True)
+        self.resum = Resum()
 
         self.model = ModelTaula(self)
         self.model.consell = self._consell
@@ -293,6 +292,7 @@ class TaulaResultats(QWidget):
         self.esperant = False
         self.b_cerca.setEnabled(False)
         self.taula = tl.Taula([])
+        self._posa_nom()
         self.resum.clear()
         self._mostra()
 
@@ -307,6 +307,7 @@ class TaulaResultats(QWidget):
         self._t_cerca.stop()
         self.escenes.setEnabled(self.ambit.currentData() in (cp.TOT, cp.MANUSCRIT))
         consulta = self.consulta.text().strip()
+        self._posa_nom()
         textos = self.font_textos(self.ambit.currentData(), rellegeix, bool(consulta)) if self.font_textos else []
         self.b_cerca.setEnabled(bool(consulta))
         self.esperant = textos is None
@@ -455,6 +456,11 @@ class TaulaResultats(QWidget):
         m.addSeparator()
         omple_arbre(m.addMenu(_("Suprimeix")), desades, lambda t: self.suprimeix_desada(t.nom), consell)
 
+    def _posa_nom(self) -> None:
+        """El nom de la desada d'on ve el que es veu, davant del que s'ha trobat."""
+        self.resum.posa_nom(self.actual(self.nom_desada), self.desades() if self.nom_desada else [],
+                            ("consulta", "ambit", "escenes"))
+
     def _oblida_nom(self, text: str) -> None:
         """La casella s'ha buidat: el que s'hi escrigui ja no ve de la desada."""
         if not text.strip():
@@ -472,6 +478,7 @@ class TaulaResultats(QWidget):
             return False
         self.escriu_desades([t.a_dict() for t in cp.desa_consulta(desades, self.actual(nom))])
         self.nom_desada = nom
+        self._posa_nom()
         return True
 
     def aplica_taula(self, t: tl.TaulaDesada) -> None:
@@ -490,6 +497,7 @@ class TaulaResultats(QWidget):
         self.escriu_desades([t.a_dict() for t in cp.suprimeix_consulta(self.desades(), nom)])
         if self.nom_desada.casefold() == nom.casefold():
             self.nom_desada = ""
+        self._posa_nom()
         return True
 
     def demana_nom_taula(self, proposta: str) -> str | None:
@@ -553,6 +561,7 @@ class TaulaResultats(QWidget):
         canviades = sum(t not in desades for t in resultat)
         if canviades:
             self.escriu_desades([t.a_dict() for t in resultat])
+            self._posa_nom()
         text = [ngettext("S'ha importat {} taula.", "S'han importat {} taules.", canviades).format(canviades)
                 if canviades else _("Les taules del fitxer ja hi eren.")]
         if no_valides:

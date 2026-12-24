@@ -6,11 +6,12 @@ Les seccions surten del nom (`/Biografies/Fabritius, Carel`; `cerca_projecte.arb
 
 from __future__ import annotations
 
+from html import escape
 from typing import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
-from PySide6.QtWidgets import QCompleter, QInputDialog, QLineEdit, QMenu, QToolButton, QWidget
+from PySide6.QtWidgets import QCompleter, QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QWidget
 
 from . import icones
 from ..i18n import _
@@ -44,6 +45,37 @@ class BotoDesades(QToolButton):
         # Amb un marc del color de la selecció i files altes, es distingeix del que hi ha a sota.
         m.setStyleSheet(estil_menu(self.palette()))
         return m
+
+
+class Resum(QLabel):
+    """Què s'ha trobat i, si ve d'una desada, el seu nom al davant, en negreta."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWordWrap(True)
+        self._nom, self._text = "", ""
+
+    def posa_nom(self, actual, desades: list, claus: tuple[str, ...]) -> None:
+        """El nom d'`actual` (la consulta com està ara), si és d'una de les `desades`. Si alguna de
+        les `claus`, les que decideixen què es troba, ja no és la desada, es diu."""
+        d = next((d for d in desades if d.nom.casefold() == actual.nom.casefold()), None)
+        self._nom = ""
+        if d is not None:
+            self._nom = f"<b>{escape(cp.nom_visible_desada(d.nom))}</b>"
+            if any(getattr(d, c) != getattr(actual, c) for c in claus):
+                self._nom += " " + escape(_("(modificada)"))
+        self._pinta()
+
+    def setText(self, text: str) -> None:
+        self._text = text
+        self._pinta()
+
+    def clear(self) -> None:
+        self.setText("")
+
+    def _pinta(self) -> None:
+        self.setTextFormat(Qt.TextFormat.RichText if self._nom else Qt.TextFormat.PlainText)
+        super().setText(" · ".join(t for t in (self._nom, escape(self._text)) if t) if self._nom else self._text)
 
 
 def estil_menu(pal: QPalette) -> str:

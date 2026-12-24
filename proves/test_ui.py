@@ -8671,6 +8671,29 @@ class TaulaUI(BaseVault):
         accio(submenu(submenu(menu(), "Suprimeix"), "Biografies"), "Fabritius, Carel").trigger()
         self.assertEqual([t.nom for t in self.t.desades()], ["Tots", "/biografies/Carel & Co"])
 
+    def test_nom_visible_al_resum(self):
+        self.fets()
+        self.assertEqual(self.t.resum.text(), "2 documents")
+        self.t.demana_nom_taula = lambda _p: "/Fets/A <b> & C"
+        self.t.pregunta_suprimeix_taula = lambda _n: True
+        self.t.desa_taula()  # de seguida, sense tornar a cercar
+        nom = "<b>Fets › A &lt;b&gt; &amp; C</b>"
+        self.assertEqual(self.t.resum.text(), f"{nom} · 2 documents")
+        self.t.posa_ordre("data")
+        self.t.posa_columnes(["data"])  # troba el mateix: no és modificada
+        self.assertEqual(self.t.resum.text(), f"{nom} · 2 documents")
+        self.t.consulta.setText("tipus=font")
+        self.t.refes()
+        self.assertEqual(self.t.resum.text(), f"{nom} (modificada) · 1 document")
+        [desada] = self.t.desades()
+        self.t.aplica_taula(desada)
+        self.assertEqual(self.t.resum.text(), f"{nom} · 2 documents")
+        self.t.suprimeix_desada(desada.nom)
+        self.assertEqual(self.t.resum.text(), "2 documents")
+        self.t.aplica_taula(desada)  # el nom només hi és si encara és desada
+        self.t.oblida()
+        self.assertEqual(self.t.resum.text(), "")
+
     def test_demana_nom(self):
         from PySide6.QtWidgets import QInputDialog
         from noto.nucli import taula as tl
@@ -9075,6 +9098,19 @@ class ConsultesUI(BaseVault):
         self.p.aplica_consulta(desada)
         self.p.suprimeix_desada("antics")
         self.assertEqual(proposta(), "any<1600")
+
+    def test_nom_visible_al_resum(self):
+        self.p.comenca("any<1700")
+        abans = self.p.resum.text()
+        self.p.demana_nom_consulta = lambda _p: "Antics"
+        self.p.desa_consulta()
+        self.assertEqual(self.p.resum.text(), f"<b>Antics</b> · {abans}")
+        self.p.accents.setChecked(True)
+        self.assertIn("<b>Antics</b> (modificada) · ", self.p.resum.text())
+        self.p.aplica_consulta(self.p.desades()[0])
+        self.assertEqual(self.p.resum.text(), f"<b>Antics</b> · {abans}")
+        self.p.comenca("res de res")
+        self.assertNotIn("Antics", self.p.resum.text())
 
     def test_consultes_desades(self):
         from noto.nucli import cerca_projecte as cp

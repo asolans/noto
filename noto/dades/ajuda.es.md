@@ -430,7 +430,9 @@ guardan para cada proyecto, en los datos de Noto del ordenador, no dentro del pr
 Para clasificarlas, el nombre puede llevar una sección delante: guardada como
 `/Biografías/Fabritius, Carel`, sale en el menú de la ★ dentro de *Biografías*. Puede haber una
 dentro de otra (`/Lugares/Delft/Explosión`), y al escribir la `/` se proponen las que ya hay.
-Para mover una ya guardada, se abre, se guarda con el nombre nuevo y se elimina la antigua.
+El nombre de la que se usa se ve en negrita delante del número de documentos encontrados, con
+«(modificada)» si se ha retocado. Para mover una ya guardada, se abre, se guarda con el nombre
+nuevo y se elimina la antigua.
 
 Por ejemplo, en el vault de investigación:
 

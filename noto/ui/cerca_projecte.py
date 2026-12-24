@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .desades import BotoDesades, demana_nom, omple_arbre
+from .desades import BotoDesades, Resum, demana_nom, omple_arbre
 from .esquema import buida
 from ..i18n import _, ngettext
 from ..nucli import cerca_projecte as cp
@@ -169,8 +169,7 @@ class PanellCercaProjecte(QWidget):
         fila.addWidget(self.substitucio, 1)
         fila.addWidget(self.b_substitueix)
         self._fila_substitucio = (self.substitucio, self.b_substitueix)
-        self.resum = QLabel()
-        self.resum.setWordWrap(True)
+        self.resum = Resum()
 
         # Ordre dels resultats, cercar dins dels resultats i consultes desades (fase 3).
         self.ordre = QComboBox(toolTip=_("Ordre dels documents trobats"))
@@ -296,6 +295,7 @@ class PanellCercaProjecte(QWidget):
         self.resultat = None
         self.esperant = False
         buida(self.llista)
+        self._posa_nom()
         self.resum.clear()
         self._actualitza_boto()
 
@@ -335,6 +335,7 @@ class PanellCercaProjecte(QWidget):
         self.b_refina.setEnabled(False)
         self._t_cerca.stop()
         consulta = self.cerca.text()
+        self._posa_nom()
         buida(self.llista)
         self.esperant = False
         if not consulta or self.font_textos is None:
@@ -509,6 +510,11 @@ class PanellCercaProjecte(QWidget):
         m.addSeparator()
         omple_arbre(m.addMenu(_("Suprimeix")), desades, lambda c: self.suprimeix_desada(c.nom), lambda c: c.consulta)
 
+    def _posa_nom(self) -> None:
+        """El nom de la desada d'on ve el que es veu, davant del que s'ha trobat."""
+        self.resum.posa_nom(self.actual(self.nom_desada), self.desades() if self.nom_desada else [],
+                            ("consulta", "ambit", "majuscules", "accents", "paraula", "escenes"))
+
     def _oblida_nom(self, text: str) -> None:
         """La casella s'ha buidat: el que s'hi escrigui ja no ve de la desada."""
         if not text.strip():
@@ -526,6 +532,7 @@ class PanellCercaProjecte(QWidget):
             return False
         self.escriu_desades([c.a_dict() for c in cp.desa_consulta(desades, self.actual(nom))])
         self.nom_desada = nom
+        self._posa_nom()
         return True
 
     def aplica_consulta(self, c: cp.ConsultaDesada) -> None:
@@ -552,6 +559,7 @@ class PanellCercaProjecte(QWidget):
         self.escriu_desades([c.a_dict() for c in cp.suprimeix_consulta(self.desades(), nom)])
         if self.nom_desada.casefold() == nom.casefold():
             self.nom_desada = ""
+        self._posa_nom()
         return True
 
     def demana_nom_consulta(self, proposta: str) -> str | None:
