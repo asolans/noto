@@ -470,7 +470,7 @@ class TaulaResultats(QWidget):
         """Desa la taula amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
         if self.escriu_desades is None:
             return False
-        nom = cp.nom_desada(self.demana_nom_taula(self.nom_desada or self.consulta.text().strip()[:40]) or "")
+        nom = cp.nom_desada(self.demana_nom_taula(self.nom_desada or cp.nom_proposat(self.consulta.text())) or "")
         if not nom:
             return False
         desades = self.desades()

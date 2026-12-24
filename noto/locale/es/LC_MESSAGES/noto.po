@@ -1837,8 +1837,8 @@ msgid "(modificada)"
 msgstr "(modificada)"
 
 #: noto/ui/desades.py
-msgid "(per desar-la en una secció: /Secció/Nom)"
-msgstr "(para guardarla en una sección: /Sección/Nombre)"
+msgid "(per desar-la en una secció: Secció/Nom)"
+msgstr "(para guardarla en una sección: Sección/Nombre)"
 
 #: noto/ui/editor.py
 msgid "(cap suggeriment)"

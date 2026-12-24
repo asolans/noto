@@ -444,23 +444,20 @@ def ordena(documents: list[ResultatDocument], ordre: str = ARBRE, descendent: bo
 
 
 def nom_desada(nom: str) -> str:
-    """El nom d'una desada, net. Si comença amb `/`, és un camí: les seccions i, al final, el nom
-    (`/Biografies/Fabritius, Carel`). Sense la `/` del davant no n'hi ha cap, encara que en porti
-    a dins (una consulta com `tag:lloc/delft`)."""
-    nom = nom.strip()
-    if not nom.startswith("/"):
-        return nom
-    trossos = [t.strip() for t in nom.split("/") if t.strip()]
-    return "/" + "/".join(trossos) if len(trossos) > 1 else "".join(trossos)
+    """El nom d'una desada, net. Amb `/`, és un camí: les seccions i, al final, el nom
+    (`Biografies/Fabritius, Carel`). La `/` del davant hi pot ser o no: és el mateix."""
+    return "/".join(t.strip() for t in nom.split("/") if t.strip())
 
 
-def _cami_desada(nom: str) -> list[str]:
-    return nom[1:].split("/") if nom.startswith("/") else [nom]
+def nom_proposat(consulta: str) -> str:
+    """El nom que es proposa per a una consulta nova: el text, sense cap `/` (`tag:lloc/delft`),
+    que en faria una secció."""
+    return consulta.strip()[:40].strip().replace("/", "-")
 
 
 def nom_visible_desada(nom: str) -> str:
     """El nom per mostrar, amb les seccions: `Biografies › Fabritius, Carel`."""
-    return " › ".join(_cami_desada(nom))
+    return " › ".join(nom.split("/"))
 
 
 @dataclass
@@ -477,7 +474,7 @@ def arbre_desades(desades: Iterable) -> Seccio:
     majúscules: mana la primera que es troba."""
     arrel = Seccio()
     for d in desades:
-        *cami, nom = _cami_desada(d.nom)
+        *cami, nom = d.nom.split("/")
         on = arrel
         for tros in cami:
             dins = next((s for s in on.seccions if s.nom.casefold() == tros.casefold()), None)
@@ -491,10 +488,10 @@ def arbre_desades(desades: Iterable) -> Seccio:
 
 
 def seccions_desades(desades: Iterable) -> list[str]:
-    """Els camins de totes les seccions (`/Biografies/`), per proposar-los en desar."""
+    """Els camins de totes les seccions (`Biografies/`), per proposar-los en desar."""
     def camins(s: Seccio, davant: str) -> list[str]:
         return [c for x in s.seccions for c in (f"{davant}{x.nom}/", *camins(x, f"{davant}{x.nom}/"))]
-    return camins(arbre_desades(desades), "/")
+    return camins(arbre_desades(desades), "")
 
 
 @dataclass

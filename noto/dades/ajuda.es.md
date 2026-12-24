@@ -428,8 +428,8 @@ nombre, y la lista de las guardadas vuelve a ella con un clic. También se puede
 guardan para cada proyecto, en los datos de Noto del ordenador, no dentro del proyecto.
 
 Para clasificarlas, el nombre puede llevar una sección delante: guardada como
-`/Biografías/Fabritius, Carel`, sale en el menú de la ★ dentro de *Biografías*. Puede haber una
-dentro de otra (`/Lugares/Delft/Explosión`), y al escribir la `/` se proponen las que ya hay.
+`Biografías/Fabritius, Carel`, sale en el menú de la ★ dentro de *Biografías*. Puede haber una
+dentro de otra (`Lugares/Delft/Explosión`), y mientras se escribe se proponen las que ya hay.
 El nombre de la que se usa se ve en negrita delante del número de documentos encontrados, con
 «(modificada)» si se ha retocado. Para mover una ya guardada, se abre, se guarda con el nombre
 nuevo y se elimina la antigua.
@@ -521,7 +521,7 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - **★ → Guardar la tabla…** la guarda con un nombre: la consulta, dónde se busca (el proyecto,
   el vault, una carpeta…), las columnas con su anchura y el orden. Para cambiar una, se abre, se
   retoca y se vuelve a guardar: Noto ya propone el nombre que tenía.
-  Como las consultas, se pueden clasificar en secciones: `/Biografías/Fabritius, Carel`.
+  Como las consultas, se pueden clasificar en secciones: `Biografías/Fabritius, Carel`.
 - **★ → Exportar las tablas…** pone las tablas guardadas que se elijan en un archivo `.json`, e
   **★ → Importar tablas…** las añade a las de otro proyecto o de otro ordenador. Van las
   consultas, con su sección, no los documentos que encuentran. Si ya hay una distinta con el mismo nombre,

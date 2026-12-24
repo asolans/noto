@@ -524,7 +524,7 @@ class PanellCercaProjecte(QWidget):
         """Desa la consulta del panell amb un nom (si ja n'hi ha una amb el mateix, pregunta)."""
         if not self.cerca.text().strip() or self.escriu_desades is None:
             return False
-        nom = cp.nom_desada(self.demana_nom_consulta(self.nom_desada or self.cerca.text().strip()[:40]) or "")
+        nom = cp.nom_desada(self.demana_nom_consulta(self.nom_desada or cp.nom_proposat(self.cerca.text())) or "")
         if not nom:
             return False
         desades = self.desades()

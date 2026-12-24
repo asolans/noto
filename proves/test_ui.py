@@ -8727,11 +8727,11 @@ class TaulaUI(BaseVault):
             [a] = [a for a in m.actions() if a.text() == text]
             return a
         self.fets()
-        for nom in ("Tots", "/Biografies/Fabritius, Carel", "/biografies/Carel && Co"):
+        for nom in ("Tots", "/Biografies/Fabritius, Carel", "biografies/Carel && Co"):
             self.t.demana_nom_taula = lambda _p, n=nom.replace("&&", "&"): n
             self.assertTrue(self.t.desa_taula())
-        self.assertEqual(self.t.nom_desada, "/biografies/Carel & Co")
-        self.assertEqual([t.nom for t in self.t.desades()][1], "/Biografies/Fabritius, Carel")
+        self.assertEqual(self.t.nom_desada, "biografies/Carel & Co")
+        self.assertEqual([t.nom for t in self.t.desades()][1], "Biografies/Fabritius, Carel")
         m = menu()
         m = menu()  # tornar-lo a omplir no hi deixa els submenús d'abans
         accio(m, "Tots")
@@ -8739,9 +8739,9 @@ class TaulaUI(BaseVault):
         self.assertEqual([a.text() for a in biografies.actions()], ["Fabritius, Carel", "Carel && Co"])
         self.t.consulta.setText("tipus=font")
         accio(biografies, "Fabritius, Carel").trigger()
-        self.assertEqual((self.t.consulta.text(), self.t.nom_desada), ("tipus=fet", "/Biografies/Fabritius, Carel"))
+        self.assertEqual((self.t.consulta.text(), self.t.nom_desada), ("tipus=fet", "Biografies/Fabritius, Carel"))
         accio(submenu(submenu(menu(), "Suprimeix"), "Biografies"), "Fabritius, Carel").trigger()
-        self.assertEqual([t.nom for t in self.t.desades()], ["Tots", "/biografies/Carel & Co"])
+        self.assertEqual([t.nom for t in self.t.desades()], ["Tots", "biografies/Carel & Co"])
 
     def test_nom_visible_al_resum(self):
         self.fets()
@@ -8770,7 +8770,7 @@ class TaulaUI(BaseVault):
         from PySide6.QtWidgets import QInputDialog
         from noto.nucli import taula as tl
         from noto.ui import desades
-        textos, vistos = iter(["/Biografies/", " /Biografies / Carel ", None]), []
+        textos, vistos = iter(["Biografies/", " /Biografies / Carel ", None]), []
 
         def exec_(d):
             vistos.append(d.textValue())
@@ -8779,12 +8779,12 @@ class TaulaUI(BaseVault):
                 return QInputDialog.DialogCode.Rejected
             d.setTextValue(text)
             return QInputDialog.DialogCode.Accepted
-        ja = [tl.TaulaDesada("/Biografies/Anna", "", [])]
+        ja = [tl.TaulaDesada("Biografies/Anna", "", [])]
         with mock.patch.object(QInputDialog, "exec", exec_):
             # Només la secció: es torna a preguntar.
-            self.assertEqual(desades.demana_nom(self.t, "Desa", "Nom:", "tipus=fet", ja), "/Biografies/Carel")
+            self.assertEqual(desades.demana_nom(self.t, "Desa", "Nom:", "tipus=fet", ja), "Biografies/Carel")
             self.assertIsNone(desades.demana_nom(self.t, "Desa", "Nom:", "x", ja))
-        self.assertEqual(vistos, ["tipus=fet", "/Biografies/", "x"])
+        self.assertEqual(vistos, ["tipus=fet", "Biografies/", "x"])
 
     def test_desades_amb_ambit(self):
         for carpeta in ("Fonts/sub", "Fets"):

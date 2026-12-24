@@ -1,6 +1,6 @@
 """La ★ de les consultes i les taules desades: el botó, el menú en arbre i la pregunta del nom.
 
-Les seccions surten del nom (`/Biografies/Fabritius, Carel`; `cerca_projecte.arbre_desades`,
+Les seccions surten del nom (`Biografies/Fabritius, Carel`; `cerca_projecte.arbre_desades`,
 §16 bis): cadascuna és un submenú, abans de les que no són a cap.
 """
 
@@ -106,10 +106,10 @@ def omple_arbre(menu: QMenu, desades: list, tria: Callable[[object], object],
 
 
 def demana_nom(pare: QWidget, titol: str, etiqueta: str, proposta: str, desades: list) -> str | None:
-    """El nom, amb la secció si se n'hi posa (en escriure `/`, es proposen les que ja hi ha)."""
+    """El nom, amb la secció si se n'hi posa (mentre s'escriu, es proposen les que ja hi ha)."""
     d = QInputDialog(pare)
     d.setWindowTitle(titol)
-    d.setLabelText(etiqueta + "\n" + _("(per desar-la en una secció: /Secció/Nom)"))
+    d.setLabelText(etiqueta + "\n" + _("(per desar-la en una secció: Secció/Nom)"))
     d.setTextValue(proposta)
     d.resize(460, d.sizeHint().height())
     if (casella := d.findChild(QLineEdit)) is not None:
@@ -118,6 +118,6 @@ def demana_nom(pare: QWidget, titol: str, etiqueta: str, proposta: str, desades:
         casella.setCompleter(completador)
     while d.exec() == QInputDialog.DialogCode.Accepted:
         nom = d.textValue().strip()
-        if not (nom.startswith("/") and nom.endswith("/")):  # només la secció: hi falta el nom
+        if not nom.endswith("/"):  # només la secció: hi falta el nom
             return cp.nom_desada(nom) or None
     return None
