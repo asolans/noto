@@ -2198,7 +2198,9 @@ class PanellDeMetadades(BaseFinestra):
     def test_les_pastilles_no_fixen_l_amplada_del_lateral(self):
         cerca = self.f.cerca_projecte
         caselles = [cerca.majuscules, cerca.accents, cerca.paraula, cerca.escenes]
-        self.assertLess(cerca.minimumSizeHint().width(), sum(c.sizeHint().width() for c in caselles))
+        # Només la seva fila: a la màquina Windows del CI, sense lletres, el títol del panell fa 322 px.
+        fila = next(f for f in cerca.layout().children() if f.indexOf(cerca.majuscules) >= 0)
+        self.assertLess(fila.minimumSize().width(), sum(c.sizeHint().width() for c in caselles))
         QTest.mouseClick(cerca.paraula, Qt.MouseButton.LeftButton, pos=cerca.paraula.rect().center())
         self.assertTrue(cerca.opcions().paraula)
 
