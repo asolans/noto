@@ -613,6 +613,17 @@ class TaulaResultats(QWidget):
         i = self.vista.currentIndex()
         return self.model.files[i.row()] if i.isValid() and i.row() < len(self.model.files) else None
 
+    def nom(self) -> str:
+        """Com es diu la taula que es veu: el nom de la desada d'on ve o, si no, la consulta."""
+        return cp.nom_visible_desada(self.nom_desada) if self.nom_desada else self.consulta.text().strip()
+
+    def selecciona(self, entrada: cr.Entrada) -> None:
+        """La fila d'un resultat, si encara hi és."""
+        for i, f in enumerate(self.model.files):
+            if f.entrada.clau == entrada.clau and f.entrada.escena == entrada.escena:
+                self.vista.setCurrentIndex(self.model.index(i, 0))
+                return
+
     def _activa(self, index: QModelIndex) -> None:
         if index.isValid():
             e = self.model.files[index.row()].entrada

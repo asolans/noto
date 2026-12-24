@@ -117,6 +117,7 @@ from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .taula import TaulaResultats
+from .tira_taula import TiraTaula
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
 from .pi import VigilantPi
@@ -392,6 +393,10 @@ class FinestraPrincipal(QMainWindow):
         capsa.setSpacing(0)
         # Sobre l'editor, el nom del document i botons de la vista (com al panell de consulta).
         self.barra_document = BarraDocument()
+        self.tira_taula = TiraTaula()  # si s'hi ha arribat des de la taula de resultats
+        self.tira_taula.torna.connect(self.torna_a_la_taula)
+        self.tira_taula.obre = lambda e: self._obre_de_carpeta(e.clau, e.posicio)
+        capsa.addWidget(self.tira_taula)
         capsa.addWidget(self.barra_document)
         capsa.addWidget(self.editor, 1)
         capsa.addWidget(self.barra_cerca)
@@ -500,7 +505,7 @@ class FinestraPrincipal(QMainWindow):
         # I la taula de resultats (Visualitza → Taula de resultats, §16 quater).
         self.taula = TaulaResultats(self._preparats)
         self.taula.font_textos = self._textos_per_la_taula
-        self.taula.obre.connect(self._obre_de_carpeta)
+        self.taula.obre.connect(self._obre_de_la_taula)
         self.taula.a_la_cerca.connect(self.taula_a_la_cerca)
         self.taula.avis.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.cerca_projecte.a_la_taula.connect(self.cerca_a_la_taula)
@@ -2108,6 +2113,26 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setFocus()
         return True
 
+    def _obre_de_la_taula(self, clau, posicio: int | None) -> bool:
+        """S'ha triat una fila de la taula: s'obre, amb la tira per tornar-hi o passar a la següent."""
+        entrades = [f.entrada for f in self.taula.model.files]
+        i = next((i for i, e in enumerate(entrades) if e.clau is clau and e.posicio == posicio), -1)
+        obert = self._obre_de_carpeta(clau, posicio)
+        self.tira_taula.posa(self.taula.nom(), entrades, i)
+        self._actualitza_tira_taula()
+        return obert
+
+    def torna_a_la_taula(self) -> bool:
+        """El botó de la tira: la taula, amb la fila de l'últim resultat que s'ha obert."""
+        if (entrada := self.tira_taula.actual()) is not None:
+            self.taula.selecciona(entrada)
+        return self.mostra_taula(True)
+
+    def _actualitza_tira_taula(self) -> None:
+        if self.tira_taula.activa:
+            self.tira_taula.segueix(self.element)
+            self.tira_taula.setVisible(not self.a_concentracio.isChecked())
+
     def _cerca_carpeta(self, consulta: str, ambit: str, escenes: bool) -> None:
         """Doble clic a una carpeta: la seva consulta, a la cerca (§16 bis)."""
         self.cerca_projecte.escenes.setChecked(escenes)
@@ -3036,6 +3061,7 @@ class FinestraPrincipal(QMainWindow):
         self.statusBar().setVisible(not actiu)
         self.menuBar().setVisible(not actiu)
         self.barra_document.setVisible(not actiu)
+        self._actualitza_tira_taula()
         self.barra.setVisible(not actiu and self.a_barra.isChecked())
         if actiu:
             self.showFullScreen()
@@ -3104,6 +3130,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.posa_vault(self.vault)
         self.carpetes.oblida()
         self.taula.oblida()
+        self.tira_taula.buida()
         self.marques.oblida()
         self.aparicions.oblida()
         self._cau_aparicions.clear()
@@ -3819,6 +3846,7 @@ class FinestraPrincipal(QMainWindow):
             self.consulta.refresca()  # el títol i el que vigila
         self.posicions.mou(self.vault, vell_rel, nou_rel, projecte=self.projecte.arrel)
         self.taula.segueix_carpeta(lambda c: trasllada(c) if dins(c) else c)
+        self.tira_taula.trasllada(lambda c: trasllada(c) if dins(c) else c)
         if self._index_vault is not None:
             self._index_vault.invalida()
         if self._textos_vault is not None:
@@ -4353,6 +4381,7 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.posa_vault(None)
         self.carpetes.oblida()
         self.taula.oblida()
+        self.tira_taula.buida()
         self._enrere.clear()
         self._endavant.clear()
         self._grups_portats.clear()
@@ -7649,6 +7678,7 @@ class FinestraPrincipal(QMainWindow):
             if era_aqui:
                 self.editor.setFocus()
             return True
+        self.tira_taula.buida()
         if self.barra_cerca.oberta:
             self.barra_cerca.amaga()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -8620,6 +8650,7 @@ class FinestraPrincipal(QMainWindow):
             ancestres, desti = self.ruta(self.element)
             self.barra_document.posa_titol(self.element.titol, self.element.relatiu, ancestres, desti)
         self.barra_document.mostra_accions(self.element is not None)
+        self._actualitza_tira_taula()
         self.m_aplica_plantilla.setEnabled(self._pot_aplicar_plantilla())
         self.boto_nou.setVisible(self.projecte is not None and self.element is None)
         modificat = self.element is not None and self.editor.document().isModified()

@@ -1280,7 +1280,7 @@ msgid_plural "{} coincidències"
 msgstr[0] "{} coincidencia"
 msgstr[1] "{} coincidencias"
 
-#: noto/ui/cerca.py noto/ui/compilacio.py
+#: noto/ui/cerca.py noto/ui/compilacio.py noto/ui/tira_taula.py
 #, python-brace-format
 msgid "{} de {}"
 msgstr "{} de {}"
@@ -6304,6 +6304,31 @@ msgstr "Tema fósforo"
 #: noto/ui/temes.py
 msgid "Tema WordPerfect"
 msgstr "Tema WordPerfect"
+
+#: noto/ui/tira_taula.py
+msgid "El resultat anterior de la taula"
+msgstr "El resultado anterior de la tabla"
+
+#: noto/ui/tira_taula.py
+msgid "El resultat següent de la taula"
+msgstr "El resultado siguiente de la tabla"
+
+#: noto/ui/tira_taula.py
+msgid "Treu aquesta tira (el document queda obert)"
+msgstr "Quitar esta tira (el documento queda abierto)"
+
+#: noto/ui/tira_taula.py
+#, python-brace-format
+msgid "Taula: {}"
+msgstr "Tabla: {}"
+
+#: noto/ui/tira_taula.py
+msgid "Taula de resultats"
+msgstr "Tabla de resultados"
+
+#: noto/ui/tira_taula.py
+msgid "Torna a la taula de resultats, tal com era"
+msgstr "Volver a la tabla de resultados, tal como estaba"
 
 #: noto/ui/tria_idioma.py
 msgid "Llengua del corrector"

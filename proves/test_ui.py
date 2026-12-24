@@ -8608,6 +8608,78 @@ class TaulaUI(BaseVault):
         self.assertTrue(self.f.obre_seleccionat())
         self.assertFalse(self.f.taula_visible())
 
+    def test_tira_de_retorn(self):
+        tira = self.f.tira_taula
+        self.fets()
+        self.t.posa_ordre("data")  # Motí, Setge
+        self.assertFalse(tira.isVisible())
+        self.t._activa(self.t.model.index(0, 0))
+        self.assertTrue(tira.isVisible())
+        self.assertIn("tipus=fet", tira.b_torna.text())
+        self.assertEqual(tira.on.text(), "1 de 2")
+        self.assertEqual((tira.b_anterior.isEnabled(), tira.b_seguent.isEnabled()), (False, True))
+        tira.b_seguent.click()
+        self.assertEqual(self.f.element.cami, self.vault / "Setge.md")
+        self.assertEqual(tira.on.text(), "2 de 2")
+        self.assertFalse(tira.b_seguent.isEnabled())
+        # Un document que no és un resultat: només es pot tornar. Si es torna a un resultat, on és.
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Llibre.md")))
+        self.assertTrue(tira.b_torna.isVisible())
+        self.assertFalse(tira.on.isVisible() or tira.b_anterior.isVisible() or tira.b_seguent.isVisible())
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(self.vault / "Setge.md")))
+        self.assertTrue(tira.b_anterior.isVisible())
+        # La taula, amb la fila de l'últim que s'ha obert, i sense tira.
+        tira.b_torna.click()
+        self.assertTrue(self.f.taula_visible())
+        self.assertTrue(self.f.a_taula.isChecked())
+        self.assertEqual(self.t.fila_actual().titol, "Setge")
+        self.assertFalse(tira.activa)
+        # La creu la treu i deixa el document.
+        self.t._activa(self.t.model.index(0, 0))
+        tira.b_treu.click()
+        self.assertFalse(tira.isVisible())
+        self.assertEqual(self.f.element.cami, self.vault / "Motí.md")
+
+    def test_tira_resultats_que_canvien(self):
+        from noto.nucli import vault as vlt
+        tira = self.f.tira_taula
+        self.fets()
+        self.t.posa_ordre("data")
+        self.t._activa(self.t.model.index(0, 0))
+        # Deixa d'encaixar amb la consulta: continua sent un dels resultats.
+        self.f.editor.setPlainText(self.f.editor.text_cru().replace("tipus: fet", "tipus: res"))
+        self.assertEqual(tira.on.text(), "1 de 2")
+        # Una nota moguda es troba on és ara; una d'esborrada se salta.
+        (self.vault / "Sub").mkdir()
+        self.assertTrue(self.f.mou_al_vault(vlt.Entrada(self.vault / "Setge.md", vlt.NOTA), self.vault / "Sub"))
+        tira.b_seguent.click()
+        self.assertEqual(self.f.element.cami, self.vault / "Sub" / "Setge.md")
+        (self.vault / "Motí.md").unlink()
+        tira.b_anterior.click()
+        self.assertEqual(self.f.element.cami, self.vault / "Sub" / "Setge.md")
+        self.assertFalse(tira.b_anterior.isEnabled())
+        self.f.tanca_projecte()
+        self.assertFalse(tira.activa)
+
+    def test_tira_per_escenes(self):
+        from noto.nucli import cerca_projecte as cp
+        tira = self.f.tira_taula
+        self.t.posa_ambit(cp.MANUSCRIT)
+        self.t.escenes.setChecked(True)
+        files = self.t.model.files
+        i = next(i for i, (a, b) in enumerate(zip(files, files[1:])) if a.entrada.clau is b.entrada.clau)
+        self.t._activa(self.t.model.index(i, 0))
+        self.assertEqual(tira.on.text(), f"{i + 1} de {len(files)}")
+        abans = self.f.editor.textCursor().position()
+        tira.b_seguent.click()  # l'escena següent del mateix capítol
+        self.assertEqual(tira.on.text(), f"{i + 2} de {len(files)}")
+        self.assertGreater(self.f.editor.textCursor().position(), abans)
+        # La concentració amaga la tira.
+        self.f.a_concentracio.trigger()
+        self.assertFalse(tira.isVisible())
+        self.f.a_concentracio.trigger()
+        self.assertTrue(tira.isVisible())
+
     def test_outliner_i_escapa(self):
         self.f.a_outliner.trigger()
         self.assertTrue(self.f.outliner_visible())

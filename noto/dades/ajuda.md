@@ -498,8 +498,9 @@ la mateixa que a la cerca (*Consultes*, més amunt); buida, hi surten tots els d
 - Un clic a una capçalera ordena per aquella columna; un altre, al revés; el tercer torna a
   l'ordre de l'arbre. Les dates s'ordenen com a dates, també `1 d'octubre de 1657`, i els
   documents sense el camp van al final.
-- Retorn o un doble clic a una fila obre el document (una escena, al seu lloc). Ctrl+Alt+Y
-  torna a la taula, tal com era.
+- Retorn o un doble clic a una fila obre el document (una escena, al seu lloc). A sobre hi
+  surt una tira: *Taula: …* torna a la taula, tal com era, i les fletxes passen al
+  resultat anterior o al següent sense tornar-hi. La × treu la tira.
 - Al manuscrit, *Per escenes* fa una fila per escena.
 - El botó de la lupa passa la consulta a la cerca, que ensenya on surt dins del text; a la
   cerca, el botó de la taula fa el camí contrari.

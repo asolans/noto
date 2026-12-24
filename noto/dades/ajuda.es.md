@@ -512,8 +512,9 @@ es la misma que en la búsqueda (*Consultas*, más arriba); vacía, salen todos 
 - Un clic en una cabecera ordena por esa columna; otro, al revés; el tercero vuelve al orden
   del árbol. Las fechas se ordenan como fechas, también `1 d'octubre de 1657`, y los
   documentos sin el campo van al final.
-- Intro o un doble clic en una fila abre el documento (una escena, en su sitio). Ctrl+Alt+Y
-  vuelve a la tabla, tal como estaba.
+- Intro o un doble clic en una fila abre el documento (una escena, en su sitio). Encima sale
+  una tira: *Tabla: …* vuelve a la tabla, tal como estaba, y las flechas pasan al
+  resultado anterior o al siguiente sin volver a ella. La × quita la tira.
 - En el manuscrito, *Por escenas* hace una fila por escena.
 - El botón de la lupa pasa la consulta a la búsqueda, que muestra dónde sale dentro del texto;
   en la búsqueda, el botón de la tabla hace el camino contrario.
