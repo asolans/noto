@@ -15,7 +15,6 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QGridLayout,
@@ -38,6 +37,7 @@ from ..nucli import historia
 from ..nucli.projecte import Projecte
 from .camps import TriaData
 from .divisor import Divisor
+from .estil_panell import Desplegable, vesteix_dialeg
 
 PERIODES = ((30, N_("Els darrers 30 dies")), (90, N_("Els darrers 90 dies")), (365, N_("El darrer any")),
             (None, N_("Des del primer dia")))
@@ -334,6 +334,7 @@ class DialegEstadistiques(QDialog):
         capsa = QVBoxLayout(self)
         capsa.addWidget(self.pestanyes, 1)
         capsa.addWidget(botons)
+        vesteix_dialeg(self)
 
     # -- diari
 
@@ -362,7 +363,7 @@ class DialegEstadistiques(QDialog):
             graella.addWidget(l_valor, (i // 3) * 2 + 1, i % 3)
             self.xifres[nom] = l_valor
 
-        self.periode = QComboBox()
+        self.periode = Desplegable()
         for dies, nom in PERIODES:
             self.periode.addItem(_(nom), dies)
         self.periode.currentIndexChanged.connect(self._periode_canviat)

@@ -114,6 +114,7 @@ from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
 from .etiquetes import TOTS_DOS, PanellEtiquetes
 from .esquema import PanellEsquema
+from .estil_panell import vesteix_caixa
 from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
@@ -267,6 +268,10 @@ class _Previa:
 
 
 class FinestraPrincipal(QMainWindow):
+    def childEvent(self, event) -> None:
+        vesteix_caixa(event)  # les preguntes i els avisos de Qt, amb l'aspecte dels altres diàlegs
+        super().childEvent(event)
+
     def __init__(self, obre_darrer: bool = True):
         """Amb `obre_darrer` (el normal), en arrencar s'obre el darrer projecte o, si no n'hi
         ha, la llista de projectes. Sense, qui crea la finestra decideix què s'obre."""

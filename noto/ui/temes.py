@@ -217,6 +217,13 @@ def barreja(fons: QColor, text: QColor, t: float) -> QColor:
                   round(fons.blue() * (1 - t) + text.blue() * t))
 
 
+def color_de_guia(pal: QPalette) -> QColor:
+    """El del text guia dels camps, opac: a la paleta de l'escriptori sol ser el del text, mig
+    transparent, i un full d'estil que en llegís només el color el pintaria com el text."""
+    guia = pal.color(R.PlaceholderText)
+    return barreja(pal.color(R.Base), guia, guia.alphaF())
+
+
 def color_separador(pal: QPalette, grup: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> QColor:
     """El de les ratlles que separen els grups d'un menú: entre el fons i el text."""
     return barreja(pal.color(grup, R.Window), pal.color(grup, R.WindowText), 0.35)

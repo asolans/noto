@@ -11,7 +11,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -30,6 +29,7 @@ from PySide6.QtWidgets import (
 from ..i18n import _
 from ..nucli import gestio
 from ..nucli.noms import nom_lliure, normalitza, slug
+from .estil_panell import Desplegable, vesteix_dialeg
 
 MAXIM_RECENTS = 15
 ROL_CAMI = Qt.ItemDataRole.UserRole
@@ -149,6 +149,7 @@ class DialegProjectes(QDialog):
         capsa.addLayout(botons)
         self.omple()
         self.filtre.setFocus()
+        vesteix_dialeg(self)
 
     def omple(self) -> None:
         actual = self.cami_seleccionat()
@@ -252,7 +253,7 @@ class DialegNouProjecte(QDialog):
         self.resize(520, 0)
         self.titol = QLineEdit(placeholderText=_("La casa del pou"))
         self.autor = QLineEdit()
-        self.idioma = QComboBox(editable=True)
+        self.idioma = Desplegable(editable=True)
         self.idioma.addItems(["ca", "es"])
         self.idioma.setCurrentText(idioma)
         self.carpeta = QLineEdit(str(carpeta))
@@ -294,6 +295,7 @@ class DialegNouProjecte(QDialog):
         self.titol.textChanged.connect(self._actualitza)
         self.carpeta.textChanged.connect(self._actualitza)
         self._actualitza()
+        vesteix_dialeg(self)
 
     def _tria(self) -> None:
         carpeta = QFileDialog.getExistingDirectory(

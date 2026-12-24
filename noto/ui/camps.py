@@ -41,16 +41,17 @@ PRECISIONS = ((DIA, N_("Dia, mes i any")), (MES, N_("Només el mes i l'any")), (
 _FORMATS = {DIA: "yyyy-MM-dd", MES: "yyyy-MM", ANY: "yyyy"}
 
 
-def pinta_fletxa(giny: QWidget, centre: QPointF) -> None:
-    """La fletxa d'un desplegable: un angle fi, del color del text."""
+def pinta_fletxa(giny: QWidget, centre: QPointF, mida: float = 1.0, amunt: bool = False) -> None:
+    """La fletxa d'un desplegable (o d'un nombre): un angle fi, del color del text."""
     pintor = QPainter(giny)
     pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
     grup = QPalette.ColorGroup.Active if giny.isEnabled() else QPalette.ColorGroup.Disabled
     pal = QApplication.palette()
     color = temes.barreja(pal.color(QPalette.ColorRole.Base), pal.color(grup, QPalette.ColorRole.Text), 0.7)
-    e = max(1.0, giny.fontMetrics().height() / 20)  # creix amb la lletra de la interfície
+    e = max(1.0, giny.fontMetrics().height() / 20) * mida  # creix amb la lletra de la interfície
     pintor.setPen(QPen(color, 1.6 * e, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    pintor.drawPolyline([centre + QPointF(-4, -2) * e, centre + QPointF(0, 2) * e, centre + QPointF(4, -2) * e])
+    y = -2 if amunt else 2
+    pintor.drawPolyline([centre + QPointF(-4, -y) * e, centre + QPointF(0, y) * e, centre + QPointF(4, -y) * e])
     pintor.end()
 
 
@@ -370,7 +371,7 @@ class Etiqueta(QFrame):
         fons, text = pal.color(R.Base), pal.color(R.Text)
         to = lambda t: temes.barreja(fons, text, t).name()
         vora = f"1px dashed {to(0.5)}" if self._sense_fitxa else f"1px solid {to(0.12)}"
-        color = pal.color(R.PlaceholderText).name() if self._heretat else text.name()
+        color = temes.color_de_guia(pal).name() if self._heretat else text.name()
         estil = (
             f"QFrame#etiqueta {{ background: {to(0.04 if self._heretat else 0.12)}; border: {vora}; border-radius: 8px; }}"
             f"QToolButton {{ background: transparent; border: none; border-radius: 6px; padding: 1px 2px; margin: 0; color: {color}; }}"

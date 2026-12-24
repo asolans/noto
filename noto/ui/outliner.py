@@ -34,6 +34,7 @@ from ..nucli import metadades as md
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
 from .camps import TriaEstat
+from .estil_panell import Desplegable, paper, vesteix, vesteix_cella
 
 (COL_TITOL, COL_ESTAT, COL_POV, COL_LLOC, COL_DATA, COL_PERSONATGES, COL_SINOPSI,
  COL_PARAULES, COL_OBJECTIU, COL_TANCAT) = range(10)
@@ -152,6 +153,9 @@ class _Delegat(QStyledItemDelegate):
         self.outliner = outliner
 
     def createEditor(self, pare, opcio, index):
+        return vesteix_cella(self._fes_editor(pare, index))
+
+    def _fes_editor(self, pare, index) -> QWidget:
         if index.column() == COL_ESTAT:
             w = TriaEstat(pare)
             w.setAutoFillBackground(True)  # no és editable: si no, a sota s'hi veuria la cel·la
@@ -217,8 +221,10 @@ class Outliner(QWidget):
 
         self.cerca = QLineEdit(placeholderText=_("Filtra (títol, metadades)…"))
         self.cerca.setClearButtonEnabled(True)
-        self.f_estat = QComboBox()
-        self.f_pov = QComboBox()
+        self.f_estat = Desplegable()
+        self.f_pov = Desplegable()
+        for w in (self.cerca, self.f_estat, self.f_pov):  # com el resum: que no fixin l'amplada de l'editor
+            w.setMinimumWidth(64)
         self.b_ordre = QPushButton(_("Ordre del &manuscrit"))
         self.b_ordre.setToolTip(_("Torna a l'ordre dels capítols i les escenes al manuscrit"))
         self.b_ordre.clicked.connect(self.ordre_del_manuscrit)
@@ -229,9 +235,9 @@ class Outliner(QWidget):
         self.b_ordre.setEnabled(False)  # ja és l'ordre del manuscrit
         barra = QHBoxLayout()
         barra.addWidget(self.cerca, 2)
-        barra.addWidget(QLabel(_("Estat:")))
+        barra.addWidget(paper(QLabel(_("Estat:")), "camp"))
         barra.addWidget(self.f_estat, 1)
-        barra.addWidget(QLabel(_("POV:")))
+        barra.addWidget(paper(QLabel(_("POV:")), "camp"))
         barra.addWidget(self.f_pov, 1)
         barra.addWidget(self.b_ordre)
 
@@ -267,10 +273,10 @@ class Outliner(QWidget):
         peu.addWidget(self.resum, 1)
         peu.addWidget(self.b_temps)
         capsa = QVBoxLayout(self)
-        capsa.setContentsMargins(6, 6, 6, 6)
         capsa.addLayout(barra)
         capsa.addWidget(self.vista, 1)
         capsa.addLayout(peu)
+        vesteix(self, resum=self.resum)
 
         self.cerca.textChanged.connect(self._filtra)
         self.f_estat.currentIndexChanged.connect(self._filtra)

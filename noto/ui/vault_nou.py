@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from ..i18n import _
 from ..nucli import vault_nou
 from ..nucli.vault import nom_valid
+from .estil_panell import vesteix_dialeg
 
 
 class DialegVaultNou(QDialog):
@@ -63,6 +64,7 @@ class DialegVaultNou(QDialog):
         self._actualitza()
         # L'explicació ocupa més d'una línia: l'alçada depèn de l'amplada.
         self.resize(520, max(capsa.heightForWidth(520), capsa.sizeHint().height()))
+        vesteix_dialeg(self)
 
     def _tria(self) -> None:
         carpeta = QFileDialog.getExistingDirectory(self, _("On es crea el vault"), self.carpeta.text())

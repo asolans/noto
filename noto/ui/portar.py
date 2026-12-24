@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QFormLayout,
 
 from ..i18n import _
 from ..nucli.projecte import MANUSCRIT
+from .estil_panell import Desplegable, vesteix_dialeg
 
 
 class DialegPortar(QDialog):
@@ -25,11 +26,11 @@ class DialegPortar(QDialog):
         self.resize(480, 0)
         nota = QLabel(relatiu)
         nota.setWordWrap(True)
-        self.c_grup = QComboBox()
+        self.c_grup = Desplegable()
         for id_, nom in grups:
             self.c_grup.addItem(nom, id_)
         self.c_grup.setCurrentIndex(max(0, self.c_grup.findData(grup)))
-        self.e_titol = QComboBox(editable=True)
+        self.e_titol = Desplegable(editable=True)
         self.e_titol.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self._omple_titols()
         self.e_titol.setEditText(titol)
@@ -59,6 +60,7 @@ class DialegPortar(QDialog):
         capsa.addWidget(botons)
         self._actualitza()
         self.e_titol.setFocus()
+        vesteix_dialeg(self)
 
     def _omple_titols(self) -> None:
         text = self.e_titol.currentText()

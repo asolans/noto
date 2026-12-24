@@ -43,6 +43,7 @@ from ..nucli import taula as tl
 from ..nucli.preparat import Preparats
 from ..nucli.projecte import Capitol
 from ..nucli.vault import relatiu_o_cami
+from .estil_panell import vesteix_caixa, vesteix_dialeg
 
 ESPERA_CERCA_MS = 250
 ESPERA_PREVIA_MS = 120
@@ -114,12 +115,17 @@ class DialegExportaTaules(QDialog):
         capsa.addWidget(etiqueta)
         capsa.addWidget(self.llista)
         capsa.addWidget(botons)
+        vesteix_dialeg(self)
 
     def triades(self) -> list[tl.TaulaDesada]:
         return [t for i, t in enumerate(self.taules) if self.llista.item(i).checkState() == Qt.CheckState.Checked]
 
 
 class TaulaResultats(QWidget):
+    def childEvent(self, event) -> None:
+        vesteix_caixa(event)
+        super().childEvent(event)
+
     obre = Signal(object, object)  # el document i on comença l'escena (o None)
     previa = Signal(object, object)  # la fila triada, amb la vista prèvia: com `obre`, al panell de consulta
     a_la_cerca = Signal()  # la mateixa consulta, a la cerca a tot el projecte

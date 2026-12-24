@@ -14,7 +14,6 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QImageReader
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -36,6 +35,7 @@ from ..i18n import N_, _
 from ..nucli import compilacio as comp
 from ..nucli import etiquetes as et
 from ..nucli.noms import slug
+from .estil_panell import Casella, Desplegable, vesteix_dialeg
 
 ESCENES = [
     (comp.ESCENES_SEPARADOR, N_("Una ratlla entre escenes (* * *)")),
@@ -79,29 +79,29 @@ class DialegCompila(QDialog):
         self.cfg = cfg
         self.te_pandoc = comp.pandoc() is not None
 
-        self.c_format = QComboBox()
+        self.c_format = Desplegable()
         for ext, nom in comp.FORMATS.items():
             self.c_format.addItem(f"{nom} (.{ext})", ext)
             if ext != "md" and not self.te_pandoc:
                 self.c_format.model().item(self.c_format.count() - 1).setEnabled(False)
-        self.c_escenes = QComboBox()
+        self.c_escenes = Desplegable()
         for valor, text in ESCENES:
             self.c_escenes.addItem(_(text), valor)
-        self.c_paragrafs = QComboBox()
+        self.c_paragrafs = Desplegable()
         for valor, text in PARAGRAFS:
             self.c_paragrafs.addItem(_(text), valor)
         self.c_paragrafs.setToolTip(_(
             "Automàtic: si un capítol talla els paràgrafs en diverses línies, es llegeix com a "
             "Markdown; si no, cada línia és un paràgraf, com es veu a l'editor."
         ))
-        self.c_etiquetes = QComboBox()
+        self.c_etiquetes = Desplegable()
         for valor, text in ETIQUETES:
             self.c_etiquetes.addItem(_(text), valor)
         self.c_etiquetes.setToolTip(_(
             "Què es fa amb les #etiquetes del text: «va a #Delft» queda «va a Delft», tal com és "
             "o «va a». Una línia que només té etiquetes se'n va sencera."
         ))
-        self.c_pdf = QComboBox()
+        self.c_pdf = Desplegable()
         for valor, text in PDFS:
             self.c_pdf.addItem(_(text), valor)
         self.c_pdf.setToolTip(_(
@@ -125,21 +125,21 @@ class DialegCompila(QDialog):
         self.w_coberta = QWidget()
         self.w_coberta.setLayout(fila_cob)
         self.posa_coberta(coberta)
-        self.x_titols = QCheckBox(_("Cada capítol comença amb el seu títol"))
-        self.x_salt = QCheckBox(_("Cada capítol comença en una pàgina &nova"))
+        self.x_titols = Casella(_("Cada capítol comença amb el seu títol"))
+        self.x_salt = Casella(_("Cada capítol comença en una pàgina &nova"))
         self.x_salt.setToolTip(_(
             "Un salt de pàgina abans de cada capítol (menys el primer): Word, OpenDocument, PDF, "
             "HTML i EPUB. En Markdown hi queden uns blocs que pandoc entén."
         ))
-        self.x_marques = QCheckBox(_("Conserva les &marques de revisió"))
+        self.x_marques = Casella(_("Conserva les &marques de revisió"))
         self.x_marques.setToolTip(_("Per revisar: {++…++}, {--…--}, {~~…~>…~~}, {==…==} i {>>…<<} hi queden "
                                     "tal com són, en lloc d'acceptar-les."))
-        self.x_notes = QCheckBox(_("Conserva les notes per &a mi (%% %%)"))
+        self.x_notes = Casella(_("Conserva les notes per &a mi (%% %%)"))
         self.x_notes.setToolTip(_("Per revisar: les notes %%…%% hi queden tal com són, en lloc de treure-les."))
 
         # Perfils: un nom per a un joc d'opcions, per a tots els projectes.
         self.perfils = comp.llegeix_perfils(cfg.value("compilacio/perfils", ""))
-        self.c_perfil = QComboBox()
+        self.c_perfil = Desplegable()
         self.l_modificat = QLabel()
         self.b_desa_perfil = QPushButton(_("Desa com a perfi&l…"))
         self.b_desa_perfil.clicked.connect(self.desa_perfil)
@@ -238,6 +238,9 @@ class DialegCompila(QDialog):
         botons.accepted.connect(self.accept)
         botons.rejected.connect(self.reject)
         capa.addWidget(botons)
+        # Retorn compila: sense dir-ho, el primer botó (desar el perfil) seria el per defecte.
+        self.b_compila.setDefault(True)
+        self.c_format.setFocus()
 
         # Valors recordats.
         self._tria_dades(self.c_escenes, cfg.value("compilacio/escenes", comp.ESCENES_SEPARADOR))
@@ -267,6 +270,7 @@ class DialegCompila(QDialog):
         for x in (self.x_titols, self.x_salt, self.x_marques, self.x_notes):
             x.toggled.connect(self._actualitza_perfil)
         self._actualitza_perfil()
+        vesteix_dialeg(self)
 
     # -- perfils
 

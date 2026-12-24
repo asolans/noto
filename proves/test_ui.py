@@ -2166,6 +2166,29 @@ class PanellDeMetadades(BaseFinestra):
                     self.assertIn(fons, panell.styleSheet())
             self.assertIn(temes.COLORS[tema][QPalette.ColorRole.Window], self.f.arbre.header().styleSheet())
 
+    def test_els_avisos_de_qt_es_vesteixen_en_sortir(self):
+        from PySide6.QtWidgets import QInputDialog, QPushButton
+        for caixa in (QMessageBox(QMessageBox.Icon.Question, "t", "?", QMessageBox.StandardButton.Yes, self.f),
+                      QInputDialog(self.f)):
+            with self.subTest(type(caixa).__name__):
+                self.addCleanup(caixa.deleteLater)
+                caixa.show()
+                self.assertIn('QPushButton[pla="true"]', caixa.styleSheet())
+                self.assertTrue(all(b.property("pla") for b in caixa.findChildren(QPushButton)))
+                caixa.close()
+
+    def test_un_dialeg_obert_segueix_el_tema(self):
+        from noto.ui import temes
+        from noto.ui.tria_idioma import DialegIdioma
+        self.addCleanup(temes.aplica, temes.actual())
+        d = DialegIdioma("ca", ["ca", "es"], "ca", True, self.f)
+        self.addCleanup(d.deleteLater)
+        d.show()
+        for tema in (temes.FOSC, temes.SEPIA):
+            temes.aplica(tema)
+            QTest.qWait(1)
+            self.assertIn(temes.COLORS[tema][QPalette.ColorRole.Base], d.styleSheet())
+
     def test_les_pastilles_no_fixen_l_amplada_del_lateral(self):
         cerca = self.f.cerca_projecte
         caselles = [cerca.majuscules, cerca.accents, cerca.paraula, cerca.escenes]

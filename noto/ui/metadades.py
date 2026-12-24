@@ -279,6 +279,7 @@ class PanellMetadades(QScrollArea):
         """El camp i el seu botó dins d'un sol marc."""
         capsa = QFrame()
         capsa.setProperty("camp", True)
+        capsa.setProperty("marc", True)  # el camp de dins no té vora pròpia
         h = QHBoxLayout(capsa)
         h.setContentsMargins(7, 4, 3, 4)
         h.setSpacing(2)

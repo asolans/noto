@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _
 from ..nucli.idees import Idea, font_visible, titol_per_defecte
+from .estil_panell import vesteix_dialeg
 
 
 class DialegIdea(QDialog):
@@ -60,6 +61,7 @@ class DialegIdea(QDialog):
         capsa.addLayout(f)
         capsa.addWidget(botons)
         self.e_text.setFocus()
+        vesteix_dialeg(self)
 
     def _titol_suggerit(self) -> None:
         """Sense títol, es fa servir el principi de la idea: es mostra com a suggeriment. Una

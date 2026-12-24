@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QTreeWidget, QT
 
 from ..i18n import _
 from ..nucli.noms import ordre_natural
+from .estil_panell import vesteix_dialeg
 
 
 def carpetes(arrel: Path, excloses: list[Path] = ()) -> list[Path]:
@@ -76,6 +77,7 @@ class DialegCarpetaVault(QDialog):
         capsa.addWidget(etiqueta)
         capsa.addWidget(self.arbre)
         capsa.addWidget(botons)
+        vesteix_dialeg(self)
 
     def tria(self, carpeta: Path) -> bool:
         """Selecciona `carpeta` (si hi és). Per a les proves i per començar en un lloc."""

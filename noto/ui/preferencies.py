@@ -12,11 +12,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
-    QFontComboBox,
     QFormLayout,
     QHeaderView,
     QKeySequenceEdit,
@@ -25,7 +22,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -40,6 +36,7 @@ from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
 from . import barra, temes
 from .config import config
 from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, FIXA, MIDA_MAXIMA, MIDA_MINIMA, MODES_MAQUINA, SALT
+from .estil_panell import Casella, Desplegable, Nombre, paper, TriaLletra, vesteix_dialeg
 
 IDIOMES = [("ca", "Català"), ("es", "Castellano")]
 MIDA_INTERFICIE_MAXIMA = 32  # punts; més enllà, les finestres i els diàlegs no hi caben
@@ -233,40 +230,40 @@ class DialegPreferencies(QDialog):
         # -- Editor
         editor = QWidget()
         f = QFormLayout(editor)
-        self.familia = QFontComboBox()
-        self.mida = QSpinBox(suffix=" pt")
+        self.familia = TriaLletra()
+        self.mida = Nombre(suffix=" pt")
         self.mida.setRange(MIDA_MINIMA, MIDA_MAXIMA)
-        self.columna = QSpinBox(suffix=_(" caràcters"))
+        self.columna = Nombre(suffix=_(" caràcters"))
         self.columna.setRange(40, 200)
         f.addRow(_("Tipus de lletra:"), self.familia)
         f.addRow(_("Mida:"), self.mida)
         f.addRow(_("Amplada de la columna de text:"), self.columna)
-        self.espai = QSpinBox(suffix=_(" % d'una línia"), singleStep=10)
+        self.espai = Nombre(suffix=_(" % d'una línia"), singleStep=10)
         self.espai.setRange(0, 200)
         self.espai.setSpecialValueText(_("cap"))
         self.espai.setToolTip(_("Espai que es veu entre dues línies seguides. El fitxer no canvia."))
         f.addRow(_("Espai entre paràgrafs:"), self.espai)
-        self.plega = QCheckBox(_("Plega la capçalera YAML i els enllaços (Ctrl+Shift+Y)"))
+        self.plega = Casella(_("Plega la capçalera YAML i els enllaços (Ctrl+Shift+Y)"))
         self.plega.setToolTip(_(
             "Només es veu el primer «---» i les claus de la capçalera. Es desplega mentre el cursor "
             "hi és (un clic a les claus hi entra). Dels enllaços [text](adreça) només es veu el text, "
             "llevat del que té el cursor. El fitxer no canvia."))
         f.addRow(self.plega)
-        self.imatges = QCheckBox(_("Mostra les imatges ![[…]] sota la línia"))
+        self.imatges = Casella(_("Mostra les imatges ![[…]] sota la línia"))
         self.imatges.setToolTip(_("El text no canvia: la imatge es veu sota la línia, dins dels marges."))
         f.addRow(self.imatges)
-        self.titols = QCheckBox(_("Amaga els # dels títols fora de la línia del cursor"))
+        self.titols = Casella(_("Amaga els # dels títols fora de la línia del cursor"))
         self.titols.setToolTip(_("Com a Obsidian: els # es tornen a veure quan el cursor és a la línia. El fitxer no canvia."))
         f.addRow(self.titols)
-        self.format_ = QCheckBox(_("Amaga els signes de format (** * ==) fora de la línia del cursor"))
+        self.format_ = Casella(_("Amaga els signes de format (** * ==) fora de la línia del cursor"))
         self.format_.setToolTip(_("Es veu la negreta, la cursiva i el ressaltat sense els signes; en entrar a la línia, hi tornen a ser. El fitxer no canvia."))
         f.addRow(self.format_)
-        self.numeros = QCheckBox(_("Mostra els números de línia"))
+        self.numeros = Casella(_("Mostra els números de línia"))
         self.numeros.setToolTip(_(
             "El número de cada línia del fitxer, al marge esquerre. Les línies que l'editor amaga "
             "(la separació entre paràgrafs, la capçalera plegada) no en tenen."))
         f.addRow(self.numeros)
-        self.fons_grafic = QCheckBox(_("Mostra el fons gràfic del tema, si en té"))
+        self.fons_grafic = Casella(_("Mostra el fons gràfic del tema, si en té"))
         self.fons_grafic.setToolTip(_("La pauta i la resplendor que es posen a Visualitza → Temes → Edita els temes…"))
         f.addRow(self.fons_grafic)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
@@ -275,13 +272,13 @@ class DialegPreferencies(QDialog):
         # -- Escriptura
         escriptura = QWidget()
         f = QFormLayout(escriptura)
-        self.tipografia = QCheckBox(_("Tipografia automàtica: « » — … ’"))
-        self.maquina = QCheckBox(_("Mode màquina d'escriure (Ctrl+Shift+M)"))
-        self.maquina_mode = QComboBox()
+        self.tipografia = Casella(_("Tipografia automàtica: « » — … ’"))
+        self.maquina = Casella(_("Mode màquina d'escriure (Ctrl+Shift+M)"))
+        self.maquina_mode = Desplegable()
         self.maquina_mode.addItem(_("Salt: el text puja d'un cop quan s'arriba a baix"), SALT)
         self.maquina_mode.addItem(_("Línia fixa: s'escriu sempre al mig"), FIXA)
         self.maquina.toggled.connect(self.maquina_mode.setEnabled)
-        self.enfocament = QCheckBox(_("Mode enfocament (Ctrl+Shift+E)"))
+        self.enfocament = Casella(_("Mode enfocament (Ctrl+Shift+E)"))
         f.addRow(self.tipografia)
         f.addRow(self.maquina)
         f.addRow(_("&Desplaçament (F10):"), self.maquina_mode)
@@ -292,8 +289,8 @@ class DialegPreferencies(QDialog):
         # -- Corrector
         corrector = QWidget()
         f = QFormLayout(corrector)
-        self.corrector = QCheckBox(_("Revisa l'ortografia mentre escric (F7)"))
-        self.idioma = QComboBox()
+        self.corrector = Casella(_("Revisa l'ortografia mentre escric (F7)"))
+        self.idioma = Desplegable()
         self.idioma.addItem(_("El de la interfície"), "")
         for codi, nom in IDIOMES:
             self.idioma.addItem(nom, codi)
@@ -302,14 +299,15 @@ class DialegPreferencies(QDialog):
         nota = QLabel(_("L'idioma del document o del projecte (idioma: a la capçalera) té prioritat. "
                         "També és el que es proposa per a un projecte nou."))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         f.addRow(nota)
         pestanyes.addTab(corrector, _("Corrector"))
 
         # -- Desat
         desat = QWidget()
         f = QFormLayout(desat)
-        self.autodesat_actiu = QCheckBox(_("Desa automàticament"))
-        self.autodesat = QSpinBox(suffix=" s")
+        self.autodesat_actiu = Casella(_("Desa automàticament"))
+        self.autodesat = Nombre(suffix=" s")
         self.autodesat.setRange(1, 60)
         self.autodesat_actiu.toggled.connect(self.autodesat.setEnabled)
         f.addRow(self.autodesat_actiu)
@@ -322,13 +320,14 @@ class DialegPreferencies(QDialog):
             "guarda una còpia a .versions/."
         ))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         f.addRow(nota)
         pestanyes.addTab(desat, _("Desat"))
 
         # -- Aparença
         aparenca = QWidget()
         f = QFormLayout(aparenca)
-        self.tema = QComboBox()
+        self.tema = Desplegable()
         for codi, nom in temes.noms():
             self.tema.addItem(nom, codi)
         f.addRow(_("Tema:"), self.tema)
@@ -337,14 +336,15 @@ class DialegPreferencies(QDialog):
             "També es canvia a Visualitza → Temes, on es poden fer temes propis (Edita els temes…)."
         ))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         f.addRow(nota)
-        self.mida_interficie = QSpinBox(suffix=" pt")
+        self.mida_interficie = Nombre(suffix=" pt")
         self.mida_interficie.setRange(MIDA_MINIMA, MIDA_INTERFICIE_MAXIMA)
         self.mida_interficie.setToolTip(_(
             "La lletra dels menús, l'arbre del projecte, els panells i els diàlegs. "
             "La del text de l'editor es tria a la pestanya Editor."))
         f.addRow(_("Mida de la lletra de la interfície:"), self.mida_interficie)
-        self.idioma_interficie = QComboBox()
+        self.idioma_interficie = Desplegable()
         self.idioma_interficie.addItem(_("El del sistema"), i18n.SISTEMA)
         for codi, nom in i18n.IDIOMES.items():
             self.idioma_interficie.addItem(nom, codi)
@@ -353,6 +353,7 @@ class DialegPreferencies(QDialog):
             "S'aplica en tornar a obrir Noto. No canvia el corrector ni la tipografia, que segueixen "
             "l'idioma del projecte, ni els noms dels camps i de les carpetes."))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         f.addRow(nota)
         pestanyes.addTab(aparenca, _("Aparença"))
 
@@ -363,15 +364,16 @@ class DialegPreferencies(QDialog):
         # -- Recerca
         recerca = QWidget()
         f = QFormLayout(recerca)
-        self.tots_els_fitxers = QCheckBox(_("Mostra tots els fitxers del vault, també els de formats que Noto no coneix"))
+        self.tots_els_fitxers = Casella(_("Mostra tots els fitxers del vault, també els de formats que Noto no coneix"))
         f.addRow(self.tots_els_fitxers)
-        self.visor_intern = QCheckBox(_("Obre els PDF i les imatges al panell de consulta"))
+        self.visor_intern = Casella(_("Obre els PDF i les imatges al panell de consulta"))
         f.addRow(self.visor_intern)
         nota = QLabel(_(
             "Si no, s'obren amb el programa del sistema, com els documents d'office. Des del menú "
             "contextual del vault sempre es pot triar on obrir-los."
         ))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         f.addRow(nota)
         self.cercadors = QPlainTextEdit()
         self.cercadors.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
@@ -399,6 +401,7 @@ class DialegPreferencies(QDialog):
             "connexió és per SSH, amb les claus d'aquest ordinador."
         ))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         f.addRow(nota)
         pestanyes.addTab(byok, _("BYOK"))
 
@@ -426,6 +429,7 @@ class DialegPreferencies(QDialog):
             "només se'n mostra la primera; si la canvies, es queda només la nova."
         ))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         capsa.addWidget(nota)
         pestanyes.addTab(dreceres, _("Dreceres"))
 
@@ -451,6 +455,7 @@ class DialegPreferencies(QDialog):
                 self.plega.toggled, self.barra.canviada, self.mida_interficie.valueChanged,
             ):
                 senyal.connect(lambda *_: self._vista_previa(self.valors()))
+        vesteix_dialeg(self)
 
     def mostra_pestanya(self, nom: str) -> None:
         """Obre el diàleg per una pestanya: el nom de l'atribut que la té (`barra`)."""

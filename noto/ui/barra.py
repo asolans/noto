@@ -11,7 +11,6 @@ from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QIcon, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -25,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _
 from . import icones
+from .estil_panell import Desplegable
 
 SEPARADOR, EMPENY = "|", ">"
 BARRA_PER_DEFECTE = (
@@ -140,7 +140,7 @@ class PestanyaBarra(QWidget):
         self.b_empeny = boto(_("A la dreta"), lambda: self._insereix([EMPENY]),
                              _("Empeny els botons que venen després cap a l'extrem dret de la barra"))
         self.b_fabrica = boto(_("Torna a la barra de fàbrica"), self.fabrica)
-        self.estil = QComboBox()
+        self.estil = Desplegable()
         self.estil.addItem(_("Icones, i text als marcats"), ICONES)
         self.estil.addItem(_("Icones i text a tots"), ICONES_I_TEXT)
         self.estil.addItem(_("Només text"), TEXT)

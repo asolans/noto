@@ -36,6 +36,7 @@ from ..nucli.versions import Versio, per_recuperar
 from . import icones, temes
 from .estadistiques import nombre
 from .divisor import Divisor
+from .estil_panell import vesteix_dialeg
 
 
 def quan(moment: datetime, ara: datetime | None = None) -> str:
@@ -214,6 +215,7 @@ class DialegVersions(QDialog):
             self.text.setPlainText(_("Encara no hi ha cap instantània d'aquest document."))
         self.b_recupera.setEnabled(bool(versions))
         self.llista.setFocus()
+        vesteix_dialeg(self)
 
     def _mostra(self, fila: int) -> None:
         if not 0 <= fila < len(self.versions):

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QRadioButton, QVBoxLayout,
+    QButtonGroup, QDialog, QDialogButtonBox, QFormLayout, QLabel, QRadioButton, QVBoxLayout,
 )
 
 from ..i18n import _
+from .estil_panell import Desplegable, paper, vesteix_dialeg
 
 
 class DialegIdioma(QDialog):
@@ -16,7 +17,7 @@ class DialegIdioma(QDialog):
                  pot_document: bool, parent=None):
         super().__init__(parent)
         self.setWindowTitle(_("Llengua del corrector"))
-        self.llengues = QComboBox()
+        self.llengues = Desplegable()
         self.llengues.setEditable(True)  # una variant (es_MX, ca_ES-valencia) s'hi pot escriure
         self.llengues.addItems(disponibles)
         self.llengues.setCurrentText(actual)
@@ -29,6 +30,7 @@ class DialegIdioma(QDialog):
         (self.r_document if pot_document else self.r_projecte).setChecked(True)
         nota = QLabel(_("Al projecte, els documents que en diuen una de pròpia (idioma:) la conserven."))
         nota.setWordWrap(True)
+        paper(nota, "nota")
         forma = QFormLayout()
         forma.addRow(_("Llengua:"), self.llengues)
         botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -40,6 +42,7 @@ class DialegIdioma(QDialog):
         capa.addWidget(self.r_projecte)
         capa.addWidget(nota)
         capa.addWidget(botons)
+        vesteix_dialeg(self)
 
     def resultat(self) -> tuple[str, bool]:
         """(llengua, True si és per a tot el projecte)."""

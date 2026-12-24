@@ -14,6 +14,7 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
 from ..nucli.noms import normalitza
+from .estil_panell import vesteix_dialeg
 
 MAXIM_VISIBLES = 200
 
@@ -68,6 +69,7 @@ class Paleta(QDialog):
         self.llista.itemActivated.connect(lambda _item: self.executa())
         self.resize(560, 380)
         self.filtra("")
+        vesteix_dialeg(self, marge=10)
 
     def filtra(self, consulta: str) -> None:
         self.llista.clear()

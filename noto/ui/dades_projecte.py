@@ -12,7 +12,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -24,7 +23,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
 )
 
@@ -32,6 +30,7 @@ from ..i18n import _, ngettext
 from ..nucli import dades_projecte as dp
 from ..nucli.metadades import ValorNoValid
 from ..nucli.projecte import Projecte
+from .estil_panell import Desplegable, Nombre, vesteix_dialeg
 
 ROL_ORIGINAL = Qt.ItemDataRole.UserRole  # el nom de l'estat en obrir el diàleg; None si és nou
 IDIOMES = ["ca", "es", "en", "fr", "it", "pt", "oc"]
@@ -49,11 +48,11 @@ class DialegDadesProjecte(QDialog):
         self.e_titol = QLineEdit(self.abans["titol"] or projecte.titol)
         self.e_subtitol = QLineEdit(self.abans["subtitol"])
         self.e_autor = QLineEdit(self.abans["autor"])
-        self.c_idioma = QComboBox(editable=True)
+        self.c_idioma = Desplegable(editable=True)
         self.c_idioma.addItems(IDIOMES)
         self.c_idioma.setCurrentText(self.abans["idioma"])
         self.c_idioma.setToolTip(_("El codi de l'idioma del llibre: el fa servir el corrector i la compilació."))
-        self.s_objectiu = QSpinBox(minimum=0, maximum=10_000_000, singleStep=1000)
+        self.s_objectiu = Nombre(minimum=0, maximum=10_000_000, singleStep=1000)
         self.s_objectiu.setSpecialValueText(_("Sense objectiu"))
         self.s_objectiu.setSuffix(_(" paraules"))
         self.s_objectiu.setGroupSeparatorShown(True)
@@ -125,6 +124,16 @@ class DialegDadesProjecte(QDialog):
         capsa.addWidget(nota)
         capsa.addWidget(self.botons)
         self._seleccio(self.l_estats.currentRow())
+        vesteix_dialeg(self)
+
+    def showEvent(self, event) -> None:
+        # Amb la lletra gran, l'alçada de partida no compta les notes de més d'una línia, i els
+        # botons dels estats sortien aixafats: es demana la que cal per a l'amplada que hi ha.
+        capsa = self.layout()
+        capsa.activate()
+        amplada = max(self.width(), capsa.totalMinimumSize().width())
+        self.resize(amplada, max(self.height(), capsa.totalHeightForWidth(amplada)))
+        super().showEvent(event)
 
     # -- estats
 

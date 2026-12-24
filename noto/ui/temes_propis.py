@@ -16,7 +16,6 @@ from PySide6.QtCore import QLocale, QStandardPaths, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QColorDialog,
-    QComboBox,
     QCheckBox,
     QDialog,
     QDialogButtonBox,
@@ -38,6 +37,7 @@ from ..i18n import N_, _
 from ..nucli import fitxer
 from ..nucli import temes_propis as tp
 from . import temes
+from .estil_panell import Casella, Desplegable, Nombre, vesteix_dialeg
 
 NOMS_COLORS = {
     "fons": N_("Fons de l'editor:"), "text": N_("Text de l'editor:"),
@@ -146,6 +146,7 @@ class DialegTemes(QDialog):
         self._omple(actual if temes.existeix(actual) else temes.SISTEMA)
         self._mostra()
         self.llista.currentItemChanged.connect(lambda *_a: self._mostra(previa=True))
+        vesteix_dialeg(self)
 
     def _posa_fons_grafic(self, formulari: QFormLayout, visible: bool) -> None:
         """Les files del fons gràfic: una casella, el color i els nombres de cada part."""
@@ -158,7 +159,7 @@ class DialegTemes(QDialog):
         for part, nom in PARTS_FONS.items():
             nom = _(nom)
             net = nom.replace("&", "")
-            casella = self.parts[part] = QCheckBox(nom)
+            casella = self.parts[part] = Casella(nom)
             casella.clicked.connect(lambda actiu, part=part: self.posa_part(part, actiu))
             mostra = self.mostres_fons[part] = QPushButton(toolTip=_("Tria el color"))
             mostra.setAutoDefault(False)
@@ -166,11 +167,11 @@ class DialegTemes(QDialog):
             mostra.clicked.connect(lambda _c=False, part=part: self.tria_color_fons(part))
             fila = QHBoxLayout()
             fila.addWidget(mostra)
-            intensitat = QSpinBox(suffix=" %", toolTip=_("Intensitat"))
+            intensitat = Nombre(suffix=" %", toolTip=_("Intensitat"))
             intensitat.setRange(tp.INTENSITAT_MINIMA, tp.INTENSITAT_MAXIMA)
             nombres = [("intensitat", intensitat)]
             if part == "pauta":
-                mida = QSpinBox(suffix=" px", toolTip=_("Mida del dibuix"))
+                mida = Nombre(suffix=" px", toolTip=_("Mida del dibuix"))
                 mida.setRange(tp.PAS_MINIM, tp.PAS_MAXIM)
                 nombres.append(("mida", mida))
             for camp, giny in nombres:
@@ -181,7 +182,7 @@ class DialegTemes(QDialog):
             fila.addStretch(1)
             formulari.addRow(casella, fila)
             if part == "pauta":
-                self.tipus_pauta = QComboBox()
+                self.tipus_pauta = Desplegable()
                 self.tipus_pauta.setAccessibleName(_("Dibuix de la pauta"))
                 for tipus in tp.PAUTES:
                     self.tipus_pauta.addItem(_(NOMS_PAUTES[tipus]), tipus)

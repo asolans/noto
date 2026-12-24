@@ -16,6 +16,7 @@ from .. import __version__
 from .. import i18n
 from ..i18n import _
 from ..nucli.manuals import DADES, MARCA_DRECERES, fitxer_traduit
+from .estil_panell import vesteix_dialeg
 
 FITXER_AJUDA = DADES / "ajuda.md"
 REPOSITORI = "https://github.com/asolans/noto"
@@ -50,6 +51,7 @@ class DialegAjuda(QDialog):
         capsa.addWidget(self.text)
         capsa.addWidget(botons)
         self.resize(QSize(640, 640))
+        vesteix_dialeg(self)
 
 
 class DialegQuantA(QDialog):
@@ -83,3 +85,4 @@ class DialegQuantA(QDialog):
         amplada = self.text.fontMetrics().averageCharWidth() * 44
         self.text.setFixedWidth(amplada)
         self.text.setMinimumHeight(self.text.heightForWidth(amplada))
+        vesteix_dialeg(self)
