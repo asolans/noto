@@ -56,6 +56,33 @@ class TemesPropis(unittest.TestCase):
                                     colors={**COLORS, "text": "#E0E0E0", "altre": "#000000"}))
         self.assertEqual(tema, tp.Tema("Nit clara", COLORS, {"codi": "#abcdef"}))
 
+    def test_el_fons_grafic_es_facultatiu(self):
+        llis = tp.Tema("Nit", COLORS)
+        self.assertFalse(llis.grafic)
+        self.assertNotIn("fons_grafic", json.loads(tp.exporta(llis)))
+        self.assertEqual(tp.importa(tp.exporta(llis)), llis)
+        q, r = tp.Quadricula("#2b3e62", 30, 45), tp.Resplendor("#5ec4d6", 17)
+        for grafic in (tp.FonsGrafic(q), tp.FonsGrafic(None, r), tp.FonsGrafic(q, r)):
+            tema = tp.Tema("Nit", COLORS, {}, grafic)
+            self.assertTrue(tema.grafic)
+            self.assertEqual(tp.importa(tp.exporta(tema)), tema)
+
+    def test_un_fons_grafic_mal_escrit_no_fa_perdre_el_tema(self):
+        for dolent in (3, None, [], {}, {"quadricula": 1}, {"quadricula": {"mida": 20}},
+                       {"resplendor": {"color": "red"}}):
+            self.assertEqual(tp.importa(self.text(fons_grafic=dolent)), tp.Tema("Nit", COLORS), dolent)
+        tema = tp.importa(self.text(fons_grafic={
+            "quadricula": {"color": "#ABCDEF", "mida": 0, "intensitat": float("inf")},
+            "resplendor": {"color": "#abcdef", "intensitat": float("nan")}}))
+        self.assertEqual(tema.grafic, tp.FonsGrafic(
+            tp.Quadricula("#abcdef", tp.PAS_MINIM, tp.INTENSITAT_MAXIMA), tp.Resplendor("#abcdef", tp.INTENSITAT)))
+
+    def test_contrast_amb_resplendor(self):
+        colors = {**COLORS, "text": "#808080"}
+        self.assertEqual(tp.poc_contrast(colors), [])
+        fluix = tp.poc_contrast(colors, tp.FonsGrafic(resplendor=tp.Resplendor("#ffffff", 30)))
+        self.assertEqual([d[:2] for d in fluix], [("text", "fons")])
+
     def test_un_fitxer_dolent_no_amaga_els_altres(self):
         self.assertEqual(tp.llegeix_carpeta(self.carpeta), ({}, []))  # la carpeta encara no hi és
         tp.escriu(self.carpeta / "a.json", tp.Tema("Tema 10", COLORS))

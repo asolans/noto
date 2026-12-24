@@ -96,7 +96,12 @@ dels panells, els de la selecció i el dels enllaços; els altres es calculen.
 - Si una combinació costa de llegir, el diàleg ho diu, però la pots desar igualment.
 - Els temes de fàbrica i el del sistema no es canvien: se'n fa una còpia.
 - *Exporta…* desa el tema en un fitxer `.json`, i *Importa…* n'afegeix un, per portar-lo a un altre
-  ordinador o passar-lo a algú. Un tema només porta colors.
+  ordinador o passar-lo a algú. Un tema només porta colors i, si en té, el fons gràfic.
+
+**Fons gràfic**, si en vols: al mateix diàleg, una *quadrícula* de línies fines i una *resplendor* a
+dalt, darrere del text de l'editor. Cada una es posa i es treu amb la seva casella, i se'n tria el
+color i la intensitat (i, de la quadrícula, la distància entre les línies). És fix: no es mou amb el
+text. *Visualitza → Fons gràfic del tema* l'amaga sense canviar el tema.
 
 Els temes són teus, no del projecte. Com qualsevol acció, un tema propi pot tenir drecera.
 

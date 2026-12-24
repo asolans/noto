@@ -3160,6 +3160,10 @@ msgid "N&úmeros de línia"
 msgstr "N&úmeros de línea"
 
 #: noto/ui/finestra.py
+msgid "Fo&ns gràfic del tema"
+msgstr "Fo&ndo gráfico del tema"
+
+#: noto/ui/finestra.py
 msgid "Mostra tots els fitxers del va&ult"
 msgstr "Mostrar todos los archivos del va&ult"
 
@@ -5867,6 +5871,14 @@ msgid "El número de cada línia del fitxer, al marge esquerre. Les línies que 
 msgstr "El número de cada línea del archivo, en el margen izquierdo. Las líneas que el editor oculta (la separación entre párrafos, la cabecera plegada) no tienen."
 
 #: noto/ui/preferencies.py
+msgid "Mostra el fons gràfic del tema, si en té"
+msgstr "Mostrar el fondo gráfico del tema, si lo tiene"
+
+#: noto/ui/preferencies.py
+msgid "La quadrícula i la resplendor que es posen a Visualitza → Temes → Edita els temes…"
+msgstr "La cuadrícula y el resplandor que se ponen en Ver → Temas → Editar los temas…"
+
+#: noto/ui/preferencies.py
 msgid "Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix."
 msgstr "Ctrl++ y Ctrl+- cambian el tamaño mientras escribes; Ctrl+0 lo restablece."
 
@@ -6517,6 +6529,14 @@ msgid "Enllaços i escenes:"
 msgstr "Enlaces y escenas:"
 
 #: noto/ui/temes_propis.py
+msgid "&Quadrícula"
+msgstr "&Cuadrícula"
+
+#: noto/ui/temes_propis.py
+msgid "&Resplendor a dalt"
+msgstr "&Resplandor arriba"
+
+#: noto/ui/temes_propis.py
 msgid "el text de l'editor"
 msgstr "el texto del editor"
 
@@ -6568,6 +6588,22 @@ msgstr "Elegir el color"
 #, python-brace-format
 msgid "No s'han pogut llegir aquests fitxers de la carpeta dels temes: {}."
 msgstr "No se han podido leer estos archivos de la carpeta de los temas: {}."
+
+#: noto/ui/temes_propis.py
+msgid "Fons gràfic de l'editor:"
+msgstr "Fondo gráfico del editor:"
+
+#: noto/ui/temes_propis.py
+msgid "Fons gràfic de l'editor (ara amagat: Visualitza → Fons gràfic del tema):"
+msgstr "Fondo gráfico del editor (ahora oculto: Ver → Fondo gráfico del tema):"
+
+#: noto/ui/temes_propis.py
+msgid "Intensitat"
+msgstr "Intensidad"
+
+#: noto/ui/temes_propis.py
+msgid "Distància entre les línies"
+msgstr "Distancia entre las líneas"
 
 #: noto/ui/temes_propis.py
 msgid "Els temes de fàbrica i el del sistema no es canvien. «Duplica» en fa una còpia que sí que es pot editar."

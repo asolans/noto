@@ -192,19 +192,19 @@ def existeix(tema: str) -> bool:
     return tema == SISTEMA or tema in COLORS or tema in _propis
 
 
-def _taules(tema: str) -> tuple[dict, dict, dict]:
-    """Els colors, els dels ginys desactivats i els propis de l'editor."""
+def _taules(tema: str) -> tuple[dict, dict, dict, tp.FonsGrafic]:
+    """Els colors, els dels ginys desactivats, els propis de l'editor i el fons gràfic."""
     if tema in _propis:
         colors, desactivats = tp.paleta(_propis[tema].colors)
         return ({R[nom]: c for nom, c in colors.items()}, {R[nom]: c for nom, c in desactivats.items()},
-                dict(_propis[tema].editor))
-    return COLORS.get(tema, {}), _DESACTIVATS.get(tema, {}), EDITOR.get(tema, {})
+                dict(_propis[tema].editor), _propis[tema].grafic)
+    return COLORS.get(tema, {}), _DESACTIVATS.get(tema, {}), EDITOR.get(tema, {}), tp.FonsGrafic()
 
 
 def com_a_propi(tema: str, nom: str) -> tp.Tema:
     """Una còpia del tema (també el del sistema, tal com es veu ara) per editar-la."""
     if tema in _propis:
-        return tp.Tema(nom, dict(_propis[tema].colors), dict(_propis[tema].editor))
+        return tp.Tema(nom, dict(_propis[tema].colors), dict(_propis[tema].editor), _propis[tema].grafic)
     if tema in COLORS:
         colors = {clau: COLORS[tema][rol] for clau, rol in ROLS_PROPIS.items()}
     else:
@@ -234,6 +234,11 @@ def nom_accio(tema: str) -> str:
 def colors_editor(tema: str | None = None) -> dict[str, QColor]:
     """Els colors propis del ressaltat per al tema (l'actual, si no se'n diu cap)."""
     return {clau: QColor(c) for clau, c in _taules(tema or actual())[2].items()}
+
+
+def fons_grafic() -> tp.FonsGrafic:
+    """El del tema aplicat; és fals si el fons de l'editor és llis."""
+    return _Estat.taules[3]
 
 
 def color_separador(pal: QPalette, grup: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> QColor:
@@ -292,7 +297,7 @@ def es_fosc(tema: str) -> bool:
 
 def paleta(tema: str) -> QPalette:
     pal = QPalette()
-    colors, desactivats, _editor = _taules(tema)
+    colors, desactivats = _taules(tema)[:2]
     for rol, color in colors.items():
         pal.setColor(QPalette.ColorGroup.Active, rol, QColor(color))
         pal.setColor(QPalette.ColorGroup.Inactive, rol, QColor(color))
@@ -306,7 +311,7 @@ class _Estat:
     """L'estil i la paleta de l'escriptori, recordats abans de canviar-los per primer cop."""
 
     tema = SISTEMA
-    taules: tuple[dict, dict, dict] = ({}, {}, {})  # les del tema aplicat: un de l'usuari pot canviar
+    taules: tuple[dict, dict, dict, tp.FonsGrafic] = ({}, {}, {}, tp.FonsGrafic())  # les del tema aplicat: un de l'usuari pot canviar
     estil: str | None = None
     paleta: QPalette | None = None
     estil_tema: QProxyStyle | None = None
@@ -334,6 +339,9 @@ def aplica(tema: str) -> bool:
             _Estat.estil_tema = EstilTema()
             app.setStyle(_Estat.estil_tema)
         return False
+    if tema == actual() and taules[:3] == _Estat.taules[:3]:
+        _Estat.taules = taules  # només el fons gràfic: ni l'estil ni la paleta no canvien
+        return True
     hints = QGuiApplication.styleHints()
     if tema == SISTEMA:
         if _Estat.estil.casefold() == "fusion":

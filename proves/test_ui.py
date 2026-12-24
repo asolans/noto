@@ -3078,6 +3078,97 @@ class TemesPropis(BaseFinestra):
         self.f.prefs.dreceres.clear()
         self.f.prefs.desa()
 
+    def color_a(self, x, y):
+        """El color que es veu a l'editor, també als marges."""
+        return self.f.editor.grab().toImage().pixelColor(x, y).name()
+
+    def test_fons_grafic(self):
+        from noto.nucli import temes_propis as tp
+        from noto.ui import temes
+        ed = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        ed.selectAll()
+        ed.insertPlainText("\n\n".join(f"Paràgraf {i}." for i in range(200)))
+        self.addCleanup(ed.document().setModified, False)
+        self.f.show()
+        self.addCleanup(self.f.hide)
+        self.addCleanup(self.f._canvia_preferencia, "fons_grafic", True)
+
+        def fes(d):
+            d.tria("fosc")
+            self.assertFalse(d.parts["quadricula"].isEnabled())
+            d.duplica()
+            self.assertFalse(d.tema().grafic)  # de partida, llis
+            self.assertIsNone(ed._grafic)
+            d.parts["quadricula"].click()
+            d.nombres_fons["quadricula", "mida"].setValue(40)
+            d.nombres_fons["quadricula", "intensitat"].setValue(50)
+            d.canvia_part("quadricula", color="#ff0000")
+            self.assertEqual(ed._grafic, d.tema().grafic)  # es veu a l'instant
+            d.parts["resplendor"].click()
+            d.parts["quadricula"].click()
+            self.assertIsNone(d.tema().grafic.quadricula)
+            d.parts["quadricula"].click()  # torna com era
+            d.parts["resplendor"].click()
+            d._canvia_nom("Nit")
+        self.edita(fes)
+        grafic = tp.FonsGrafic(tp.Quadricula("#ff0000", 40, 50))
+        self.assertEqual(temes.fons_grafic(), grafic)
+        self.assertEqual(tp.llegeix_fitxer(self.f.carpeta_temes / "tema-nit.json").grafic, grafic)
+        # La línia de y = 39 és la mateixa al marge i a la columna, i no es mou en desplaçar-se.
+        self.f.resize(1900, 800)
+        self.app.processEvents()
+        marge = ed.viewportMargins().left()
+        self.assertGreater(marge, 60)
+        for valor in (0, 25):
+            ed.verticalScrollBar().setValue(valor)
+            self.app.processEvents()
+            linia = {self.color_a(x, 39) for x in (10, marge - 5, marge + 3)}
+            self.assertEqual(len(linia), 1)
+            self.assertNotEqual(linia, {self.fons()})
+            self.assertEqual(self.color_a(10, 20), self.fons())
+        # Una còpia el conserva; la preferència l'amaga; un tema de fàbrica no en té.
+        self.edita(lambda d: (d.duplica(), self.assertEqual(d.tema().grafic, grafic)), accepta=False)
+        self.f.accions["fons_grafic"].trigger()
+        self.assertEqual(self.color_a(10, 39), self.fons())
+        self.f.accions["fons_grafic"].trigger()
+        self.assertNotEqual(self.color_a(10, 39), self.fons())
+        self.f.accions["tema_fosc"].trigger()
+        self.assertEqual(self.color_a(10, 39), self.fons())
+        self.assertFalse(self.f.accions["fons_grafic"].isEnabled())
+
+    def test_desplacar_se_repinta_tot_el_fons(self):
+        """Qt mou els píxels en desplaçar-se: sense repintar-ho tot, el fons aniria amb el text."""
+        from unittest import mock
+        from PySide6.QtCore import QEvent, QObject
+        from noto.nucli import temes_propis as tp
+        ed = self.f.editor
+        self.f.obre_element(self.capitol("40-sense-capcalera.md"))
+        ed.selectAll()
+        ed.insertPlainText("\n\n".join(f"Paràgraf {i}." for i in range(200)))
+        self.addCleanup(ed.document().setModified, False)
+        self.f.show()
+        self.addCleanup(self.f.hide)
+        with mock.patch("noto.ui.temes.fons_grafic", lambda: tp.FonsGrafic(tp.Quadricula("#ff0000"))):
+            ed.colors_canviats()
+            ed.verticalScrollBar().setValue(0)
+            self.app.processEvents()
+            rects = []
+
+            class Mira(QObject):
+                def eventFilter(self, _objecte, event):
+                    if event.type() == QEvent.Type.Paint:
+                        rects.append(event.rect())
+                    return False
+            mira = Mira()
+            ed.viewport().installEventFilter(mira)
+            ed.verticalScrollBar().setValue(2)
+            self.app.processEvents()
+            ed.viewport().removeEventFilter(mira)
+            self.assertIn(ed.viewport().rect(), rects)
+        ed.colors_canviats()
+        self.assertIsNone(ed._grafic)
+
     def test_suprimir_el_que_es_fa_servir(self):
         codi = self.crea()
         self.edita(lambda d: d.suprimeix())

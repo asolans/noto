@@ -49,6 +49,8 @@ from ..nucli import etiquetes
 from ..nucli.tipografia import substitucio
 from ..nucli import suggeriments as sg
 from ..nucli import valors as vals
+from ..nucli.temes_propis import FonsGrafic
+from . import fons as fons_mod
 from . import temes
 from .suggeriments import FILES_VISIBLES, LlistaSuggeriments
 
@@ -704,6 +706,11 @@ class Editor(QPlainTextEdit):
         self._amplada_caracter: tuple[str, float] = ("", 0.0)  # (QFont.key(), píxels)
         self._posant_marges = False
         self.marge_linies: MargeLinies | None = None  # els números de línia, si es mostren
+        # El fons gràfic del tema: el que s'ha de pintar (o None) i la imatge, feta un sol cop.
+        self.mostra_fons_grafic = True
+        self._grafic: FonsGrafic | None = None
+        self._imatge_fons: QPixmap | None = None
+        self._mida_fons: tuple[QSize, float] | None = None
         self._xifres = 0  # les del darrer recompte, per refer l'amplada del marge si canvien
         self.font_per_defecte = QFont(self.font())
         # Una mica més gran que la del sistema, per llegir còmodament: 11 pt → 13 pt.
@@ -1111,7 +1118,48 @@ class Editor(QPlainTextEdit):
         if pintor is not None:
             pintor.end()
 
+    # -- fons gràfic (§33)
+
+    def posa_fons_grafic(self, actiu: bool) -> None:
+        """Mostra el fons gràfic del tema, si en té, o el fons llis."""
+        if actiu != self.mostra_fons_grafic:
+            self.mostra_fons_grafic = actiu
+            self._actualitza_fons()
+
+    def _actualitza_fons(self) -> None:
+        abans = self._grafic
+        self._grafic = (temes.fons_grafic() or None) if self.mostra_fons_grafic else None
+        self._imatge_fons = None  # també pot haver canviat el color del fons
+        if (abans is None) != (self._grafic is None):
+            if self._grafic is not None:
+                self.updateRequest.connect(self._desplacat_amb_fons)
+            else:
+                self.updateRequest.disconnect(self._desplacat_amb_fons)
+        if abans is not None or self._grafic is not None:
+            self.update()
+            self.viewport().update()
+
+    def _desplacat_amb_fons(self, _rect: QRect, dy: int) -> None:
+        # En desplaçar-se, Qt mou els píxels que ja hi ha: el fons, que és fix, s'ha de repintar.
+        if dy:
+            self.viewport().update()
+
+    def _pinta_fons(self, giny: QWidget, origen: QPoint) -> None:
+        """Pinta a `giny` (l'editor o el viewport, que és a `origen`) el tros de fons que li toca:
+        la columna de text és al viewport, i els marges, a l'editor."""
+        densitat = self.devicePixelRatioF()
+        imatge = self._imatge_fons
+        if imatge is None or self._mida_fons != (self.size(), densitat):
+            imatge = self._imatge_fons = fons_mod.pinta(
+                self.size(), densitat, self.palette().color(QPalette.ColorRole.Base), self._grafic)
+            self._mida_fons = (self.size(), densitat)
+        pintor = QPainter(giny)
+        pintor.drawPixmap(-origen, imatge)
+        pintor.end()
+
     def paintEvent(self, event) -> None:
+        if self._grafic is not None:
+            self._pinta_fons(self.viewport(), self.viewport().pos())
         super().paintEvent(event)
         if self.mostra_imatges and self._te_imatges:
             self._pinta_imatges(event.rect())
@@ -2054,6 +2102,7 @@ class Editor(QPlainTextEdit):
         """Torna a treure els colors de la paleta: el ressaltat, l'enfocament i la cerca."""
         self.ressaltador.actualitza_colors()
         self._actualitza_enfocament()
+        self._actualitza_fons()
         if self.marge_linies is not None:
             self.marge_linies.update()
         if self._coincidencies:
@@ -2278,7 +2327,10 @@ class Editor(QPlainTextEdit):
                 and not e.modifiers() & ~(Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier):
             e.accept()
             return True
-        return super().event(e)
+        resultat = super().event(e)
+        if e.type() == QEvent.Type.Paint and self._grafic is not None:
+            self._pinta_fons(self, QPoint(0, 0))
+        return resultat
 
     def focusOutEvent(self, event) -> None:
         self.tanca_suggeriments()

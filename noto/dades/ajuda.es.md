@@ -97,7 +97,12 @@ los de los paneles, los de la selección y el de los enlaces; los demás se calc
 - Si una combinación cuesta de leer, el diálogo lo dice, pero puedes guardarla igualmente.
 - Los temas de fábrica y el del sistema no se cambian: se hace una copia.
 - *Exportar…* guarda el tema en un archivo `.json`, e *Importar…* añade uno, para llevarlo a otro
-  ordenador o pasárselo a alguien. Un tema solo lleva colores.
+  ordenador o pasárselo a alguien. Un tema solo lleva colores y, si lo tiene, el fondo gráfico.
+
+**Fondo gráfico**, si quieres: en el mismo diálogo, una *cuadrícula* de líneas finas y un *resplandor*
+arriba, detrás del texto del editor. Cada uno se pone y se quita con su casilla, y se elige el color y
+la intensidad (y, de la cuadrícula, la distancia entre las líneas). Es fijo: no se mueve con el texto.
+*Ver → Fondo gráfico del tema* lo oculta sin cambiar el tema.
 
 Los temas son tuyos, no del proyecto. Como cualquier acción, un tema propio puede tener atajo.
 

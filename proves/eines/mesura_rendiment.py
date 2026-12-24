@@ -31,7 +31,9 @@ from PySide6.QtGui import QTextCursor  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
+from noto.nucli import temes_propis  # noqa: E402
 from noto.nucli.projecte import Projecte  # noqa: E402
+from noto.ui import temes  # noqa: E402
 from noto.ui.finestra import FinestraPrincipal  # noqa: E402
 from proves.eines.genera_llibre_gran import genera  # noqa: E402
 
@@ -90,6 +92,23 @@ def mesura_capitol(app, finestra, capitol, etiqueta: str) -> None:
     finestra.editor.posa_numeros_linia(True)
     resum_tecles("escriure al mig, números de línia", escriu(app, finestra, frase))
     finestra.editor.posa_numeros_linia(False)
+
+    # El fons gràfic del tema (§33): escriure i desplaçar-se, amb el fons i sense.
+    grafic = temes_propis.FonsGrafic(temes_propis.Quadricula("#2b3e62"), temes_propis.Resplendor("#5ec4d6"))
+    abans, barra = temes.fons_grafic, editor.verticalScrollBar()
+    lloc = barra.value()
+    for etiqueta_, valor in (("sense fons gràfic", abans()), ("amb fons gràfic", grafic)):
+        temes.fons_grafic = lambda valor=valor: valor
+        editor.colors_canviats()
+        app.processEvents()
+        resum_tecles(f"escriure, {etiqueta_}", escriu(app, finestra, frase))
+        barra.setValue(0)
+        app.processEvents()
+        resum_tecles(f"desplaçar-se, {etiqueta_}", [
+            cronometra(lambda i=i: (barra.setValue(i), app.processEvents()))[0] for i in range(1, 100)])
+        barra.setValue(lloc)
+    temes.fons_grafic = abans
+    editor.colors_canviats()
 
     # Els `#` dels títols amagats fora de la línia del cursor: activar-ho (es torna a ressaltar
     # tot), baixar línia a línia (passant per títols) i escriure.

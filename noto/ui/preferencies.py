@@ -68,6 +68,7 @@ class Preferencies:
     amaga_titols: bool = True  # els # dels títols, amagats fora de la línia del cursor (només la vista)
     amaga_format: bool = True  # ** * _ ==, amagats fora de la línia del cursor (només la vista)
     numeros_linia: bool = False  # el número de cada línia del fitxer, al marge esquerre
+    fons_grafic: bool = True  # la quadrícula i la resplendor de l'editor, si el tema en té
     # Escriptura
     tipografia: bool = True
     maquina_escriure: bool = False
@@ -109,6 +110,7 @@ class Preferencies:
         "amaga_titols": "editor/amaga_titols",
         "amaga_format": "editor/amaga_format",
         "numeros_linia": "editor/numeros_linia",
+        "fons_grafic": "editor/fons_grafic",
         "tipografia": "editor/tipografia",
         "maquina_escriure": "editor/maquina_escriure",
         "maquina_mode": "editor/maquina_mode",
@@ -264,6 +266,9 @@ class DialegPreferencies(QDialog):
             "El número de cada línia del fitxer, al marge esquerre. Les línies que l'editor amaga "
             "(la separació entre paràgrafs, la capçalera plegada) no en tenen."))
         f.addRow(self.numeros)
+        self.fons_grafic = QCheckBox(_("Mostra el fons gràfic del tema, si en té"))
+        self.fons_grafic.setToolTip(_("La quadrícula i la resplendor que es posen a Visualitza → Temes → Edita els temes…"))
+        f.addRow(self.fons_grafic)
         f.addRow(QLabel(_("Ctrl++ i Ctrl+- canvien la mida mentre escrius; Ctrl+0 la restableix.")))
         pestanyes.addTab(editor, _("Editor"))
 
@@ -465,6 +470,7 @@ class DialegPreferencies(QDialog):
         self.titols.setChecked(p.amaga_titols)
         self.format_.setChecked(p.amaga_format)
         self.numeros.setChecked(p.numeros_linia)
+        self.fons_grafic.setChecked(p.fons_grafic)
         self.tipografia.setChecked(p.tipografia)
         self.maquina.setChecked(p.maquina_escriure)
         self.maquina_mode.setCurrentIndex(max(0, self.maquina_mode.findData(p.maquina_mode)))
@@ -548,6 +554,7 @@ class DialegPreferencies(QDialog):
             amaga_titols=self.titols.isChecked(),
             amaga_format=self.format_.isChecked(),
             numeros_linia=self.numeros.isChecked(),
+            fons_grafic=self.fons_grafic.isChecked(),
             tipografia=self.tipografia.isChecked(),
             maquina_escriure=self.maquina.isChecked(),
             maquina_mode=self.maquina_mode.currentData(),

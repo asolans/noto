@@ -984,6 +984,10 @@ class FinestraPrincipal(QMainWindow):
             "numeros_linia", _("N&úmeros de línia"), [],
             lambda v: self._canvia_preferencia("numeros_linia", v), vista, checkable=True,
         )
+        self.a_fons_grafic = accio(
+            "fons_grafic", _("Fo&ns gràfic del tema"), [],
+            lambda v: self._canvia_preferencia("fons_grafic", v), vista, checkable=True,
+        )
         self.a_tots_els_fitxers = accio(
             "tots_els_fitxers", _("Mostra tots els fitxers del va&ult"), [],
             lambda v: self._canvia_preferencia("tots_els_fitxers", v), vista, checkable=True,
@@ -1491,6 +1495,8 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.editor.posa_amaga_format(p.amaga_format)
         self.editor.posa_numeros_linia(p.numeros_linia)
         self.consulta.editor.posa_numeros_linia(p.numeros_linia)
+        self.editor.posa_fons_grafic(p.fons_grafic)
+        self.consulta.editor.posa_fons_grafic(p.fons_grafic)
         self.aplica_mida_interficie(p.mida_interficie)
         if temes.aplica(p.tema):
             # El full d'estil de l'editor no sempre deixa arribar-hi l'avís del canvi de paleta:
@@ -1513,11 +1519,13 @@ class FinestraPrincipal(QMainWindow):
             (self.a_amaga_titols, p.amaga_titols),
             (self.a_amaga_format, p.amaga_format),
             (self.a_numeros_linia, p.numeros_linia),
+            (self.a_fons_grafic, p.fons_grafic),
             (self.a_tots_els_fitxers, p.tots_els_fitxers),
         ):
             accio_.blockSignals(True)
             accio_.setChecked(valor)
             accio_.blockSignals(False)
+        self.a_fons_grafic.setEnabled(bool(temes.fons_grafic()))  # amb un tema sense fons, no fa res
         self._consell_imatges(p.mostra_imatges)
         if p.tots_els_fitxers != self._tots_els_fitxers_aplicat:
             if self._tots_els_fitxers_aplicat is not None:  # hi entren o en surten els formats desconeguts
@@ -1568,7 +1576,8 @@ class FinestraPrincipal(QMainWindow):
     def edita_temes(self) -> None:
         """Visualitza → Temes → Edita els temes…: crear-ne, canviar-los, importar-los i exportar-los."""
         self._llegeix_temes()  # els fitxers també es poden tocar des de fora
-        dialeg = DialegTemes(self.carpeta_temes, self.prefs.tema, self._temes_dolents, self._previsualitza_tema, self)
+        dialeg = DialegTemes(self.carpeta_temes, self.prefs.tema, self._temes_dolents, self._previsualitza_tema, self,
+                             fons_visible=self.prefs.fons_grafic)
         acceptat = self.demana_temes(dialeg)
         temes.posa_previa(None)
         self._llegeix_temes()

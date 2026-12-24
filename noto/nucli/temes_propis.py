@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..i18n import _
@@ -31,6 +31,11 @@ CLAUS_EDITOR = ("titol", "negreta", "cursiva", "escena", "signe", "yaml", "yaml_
 PARELLES = (("text", "fons", 4.5), ("text_panells", "fons_panells", 4.5), ("text_seleccio", "seleccio", 3.0),
             ("enllac", "fons", 3.0))
 
+# El fons gràfic, facultatiu: el pas de la quadrícula, en píxels, i l'opacitat dels colors, en %.
+# Amb més de la meitat, el dibuix es menjaria el text.
+PAS_MINIM, PAS_MAXIM, PAS = 8, 120, 24
+INTENSITAT_MINIMA, INTENSITAT_MAXIMA, INTENSITAT = 1, 50, 15
+
 _RE_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
@@ -39,10 +44,34 @@ class NoEsUnTema(ValueError):
 
 
 @dataclass(frozen=True)
+class Quadricula:
+    color: str
+    mida: int = PAS
+    intensitat: int = INTENSITAT
+
+
+@dataclass(frozen=True)
+class Resplendor:
+    color: str
+    intensitat: int = INTENSITAT
+
+
+@dataclass(frozen=True)
+class FonsGrafic:
+    """El que es dibuixa darrere del text de l'editor. Sense res, el fons és llis."""
+    quadricula: Quadricula | None = None
+    resplendor: Resplendor | None = None
+
+    def __bool__(self) -> bool:
+        return self.quadricula is not None or self.resplendor is not None
+
+
+@dataclass(frozen=True)
 class Tema:
     nom: str
     colors: Mapping[str, str]
     editor: Mapping[str, str] = field(default_factory=dict)
+    grafic: FonsGrafic = FonsGrafic()
 
 
 # -- colors
@@ -72,9 +101,13 @@ def contrast(a: str, b: str) -> float:
     return (clar + 0.05) / (fosc + 0.05)
 
 
-def poc_contrast(colors: Mapping[str, str]) -> list[tuple[str, str, float]]:
-    """Les parelles (text, fons, contrast) que costen de llegir."""
-    return [(a, b, c) for a, b, minim in PARELLES if (c := contrast(colors[a], colors[b])) < minim]
+def poc_contrast(colors: Mapping[str, str], grafic: FonsGrafic = FonsGrafic()) -> list[tuple[str, str, float]]:
+    """Les parelles (text, fons, contrast) que costen de llegir. Amb resplendor, el fons de
+    l'editor es mira també on és més forta; les línies de la quadrícula, d'un píxel, no compten."""
+    fons = {clau: [colors[clau]] for _text, clau, _minim in PARELLES}
+    if (r := grafic.resplendor) is not None:
+        fons["fons"].append(barreja(colors["fons"], r.color, r.intensitat / 100))
+    return [(a, b, c) for a, b, minim in PARELLES if (c := min(contrast(colors[a], f) for f in fons[b])) < minim]
 
 
 def es_fosc(color: str) -> bool:
@@ -120,11 +153,36 @@ def exporta(tema: Tema) -> str:
              "colors": {c: tema.colors[c] for c in CLAUS}}
     if tema.editor:
         dades["editor"] = {c: tema.editor[c] for c in CLAUS_EDITOR if c in tema.editor}
+    if tema.grafic:
+        dades["fons_grafic"] = {nom: asdict(part) for nom in ("quadricula", "resplendor")
+                                if (part := getattr(tema.grafic, nom)) is not None}
     return json.dumps(dades, ensure_ascii=False, indent=2) + "\n"
 
 
+def _nombre(valor: object, minim: int, maxim: int, defecte: int) -> int:
+    if not isinstance(valor, (int, float)) or isinstance(valor, bool) or valor != valor:  # (NaN)
+        return defecte
+    return round(min(max(valor, minim), maxim))  # primer el límit: `Infinity` no es pot arrodonir
+
+
+def _llegeix_grafic(dades: object) -> FonsGrafic:
+    """El fons gràfic d'un fitxer. Una part sense un color vàlid no hi és, i un nombre fora dels
+    límits s'hi ajusta: un dibuix mal escrit no ha de fer perdre el tema."""
+    dades = dades if isinstance(dades, dict) else {}
+    q, r = dades.get("quadricula"), dades.get("resplendor")
+
+    def intensitat(part: dict) -> int:
+        return _nombre(part.get("intensitat"), INTENSITAT_MINIMA, INTENSITAT_MAXIMA, INTENSITAT)
+
+    return FonsGrafic(
+        Quadricula(q["color"].lower(), _nombre(q.get("mida"), PAS_MINIM, PAS_MAXIM, PAS), intensitat(q))
+        if isinstance(q, dict) and es_color(q.get("color")) else None,
+        Resplendor(r["color"].lower(), intensitat(r))
+        if isinstance(r, dict) and es_color(r.get("color")) else None)
+
+
 def importa(text: str) -> Tema:
-    """El tema d'un fitxer. Només en llegeix el nom i els colors. Llança `NoEsUnTema`."""
+    """El tema d'un fitxer. Només en llegeix el nom, els colors i el fons gràfic. Llança `NoEsUnTema`."""
     try:
         dades = json.loads(text)
     except (ValueError, RecursionError):
@@ -143,7 +201,8 @@ def importa(text: str) -> Tema:
     propis = dades.get("editor")
     propis = propis if isinstance(propis, dict) else {}
     return Tema(nom_net(nom), {c: colors[c].lower() for c in CLAUS},
-                {c: propis[c].lower() for c in CLAUS_EDITOR if es_color(propis.get(c))})
+                {c: propis[c].lower() for c in CLAUS_EDITOR if es_color(propis.get(c))},
+                _llegeix_grafic(dades.get("fons_grafic")))
 
 
 def llegeix_fitxer(cami: Path) -> Tema:
