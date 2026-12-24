@@ -7,9 +7,10 @@ tema de l'escriptori no tingui icones.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtCore import QByteArray, QRectF, Qt, qAddPostRoutine
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QToolButton
@@ -28,6 +29,12 @@ def icona(nom: str, color: QColor, premuda: QColor | None = None, triada: QColor
 
     Si hi ha `<nom>_off.svg`, és la del botó sense prémer (un estat que s'ha de veure d'una
     ullada: la imatge ratllada quan les imatges no es mostren)."""
+    # Els menús, la barra i els panells en demanen centenars en arrencar, moltes repetides.
+    return QIcon(_pinta(nom, *(None if c is None else c.name() for c in (color, premuda, triada))))
+
+
+@lru_cache(maxsize=1024)
+def _pinta(nom: str, color: str, premuda: str | None, triada: str | None) -> QIcon:
     try:
         svg = (CARPETA / f"{nom}.svg").read_text(encoding="utf-8")
         svg_off = (CARPETA / f"{nom}_off.svg").read_text(encoding="utf-8") if existeix(f"{nom}_off") else svg
@@ -41,7 +48,7 @@ def icona(nom: str, color: QColor, premuda: QColor | None = None, triada: QColor
     if triada is not None:
         estats.append((triada, QIcon.State.Off, svg_off, A))
     for c, estat, svg, mode in estats:
-        renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", c.name()).encode("utf-8")))
+        renderer = QSvgRenderer(QByteArray(svg.replace("currentColor", c).encode("utf-8")))
         if not renderer.isValid():
             return QIcon()
         for mida in MIDES:
@@ -53,6 +60,9 @@ def icona(nom: str, color: QColor, premuda: QColor | None = None, triada: QColor
             pintor.end()
             resultat.addPixmap(pixmap, mode, estat)
     return resultat
+
+
+qAddPostRoutine(_pinta.cache_clear)  # cap imatge no pot sobreviure a l'aplicació
 
 
 class BotoIcona(QToolButton):

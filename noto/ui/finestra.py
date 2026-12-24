@@ -689,8 +689,8 @@ class FinestraPrincipal(QMainWindow):
         accio("nou_projecte", _("&Nou projecte…"), [], self.nou_projecte)
         accio("projectes", _("&Projectes…"), ["Ctrl+Shift+O"], lambda: self.mostra_projectes())
         accio("obre_projecte", _("&Obre la carpeta d'un projecte…"), ["Ctrl+Alt+Shift+O"], self._dialeg_obre)
-        self.m_recents = QMenu(_("Projectes &recents"))
-        self.m_preferits = QMenu(_("Projectes pre&ferits"))
+        self.m_recents = QMenu(_("Projectes &recents"), self)
+        self.m_preferits = QMenu(_("Projectes pre&ferits"), self)
         self.m_recents.aboutToShow.connect(lambda: self._omple_menu_projectes(self.m_recents, self.projectes.recents))
         self.m_preferits.aboutToShow.connect(
             lambda: self._omple_menu_projectes(self.m_preferits, self.projectes.preferits)
@@ -864,12 +864,12 @@ class FinestraPrincipal(QMainWindow):
             accio("retira", _("Mou a la pape&rera…"), [], self.retira_element),
         ]
         # A la fitxa o la nota oberta (§19 quater); també al botó dret de l'editor.
-        self.m_aplica_plantilla = QMenu(_("Aplica una &plantilla"))
+        self.m_aplica_plantilla = QMenu(_("Aplica una &plantilla"), self)
         self.m_aplica_plantilla.setToolTipsVisible(True)
         self.m_aplica_plantilla.setEnabled(False)
         self.m_aplica_plantilla.aboutToShow.connect(self._omple_menu_aplica_plantilla)
         self.editor.menu_plantilla = self.m_aplica_plantilla
-        self.m_plantilles = QMenu(_("Edita la &plantilla"))
+        self.m_plantilles = QMenu(_("Edita la &plantilla"), self)
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
         self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte, self.a_tanca_document]

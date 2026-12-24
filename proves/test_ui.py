@@ -2166,6 +2166,12 @@ class PanellDeMetadades(BaseFinestra):
                     self.assertIn(fons, panell.styleSheet())
             self.assertIn(temes.COLORS[tema][QPalette.ColorRole.Window], self.f.arbre.header().styleSheet())
 
+    def test_tancar_la_finestra_no_deixa_ginys(self):
+        """Un menú sense pare no cau amb la finestra i en reté la memòria: a les proves, que n'obren
+        centenars en un sol procés, l'esgotava (CI, 2026-12-24)."""
+        orfes = [m for m in QApplication.topLevelWidgets() if isinstance(m, QMenu) and m.parent() is None]
+        self.assertEqual([m.title() for m in orfes], [])
+
     def test_els_avisos_de_qt_es_vesteixen_en_sortir(self):
         from PySide6.QtWidgets import QInputDialog, QPushButton
         for caixa in (QMessageBox(QMessageBox.Icon.Question, "t", "?", QMessageBox.StandardButton.Yes, self.f),
@@ -2550,6 +2556,7 @@ class PanellDeConsulta(BaseFinestra):
         self.f.consulta_element(self.f.element)
         # Si falla a mitges, que la prova següent no comenci amb el panell a l'esquerra.
         self.addCleanup(config().setValue, "finestra/consulta_primer", False)
+        QTest.qWait(50)  # que la finestra faci lloc al panell abans de mesurar
         self.f.centre.setSizes([600, 300])
         editor, panell = self.f.centre.sizes()
         self.f.a_consulta_costat.trigger()  # ⇄: a l'esquerra

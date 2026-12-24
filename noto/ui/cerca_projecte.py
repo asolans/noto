@@ -186,6 +186,7 @@ class PanellCercaProjecte(QWidget):
         fila_cerca.addWidget(self.cerca, 1)
         eines = QHBoxLayout()
         eines.setContentsMargins(0, 0, 0, 0)
+        self.ordre.setMinimumWidth(80)  # que el text més llarg no fixi l'amplada del lateral
         eines.addWidget(self.ordre, 1)
         eines.addWidget(self.b_descendent)
         eines.addWidget(self.b_refina)
