@@ -885,9 +885,9 @@ deshacer con Ctrl+Z). La pestaña *Cambios hasta ahora* compara la versión con 
 actual, palabra por palabra: tachado, lo que se ha quitado desde entonces; subrayado, lo que se
 ha añadido. Las flechas van de un cambio a otro. El botón derecho sobre un documento del árbol o
 una nota de la investigación → *Abrir el historial de versiones…* lo muestra sin abrirlo en el
-editor; solo se abre si se recupera una. Las versiones van con el nombre del archivo: al mover
-una nota del vault, cambiarle el nombre o reordenar los capítulos, el historial vuelve a empezar
-(las de antes se quedan en `.versions/`). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 20 de
+editor; solo se abre si se recupera una. El historial sigue al documento cuando se
+reordenan los capítulos y cuando, en Noto, se mueve una nota o una carpeta del vault o se le
+cambia el nombre (si se hace desde Obsidian o el gestor de archivos, no). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 20 de
 cada documento; las más antiguas van a `.paperera/`.
 
 Por defecto, Noto guarda solo cuando dejas de escribir unos segundos, cuando cambias de

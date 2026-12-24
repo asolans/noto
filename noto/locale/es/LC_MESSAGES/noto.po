@@ -3829,6 +3829,10 @@ msgid "{}: no s'ha pogut desar"
 msgstr "{}: no se ha podido guardar"
 
 #: noto/ui/finestra.py
+msgid "No s'han pogut moure les versions anteriors"
+msgstr "No se han podido mover las versiones anteriores"
+
+#: noto/ui/finestra.py
 msgid "Cerca a &Internet"
 msgstr "Buscar en &Internet"
 

@@ -864,8 +864,8 @@ La pestanya *Canvis fins ara* compara la versió amb el document d'ara, paraula 
 ratllat, el que s'ha tret des d'aleshores; subratllat, el que s'ha afegit. Les fletxes van d'un
 canvi a l'altre. El botó dret sobre un document de l'arbre o una nota de la recerca → *Obre
 l'històric de versions…* ho mostra sense obrir-lo a l'editor; només s'obre si se'n recupera una.
-Les versions van amb el nom del fitxer: en moure una nota del vault, canviar-ne el nom o
-reordenar els capítols, l'històric torna a començar (les d'abans es queden a `.versions/`).
+L'històric segueix el document quan es reordenen els capítols i quan, a Noto, es mou una nota
+o una carpeta del vault o se'n canvia el nom (si es fa des d'Obsidian o del gestor de fitxers, no).
 Són les mateixes instantànies que fa i llegeix Fàbula. Se'n guarden 20 de cada document; les
 més antigues van a `.paperera/`.
 

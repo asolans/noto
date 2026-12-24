@@ -134,6 +134,89 @@ class CanvisExterns(AmbCopia):
         self.assertEqual(versions.llista(self.projecte, c.relatiu), abans)
 
 
+def nota(id_, text):
+    return (f"---\nid: {id_}\n---\n" if id_ else "") + text + "\n"
+
+
+class SegueixenElDocument(AmbCopia):
+    """Al projecte, per l'`id:`; al vault, movent-les (`01 - Format.md`, §9 i §19)."""
+
+    def desa(self, arrel, relatiu, text, hora, id_=None):
+        return versions.desa(arrel, relatiu, nota(id_, text).encode(), datetime(2026, 12, 1, hora))
+
+    def test_en_reordenar_un_capitol(self):
+        from noto.nucli import gestio
+
+        p = Projecte.obre(self.projecte)
+        c, id_ = p.capitols[0], p.capitols[0].id
+        feta = versions.desa(self.projecte, c.relatiu, c.cami.read_bytes())
+        vell = c.relatiu
+        abans = versions.llista(self.projecte, vell, id_)
+        self.assertTrue(gestio.mou_capitol(p, c, 2))
+        self.assertNotEqual(c.relatiu, vell)
+        self.assertEqual(versions.llista(self.projecte, c.relatiu, id_), abans)
+        self.assertIn(feta, [v.cami for v in versions.versions(self.projecte, c.relatiu, id_)])
+        # Continua sense repetir la darrera, encara que ara el nom sigui un altre.
+        self.assertEqual(versions.desa(self.projecte, c.relatiu, c.cami.read_bytes()), abans[-1])
+
+    def test_les_d_un_altre_document_amb_el_mateix_nom_no_hi_surten(self):
+        a = self.desa(self.projecte, "notes/10-x.md", "de l'a", 9, "a1111111")
+        b = self.desa(self.projecte, "notes/20-x.md", "del b", 10, "b2222222")
+        antiga = self.desa(self.projecte, "notes/20-x.md", "sense id", 8)
+        # S'han intercanviat el nom; la que no té `id:` va amb el nom.
+        self.assertEqual(versions.llista(self.projecte, "notes/20-x.md", "a1111111"), [antiga, a])
+        self.assertEqual(versions.llista(self.projecte, "notes/10-x.md", "b2222222"), [b])
+
+    def test_la_poda_es_per_document(self):
+        for hora in range(3):
+            self.desa(self.projecte, "notes/vell.md", f"v{hora}", hora, "a1111111")
+        self.desa(self.projecte, "notes/altre.md", "un altre", 0, "b2222222")
+        for hora in range(3, 5):
+            self.desa(self.projecte, "notes/nou.md", f"v{hora}", hora, "a1111111")
+        tretes = versions.poda(self.projecte, "notes/nou.md", "a1111111", maxim=3)
+        self.assertEqual([t.name.split("-", 2)[2][:11] for t in tretes], ["versio-vell"] * 2)
+        self.assertEqual(len(versions.llista(self.projecte, "notes/nou.md", "a1111111")), 3)
+        self.assertEqual(len(versions.llista(self.projecte, "notes/altre.md", "b2222222")), 1)
+
+    def vault(self):
+        v = self.tmp / "vault"
+        (v / "Fonts/Sub").mkdir(parents=True)
+        return v
+
+    def test_al_vault_l_id_no_compta(self):
+        """Una plantilla pot haver escampat el mateix `id:` a moltes notes."""
+        v = self.vault()
+        self.desa(v, "A.md", "a", 9, "a1111111")
+        b = self.desa(v, "B.md", "b", 9, "a1111111")
+        self.assertEqual(versions.llista(v, "B.md", "a1111111"), [b])
+
+    def test_mou_una_nota(self):
+        v = self.vault()
+        self.desa(v, "Idea.md", "u", 9)
+        self.desa(v, "Idea.md", "dos", 10)
+        altra = self.desa(v, "Idea bona.md", "no es mou", 9)
+        self.desa(v, "Fonts/Nota.md", "ja hi era", 9)
+        (v / "Fonts/Nota.md").write_text("dos\n", encoding="utf-8", newline="")
+        versions.mou(v, "Idea.md", "Fonts/Nota.md")
+        self.assertEqual(versions.llista(v, "Idea.md"), [])
+        self.assertTrue(altra.exists())
+        # Cap de sobreescrita: la que tenia la mateixa hora, el segon següent.
+        self.assertEqual([p.read_text(encoding="utf-8") for p in versions.llista(v, "Fonts/Nota.md")],
+                         ["ja hi era\n", "u\n", "dos\n"])
+
+    def test_mou_una_carpeta(self):
+        v = self.vault()
+        self.desa(v, "Fonts/A.md", "a", 9)
+        self.desa(v, "Fonts/Sub/B.md", "b", 9)
+        (v / "Arxiu").mkdir()
+        (v / "Fonts").rename(v / "Arxiu/Fonts")
+        versions.mou(v, "Fonts", "Arxiu/Fonts")
+        self.assertEqual(len(versions.llista(v, "Arxiu/Fonts/A.md")), 1)
+        self.assertEqual(len(versions.llista(v, "Arxiu/Fonts/Sub/B.md")), 1)
+        self.assertFalse((v / ".versions/Fonts").exists())  # buida
+        versions.mou(v, "Fonts/cap", "Arxiu/cap.pdf")  # res a moure
+
+
 class Recuperacio(AmbCopia):
     def test_desa_llegeix_i_ignora_el_que_no_entén(self):
         from noto.nucli.recuperacio import Recuperacio as R

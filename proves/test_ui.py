@@ -6261,6 +6261,20 @@ class MoureAlVault(BaseVault):
     def noms(self, item):
         return [item.child(i).text(0) for i in range(item.childCount())]
 
+    def test_l_historic_de_versions_hi_va(self):
+        from noto.nucli import versions
+
+        versions.desa(self.vault, "Fonts/Llibre.md", b"abans\n", datetime(2026, 12, 1, 9))
+        self.assertTrue(self.deixa("Fonts/Llibre.md", "Arxiu"))
+        nou = self.vault / "Arxiu/Llibre.md"
+        self.f.demana_nom_vault = lambda *a: "Llibre nou"
+        self.assertTrue(self.f.canvia_nom_al_vault(self.f._entrada_vault(self.item("Arxiu/Llibre.md"))))
+        self.assertFalse(nou.exists())
+        vistos = []
+        self.f.demana_versio = lambda d: vistos.append(d.versions) or None
+        self.f.mostra_versions(self.f.nota_del_vault(self.vault / "Arxiu/Llibre nou.md"))
+        self.assertIn("abans\n", [v.cami.read_text(encoding="utf-8") for v in vistos[0]])
+
     def test_una_nota_a_una_carpeta_i_a_l_arrel(self):
         from PySide6.QtWidgets import QAbstractItemView
         self.item("Fonts/sub").setExpanded(True)

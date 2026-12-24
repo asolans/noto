@@ -3935,8 +3935,8 @@ class FinestraPrincipal(QMainWindow):
 
     def _segueix_al_vault(self, vell: Path, nou: Path) -> None:
         """`vell` s'ha mogut a `nou`: el document obert, el panell de consulta, les notes que es
-        coneixen, l'historial, les posicions, la recuperació i el que es vigila hi passen.
-        Les instantànies antigues es queden al `.versions/` on eren (§19)."""
+        coneixen, l'historial, les posicions, la recuperació, les instantànies i el que es
+        vigila hi passen (§19)."""
         dins = lambda c: c == vell or c.is_relative_to(vell)  # noqa: E731
         trasllada = lambda c: nou / c.relative_to(vell)  # noqa: E731
         vell_rel, nou_rel = vell.relative_to(self.vault).as_posix(), nou.relative_to(self.vault).as_posix()
@@ -3967,6 +3967,10 @@ class FinestraPrincipal(QMainWindow):
                 reubica(consultat)
             self.consulta.refresca()  # el títol i el que vigila
         self.posicions.mou(self.vault, vell_rel, nou_rel, projecte=self.projecte.arrel)
+        try:
+            versions.mou(self.vault, vell_rel, nou_rel)
+        except OSError as e:  # el fitxer ja s'ha mogut: les versions es queden on eren
+            QMessageBox.warning(self, _("No s'han pogut moure les versions anteriors"), f"{vell_rel}: {e}")
         self.taula.segueix_carpeta(lambda c: trasllada(c) if dins(c) else c)
         self.tira_taula.trasllada(lambda c: trasllada(c) if dins(c) else c)
         if self._index_vault is not None:
@@ -5218,7 +5222,7 @@ class FinestraPrincipal(QMainWindow):
         if not self._te_versions() or not self.desa():
             return None
         e = self.element
-        abans = versions.llista(e.arrel, e.relatiu)
+        abans = versions.llista(e.arrel, e.relatiu, versions.id_de(e.document.text()))
         try:
             cami = versions.desa(e.arrel, e.relatiu, e.cami.read_bytes())
         except OSError as err:
@@ -5248,8 +5252,8 @@ class FinestraPrincipal(QMainWindow):
             except (OSError, UnicodeDecodeError) as err:
                 QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{e.relatiu}: {err}")
                 return False
-        dialeg = DialegVersions(e.titol, versions.versions(e.arrel, e.relatiu), compta(Document.de_text(actual).cos),
-                                self.editor.font(), self, actual=actual)
+        dialeg = DialegVersions(e.titol, versions.versions(e.arrel, e.relatiu, versions.id_de(actual)),
+                                compta(Document.de_text(actual).cos), self.editor.font(), self, actual=actual)
         triada = self.demana_versio(dialeg)
         if triada is None:
             return False
