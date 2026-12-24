@@ -87,7 +87,7 @@ Projecte **Noto**: aplicació d'escriptori en Python (GNOME, KDE i Windows) per 
 - Ruta clicable (barra del document i capçalera del panell de consulta): el giny `noto/ui/ruta.py` (`RutaDocument`, `posa_ancestres`, senyal `seguit`; escurça amb «…», `encaixa`), els segments a `FinestraPrincipal.ruta` (grup, carpetes del vault; al panell, `_ruta_consulta`) i el clic a `ves_a_ruta`, que porta l'arbre al grup o la carpeta.
 - Editor buit (projecte obert, cap document): el botó *Nota nova* (`noto/ui/boto_nou.py`, `FinestraPrincipal.boto_nou`, visible segons `_actualitza_titol`), amb el menú de què crear a `omple_menu_nou` (`nova_fitxa(grup=…)`, `nova_idea`, `nova_nota_vault`).
 - Candau al botó dret de l'editor (no tanca el document): `FinestraPrincipal.a_candau`, `_accio_candau` (només capítols, no el vault) i `commuta_candau` (obrir pregunta amb `pregunta_obre_tancat`).
-- Colors propis de l'editor per a un tema (quan les barreges de la paleta no es llegeixen): `temes.EDITOR`. `temes.EstilTema` (Fusion) pinta les fletxes dels arbres amb el color del text de la vista.
+- Colors propis de l'editor per a un tema (quan les barreges de la paleta no es llegeixen): només els temes de l'usuari, `Tema.editor` (`tp.CLAUS_EDITOR`), que dona `temes.colors_editor`. `temes.EstilTema` (Fusion) pinta les fletxes dels arbres amb el color del text de la vista.
 
 ## Windows
 

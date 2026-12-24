@@ -172,7 +172,7 @@ class Ressaltador(QSyntaxHighlighter):
                 f.setFontFamilies([QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()])
             return f
 
-        propis = temes.colors_editor()  # els del tema, si en té (WordPerfect)
+        propis = temes.colors_editor()  # els del tema, si en té (un de l'usuari)
         atenuat = _barreja(text, fons, 0.55)
         verd = propis.get("afegit", QColor("#5fbf6f" if fosc else "#1f7a33"))
         vermell = QColor("#e57373" if fosc else "#b3261e")

@@ -306,7 +306,7 @@ class DialegTemes(QDialog):
         colors = {**tema.colors, clau: color.lower()}
         editor = tema.editor
         if clau == "fons":
-            # Els colors propis del ressaltat (els de WordPerfect) són per al seu fons: amb un altre
+            # Els colors propis del ressaltat (`tp.CLAUS_EDITOR`) són per al seu fons: amb un altre
             # es calculen, i tornen si es torna al d'abans.
             fons, propis = self._ressaltat[codi]
             editor = propis if colors["fons"] == fons else {}

@@ -8,8 +8,7 @@ Hi ha el del sistema (el que dona l'escriptori, sense tocar res), un de clar i
 un de fosc, genèrics, un de contrast alt (blanc pur sobre negre pur) i els de
 Phileas: el seu fosc (colors suaus sobre gris molt fosc), Fosc pur (els
 mateixos colors sobre negre pur), Sèpia (tinta
-marró sobre paper crema), Fòsfor (la pantalla verda d'un ordinador antic) i
-WordPerfect (el 5.1 per a DOS: text gris sobre blau, menús grisos). Els de
+marró sobre paper crema) i Fòsfor (la pantalla verda d'un ordinador antic). Els de
 l'usuari (`posa_propis`) són una taula més, calculada a partir dels pocs colors
 del seu fitxer (`noto/nucli/temes_propis.py`).
 """
@@ -24,7 +23,7 @@ from ..i18n import _
 from ..nucli import temes_propis as tp
 
 SISTEMA, CLAR, FOSC, CONTRAST_ALT = "sistema", "clar", "fosc", "contrast_alt"
-FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "fosc_pur", "sepia", "fosfor", "wordperfect"
+FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR = "fosc_phileas", "fosc_pur", "sepia", "fosfor"
 PREFIX_PROPI = "propi_"  # i el nom del fitxer, sense extensió
 PREVIA = "previa"  # el que s'està editant, sense desar
 
@@ -123,21 +122,6 @@ COLORS: dict[str, dict[QPalette.ColorRole, str]] = {
         R.ToolTipBase: "#132213", R.ToolTipText: "#88ffaa", R.PlaceholderText: "#2f9a43",
         R.Accent: "#33dd55",
     },
-    # La paleta CGA: el text, gris sobre blau; els menús i els panells, grisos amb
-    # text negre, com els programes de DOS; la selecció, blanc sobre negre. El
-    # text atenuat és un gris blavós: el gris fosc de la CGA no es llegeix sobre el blau.
-    # El gris del text és una mica més clar que el de la CGA (#aaaaaa), per llegir-lo
-    # estona; el ressaltat de l'editor té colors propis (`EDITOR`).
-    WORDPERFECT: {
-        R.Window: "#aaaaaa", R.WindowText: "#000000",
-        R.Base: "#0000aa", R.AlternateBase: "#00009a", R.Text: "#c8c8c8",
-        R.Button: "#aaaaaa", R.ButtonText: "#000000", R.BrightText: "#ffffff",
-        R.Light: "#ffffff", R.Midlight: "#d4d4d4", R.Mid: "#808080", R.Dark: "#555555", R.Shadow: "#000000",
-        R.Highlight: "#000000", R.HighlightedText: "#ffffff",
-        R.Link: "#55ffff", R.LinkVisited: "#ff55ff",
-        R.ToolTipBase: "#00aaaa", R.ToolTipText: "#000000", R.PlaceholderText: "#8a8aff",
-        R.Accent: "#00aaaa",
-    },
 }
 _DESACTIVATS = {
     CLAR: {R.WindowText: "#9a9a9a", R.Text: "#9a9a9a", R.ButtonText: "#9a9a9a", R.Base: "#f4f4f4"},
@@ -147,21 +131,6 @@ _DESACTIVATS = {
     FOSC_PUR: {R.WindowText: "#5a5a5a", R.Text: "#5a5a5a", R.ButtonText: "#5a5a5a", R.Base: "#0a0a0a"},
     SEPIA: {R.WindowText: "#a89878", R.Text: "#a89878", R.ButtonText: "#a89878", R.Base: "#efe6d0"},
     FOSFOR: {R.WindowText: "#1f5f2f", R.Text: "#1f5f2f", R.ButtonText: "#1f5f2f", R.Base: "#0d160d"},
-    WORDPERFECT: {R.WindowText: "#555555", R.Text: "#7a7acc", R.ButtonText: "#555555", R.Base: "#00008f"},
-}
-
-# Colors propis del ressaltat de l'editor (`editor.Ressaltador`), per als temes on els
-# que es treuen de la paleta (barreges del text i del fons) no es llegeixen prou. Les
-# claus que no hi són es calculen com sempre. A WordPerfect, com al 5.1: la negreta i
-# els títols en blanc brillant, i els colors vius de la CGA per a la resta.
-EDITOR: dict[str, dict[str, str]] = {
-    WORDPERFECT: {
-        "titol": "#ffffff", "negreta": "#ffffff", "cursiva": "#ffff55", "escena": "#55ffff",
-        "signe": "#8a8aff", "yaml": "#9a9aff", "yaml_clau": "#55ffff", "comentari": "#8a8aff",
-        "codi": "#55ff55", "adreca": "#8a8aff", "etiqueta": "#55ffff",
-        "afegit": "#55ff55", "tret": "#ff5555", "ressalt": "#aa5500", "ressalt_text": "#ffffff",
-        "vermell": "#ff5555", "enfocament": "#5a5ac8",
-    },
 }
 
 
@@ -198,7 +167,7 @@ def _taules(tema: str) -> tuple[dict, dict, dict, tp.FonsGrafic]:
         colors, desactivats = tp.paleta(_propis[tema].colors)
         return ({R[nom]: c for nom, c in colors.items()}, {R[nom]: c for nom, c in desactivats.items()},
                 dict(_propis[tema].editor), _propis[tema].grafic)
-    return COLORS.get(tema, {}), _DESACTIVATS.get(tema, {}), EDITOR.get(tema, {}), tp.FonsGrafic()
+    return COLORS.get(tema, {}), _DESACTIVATS.get(tema, {}), {}, tp.FonsGrafic()
 
 
 def com_a_propi(tema: str, nom: str) -> tp.Tema:
@@ -210,7 +179,7 @@ def com_a_propi(tema: str, nom: str) -> tp.Tema:
     else:
         pal = _Estat.paleta if _Estat.paleta is not None and actual() != SISTEMA else QApplication.palette()
         colors = {clau: pal.color(QPalette.ColorGroup.Active, rol).name() for clau, rol in ROLS_PROPIS.items()}
-    return tp.Tema(nom, colors, dict(EDITOR.get(tema, {})))
+    return tp.Tema(nom, colors)
 
 
 def noms() -> list[tuple[str, str]]:
@@ -220,7 +189,7 @@ def noms() -> list[tuple[str, str]]:
 
 def noms_de_fabrica() -> list[tuple[str, str]]:
     return [(SISTEMA, _("Del sistema")), (CLAR, _("Clar")), (FOSC, _("Fosc")),
-            (FOSC_PHILEAS, _("Fosc Phileas")), (FOSC_PUR, _("Fosc pur")), (CONTRAST_ALT, _("Contrast alt")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
+            (FOSC_PHILEAS, _("Fosc Phileas")), (FOSC_PUR, _("Fosc pur")), (CONTRAST_ALT, _("Contrast alt")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor"))]
 
 
 def nom_accio(tema: str) -> str:
@@ -228,11 +197,12 @@ def nom_accio(tema: str) -> str:
     if tema in _propis:
         return _("Tema «{}»").format(_propis[tema].nom.replace("&", "&&"))
     return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc"),
-            FOSC_PHILEAS: _("Tema fosc Phileas"), FOSC_PUR: _("Tema fosc pur"), CONTRAST_ALT: _("Tema de contrast alt"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
+            FOSC_PHILEAS: _("Tema fosc Phileas"), FOSC_PUR: _("Tema fosc pur"), CONTRAST_ALT: _("Tema de contrast alt"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor")}[tema]
 
 
 def colors_editor(tema: str | None = None) -> dict[str, QColor]:
-    """Els colors propis del ressaltat per al tema (l'actual, si no se'n diu cap)."""
+    """Els colors propis del ressaltat per al tema (l'actual, si no se'n diu cap): només en pot tenir
+    un de l'usuari (`tp.CLAUS_EDITOR`); els que no hi són es treuen de la paleta."""
     return {clau: QColor(c) for clau, c in _taules(tema or actual())[2].items()}
 
 
@@ -254,8 +224,8 @@ class EstilTema(QProxyStyle):
     separadors dels menús visibles.
 
     Fusion pinta les fletxes amb el color del text de la finestra, que és el mateix que el
-    de la vista en gairebé tots els temes; a WordPerfect, no (text negre sobre gris a
-    la finestra, gris sobre blau a la vista) i les fletxes no es veien. Els separadors,
+    de la vista en els temes de fàbrica; en un de l'usuari pot no ser-ho (text negre sobre
+    gris als panells i gris sobre blau a l'editor) i les fletxes no es veurien. Els separadors,
     amb un color tret del fons enfosquit: amb un fons fosc (el tema fosc del sistema, al
     Flatpak) no es veien.
     """

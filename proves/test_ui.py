@@ -31,6 +31,10 @@ except ImportError:  # pragma: no cover
 
 from .base import AmbCopia, escriu_epub
 
+# Un tema de l'usuari amb el text dels panells fosc i el de l'editor clar.
+COLORS_BLAU = {"fons": "#0000aa", "text": "#c8c8c8", "fons_panells": "#aaaaaa", "text_panells": "#000000",
+               "seleccio": "#000000", "text_seleccio": "#ffffff", "enllac": "#55ffff"}
+
 
 def elimina_finestres() -> None:
     """En acabar cada prova, totes les finestres i els diàlegs (també els que la prova ha obert de
@@ -2892,8 +2896,7 @@ class Temes(BaseFinestra):
 
     def test_temes_de_phileas(self):
         from noto.ui import temes
-        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("fosc_pur", "#000000", True), ("contrast_alt", "#000000", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True),
-                                 ("wordperfect", "#0000aa", True)):
+        for codi, fons, fosc in (("fosc_phileas", "#171421", True), ("fosc_pur", "#000000", True), ("contrast_alt", "#000000", True), ("sepia", "#f4ecd8", False), ("fosfor", "#0a120a", True)):
             self.f.accions[f"tema_{codi}"].trigger()
             self.assertEqual(temes.actual(), codi)
             self.assertEqual(self.fons(), fons)
@@ -2903,18 +2906,23 @@ class Temes(BaseFinestra):
             self.assertEqual(boto.palette().highlight().color(), QApplication.palette().highlight().color())
             if codi == "fosfor":
                 self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
-        # WordPerfect té colors propis per a l'editor: la negreta i els títols, blanc brillant.
-        r = self.f.editor.ressaltador
-        self.assertEqual(r.f_afegit.foreground().color().name(), "#55ff55")
-        self.assertEqual(r.f_titol.foreground().color().name(), "#ffffff")
-        self.assertEqual(r.f_yaml_clau.foreground().color().name(), "#55ffff")
-        self.f.accions["tema_fosc"].trigger()  # i els altres temes tornen als de la paleta
-        self.assertEqual(r.f_titol.foreground().style(), Qt.BrushStyle.NoBrush)
+
+    def test_un_tema_que_ja_no_hi_es(self):
+        from noto.ui.config import config
+        from noto.ui.preferencies import Preferencies
+        self.assertNotIn("tema_wordperfect", self.f.accions)
+        config().setValue("aparenca/tema", "wordperfect")  # qui el tenia triat passa al del sistema
+        self.assertEqual(Preferencies.llegeix().tema, "sistema")
 
     def test_fletxes_de_l_arbre_amb_el_color_del_text(self):
         from PySide6.QtGui import QImage, QPainter, QPalette
         from PySide6.QtWidgets import QStyle, QStyleOption
-        self.f.accions["tema_wordperfect"].trigger()
+        from noto.nucli import temes_propis as tp
+        from noto.ui import temes
+        # Un tema de l'usuari amb el text dels panells negre i el de l'editor clar.
+        temes.posa_previa(tp.Tema("Blau", COLORS_BLAU))
+        self.addCleanup(temes.posa_previa, None)
+        temes.aplica(temes.PREVIA)
         imatge = QImage(16, 16, QImage.Format.Format_ARGB32)
         imatge.fill(0)
         opcio = QStyleOption()
@@ -2936,7 +2944,7 @@ class Temes(BaseFinestra):
         # Amb el tema del sistema, si és Fusion (al Flatpak, sempre), també es fa servir EstilTema.
         if QApplication.style().baseStyle().name().lower() == "fusion":
             self.assertIsInstance(QApplication.style(), temes.EstilTema)
-        for codi in ("fosc", "fosc_pur", "contrast_alt", "clar", "wordperfect"):
+        for codi in ("fosc", "fosc_pur", "contrast_alt", "clar"):
             self.f.accions[f"tema_{codi}"].trigger()
             imatge = QImage(100, 9, QImage.Format.Format_RGB32)
             fons = QApplication.palette().color(QPalette.ColorRole.Window)
@@ -3116,7 +3124,8 @@ class TemesPropis(BaseFinestra):
         self.assertEqual(temes.fons_grafic(), grafic)
         self.assertEqual(tp.llegeix_fitxer(self.f.carpeta_temes / "tema-nit.json").grafic, grafic)
         # La línia de y = 39 és la mateixa al marge i a la columna, i no es mou en desplaçar-se.
-        self.f.resize(1900, 800)
+        # Marges amples amb una columna estreta, no amb una finestra gran: pot no cabre a la pantalla.
+        ed.posa_columna(15)
         self.app.processEvents()
         marge = ed.viewportMargins().left()
         self.assertGreater(marge, 60)
@@ -3211,12 +3220,25 @@ class TemesPropis(BaseFinestra):
         self.assertNotEqual(self.f.prefs.tema, codi)
         self.assertNotIn(f"tema_{codi}", self.f.accions)
 
-    def test_el_del_sistema_i_wordperfect(self):
+    def test_el_del_sistema_i_un_amb_colors_de_ressaltat(self):
+        from noto.nucli import temes_propis as tp
+        # Els colors del ressaltat només els porta el fitxer: el diàleg els conserva.
+        tp.escriu(self.f.carpeta_temes / "tema-blau.json",
+                  tp.Tema("Blau", COLORS_BLAU, {"titol": "#ffffff", "yaml_clau": "#55ffff"}))
+        self.f._llegeix_temes()
+        self.f._omple_temes()
+        r = self.f.editor.ressaltador
+        self.f.accions["tema_propi_tema-blau"].trigger()
+        self.assertEqual(r.f_titol.foreground().color().name(), "#ffffff")
+        self.assertEqual(r.f_yaml_clau.foreground().color().name(), "#55ffff")
+        self.f.accions["tema_fosc"].trigger()  # i els altres temes tornen als de la paleta
+        self.assertEqual(r.f_titol.foreground().style(), Qt.BrushStyle.NoBrush)
+
         def fes(d):
             d.tria("sistema")
             self.assertFalse(d.b_exporta.isEnabled())
             d.duplica()
-            d.tria("wordperfect")
+            d.tria("propi_tema-blau")
             d.duplica()
             self.assertEqual(self.f.editor.ressaltador.f_titol.foreground().color().name(), "#ffffff")
             d.posa_color("fons", "#ffffff")  # el blanc dels títols no s'hi veuria
@@ -3224,7 +3246,7 @@ class TemesPropis(BaseFinestra):
             d.posa_color("fons", "#0000aa")
             self.assertEqual(d.tema().editor["titol"], "#ffffff")
         self.edita(fes)
-        self.assertEqual(len(list(self.f.carpeta_temes.iterdir())), 2)
+        self.assertEqual(len(list(self.f.carpeta_temes.iterdir())), 3)
         self.assertEqual(self.f.editor.ressaltador.f_titol.foreground().color().name(), "#ffffff")
 
     def test_avisa_si_costa_de_llegir(self):

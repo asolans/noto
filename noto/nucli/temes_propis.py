@@ -24,7 +24,7 @@ NOM_MAXIM = 60
 
 # Els colors d'un tema, en l'ordre de l'editor de temes.
 CLAUS = ("fons", "text", "fons_panells", "text_panells", "seleccio", "text_seleccio", "enllac")
-# Els propis del ressaltat, facultatius (les claus de `temes.EDITOR`): una còpia de WordPerfect els conserva.
+# Els propis del ressaltat, facultatius: només els porta el fitxer; el diàleg no els edita, però els conserva.
 CLAUS_EDITOR = ("titol", "negreta", "cursiva", "escena", "signe", "yaml", "yaml_clau", "comentari", "codi",
                 "adreca", "etiqueta", "afegit", "tret", "ressalt", "ressalt_text", "vermell", "enfocament")
 # (text, fons, contrast mínim): els de la WCAG per a text normal i, a la selecció i els enllaços, per a text gran.

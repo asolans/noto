@@ -1302,7 +1302,7 @@ class FinestraPrincipal(QMainWindow):
             QApplication.palette().color(QPalette.ColorRole.HighlightedText)))
         # La de l'aplicació: en arrencar, la de la finestra encara no ha rebut la del tema.
         # El color del text, perquè el marc té el fons del text; premut, el botó té el fons
-        # dels botons i la icona, el seu color (a WordPerfect, el text és blau i els botons, grisos).
+        # dels botons i la icona, el seu color (un tema de l'usuari els pot tenir ben diferents).
         pal = QApplication.palette()
         color = pal.color(QPalette.ColorRole.Text)
         premuda = pal.color(QPalette.ColorRole.ButtonText)

@@ -6456,10 +6456,6 @@ msgid "Fòsfor"
 msgstr "Fósforo"
 
 #: noto/ui/temes.py
-msgid "WordPerfect"
-msgstr "WordPerfect"
-
-#: noto/ui/temes.py
 #, python-brace-format
 msgid "Tema «{}»"
 msgstr "Tema «{}»"
@@ -6495,10 +6491,6 @@ msgstr "Tema sepia"
 #: noto/ui/temes.py
 msgid "Tema fòsfor"
 msgstr "Tema fósforo"
-
-#: noto/ui/temes.py
-msgid "Tema WordPerfect"
-msgstr "Tema WordPerfect"
 
 #: noto/ui/temes_propis.py
 msgid "Fons de l'editor:"
