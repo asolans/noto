@@ -646,7 +646,7 @@ Per afegir-hi fitxers o carpetes de l'ordinador, arrossega'ls des del gestor de 
 la carpeta del vault (o fins a *Recerca*, per deixar-los a l'arrel). Se'n fa una còpia: els
 originals es queden on eren. Si ja hi ha el mateix nom, la còpia es diu `nom 2`.
 L'arbre només mostra els formats que Noto coneix. *Visualitza → Mostra tots els fitxers del
-vault* (també al botó dret i a *Preferències → Recerca*) hi fa sortir la resta, com un `.txt` o un
+vault* (també al botó dret sobre *Recerca* i a *Preferències → Recerca*) hi fa sortir la resta, com un `.txt` o un
 `.zip`, que s'obren amb el programa del sistema. S'activa sol si copies un fitxer d'aquests.
 Per trobar notes del vault per les seves condicions (autor, any, estat, etiquetes…), la
 cerca a tot el projecte, a l'àmbit *Al vault de recerca*, entén consultes: vegeu

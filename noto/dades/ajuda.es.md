@@ -663,7 +663,7 @@ Para añadir archivos o carpetas del ordenador, arrástralos desde el gestor de 
 carpeta del vault (o hasta *Investigación*, para dejarlos en la raíz). Se hace una copia: los
 originales se quedan donde estaban. Si ya existe el mismo nombre, la copia se llama `nombre 2`.
 El árbol solo muestra los formatos que Noto conoce. *Ver → Mostrar todos los archivos del vault*
-(también en el botón derecho y en *Preferencias → Investigación*) muestra los demás, como un `.txt`
+(también en el botón derecho sobre *Investigación* y en *Preferencias → Investigación*) muestra los demás, como un `.txt`
 o un `.zip`, que se abren con el programa del sistema. Se activa solo si copias un archivo de estos.
 Para encontrar notas del vault por sus condiciones (autor, año, estado, etiquetas…), la
 búsqueda en todo el proyecto, en el ámbito *En el vault de investigación*, entiende consultas:

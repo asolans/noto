@@ -361,6 +361,7 @@ class FinestraPrincipal(QMainWindow):
         self._t_navega = QTimer(self, singleShot=True, interval=ESPERA_NAVEGACIO_MS)
         self._t_navega.timeout.connect(self.obre_seleccionat)
         self.arbre.navegat.connect(lambda _item: self._t_navega.start())
+        self._menu_arbre_obert = False
         self.arbre.menu_demanat.connect(self._menu_arbre)
         # Supr a l'arbre mou a la paperera; a l'editor és la tecla de sempre.
         retira = QShortcut(QKeySequence(QKeySequence.StandardKey.Delete), self.arbre)
@@ -3073,7 +3074,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _icona_veure(self) -> QIcon:
         """La de Veure (l'ull), per als menús."""
-        return icones.icona("veure", QApplication.palette().color(QPalette.ColorRole.WindowText))
+        return self._icona_menu("veure")
 
     def _consulta_seleccionat(self) -> bool:
         """Botó dret de l'arbre → Veure: el capítol (o l'escena) o la fitxa, formatat al panell
@@ -4719,7 +4720,7 @@ class FinestraPrincipal(QMainWindow):
     def _element_seleccionat(self) -> Element | None:
         """L'element sobre el qual s'actua: la fila de l'outliner, si es veu; si no, el de l'arbre
         i, si no n'hi ha cap, l'obert."""
-        if self.outliner_visible() and (actual := self.outliner.actual()) is not None:
+        if self._mana_l_outliner() and (actual := self.outliner.actual()) is not None:
             return actual[0]
         item = self._item_seleccionat()
         if self._entrada_vault(item) is not None:
@@ -5519,7 +5520,7 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(self.element, Capitol) and (self.editor.hasFocus() or self._accio_de_l_editor):
             text = self.editor.text_cru()
             return self.element, eo.index_a(eo._estructura(text)[1], de_utf16(text, self.editor.textCursor().position()))
-        if self.outliner_visible() and (actual := self.outliner.actual()) is not None:
+        if self._mana_l_outliner() and (actual := self.outliner.actual()) is not None:
             return actual
         item = self._item_seleccionat()
         element = item.data(0, ROL_ELEMENT) if item is not None else None
@@ -5977,11 +5978,20 @@ class FinestraPrincipal(QMainWindow):
         return plantilla
 
     def _menu_arbre(self, posicio) -> None:
-        self.menu_arbre().exec(posicio)
+        self._menu_arbre_obert = True  # les accions, sobre la fila de l'arbre i no la de l'outliner
+        try:
+            self.menu_arbre().exec(posicio)
+        finally:
+            self._menu_arbre_obert = False
+
+    def _mana_l_outliner(self) -> bool:
+        """Si les accions van sobre la fila de l'outliner: es veu, i no venen del menú de l'arbre."""
+        return self.outliner_visible() and not self._menu_arbre_obert
 
     def menu_arbre(self) -> QMenu:
         """El menú contextual de l'element seleccionat a l'arbre (a part, per a les proves).
-        Va per conceptes, separats: obrir, crear, canviar, retirar i, al final, la vista."""
+        Va per conceptes, separats: obrir, consultar, crear, canviar, treure'n una còpia, el
+        sistema, retirar i, als grups, la vista."""
         menu = QMenu(self)
         if entrades := self.arbre.seleccionades_vault():  # diverses files del vault: moure-les o retirar-les
             self._menu_vault_diverses(menu, entrades)
@@ -5992,60 +6002,103 @@ class FinestraPrincipal(QMainWindow):
         ):
             self._menu_vault(menu, entrada)
             return menu
-        element = self._element_seleccionat() if item is not None else None
+        # La fila on s'ha fet clic i prou: un grup no té element, encara que n'hi hagi un d'obert.
+        element = item.data(0, ROL_ELEMENT) if item is not None else self.element
+        escena = item.data(0, ROL_ESCENA) if item is not None else None
         grup = item.data(0, ROL_GRUP) if item is not None and item.parent() is None else None
         grup = MANUSCRIT if grup == GRUP_MANUSCRIT else grup
+        en_conflicte = isinstance(element, CopiaEnConflicte)
         # Obrir
         if element is not None:
             menu.addAction(self._icona_veure(), _("&Veure"), self._consulta_seleccionat)
-            if not grup and self.nota_d_origen(element) is not None:
+            if self.nota_d_origen(element) is not None:
                 menu.addAction(self._icona_veure(), _("Veure la nota de la &recerca"),
                                lambda: self.veu_origen(element))
             if element is self.element:  # el document obert: com la creu de la barra del document
-                menu.addAction(self.a_tanca_document)
-        # Exportar: el document de la fila, no l'obert (sobre un grup); el Manuscrit, compilar-lo.
-        if grup == MANUSCRIT:
-            menu.addAction(self.a_compila)
-        elif element is not None and not grup and not isinstance(element, CopiaEnConflicte):
-            menu.addAction(_("E&xporta el document…"), lambda: self.exporta_document(element))
-        if isinstance(element, Fitxa):
-            menu.addAction(_("On &surt al manuscrit…"), lambda: self.mostra_aparicions(element))
-        if element is not None and not grup and not isinstance(element, CopiaEnConflicte):
-            menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(element))
-            menu.addAction(_("Obre l'&històric de versions…"), lambda: self.mostra_versions(element))
-        if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
-            # El document seleccionat o, des d'un grup, la seva carpeta.
-            lloc = element.cami if element is not None and not grup and element.cami.exists() else carpeta
-            menu.addAction(_("Mostra al &gestor de fitxers"), lambda: self.mostra_al_gestor(lloc))
-            menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
-        if element is not None and not grup and element.cami.suffix.lower() == ".md":
-            self._menu_copia_cami(menu, element.cami, self.projecte.arrel, _("Des de la carpeta del &projecte"))
+                self._accio_al_menu(menu, self.a_tanca_document, "tanca")
+        # Consultar
+        if element is not None and not en_conflicte:
+            self._separa(menu)
+            if isinstance(element, Fitxa):
+                menu.addAction(self._icona_menu("lateral_aparicions"), _("On &surt al manuscrit…"),
+                               lambda: self.mostra_aparicions(element))
+            menu.addAction(self._icona_menu("mencions"), _("Me&ncions…"), lambda: self.mostra_mencions(element))
+            menu.addAction(self._icona_menu("historic"), _("Obre l'&històric de versions…"),
+                           lambda: self.mostra_versions(element))
         # Crear
-        menu.addSeparator()
-        menu.addAction(self.accions["nou_capitol"])
+        self._separa(menu)
+        self._accio_al_menu(menu, self.accions["nou_capitol"], "nou_capitol")
         if isinstance(element, Capitol) and element in (self.projecte.capitols if self.projecte else []):
             menu.addAction(self.accions["escena_nova"])
-        menu.addAction(self.accions["nova_fitxa"])
+        self._accio_al_menu(menu, self.accions["nova_fitxa"], "nova_fitxa")
         if grup and self.projecte is not None:
             menu.addAction(_("Edita la plantilla ({})…").format(self.nom_plantilla(grup).lower()),
                            lambda: self.edita_plantilla(grup))
-        # Canviar i retirar
-        if element is not None and not element.nomes_lectura:
-            menu.addSeparator()
-            menu.addAction(self.accions["canvia_titol"])
+        # Canviar: d'una escena, només el lloc (el títol i la paperera serien del capítol sencer)
+        editable = element is not None and not element.nomes_lectura
+        if editable and (escena is None or isinstance(element, Capitol)):
+            self._separa(menu)
+            if escena is None:
+                self._accio_al_menu(menu, self.accions["canvia_titol"], "llapis")
             if isinstance(element, Capitol):
                 menu.addAction(self.accions["mou_amunt"])
                 menu.addAction(self.accions["mou_avall"])
-            menu.addSeparator()
+        # Treure'n una còpia: el document de la fila, no l'obert; el Manuscrit, compilar-lo
+        if grup == MANUSCRIT:
+            self._separa(menu)
+            menu.addAction(self.a_compila)
+        elif element is not None and not en_conflicte:
+            self._separa(menu)
+            menu.addAction(self._icona_menu("exporta"), _("E&xporta el document…"),
+                           lambda: self.exporta_document(element))
+        # Sistema
+        if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
+            # El document seleccionat o, des d'un grup, la seva carpeta.
+            lloc = element.cami if element is not None and element.cami.exists() else carpeta
+            md = element.cami if element is not None and element.cami.suffix.lower() == ".md" else None
+            self._menu_sistema(menu, lloc, carpeta, md, self.projecte.arrel, _("Des de la carpeta del &projecte"))
+        # Retirar
+        if editable and escena is None:
+            self._separa(menu)
             menu.addAction(self.accions["retira"])
-        elif isinstance(element, CopiaEnConflicte):
-            menu.addSeparator()
-            menu.addAction(self.a_retira_conflicte)
-        # Vista
-        menu.addSeparator()
-        menu.addAction(self.accions["plega_tot"])
-        menu.addAction(self.accions["desplega_tot"])
+        elif en_conflicte:
+            self._separa(menu)
+            self._accio_al_menu(menu, self.a_retira_conflicte, "retira")
+        # Vista: és de tot l'arbre, i només surt als grups
+        if item is None or item.parent() is None:
+            self._separa(menu)
+            menu.addAction(self.accions["plega_tot"])
+            menu.addAction(self.accions["desplega_tot"])
         return menu
+
+    @staticmethod
+    def _separa(menu: QMenu) -> None:
+        """Comença un grup del menú: un separador, si ja hi ha res."""
+        if (accions := menu.actions()) and not accions[-1].isSeparator():
+            menu.addSeparator()
+
+    @staticmethod
+    def _icona_menu(nom: str) -> QIcon:
+        """Una icona per a un menú, del color del text del tema."""
+        return icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText))
+
+    def _accio_al_menu(self, menu: QMenu, accio: QAction, icona: str) -> QAction:
+        """Una acció de la finestra, amb icona només en aquest menú: als de la barra de menús, les
+        de la barra d'eines hi van sense."""
+        drecera = accio.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+        a = menu.addAction(self._icona_menu(icona), accio.text() + (f"\t{drecera}" if drecera else ""), accio.trigger)
+        a.setEnabled(accio.isEnabled())
+        return a
+
+    def _menu_sistema(self, menu: QMenu, lloc: Path, carpeta: Path, md: Path | None, arrel: Path, text: str) -> None:
+        """El grup del sistema: el gestor de fitxers a `lloc`, el terminal a `carpeta` i, si és un
+        `.md`, copiar-ne el camí (`arrel` i `text`, com a `_menu_copia_cami`)."""
+        self._separa(menu)
+        menu.addAction(self._icona_menu("carpeta_oberta"), _("Mostra al &gestor de fitxers"),
+                       lambda: self.mostra_al_gestor(lloc))
+        menu.addAction(self._icona_menu("terminal"), _("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
+        if md is not None:
+            self._menu_copia_cami(menu, md, arrel, text)
 
     def _carpeta_del_projecte(self, element: Element | None, grup: str | None) -> Path | None:
         """On s'obre el terminal des de l'arbre del projecte: la carpeta del document, la del
@@ -6061,8 +6114,9 @@ class FinestraPrincipal(QMainWindow):
     def _menu_vault_diverses(self, menu: QMenu, entrades: list["vlt.Entrada"]) -> None:
         """El botó dret amb diverses entrades del vault triades: no és el menú de sempre, només
         moure-les juntes o retirar-les (§19)."""
-        menu.addAction(_("&Mou a…"), lambda: self.mou_seleccio_vault(entrades))
-        menu.addAction(_("Crea una &subcarpeta amb els elements…"), lambda: self.subcarpeta_amb(entrades))
+        menu.addAction(self._icona_menu("mou_a"), _("&Mou a…"), lambda: self.mou_seleccio_vault(entrades))
+        menu.addAction(self._icona_menu("carpeta_nova"), _("Crea una &subcarpeta amb els elements…"),
+                       lambda: self.subcarpeta_amb(entrades))
         menu.addSeparator()
         menu.addAction(self.accions["retira"].icon(), _("Mou a la pape&rera…"),
                        lambda: self.retira_diverses_del_vault(entrades))
@@ -6284,72 +6338,85 @@ class FinestraPrincipal(QMainWindow):
         return bool(moguts)
 
     def _menu_vault(self, menu: QMenu, entrada: "vlt.Entrada | None") -> None:
+        """El menú d'una entrada del vault o, sense, de l'arrel (Recerca): els mateixos grups, i
+        en el mateix ordre, que el del projecte (`menu_arbre`)."""
         te_vault = self.vault is not None and self.vault.is_dir()
+        arrel = entrada is None or entrada.cami == self.vault
+        nota = entrada is not None and not entrada.carpeta and entrada.tipus == vlt.NOTA
         # Obrir
-        if entrada is not None and not entrada.carpeta:
-            if entrada.tipus == vlt.NOTA:
-                menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
+        if nota:
+            menu.addAction(_("Obre a l'&editor"), lambda: self._obre_del_vault(entrada, activat=True))
+            menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
+            if self.projecte is not None:
+                # Les fitxes (o els capítols) que s'han fet amb aquesta nota (§22).
+                for e in portar.portades(self.projecte, entrada.cami.relative_to(self.vault).as_posix()):
+                    menu.addAction(_("Obre «{}», del projecte").format(e.titol.replace("&", "&&")),
+                                   lambda e=e: self._obre_portada(e))
+            if isinstance(self.element, vlt.NotaVault) and self.element.cami == entrada.cami:
+                self._accio_al_menu(menu, self.a_tanca_document, "tanca")
+        elif entrada is not None and not entrada.carpeta:
+            if entrada.tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (entrada.tipus == vlt.PDF and pdf_disponible()):
                 menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
-                if self.element is not None and isinstance(self.element, vlt.NotaVault) \
-                        and self.element.cami == entrada.cami:
-                    menu.addAction(self.a_tanca_document)
-                menu.addAction(_("E&xporta el document…"), lambda: self._exporta_del_vault(entrada))
-                if self.projecte is not None:
-                    menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(entrada.cami))
-                    # Les fitxes (o els capítols) que s'han fet amb aquesta nota (§22).
-                    for e in portar.portades(self.projecte, entrada.cami.relative_to(self.vault).as_posix()):
-                        menu.addAction(_("Obre «{}», del projecte").format(e.titol.replace("&", "&&")),
-                                       lambda e=e: self._obre_portada(e))
-                menu.addAction(_("Obre l'&històric de versions…"), lambda: self._versions_del_vault(entrada))
-            else:
-                if entrada.tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (entrada.tipus == vlt.PDF and pdf_disponible()):
-                    menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
-                if entrada.tipus != vlt.ALTRE or not vlt.es_executable(entrada.cami):
-                    menu.addAction(_("&Obre amb el programa del sistema"), lambda: self.obre_fora(entrada.cami))
+            if entrada.tipus != vlt.ALTRE or not vlt.es_executable(entrada.cami):
+                menu.addAction(self._icona_menu("obre_fora"), _("&Obre amb el programa del sistema"),
+                               lambda: self.obre_fora(entrada.cami))
+        # Consultar
+        if nota:
+            self._separa(menu)
+            if self.projecte is not None:
+                menu.addAction(self._icona_menu("mencions"), _("Me&ncions…"),
+                               lambda: self.mostra_mencions(entrada.cami))
+            menu.addAction(self._icona_menu("historic"), _("Obre l'&històric de versions…"),
+                           lambda: self._versions_del_vault(entrada))
+        # Crear
+        if te_vault:
+            self._separa(menu)
+            on = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
+            menu.addAction(self._icona_menu("nota_nova"), _("&Nota nova…"), lambda: self.nova_nota_vault(on))
+            self._menu_plantilles_vault(menu, on)
+            menu.addAction(self._icona_menu("carpeta_nova"), _("&Carpeta nova…"), lambda: self.nova_carpeta_vault(on))
+        # Canviar
+        if te_vault and not arrel:
+            self._separa(menu)
+            drecera = self.accions["canvia_titol"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+            menu.addAction(self._icona_menu("llapis"), _("Canvia el &nom…") + (f"\t{drecera}" if drecera else ""),
+                           lambda: self.canvia_nom_al_vault(entrada))
+            menu.addAction(self._icona_menu("mou_a"), _("&Mou a…"), lambda: self.mou_seleccio_vault([entrada]))
+            if entrada.carpeta and self.projecte is not None:
+                es_ara = entrada.cami == self.carpeta_plantilles_vault()
+                a = menu.addAction(_("Carpeta de p&lantilles"), lambda: self.posa_carpeta_plantilles(
+                    None if es_ara else entrada.cami))
+                a.setCheckable(True)
+                a.setChecked(es_ara)
+        # Treure'n una còpia
+        if nota:
+            self._separa(menu)
+            if te_vault and self.projecte is not None:
+                menu.addAction(self._icona_menu("porta"), _("&Porta al projecte…"),
+                               lambda: self.porta_al_projecte(entrada))
+            menu.addAction(self._icona_menu("exporta"), _("E&xporta el document…"),
+                           lambda: self._exporta_del_vault(entrada))
+        # Sistema
         if entrada is not None:
             carpeta = entrada.cami if entrada.carpeta else entrada.cami.parent
         else:
             carpeta = self.vault if te_vault else self._carpeta_del_projecte(None, VAULT_GRUP)
         if carpeta is not None:
-            lloc = entrada.cami if entrada is not None else carpeta
-            menu.addAction(_("Mostra al &gestor de fitxers"), lambda: self.mostra_al_gestor(lloc))
-            menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
-        if entrada is not None and entrada.tipus == vlt.NOTA:
-            self._menu_copia_cami(menu, entrada.cami, self.vault, _("Des de la carpeta del &vault"))
-        # Crear i canviar
-        if te_vault:
-            menu.addSeparator()
-            if entrada is not None and not entrada.carpeta and entrada.tipus == vlt.NOTA and self.projecte is not None:
-                menu.addAction(_("&Porta al projecte…"), lambda: self.porta_al_projecte(entrada))
-            on = self.vault if entrada is None else entrada.cami if entrada.carpeta else entrada.cami.parent
-            menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault(on))
-            self._menu_plantilles_vault(menu, on)
-            menu.addAction(_("&Carpeta nova…"), lambda: self.nova_carpeta_vault(on))
-            if entrada is not None and entrada.cami != self.vault:
-                drecera = self.accions["canvia_titol"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
-                menu.addAction(_("Canvia el &nom…") + (f"\t{drecera}" if drecera else ""),
-                               lambda: self.canvia_nom_al_vault(entrada))
-                menu.addAction(_("&Mou a…"), lambda: self.mou_seleccio_vault([entrada]))
+            self._menu_sistema(menu, entrada.cami if entrada is not None else carpeta, carpeta,
+                               entrada.cami if nota else None, self.vault, _("Des de la carpeta del &vault"))
         # Retirar
-        if entrada is not None and entrada.cami != self.vault:
-            menu.addSeparator()
+        if not arrel:
+            self._separa(menu)
             menu.addAction(self.accions["retira"].icon(), _("Mou a la pape&rera…"),
                            lambda: self.retira_del_vault(entrada))
-        # El vault del projecte
-        menu.addSeparator()
-        if te_vault and self.projecte is not None and entrada is not None and entrada.carpeta \
-                and entrada.cami != self.vault:
-            es_ara = entrada.cami == self.carpeta_plantilles_vault()
-            a = menu.addAction(_("Carpeta de p&lantilles"), lambda: self.posa_carpeta_plantilles(
-                None if es_ara else entrada.cami))
-            a.setCheckable(True)
-            a.setChecked(es_ara)
+            return
+        # Només a l'arrel: el vault del projecte i la vista, que és de tot l'arbre
+        self._separa(menu)
         menu.addAction(self.accions["vault_recerca"])
         menu.addAction(self.accions["nou_vault"])
         if self.vault is not None:
             menu.addAction(self.accions["treu_vault"])
-        # Vista
-        menu.addSeparator()
+        self._separa(menu)
         if te_vault:
             menu.addAction(self.a_tots_els_fitxers)
         menu.addAction(self.accions["plega_tot"])
@@ -6358,7 +6425,7 @@ class FinestraPrincipal(QMainWindow):
     def _menu_copia_cami(self, menu: QMenu, cami: Path, arrel: Path, text: str) -> None:
         """El submenú *Copia el camí* d'un `.md`: relatiu a `arrel` (amb `/`; `text` és el nom de
         l'entrada) o sencer, com l'escriu el sistema."""
-        submenu = menu.addMenu(_("C&opia el camí"))
+        submenu = menu.addMenu(self._icona_menu("copia"), _("C&opia el camí"))
         submenu.addAction(text, lambda: self.copia_cami(vlt.relatiu_o_cami(arrel, cami)))
         submenu.addAction(_("Des de l'arrel del &sistema"), lambda: self.copia_cami(str(cami.absolute())))
 

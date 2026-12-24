@@ -4451,21 +4451,21 @@ msgid "Obre l'&històric de versions…"
 msgstr "Abrir el &historial de versiones…"
 
 #: noto/ui/finestra.py
-msgid "Mostra al &gestor de fitxers"
-msgstr "Mostrar en el &gestor de archivos"
-
-#: noto/ui/finestra.py
-msgid "Obre un &terminal aquí"
-msgstr "Abrir un &terminal aquí"
+#, python-brace-format
+msgid "Edita la plantilla ({})…"
+msgstr "Editar la plantilla ({})…"
 
 #: noto/ui/finestra.py
 msgid "Des de la carpeta del &projecte"
 msgstr "Desde la carpeta del &proyecto"
 
 #: noto/ui/finestra.py
-#, python-brace-format
-msgid "Edita la plantilla ({})…"
-msgstr "Editar la plantilla ({})…"
+msgid "Mostra al &gestor de fitxers"
+msgstr "Mostrar en el &gestor de archivos"
+
+#: noto/ui/finestra.py
+msgid "Obre un &terminal aquí"
+msgstr "Abrir un &terminal aquí"
 
 #: noto/ui/finestra.py
 msgid "&Mou a…"
@@ -4577,14 +4577,6 @@ msgid "&Obre amb el programa del sistema"
 msgstr "&Abrir con el programa del sistema"
 
 #: noto/ui/finestra.py
-msgid "Des de la carpeta del &vault"
-msgstr "Desde la carpeta del &vault"
-
-#: noto/ui/finestra.py
-msgid "&Porta al projecte…"
-msgstr "&Llevar al proyecto…"
-
-#: noto/ui/finestra.py
 msgid "&Carpeta nova…"
 msgstr "&Carpeta nueva…"
 
@@ -4595,6 +4587,14 @@ msgstr "Cambiar el &nombre…"
 #: noto/ui/finestra.py
 msgid "Carpeta de p&lantilles"
 msgstr "Carpeta de p&lantillas"
+
+#: noto/ui/finestra.py
+msgid "&Porta al projecte…"
+msgstr "&Llevar al proyecto…"
+
+#: noto/ui/finestra.py
+msgid "Des de la carpeta del &vault"
+msgstr "Desde la carpeta del &vault"
 
 #: noto/ui/finestra.py
 msgid "C&opia el camí"

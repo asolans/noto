@@ -3247,6 +3247,7 @@ class CompilacioUI(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit())
         accions = self.f.menu_arbre().actions()
         self.assertIn(self.f.a_compila, accions)
+        self.assertNotIn("&Veure", [a.text() for a in accions])
         self.assertNotIn("E&xporta el document…", [a.text() for a in accions])
 
     def test_exporta_una_fitxa(self):
@@ -8354,7 +8355,7 @@ class GestioDelVault(BaseFinestra):
     def accio_del_menu(self, relatiu, text):
         self.f.arbre.setCurrentItem(self.item(relatiu) if relatiu else self.grup())
         menu = self.f.menu_arbre()
-        return next(a for a in menu.actions() if a.text() == text)
+        return next(a for a in menu.actions() if a.text().split("\t")[0] == text)
 
     def grup(self):
         from noto.ui.arbre import ROL_GRUP
@@ -8367,30 +8368,86 @@ class GestioDelVault(BaseFinestra):
         return ["—" if a.isSeparator() else a.text().split("\t")[0] for a in menu.actions()]
 
     def test_el_menu_va_per_conceptes(self):
+        n = {id_: a.text() for id_, a in self.f.accions.items()}
+        sistema = ["Mostra al &gestor de fitxers", "Obre un &terminal aquí"]
+        crear = ["&Nota nova…", "Nota nova des de &plantilla", "&Carpeta nova…"]
+        vista = [n["plega_tot"], n["desplega_tot"]]
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Obre a l'&editor", "&Veure", "E&xporta el document…", "Me&ncions…", "Obre l'&històric de versions…", "Mostra al &gestor de fitxers",
-            "Obre un &terminal aquí", "C&opia el camí", "—",
-            "&Porta al projecte…", "&Nota nova…", "Nota nova des de &plantilla", "&Carpeta nova…",
-            "Canvia el &nom…", "&Mou a…", "—",
-            "Mou a la pape&rera…", "—",
-            self.f.accions["vault_recerca"].text(), self.f.accions["nou_vault"].text(),
-            self.f.accions["treu_vault"].text(), "—",
-            self.f.accions["tots_els_fitxers"].text(),
-            self.f.accions["plega_tot"].text(), self.f.accions["desplega_tot"].text()])
-        self.f.arbre.setCurrentItem(self.grup())  # l'arrel: no es canvia el nom ni es retira
-        self.assertEqual(self.textos(self.f.menu_arbre())[:6], [
-            "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—", "&Nota nova…",
-            "Nota nova des de &plantilla", "&Carpeta nova…"])
-        # Al projecte, el mateix ordre: obrir, crear, canviar, retirar i la vista.
-        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
-        n = self.f.accions
+            "Obre a l'&editor", "&Veure", "—", "Me&ncions…", "Obre l'&històric de versions…", "—",
+            *crear, "—", "Canvia el &nom…", "&Mou a…", "—",
+            "&Porta al projecte…", "E&xporta el document…", "—", *sistema, "C&opia el camí", "—",
+            "Mou a la pape&rera…"])
+        self.f.arbre.setCurrentItem(self.item("Fonts"))
+        self.assertEqual(self.textos(self.f.menu_arbre()), [
+            *crear, "—", "Canvia el &nom…", "&Mou a…", "Carpeta de p&lantilles", "—", *sistema, "—",
+            "Mou a la pape&rera…"])
+        # L'arrel no canvia de nom ni es retira, i és l'única que té el vault del projecte i la vista.
+        self.f.arbre.setCurrentItem(self.grup())
+        self.assertEqual(self.textos(self.f.menu_arbre()), [
+            *crear, "—", *sistema, "—", n["vault_recerca"], n["nou_vault"], n["treu_vault"], "—",
+            n["tots_els_fitxers"], *vista])
+        # Al projecte, el mateix ordre.
+        manuscrit = self.f.arbre.manuscrit()
+        self.f.arbre.setCurrentItem(manuscrit.child(0))
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
-            "&Veure", self.f.a_tanca_document.text(), "E&xporta el document…", "Me&ncions…", "Obre l'&històric de versions…", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "C&opia el camí", "—",
-            n["nou_capitol"].text(), n["escena_nova"].text(), n["nova_fitxa"].text(), "—",
-            n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
-            n["retira"].text(), "—",
-            n["plega_tot"].text(), n["desplega_tot"].text()])
+            "&Veure", n["tanca_document"], "—", "Me&ncions…", "Obre l'&històric de versions…", "—",
+            n["nou_capitol"], n["escena_nova"], n["nova_fitxa"], "—",
+            n["canvia_titol"], n["mou_amunt"], n["mou_avall"], "—", "E&xporta el document…", "—",
+            *sistema, "C&opia el camí", "—", n["retira"]])
+        # Un grup no ofereix res del document obert.
+        self.assertIsNotNone(self.f.element)
+        self.f.arbre.setCurrentItem(manuscrit)
+        textos = self.textos(self.f.menu_arbre())
+        self.assertTrue(textos[2].startswith("Edita la plantilla"))
+        self.assertEqual(textos[:2] + textos[3:], [
+            n["nou_capitol"], n["nova_fitxa"], "—", n["compila"], "—", *sistema, "—", *vista])
+
+    def test_el_menu_d_una_escena(self):
+        """El títol i la paperera serien del capítol sencer: des d'una escena no hi són."""
+        manuscrit = self.f.arbre.manuscrit()
+        escena = next(c.child(0) for c in map(manuscrit.child, range(manuscrit.childCount())) if c.childCount())
+        self.f.arbre.setCurrentItem(escena)
+        textos, n = self.textos(self.f.menu_arbre()), self.f.accions
+        self.assertNotIn(n["canvia_titol"].text(), textos)
+        self.assertNotIn(n["retira"].text(), textos)
+        self.assertIn(n["mou_amunt"].text(), textos)
+
+    def test_icones_del_menu(self):
+        def amb_icona(item):
+            self.f.arbre.setCurrentItem(item)
+            return {a.text().split("\t")[0] for a in self.f.menu_arbre().actions() if not a.icon().isNull()}
+
+        n = self.f.accions
+        nota = amb_icona(self.item("Fonts/Llibre.md"))
+        self.assertLessEqual({"&Veure", "Me&ncions…", "Obre l'&històric de versions…", "&Nota nova…", "&Carpeta nova…",
+                              "Canvia el &nom…", "&Mou a…", "&Porta al projecte…", "E&xporta el document…",
+                              "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "C&opia el camí",
+                              "Mou a la pape&rera…"}, nota)
+        self.assertNotIn("Obre a l'&editor", nota)
+        self.assertIn("&Obre amb el programa del sistema", amb_icona(self.item("Fonts/Article.pdf")))
+        capitol = amb_icona(self.f.arbre.manuscrit().child(0))
+        self.assertLessEqual({n[a].text() for a in ("tanca_document", "nou_capitol", "nova_fitxa", "canvia_titol",
+                                                    "retira")}, capitol)
+        self.assertFalse(n["nou_capitol"].isIconVisibleInMenu())  # al menú Projecte, sense
+
+    def test_el_menu_de_l_arbre_amb_l_outliner(self):
+        """Amb l'outliner a la vista, les accions del menú van sobre la fila de l'arbre."""
+        capitols = self.f.projecte.capitols
+        self.f.mostra_outliner(True)
+        self.f.outliner.selecciona(capitols[0], None)
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(1))
+        self.assertIs(self.f._element_seleccionat(), capitols[0])
+        vistos = []
+
+        class Menu:
+            def exec(_, _posicio):
+                vistos.append((self.f._element_seleccionat(), self.f._escena_seleccionada()))
+
+        self.f.menu_arbre = Menu
+        self.f._menu_arbre(None)
+        self.assertEqual(vistos, [(capitols[1], (capitols[1], None))])
+        self.assertIs(self.f._element_seleccionat(), capitols[0])
 
     def test_copia_el_cami(self):
         def copia(text):
@@ -8414,20 +8471,21 @@ class GestioDelVault(BaseFinestra):
             self.assertNotIn("C&opia el camí", self.textos(self.f.menu_arbre()))
 
     def test_tanca_al_menu_de_l_arbre(self):
-        tanca = self.f.a_tanca_document
+        tanca = self.f.a_tanca_document.text()
+        hi_ha = lambda: self.textos(self.f.menu_arbre())  # noqa: E731
         self.f.obre_element(self.f.projecte.capitols[0])
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(1))  # un altre capítol: no
-        self.assertNotIn(tanca, self.f.menu_arbre().actions())
+        self.assertNotIn(tanca, hi_ha())
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))  # el document obert
-        self.assertEqual(self.textos(self.f.menu_arbre())[:2], ["&Veure", tanca.text()])
+        self.assertEqual(hi_ha()[:2], ["&Veure", tanca])
         self.accio_del_menu("Fonts/Llibre.md", "Obre a l'&editor").trigger()  # una nota del vault oberta
-        self.assertIn(tanca, self.f.menu_arbre().actions())
+        self.assertIn(tanca, hi_ha())
         self.f.arbre.setCurrentItem(self.item("Fonts"))
-        self.assertNotIn(tanca, self.f.menu_arbre().actions())
-        self.accio_del_menu("Fonts/Llibre.md", tanca.text()).trigger()
+        self.assertNotIn(tanca, hi_ha())
+        self.accio_del_menu("Fonts/Llibre.md", tanca).trigger()
         self.assertIsNone(self.f.element)
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
-        self.assertNotIn(tanca, self.f.menu_arbre().actions())
+        self.assertNotIn(tanca, hi_ha())
 
     def test_obre_un_terminal_aqui(self):
         oberts = []
