@@ -580,6 +580,8 @@ class VisorPagines(QWidget):
         # On s'ha de tornar (pàgina, fracció dins de la pàgina) quan el visor es vegi i tingui
         # la mida bona: amagat, el desplaçament no hi arriba (`restaura`).
         self._pendent: tuple[int, float] | None = None
+        # On s'anava i fins on s'ha arribat, si la barra encara tenia un màxim massa petit.
+        self._curt: tuple[int, int] | None = None
         # El text que s'ha de fer visible quan s'arribi al `_pendent` (`ves_al_text`).
         self._mostra_pendent: tuple[int, int, int] | None = None
         # La selecció de text: d'on s'ha començat a on s'és, (pàgina, posició) cadascun.
@@ -651,6 +653,7 @@ class VisorPagines(QWidget):
         self.contingut.setBackgroundRole(QPalette.ColorRole.Mid)
         self.desplacament.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.desplacament.verticalScrollBar().valueChanged.connect(self._desplacat)
+        self.desplacament.verticalScrollBar().rangeChanged.connect(lambda *_r: self._acaba_d_arribar())
         self.desplacament.horizontalScrollBar().valueChanged.connect(lambda _v: self._pinta_visibles())
         self.desplacament.viewport().installEventFilter(self)
 
@@ -771,7 +774,10 @@ class VisorPagines(QWidget):
         fracció del document: amb pàgines de mides diferents, o en canviar l'alçada de la
         vista, se n'aniria a una altra)."""
         if self._pendent is None and self._dalts:
-            self._pendent = self.posicio()
+            if self._curt is not None and self._curt[1] == self.desplacament.verticalScrollBar().value():
+                self._pendent = self._lloc(self._curt[0])  # on s'anava, no fins on s'ha pogut arribar
+            else:
+                self._pendent = self.posicio()
         self._maqueta()
         self._aplica_pendent()
 
@@ -792,6 +798,7 @@ class VisorPagines(QWidget):
         """La mida de cada pàgina amb el zoom d'ara; les imatges es tornen a pintar."""
         self._amplades, self._dalts, self._baixos = [], [], []
         self._demanada = None
+        self._curt = None
         self._ressalts.clear()  # amb el zoom d'abans
         for i in self._pintades:
             self._pagines[i].clear()
@@ -928,7 +935,10 @@ class VisorPagines(QWidget):
             return self._pendent  # encara no s'hi ha pogut anar
         if not self._dalts:
             return 0, 0.0
-        dalt = self.desplacament.verticalScrollBar().value()
+        return self._lloc(self.desplacament.verticalScrollBar().value())
+
+    def _lloc(self, dalt: int) -> tuple[int, float]:
+        """La pàgina i la part que se n'ha passat, amb `dalt` a dalt del panell."""
         i = max(0, bisect_right(self._dalts, dalt) - 1)
         alcada = max(1, self._baixos[i] - self._dalts[i])
         return i, max(-1.0, min(1.0, (dalt - self._dalts[i]) / alcada))
@@ -965,6 +975,7 @@ class VisorPagines(QWidget):
         barra = self.desplacament.verticalScrollBar()
         valor = round(self._dalts[i] + dins * (self._baixos[i] - self._dalts[i]))
         barra.setValue(valor)
+        self._curt = (valor, barra.value()) if barra.value() < valor else None
         if self.desplacament.isVisible() and (barra.value() == valor or barra.maximum() > 0):
             self._pendent = None  # s'hi ha arribat (o tan avall com es pot)
             if self._mostra_pendent is not None:  # l'àncora d'un enllaç (`ves_al_text`)
@@ -972,6 +983,19 @@ class VisorPagines(QWidget):
                 self._fes_visible(*mostra)
         self._pinta_visibles()
         self._actualitza_barra()
+
+    def _acaba_d_arribar(self) -> None:
+        """La barra ha canviat de mida. Si en anar a un lloc encara tenia la d'abans i s'hi ha quedat
+        curt (a la darrera pàgina), s'hi acaba d'arribar, si ningú no s'ha mogut mentrestant."""
+        if self._curt is None:
+            return
+        valor, arribat = self._curt
+        barra = self.desplacament.verticalScrollBar()
+        if barra.value() != arribat:
+            self._curt = None
+            return
+        barra.setValue(valor)
+        self._curt = (valor, barra.value()) if barra.value() < valor else None
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

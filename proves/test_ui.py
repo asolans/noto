@@ -7015,6 +7015,36 @@ class VisorAlPanell(BaseFinestra):
         self.assertTrue(segueix("[[Real.pdf#page=2]]"))
         self.assertEqual(self.oberts, [self.vault / "Fonts/Real.pdf"])
 
+    @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+    def test_darrera_pagina_amb_la_barra_encara_curta(self):
+        """Si la barra encara té el màxim d'abans, no es queda curt: hi arriba quan creix."""
+        escriu_pdf(self.vault / "Fonts/Llarg.pdf", 12)
+        self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llarg.pdf"))
+        QTest.qWait(300)  # maquetat
+        v = self.f.consulta.visor
+        barra = v.desplacament.verticalScrollBar()
+        maxim = barra.maximum()
+
+        def curta():
+            barra.setMaximum(maxim - 250)
+            with mock.patch.object(v.contingut, "adjustSize"):
+                v._pendent = (11, 0.0)
+                v._aplica_pendent()
+            self.assertEqual(barra.value(), maxim - 250)
+
+        curta()
+        barra.setMaximum(maxim)
+        self.assertEqual(barra.value(), maxim)
+        curta()
+        v._remaqueta()  # les pàgines es recol·loquen abans que la barra creixi
+        barra.setMaximum(maxim)
+        self.assertEqual(barra.value(), maxim)
+        curta()
+        v.ves_a_pagina(3)  # mentrestant s'ha anat a un altre lloc: s'hi queda
+        on = barra.value()
+        barra.setMaximum(maxim)
+        self.assertEqual(barra.value(), on)
+
     def obre_pdf_amb_text(self):
         escriu_pdf_amb_text(self.vault / "Fonts/Text.pdf",
                             [["Primera linia de text", "segona amb para-", "ula partida"], ["Altra pagina"]])
