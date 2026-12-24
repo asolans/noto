@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from unittest import mock
 
 try:
@@ -4380,6 +4381,74 @@ class Instantanies(BaseFinestra):
         self.assertIs(d.triada, vs[0])
         buit = DialegVersions("x", [], 0)
         self.assertFalse(buit.b_recupera.isEnabled())
+        self.assertFalse(buit.pestanyes.isTabEnabled(1))
+
+    def test_el_dialeg_ensenya_els_canvis(self):
+        from noto.nucli import versions
+        from noto.ui.versions import DialegVersions
+
+        cap = "---\nid: {}\n---\n"
+        relatiu = "notes/prova.md"
+        for hora, text in ((9, cap.format("a1111111") + "Un dos tres.\n\nQuatre.\n"),
+                           (10, cap.format("b2222222") + "Un dos sis tres.\n\nCinc, quatre.\n")):
+            versions.desa(self.projecte, relatiu, text.encode(), datetime(2026, 12, 1, hora))
+        d = DialegVersions("x", versions.versions(self.projecte, relatiu), 0,
+                           actual=cap.format("b2222222") + "Un dos sis tres.\r\n\r\nCinc, quatre.\r\n")
+        self.assertEqual(d.canvis.text.toPlainText(), "")  # no es compara fins que es demana
+        d.pestanyes.setCurrentWidget(d.canvis)
+        self.assertEqual(d.canvis.llocs, [])  # la darrera és igual que ara (els salts no compten)
+        self.assertIn("igual", d.canvis.quants.text())
+        d.llista.setCurrentRow(1)
+        self.assertEqual(len(d.canvis.llocs), 2)  # l'`id:` no hi surt: en recuperar-la, no canvia
+        self.assertIn("Un dos sis tres.", d.canvis.text.toPlainText())
+        cursor = d.canvis.text.textCursor()
+        self.assertEqual(cursor.position(), d.canvis.llocs[0])
+        cursor.movePosition(QTextCursor.MoveOperation.Right)
+        cursor.movePosition(QTextCursor.MoveOperation.Right)
+        self.assertTrue(cursor.charFormat().fontUnderline())
+        self.assertFalse(d.canvis.b_anterior.isEnabled())
+        d.canvis.b_seguent.click()
+        self.assertEqual(d.canvis.actual, 1)
+        marques = d.canvis.text.extraSelections()  # amb nom: el cursor és d'elles
+        self.assertIn("Cinc", marques[0].cursor.selectedText())
+        self.assertFalse(d.canvis.b_seguent.isEnabled())
+
+    def accio_historic(self):
+        return next((a for a in self.f.menu_arbre().actions() if a.text() == "Obre l'&històric de versions…"), None)
+
+    def test_des_de_l_arbre_sense_obrir_el_document(self):
+        from noto.nucli import versions
+
+        altre = self.capitol("30-consectetur.md")
+        original = altre.cami.read_text(encoding="utf-8")
+        versions.desa(self.projecte, altre.relatiu, original.encode("utf-8"), datetime(2026, 12, 1, 9))
+        altre.cami.write_text(original + "\nAfegit fora.\n", encoding="utf-8", newline="")
+        self.f.arbre.setCurrentItem(self.f._items[id(altre)])
+        self.f.obre_element(self.lorem)
+        self.f.arbre.blockSignals(True)
+        self.f.arbre.setCurrentItem(self.f._items[id(altre)])
+        self.f.arbre.blockSignals(False)
+        vistos = []
+
+        def mira(dialeg):
+            vistos.append(dialeg)
+            return None
+
+        self.f.demana_versio = mira
+        self.accio_historic().trigger()
+        self.assertIs(self.f.element, self.lorem)  # mirar-les no canvia l'editor
+        self.assertIn("consectetur", vistos[0].windowTitle())
+        self.assertIn("Afegit fora.", vistos[0].actual)  # el que hi ha al disc
+        self.f.demana_versio = lambda d: d.versions[-1]
+        self.accio_historic().trigger()
+        self.assertIs(self.f.element, altre)
+        self.assertEqual(altre.cami.read_text(encoding="utf-8"), original)
+        self.assertTrue(any("Afegit fora." in p.read_text(encoding="utf-8")
+                            for p in versions.llista(self.projecte, altre.relatiu)))
+
+    def test_nomes_sobre_un_document(self):
+        self.f.arbre.setCurrentItem(self.f._items[id(self.lorem)].parent())
+        self.assertIsNone(self.accio_historic())
 
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
@@ -5703,6 +5772,31 @@ class VaultDeRecerca(BaseVault):
         # Es pot llegir com a instantània des de Noto.
         self.assertIsNotNone(self.f.desa_instantania())
         self.assertIs(self.f.element, nota)
+
+    def test_historic_de_versions_d_una_nota_des_de_l_arbre(self):
+        from noto.nucli import vault as vlt
+        from noto.nucli import versions
+
+        self.tria()
+        obert = self.f.element
+        entrada = next(e for e in vlt.llista(self.vault) if e.cami.name == "Idea.md")
+        original = entrada.cami.read_text(encoding="utf-8")
+        versions.desa(self.vault, "Idea.md", original.encode("utf-8"), datetime(2026, 12, 1, 9))
+        entrada.cami.write_text(original + "\nMés text.\n", encoding="utf-8", newline="")
+
+        def accio():
+            menu = QMenu(self.f)
+            self.f._menu_vault(menu, entrada)
+            return next(a for a in menu.actions() if a.text() == "Obre l'&històric de versions…")
+
+        self.f.demana_versio = lambda d: None
+        accio().trigger()
+        self.assertIs(self.f.element, obert)
+        self.f.demana_versio = lambda d: d.versions[-1]
+        accio().trigger()
+        self.assertEqual(self.f.element.cami, entrada.cami)
+        self.assertEqual(entrada.cami.read_text(encoding="utf-8"), original)
+        self.assertEqual(len(versions.llista(self.vault, "Idea.md")), 2)  # la d'abans de recuperar
 
     def test_la_nota_no_compta_al_manuscrit(self):
         total = self.f.projecte.paraules
@@ -8248,8 +8342,8 @@ class GestioDelVault(BaseFinestra):
     def test_el_menu_va_per_conceptes(self):
         self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
-            "Obre a l'&editor", "&Veure", "E&xporta el document…", "Me&ncions…", "Mostra al &gestor de fitxers",
-            "Obre un &terminal aquí", "—",
+            "Obre a l'&editor", "&Veure", "E&xporta el document…", "Me&ncions…", "Obre l'&històric de versions…", "Mostra al &gestor de fitxers",
+            "Obre un &terminal aquí", "C&opia el camí", "—",
             "&Porta al projecte…", "&Nota nova…", "Nota nova des de &plantilla", "&Carpeta nova…",
             "Canvia el &nom…", "&Mou a…", "—",
             "Mou a la pape&rera…", "—",
@@ -8265,11 +8359,32 @@ class GestioDelVault(BaseFinestra):
         self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
         n = self.f.accions
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
-            "&Veure", self.f.a_tanca_document.text(), "E&xporta el document…", "Me&ncions…", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "—",
+            "&Veure", self.f.a_tanca_document.text(), "E&xporta el document…", "Me&ncions…", "Obre l'&històric de versions…", "Mostra al &gestor de fitxers", "Obre un &terminal aquí", "C&opia el camí", "—",
             n["nou_capitol"].text(), n["escena_nova"].text(), n["nova_fitxa"].text(), "—",
             n["canvia_titol"].text(), n["mou_amunt"].text(), n["mou_avall"].text(), "—",
             n["retira"].text(), "—",
             n["plega_tot"].text(), n["desplega_tot"].text()])
+
+    def test_copia_el_cami(self):
+        def copia(text):
+            menu = self.f.menu_arbre()
+            submenu = submenus(menu)[next(a for a in menu.actions() if a.text() == "C&opia el camí")]
+            next(a for a in submenu.actions() if a.text() == text).trigger()
+            return QApplication.clipboard().text()
+
+        nota = self.vault / "Fonts/Llibre.md"
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))
+        self.assertEqual(copia("Des de la carpeta del &vault"), "Fonts/Llibre.md")
+        self.assertEqual(copia("Des de l'arrel del &sistema"), str(nota))
+        self.assertIn(str(nota), self.f.statusBar().currentMessage())
+        capitol = self.f.projecte.capitols[0]
+        self.f.arbre.setCurrentItem(self.f.arbre.manuscrit().child(0))
+        self.assertEqual(copia("Des de la carpeta del &projecte"),
+                         capitol.cami.relative_to(self.f.projecte.arrel).as_posix())
+        self.assertEqual(copia("Des de l'arrel del &sistema"), str(capitol.cami))
+        for item in (self.item("Fonts"), self.item("Fonts/Article.pdf"), self.grup(), self.f.arbre.manuscrit()):
+            self.f.arbre.setCurrentItem(item)  # només els .md
+            self.assertNotIn("C&opia el camí", self.textos(self.f.menu_arbre()))
 
     def test_tanca_al_menu_de_l_arbre(self):
         tanca = self.f.a_tanca_document

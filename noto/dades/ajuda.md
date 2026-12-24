@@ -660,6 +660,8 @@ que també es pot obrir amb Obsidian, amb una `Inbox` per a les notes noves i un
 una còpia, i no canvien quan s'actualitza Noto.
 *Projecte → Deixa de fer servir el vault* torna a mostrar la carpeta del projecte.
 *Obre un terminal aquí* (botó dret, també als capítols i les fitxes) obre el terminal a la carpeta del document.
+*Copia el camí* (botó dret sobre un fitxer `.md`) el posa al porta-retalls: des de la carpeta del vault
+(o del projecte, als capítols i les fitxes) o des de l'arrel del sistema.
 
 Amb text seleccionat (a l'editor, al panell de consulta o en un PDF), el botó dret porta
 *Cerca a Internet*: tria un cercador i el text s'hi cerca amb el navegador. Els cercadors es
@@ -858,6 +860,12 @@ amb el document sobre el qual es fa clic (sobre el Manuscrit, *Compila el manusc
 Fitxer → *Desa una instantània* (Ctrl+Alt+S) guarda una còpia del capítol o la fitxa a
 `.versions/`, i *Versions anteriors…* (Ctrl+Alt+V) les mostra amb la data, les paraules i el
 text, per recuperar-ne una (abans se'n desa una de l'estat d'ara, i es pot desfer amb Ctrl+Z).
+La pestanya *Canvis fins ara* compara la versió amb el document d'ara, paraula per paraula:
+ratllat, el que s'ha tret des d'aleshores; subratllat, el que s'ha afegit. Les fletxes van d'un
+canvi a l'altre. El botó dret sobre un document de l'arbre o una nota de la recerca → *Obre
+l'històric de versions…* ho mostra sense obrir-lo a l'editor; només s'obre si se'n recupera una.
+Les versions van amb el nom del fitxer: en moure una nota del vault, canviar-ne el nom o
+reordenar els capítols, l'històric torna a començar (les d'abans es queden a `.versions/`).
 Són les mateixes instantànies que fa i llegeix Fàbula. Se'n guarden 20 de cada document; les
 més antigues van a `.paperera/`.
 

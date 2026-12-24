@@ -4443,12 +4443,20 @@ msgid "Me&ncions…"
 msgstr "Me&nciones…"
 
 #: noto/ui/finestra.py
+msgid "Obre l'&històric de versions…"
+msgstr "Abrir el &historial de versiones…"
+
+#: noto/ui/finestra.py
 msgid "Mostra al &gestor de fitxers"
 msgstr "Mostrar en el &gestor de archivos"
 
 #: noto/ui/finestra.py
 msgid "Obre un &terminal aquí"
 msgstr "Abrir un &terminal aquí"
+
+#: noto/ui/finestra.py
+msgid "Des de la carpeta del &projecte"
+msgstr "Desde la carpeta del &proyecto"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -4565,6 +4573,10 @@ msgid "&Obre amb el programa del sistema"
 msgstr "&Abrir con el programa del sistema"
 
 #: noto/ui/finestra.py
+msgid "Des de la carpeta del &vault"
+msgstr "Desde la carpeta del &vault"
+
+#: noto/ui/finestra.py
 msgid "&Porta al projecte…"
 msgstr "&Llevar al proyecto…"
 
@@ -4579,6 +4591,19 @@ msgstr "Cambiar el &nombre…"
 #: noto/ui/finestra.py
 msgid "Carpeta de p&lantilles"
 msgstr "Carpeta de p&lantillas"
+
+#: noto/ui/finestra.py
+msgid "C&opia el camí"
+msgstr "C&opiar la ruta"
+
+#: noto/ui/finestra.py
+msgid "Des de l'arrel del &sistema"
+msgstr "Desde la raíz del &sistema"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha copiat el camí: {}"
+msgstr "Se ha copiado la ruta: {}"
 
 #: noto/ui/finestra.py
 msgid "No s'ha pogut obrir el gestor de fitxers"
@@ -6487,6 +6512,23 @@ msgid "avui a les {}"
 msgstr "hoy a las {}"
 
 #: noto/ui/versions.py
+msgid "El canvi anterior"
+msgstr "El cambio anterior"
+
+#: noto/ui/versions.py
+msgid "El canvi següent"
+msgstr "El cambio siguiente"
+
+#: noto/ui/versions.py
+#, python-brace-format
+msgid "Canvi {} de {}: ratllat, el que s'ha tret des d'aleshores; subratllat, el que s'ha afegit."
+msgstr "Cambio {} de {}: tachado, lo que se ha quitado desde entonces; subrayado, lo que se ha añadido."
+
+#: noto/ui/versions.py
+msgid "És igual que el document d'ara."
+msgstr "Es igual que el documento actual."
+
+#: noto/ui/versions.py
 #, python-brace-format
 msgid "Versions de «{}»"
 msgstr "Versiones de «{}»"
@@ -6494,6 +6536,14 @@ msgstr "Versiones de «{}»"
 #: noto/ui/versions.py
 msgid "(les mateixes)"
 msgstr "(las mismas)"
+
+#: noto/ui/versions.py
+msgid "&Text"
+msgstr "&Texto"
+
+#: noto/ui/versions.py
+msgid "&Canvis fins ara"
+msgstr "&Cambios hasta ahora"
 
 #: noto/ui/versions.py
 msgid "Instantànies desades a .versions/, les mateixes que fa Fàbula. En recuperar-ne una, abans es desa una instantània del document tal com és ara, i es pot desfer amb Ctrl+Z."

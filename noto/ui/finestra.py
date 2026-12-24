@@ -75,6 +75,7 @@ from ..nucli.preparat import Preparats
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
 from ..nucli.document import Document
+from ..nucli.recompte import compta
 from ..nucli.escenes import analitza
 from ..nucli.fitxer import ConflicteExtern
 from ..nucli.fitxer import codifica as fitxer_codifica
@@ -5233,19 +5234,34 @@ class FinestraPrincipal(QMainWindow):
         """Mostra les versions i torna la triada (a part, perquè les proves la puguin triar)."""
         return dialeg.triada if dialeg.exec() == QDialog.DialogCode.Accepted else None
 
-    def mostra_versions(self) -> bool:
-        """Ctrl+Alt+V: les instantànies del document obert; se'n pot recuperar una."""
-        if not self._te_versions():
-            return False
-        e = self.element
-        llista = versions.versions(e.arrel, e.relatiu)
-        if self.editor.document().isModified():
-            self._sincronitza_model()
-        dialeg = DialegVersions(e.titol, llista, e.paraules, self.editor.font(), self)
+    def mostra_versions(self, element: Element | None = None) -> bool:
+        """Ctrl+Alt+V: les instantànies del document obert; se'n pot recuperar una. Amb `element`
+        (botó dret de l'arbre), les seves: només s'obre a l'editor si se'n recupera una."""
+        if element is None or element is self.element:
+            if not self._te_versions():
+                return False
+            e, actual = self.element, self.editor.text_cru()
+        else:
+            e = element
+            try:
+                actual = fitxer.llegeix(e.cami).text
+            except (OSError, UnicodeDecodeError) as err:
+                QMessageBox.warning(self, _("No s'ha pogut obrir"), f"{e.relatiu}: {err}")
+                return False
+        dialeg = DialegVersions(e.titol, versions.versions(e.arrel, e.relatiu), compta(Document.de_text(actual).cos),
+                                self.editor.font(), self, actual=actual)
         triada = self.demana_versio(dialeg)
         if triada is None:
             return False
+        if e is not self.element:
+            self.mostra_editor()
+            if not self.obre_element(e):
+                return False
         return self.recupera_versio(triada)
+
+    def _versions_del_vault(self, entrada: "vlt.Entrada") -> bool:
+        nota = self.nota_del_vault(entrada.cami)
+        return nota is not None and self.mostra_versions(nota)
 
     def recupera_versio(self, versio: versions.Versio) -> bool:
         """Posa la versió a l'editor (amb l'id d'ara) i desa; abans, una instantània de l'estat
@@ -5992,11 +6008,14 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(_("On &surt al manuscrit…"), lambda: self.mostra_aparicions(element))
         if element is not None and not grup and not isinstance(element, CopiaEnConflicte):
             menu.addAction(_("Me&ncions…"), lambda: self.mostra_mencions(element))
+            menu.addAction(_("Obre l'&històric de versions…"), lambda: self.mostra_versions(element))
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
             # El document seleccionat o, des d'un grup, la seva carpeta.
             lloc = element.cami if element is not None and not grup and element.cami.exists() else carpeta
             menu.addAction(_("Mostra al &gestor de fitxers"), lambda: self.mostra_al_gestor(lloc))
             menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
+        if element is not None and not grup and element.cami.suffix.lower() == ".md":
+            self._menu_copia_cami(menu, element.cami, self.projecte.arrel, _("Des de la carpeta del &projecte"))
         # Crear
         menu.addSeparator()
         menu.addAction(self.accions["nou_capitol"])
@@ -6277,6 +6296,7 @@ class FinestraPrincipal(QMainWindow):
                     for e in portar.portades(self.projecte, entrada.cami.relative_to(self.vault).as_posix()):
                         menu.addAction(_("Obre «{}», del projecte").format(e.titol.replace("&", "&&")),
                                        lambda e=e: self._obre_portada(e))
+                menu.addAction(_("Obre l'&històric de versions…"), lambda: self._versions_del_vault(entrada))
             else:
                 if entrada.tipus in (vlt.IMATGE, vlt.EPUB, vlt.HTML) or (entrada.tipus == vlt.PDF and pdf_disponible()):
                     menu.addAction(self._icona_veure(), _("&Veure"), lambda: self._consulta_del_vault(entrada))
@@ -6290,6 +6310,8 @@ class FinestraPrincipal(QMainWindow):
             lloc = entrada.cami if entrada is not None else carpeta
             menu.addAction(_("Mostra al &gestor de fitxers"), lambda: self.mostra_al_gestor(lloc))
             menu.addAction(_("Obre un &terminal aquí"), lambda: self.obre_terminal(carpeta))
+        if entrada is not None and entrada.tipus == vlt.NOTA:
+            self._menu_copia_cami(menu, entrada.cami, self.vault, _("Des de la carpeta del &vault"))
         # Crear i canviar
         if te_vault:
             menu.addSeparator()
@@ -6328,6 +6350,17 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self.a_tots_els_fitxers)
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
+
+    def _menu_copia_cami(self, menu: QMenu, cami: Path, arrel: Path, text: str) -> None:
+        """El submenú *Copia el camí* d'un `.md`: relatiu a `arrel` (amb `/`; `text` és el nom de
+        l'entrada) o sencer, com l'escriu el sistema."""
+        submenu = menu.addMenu(_("C&opia el camí"))
+        submenu.addAction(text, lambda: self.copia_cami(vlt.relatiu_o_cami(arrel, cami)))
+        submenu.addAction(_("Des de l'arrel del &sistema"), lambda: self.copia_cami(str(cami.absolute())))
+
+    def copia_cami(self, cami: str) -> None:
+        QApplication.clipboard().setText(cami)
+        self.statusBar().showMessage(_("S'ha copiat el camí: {}").format(cami), 6000)
 
     def mostra_al_gestor(self, cami: Path) -> bool:
         """Botó dret → Mostra al gestor de fitxers: el gestor de fitxers de l'escriptori a la

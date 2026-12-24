@@ -678,6 +678,8 @@ una copia, y no cambian cuando se actualiza Noto.
 *Proyecto → Dejar de usar el vault* vuelve a mostrar la carpeta del proyecto.
 *Abrir un terminal aquí* (botón derecho, también en los capítulos y las fichas) abre el
 terminal en la carpeta del documento.
+*Copiar la ruta* (botón derecho sobre un archivo `.md`) la pone en el portapapeles: desde la carpeta del
+vault (o del proyecto, en los capítulos y las fichas) o desde la raíz del sistema.
 
 Con texto seleccionado (en el editor, en el panel de consulta o en un PDF), el botón derecho
 lleva *Buscar en Internet*: elige un buscador y el texto se busca con el navegador. Los
@@ -879,7 +881,13 @@ o la nota abierta. También está en el botón derecho del editor, del panel de 
 Archivo → *Guardar una instantánea* (Ctrl+Alt+S) guarda una copia del capítulo o la ficha
 en `.versions/`, y *Versiones anteriores…* (Ctrl+Alt+V) las muestra con la fecha, las
 palabras y el texto, para recuperar una (antes se guarda una del estado actual, y se puede
-deshacer con Ctrl+Z). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 20 de
+deshacer con Ctrl+Z). La pestaña *Cambios hasta ahora* compara la versión con el documento
+actual, palabra por palabra: tachado, lo que se ha quitado desde entonces; subrayado, lo que se
+ha añadido. Las flechas van de un cambio a otro. El botón derecho sobre un documento del árbol o
+una nota de la investigación → *Abrir el historial de versiones…* lo muestra sin abrirlo en el
+editor; solo se abre si se recupera una. Las versiones van con el nombre del archivo: al mover
+una nota del vault, cambiarle el nombre o reordenar los capítulos, el historial vuelve a empezar
+(las de antes se quedan en `.versions/`). Son las mismas instantáneas que hace y lee Fàbula. Se guardan 20 de
 cada documento; las más antiguas van a `.paperera/`.
 
 Por defecto, Noto guarda solo cuando dejas de escribir unos segundos, cuando cambias de
