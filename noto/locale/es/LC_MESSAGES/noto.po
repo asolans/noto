@@ -829,7 +829,7 @@ msgstr "{}: es una copia en conflicto y no se escribe en ella"
 msgid "dos fitxers tindrien el mateix nom"
 msgstr "dos archivos tendrían el mismo nombre"
 
-#: noto/nucli/taula.py
+#: noto/nucli/taula.py noto/nucli/temes_propis.py
 msgid "no és un fitxer JSON vàlid"
 msgstr "no es un archivo JSON válido"
 
@@ -837,13 +837,30 @@ msgstr "no es un archivo JSON válido"
 msgid "no és un fitxer de taules de Noto"
 msgstr "no es un archivo de tablas de Noto"
 
-#: noto/nucli/taula.py
+#: noto/nucli/taula.py noto/nucli/temes_propis.py
 msgid "és d'una versió més nova de Noto"
 msgstr "es de una versión más nueva de Noto"
 
 #: noto/nucli/taula.py
 msgid "no hi ha cap taula"
 msgstr "no hay ninguna tabla"
+
+#: noto/nucli/temes_propis.py
+msgid "no és un tema de Noto"
+msgstr "no es un tema de Noto"
+
+#: noto/nucli/temes_propis.py
+msgid "no té nom"
+msgstr "no tiene nombre"
+
+#: noto/nucli/temes_propis.py
+#, python-brace-format
+msgid "hi falten colors o no són com #1a2b3c: {}"
+msgstr "faltan colores o no son como #1a2b3c: {}"
+
+#: noto/nucli/temes_propis.py noto/ui/taula.py
+msgid "no és un fitxer de text UTF-8"
+msgstr "no es un archivo de texto UTF-8"
 
 #: noto/nucli/vault.py
 msgid "fora del vault"
@@ -1206,7 +1223,7 @@ msgstr "&Mover"
 msgid "&Mou-los"
 msgstr "&Moverlos"
 
-#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py noto/ui/taula.py
+#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py noto/ui/taula.py noto/ui/temes_propis.py
 msgid "Cancel·la"
 msgstr "Cancelar"
 
@@ -3239,8 +3256,8 @@ msgid "Mode &enfocament"
 msgstr "Modo &enfoque"
 
 #: noto/ui/finestra.py
-msgid "Lletra i colors"
-msgstr "Letra y colores"
+msgid "Lletra"
+msgstr "Letra"
 
 #: noto/ui/finestra.py
 msgid "Amp&lia la lletra"
@@ -3255,8 +3272,12 @@ msgid "Mida o&riginal"
 msgstr "Tamaño o&riginal"
 
 #: noto/ui/finestra.py
-msgid "&Tema"
-msgstr "&Tema"
+msgid "Temes"
+msgstr "Temas"
+
+#: noto/ui/finestra.py
+msgid "&Edita els temes…"
+msgstr "&Editar los temas…"
 
 #: noto/ui/finestra.py
 msgid "&Ves"
@@ -3387,6 +3408,10 @@ msgstr "Sin máquina de escribir: se escribe hasta el fondo."
 #: noto/ui/finestra.py
 msgid "Un clic (o F10) passa al mode següent."
 msgstr "Un clic (o F10) pasa al modo siguiente."
+
+#: noto/ui/finestra.py
+msgid "El tema triat no hi és o no es pot llegir: es fa servir el del sistema."
+msgstr "El tema elegido no está o no se puede leer: se usa el del sistema."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5914,8 +5939,8 @@ msgid "Tema:"
 msgstr "Tema:"
 
 #: noto/ui/preferencies.py
-msgid "«Del sistema» fa servir els colors de l'escriptori; els altres són iguals a tot arreu. També es canvia a Visualitza → Tema."
-msgstr "«Del sistema» usa los colores del escritorio; los demás son iguales en todas partes. También se cambia en Ver → Tema."
+msgid "«Del sistema» fa servir els colors de l'escriptori; els altres són iguals a tot arreu. També es canvia a Visualitza → Temes, on es poden fer temes propis (Edita els temes…)."
+msgstr "«Del sistema» usa los colores del escritorio; los demás son iguales en todas partes. También se cambia en Ver → Temas, donde se pueden hacer temas propios (Editar los temas…)."
 
 #: noto/ui/preferencies.py
 msgid "La lletra dels menús, l'arbre del projecte, els panells i els diàlegs. La del text de l'editor es tria a la pestanya Editor."
@@ -6067,7 +6092,7 @@ msgstr "La casa del pozo"
 msgid "Es fa una còpia de tot el projecte «{}» (capítols, fitxes, plantilles, instantànies i diari) amb el títol nou, i es continua treballant a la còpia. L'original no canvia."
 msgstr "Se hace una copia de todo el proyecto «{}» (capítulos, fichas, plantillas, instantáneas y diario) con el título nuevo, y se sigue trabajando en la copia. El original no cambia."
 
-#: noto/ui/projectes.py
+#: noto/ui/projectes.py noto/ui/temes_propis.py
 #, python-brace-format
 msgid "{} (còpia)"
 msgstr "{} (copia)"
@@ -6318,7 +6343,7 @@ msgstr "Suprimir la tabla"
 msgid "Vols suprimir la taula desada «{}»?"
 msgstr "¿Quieres suprimir la tabla guardada «{}»?"
 
-#: noto/ui/taula.py
+#: noto/ui/taula.py noto/ui/temes_propis.py
 #, python-brace-format
 msgid "No s'ha pogut desar «{}»: {}"
 msgstr "No se ha podido guardar «{}»: {}"
@@ -6334,11 +6359,7 @@ msgstr[1] "Se han exportado {} tablas a «{}»."
 msgid "Importa taules"
 msgstr "Importar tablas"
 
-#: noto/ui/taula.py
-msgid "no és un fitxer de text UTF-8"
-msgstr "no es un archivo de texto UTF-8"
-
-#: noto/ui/taula.py
+#: noto/ui/taula.py noto/ui/temes_propis.py
 #, python-brace-format
 msgid "No es pot importar «{}»: {}."
 msgstr "No se puede importar «{}»: {}."
@@ -6369,7 +6390,7 @@ msgstr "Algunas buscan en el vault de investigación, y el proyecto no tiene nin
 msgid "Taules de Noto"
 msgstr "Tablas de Noto"
 
-#: noto/ui/taula.py
+#: noto/ui/taula.py noto/ui/temes_propis.py
 msgid "Tots els fitxers"
 msgstr "Todos los archivos"
 
@@ -6386,7 +6407,7 @@ msgstr "Si se conservan las dos, las importadas llevan un número en el nombre."
 msgid "&Conserva totes dues"
 msgstr "&Conservar las dos"
 
-#: noto/ui/taula.py
+#: noto/ui/taula.py noto/ui/temes_propis.py
 msgid "&Substitueix"
 msgstr "&Sustituir"
 
@@ -6427,6 +6448,11 @@ msgid "WordPerfect"
 msgstr "WordPerfect"
 
 #: noto/ui/temes.py
+#, python-brace-format
+msgid "Tema «{}»"
+msgstr "Tema «{}»"
+
+#: noto/ui/temes.py
 msgid "Tema del sistema"
 msgstr "Tema del sistema"
 
@@ -6461,6 +6487,152 @@ msgstr "Tema fósforo"
 #: noto/ui/temes.py
 msgid "Tema WordPerfect"
 msgstr "Tema WordPerfect"
+
+#: noto/ui/temes_propis.py
+msgid "Fons de l'editor:"
+msgstr "Fondo del editor:"
+
+#: noto/ui/temes_propis.py
+msgid "Text de l'editor:"
+msgstr "Texto del editor:"
+
+#: noto/ui/temes_propis.py
+msgid "Fons dels panells i els menús:"
+msgstr "Fondo de los paneles y los menús:"
+
+#: noto/ui/temes_propis.py
+msgid "Text dels panells i els menús:"
+msgstr "Texto de los paneles y los menús:"
+
+#: noto/ui/temes_propis.py
+msgid "Selecció:"
+msgstr "Selección:"
+
+#: noto/ui/temes_propis.py
+msgid "Text seleccionat:"
+msgstr "Texto seleccionado:"
+
+#: noto/ui/temes_propis.py
+msgid "Enllaços i escenes:"
+msgstr "Enlaces y escenas:"
+
+#: noto/ui/temes_propis.py
+msgid "el text de l'editor"
+msgstr "el texto del editor"
+
+#: noto/ui/temes_propis.py
+msgid "el text dels panells"
+msgstr "el texto de los paneles"
+
+#: noto/ui/temes_propis.py
+msgid "el text seleccionat"
+msgstr "el texto seleccionado"
+
+#: noto/ui/temes_propis.py
+msgid "els enllaços"
+msgstr "los enlaces"
+
+#: noto/ui/temes_propis.py
+msgid "Edita els temes"
+msgstr "Editar los temas"
+
+#: noto/ui/temes_propis.py
+msgid "&Duplica"
+msgstr "&Duplicar"
+
+#: noto/ui/temes_propis.py
+msgid "Fa un tema propi amb els colors del triat"
+msgstr "Hace un tema propio con los colores del elegido"
+
+#: noto/ui/temes_propis.py
+msgid "&Suprimeix"
+msgstr "&Suprimir"
+
+#: noto/ui/temes_propis.py
+msgid "&Importa…"
+msgstr "&Importar…"
+
+#: noto/ui/temes_propis.py
+msgid "E&xporta…"
+msgstr "E&xportar…"
+
+#: noto/ui/temes_propis.py
+msgid "Nom:"
+msgstr "Nombre:"
+
+#: noto/ui/temes_propis.py
+msgid "Tria el color"
+msgstr "Elegir el color"
+
+#: noto/ui/temes_propis.py
+#, python-brace-format
+msgid "No s'han pogut llegir aquests fitxers de la carpeta dels temes: {}."
+msgstr "No se han podido leer estos archivos de la carpeta de los temas: {}."
+
+#: noto/ui/temes_propis.py
+msgid "Els temes de fàbrica i el del sistema no es canvien. «Duplica» en fa una còpia que sí que es pot editar."
+msgstr "Los temas de fábrica y el del sistema no se cambian. «Duplicar» hace una copia que sí se puede editar."
+
+#: noto/ui/temes_propis.py
+#, python-brace-format
+msgid "Costa de llegir {}: té un contrast de {} i se'n recomana {} o més."
+msgstr "Cuesta leer {}: tiene un contraste de {} y se recomienda {} o más."
+
+#: noto/ui/temes_propis.py
+msgid "Els altres colors (marcs, botons, marques…) es calculen a partir d'aquests."
+msgstr "Los demás colores (marcos, botones, marcas…) se calculan a partir de estos."
+
+#: noto/ui/temes_propis.py
+msgid "Importa un tema"
+msgstr "Importar un tema"
+
+#: noto/ui/temes_propis.py
+msgid "Exporta el tema"
+msgstr "Exportar el tema"
+
+#: noto/ui/temes_propis.py
+msgid "Hi ha un tema sense nom."
+msgstr "Hay un tema sin nombre."
+
+#: noto/ui/temes_propis.py
+#, python-brace-format
+msgid "Hi ha més d'un tema amb el nom «{}»."
+msgstr "Hay más de un tema con el nombre «{}»."
+
+#: noto/ui/temes_propis.py
+#, python-brace-format
+msgid "No s'ha pogut suprimir «{}»: {}"
+msgstr "No se ha podido suprimir «{}»: {}"
+
+#: noto/ui/temes_propis.py
+msgid "Temes de Noto"
+msgstr "Temas de Noto"
+
+#: noto/ui/temes_propis.py
+#, python-brace-format
+msgid "Ja hi ha un tema diferent que es diu «{}»."
+msgstr "Ya hay un tema distinto que se llama «{}»."
+
+#: noto/ui/temes_propis.py
+msgid "Si es conserven tots dos, l'importat porta un número al nom."
+msgstr "Si se conservan los dos, el importado lleva un número en el nombre."
+
+#: noto/ui/temes_propis.py
+msgid "&Conserva tots dos"
+msgstr "&Conservar los dos"
+
+#: noto/ui/temes_propis.py
+msgid "Suprimeix el tema"
+msgstr "Suprimir el tema"
+
+#: noto/ui/temes_propis.py
+#, python-brace-format
+msgid "Vols suprimir el tema «{}»? El fitxer s'esborra en acceptar el diàleg."
+msgstr "¿Quieres suprimir el tema «{}»? El archivo se borra al aceptar el diálogo."
+
+#: noto/ui/temes_propis.py
+msgid "Vols descartar els canvis dels temes?"
+msgstr "¿Quieres descartar los cambios de los temas?"
 
 #: noto/ui/tira_taula.py
 msgid "El resultat anterior de la taula"

@@ -9,9 +9,9 @@ un de fosc, genèrics, un de contrast alt (blanc pur sobre negre pur) i els de
 Phileas: el seu fosc (colors suaus sobre gris molt fosc), Fosc pur (els
 mateixos colors sobre negre pur), Sèpia (tinta
 marró sobre paper crema), Fòsfor (la pantalla verda d'un ordinador antic) i
-WordPerfect (el 5.1 per a DOS: text gris sobre blau, menús grisos). Més
-endavant, un tema propi serà una taula més (per exemple, llegida d'un fitxer de
-text, P1).
+WordPerfect (el 5.1 per a DOS: text gris sobre blau, menús grisos). Els de
+l'usuari (`posa_propis`) són una taula més, calculada a partir dels pocs colors
+del seu fitxer (`noto/nucli/temes_propis.py`).
 """
 
 from __future__ import annotations
@@ -21,11 +21,18 @@ from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory, QStyleOptionMenuItem
 
 from ..i18n import _
+from ..nucli import temes_propis as tp
 
 SISTEMA, CLAR, FOSC, CONTRAST_ALT = "sistema", "clar", "fosc", "contrast_alt"
 FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR, WORDPERFECT = "fosc_phileas", "fosc_pur", "sepia", "fosfor", "wordperfect"
+PREFIX_PROPI = "propi_"  # i el nom del fitxer, sense extensió
+PREVIA = "previa"  # el que s'està editant, sense desar
 
 R = QPalette.ColorRole
+
+# Quin rol és cada color d'un tema de l'usuari.
+ROLS_PROPIS = {"fons": R.Base, "text": R.Text, "fons_panells": R.Window, "text_panells": R.WindowText,
+               "seleccio": R.Highlight, "text_seleccio": R.HighlightedText, "enllac": R.Link}
 
 # Gruix dels divisors (QSplitter.setHandleWidth): els de l'estil (4 a Fusion, 1 a Breeze) costen d'agafar,
 # i 8 encara es fallava. Tota la franja respon al ratolí; sense el cursor a sobre, només s'hi veu una ratlla.
@@ -158,21 +165,75 @@ EDITOR: dict[str, dict[str, str]] = {
 }
 
 
+# Els temes de l'usuari (i la vista prèvia de l'editor de temes), per identificador.
+_propis: dict[str, tp.Tema] = {}
+
+
+def posa_propis(temes: dict[str, tp.Tema]) -> None:
+    """Els temes de l'usuari que hi ha, pel nom del fitxer sense extensió."""
+    _propis.clear()
+    _propis.update({PREFIX_PROPI + nom: tema for nom, tema in temes.items()})
+
+
+def posa_previa(tema: tp.Tema | None) -> None:
+    """El tema que s'aplica amb l'identificador `PREVIA`."""
+    if tema is None:
+        _propis.pop(PREVIA, None)
+    else:
+        _propis[PREVIA] = tema
+
+
+def propis() -> dict[str, tp.Tema]:
+    """Els temes de l'usuari, per identificador i en l'ordre dels menús."""
+    return {codi: tema for codi, tema in _propis.items() if codi != PREVIA}
+
+
+def existeix(tema: str) -> bool:
+    return tema == SISTEMA or tema in COLORS or tema in _propis
+
+
+def _taules(tema: str) -> tuple[dict, dict, dict]:
+    """Els colors, els dels ginys desactivats i els propis de l'editor."""
+    if tema in _propis:
+        colors, desactivats = tp.paleta(_propis[tema].colors)
+        return ({R[nom]: c for nom, c in colors.items()}, {R[nom]: c for nom, c in desactivats.items()},
+                dict(_propis[tema].editor))
+    return COLORS.get(tema, {}), _DESACTIVATS.get(tema, {}), EDITOR.get(tema, {})
+
+
+def com_a_propi(tema: str, nom: str) -> tp.Tema:
+    """Una còpia del tema (també el del sistema, tal com es veu ara) per editar-la."""
+    if tema in _propis:
+        return tp.Tema(nom, dict(_propis[tema].colors), dict(_propis[tema].editor))
+    if tema in COLORS:
+        colors = {clau: COLORS[tema][rol] for clau, rol in ROLS_PROPIS.items()}
+    else:
+        pal = _Estat.paleta if _Estat.paleta is not None and actual() != SISTEMA else QApplication.palette()
+        colors = {clau: pal.color(QPalette.ColorGroup.Active, rol).name() for clau, rol in ROLS_PROPIS.items()}
+    return tp.Tema(nom, colors, dict(EDITOR.get(tema, {})))
+
+
 def noms() -> list[tuple[str, str]]:
-    """(identificador, nom per mostrar), en l'ordre dels menús."""
+    """(identificador, nom per mostrar), en l'ordre dels menús: els de fàbrica i els de l'usuari."""
+    return noms_de_fabrica() + [(codi, tema.nom) for codi, tema in propis().items()]
+
+
+def noms_de_fabrica() -> list[tuple[str, str]]:
     return [(SISTEMA, _("Del sistema")), (CLAR, _("Clar")), (FOSC, _("Fosc")),
             (FOSC_PHILEAS, _("Fosc Phileas")), (FOSC_PUR, _("Fosc pur")), (CONTRAST_ALT, _("Contrast alt")), (SEPIA, _("Sèpia")), (FOSFOR, _("Fòsfor")), (WORDPERFECT, _("WordPerfect"))]
 
 
 def nom_accio(tema: str) -> str:
     """El nom al menú i a les dreceres, que s'ha d'entendre sol (a la paleta d'ordres)."""
+    if tema in _propis:
+        return _("Tema «{}»").format(_propis[tema].nom.replace("&", "&&"))
     return {SISTEMA: _("Tema del sistema"), CLAR: _("Tema clar"), FOSC: _("Tema fosc"),
             FOSC_PHILEAS: _("Tema fosc Phileas"), FOSC_PUR: _("Tema fosc pur"), CONTRAST_ALT: _("Tema de contrast alt"), SEPIA: _("Tema sèpia"), FOSFOR: _("Tema fòsfor"), WORDPERFECT: _("Tema WordPerfect")}[tema]
 
 
 def colors_editor(tema: str | None = None) -> dict[str, QColor]:
     """Els colors propis del ressaltat per al tema (l'actual, si no se'n diu cap)."""
-    return {clau: QColor(c) for clau, c in EDITOR.get(tema or actual(), {}).items()}
+    return {clau: QColor(c) for clau, c in _taules(tema or actual())[2].items()}
 
 
 def color_separador(pal: QPalette, grup: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> QColor:
@@ -226,16 +287,17 @@ class EstilTema(QProxyStyle):
 
 def es_fosc(tema: str) -> bool:
     """Si el fons del text és fosc (per a la barra de títol i els diàlegs del sistema)."""
-    return QColor(COLORS[tema][R.Base]).lightness() < 128
+    return QColor(_taules(tema)[0][R.Base]).lightness() < 128
 
 
 def paleta(tema: str) -> QPalette:
     pal = QPalette()
-    for rol, color in COLORS[tema].items():
+    colors, desactivats, _editor = _taules(tema)
+    for rol, color in colors.items():
         pal.setColor(QPalette.ColorGroup.Active, rol, QColor(color))
         pal.setColor(QPalette.ColorGroup.Inactive, rol, QColor(color))
         pal.setColor(QPalette.ColorGroup.Disabled, rol, QColor(color))
-    for rol, color in _DESACTIVATS[tema].items():
+    for rol, color in desactivats.items():
         pal.setColor(QPalette.ColorGroup.Disabled, rol, QColor(color))
     return pal
 
@@ -244,6 +306,7 @@ class _Estat:
     """L'estil i la paleta de l'escriptori, recordats abans de canviar-los per primer cop."""
 
     tema = SISTEMA
+    taules: tuple[dict, dict, dict] = ({}, {}, {})  # les del tema aplicat: un de l'usuari pot canviar
     estil: str | None = None
     paleta: QPalette | None = None
     estil_tema: QProxyStyle | None = None
@@ -258,12 +321,13 @@ def aplica(tema: str) -> bool:
     app = QApplication.instance()
     if app is None:
         return False
-    tema = tema if tema in COLORS else SISTEMA
+    tema = tema if existeix(tema) else SISTEMA
+    taules = _taules(tema)
     primer = _Estat.estil is None
     if primer:
         _Estat.estil = app.style().name()
         _Estat.paleta = QPalette(app.palette())
-    if tema == actual():
+    if tema == actual() and taules == _Estat.taules:
         if primer and tema == SISTEMA and _Estat.estil.casefold() == "fusion":
             # Fusion del sistema (al Flatpak, sempre): el mateix, amb els separadors visibles.
             # La paleta no es posa: continua seguint la de l'escriptori (fosca o clara).
@@ -286,5 +350,5 @@ def aplica(tema: str) -> bool:
         app.setPalette(paleta(tema))
         # La barra de títol i els diàlegs del sistema, si la plataforma ho permet.
         hints.setColorScheme(Qt.ColorScheme.Dark if es_fosc(tema) else Qt.ColorScheme.Light)
-    _Estat.tema = tema
+    _Estat.tema, _Estat.taules = tema, taules
     return True

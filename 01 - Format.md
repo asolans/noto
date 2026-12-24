@@ -861,3 +861,15 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
   3. *Els suggeriments de `[[`.* Guardar els candidats ja normalitzats mentre la llista de fitxers no canvia (0,1 s amb 10.000 notes, 0,3 s amb 20.000, cada vegada que s'obre la llista).
   4. *Les carpetes dinàmiques, plenes en desplegar-les*, com les de l'arbre del vault: ara es creen totes les files encara que siguin plegades.
 - **Descartat**: un índex al disc (SQLite, FTS5): amb aquests temps no aporta res fins a desenes de milers de notes i s'hauria de mantenir al dia amb el que canvia fora; desar els textos preparats d'una sessió a l'altra: estalviaria uns segons de feina en segon pla, que no atura res.
+
+## 33. Temes de colors de l'usuari
+
+`noto/nucli/temes_propis.py`, el diàleg `noto/ui/temes_propis.py` i Visualitza → Temes → *Edita els temes…* (`edita_temes`). Demanat per l'usuari el 2026-12-24. *Fàbula no ho té.*
+
+- **On són**: un fitxer JSON per tema a `temes/`, a la carpeta de dades de l'usuari (no al projecte). El que s'exporta és el mateix fitxer. El nom del fitxer (`tema-<nom>.json`) no canvia si es canvia el nom del tema, i és l'identificador (`propi_<fitxer>`, a la preferència `aparenca/tema` i a les dreceres).
+- **Format**: `tipus` (`noto-tema`), `versio` (1), `nom` (fins a 60 caràcters), `colors` i, facultatiu, `editor`. Els colors, `#rrggbb`. A `colors` hi han de ser tots set: `fons`, `text`, `fons_panells`, `text_panells`, `seleccio`, `text_seleccio` i `enllac`. A `editor`, els propis del ressaltat (`CLAUS_EDITOR`): els porta una còpia de WordPerfect i encara no es poden editar al diàleg; si es canvia el fons, es treuen i es calculen.
+- **La resta de colors** (marcs, botons, consells, text desactivat) es calcula barrejant aquests set.
+- **Importar**: només se'n llegeixen el nom i els colors; la resta s'ignora. Un fitxer que no és un tema, amb un color que falta o d'una versió més nova, es rebutja dient per què. Si ja hi ha un tema igual, no es repeteix; si n'hi ha un de diferent amb el mateix nom, es pregunta.
+- **Editar**: el diàleg treballa amb una còpia, que es veu a tot Noto. No s'escriu ni s'esborra cap fitxer fins que s'accepta. Els temes de fàbrica i el del sistema només es poden duplicar.
+- **Contrast**: s'avisa si el del text (de l'editor o dels panells) és de menys de 4,5, o el de la selecció o els enllaços, de menys de 3 (WCAG). No impedeix desar.
+- **Si falta el fitxer** del tema triat o no es pot llegir, es fa servir el del sistema i es diu; la preferència es conserva, per si el fitxer torna.

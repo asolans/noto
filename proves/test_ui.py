@@ -2899,6 +2899,8 @@ class Temes(BaseFinestra):
             self.assertEqual(self.fons(), fons)
             self.assertEqual(temes.es_fosc(codi), fosc)
             self.assertTrue(self.f.accions[f"tema_{codi}"].isChecked())
+            boto = self.f.barra_document.boto(self.f.a_mostra_imatges)  # premut, amb el color de la selecció
+            self.assertEqual(boto.palette().highlight().color(), QApplication.palette().highlight().color())
             if codi == "fosfor":
                 self.assertEqual(self.f.editor.ressaltador.f_afegit.foreground().color().name(), "#5fbf6f")
         # WordPerfect té colors propis per a l'editor: la negreta i els títols, blanc brillant.
@@ -2972,8 +2974,223 @@ class Temes(BaseFinestra):
 
     def test_a_la_paleta_d_ordres(self):
         entrades = {e.titol: e.detall for e in self.f._entrades_accions()}
-        self.assertEqual(entrades["Tema fosc"], "Visualitza › Lletra i colors › Tema")
+        self.assertEqual(entrades["Tema fosc"], "Visualitza › Temes")
         self.assertIn("Tema del sistema  ✓", entrades)
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class TemesPropis(BaseFinestra):
+    def tearDown(self):
+        import shutil
+        from noto.ui import temes
+        self.f.accions["tema_sistema"].trigger()
+        shutil.rmtree(self.f.carpeta_temes, ignore_errors=True)
+        temes.posa_propis({})
+        super().tearDown()
+
+    def fons(self):
+        from PySide6.QtGui import QPalette
+        return QApplication.palette().color(QPalette.ColorRole.Base).name()
+
+    def edita(self, fes, accepta=True):
+        """Obre l'editor de temes, hi fa `fes(dialeg)` i l'accepta o el cancel·la."""
+        def demana(dialeg):
+            fes(dialeg)
+            (dialeg.accept if accepta else dialeg.reject)()
+            return dialeg.result() == QDialog.DialogCode.Accepted
+        self.f.demana_temes = demana
+        self.f.accions["edita_temes"].trigger()
+
+    def crea(self, nom="Nit", de="fosc", **colors):
+        def fes(d):
+            d.tria(de)
+            d.duplica()
+            d._canvia_nom(nom)
+            for clau, color in colors.items():
+                d.posa_color(clau, color)
+        self.edita(fes)
+        return self.f.prefs.tema
+
+    def test_crear_i_fer_servir(self):
+        from noto.ui import temes
+        from noto.ui.preferencies import Preferencies
+        vistos = []
+
+        def fes(d):
+            d.tria("fosc")
+            self.assertFalse(d.nom.isEnabled())
+            d.duplica()
+            self.assertEqual(d.nom.text(), "Fosc (còpia)")
+            QTest.keyClicks(d.nom, "Nit")  # el nom surt seleccionat
+            d.codis["fons"].selectAll()
+            QTest.keyClicks(d.codis["fons"], "#10203")
+            self.assertEqual(self.fons(), "#191919")  # a mitges, no canvia res
+            QTest.keyClicks(d.codis["fons"], "0")
+            vistos.append(self.fons())
+            self.assertFalse(self.f.carpeta_temes.exists())  # fins que s'accepta, cap fitxer
+        self.edita(fes)
+        self.assertEqual(vistos, ["#102030"])
+        self.assertEqual(self.f.prefs.tema, "propi_tema-nit")
+        self.assertEqual(Preferencies.llegeix().tema, "propi_tema-nit")
+        self.assertEqual([p.name for p in self.f.carpeta_temes.iterdir()], ["tema-nit.json"])
+        self.assertEqual(self.fons(), "#102030")
+        self.assertEqual(temes.actual(), "propi_tema-nit")
+        a = self.f.accions["tema_propi_tema-nit"]
+        self.assertTrue(a.isChecked())
+        self.assertIn(a, self.f.m_temes.actions())
+        self.assertEqual([x.isSeparator() for x in self.f.m_temes.actions()[-4:]], [True, False, True, False])
+        self.assertIn("Tema «Nit»  ✓", {e.titol for e in self.f._entrades_accions()})
+        self.f.accions["tema_clar"].trigger()
+        self.assertFalse(a.isChecked())
+        a.trigger()
+        self.assertEqual(self.fons(), "#102030")
+
+    def test_cancellar_no_deixa_res(self):
+        abans, tema = self.fons(), self.f.prefs.tema
+        self.edita(lambda d: (d.tria("sepia"), d.duplica(), d.posa_color("fons", "#ffeeaa")), accepta=False)
+        self.assertIn("Edita els temes", self.missatges)  # ha preguntat si es descartava
+        self.assertEqual((self.fons(), self.f.prefs.tema), (abans, tema))
+        self.assertFalse(self.f.carpeta_temes.exists())
+        self.assertNotIn("previa", self.f.accions_tema)
+
+    def test_canviar_el_tema_que_es_fa_servir(self):
+        codi = self.crea(fons="#102030")
+        self.edita(lambda d: (d.posa_color("fons", "#203040"), d._canvia_nom("Vespre & nit")))
+        self.assertEqual(self.f.prefs.tema, codi)  # el fitxer, i la drecera, són els mateixos
+        self.assertEqual(self.fons(), "#203040")
+        self.assertEqual(self.f.accions[f"tema_{codi}"].text(), "Tema «Vespre && nit»")
+        self.assertEqual(self.f.editor.ressaltador.document().defaultFont(), self.f.editor.document().defaultFont())
+
+    def test_drecera_i_barra(self):
+        codi = self.crea()
+        id_ = f"tema_{codi}"
+        self.f.prefs.dreceres[id_] = "Ctrl+Alt+F12"
+        self.f.prefs.barra_accions = f"arbre, {id_}"
+        self.f.aplica_preferencies()
+        self.assertEqual(self.f.accions[id_].shortcut().toString(), "Ctrl+Alt+F12")
+        self.assertIn(id_, self.f.botons_barra)
+        self.edita(lambda d: d.suprimeix())
+        QApplication.sendPostedEvents(None, 52)  # DeferredDelete
+        self.assertNotIn(id_, self.f.accions)
+        self.assertNotIn(id_, self.f.botons_barra)
+        self.f.aplica_preferencies()
+        self.f.prefs.barra_accions = ""
+        self.f.prefs.dreceres.clear()
+        self.f.prefs.desa()
+
+    def test_suprimir_el_que_es_fa_servir(self):
+        codi = self.crea()
+        self.edita(lambda d: d.suprimeix())
+        self.assertEqual(list(self.f.carpeta_temes.iterdir()), [])
+        self.assertNotEqual(self.f.prefs.tema, codi)
+        self.assertNotIn(f"tema_{codi}", self.f.accions)
+
+    def test_el_del_sistema_i_wordperfect(self):
+        def fes(d):
+            d.tria("sistema")
+            self.assertFalse(d.b_exporta.isEnabled())
+            d.duplica()
+            d.tria("wordperfect")
+            d.duplica()
+            self.assertEqual(self.f.editor.ressaltador.f_titol.foreground().color().name(), "#ffffff")
+            d.posa_color("fons", "#ffffff")  # el blanc dels títols no s'hi veuria
+            self.assertEqual(d.tema().editor, {})
+            d.posa_color("fons", "#0000aa")
+            self.assertEqual(d.tema().editor["titol"], "#ffffff")
+        self.edita(fes)
+        self.assertEqual(len(list(self.f.carpeta_temes.iterdir())), 2)
+        self.assertEqual(self.f.editor.ressaltador.f_titol.foreground().color().name(), "#ffffff")
+
+    def test_avisa_si_costa_de_llegir(self):
+        def fes(d):
+            d.tria("clar")
+            d.duplica()
+            self.assertNotIn("Costa", d.nota.text())
+            d.posa_color("text", "#dddddd")
+            self.assertIn("Costa de llegir el text de l'editor", d.nota.text())
+        self.edita(fes)  # només avisa: es pot desar
+        self.assertEqual(len(list(self.f.carpeta_temes.iterdir())), 1)
+
+    def test_noms_repetits_o_buits(self):
+        avisos = []
+
+        def fes(d):
+            d.avisa_error = lambda titol, text: avisos.append(text)
+            d.tria("clar")
+            d.duplica()
+            for nom in ("Fosc", "  "):
+                d._canvia_nom(nom)
+                d.accept()
+                self.assertNotEqual(d.result(), QDialog.DialogCode.Accepted)
+            d._canvia_nom("Dia")
+        self.edita(fes)
+        self.assertEqual(len(avisos), 2)
+        self.assertEqual(self.f.prefs.tema, "propi_tema-dia")
+
+    def test_exportar_i_importar(self):
+        fora = Path(self._config.name) / "tema.json"
+        self.crea(fons="#102030")
+
+        def exporta(d):
+            d.demana_fitxer_per_exportar = lambda nom: fora
+            d.exporta()
+        self.edita(exporta)
+        noms = lambda d: [t.nom for t in d._propis.values()]  # noqa: E731
+        respostes, avisos = [], []
+
+        def importa(d):
+            d.demana_fitxer_per_importar = lambda: fora
+            d.pregunta_tema_repetit = lambda nom: respostes.pop(0)
+            d.avisa_error = lambda titol, text: avisos.append(text)
+            d.importa()  # el mateix: no pregunta res ni s'hi repeteix
+            self.assertEqual(noms(d), ["Nit"])
+            d.posa_color("fons", "#000000")
+            respostes[:] = [None, False, True]
+            d.importa()
+            self.assertEqual(noms(d), ["Nit"])
+            d.importa()
+            self.assertEqual(noms(d), ["Nit", "Nit (2)"])
+            self.assertEqual(d.tema().colors["fons"], "#102030")
+            d.importa()
+            self.assertEqual({t.colors["fons"] for t in d._propis.values()}, {"#102030"})
+            fora.write_text("{}", encoding="utf-8", newline="")
+            d.importa()
+            self.assertIn("no és un tema de Noto", avisos[0])
+        self.edita(importa)
+        self.assertEqual(len(list(self.f.carpeta_temes.iterdir())), 2)
+
+    def test_si_falta_el_fitxer(self):
+        from noto.ui.preferencies import Preferencies
+        codi = self.crea()
+        fitxer = self.f.carpeta_temes / "tema-nit.json"
+        text = fitxer.read_bytes()
+        fitxer.write_bytes(b"{")
+        f = FinestraPrincipal(obre_darrer=False)
+        QApplication.processEvents()
+        self.assertIn("El tema triat no hi és", f.statusBar().currentMessage())
+        self.assertTrue(f.accions["tema_sistema"].isChecked())
+        self.assertEqual(f._temes_dolents, ["tema-nit.json"])
+        f._canvia_preferencia("corrector", f.prefs.corrector)
+        self.assertEqual(Preferencies.llegeix().tema, codi)  # no s'oblida: el fitxer pot tornar
+        f.close()
+        fitxer.write_bytes(text)
+        f = FinestraPrincipal(obre_darrer=False)
+        self.assertTrue(f.accions[f"tema_{codi}"].isChecked())
+        f.close()
+
+    def test_no_es_pot_desar(self):
+        self.f.carpeta_temes.write_text("x", encoding="utf-8", newline="")  # un fitxer on hi va la carpeta
+        self.addCleanup(self.f.carpeta_temes.unlink, True)
+        avisos = []
+
+        def fes(d):
+            d.avisa_error = lambda titol, text: avisos.append(text)
+            d.tria("clar")
+            d.duplica()
+            d.accept()
+            self.assertEqual(len(avisos), 1)
+            self.assertIsNotNone(d.tema())  # la feina hi continua sent
+        self.edita(fes, accepta=False)
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -3640,6 +3857,14 @@ class Menus(BaseFinestra):
         self.assertIn(self.f.accions["nou_projecte"], projectes.actions())
         # Una secció d'una sola opció no fa submenú.
         self.assertIn(self.f.accions["compila"], fitxer.actions())
+        # La lletra i els temes, dos submenús de Visualitza, sense cap altre nivell.
+        visualitza = next(menus[a] for a in self.f.menuBar().actions() if a.text().replace("&", "") == "Visualitza")
+        dins = {a.text().replace("&", ""): menus[a] for a in visualitza.actions() if a in menus}
+        self.assertEqual(dins["Lletra"].actions(),
+                         [self.f.accions[i] for i in ("amplia_lletra", "redueix_lletra", "mida_original")])
+        self.assertEqual([a for a in dins["Temes"].actions() if not a.isSeparator()],
+                         [*self.f.accions_tema.values(), self.f.accions["edita_temes"]])
+        self.assertNotIn("Lletra i colors", dins)
         # La paleta d'ordres diu on és cada acció.
         entrada = next(e for e in self.f._entrades_accions() if e.titol == "Nou projecte…")
         self.assertIn("Fitxer › Projectes", entrada.detall)

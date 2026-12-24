@@ -11,7 +11,7 @@ import posixpath
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
@@ -69,6 +69,7 @@ from ..nucli import aplica_plantilla
 from ..nucli import suggeriments as sg
 from ..nucli import valors as vals
 from ..nucli import taula as tl
+from ..nucli import temes_propis as tp
 from ..nucli import imatges as nucli_imatges
 from ..nucli import idees, pi, portar, seccions
 from ..nucli.preparat import Preparats
@@ -119,6 +120,7 @@ from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
 from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
 from .taula import TaulaResultats
+from .temes_propis import DialegTemes
 from .tira_taula import TiraTaula
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
@@ -660,6 +662,8 @@ class FinestraPrincipal(QMainWindow):
         self.projectes = LlistaProjectes(config())
         self.posicions = Posicions(carpeta_dades() / "posicions.json")
         self.vaults = Vaults(carpeta_dades() / "vaults.json")
+        self.carpeta_temes = carpeta_dades() / "temes"
+        self._llegeix_temes()
         self.prefs = Preferencies.llegeix()  # abans de les accions: diuen quina barra s'ha de fer
         self._accions()
         self.aplica_preferencies()
@@ -699,6 +703,7 @@ class FinestraPrincipal(QMainWindow):
         elif obre_darrer:
             # Sense cap projecte per obrir: la llista de projectes, per triar-ne o crear-ne un.
             QTimer.singleShot(0, lambda: self.projecte is None and self.isVisible() and self.mostra_projectes())
+        QTimer.singleShot(0, self._avisa_tema_que_falta)  # després d'obrir el projecte, que també diu coses
 
     # ------------------------------------------------------------ accions
 
@@ -1074,21 +1079,22 @@ class FinestraPrincipal(QMainWindow):
             "enfocament", _("Mode &enfocament"), ["Ctrl+Shift+E"],
             lambda v: self._canvia_preferencia("enfocament", v), vista, checkable=True,
         )
-        vista.addSection(_("Lletra i colors"))
+        vista.addSection(_("Lletra"))
         # Ctrl++ (teclat català: la tecla «+»), Ctrl+= (teclats on «+» va amb majúscules)
         # i la del sistema.
         accio("amplia_lletra", _("Amp&lia la lletra"), [S.ZoomIn, "Ctrl++", "Ctrl+=", "Ctrl+Shift+="],
               lambda: self.editor.canvia_mida(1), vista)
         accio("redueix_lletra", _("Re&dueix la lletra"), [S.ZoomOut], lambda: self.editor.canvia_mida(-1), vista)
         accio("mida_original", _("Mida o&riginal"), ["Ctrl+0"], self.editor.restableix_mida, vista)
-        menu_tema = vista.addMenu(_("&Tema"))
+        vista.addSection(_("Temes"))
         grup_tema = QActionGroup(self)
         self.accions_tema = {}
-        for codi, _nom in temes.noms():
+        for codi, _nom in temes.noms_de_fabrica():  # els de l'usuari, a `_omple_temes`
             a = accio(f"tema_{codi}", temes.nom_accio(codi), [],
-                      lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi), menu_tema, checkable=True)
+                      lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi), vista, checkable=True)
             grup_tema.addAction(a)
             self.accions_tema[codi] = a
+        accio("edita_temes", _("&Edita els temes…"), [], self.edita_temes, vista)
 
         # -- Ves
         ves = self.menuBar().addMenu(_("&Ves"))
@@ -1124,6 +1130,10 @@ class FinestraPrincipal(QMainWindow):
         for a in self.menuBar().actions():
             if a in menus:
                 seccions_en_submenus(menus[a])
+        self._grup_tema = grup_tema
+        self.m_temes = next(m for m in submenus(self.menuBar()).values() if self.accions["edita_temes"] in m.actions())
+        self._fi_temes = self.m_temes.insertSeparator(self.accions["edita_temes"])
+        self.m_temes.insertSeparator(self._fi_temes)  # els de l'usuari hi van al mig; sense, se'n veu un de sol
 
         self._crea_barra()
 
@@ -1132,6 +1142,7 @@ class FinestraPrincipal(QMainWindow):
             id_: [d.toString(QKeySequence.SequenceFormat.PortableText) for d in a.shortcuts()]
             for id_, a in self.accions.items()
         }
+        self._omple_temes()
 
         sortir = QAction(self)
         sortir.setShortcut(QKeySequence(Qt.Key.Key_Escape))
@@ -1335,7 +1346,7 @@ class FinestraPrincipal(QMainWindow):
         menus = submenus(self.menuBar())
         def accions_de(menu, cami):
             for a in menu.actions():
-                if a in menus:  # un submenú (Visualitza › Tema)
+                if a in menus:  # un submenú (Visualitza › Temes)
                     yield from accions_de(menus[a], cami + " › " + a.text().replace("&", ""))
                 else:
                     yield a, cami
@@ -1487,8 +1498,12 @@ class FinestraPrincipal(QMainWindow):
             for ed in (self.editor, self.consulta.editor):
                 ed.setStyleSheet(ed.styleSheet())
                 ed.colors_canviats()
+            # Els botons amb full d'estil (premuts, palette(highlight)) es quedaven amb el tema d'abans.
+            for boto in self.findChildren(QToolButton):
+                if boto.styleSheet():
+                    boto.setStyleSheet(boto.styleSheet())
         for accio_, valor in (
-            *((a, codi == p.tema) for codi, a in self.accions_tema.items()),
+            *((a, codi == (p.tema if temes.existeix(p.tema) else temes.SISTEMA)) for codi, a in self.accions_tema.items()),
             (self.a_tipografia, p.tipografia),
             (self.a_corrector, p.corrector),
             (self.a_maquina, p.maquina_escriure),
@@ -1518,6 +1533,60 @@ class FinestraPrincipal(QMainWindow):
         self._omple_barra()
         self._pinta_icones()
         self._actualitza_consells()
+
+    # -- temes de l'usuari (`01 - Format.md`, §33)
+
+    def _llegeix_temes(self) -> None:
+        propis, self._temes_dolents = tp.llegeix_carpeta(self.carpeta_temes)
+        temes.posa_propis(propis)
+
+    def _omple_temes(self) -> None:
+        """Els temes de l'usuari, a Visualitza → Temes: cadascun és una acció, amb drecera si se'n
+        vol, com els de fàbrica."""
+        for codi in [c for c in self.accions_tema if c.startswith(temes.PREFIX_PROPI)]:
+            a = self.accions_tema.pop(codi)
+            self._grup_tema.removeAction(a)
+            self.m_temes.removeAction(a)
+            self.removeAction(a)
+            del self.accions[a.objectName()], self.dreceres_defecte[a.objectName()]
+            a.deleteLater()
+        for codi in temes.propis():
+            a = QAction(temes.nom_accio(codi), self, checkable=True)
+            a.setObjectName(f"tema_{codi}")
+            a.triggered.connect(lambda _v=False, codi=codi: self._canvia_preferencia("tema", codi))
+            self.m_temes.insertAction(self._fi_temes, a)
+            self.addAction(a)
+            self._grup_tema.addAction(a)
+            self.accions[a.objectName()] = self.accions_tema[codi] = a
+            self.dreceres_defecte[a.objectName()] = []
+        self._barra_feta = None  # n'hi pot haver algun a la barra d'eines
+
+    def _avisa_tema_que_falta(self) -> None:
+        if not temes.existeix(self.prefs.tema):
+            self.statusBar().showMessage(_("El tema triat no hi és o no es pot llegir: es fa servir el del sistema."), 10000)
+
+    def edita_temes(self) -> None:
+        """Visualitza → Temes → Edita els temes…: crear-ne, canviar-los, importar-los i exportar-los."""
+        self._llegeix_temes()  # els fitxers també es poden tocar des de fora
+        dialeg = DialegTemes(self.carpeta_temes, self.prefs.tema, self._temes_dolents, self._previsualitza_tema, self)
+        acceptat = self.demana_temes(dialeg)
+        temes.posa_previa(None)
+        self._llegeix_temes()
+        self._omple_temes()
+        if acceptat:
+            self.prefs.tema = dialeg.tema_triat()
+            self.prefs.desa()
+        self.aplica_preferencies()  # cancel·lat: es torna al que hi havia
+
+    def demana_temes(self, dialeg: DialegTemes) -> bool:
+        return dialeg.exec() == QDialog.DialogCode.Accepted
+
+    def _previsualitza_tema(self, tema: str | tp.Tema) -> None:
+        """Mostra a tot Noto un tema o el que s'està editant, sense desar res."""
+        if isinstance(tema, tp.Tema):
+            temes.posa_previa(tema)
+            tema = temes.PREVIA
+        self._vista_previa(replace(self.prefs, tema=tema))
 
     def canvia_maquina_mode(self) -> None:
         """Clàssic → salt → fixa → clàssic, com l'ordre `maquina-escriure` de Phileas."""

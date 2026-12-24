@@ -84,6 +84,22 @@ les passen d'una banda a l'altra, i s'ordenen arrossegant-les o amb *Amunt* i *A
 La barra canvia mentre ho proves, i amb *Cancel·la* torna a ser com era. *Torna a la barra de
 fàbrica* en desfà tots els canvis. Si en falta algun botó de fàbrica, la pestanya diu quin.
 
+## Temes de colors
+
+*Visualitza → Temes* canvia els colors de tot Noto. Per fer-ne un de propi, *Visualitza → Temes →
+Edita els temes…*: tria el que més s'hi assembli, *Duplica*, i canvia'n el nom i els colors
+(clicant la mostra o escrivint el codi, com `#1a2b3c`). Són set: el fons i el text de l'editor, els
+dels panells, els de la selecció i el dels enllaços; els altres es calculen.
+
+- Els canvis es veuen a l'instant a tot Noto, però no es desa res fins que acceptes. El tema triat a
+  la llista és el que es fa servir.
+- Si una combinació costa de llegir, el diàleg ho diu, però la pots desar igualment.
+- Els temes de fàbrica i el del sistema no es canvien: se'n fa una còpia.
+- *Exporta…* desa el tema en un fitxer `.json`, i *Importa…* n'afegeix un, per portar-lo a un altre
+  ordinador o passar-lo a algú. Un tema només porta colors.
+
+Els temes són teus, no del projecte. Com qualsevol acció, un tema propi pot tenir drecera.
+
 ## Dades del projecte
 
 *Projecte → Dades del projecte…* canvia el títol, el subtítol, l'autoria, l'idioma

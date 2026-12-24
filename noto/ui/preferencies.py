@@ -177,7 +177,8 @@ class Preferencies:
             p.maquina_mode = cls.maquina_mode
         if p.idioma_interficie not in i18n.IDIOMES:
             p.idioma_interficie = cls.idioma_interficie
-        if p.tema not in dict(temes.noms()):
+        # Un tema de l'usuari que no hi és no s'oblida: el fitxer pot tornar (`temes.aplica` posa el del sistema).
+        if p.tema not in dict(temes.noms()) and not p.tema.startswith(temes.PREFIX_PROPI):
             p.tema = cls.tema
         if p.barra_estil not in barra.ESTILS:
             p.barra_estil = cls.barra_estil
@@ -328,7 +329,7 @@ class DialegPreferencies(QDialog):
         f.addRow(_("Tema:"), self.tema)
         nota = QLabel(_(
             "«Del sistema» fa servir els colors de l'escriptori; els altres són iguals a tot arreu. "
-            "També es canvia a Visualitza → Tema."
+            "També es canvia a Visualitza → Temes, on es poden fer temes propis (Edita els temes…)."
         ))
         nota.setWordWrap(True)
         f.addRow(nota)

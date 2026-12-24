@@ -1,0 +1,78 @@
+"""Temes de colors de l'usuari: colors, contrast i fitxers (`01 - Format.md`, §33)."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from noto.nucli import temes_propis as tp
+
+COLORS = {"fons": "#101010", "text": "#e0e0e0", "fons_panells": "#202020", "text_panells": "#dddddd",
+          "seleccio": "#335577", "text_seleccio": "#ffffff", "enllac": "#80b0f0"}
+
+
+class TemesPropis(unittest.TestCase):
+    def setUp(self):
+        temporal = tempfile.TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.carpeta = Path(temporal.name) / "temes"
+
+    def text(self, **canvis):
+        return json.dumps({**json.loads(tp.exporta(tp.Tema("Nit", COLORS))), **canvis})
+
+    def test_contrast(self):
+        self.assertAlmostEqual(tp.contrast("#000000", "#ffffff"), 21)
+        self.assertAlmostEqual(tp.contrast("#123456", "#123456"), 1)
+        self.assertEqual(tp.poc_contrast(COLORS), [])
+        dolents = tp.poc_contrast({**COLORS, "text": "#303030"})
+        self.assertEqual([d[:2] for d in dolents], [("text", "fons")])
+
+    def test_paleta_sencera(self):
+        colors, desactivats = tp.paleta(COLORS)
+        self.assertEqual(colors["Base"], "#101010")
+        self.assertEqual(colors["ButtonText"], "#dddddd")
+        self.assertTrue(all(tp.es_color(c) for c in [*colors.values(), *desactivats.values()]))
+
+    def test_anada_i_tornada(self):
+        tema = tp.Tema("Nit d'estiu · 1", COLORS, {"titol": "#ffffff"})
+        cami = tp.cami_nou(self.carpeta, tema.nom)
+        self.assertEqual(cami.name, "tema-nit-d-estiu-1.json")
+        tp.escriu(cami, tema)
+        self.assertNotIn(b"\r", cami.read_bytes())
+        self.assertEqual(tp.llegeix_carpeta(self.carpeta), ({"tema-nit-d-estiu-1": tema}, []))
+        self.assertEqual(tp.cami_nou(self.carpeta, tema.nom).name, "tema-nit-d-estiu-1-2.json")
+        self.assertEqual(tp.cami_nou(self.carpeta, "con").name, "tema-con.json")  # reservat a Windows
+
+    def test_no_es_un_tema(self):
+        for text in ("", "[]", "{", '{"tipus": "noto-taules"}', self.text(versio=2), self.text(versio="1"),
+                     self.text(nom="  "), self.text(nom=3), self.text(colors=[]),
+                     self.text(colors={**COLORS, "text": "red"}), self.text(colors={**COLORS, "text": "#fff"}),
+                     self.text(colors={"fons": "#000000"}), "[" * 100000):
+            with self.assertRaises(tp.NoEsUnTema, msg=text[:80]):
+                tp.importa(text)
+
+    def test_nomes_se_n_llegeixen_els_colors(self):
+        tema = tp.importa(self.text(nom=" Nit \n clara ", estil="x{}", editor={"titol": "url(x)", "codi": "#ABCDEF", "x": "#000000"},
+                                    colors={**COLORS, "text": "#E0E0E0", "altre": "#000000"}))
+        self.assertEqual(tema, tp.Tema("Nit clara", COLORS, {"codi": "#abcdef"}))
+
+    def test_un_fitxer_dolent_no_amaga_els_altres(self):
+        self.assertEqual(tp.llegeix_carpeta(self.carpeta), ({}, []))  # la carpeta encara no hi és
+        tp.escriu(self.carpeta / "a.json", tp.Tema("Tema 10", COLORS))
+        tp.escriu(self.carpeta / "b.json", tp.Tema("Tema 2", COLORS))
+        (self.carpeta / "c.json").write_text("{", encoding="utf-8", newline="")
+        (self.carpeta / "d.json").write_bytes(b"\xff\xfe")
+        (self.carpeta / "notes.txt").write_text("x", encoding="utf-8", newline="")
+        propis, dolents = tp.llegeix_carpeta(self.carpeta)
+        self.assertEqual([t.nom for t in propis.values()], ["Tema 2", "Tema 10"])
+        self.assertEqual(dolents, ["c.json", "d.json"])
+
+    def test_nom_lliure(self):
+        self.assertEqual(tp.nom_lliure("Nit", ["Dia"]), "Nit")
+        self.assertEqual(tp.nom_lliure("Nit", ["nit", "Nit (2)"]), "Nit (3)")
+        llarg = "x" * tp.NOM_MAXIM
+        self.assertEqual(len(tp.nom_lliure(llarg, [llarg])), tp.NOM_MAXIM)
+
+
+if __name__ == "__main__":
+    unittest.main()

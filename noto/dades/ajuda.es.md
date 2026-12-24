@@ -85,6 +85,22 @@ las pasan de un lado al otro, y se ordenan arrastrándolas o con *Arriba* y *Aba
 La barra cambia mientras lo pruebas, y con *Cancelar* vuelve a ser como era. *Volver a la barra
 de fábrica* deshace todos los cambios. Si falta algún botón de fábrica, la pestaña dice cuál.
 
+## Temas de colores
+
+*Ver → Temas* cambia los colores de todo Noto. Para hacer uno propio, *Ver → Temas → Editar los
+temas…*: elige el que más se parezca, *Duplicar*, y cámbiale el nombre y los colores (haciendo clic
+en la muestra o escribiendo el código, como `#1a2b3c`). Son siete: el fondo y el texto del editor,
+los de los paneles, los de la selección y el de los enlaces; los demás se calculan.
+
+- Los cambios se ven al instante en todo Noto, pero no se guarda nada hasta que aceptas. El tema
+  elegido en la lista es el que se usa.
+- Si una combinación cuesta de leer, el diálogo lo dice, pero puedes guardarla igualmente.
+- Los temas de fábrica y el del sistema no se cambian: se hace una copia.
+- *Exportar…* guarda el tema en un archivo `.json`, e *Importar…* añade uno, para llevarlo a otro
+  ordenador o pasárselo a alguien. Un tema solo lleva colores.
+
+Los temas son tuyos, no del proyecto. Como cualquier acción, un tema propio puede tener atajo.
+
 ## Datos del proyecto
 
 *Proyecto → Datos del proyecto…* cambia el título, el subtítulo, la autoría, el idioma
