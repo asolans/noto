@@ -1468,8 +1468,29 @@ class GestioDelProjecte(BaseFinestra):
         self.assertEqual([p.name[16:] for p in (self.projecte / ".paperera").iterdir() if "lorem" in p.name],
                          ["10-lorem-ipsum.md"])
         self.assertNotIn("10-lorem-ipsum.md", self.noms_arbre())
-        self.assertEqual(self.f.element.cami.name, "5-proleg.md")
+        self.assertEqual(self.f.element.cami.name, "20-dolor-sit.md")  # el següent
+        self.assertIs(self.f.arbre.currentItem(), self.f._items[id(self.f.element)])
         self.assertEqual(self.f.arbre.manuscrit().text(1), str(self.f.projecte.paraules))
+
+    def test_en_retirar_l_arbre_es_queda_al_grup(self):
+        obert = self.f.element
+        for obre in (False, True):  # una fitxa que no és oberta i, després, l'oberta
+            grup = "personatges" if obre else "llocs"
+            while fitxes := list(self.f.projecte.grups[grup]):
+                fitxa = fitxes[-1] if len(fitxes) > 2 else fitxes[0]
+                if obre:
+                    self.f.obre_element(fitxa)
+                self.f.arbre.setCurrentItem(self.f._items[id(fitxa)])
+                self.f.arbre.setFocus()
+                self.assertTrue(self.f.retira_element())
+                actual = self.f.arbre.currentItem()
+                if len(fitxes) > 1:
+                    vei = fitxes[-2] if fitxa is fitxes[-1] else fitxes[1]
+                    self.assertIs(actual, self.f._items[id(vei)])
+                    self.assertIs(self.f.element, vei if obre else obert)
+                else:
+                    self.assertEqual(actual.text(0), grup.capitalize())  # s'ha quedat buit
+                self.assertIs(self.f.focusWidget(), self.f.arbre)
 
     def test_fitxa_nova_al_grup_seleccionat(self):
         grup = next(self.f.arbre.topLevelItem(i) for i in range(self.f.arbre.topLevelItemCount())
@@ -8627,6 +8648,30 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.a_la_paperera, [self.vault / "Fonts"])
         self.assertIs(self.f.element, capitol)  # torna al document d'abans
         self.assertIsNone(self.f.consulta.element)
+
+    def cami_actual(self):
+        return self.f._entrada_vault(self.f.arbre.currentItem()).cami
+
+    def test_en_retirar_l_arbre_es_queda_a_la_carpeta(self):
+        for nom in ("A.md", "B.md", "C.md"):
+            (self.vault / "Fonts" / nom).write_text("x\n", encoding="utf-8", newline="\n")
+        self.f.actualitza_arbre_vault()
+        capitol = self.f.element
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/B.md"))
+        self.f.arbre.setCurrentItem(self.item("Fonts/B.md"))
+        self.f.arbre.setFocus()
+        self.assertTrue(self.f.retira_element())
+        self.assertIs(self.f.element, capitol)  # l'editor torna al d'abans; l'arbre, no
+        self.assertEqual(self.cami_actual(), self.vault / "Fonts/C.md")
+        self.assertIs(self.f.focusWidget(), self.f.arbre)
+        self.f.arbre.setCurrentItem(self.item("Fonts/Llibre.md"))  # l'última: l'anterior
+        self.assertTrue(self.f.retira_element())
+        self.assertEqual(self.cami_actual(), self.vault / "Fonts/C.md")
+        self.tria_files("Fonts/A.md", "Fonts/Article.pdf", "Fonts/C.md")  # queda buida: la carpeta
+        self.assertTrue(self.f.retira_element())
+        self.assertEqual(self.cami_actual(), self.vault / "Fonts")
+        self.assertTrue(self.f.retira_element())
+        self.assertEqual(self.cami_actual(), self.vault / "Idea.md")
 
     def test_no_es_retira_si_es_diu_que_no(self):
         QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.No)

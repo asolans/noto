@@ -3572,6 +3572,8 @@ class FinestraPrincipal(QMainWindow):
     def _s_ha_retirat_del_vault(self, camins: list[Path]) -> None:
         """Després de retirar `camins`: el que hi havia obert, la consulta, l'índex i l'arbre."""
         dins = lambda c: any(c == v or c.is_relative_to(v) for v in camins)  # noqa: E731
+        vei, carpeta = self._vei_al_vault(camins[0], dins), camins[0].parent
+        focus_a_l_arbre = self.focusWidget() is self.arbre
         obert = self.element is not None and dins(self.element.cami)
         if self.consulta.element is not None and dins(self.consulta.element.cami):
             self.consulta.buida()
@@ -3594,6 +3596,25 @@ class FinestraPrincipal(QMainWindow):
             else:
                 self.editor.posa_text("")
                 self._actualitza_titol()
+        # L'arbre es queda a la carpeta del que s'ha retirat, encara que s'hagi obert un altre document.
+        item = (self._item_del_vault(vei) if vei is not None else None) or self._item_del_vault(carpeta)
+        if item is not None:
+            self.arbre.setCurrentItem(item)
+            self.arbre.scrollToItem(item)
+        if focus_a_l_arbre:
+            self.arbre.setFocus()  # tornar al document d'abans el porta a l'editor
+
+    def _vei_al_vault(self, cami: Path, retirat) -> Path | None:
+        """El que queda al costat de `cami` a la seva carpeta de l'arbre: el següent que no
+        s'ha retirat o, si no n'hi ha, l'anterior."""
+        pare = self._item_del_vault(cami.parent)
+        if pare is None:
+            return None
+        fills = [e.cami for i in range(pare.childCount()) if (e := self._entrada_vault(pare.child(i))) is not None]
+        if cami not in fills:
+            return None
+        on = fills.index(cami)
+        return next((c for c in [*fills[on + 1:], *reversed(fills[:on])] if not retirat(c)), None)
 
     def _nom_de_carpeta_vault(self, carpeta: Path) -> str:
         return carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")
@@ -5886,6 +5907,8 @@ class FinestraPrincipal(QMainWindow):
         )
         if resposta != QMessageBox.StandardButton.Yes:
             return False
+        llista = self.projecte.capitols if isinstance(element, Capitol) else self.projecte.grups.get(element.grup, [])
+        on = next((i for i, e in enumerate(llista) if e is element), None)
         try:
             desti = gestio.retira(self.projecte, element, permet_tancat=True)
         except (OSError, ValueError) as e:
@@ -5896,16 +5919,18 @@ class FinestraPrincipal(QMainWindow):
             self.consulta.buida()
             if self.a_consulta.isChecked():
                 self.a_consulta.trigger()
-        llista = self.projecte.capitols if isinstance(element, Capitol) else self.projecte.fitxes
+        # L'arbre es queda al grup: al següent, a l'anterior o, si s'ha quedat buit, al grup mateix.
+        vei = llista[min(on, len(llista) - 1)] if llista and on is not None else None
+        focus_a_l_arbre = self.focusWidget() is self.arbre
         if obert:
             self.element = None
             self._t_recuperacio.stop()
             self.recuperacio.esborra(self.projecte.arrel, element.relatiu)
-        self._refresca_arbre()
+        self._refresca_arbre(vei)
         self._recompte_manuscrit()
         self._documents_canviats()
         if obert:
-            seguent = (llista or self.projecte.capitols or self.projecte.fitxes or [None])[0]
+            seguent = vei or (self.projecte.capitols or self.projecte.fitxes or [None])[0]
             if seguent is not None:
                 self.obre_element(seguent)
             else:
@@ -5913,10 +5938,21 @@ class FinestraPrincipal(QMainWindow):
                 self.l_paraules.clear()
                 self.b_idioma.hide()
                 self._actualitza_titol()
+        if vei is None and (grup := self._item_del_grup(element)) is not None:
+            self.arbre.setCurrentItem(grup)
+        if focus_a_l_arbre:
+            self.arbre.setFocus()
         self.statusBar().showMessage(
             _("{} s'ha mogut a {}.").format(element.relatiu, desti.relative_to(self.projecte.arrel).as_posix()), 8000
         )
         return True
+
+    def _item_del_grup(self, element: Element) -> QTreeWidgetItem | None:
+        """La fila de l'arbre del grup d'un element (el manuscrit, si és un capítol)."""
+        if isinstance(element, Capitol):
+            return self.arbre.manuscrit()
+        return next((g for i in range(self.arbre.topLevelItemCount())
+                     if (g := self.arbre.topLevelItem(i)).data(0, ROL_GRUP) == element.grup), None)
 
     def _recompte_manuscrit(self) -> None:
         manuscrit = self.arbre.manuscrit()
