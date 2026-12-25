@@ -5069,9 +5069,8 @@ msgid "No s'ha pogut afegir la paraula"
 msgstr "No se ha podido añadir la palabra"
 
 #: noto/ui/finestra.py
-#, python-brace-format
-msgid "No es troba la Pi a {}: cercant-la a la xarxa local…"
-msgstr "No se encuentra la Pi en {}: buscándola en la red local…"
+msgid "S'està connectant amb la Pi… Si és apagada, pot trigar uns segons a saber-se."
+msgstr "Conectando con la Pi… Si está apagada, puede tardar unos segundos en saberse."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5089,7 +5088,7 @@ msgstr ""
 msgid "La Pi és a {}: s'ha desat a Preferències → BYOK."
 msgstr "La Pi está en {}: se ha guardado en Preferencias → BYOK."
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/pi.py
 msgid "Pi de BYOK"
 msgstr "Pi de BYOK"
 

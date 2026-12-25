@@ -128,7 +128,7 @@ from .temes_propis import DialegTemes
 from .tira_taula import TiraTaula
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
-from .pi import LliuramentPi
+from .pi import LliuramentPi, espera_la_pi
 from .posicions import Posicions
 from .vault_nou import DialegVaultNou
 from .vaults import Vaults
@@ -8553,28 +8553,39 @@ class FinestraPrincipal(QMainWindow):
         flatpak = terminal.a_flatpak()
         return pi.cerca(lambda a: pi.ordre_ssh(a, self.prefs.pi_usuari, flatpak=flatpak, de_prova=True))
 
+    def _espera_la_pi(self, fes):
+        """Fa `fes()`, que parla amb la Pi, en un fil a part: ssh pot trigar molts segons a dir que
+        la Pi és apagada, i la finestra ha de respondre mentrestant."""
+        return espera_la_pi(self, _("S'està connectant amb la Pi… Si és apagada, pot trigar uns segons a saber-se."), fes)
+
     def _amb_la_pi(self, fes):
         """Fa `fes(ordre ssh)`; si no s'arriba a la Pi, la busca a la xarxa local, en desa
-        l'adreça a les preferències i ho torna a provar. Si no la troba, `ErrorPi`."""
-        try:
-            return fes(self._ordre_pi())
-        except pi.ErrorPi as err:
-            if not err.sense_connexio:
-                raise
-            abans = self.prefs.pi_adreca
-            self.statusBar().showMessage(_("No es troba la Pi a {}: cercant-la a la xarxa local…").format(abans))
-            QApplication.processEvents()
-            trobada = self.cerca_la_pi()
-            if trobada is None:
-                raise pi.ErrorPi(_("{}\n\nTampoc no s'ha trobat cap Pi de BYOK a la xarxa local. És engegada "
-                                   "i a la mateixa xarxa que l'ordinador?").format(err), sense_connexio=True)
-            if trobada == abans:
-                raise
-            self.prefs.pi_adreca = trobada
-            self.prefs.desa()
-            self.statusBar().showMessage(
-                _("La Pi és a {}: s'ha desat a Preferències → BYOK.").format(trobada), 8000)
-            return fes(self._ordre_pi())
+        l'adreça a les preferències i ho torna a provar. Si no la troba, `ErrorPi`. `fes` va en un
+        fil a part (`_espera_la_pi`)."""
+        abans, base = self.prefs.pi_adreca, self._ordre_pi()
+
+        def prova():  # al fil: (resultat, None, None), o l'error i l'adreça trobada
+            try:
+                return fes(base), None, None
+            except pi.ErrorPi as err:
+                if not err.sense_connexio:
+                    raise
+                return None, err, self.cerca_la_pi()
+
+        resultat, error, trobada = self._espera_la_pi(prova)
+        if error is None:
+            return resultat
+        if trobada is None:
+            raise pi.ErrorPi(_("{}\n\nTampoc no s'ha trobat cap Pi de BYOK a la xarxa local. És engegada "
+                               "i a la mateixa xarxa que l'ordinador?").format(error), sense_connexio=True)
+        if trobada == abans:
+            raise error
+        self.prefs.pi_adreca = trobada
+        self.prefs.desa()
+        self.statusBar().showMessage(
+            _("La Pi és a {}: s'ha desat a Preferències → BYOK.").format(trobada), 8000)
+        base = self._ordre_pi()
+        return self._espera_la_pi(lambda: fes(base))
 
     def avisa_pi(self, text: str) -> None:
         QMessageBox.warning(self, _("Pi de BYOK"), text)
@@ -8634,11 +8645,11 @@ class FinestraPrincipal(QMainWindow):
             return False
         nom, adreca = pi.nom_remot(e.cami.name), self.prefs.pi_adreca
         lliurament = secrets.token_hex(8)
+        desconfia = self.posicions.cessio_cancellada(nom) is not None
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             self._amb_la_pi(lambda base: pi.envia(base, self.carpeta_pi, nom, dades,
-                                                  desconfia=self.posicions.cessio_cancellada(nom) is not None,
-                                                  lliurament=lliurament))
+                                                  desconfia=desconfia, lliurament=lliurament))
         except pi.CanvisALaPi:
             # Si és el que ja va arribar abans de cancel·lar la cessió, no hi ha res de nou.
             return self._copia_de_la_pi(e.cami, e.titol) and self.envia_a_la_pi()
@@ -8779,8 +8790,9 @@ class FinestraPrincipal(QMainWindow):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             clau = self.clau_per_a_la_pi()
-            adreca, nom = pi.troba_i_aparella(codi, clau, preferida=self.prefs.pi_adreca or pi.ADRECA,
-                                              port=self.port_aparella)
+            preferida = self.prefs.pi_adreca or pi.ADRECA
+            adreca, nom = self._espera_la_pi(
+                lambda: pi.troba_i_aparella(codi, clau, preferida=preferida, port=self.port_aparella))
         except pi.ErrorPi as err:
             QApplication.restoreOverrideCursor()
             self.statusBar().clearMessage()
@@ -8790,7 +8802,8 @@ class FinestraPrincipal(QMainWindow):
             self.prefs.pi_adreca = adreca
             self.prefs.desa()
         try:
-            pi.executa(self._ordre_pi(), pi.ORDRE_VERSIO, espera_s=15)
+            base = self._ordre_pi()
+            self._espera_la_pi(lambda: pi.executa(base, pi.ORDRE_VERSIO, espera_s=15))
         except pi.ErrorPi as err:
             self.statusBar().clearMessage()
             self.avisa_pi(_("La Pi «{}» ({}) ja té la clau d'aquest ordinador, però l'ssh encara no hi entra:\n\n{}"
@@ -8929,7 +8942,8 @@ class FinestraPrincipal(QMainWindow):
             return False
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            pi.cancella(self._ordre_pi(), self.carpeta_pi, pi.nom_remot(self._pi_cami.name))
+            base, nom = self._ordre_pi(), pi.nom_remot(self._pi_cami.name)
+            self._espera_la_pi(lambda: pi.cancella(base, self.carpeta_pi, nom))
         except pi.ErrorPi:
             pass  # es cancel·la igualment: en tornar a enviar, no es trepitja res (`CanvisALaPi`)
         finally:

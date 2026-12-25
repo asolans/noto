@@ -6,6 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 import tempfile
+import threading
 import time
 import unittest
 from datetime import datetime
@@ -13,7 +14,7 @@ from unittest import mock
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, Qt, QUrl
+    from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, Qt, QTimer, QUrl
     from PySide6.QtGui import QFontMetricsF, QKeySequence, QPalette, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
@@ -11923,6 +11924,41 @@ class ModeEsclau(BaseFinestra):
         self.f.pregunta_deixa_pendent = lambda titol, error: True
         self.assertTrue(self.f.envia_a_la_pi())
 
+    def test_mentre_espera_la_pi_la_finestra_respon(self):
+        """ssh triga a dir que la Pi és apagada: la finestra no s'atura (l'escriptori diria que Noto
+        no respon), surt un diàleg que no deixa tocar res i, en acabat, es pregunta si es deixa pendent."""
+        from noto.ui.pi import DialegEspera
+        self.sense_la_pi()
+        self.f.base_pi[-1] = "sleep 1; " + self.f.base_pi[-1]
+        fil_de_la_cerca, batecs, dialegs, preguntes = [], [], [], []
+        self.f.cerca_la_pi = lambda: fil_de_la_cerca.append(threading.current_thread())
+
+        def bateg():
+            batecs.append(1)
+            d = QApplication.activeModalWidget()
+            if isinstance(d, DialegEspera):
+                dialegs.append(d)
+                d.close()  # ni la creu ni Esc no el tanquen
+                QTest.keyClick(d, Qt.Key.Key_Escape)
+                self.assertTrue(d.isVisible())
+        t = QTimer(self.f, interval=50)
+        t.timeout.connect(bateg)
+        t.start()
+
+        def pregunta(titol, error):
+            t.stop()
+            self.assertNotIsInstance(QApplication.activeModalWidget(), DialegEspera)
+            preguntes.append(error)
+            return True
+        self.f.pregunta_deixa_pendent = pregunta
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertGreater(len(batecs), 3)
+        self.assertEqual(len(set(map(id, dialegs))), 1)
+        self.assertEqual(len(preguntes), 1)
+        self.assertIsNot(fil_de_la_cerca[0], threading.main_thread())
+        self.assertEqual(self.f.l_estat.text(), "Pendent d'enviar a la Pi")
+        self.assertIsNone(QApplication.overrideCursor())
+
     def test_pendent_d_enviar_i_lliurat_quan_la_pi_respon(self):
         from noto.nucli import cessio
         self.f._t_pi.setInterval(100)
@@ -11983,8 +12019,9 @@ class ModeEsclau(BaseFinestra):
         self.assertTrue(self.f.cancella_cessio())
         self.assertFalse(self.f.editor.isReadOnly())
         self.assertIsNone(self.f.posicions.a_la_pi())
-        self.espera(lambda: (self.pi / self.c.cami.name).exists() and not (self.pi / "obre").exists())
-        QTest.qWait(700)
+        # Fins que el fil acaba: entre desar el document i dir-ne el nom a «obre» també hi ha un moment sense.
+        self.espera(lambda: not any(t.name == "noto-pi" for t in threading.enumerate()))
+        self.assertTrue((self.pi / self.c.cami.name).exists())
         self.assertFalse((self.pi / "obre").exists())
         self.assertFalse(self.f.a_la_pi())
         self.assertFalse(self.f._t_pi.isActive())

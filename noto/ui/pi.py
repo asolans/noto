@@ -1,17 +1,87 @@
-"""Mode esclau (`01 - Format.md`, §29): lliurar a la Pi un document pendent d'enviar.
+"""Mode esclau (`01 - Format.md`, §29): parlar amb la Pi sense aturar la interfície.
 
-La Pi pot ser apagada, i ssh triga uns segons a dir-ho: cada intent va en un fil a part,
-sense aturar la interfície. La resta (enviar, recollir) són ordres curtes de
-`noto.nucli.pi`, que la finestra espera."""
+La Pi pot ser apagada, i ssh triga uns segons a dir-ho. Tot el que hi parla va en un fil a
+part: el que l'usuari demana (enviar, recollir…) s'espera amb `espera_la_pi`, i els intents de
+lliurar un document pendent d'enviar (`LliuramentPi`) no els espera ningú. Si la finestra
+s'aturés, l'escriptori diria que Noto no respon."""
 
 from __future__ import annotations
 
 import threading
 from typing import Callable
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QEventLoop, QObject, Signal
+from PySide6.QtWidgets import QDialog, QLabel, QProgressBar, QVBoxLayout, QWidget
 
+from ..i18n import _
 from ..nucli import pi
+from .estil_panell import vesteix_dialeg
+
+ESPERA_SENSE_DIALEG_S = 0.4  # si la Pi respon abans, no surt cap finestra
+
+
+class DialegEspera(QDialog):
+    """«Connectant amb la Pi…»: és modal, perquè res no canviï mentre s'espera, i es tanca sol."""
+
+    acabat = Signal()  # des del fil
+
+    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setModal(True)
+        self.setWindowTitle(_("Pi de BYOK"))
+        etiqueta = QLabel(text)
+        etiqueta.setWordWrap(True)
+        barra = QProgressBar(textVisible=False)
+        barra.setRange(0, 0)  # no se sap quant falta
+        barra.setFixedHeight(4)
+        capsa = QVBoxLayout(self)
+        capsa.addWidget(etiqueta)
+        capsa.addWidget(barra)
+        vesteix_dialeg(self)
+        self.ensurePolished()
+        etiqueta.ensurePolished()  # la lletra de l'estil, abans de calcular l'alçada
+        self.resize(420, capsa.totalHeightForWidth(420))
+
+    def reject(self) -> None:
+        """Ni Esc ni la creu el tanquen: el que s'ha demanat a la Pi encara és en marxa."""
+
+
+def espera_la_pi(parent: QWidget | None, text: str, fes: Callable):
+    """Fa `fes()` en un fil i en torna el resultat (o llança el que hagi llançat). Mentrestant la
+    finestra respon a l'escriptori i es repinta. `fes` no pot tocar cap giny."""
+    resultat, error = [], []
+    dialeg: DialegEspera | None = None
+    pany = threading.Lock()
+
+    def corre() -> None:
+        try:
+            resultat.append(fes())
+        except BaseException as err:  # noqa: BLE001: es torna a llançar al fil de la interfície
+            error.append(err)
+        with pany:
+            fet.set()
+            if dialeg is not None:
+                dialeg.acabat.emit()
+
+    fet = threading.Event()
+    fil = threading.Thread(target=corre, name="noto-pi-espera", daemon=True)
+    fil.start()
+    if not fet.wait(ESPERA_SENSE_DIALEG_S):
+        bucle = QEventLoop()
+        nou = DialegEspera(text, parent)
+        nou.acabat.connect(bucle.quit)  # del fil a la interfície: arriba dins del bucle
+        with pany:
+            dialeg = nou
+            pendent = not fet.is_set()
+        if pendent:
+            nou.show()
+            bucle.exec()
+        fil.join()
+        nou.hide()
+        nou.deleteLater()
+    if error:
+        raise error[0]
+    return resultat[0]
 
 
 class LliuramentPi(QObject):
