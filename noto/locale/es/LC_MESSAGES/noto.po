@@ -2264,7 +2264,7 @@ msgstr "La lista de personajes"
 msgid "El punt de vista al llarg del llibre: cada tram és una escena, tan ample com les seves paraules. Un clic hi porta."
 msgstr "El punto de vista a lo largo del libro: cada tramo es una escena, tan ancho como sus palabras. Un clic lleva allí."
 
-#: noto/ui/estadistiques.py
+#: noto/ui/estadistiques.py noto/ui/outliner.py
 msgid "Personatge"
 msgstr "Personaje"
 
@@ -5668,12 +5668,16 @@ msgid "Filtra (títol, metadades)…"
 msgstr "Filtrar (título, metadatos)…"
 
 #: noto/ui/outliner.py
-msgid "Ordre del &manuscrit"
-msgstr "Orden del &manuscrito"
+msgid "Els capítols i les escenes on surt: n'és el POV o és a la llista de personatges"
+msgstr "Los capítulos y las escenas donde sale: es el POV o está en la lista de personajes"
 
 #: noto/ui/outliner.py
-msgid "Torna a l'ordre dels capítols i les escenes al manuscrit"
-msgstr "Vuelve al orden de los capítulos y las escenas en el manuscrito"
+msgid "Ma&nuscrit"
+msgstr "Ma&nuscrito"
+
+#: noto/ui/outliner.py
+msgid "Els capítols i les escenes, en l'ordre del manuscrit"
+msgstr "Los capítulos y las escenas, en el orden del manuscrito"
 
 #: noto/ui/outliner.py
 msgid "Línia &temporal"
@@ -5684,12 +5688,20 @@ msgid "Les escenes per la data de la història (la metadada «data»), no per l'
 msgstr "Las escenas por la fecha de la historia (el metadato «data»), no por el orden del texto. ↶ marca dónde el texto vuelve atrás en el tiempo."
 
 #: noto/ui/outliner.py
-msgid "Estat:"
-msgstr "Estado:"
+msgid "&Columnes"
+msgstr "&Columnas"
 
 #: noto/ui/outliner.py
-msgid "POV:"
-msgstr "POV:"
+msgid "Quines columnes es veuen, i si la sinopsi es llegeix sencera"
+msgstr "Qué columnas se ven, y si la sinopsis se lee entera"
+
+#: noto/ui/outliner.py
+msgid "&Sinopsi sencera, en diverses línies"
+msgstr "&Sinopsis entera, en varias líneas"
+
+#: noto/ui/outliner.py
+msgid "Columnes de &fàbrica"
+msgstr "Columnas de &fábrica"
 
 #: noto/ui/outliner.py
 #, python-brace-format

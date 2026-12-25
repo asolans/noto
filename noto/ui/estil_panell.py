@@ -273,6 +273,12 @@ def full_d_estil(pal: QPalette, punts: float) -> str:
         QPushButton[pla="true"]:disabled {{ background: transparent; color: {desactivat}; }}
         QPushButton[pla="true"]::menu-indicator {{ image: none; width: 0; }}
         QPushButton[pla="true"]:checked {{ background: {sobre(0.2)}; border-color: {accent}; }}
+        QPushButton[pla="true"][tros="esquerre"] {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
+        QPushButton[pla="true"][tros="dret"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0;
+            border-left: none; }}
+        QPushButton[pla="true"][tros]:checked {{ background: {accent}; border-color: {accent};
+            color: {text_sobre(pal.color(R.Accent)).name()}; }}
+        QPushButton[pla="true"][tros]:checked:focus {{ border-color: {text_finestra.name()}; }}
         QPushButton[pla="true"]:default {{ background: {accent}; color: {text_sobre(pal.color(R.Accent)).name()};
             border-color: {accent}; }}
         QPushButton[pla="true"]:default:hover, QPushButton[pla="true"]:default:focus {{

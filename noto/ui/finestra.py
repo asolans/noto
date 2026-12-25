@@ -624,6 +624,7 @@ class FinestraPrincipal(QMainWindow):
         estat_divisor = config().value("finestra/divisor")
         if isinstance(estat_divisor, QByteArray):
             self.divisor.restoreState(estat_divisor)
+        self.outliner.restaura_columnes(config().value("finestra/outliner_columnes"))
         for accio_, clau, giny in self._laterals():
             accio_.blockSignals(True)
             accio_.setChecked(config().value(clau, True) not in (False, "false"))
@@ -9068,6 +9069,7 @@ class FinestraPrincipal(QMainWindow):
         config().setValue("finestra/geometria", self.saveGeometry())
         config().setValue("finestra/divisor", self.divisor.saveState())
         config().setValue("finestra/centre", self.centre.saveState())
+        config().setValue("finestra/outliner_columnes", self.outliner.estat_columnes())
         self._tancada = True
         self._t_extern.stop()
         if vigilats := self._vigilant.files() + self._vigilant.directories():

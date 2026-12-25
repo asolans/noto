@@ -229,10 +229,10 @@ costat del mateix nivell; Ctrl+Z ho desfà.
 
 ## Línia temporal
 
-A l'outliner, el botó *Línia temporal* posa les escenes per la data de la història (la
+A dalt de l'outliner, *Línia temporal* posa les escenes per la data de la història (la
 metadada `data`, o la del capítol), no per l'ordre del text: primer les que tenen data i,
 al final, les que no. ↶ marca un salt enrere, on el text torna a un moment anterior (un
-record, un flashback). *Ordre del manuscrit* hi torna. És la mateixa línia temporal de
+record, un flashback). *Manuscrit*, al costat, hi torna. És la mateixa línia temporal de
 Fàbula.
 
 ## Escenes
@@ -581,6 +581,15 @@ l'editor o consultar-lo al panell. En escriure el POV, el lloc o els personatges
 suggereixen les fitxes del projecte. Un capítol tancat (🔒) no es pot editar fins que l'obres.
 Amb Ctrl+clic o Maj+clic se seleccionen diverses files; el botó dret canvia l'estat de totes
 alhora.
+
+A dalt es tria la vista, *Manuscrit* o *Línia temporal*. Un clic al nom d'una columna ordena
+per aquella columna; el tercer clic, o un clic a la vista marcada, torna a l'ordre de sempre.
+Es pot filtrar per text, estat, POV, personatge (on n'és el POV o surt a la llista) i lloc.
+
+*Columnes* (o el botó dret sobre els noms de les columnes) tria quines es veuen; de fàbrica,
+*Lloc* i *Tancat* són amagades. La sinopsi es llegeix sencera, en diverses línies, si no
+desactives *Sinopsi sencera*; la que una escena hereta del capítol no es repeteix sencera.
+Noto recorda les columnes i l'amplada que els dones.
 
 ## Panell de consulta
 

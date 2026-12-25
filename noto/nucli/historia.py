@@ -72,7 +72,7 @@ class Fila:
     qui: tuple[str, ...] = ()  # personatges que hi surten, els que més primer (llocs)
     mencions: int = 0  # al text (amb els enllaços)
     escenes_mencio: int = 0  # unitats on s'esmenta
-    clau: object = field(default=None, compare=False, repr=False)  # la de `_Noms`
+    clau: object = field(default=None, compare=False, repr=False)  # la de `Noms`
     edat: tuple[int, int] | None = None  # la mínima i la màxima a les unitats datades (amb `naixement`)
 
 
@@ -167,8 +167,8 @@ class Historia:
             self._capitols.append((c, _amb_text(c, text) if text is not None else c))
         self.unitats = self._unitats()
         self.paraules = sum(a.paraules for _c, a in self._capitols)
-        self.noms_personatges = _Noms(projecte.grups.get(PERSONATGES, []))
-        self.noms_llocs = _Noms(projecte.grups.get(LLOCS, []))
+        self.noms_personatges = Noms(projecte.grups.get(PERSONATGES, []))
+        self.noms_llocs = Noms(projecte.grups.get(LLOCS, []))
         self._presencia = [self._qui(u) for u in self.unitats]
         self._mencions: dict[str, dict] = {}
 
@@ -513,7 +513,7 @@ def _neta(noms) -> list[str]:
     return [n.strip() for n in noms if n and n.strip()]
 
 
-class _Noms:
+class Noms:
     """Fa correspondre un nom a la fitxa del grup com un `[[enllaç]]` (§6: nom del fitxer,
     títol, àlies, sense majúscules ni accents), però només entre les fitxes del grup."""
 

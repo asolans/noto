@@ -759,7 +759,8 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **Ordre**: primer les que tenen data, per l'inici de l'interval; si comencen el mateix dia, primer la que acaba abans (`1936-07-01` va abans que `1936-07`); si és igual, en l'ordre del text. Al final, les que no tenen data (o no vàlida), en l'ordre del text.
 - **Salt enrere** (↶): seguint el text, una unitat datada que s'acaba abans de l'inici més tardà de les anteriors. És on el lector torna enrere en el temps (un record, un flashback).
 - **Resum**: quantes tenen data, quantes no, i quants salts enrere.
-- A l'outliner (el botó *Línia temporal*, a sota de la taula), la línia temporal és una llista plana (una fila per unitat, amb el capítol i l'escena al títol), amb les mateixes columnes, filtres i edició. *Ordre del manuscrit* torna a l'arbre.
+- A l'outliner (*Manuscrit | Línia temporal*, a dalt de la taula), la línia temporal és una llista plana (una fila per unitat, amb el capítol i l'escena al títol), amb les mateixes columnes, filtres i edició. *Manuscrit* torna a l'arbre.
+- **Filtres de l'outliner** (2026-12-25; tots dos modes): el POV, el personatge i el lloc es comparen pel títol de la fitxa (també escrits amb un àlies), com a les estadístiques (§18 bis, `historia.Noms`), i amb l'herència del capítol. Un personatge surt on n'és el POV o és a `personatges`.
 
 ## 27. Escenes i capítols: crear, moure, dividir i unir
 

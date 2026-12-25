@@ -3554,12 +3554,13 @@ class OutlinerUI(BaseFinestra):
         ])
         self.assertEqual(self.files_planes()[3], "Pròleg")  # sense data, en l'ordre del text
         self.assertEqual(self.ol.resum.text(), "Línia temporal: 3 amb data · 4 sense · 1 salt enrere")
-        self.assertTrue(self.ol.b_ordre.isEnabled())
+        self.assertTrue(self.ol.b_temps.isChecked())
+        self.assertFalse(self.ol.b_manuscrit.isChecked())
         # Ordenar per data, a la inversa, i tornar-hi; els filtres també hi van.
         self.ol.ordena((self.o.COL_DATA, Qt.SortOrder.DescendingOrder))
         self.assertEqual(self.ol.filtre.index(4, 0).data(), "consectetur · Quis autem")  # les 4 sense data, primer
         self.ol.ordena(None)
-        self.ol.f_pov.setCurrentIndex(self.ol.f_pov.findData("Neus"))
+        self.ol.f_pov.setCurrentIndex(self.ol.f_pov.findData("Neus Roig"))
         self.assertEqual(self.files_planes(), ["Lorem ipsum · Dolor sit amet"])
         self.ol.f_pov.setCurrentIndex(0)
         # Seleccionar i editar: la mateixa escena.
@@ -3569,8 +3570,13 @@ class OutlinerUI(BaseFinestra):
         self.ol.edita(self.ol.vista.currentIndex().siblingAtColumn(self.o.COL_DATA), "1936-09-01")
         self.assertEqual(self.files_planes()[2], "Lorem ipsum · Dolor sit amet")
         self.assertEqual(self.ol.actual(), (lorem, 0))
-        # Ordre del manuscrit torna a l'arbre, amb la fila.
-        self.ol.b_ordre.click()
+        # Un altre clic a la vista marcada no la canvia, i en treu l'ordre per columna.
+        self.ol.ordena((self.o.COL_TITOL, Qt.SortOrder.DescendingOrder))
+        self.ol.b_temps.click()
+        self.assertTrue(self.ol.cronologia and self.ol.b_temps.isChecked())
+        self.assertEqual(self.files_planes()[2], "Lorem ipsum · Dolor sit amet")
+        # Manuscrit torna a l'arbre, amb la fila.
+        self.ol.b_manuscrit.click()
         self.assertFalse(self.ol.cronologia)
         self.assertFalse(self.ol.b_temps.isChecked())
         self.assertEqual(self.titols()[0], "5-proleg.md")
@@ -3656,15 +3662,97 @@ class OutlinerUI(BaseFinestra):
         self.ol.cerca.setText("pou tapat")
         self.assertEqual(self.titols(), ["10-lorem-ipsum.md"])
         self.ol.cerca.setText("")
-        self.ol.f_pov.setCurrentIndex(self.ol.f_pov.findData("Neus"))
+        self.ol.f_pov.setCurrentIndex(self.ol.f_pov.findData("Neus Roig"))
         self.assertEqual(self.titols(), ["10-lorem-ipsum.md"])
+
+    def test_filtres_de_personatge_i_lloc(self):
+        f = self.ol.f_personatge
+        # Pel títol de la fitxa, encara que al text hi hagi l'àlies («Anna»), i un sol cop.
+        self.assertEqual([f.itemText(i) for i in range(f.count())].count("Anna Puig"), 1)
+        self.assertEqual(f.findData("Anna"), -1)
+        f.setCurrentIndex(f.findData("Anna Puig"))
+        # A consectetur, només n'és el POV d'una escena.
+        self.assertEqual(self.titols(), ["10-lorem-ipsum.md", "20-dolor-sit.md", "30-consectetur.md"])
+        self.assertEqual(self.ol.filtre.rowCount(self.fila("30-consectetur.md")), 1)
+        f.setCurrentIndex(f.findData(self.o.SENSE))
+        self.assertEqual(self.titols(), ["5-proleg.md", "30-consectetur.md", "40-sense-capcalera.md"])
+        f.setCurrentIndex(0)
+        lloc = self.ol.f_lloc
+        lloc.setCurrentIndex(lloc.findText("El pou"))
+        self.assertGreater(lloc.currentIndex(), 0)
+        self.assertEqual(self.titols(), ["10-lorem-ipsum.md"])
+        self.assertEqual(self.ol.filtre.rowCount(self.fila("10-lorem-ipsum.md")), 1)
+
+    def test_el_filtre_te_els_estats_de_les_escenes(self):
+        self.ol.edita(self.cel("5-proleg.md", self.o.COL_ESTAT), "")
+        c = self.capitol("10-lorem-ipsum.md")
+        c.cami.write_text(c.cami.read_text(encoding="utf-8").replace("estat: esborrany", "estat: estrany"),
+                          encoding="utf-8", newline="")
+        self.f.obre_projecte(self.projecte)
+        self.f.mostra_outliner(True)
+        self.assertGreater(self.ol.f_estat.findData("estrany"), 0)
+
+    def test_columnes(self):
+        from noto.ui.config import config
+        o, v = self.o, self.ol.vista
+        self.assertTrue(v.isColumnHidden(o.COL_LLOC) and v.isColumnHidden(o.COL_TANCAT))
+        self.ol._omple_menu_columnes()
+        noms = {a.text(): a for a in self.ol.m_columnes.actions()}
+        self.assertNotIn("Títol", noms)
+        self.assertFalse(noms["Lloc"].isChecked())
+        noms["Lloc"].trigger()
+        noms["POV"].trigger()
+        noms["&Sinopsi sencera, en diverses línies"].trigger()
+        v.setColumnWidth(o.COL_ESTAT, 133)
+        self.assertFalse(v.isColumnHidden(o.COL_LLOC))
+        # Es recorda (també l'amplada) en una finestra nova.
+        self.f.close()
+        self.assertTrue(config().value("finestra/outliner_columnes"))
+        self.addCleanup(config().remove, "finestra/outliner_columnes")
+        nova = FinestraPrincipal()
+        self.addCleanup(nova.close)
+        ol = nova.outliner
+        self.assertTrue(ol.vista.isColumnHidden(o.COL_POV))
+        self.assertFalse(ol.vista.isColumnHidden(o.COL_LLOC))
+        self.assertEqual(ol.vista.columnWidth(o.COL_ESTAT), 133)
+        self.assertFalse(ol.sinopsi_sencera)
+        ol.restaura_columnes("no és JSON")
+        self.assertTrue(ol.vista.isColumnHidden(o.COL_POV))
+        ol.columnes_de_fabrica()
+        self.assertFalse(ol.vista.isColumnHidden(o.COL_POV))
+        self.assertEqual(ol.vista.columnWidth(o.COL_ESTAT), o.AMPLADES[o.COL_ESTAT])
+
+    def test_editar_una_columna_amagada_la_mostra(self):
+        self.ol.vista.setCurrentIndex(self.fila("30-consectetur.md"))
+        self.assertTrue(self.ol.edita_columna(self.o.COL_LLOC))
+        self.assertFalse(self.ol.vista.isColumnHidden(self.o.COL_LLOC))
+
+    def test_sinopsi_sencera(self):
+        self.ol.edita(self.cel("30-consectetur.md", self.o.COL_SINOPSI), "Una sinopsi força llarga. " * 12)
+        self.app.processEvents()
+        alcada = lambda escena=None: self.ol.vista.visualRect(self.fila("30-consectetur.md", escena)).height()
+        self.assertGreater(alcada(), 2 * self.ol.alcada_linia())
+        self.assertEqual(alcada(0), self.ol.alcada_linia())  # l'escena que l'hereta no la repeteix
+        self.assertGreaterEqual(self.ol.vista.columnWidth(self.o.COL_SINOPSI), self.o.MIN_SINOPSI)
+        self.ol.posa_sinopsi_sencera(False)
+        self.app.processEvents()
+        self.assertEqual(alcada(), self.ol.alcada_linia())
+
+    def test_l_heretat_segueix_el_tema(self):
+        """El color no es desa a la fila: canviar de tema amb l'outliner obert el deixava il·legible."""
+        index = self.cel("10-lorem-ipsum.md", self.o.COL_POV, escena=1)
+        self.assertTrue(index.data(self.o.ROL_HERETAT))
+        self.assertIsNone(index.data(Qt.ItemDataRole.ForegroundRole))
 
     def test_ordena_i_torna_a_l_ordre_del_manuscrit(self):
         self.ol.ordena((self.o.COL_PARAULES, Qt.SortOrder.DescendingOrder))
         self.assertEqual(self.titols()[0], "10-lorem-ipsum.md")
         self.ol._capcalera_clicada(self.o.COL_PARAULES)  # el tercer clic
         self.assertEqual(self.titols()[0], "5-proleg.md")
-        self.assertFalse(self.ol.b_ordre.isEnabled())
+        self.ol.ordena((self.o.COL_PARAULES, Qt.SortOrder.DescendingOrder))
+        self.ol.b_manuscrit.click()  # o un clic a la vista
+        self.assertEqual(self.titols()[0], "5-proleg.md")
+        self.assertTrue(self.ol.b_manuscrit.isChecked())
 
     def test_retorn_obre_a_l_editor(self):
         self.ol.vista.setCurrentIndex(self.fila("10-lorem-ipsum.md", escena=1))

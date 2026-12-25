@@ -1,28 +1,37 @@
 """Outliner: el manuscrit en una taula, un capítol o una escena per fila (P7).
 
 Les columnes són el títol, les metadades (`01 - Format.md`, §12), les paraules,
-l'objectiu i si el capítol és tancat. Les escenes mostren en gris el que
-hereten del capítol. La *línia temporal* (§26) mostra les escenes en una llista
-plana, per la data de la història (`noto.nucli.cronologia`). Es pot filtrar (text, estat, POV), ordenar per qualsevol
-columna (i tornar a l'ordre del manuscrit) i editar cada cel·la: el canvi no
-s'escriu aquí, sinó que s'emet amb `canvi` perquè la finestra l'apliqui.
+l'objectiu i si el capítol és tancat; l'usuari tria quines es veuen (`AMAGADES`, les que
+no, de fàbrica) i la sinopsi es pot llegir sencera, en diverses línies. Les escenes
+mostren en gris el que hereten del capítol. A dalt es tria la vista: el *manuscrit* o la
+*línia temporal* (§26), les escenes en una llista plana, per la data de la història
+(`noto.nucli.cronologia`). Es pot filtrar (text, estat, POV, personatge, lloc), ordenar
+per qualsevol columna i editar cada cel·la: el canvi no s'escriu aquí, sinó que s'emet
+amb `canvi` perquè la finestra l'apliqui.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QItemSelectionModel, QLocale, QSortFilterProxyModel, Qt, Signal
-from PySide6.QtGui import QIntValidator, QStandardItem, QStandardItemModel
+import json
+
+from PySide6.QtCore import QItemSelectionModel, QLocale, QRect, QSize, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtGui import QFontMetrics, QIntValidator, QPalette, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
+    QButtonGroup,
     QComboBox,
     QCompleter,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QSizePolicy,
+    QStyle,
     QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTreeView,
     QVBoxLayout,
     QWidget,
@@ -31,21 +40,32 @@ from PySide6.QtWidgets import (
 from ..i18n import _, ngettext
 from ..nucli import cronologia as cr
 from ..nucli import metadades as md
+from ..nucli.historia import Noms
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
 from .camps import TriaEstat
-from .estil_panell import Desplegable, paper, vesteix, vesteix_cella
+from .estil_panell import Desplegable, vesteix, vesteix_cella
 
 (COL_TITOL, COL_ESTAT, COL_POV, COL_LLOC, COL_DATA, COL_PERSONATGES, COL_SINOPSI,
  COL_PARAULES, COL_OBJECTIU, COL_TANCAT) = range(10)
 CAMPS = {COL_ESTAT: "estat", COL_POV: "pov", COL_LLOC: "lloc", COL_DATA: "data",
          COL_PERSONATGES: "personatges", COL_SINOPSI: "sinopsi"}
+# Com es desa cada columna a la configuració (l'ordre pot canviar; la clau, no).
+CLAUS = {COL_TITOL: "titol", **CAMPS, COL_PARAULES: "paraules", COL_OBJECTIU: "objectiu", COL_TANCAT: "tancat"}
+# De fàbrica, sense les dues menys necessàries: totes no caben entre els dos laterals, i la
+# sinopsi quedava en no res («tancat» ja el diu el cadenat del títol).
+AMAGADES = frozenset({COL_LLOC, COL_TANCAT})
+AMPLADES = {COL_TITOL: 190, COL_ESTAT: 80, COL_POV: 70, COL_LLOC: 100, COL_DATA: 85, COL_PERSONATGES: 105,
+            COL_PARAULES: 70, COL_OBJECTIU: 105, COL_TANCAT: 60}  # la sinopsi, el que queda
+MIN_SINOPSI = 180
 
 ROL_CAPITOL = Qt.ItemDataRole.UserRole + 10
 ROL_ESCENA = Qt.ItemDataRole.UserRole + 11  # índex de l'escena, o None per al capítol
 ROL_PROPI = Qt.ItemDataRole.UserRole + 12  # el valor que es pot editar (sense herència)
 ROL_ORDENA = Qt.ItemDataRole.UserRole + 13
 ROL_EFECTIU = Qt.ItemDataRole.UserRole + 14  # el valor que compta per filtrar (amb herència)
+ROL_HERETAT = Qt.ItemDataRole.UserRole + 15  # es pinta atenuat, amb el color del tema d'ara
+ROL_NOMS = Qt.ItemDataRole.UserRole + 16  # el POV, els personatges o el lloc, pel títol de la fitxa
 
 TOTS = "\0tots"
 SENSE = "\0sense"
@@ -62,6 +82,8 @@ class _Filtre(QSortFilterProxyModel):
         self.paraules: list[str] = []
         self.estat = TOTS
         self.pov = TOTS
+        self.personatge = TOTS
+        self.lloc = TOTS
         self.setRecursiveFilteringEnabled(True)  # un capítol es veu si en passa alguna escena
         self.setSortRole(ROL_ORDENA)
 
@@ -70,8 +92,14 @@ class _Filtre(QSortFilterProxyModel):
         valor = lambda col: model.index(fila, col, pare).data(ROL_EFECTIU) or ""
         if self.estat != TOTS and valor(COL_ESTAT) != ("" if self.estat == SENSE else self.estat):
             return False
-        if self.pov != TOTS and valor(COL_POV) != ("" if self.pov == SENSE else self.pov):
-            return False
+        noms = lambda col: model.index(fila, col, pare).data(ROL_NOMS) or []
+        for triat, cols in ((self.pov, (COL_POV,)), (self.lloc, (COL_LLOC,)),
+                            (self.personatge, (COL_POV, COL_PERSONATGES))):  # el POV també hi surt (§18 bis)
+            if triat == TOTS:
+                continue
+            hi_son = [n for c in cols for n in noms(c)]
+            if (hi_son if triat == SENSE else triat not in hi_son):
+                return False
         if self.paraules:
             text = normalitza(" ".join(str(model.index(fila, c, pare).data() or "") for c in range(COL_PARAULES)))
             if not all(p in text for p in self.paraules):
@@ -145,8 +173,97 @@ class _ComboLlista(QComboBox):
         self.setEditText(", ".join(actuals))
 
 
+class _DesplegableFiltre(Desplegable):
+    """Un filtre que diu de què és quan és tancat («POV: Tots»), sense una etiqueta al costat."""
+
+    def __init__(self, nom: str):
+        super().__init__()
+        self.nom = nom
+        self.setAccessibleName(nom)
+        self.setMinimumWidth(64)  # que no fixi l'amplada de l'editor
+
+    def initStyleOption(self, opcio) -> None:
+        super().initStyleOption(opcio)
+        text = f"{self.nom}: {opcio.currentText}"
+        # El que queda sense el marc i la fletxa: Qt el tallaria sense dir-ho. Si no hi cap tot, el
+        # que s'ha triat diu més que el nom del filtre.
+        lliure = self.width() - 40
+        if self.currentIndex() > 0 and self.fontMetrics().horizontalAdvance(text) > lliure:
+            text = opcio.currentText
+        opcio.currentText = self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, lliure)
+
+
+class _Vista(QTreeView):
+    def __init__(self, outliner: "Outliner"):
+        super().__init__(outliner)
+        self.outliner = outliner
+
+    def drawBranches(self, painter, rect, index) -> None:
+        """La fletxa, a la primera línia, al costat del títol, encara que la fila en tingui més."""
+        rect = QRect(rect.x(), rect.y(), rect.width(), min(rect.height(), self.outliner.alcada_linia()))
+        super().drawBranches(painter, rect, index)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.outliner.ajusta_sinopsi()
+
+
 class _Delegat(QStyledItemDelegate):
-    """Edita el valor propi (no l'heretat). L'estat es tria de la llista del projecte."""
+    """Pinta les cel·les (la sinopsi, si es vol, sencera) i n'edita el valor propi (no
+    l'heretat). L'estat es tria de la llista del projecte."""
+
+    MARGE, FARCIMENT = 6, 4  # als costats, i a dalt i a baix
+
+    @staticmethod
+    def _sencera(outliner, index) -> bool:
+        """Si la cel·la es parteix en línies: una sinopsi pròpia (les heretades repetirien la del capítol)."""
+        return outliner.sinopsi_sencera and index.column() == COL_SINOPSI and not index.data(ROL_HERETAT)
+
+    def paint(self, painter, opcio, index) -> None:
+        if index.column() == COL_TANCAT:
+            return super().paint(painter, opcio, index)
+        opt = QStyleOptionViewItem(opcio)
+        self.initStyleOption(opt, index)
+        text = opt.text
+        opt.text = ""  # el fons i el focus, l'estil; el text, aquí, a dalt de la cel·la
+        estil = opt.widget.style() if opt.widget is not None else QApplication.style()
+        estil.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+        if not text:
+            return
+        R, G = QPalette.ColorRole, QPalette.ColorGroup
+        rol = R.HighlightedText if opt.state & QStyle.StateFlag.State_Selected else (
+            R.PlaceholderText if index.data(ROL_HERETAT) else R.Text)
+        grup = G.Active if opt.state & QStyle.StateFlag.State_Active else G.Inactive
+        rect = opt.rect.adjusted(self.MARGE, self.FARCIMENT, -self.MARGE, -self.FARCIMENT)
+        painter.save()
+        painter.setFont(opt.font)
+        painter.setPen(opt.palette.color(grup, rol))
+        if self._sencera(self.outliner, index):
+            painter.drawText(rect, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                                       | Qt.TextFlag.TextWordWrap), text)
+        else:
+            text = opt.fontMetrics.elidedText(" ".join(text.splitlines()), Qt.TextElideMode.ElideRight, rect.width())
+            horitzontal = opt.displayAlignment & Qt.AlignmentFlag.AlignHorizontal_Mask
+            painter.drawText(rect, int(horitzontal | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextSingleLine), text)
+        painter.restore()
+
+    def sizeHint(self, opcio, index) -> QSize:
+        alcada = self.outliner.alcada_linia()
+        text = index.data() or ""
+        if index.column() == COL_TANCAT or not text:
+            return QSize(AMPLADES[COL_TANCAT], alcada)
+        lletra = index.data(Qt.ItemDataRole.FontRole)
+        mida = QFontMetrics(lletra) if lletra is not None else self.outliner.vista.fontMetrics()
+        if self._sencera(self.outliner, index):
+            ample = self.outliner.vista.columnWidth(COL_SINOPSI) - 2 * self.MARGE
+            cal = mida.boundingRect(QRect(0, 0, ample, 1_000_000), int(Qt.TextFlag.TextWordWrap), text)
+            return QSize(ample, max(alcada, cal.height() + 2 * self.FARCIMENT))
+        return QSize(mida.horizontalAdvance(text) + 2 * self.MARGE + 2, alcada)
+
+    def updateEditorGeometry(self, editor, opcio, index) -> None:
+        rect = QRect(opcio.rect)
+        rect.setHeight(min(rect.height(), self.outliner.alcada_linia()))  # a la línia del text
+        editor.setGeometry(rect)
 
     def __init__(self, outliner: "Outliner"):
         super().__init__(outliner)
@@ -221,34 +338,51 @@ class Outliner(QWidget):
 
         self.cerca = QLineEdit(placeholderText=_("Filtra (títol, metadades)…"))
         self.cerca.setClearButtonEnabled(True)
-        self.f_estat = Desplegable()
-        self.f_pov = Desplegable()
-        for w in (self.cerca, self.f_estat, self.f_pov):  # com el resum: que no fixin l'amplada de l'editor
-            w.setMinimumWidth(64)
-        self.b_ordre = QPushButton(_("Ordre del &manuscrit"))
-        self.b_ordre.setToolTip(_("Torna a l'ordre dels capítols i les escenes al manuscrit"))
-        self.b_ordre.clicked.connect(self.ordre_del_manuscrit)
+        self.cerca.setMinimumWidth(64)  # com el resum: que no fixi l'amplada de l'editor
+        self.f_estat = _DesplegableFiltre(_("Estat"))
+        self.f_pov = _DesplegableFiltre(_("POV"))
+        self.f_personatge = _DesplegableFiltre(_("Personatge"))
+        self.f_personatge.setToolTip(_("Els capítols i les escenes on surt: n'és el POV o és a la llista de personatges"))
+        self.f_lloc = _DesplegableFiltre(_("Lloc"))
+        # La vista: una de les dues sempre és marcada. Un clic a la marcada treu l'ordre per columna.
+        self.b_manuscrit = QPushButton(_("Ma&nuscrit"), checkable=True, checked=True)
+        self.b_manuscrit.setToolTip(_("Els capítols i les escenes, en l'ordre del manuscrit"))
+        self.b_manuscrit.setProperty("tros", "esquerre")
+        self.b_manuscrit.clicked.connect(lambda: self.posa_cronologia(False))
         self.b_temps = QPushButton(_("Línia &temporal"), checkable=True)
         self.b_temps.setToolTip(_("Les escenes per la data de la història (la metadada «data»), no per "
                                   "l'ordre del text. ↶ marca on el text torna enrere en el temps."))
-        self.b_temps.toggled.connect(self.posa_cronologia)
-        self.b_ordre.setEnabled(False)  # ja és l'ordre del manuscrit
+        self.b_temps.setProperty("tros", "dret")
+        self.b_temps.clicked.connect(lambda: self.posa_cronologia(True))
+        self._grup_vista = QButtonGroup(self)
+        self._grup_vista.addButton(self.b_manuscrit)
+        self._grup_vista.addButton(self.b_temps)
+        self.b_columnes = QPushButton(_("&Columnes"))
+        self.b_columnes.setToolTip(_("Quines columnes es veuen, i si la sinopsi es llegeix sencera"))
+        self.m_columnes = QMenu(self)
+        self.m_columnes.aboutToShow.connect(self._omple_menu_columnes)
+        self.b_columnes.setMenu(self.m_columnes)
+        vistes = QHBoxLayout()
+        vistes.setSpacing(0)
+        vistes.addWidget(self.b_manuscrit)
+        vistes.addWidget(self.b_temps)
         barra = QHBoxLayout()
-        barra.addWidget(self.cerca, 2)
-        barra.addWidget(paper(QLabel(_("Estat:")), "camp"))
-        barra.addWidget(self.f_estat, 1)
-        barra.addWidget(paper(QLabel(_("POV:")), "camp"))
-        barra.addWidget(self.f_pov, 1)
-        barra.addWidget(self.b_ordre)
+        barra.addLayout(vistes)
+        barra.addWidget(self.cerca, 1)
+        barra.addWidget(self.b_columnes)
+        filtres = QHBoxLayout()
+        for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc):
+            filtres.addWidget(w, 1)
 
         self.model = QStandardItemModel(self)
         self.model.itemChanged.connect(self._item_canviat)
         self.filtre = _Filtre(self)
         self.filtre.setSourceModel(self.model)
-        self.vista = QTreeView()
+        self.sinopsi_sencera = True
+        self._ajustant = False
+        self.vista = _Vista(self)
         self.vista.setModel(self.filtre)
         self.vista.setItemDelegate(_Delegat(self))
-        self.vista.setUniformRowHeights(True)
         self.vista.setAlternatingRowColors(True)
         self.vista.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         # Diverses files (Ctrl+clic, Maj+clic) per canviar-ne l'estat alhora (botó dret).
@@ -265,33 +399,135 @@ class Outliner(QWidget):
         capcalera.setSectionsClickable(True)
         capcalera.sectionClicked.connect(self._capcalera_clicada)
         capcalera.setStretchLastSection(False)
+        capcalera.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        capcalera.customContextMenuRequested.connect(lambda pos: self.m_columnes.popup(capcalera.mapToGlobal(pos)))
 
         self.resum = QLabel()
         # El resum no fixa l'amplada mínima (l'outliner comparteix el lloc amb l'editor).
         self.resum.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        peu = QHBoxLayout()
-        peu.addWidget(self.resum, 1)
-        peu.addWidget(self.b_temps)
         capsa = QVBoxLayout(self)
         capsa.addLayout(barra)
+        capsa.addLayout(filtres)
         capsa.addWidget(self.vista, 1)
-        capsa.addLayout(peu)
+        capsa.addWidget(self.resum)
         vesteix(self, resum=self.resum)
 
         self.cerca.textChanged.connect(self._filtra)
-        self.f_estat.currentIndexChanged.connect(self._filtra)
-        self.f_pov.currentIndexChanged.connect(self._filtra)
+        for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc):
+            w.currentIndexChanged.connect(self._filtra)
         self._posa_capcaleres()
 
     def _posa_capcaleres(self) -> None:
         self.model.setHorizontalHeaderLabels(_capcaleres())
         h = self.vista.header()
         h.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        h.setSectionResizeMode(COL_SINOPSI, QHeaderView.ResizeMode.Stretch)
-        for col, amplada in ((COL_TITOL, 220), (COL_ESTAT, 90), (COL_POV, 90), (COL_LLOC, 110),
-                             (COL_DATA, 90), (COL_PERSONATGES, 130), (COL_PARAULES, 80),
-                             (COL_OBJECTIU, 110), (COL_TANCAT, 60)):
-            self.vista.setColumnWidth(col, amplada)
+        h.setSectionResizeMode(COL_SINOPSI, QHeaderView.ResizeMode.Fixed)  # `ajusta_sinopsi`
+        h.sectionResized.connect(lambda *_: self.ajusta_sinopsi())
+        self.columnes_de_fabrica()
+
+    # ------------------------------------------------------------ columnes
+
+    def alcada_linia(self) -> int:
+        """La d'una fila d'una sola línia."""
+        return self.vista.fontMetrics().lineSpacing() + 2 * _Delegat.FARCIMENT
+
+    def ajusta_sinopsi(self) -> None:
+        """La sinopsi ocupa el que deixen les altres columnes, i mai menys de `MIN_SINOPSI`
+        (llavors, la taula es desplaça de costat)."""
+        if self._ajustant:
+            return
+        self._ajustant = True
+        try:
+            h = self.vista.header()
+            altres = sum(h.sectionSize(c) for c in range(h.count()) if c != COL_SINOPSI)  # les amagades fan 0
+            ample = max(MIN_SINOPSI, self.vista.viewport().width() - altres)
+            if not h.isSectionHidden(COL_SINOPSI) and ample != h.sectionSize(COL_SINOPSI):
+                h.resizeSection(COL_SINOPSI, ample)
+                if self.sinopsi_sencera:
+                    self.vista.scheduleDelayedItemsLayout()  # les línies que ocupa han canviat
+        finally:
+            self._ajustant = False
+
+    def posa_sinopsi_sencera(self, sencera: bool) -> None:
+        self.sinopsi_sencera = sencera
+        self.vista.setUniformRowHeights(not sencera)
+        mode = QAbstractItemView.ScrollMode
+        self.vista.setVerticalScrollMode(mode.ScrollPerPixel if sencera else mode.ScrollPerItem)
+        self.vista.scheduleDelayedItemsLayout()
+
+    def posa_columna(self, columna: int, visible: bool) -> None:
+        if columna == COL_TITOL:
+            return
+        actual = self.vista.currentIndex()
+        if not visible and actual.isValid() and actual.column() == columna:
+            # Sense tocar la selecció: poden ser diverses files.
+            self.vista.selectionModel().setCurrentIndex(
+                actual.siblingAtColumn(COL_TITOL), QItemSelectionModel.SelectionFlag.NoUpdate)
+        self.vista.setColumnHidden(columna, not visible)
+        self.ajusta_sinopsi()
+
+    def columnes_de_fabrica(self) -> None:
+        for col in range(self.model.columnCount()):
+            self.posa_columna(col, col not in AMAGADES)
+            if col in AMPLADES:
+                self._posa_amplada(col, AMPLADES[col])
+        self.posa_sinopsi_sencera(True)
+        self.ajusta_sinopsi()
+
+    def _posa_amplada(self, columna: int, amplada: int) -> None:
+        """També la d'una columna amagada, que Qt recorda per quan es mostri."""
+        amagada = self.vista.isColumnHidden(columna)
+        self.vista.setColumnHidden(columna, False)
+        self.vista.setColumnWidth(columna, amplada)
+        self.vista.setColumnHidden(columna, amagada)
+
+    def _amplada(self, columna: int) -> int:
+        amagada = self.vista.isColumnHidden(columna)
+        self.vista.setColumnHidden(columna, False)
+        amplada = self.vista.columnWidth(columna)
+        self.vista.setColumnHidden(columna, amagada)
+        return amplada
+
+    def estat_columnes(self) -> str:
+        """Què es veu i com és d'ample, per desar-ho a la configuració."""
+        return json.dumps({
+            "amagades": [clau for col, clau in CLAUS.items() if self.vista.isColumnHidden(col)],
+            "amplades": {CLAUS[col]: self._amplada(col) for col in AMPLADES},
+            "sinopsi_sencera": self.sinopsi_sencera,
+        })
+
+    def restaura_columnes(self, estat) -> None:
+        """El que va donar `estat_columnes`; el que no s'entén queda com és de fàbrica."""
+        try:
+            dades = json.loads(estat)
+            amagades, amplades = set(dades["amagades"]), dict(dades["amplades"])
+        except (TypeError, ValueError, KeyError):
+            return
+        for col, clau in CLAUS.items():
+            self.posa_columna(col, clau not in amagades)
+            if col in AMPLADES and isinstance(n := amplades.get(clau), int) and 20 <= n <= 4000:
+                self._posa_amplada(col, n)
+        self.posa_sinopsi_sencera(bool(dades.get("sinopsi_sencera", True)))
+        self.ajusta_sinopsi()
+
+    def _omple_menu_columnes(self) -> None:
+        m = self.m_columnes
+        m.clear()
+        for col, nom in enumerate(_capcaleres()):
+            if col == COL_TITOL:
+                continue
+            a = m.addAction(nom)
+            a.setCheckable(True)
+            a.setChecked(not self.vista.isColumnHidden(col))
+            a.toggled.connect(lambda visible, c=col: self.posa_columna(c, visible))
+        m.addSeparator()
+        a = m.addAction(_("&Sinopsi sencera, en diverses línies"))
+        a.setCheckable(True)
+        a.setChecked(self.sinopsi_sencera)
+        a.setEnabled(not self.vista.isColumnHidden(COL_SINOPSI))
+        a.toggled.connect(self.posa_sinopsi_sencera)
+        m.addSeparator()
+        m.addAction(_("Columnes de &fàbrica"), self.columnes_de_fabrica)
 
     # ------------------------------------------------------------ omplir
 
@@ -314,6 +550,7 @@ class Outliner(QWidget):
         self.titols = {
             grup: sorted({f.titol for f in grups.get(grup, [])}, key=str.casefold) for grup in ("personatges", "llocs")
         }
+        self._noms = {grup: Noms(grups.get(grup, [])) for grup in ("personatges", "llocs")}
         self._omplint = True
         try:
             self.model.removeRows(0, self.model.rowCount())
@@ -372,22 +609,17 @@ class Outliner(QWidget):
             self.model.appendRow(fila)
 
     def posa_cronologia(self, activa: bool) -> None:
-        """El botó *Línia temporal*: la llista plana per data, o l'arbre del manuscrit."""
-        if self.b_temps.isChecked() != activa:
-            self.b_temps.setChecked(activa)  # torna a cridar-ho
+        """Tria la vista: la línia temporal (la llista plana per data) o el manuscrit. Sempre en
+        el seu ordre, no el d'una columna."""
+        (self.b_temps if activa else self.b_manuscrit).setChecked(True)
+        self.ordena(None)
+        if activa == self.cronologia:
             return
         actual = self.actual()
         self.cronologia = activa
-        self.ordena(None)
         self.omple(self.projecte)
         if actual is not None:
             self.selecciona(*actual)
-
-    def ordre_del_manuscrit(self) -> None:
-        if self.cronologia:
-            self.posa_cronologia(False)
-        else:
-            self.ordena(None)
 
     def _item(self, text: str = "", propi: str | None = None, efectiu: str | None = None, ordena=None,
                editable: bool = False, heretat: bool = False) -> QStandardItem:
@@ -397,7 +629,7 @@ class Outliner(QWidget):
         item.setData(text if efectiu is None else efectiu, ROL_EFECTIU)
         item.setData(normalitza(text) if ordena is None else ordena, ROL_ORDENA)
         if heretat:
-            item.setForeground(self.palette().placeholderText())
+            item.setData(True, ROL_HERETAT)
             font = item.font()
             font.setItalic(True)
             item.setFont(font)
@@ -428,6 +660,10 @@ class Outliner(QWidget):
                 efectiu = propi or del_capitol
                 heretat = not propi and bool(del_capitol)
             item = self._item(efectiu, propi=propi, efectiu=efectiu, editable=obert, heretat=heretat)
+            if efectiu and camp in ("pov", "lloc", "personatges"):
+                noms = self._noms["llocs" if camp == "lloc" else "personatges"]
+                escrits = md.llista_de_text(efectiu) if camp in md.LLISTES else [efectiu.strip()]
+                item.setData([noms.fila(noms.clau(n))[0] for n in escrits if n], ROL_NOMS)
             if camp == "estat" and efectiu and self.projecte is not None and not self.projecte.estat_conegut(efectiu):
                 item.setToolTip(_("«{}» no és a la llista d'estats del projecte").format(efectiu))
                 font = item.font()
@@ -454,9 +690,13 @@ class Outliner(QWidget):
         return fila
 
     def _omple_filtres(self) -> None:
+        estats = self._valors(ROL_EFECTIU, COL_ESTAT) - set(self.estats)
+        alfabetic = lambda valors: sorted(valors, key=normalitza)
         for combo, valors in (
-            (self.f_estat, self.estats + sorted({c.estat for c in self._capitols() if c.estat} - set(self.estats))),
-            (self.f_pov, sorted(self._povs(), key=str.casefold)),
+            (self.f_estat, self.estats + alfabetic(estats)),
+            (self.f_pov, alfabetic(self._valors(ROL_NOMS, COL_POV))),
+            (self.f_personatge, alfabetic(self._valors(ROL_NOMS, COL_POV, COL_PERSONATGES))),
+            (self.f_lloc, alfabetic(self._valors(ROL_NOMS, COL_LLOC))),
         ):
             actual = combo.currentData()
             combo.blockSignals(True)
@@ -472,15 +712,17 @@ class Outliner(QWidget):
     def _capitols(self) -> list[Capitol]:
         return self.projecte.capitols if self.projecte else []
 
-    def _povs(self) -> set[str]:
-        povs = set()
-        for c in self._capitols():
-            if c.capcalera.text_de("pov"):
-                povs.add(c.capcalera.text_de("pov"))
-            for e in c.escenes:
-                if (e.metadades or {}).get("pov"):
-                    povs.add(e.metadades["pov"])
-        return povs
+    def _valors(self, rol: int, *columnes: int) -> set[str]:
+        """Els que surten a la taula en aquestes columnes, a qualsevol fila."""
+        valors: set[str] = set()
+        for i in range(self.model.rowCount()):
+            capitol = self.model.item(i, 0)
+            for pare, fila in [(None, i)] + [(capitol, j) for j in range(capitol.rowCount())]:
+                for col in columnes:
+                    item = self.model.item(fila, col) if pare is None else pare.child(fila, col)
+                    valor = item.data(rol)
+                    valors.update([valor] if isinstance(valor, str) else valor or [])
+        return valors - {""}
 
     # ------------------------------------------------------------ filtres i ordre
 
@@ -488,6 +730,8 @@ class Outliner(QWidget):
         self.filtre.paraules = normalitza(self.cerca.text()).split()
         self.filtre.estat = self.f_estat.currentData() or TOTS
         self.filtre.pov = self.f_pov.currentData() or TOTS
+        self.filtre.personatge = self.f_personatge.currentData() or TOTS
+        self.filtre.lloc = self.f_lloc.currentData() or TOTS
         self.filtre.refes()
         self.vista.expandAll()
         self._actualitza_resum()
@@ -509,7 +753,6 @@ class Outliner(QWidget):
             self.filtre.sort(*ordre)
             h.setSortIndicatorShown(True)
             h.setSortIndicator(*ordre)
-        self.b_ordre.setEnabled(ordre is not None or self.cronologia)
 
     def _actualitza_resum(self) -> None:
         if self._plana:
@@ -676,6 +919,8 @@ class Outliner(QWidget):
         cela = index.siblingAtColumn(columna)
         if not cela.flags() & Qt.ItemFlag.ItemIsEditable:
             return False
+        if self.vista.isColumnHidden(columna):  # el menú també edita el que no es veu
+            self.posa_columna(columna, True)
         self.vista.setCurrentIndex(cela)
         self.vista.setFocus()
         self.vista.edit(cela)

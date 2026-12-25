@@ -237,10 +237,10 @@ dentro, por encima o por debajo de la de al lado del mismo nivel; Ctrl+Z lo desh
 
 ## Línea temporal
 
-En el outliner, el botón *Línea temporal* pone las escenas por la fecha de la historia (el
+Arriba del outliner, *Línea temporal* pone las escenas por la fecha de la historia (el
 metadato `data`, o el del capítulo), no por el orden del texto: primero las que tienen fecha
 y, al final, las que no. ↶ marca un salto atrás, donde el texto vuelve a un momento anterior
-(un recuerdo, un flashback). *Orden del manuscrito* vuelve a él. Es la misma línea temporal
+(un recuerdo, un flashback). *Manuscrito*, al lado, vuelve a él. Es la misma línea temporal
 de Fàbula.
 
 ## Escenas
@@ -596,6 +596,16 @@ abrirlo en el editor o consultarlo en el panel. Al escribir el POV, el lugar o l
 personajes, se sugieren las fichas del proyecto. Un capítulo cerrado (🔒) no se puede editar
 hasta que lo abres. Con Ctrl+clic o Mayús+clic se seleccionan varias filas; el botón derecho
 cambia el estado de todas a la vez.
+
+Arriba se elige la vista, *Manuscrito* o *Línea temporal*. Un clic en el nombre de una columna
+ordena por esa columna; el tercer clic, o un clic en la vista marcada, vuelve al orden de
+siempre. Se puede filtrar por texto, estado, POV, personaje (donde es el POV o sale en la
+lista) y lugar.
+
+*Columnas* (o el botón derecho sobre los nombres de las columnas) elige cuáles se ven; de
+fábrica, *Lugar* y *Cerrado* están ocultas. La sinopsis se lee entera, en varias líneas, si no
+desactivas *Sinopsis entera*; la que una escena hereda del capítulo no se repite entera. Noto
+recuerda las columnas y la anchura que les das.
 
 ## Panel de consulta
 
