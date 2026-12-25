@@ -157,7 +157,7 @@ class PanellCercaProjecte(QWidget):
         self.b_substitueix = QPushButton(_("Substitueix-les &totes…"))
         self.b_substitueix.setToolTip(_(
             "A tots els documents trobats (capçalera inclosa), després de preguntar-ho. "
-            "Els capítols tancats es deixen; el document obert es pot desfer amb Ctrl+Z."))
+            "Els capítols bloquejats es deixen; el document obert es pot desfer amb Ctrl+Z."))
         self.b_substitueix.clicked.connect(self._substitueix)
         fila = QHBoxLayout()
         fila.setContentsMargins(0, 0, 0, 0)

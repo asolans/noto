@@ -448,8 +448,8 @@ class PanellMetadades(QScrollArea):
         return w
 
     def _tancat(self) -> QCheckBox:
-        w = Interruptor(_("&Tancat"))
-        w.setToolTip(_("Un capítol tancat (tancat: si) no es pot canviar sense confirmar-ho"))
+        w = Interruptor(_("&Bloquejat"))
+        w.setToolTip(_("Un capítol bloquejat (tancat: si) no es pot canviar sense confirmar-ho"))
         w.setObjectName("capitol_tancat")
 
         def canviat(marcat: bool) -> None:
@@ -484,7 +484,7 @@ class PanellMetadades(QScrollArea):
         self.ratlla.setVisible(capitol is not None)
         if capitol is not None and self.escena is None:
             self.sense_escena.setText(
-                _("Posa el cursor dins d'una escena per veure'n i canviar-ne les metadades.") if escenes
+                _("Posa el cursor dins d'una escena (o tria-la a l'outliner) per veure'n i canviar-ne les metadades.") if escenes
                 else _("Aquest capítol no té escenes. Les escenes comencen amb un títol ### "
                        "(Projecte → Escena nova…)."))
         if capitol is None:

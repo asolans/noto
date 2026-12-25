@@ -370,7 +370,7 @@ class FinestraPrincipal(QMainWindow):
         capsa.addWidget(self.barra_cerca)
 
         self.panell = PanellMetadades()
-        self.panell.canvi.connect(self.aplica_metadada)
+        self.panell.canvi.connect(self._canvi_panell)
         self.panell.obre_tancat.connect(self._obre_tancat)
         self.panell.crea_fitxa.connect(self.crea_fitxa_del_panell)
         self.panell.estats_demanats.connect(self.dades_projecte)
@@ -467,10 +467,12 @@ class FinestraPrincipal(QMainWindow):
         self.outliner = Outliner()
         self.outliner.canvi.connect(self._canvi_outliner)
         self.outliner.obre.connect(self._obre_des_de_outliner)
+        self.outliner.fila_canviada.connect(self.actualitza_panell)
         self.outliner.menu_demanat.connect(lambda pos: (m := self.menu_outliner()) and m.exec(pos))
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
         self.pila.addWidget(self.outliner)
+        self.pila.currentChanged.connect(lambda _i: self.actualitza_panell())
         # I la taula de resultats (Visualitza → Taula de resultats, §16 quater).
         self.taula = TaulaResultats(self._preparats)
         self.taula.font_textos = self._textos_per_la_taula
@@ -718,7 +720,7 @@ class FinestraPrincipal(QMainWindow):
         # consulta no: no s'hi edita. Una fitxa o una nota del vault no en tenen.
         self.a_candau = QAction(self)
         self.a_candau.setObjectName("candau")
-        self.a_candau.triggered.connect(self.commuta_candau)
+        self.a_candau.triggered.connect(lambda: self.commuta_candau())
         self.editor.accio_candau = self._accio_candau
         # On era el focus abans d'obrir un menú: les operacions d'escena (§27) actuen sobre el
         # cursor de l'editor si hi era, i si no, sobre la selecció de l'arbre o de l'outliner.
@@ -771,7 +773,7 @@ class FinestraPrincipal(QMainWindow):
             self.canvia_idioma_corrector,
         )
         accio("tria_idioma", _("Tria la llen&gua del corrector…"), [], self.tria_idioma)
-        self.a_tancat = accio("edita_tancat", _("Perm&et editar el capítol tancat…"), [],
+        self.a_tancat = accio("edita_tancat", _("Perm&et editar el capítol bloquejat…"), [],
                               self._demana_editar_tancat)
         accio("preferencies", _("&Preferències…"), ["Ctrl+,"], self._dialeg_preferencies)
 
@@ -1698,8 +1700,8 @@ class FinestraPrincipal(QMainWindow):
                         "Vols substituir {n} coincidències de «{c}» per «{nou}» en {d} documents?",
                         total).format(n=total, c=consulta, nou=nou, d=documents)
         if tancats:
-            text += "\n\n" + ngettext("{} capítol tancat es deixarà com és.",
-                                       "{} capítols tancats es deixaran com són.", tancats).format(tancats)
+            text += "\n\n" + ngettext("{} capítol bloquejat es deixarà com és.",
+                                       "{} capítols bloquejats es deixaran com són.", tancats).format(tancats)
         text += "\n\n" + _("Al document obert es pot desfer (Ctrl+Z); dels altres, en queda una instantània.")
         resposta = QMessageBox.question(self, _("Substitueix a tot el projecte"), text)
         return resposta == QMessageBox.StandardButton.Yes
@@ -1723,7 +1725,7 @@ class FinestraPrincipal(QMainWindow):
         tancats = [e for e, _n in trobats if isinstance(e, Capitol) and e.tancat]
         total = sum(n for e, n in trobats if e not in tancats)
         if not total:
-            self.statusBar().showMessage(_("Només és en capítols tancats: no s'ha canviat res."), 6000)
+            self.statusBar().showMessage(_("Només és en capítols bloquejats: no s'ha canviat res."), 6000)
             return 0
         if not self.pregunta_substitueix(consulta, nou, total, len(trobats) - len(tancats), len(tancats)):
             return 0
@@ -2508,7 +2510,7 @@ class FinestraPrincipal(QMainWindow):
                         font.document = Document.de_text(nou.replace("\n", "\r\n") if crlf else nou)
                         font.desa()
             except cp.NoEsPotSubstituir:
-                errors.append(_("{}: té canvis sense desar o és tancat").format(self._nom_de_font(font)))
+                errors.append(_("{}: té canvis sense desar o és bloquejat").format(self._nom_de_font(font)))
                 continue
             except (ConflicteExtern, CapitolTancat, OSError, UnicodeDecodeError, ValueError) as err:
                 errors.append(f"{self._nom_de_font(font)}: {err}")
@@ -4792,8 +4794,8 @@ class FinestraPrincipal(QMainWindow):
         if not (isinstance(element, Capitol) and element.tancat):
             return None
         resposta = QMessageBox.question(
-            self, _("Capítol tancat"),
-            _("«{}» està tancat (tancat: si). Vols {} igualment?").format(element.titol, que),
+            self, _("Capítol bloquejat"),
+            _("«{}» està bloquejat (tancat: si). Vols {} igualment?").format(element.titol, que),
         )
         return resposta == QMessageBox.StandardButton.Yes
 
@@ -5046,10 +5048,9 @@ class FinestraPrincipal(QMainWindow):
             self._cau_origen = (clau, portar.proposa_origen(origen, vlt.fitxers(self.vault)))
         return self._cau_origen[1]
 
-    def _text_origen(self) -> str:
-        """La línia de la recerca del panell de metadades (HTML), o res si el document obert no ve
-        de cap nota o el projecte no té vault."""
-        e = self.element
+    def _text_origen(self, e: "Element | None") -> str:
+        """La línia de la recerca del panell de metadades (HTML), o res si el document no ve de cap
+        nota o el projecte no té vault."""
         if e is None or isinstance(e, vlt.NotaVault) or self.vault is None or not self.vault.is_dir():
             return ""
         origen = portar.origen_de(e)
@@ -5063,22 +5064,23 @@ class FinestraPrincipal(QMainWindow):
         if proposta is not None:
             text += " " + _("N'hi ha una amb el mateix nom: {}.").format(
                 f'<a href="proposta">{escapa(proposta)}</a>')
-            if not self._bloquejat() and not e.nomes_lectura:
+            if not self._es_bloquejat(e) and not e.nomes_lectura:
                 text += f' <a href="actualitza">{escapa(_("És aquesta"))}</a>'
         return text
 
     def _segueix_origen(self, que: str) -> bool:
         """Un enllaç de la línia de la recerca del panell de metadades."""
+        element = self._element_del_panell()[0]
         if que == "veu":
-            return self.veu_origen(self.element)
-        origen = portar.origen_de(self.element) if self.element is not None else None
-        proposta = self._origen_proposat(self.element, origen) if origen and self.vault is not None else None
+            return self.veu_origen(element)
+        origen = portar.origen_de(element) if element is not None else None
+        proposta = self._origen_proposat(element, origen) if origen and self.vault is not None else None
         if proposta is None:
             return False
         if que == "proposta":
             return self._consulta_del_vault(vlt.Entrada(self.vault / proposta, vlt.NOTA))
         try:
-            fet = self._posa_origen(self.element, proposta)
+            fet = self._posa_origen(element, proposta)
         except (OSError, ValueError, ConflicteExtern, ClauNoInterpretada) as err:
             self._error_operacio(_("No s'ha pogut canviar l'origen"), err)
             return False
@@ -5432,7 +5434,7 @@ class FinestraPrincipal(QMainWindow):
                             len(pla.fitxers)).format(canvis, len(pla.fitxers))
             if pla.tancats:
                 text += "\n\n" + ngettext(
-                    "N'hi ha {} de tancat (tancat: si): {}.", "N'hi ha {} de tancats (tancat: si): {}.",
+                    "N'hi ha {} de bloquejat (tancat: si): {}.", "N'hi ha {} de bloquejats (tancat: si): {}.",
                     len(pla.tancats)).format(len(pla.tancats), ", ".join(f"«{c.titol}»" for c in pla.tancats))
             text += "\n\n" + _("Abans de canviar-los se'n desa una còpia a .versions/. Vols continuar?")
             if QMessageBox.question(self, _("Canvi de nom d'estats"), text) != QMessageBox.StandardButton.Yes:
@@ -5509,7 +5511,7 @@ class FinestraPrincipal(QMainWindow):
         if len(pla.canvien) > 15:
             text += "\n" + _("… i {} més").format(len(pla.canvien) - 15)
         if pla.tancats:
-            text += "\n\n" + ngettext("N'hi ha {} de tancat (tancat: si).", "N'hi ha {} de tancats (tancat: si).",
+            text += "\n\n" + ngettext("N'hi ha {} de bloquejat (tancat: si).", "N'hi ha {} de bloquejats (tancat: si).",
                                         len(pla.tancats)).format(len(pla.tancats))
         if pla.tallats:
             text += "\n\n" + self._llista_tallats(pla.tallats)
@@ -5590,7 +5592,7 @@ class FinestraPrincipal(QMainWindow):
     def _prepara_escena(self, capitol: Capitol) -> bool:
         """Obre el capítol a l'editor (si cal); no es pot si és tancat."""
         if capitol.tancat:
-            self.statusBar().showMessage(_("«{}» és tancat (tancat: si): obre'l abans.").format(capitol.titol), 6000)
+            self.statusBar().showMessage(_("«{}» és bloquejat (tancat: si): desbloqueja'l abans.").format(capitol.titol), 6000)
             return False
         if capitol is not self.element and not self.obre_element(capitol):
             return False
@@ -5719,7 +5721,7 @@ class FinestraPrincipal(QMainWindow):
         for c in capitols:
             if c.tancat:
                 self.statusBar().showMessage(
-                    _("{}: «{}» és tancat (tancat: si); obre'l abans.").format(nom, c.titol), 8000)
+                    _("{}: «{}» és bloquejat (tancat: si); desbloqueja'l abans.").format(nom, c.titol), 8000)
                 return True
         return False
 
@@ -5736,8 +5738,8 @@ class FinestraPrincipal(QMainWindow):
         if not n:
             return ""
         return " " + ngettext(
-            "Un capítol tancat ({}) té enllaços [[capítol#escena]] que hi porten: no es tocaran.",
-            "{} capítols tancats tenen enllaços [[capítol#escena]] que hi porten: no es tocaran.", n
+            "Un capítol bloquejat ({}) té enllaços [[capítol#escena]] que hi porten: no es tocaran.",
+            "{} capítols bloquejats tenen enllaços [[capítol#escena]] que hi porten: no es tocaran.", n
         ).format(pla.tancats[0].titol if n == 1 else n)
 
     @staticmethod
@@ -5936,7 +5938,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         if not self._prepara_operacio():
             return False
-        avis = _(" Està tancat (tancat: si).") if isinstance(element, Capitol) and element.tancat else ""
+        avis = _(" Està bloquejat (tancat: si).") if isinstance(element, Capitol) and element.tancat else ""
         resposta = QMessageBox.question(
             self, _("Mou a la paperera"),
             _("Es mourà «{}» ({}) a .paperera/. No s'esborra: s'hi pot recuperar.{}").format(
@@ -6117,6 +6119,9 @@ class FinestraPrincipal(QMainWindow):
             if isinstance(element, Capitol):
                 menu.addAction(self.accions["mou_amunt"])
                 menu.addAction(self.accions["mou_avall"])
+            if escena is None and self._te_candau(element):  # tancar és dels documents; això, bloquejar
+                menu.addAction(self._icona_menu("candau"), self._text_candau(element),
+                               lambda: self.commuta_candau(element))
         # Treure'n una còpia: el document de la fila, no l'obert; el Manuscrit, compilar-lo
         if grup == MANUSCRIT:
             self._separa(menu)
@@ -7712,15 +7717,31 @@ class FinestraPrincipal(QMainWindow):
             return
         # El model no es torna a llegir de l'editor aquí (P8): ho fa el recompte quan
         # l'usuari s'atura, i llavors també crida aquesta funció.
-        c = self.element if isinstance(self.element, Capitol) else None
-        self.panell.mostra(self.projecte, c, self.escena_del_cursor(), editable=not self._bloquejat(),
-                           paraules=recompte)
-        self.panell.mostra_origen(self._text_origen())
+        e, escena = self._element_del_panell()
+        c = e if isinstance(e, Capitol) else None
+        self.panell.mostra(self.projecte, c, escena, editable=not self._es_bloquejat(e),
+                           paraules=recompte if e is self.element else None)
+        self.panell.mostra_origen(self._text_origen(e))
+
+    def _element_del_panell(self) -> tuple[Element | None, int | None]:
+        """De què són les metadades del panell: la fila de l'outliner, si es veu; si no, el document
+        obert i l'escena del cursor."""
+        if self.outliner_visible():
+            return self.outliner.actual() or (None, None)
+        return self.element, self.escena_del_cursor()
+
+    def _canvi_panell(self, ambit, camp: str, valor) -> None:
+        """Un camp del panell: al document obert o, amb l'outliner, al capítol que mostra."""
+        c = self.panell.capitol
+        if c is self.element and not self.outliner_visible():
+            self.aplica_metadada(ambit, camp, valor)
+        elif c is not None:
+            self._canvi_outliner(c, None if ambit == CAPITOL else ambit, camp, valor)
 
     def mostra_metadades_escena(self) -> bool:
         """Projecte → Metadades de l'escena (i el botó dret de l'editor): obre el panell de
         metadades (F9) amb l'escena del cursor i hi porta el teclat."""
-        if not isinstance(self.element, Capitol):
+        if not isinstance(self._element_del_panell()[0], Capitol):
             self.statusBar().showMessage(_("Les metadades d'escena són dels capítols: obre'n un."), 6000)
             return False
         self.mostra_panell_dret(PANELL_METADADES)
@@ -8104,14 +8125,10 @@ class FinestraPrincipal(QMainWindow):
             a = menu.addAction(text, lambda c=col: self.outliner.edita_columna(c))
             a.setEnabled(editable)
             if not editable:
-                a.setToolTip(_("El capítol és tancat: obre'l abans"))
+                a.setToolTip(_("El capítol és bloquejat: desbloqueja'l abans"))
         if escena is None:
             menu.addSeparator()
-            if capitol.tancat:
-                menu.addAction(_("Obre el ca&pítol (treu «tancat»)…"),
-                               lambda: self._canvi_outliner(capitol, None, "tancat", False))
-            else:
-                menu.addAction(_("&Tanca el capítol"), lambda: self._canvi_outliner(capitol, None, "tancat", True))
+            menu.addAction(self._icona_menu("candau"), self._text_candau(capitol), lambda: self.commuta_candau(capitol))
 
         menu.addSeparator()
         menu.addAction(_("&Obre a l'editor"), lambda: self._obre_des_de_outliner(capitol, escena))
@@ -8139,7 +8156,7 @@ class FinestraPrincipal(QMainWindow):
             m_estat.addAction(nom, lambda v=valor: self.estat_a_files(files, v))
         if all(c.tancat for c, _e in files):
             m_estat.setEnabled(False)
-            m_estat.menuAction().setToolTip(_("Els capítols són tancats: obre'ls abans"))
+            m_estat.menuAction().setToolTip(_("Els capítols són bloquejats: desbloqueja'ls abans"))
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
@@ -8180,14 +8197,17 @@ class FinestraPrincipal(QMainWindow):
         self.outliner.selecciona_files(files)
         parts = [ngettext("{} fila canviada", "{} files canviades", canviades).format(canviades)]
         if tancades:
-            parts.append(ngettext("{} d'un capítol tancat", "{} de capítols tancats", tancades).format(tancades))
+            parts.append(ngettext("{} d'un capítol bloquejat", "{} de capítols bloquejats", tancades).format(tancades))
         if errors:
             parts.append(_("no s'ha pogut: {}").format("; ".join(errors)))
         self.statusBar().showMessage(" · ".join(parts), 8000)
         return canviades
 
     def _canvi_outliner(self, capitol: Capitol, escena: int | None, camp: str, valor) -> None:
-        """Una cel·la editada a l'outliner: s'escriu al capítol (a l'editor, si és l'obert)."""
+        """Una cel·la de l'outliner, un camp del panell o el candau: s'escriu al capítol (a l'editor,
+        si és l'obert)."""
+        focus = QApplication.focusWidget()
+        al_panell = focus is not None and self.panell.isAncestorOf(focus)
         try:
             if camp == "titol":
                 if capitol is self.element and not self.desa():
@@ -8210,13 +8230,20 @@ class FinestraPrincipal(QMainWindow):
             if isinstance(e, ClauNoInterpretada):
                 e = _("la clau «{}» té una forma que Noto no canvia (P3)").format(e)
             self.statusBar().showMessage(_("No s'ha canviat: {}").format(e), 8000)
+            if camp != "titol" and self.panell.isVisible() and self.panell.capitol is capitol and al_panell:
+                ambit = CAPITOL if escena is None else escena
+                self.panell.mostra(self.projecte, None)  # torna a mostrar el que hi ha
+                self.actualitza_panell()
+                self.panell.mostra_error(ambit, camp, str(e))  # i, sota el camp, per què
+                focus.setFocus()  # amagar-lo un moment li ha pres el teclat
         finally:
             vista = self.outliner.vista
             editor = QApplication.focusWidget()
             if editor is not None and not vista.isAncestorOf(editor):
                 editor = None
-            self.outliner.omple(self.projecte)
             if self.outliner_visible():
+                self.outliner.omple(self.projecte)
+            if self.outliner_visible() and not al_panell:  # del panell, el teclat hi continua
                 # Refer el model tanca l'editor de la cel·la, i el focus se n'anava al panell de
                 # metadades: F2 o escriure ja no editaven res. Torna a la llista, a la mateixa cel·la.
                 # Qt mou el focus quan l'editor es destrueix de debò, que pot ser després del
@@ -8228,40 +8255,44 @@ class FinestraPrincipal(QMainWindow):
     def pregunta_obre_tancat(self, capitol: Capitol) -> bool:
         """Si es treu «tancat: si» del capítol (a part, per a les proves)."""
         resposta = QMessageBox.question(
-            self, _("Capítol tancat"),
-            _("Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(capitol.titol),
+            self, _("Capítol bloquejat"),
+            _("Vols desbloquejar «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure.").format(capitol.titol),
         )
         return resposta == QMessageBox.StandardButton.Yes
 
     def _obre_tancat(self) -> None:
         """Desmarcar «tancat» al panell: com escriure-hi, cal confirmar-ho."""
-        c = self.element
-        if not isinstance(c, Capitol) or not c.tancat:
-            return
-        if self.pregunta_obre_tancat(c):
-            self.aplica_metadada(CAPITOL, "tancat", False)
+        c = self.panell.capitol
+        if c is not None and c.tancat:
+            self.commuta_candau(c)
 
     def _accio_candau(self) -> QAction | None:
-        """El candau del botó dret de l'editor: «Tanca el capítol» o «Obre el capítol…», segons
+        """El candau del botó dret de l'editor: «Bloqueja el capítol» o «Desbloqueja…», segons
         com sigui. Només amb un capítol a l'editor (no una fitxa, una plantilla ni el vault)."""
         c = self.element
-        if not isinstance(c, Capitol) or c.nomes_lectura or c.grup == PLANTILLES:
+        if not self._te_candau(c):
             return None
-        self.a_candau.setText(_("&Obre el capítol…") if c.tancat else _("&Tanca el capítol"))
+        self.a_candau.setText(self._text_candau(c))
         self.a_candau.setIcon(icones.icona("candau", QApplication.palette().color(QPalette.ColorRole.WindowText)))
         return self.a_candau
 
-    def commuta_candau(self) -> bool:
-        """Tanca el capítol de l'editor (`tancat: si`, el candau) o, amb confirmació, l'obre.
-        El document continua obert."""
-        c = self.element
+    @staticmethod
+    def _te_candau(element: "Element | None") -> bool:
+        return isinstance(element, Capitol) and not element.nomes_lectura and element.grup != PLANTILLES
+
+    @staticmethod
+    def _text_candau(capitol: Capitol) -> str:
+        return _("&Desbloqueja el capítol…") if capitol.tancat else _("&Bloqueja el capítol")
+
+    def commuta_candau(self, capitol: Capitol | None = None) -> bool:
+        """Bloqueja un capítol (`tancat: si`, el candau; per defecte, el de l'editor) o, amb
+        confirmació, el desbloqueja. Si és obert, el document ho continua sent."""
+        c = self.element if capitol is None else capitol
         if not isinstance(c, Capitol):
             return False
-        if c.tancat:
-            if not self.pregunta_obre_tancat(c):
-                return False
-            return self.aplica_metadada(CAPITOL, "tancat", False)
-        return self.aplica_metadada(CAPITOL, "tancat", True)
+        abans = c.tancat
+        self._canvi_outliner(c, None, "tancat", not abans)
+        return c.tancat != abans
 
     # ------------------------------------------------------------ corrector
 
@@ -8312,7 +8343,7 @@ class FinestraPrincipal(QMainWindow):
         if self.element is None:
             self.statusBar().showMessage(_("Obre un document per canviar-ne la llengua."), 8000)
         elif self.editor.isReadOnly():
-            self.statusBar().showMessage(_("El document és tancat: no se'n pot canviar la llengua."), 8000)
+            self.statusBar().showMessage(_("El document és bloquejat: no se'n pot canviar la llengua."), 8000)
 
     def canvia_idioma_corrector(self) -> bool:
         """Posa a la capçalera del document (`idioma:`) la llengua següent, en un sol pas de
@@ -8404,6 +8435,12 @@ class FinestraPrincipal(QMainWindow):
     def _bloquejat(self) -> bool:
         """Si a l'editor no s'hi pot escriure: un capítol tancat o un document que és a la Pi."""
         return self._es_tancat() or self.a_la_pi()
+
+    def _es_bloquejat(self, element: "Element | None") -> bool:
+        """El mateix, d'un element qualsevol: el permís per editar un capítol bloquejat és de l'obert."""
+        if element is self.element:
+            return self._bloquejat()
+        return (isinstance(element, Capitol) and element.tancat) or self.a_la_pi(element)
 
     # ------------------------------------------------------------ mode esclau (§29)
 
@@ -8728,8 +8765,8 @@ class FinestraPrincipal(QMainWindow):
         if not self._es_tancat():
             return
         resposta = QMessageBox.question(
-            self, _("Capítol tancat"),
-            _("«{}» està tancat (tancat: si). Vols editar-lo igualment?").format(self.element.titol),
+            self, _("Capítol bloquejat"),
+            _("«{}» està bloquejat (tancat: si). Vols editar-lo igualment?").format(self.element.titol),
         )
         if resposta == QMessageBox.StandardButton.Yes:
             self._permet_tancat = True
@@ -9027,7 +9064,7 @@ class FinestraPrincipal(QMainWindow):
         elif self.a_la_pi():
             self.l_estat.setText(_("📟 a la Pi"))
         elif self._es_tancat():
-            self.l_estat.setText(_("🔒 tancat"))
+            self.l_estat.setText(_("🔒 bloquejat"))
         else:
             self.l_estat.setText(_("sense desar") if modificat else _("desat"))
 

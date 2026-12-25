@@ -181,7 +181,7 @@ class Finestra(BaseFinestra):
         self.f.obre_element(c)
         self.assertTrue(self.f.editor.isReadOnly())
         QTest.keyClicks(self.f.editor, "x")
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertFalse(self.f.editor.isReadOnly())
         self.escriu_al_final("amb espai")
         self.assertTrue(self.f.desa())
@@ -1306,7 +1306,7 @@ class Finestra(BaseFinestra):
             lambda *a, **k: self.missatges.append(a[1]) or QMessageBox.StandardButton.No
         )
         b.substitueix_tot()
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertIn("voluptas", self.f.editor.text_cru())
 
     def test_cerca_despres_d_un_emoji(self):
@@ -1420,7 +1420,7 @@ class GestioDelProjecte(BaseFinestra):
         self.selecciona(c)
         self.titols = ["Un altre"]
         self.assertTrue(self.f.canvia_titol())
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertTrue(c.tancat)
         self.assertEqual(c.titol, "Un altre")
 
@@ -1988,7 +1988,7 @@ class PanellDeMetadades(BaseFinestra):
         self.assertFalse(self.p.c["pov"].isEnabled())
         self.assertTrue(self.f._items[id(self.c)].text(0).endswith("🔒"))
         self.p.c["tancat"].setChecked(False)  # demana confirmació (la prova diu que sí)
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertNotIn("tancat", self.c.cami.read_text(encoding="utf-8"))
         self.assertFalse(self.f.editor.isReadOnly())
         self.assertTrue(self.p.c["pov"].isEnabled())
@@ -2903,13 +2903,13 @@ class LecturaAlPanell(BaseFinestra):
         self.assertIsInstance(self.f.element, Capitol)
         self.assertIn(candau, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
         self.assertNotIn(candau, self.f.consulta.editor.menu_contextual(QPoint(5, 5)).actions())
-        self.assertEqual(candau.text(), "&Tanca el capítol")
+        self.assertEqual(candau.text(), "&Bloqueja el capítol")
         candau.trigger()
         self.assertTrue(self.f.element.tancat)
         self.assertTrue(self.f.editor.isReadOnly())
         self.assertIsNotNone(self.f.element)  # el document continua obert
         self.f.editor.menu_contextual(QPoint(5, 5))
-        self.assertEqual(candau.text(), "&Obre el capítol…")
+        self.assertEqual(candau.text(), "&Desbloqueja el capítol…")
         self.f.pregunta_obre_tancat = lambda c: False
         candau.trigger()
         self.assertTrue(self.f.element.tancat)
@@ -2919,6 +2919,31 @@ class LecturaAlPanell(BaseFinestra):
         self.assertFalse(self.f.editor.isReadOnly())
         self.f.obre_element(self.f.projecte.fitxes[0])  # una fitxa no té candau
         self.assertNotIn(candau, self.f.editor.menu_contextual(QPoint(5, 5)).actions())
+
+    def test_candau_al_menu_de_l_arbre(self):
+        c, obert = self.capitol("30-consectetur.md"), self.f.element
+        self.assertIsNot(c, obert)
+
+        def textos(element):
+            self.f.arbre.setCurrentItem(self.f._items[id(element)])
+            return {a.text().replace("&", "").split("\t")[0]: a for a in self.f.menu_arbre().actions()}
+        textos(c)["Bloqueja el capítol"].trigger()
+        self.assertTrue(c.tancat)
+        self.assertIn("tancat: si\n", c.cami.read_text(encoding="utf-8"))
+        self.assertTrue(self.f._items[id(c)].text(0).endswith("🔒"))
+        self.assertIs(self.f.element, obert)  # no s'ha obert
+        self.f.pregunta_obre_tancat = lambda _c: False
+        textos(c)["Desbloqueja el capítol…"].trigger()
+        self.assertTrue(c.tancat)
+        self.f.pregunta_obre_tancat = lambda _c: True
+        textos(c)["Desbloqueja el capítol…"].trigger()
+        self.assertFalse(c.tancat)
+        # L'obert: tancar el document i bloquejar el capítol, dues coses.
+        t = textos(obert)
+        self.assertIn("Tanca el document", t)
+        t["Bloqueja el capítol"].trigger()
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertNotIn("Bloqueja el capítol", textos(self.f.projecte.fitxes[0]))
 
     def test_veure_a_la_barra_del_document(self):
         veure = self.f.accions["llegeix_document"]
@@ -3646,7 +3671,7 @@ class OutlinerUI(BaseFinestra):
         self.assertFalse(self.cel("20-dolor-sit.md", self.o.COL_POV).flags() & Qt.ItemFlag.ItemIsEditable)
         tancat = self.ol.model.itemFromIndex(self.ol.filtre.mapToSource(self.cel("20-dolor-sit.md", self.o.COL_TANCAT)))
         tancat.setCheckState(Qt.CheckState.Unchecked)  # com un clic
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertFalse(c.tancat)
         self.assertNotIn(b"tancat", c.cami.read_bytes())
         self.assertTrue(self.cel("20-dolor-sit.md", self.o.COL_POV).flags() & Qt.ItemFlag.ItemIsEditable)
@@ -3753,6 +3778,61 @@ class OutlinerUI(BaseFinestra):
         self.ol.b_manuscrit.click()  # o un clic a la vista
         self.assertEqual(self.titols()[0], "5-proleg.md")
         self.assertTrue(self.ol.b_manuscrit.isChecked())
+
+    def test_el_panell_de_metadades_segueix_la_fila(self):
+        p = self.f.panell
+        obert, c = self.f.element, self.capitol("10-lorem-ipsum.md")
+        self.assertIsNot(c, obert)
+        self.assertTrue(p.isVisible())
+        self.ol.vista.setCurrentIndex(self.fila("10-lorem-ipsum.md"))
+        self.assertEqual((p.capitol, p.escena), (c, None))
+        self.assertEqual(p.c["pov"].currentText(), "Anna")
+        self.ol.vista.setCurrentIndex(self.fila("10-lorem-ipsum.md", escena=0))
+        self.assertEqual((p.capitol, p.escena), (c, 0))
+        # Un canvi va al que mostra, no al document obert.
+        abans = obert.cami.read_bytes()
+        p.canvi.emit(0, "lloc", "El pou nou")
+        self.assertIn("lloc: El pou nou", c.cami.read_text(encoding="utf-8"))
+        self.assertEqual(self.cel("10-lorem-ipsum.md", self.o.COL_LLOC, escena=0).data(), "El pou nou")
+        self.assertEqual(obert.cami.read_bytes(), abans)
+        self.assertEqual((p.capitol, p.escena), (c, 0))
+        self.assertIs(self.f.element, obert)
+        # El de l'editor, si és el de la fila, passa per l'editor, i la taula el segueix.
+        self.ol.vista.setCurrentIndex(self.fila(obert.cami.name))
+        p.canvi.emit("capitol", "pov", "Neus")
+        self.assertIn("pov: Neus", self.f.editor.text_cru())
+        self.assertEqual(self.cel(obert.cami.name, self.o.COL_POV).data(), "Neus")
+        # Un capítol bloquejat, sense editar; i l'interruptor el desbloqueja a ell.
+        d = self.capitol("20-dolor-sit.md")
+        self.ol.vista.setCurrentIndex(self.fila("20-dolor-sit.md"))
+        self.assertFalse(p.c["pov"].isEnabled())
+        p.c["tancat"].setChecked(False)
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
+        self.assertFalse(d.tancat)
+        self.assertTrue(p.c["pov"].isEnabled())
+        # En tornar a l'editor, les del document obert.
+        self.f.mostra_outliner(False)
+        self.assertIs(p.capitol, obert)
+
+    def test_escriure_al_panell_no_treu_el_teclat(self):
+        self.f.activateWindow()
+        self.assertTrue(QTest.qWaitForWindowActive(self.f))
+        p = self.f.panell
+        self.ol.vista.setCurrentIndex(self.fila("10-lorem-ipsum.md"))
+        p.c["data"].setFocus()
+        p.c["data"].selectAll()
+        QTest.keyClicks(p.c["data"], "ahir")
+        QTest.keyClick(p.c["data"], Qt.Key.Key_Return)
+        self.assertIn("No s'ha canviat", self.f.statusBar().currentMessage())
+        self.assertIs(p.capitol, self.capitol("10-lorem-ipsum.md"))
+        self.assertEqual(p.c["data"].text(), "1936-07-18")
+        self.assertTrue(p.c["data"].hasFocus())
+        p.c["data"].selectAll()
+        QTest.keyClicks(p.c["data"], "1937")
+        QTest.keyClick(p.c["data"], Qt.Key.Key_Return)
+        QTest.qWait(50)
+        self.assertIn("data: 1937\n", self.capitol("10-lorem-ipsum.md").cami.read_text(encoding="utf-8"))
+        self.assertTrue(p.isAncestorOf(QApplication.focusWidget()))
 
     def test_retorn_obre_a_l_editor(self):
         self.ol.vista.setCurrentIndex(self.fila("10-lorem-ipsum.md", escena=1))
@@ -4570,7 +4650,7 @@ class OperacionsEscena(BaseFinestra):
         self.assertIs(self.f.projecte.capitols[1], self.lorem)  # el capítol no s'ha mogut
         # A l'última escena passaria al capítol següent, però és tancat.
         QTest.keyClick(self.f.editor, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier)
-        self.assertIn("tancat", self.f.statusBar().currentMessage())
+        self.assertIn("bloquejat", self.f.statusBar().currentMessage())
         self.f.editor.undo()
         self.assertEqual(self.f.editor.text_cru(), original)
 
@@ -4600,7 +4680,7 @@ class OperacionsEscena(BaseFinestra):
         self.f.arbre.setFocus()
         QApplication.processEvents()
         self.assertFalse(self.f.escena_nova())
-        self.assertIn("tancat", self.f.statusBar().currentMessage())
+        self.assertIn("bloquejat", self.f.statusBar().currentMessage())
 
     def test_alt_amunt_i_avall_mouen_el_paragraf(self):
         original = self.f.editor.text_cru()
@@ -4725,7 +4805,7 @@ class EscenesEntreCapitols(OperacionsEscena):
         self.f.demana_capitol = lambda t, caps: self.capitol("30-consectetur.md")
         self.cursor_a("### Consectetur")
         self.assertTrue(self.f.mou_escena_a_capitol())
-        self.assertIn("tancat", self.preguntes[0])
+        self.assertIn("bloquejat", self.preguntes[0])
         self.assertEqual(dolor.cami.read_bytes(), abans)
 
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
@@ -4886,7 +4966,7 @@ class LlistaDeMarques(BaseFinestra):
         self.f.editor.setTextCursor(c)
         self.missatges.clear()
         self.assertTrue(self.f.resol_marca(True))  # la pregunta del capítol tancat diu que sí
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertNotIn("TODO", self.f.editor.text_cru())
 
     def test_es_refa_quan_s_escriu(self):
@@ -5272,15 +5352,15 @@ class MenuOutliner(OutlinerUI):
 
     def test_tancar_i_obrir(self):
         c = self.capitol("30-consectetur.md")
-        self.accio(self.menu("30-consectetur.md"), "Tanca el capítol").trigger()
+        self.accio(self.menu("30-consectetur.md"), "Bloqueja el capítol").trigger()
         self.assertTrue(c.tancat)
         m = self.menu("30-consectetur.md")
         self.assertFalse(self.accio(m, "Edita el POV").isEnabled())
         self.assertFalse(self.accio(m, "Estat").isEnabled())
-        self.accio(m, "Obre el capítol").trigger()
-        self.assertEqual(self.missatges, ["Capítol tancat"])
+        self.accio(m, "Desbloqueja el capítol").trigger()
+        self.assertEqual(self.missatges, ["Capítol bloquejat"])
         self.assertFalse(c.tancat)
-        self.assertIsNone(self.accio(self.menu("30-consectetur.md", escena=0), "Tanca el capítol"))
+        self.assertIsNone(self.accio(self.menu("30-consectetur.md", escena=0), "Bloqueja el capítol"))
 
     def test_obre_i_consulta(self):
         c = self.capitol("30-consectetur.md")
@@ -9195,7 +9275,7 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
             "&Veure", n["tanca_document"], "—", "Me&ncions…", "Obre l'&històric de versions…", "—",
             n["nou_capitol"], n["escena_nova"], n["nova_fitxa"], "—",
-            n["canvia_titol"], n["mou_amunt"], n["mou_avall"], "—", "E&xporta el document…", "—",
+            n["canvia_titol"], n["mou_amunt"], n["mou_avall"], "&Bloqueja el capítol", "—", "E&xporta el document…", "—",
             *sistema, "C&opia el camí", "—", n["retira"]])
         # Un grup no ofereix res del document obert.
         self.assertIsNotNone(self.f.element)

@@ -724,8 +724,8 @@ msgid "la idea és buida"
 msgstr "la idea está vacía"
 
 #: noto/nucli/metadades.py
-msgid "una escena no es pot tancar"
-msgstr "una escena no se puede cerrar"
+msgid "una escena no es pot bloquejar"
+msgstr "una escena no se puede bloquear"
 
 #: noto/nucli/metadades.py
 #, python-brace-format
@@ -1440,8 +1440,8 @@ msgid "Substitueix-les &totes…"
 msgstr "Reemplazarlas &todas…"
 
 #: noto/ui/cerca_projecte.py
-msgid "A tots els documents trobats (capçalera inclosa), després de preguntar-ho. Els capítols tancats es deixen; el document obert es pot desfer amb Ctrl+Z."
-msgstr "En todos los documentos encontrados (cabecera incluida), después de preguntarlo. Los capítulos cerrados se dejan; el documento abierto se puede deshacer con Ctrl+Z."
+msgid "A tots els documents trobats (capçalera inclosa), després de preguntar-ho. Els capítols bloquejats es deixen; el document obert es pot desfer amb Ctrl+Z."
+msgstr "En todos los documentos encontrados (cabecera incluida), después de preguntarlo. Los capítulos bloqueados se dejan; el documento abierto se puede deshacer con Ctrl+Z."
 
 #: noto/ui/cerca_projecte.py
 msgid "Ordre dels documents trobats"
@@ -2888,8 +2888,8 @@ msgid "Tria la llen&gua del corrector…"
 msgstr "&Elegir el idioma del corrector…"
 
 #: noto/ui/finestra.py
-msgid "Perm&et editar el capítol tancat…"
-msgstr "Perm&itir editar el capítulo cerrado…"
+msgid "Perm&et editar el capítol bloquejat…"
+msgstr "Perm&itir editar el capítulo bloqueado…"
 
 #: noto/ui/finestra.py
 msgid "&Preferències…"
@@ -3384,10 +3384,10 @@ msgstr[1] "¿Quieres reemplazar {n} coincidencias de «{c}» por «{nou}» en {d
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "{} capítol tancat es deixarà com és."
-msgid_plural "{} capítols tancats es deixaran com són."
-msgstr[0] "{} capítulo cerrado se dejará como está."
-msgstr[1] "{} capítulos cerrados se dejarán como están."
+msgid "{} capítol bloquejat es deixarà com és."
+msgid_plural "{} capítols bloquejats es deixaran com són."
+msgstr[0] "{} capítulo bloqueado se dejará como está."
+msgstr[1] "{} capítulos bloqueados se dejarán como están."
 
 #: noto/ui/finestra.py
 msgid "Al document obert es pot desfer (Ctrl+Z); dels altres, en queda una instantània."
@@ -3398,8 +3398,8 @@ msgid "Substitueix a tot el projecte"
 msgstr "Reemplazar en todo el proyecto"
 
 #: noto/ui/finestra.py
-msgid "Només és en capítols tancats: no s'ha canviat res."
-msgstr "Solo está en capítulos cerrados: no se ha cambiado nada."
+msgid "Només és en capítols bloquejats: no s'ha canviat res."
+msgstr "Solo está en capítulos bloqueados: no se ha cambiado nada."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -3471,8 +3471,8 @@ msgstr "Antes se guarda una copia de cada documento en las instantáneas."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "{}: té canvis sense desar o és tancat"
-msgstr "{}: tiene cambios sin guardar o está cerrado"
+msgid "{}: té canvis sense desar o és bloquejat"
+msgstr "{}: tiene cambios sin guardar o está bloqueado"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -3991,13 +3991,13 @@ msgid "Ja hi ha un fitxer amb aquest nom: {}"
 msgstr "Ya hay un archivo con este nombre: {}"
 
 #: noto/ui/finestra.py
-msgid "Capítol tancat"
-msgstr "Capítulo cerrado"
+msgid "Capítol bloquejat"
+msgstr "Capítulo bloqueado"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» està tancat (tancat: si). Vols {} igualment?"
-msgstr "«{}» está cerrado (tancat: si). ¿Quieres {} igualmente?"
+msgid "«{}» està bloquejat (tancat: si). Vols {} igualment?"
+msgstr "«{}» está bloqueado (tancat: si). ¿Quieres {} igualmente?"
 
 #: noto/ui/finestra.py
 msgid "Capítol nou"
@@ -4223,10 +4223,10 @@ msgstr[1] "Se cambiará el estado ({}) en {} capítulos o fichas."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "N'hi ha {} de tancat (tancat: si): {}."
-msgid_plural "N'hi ha {} de tancats (tancat: si): {}."
-msgstr[0] "Hay {} cerrado (tancat: si): {}."
-msgstr[1] "Hay {} cerrados (tancat: si): {}."
+msgid "N'hi ha {} de bloquejat (tancat: si): {}."
+msgid_plural "N'hi ha {} de bloquejats (tancat: si): {}."
+msgstr[0] "Hay {} bloqueado (tancat: si): {}."
+msgstr[1] "Hay {} bloqueados (tancat: si): {}."
 
 #: noto/ui/finestra.py
 msgid "Abans de canviar-los se'n desa una còpia a .versions/. Vols continuar?"
@@ -4269,10 +4269,10 @@ msgstr[1] "{} capítulos o fichas tienen los párrafos en líneas seguidas, sin 
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "N'hi ha {} de tancat (tancat: si)."
-msgid_plural "N'hi ha {} de tancats (tancat: si)."
-msgstr[0] "Hay {} cerrado (tancat: si)."
-msgstr[1] "Hay {} cerrados (tancat: si)."
+msgid "N'hi ha {} de bloquejat (tancat: si)."
+msgid_plural "N'hi ha {} de bloquejats (tancat: si)."
+msgstr[0] "Hay {} bloqueado (tancat: si)."
+msgstr[1] "Hay {} bloqueados (tancat: si)."
 
 #: noto/ui/finestra.py
 msgid "A Noto es veuran igual. Abans de canviar-los se'n desa una instantània a .versions/. Vols afegir-hi la línia buida?"
@@ -4284,8 +4284,8 @@ msgstr "No se ha podido reordenar"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» és tancat (tancat: si): obre'l abans."
-msgstr "«{}» está cerrado (tancat: si): ábrelo antes."
+msgid "«{}» és bloquejat (tancat: si): desbloqueja'l abans."
+msgstr "«{}» está bloqueado (tancat: si): desbloquéalo antes."
 
 #: noto/ui/finestra.py
 msgid "Títol de l'escena:"
@@ -4324,8 +4324,8 @@ msgstr "{}: pon el cursor en una escena o selecciónala."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "{}: «{}» és tancat (tancat: si); obre'l abans."
-msgstr "{}: «{}» está cerrado (tancat: si); ábrelo antes."
+msgid "{}: «{}» és bloquejat (tancat: si); desbloqueja'l abans."
+msgstr "{}: «{}» está bloqueado (tancat: si); desbloquéalo antes."
 
 #: noto/ui/finestra.py
 msgid "Capítol:"
@@ -4333,10 +4333,10 @@ msgstr "Capítulo:"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "Un capítol tancat ({}) té enllaços [[capítol#escena]] que hi porten: no es tocaran."
-msgid_plural "{} capítols tancats tenen enllaços [[capítol#escena]] que hi porten: no es tocaran."
-msgstr[0] "Un capítulo cerrado ({}) tiene enlaces [[capítol#escena]] que llevan allí: no se tocarán."
-msgstr[1] "{} capítulos cerrados tienen enlaces [[capítol#escena]] que llevan allí: no se tocarán."
+msgid "Un capítol bloquejat ({}) té enllaços [[capítol#escena]] que hi porten: no es tocaran."
+msgid_plural "{} capítols bloquejats tenen enllaços [[capítol#escena]] que hi porten: no es tocaran."
+msgstr[0] "Un capítulo bloqueado ({}) tiene enlaces [[capítol#escena]] que llevan allí: no se tocarán."
+msgstr[1] "{} capítulos bloqueados tienen enlaces [[capítol#escena]] que llevan allí: no se tocarán."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -4403,8 +4403,8 @@ msgid "«{}» s'ha unit a «{}»."
 msgstr "«{}» se ha unido a «{}»."
 
 #: noto/ui/finestra.py
-msgid " Està tancat (tancat: si)."
-msgstr " Está cerrado (tancat: si)."
+msgid " Està bloquejat (tancat: si)."
+msgstr " Está bloqueado (tancat: si)."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -4952,16 +4952,8 @@ msgid "Edita l'o&bjectiu…"
 msgstr "Editar el o&bjetivo…"
 
 #: noto/ui/finestra.py
-msgid "El capítol és tancat: obre'l abans"
-msgstr "El capítulo está cerrado: ábrelo antes"
-
-#: noto/ui/finestra.py
-msgid "Obre el ca&pítol (treu «tancat»)…"
-msgstr "Abrir el ca&pítulo (quitar «tancat»)…"
-
-#: noto/ui/finestra.py
-msgid "&Tanca el capítol"
-msgstr "&Cerrar el capítulo"
+msgid "El capítol és bloquejat: desbloqueja'l abans"
+msgstr "El capítulo está bloqueado: desbloquéalo antes"
 
 #: noto/ui/finestra.py
 msgid "&Obre a l'editor"
@@ -4981,8 +4973,8 @@ msgid "Sense estat (les escenes, el del capítol)"
 msgstr "Sin estado (las escenas, el del capítulo)"
 
 #: noto/ui/finestra.py
-msgid "Els capítols són tancats: obre'ls abans"
-msgstr "Los capítulos están cerrados: ábrelos antes"
+msgid "Els capítols són bloquejats: desbloqueja'ls abans"
+msgstr "Los capítulos están bloqueados: desbloquéalos antes"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -4993,19 +4985,23 @@ msgstr[1] "{} filas cambiadas"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "{} d'un capítol tancat"
-msgid_plural "{} de capítols tancats"
-msgstr[0] "{} de un capítulo cerrado"
-msgstr[1] "{} de capítulos cerrados"
+msgid "{} d'un capítol bloquejat"
+msgid_plural "{} de capítols bloquejats"
+msgstr[0] "{} de un capítulo bloqueado"
+msgstr[1] "{} de capítulos bloqueados"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "Vols obrir «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure."
-msgstr "¿Quieres abrir «{}»? Se quitará «tancat: si» y se podrá volver a escribir en él."
+msgid "Vols desbloquejar «{}»? Es traurà «tancat: si» i s'hi podrà tornar a escriure."
+msgstr "¿Quieres desbloquear «{}»? Se quitará «tancat: si» y se podrá volver a escribir en él."
 
 #: noto/ui/finestra.py
-msgid "&Obre el capítol…"
-msgstr "&Abrir el capítulo…"
+msgid "&Desbloqueja el capítol…"
+msgstr "&Desbloquear el capítulo…"
+
+#: noto/ui/finestra.py
+msgid "&Bloqueja el capítol"
+msgstr "&Bloquear el capítulo"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5030,8 +5026,8 @@ msgid "Obre un document per canviar-ne la llengua."
 msgstr "Abre un documento para cambiar su idioma."
 
 #: noto/ui/finestra.py
-msgid "El document és tancat: no se'n pot canviar la llengua."
-msgstr "El documento está cerrado: no se puede cambiar su idioma."
+msgid "El document és bloquejat: no se'n pot canviar la llengua."
+msgstr "El documento está bloqueado: no se puede cambiar su idioma."
 
 #: noto/ui/finestra.py
 msgid "No hi ha cap diccionari instal·lat."
@@ -5283,8 +5279,8 @@ msgstr "Es una copia en conflicto: no se escribe en ella. Pasa lo que haga falta
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» està tancat (tancat: si). Vols editar-lo igualment?"
-msgstr "«{}» está cerrado (tancat: si). ¿Quieres editarlo igualmente?"
+msgid "«{}» està bloquejat (tancat: si). Vols editar-lo igualment?"
+msgstr "«{}» está bloqueado (tancat: si). ¿Quieres editarlo igualmente?"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5383,8 +5379,8 @@ msgid "📟 a la Pi"
 msgstr "📟 en la Pi"
 
 #: noto/ui/finestra.py
-msgid "🔒 tancat"
-msgstr "🔒 cerrado"
+msgid "🔒 bloquejat"
+msgstr "🔒 bloqueado"
 
 #: noto/ui/finestra.py
 msgid "sense desar"
@@ -5618,16 +5614,16 @@ msgid "«{nom}» no és a la llista d'estats del projecte. <a href=\"estats\">Ed
 msgstr "«{nom}» no está en la lista de estados del proyecto. <a href=\"estats\">Editar la lista…</a>"
 
 #: noto/ui/metadades.py
-msgid "&Tancat"
-msgstr "&Cerrado"
+msgid "&Bloquejat"
+msgstr "&Bloqueado"
 
 #: noto/ui/metadades.py
-msgid "Un capítol tancat (tancat: si) no es pot canviar sense confirmar-ho"
-msgstr "Un capítulo cerrado (tancat: si) no se puede cambiar sin confirmarlo"
+msgid "Un capítol bloquejat (tancat: si) no es pot canviar sense confirmar-ho"
+msgstr "Un capítulo bloqueado (tancat: si) no se puede cambiar sin confirmarlo"
 
 #: noto/ui/metadades.py
-msgid "Posa el cursor dins d'una escena per veure'n i canviar-ne les metadades."
-msgstr "Pon el cursor dentro de una escena para ver y cambiar sus metadatos."
+msgid "Posa el cursor dins d'una escena (o tria-la a l'outliner) per veure'n i canviar-ne les metadades."
+msgstr "Pon el cursor dentro de una escena (o elígela en el outliner) para ver y cambiar sus metadatos."
 
 #: noto/ui/metadades.py
 msgid "Aquest capítol no té escenes. Les escenes comencen amb un títol ### (Projecte → Escena nova…)."
@@ -5656,8 +5652,8 @@ msgid "Sinopsi"
 msgstr "Sinopsis"
 
 #: noto/ui/outliner.py
-msgid "Tancat"
-msgstr "Cerrado"
+msgid "Bloquejat"
+msgstr "Bloqueado"
 
 #: noto/ui/outliner.py
 msgid "paraules"

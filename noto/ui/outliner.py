@@ -73,7 +73,7 @@ SENSE = "\0sense"
 
 def _capcaleres() -> list[str]:
     return [_("Títol"), _("Estat"), _("POV"), _("Lloc"), _("Data"), _("Personatges"), _("Sinopsi"),
-            _("Paraules"), _("Objectiu"), _("Tancat")]
+            _("Paraules"), _("Objectiu"), _("Bloquejat")]
 
 
 class _Filtre(QSortFilterProxyModel):
@@ -322,6 +322,7 @@ class _Delegat(QStyledItemDelegate):
 class Outliner(QWidget):
     canvi = Signal(object, object, str, object)  # capítol, escena (o None), camp, valor
     obre = Signal(object, object)  # capítol, escena (o None): a l'editor
+    fila_canviada = Signal()  # una altra fila actual, o la taula refeta: el panell de metadades la segueix
     menu_demanat = Signal(object)  # la posició global; la fila on s'ha fet clic ja és l'actual
 
     def __init__(self, pare: QWidget | None = None):
@@ -393,6 +394,8 @@ class Outliner(QWidget):
             | QAbstractItemView.EditTrigger.AnyKeyPressed
         )
         self.vista.activated.connect(self._activat)
+        self.vista.selectionModel().currentRowChanged.connect(
+            lambda *_: None if self._omplint else self.fila_canviada.emit())
         self.vista.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.vista.customContextMenuRequested.connect(self._menu)
         capcalera = self.vista.header()
@@ -577,6 +580,7 @@ class Outliner(QWidget):
         if actual is not None:
             self.selecciona(*actual, columna=max(columna, 0))
         self._actualitza_resum()
+        self.fila_canviada.emit()
 
     def _omple_cronologia(self, projecte: Projecte) -> None:
         """Una fila per escena (o capítol sense escenes), en ordre cronològic (§26)."""

@@ -18,8 +18,9 @@ una nota en la investigación). Sobre el editor, la barra del documento lleva d�
 documento (el grupo y, en el vault, las carpetas: *Investigación / Fuentes / Libro*) y, a la
 derecha, *Ver* (el documento formateado en el panel de consulta), las imágenes y la cruz que
 lo cierra. Un clic en un grupo o una carpeta de la ruta te lleva al árbol, con esa carpeta
-abierta; el panel de consulta tiene la misma ruta. El botón derecho del editor cierra o abre el capítulo (el candado, 🔒), sin
-cerrar el documento.
+abierta; el panel de consulta tiene la misma ruta. El botón derecho del editor, o sobre el capítulo en el árbol, lo
+bloquea o lo desbloquea (el candado, 🔒): bloqueado no se puede escribir en él, pero el
+documento sigue abierto. En el archivo, es `tancat: si`.
 
 El lateral izquierdo (F8) también tiene una barra de botones arriba: la carpeta es el árbol
 del proyecto, lo que se ve al abrirlo; la lupa, la búsqueda en todo el proyecto; el
@@ -259,9 +260,9 @@ las siguientes. *Unir con el capítulo siguiente…* trae las escenas del siguie
 archivo en la papelera. Estas tres escriben archivos: no se deshacen con Ctrl+Z, pero antes se
 hace una instantánea de cada uno (*Archivo → Versiones anteriores…*). Si la escena heredaba del capítulo
 el POV, el lugar, la fecha, los personajes o el estado, se escriben en ella para que no
-cambien. Un capítulo cerrado no se toca. Los enlaces `[[capítol#escena]]` que llevaban a las
+cambien. Un capítulo bloqueado no se toca. Los enlaces `[[capítol#escena]]` que llevaban a las
 escenas que cambian de capítulo se reescriben en todo el proyecto para que sigan llevando a
-ellas (los de un capítulo cerrado no: Noto lo dice antes).
+ellas (los de un capítulo bloqueado no: Noto lo dice antes).
 
 ## Escenas
 
@@ -493,7 +494,7 @@ lista de trabajo que se puede volver a mirar siempre que haga falta.
 *Editar → Reemplazar en todo el proyecto…* (Ctrl+Alt+H) abre el mismo panel con una casilla
 más, *Reemplazar por*. *Reemplazarlas todas…* cambia todas las coincidencias después de
 preguntarlo. El documento abierto se puede deshacer con Ctrl+Z; de los demás queda una
-instantánea. Los capítulos cerrados no se tocan.
+instantánea. Los capítulos bloqueados no se tocan.
 
 ### Carpetas dinámicas
 
@@ -591,10 +592,10 @@ noto taula --vault ~/Investigacion data llocs persones -c "tipus=fet" -o data > 
 *Ver → Outliner* (Ctrl+Mayús+L) muestra el manuscrito en una tabla, un capítulo o una escena
 por fila. Cada celda se edita en su sitio: doble clic, F2 o empezando a escribir, e Intro
 para terminar. El botón derecho abre un menú para cambiar el estado, editar el POV, el
-lugar, la fecha, los personajes, la sinopsis o el objetivo, cerrar o abrir el capítulo,
+lugar, la fecha, los personajes, la sinopsis o el objetivo, bloquear o desbloquear el capítulo,
 abrirlo en el editor o consultarlo en el panel. Al escribir el POV, el lugar o los
-personajes, se sugieren las fichas del proyecto. Un capítulo cerrado (🔒) no se puede editar
-hasta que lo abres. Con Ctrl+clic o Mayús+clic se seleccionan varias filas; el botón derecho
+personajes, se sugieren las fichas del proyecto. Un capítulo bloqueado (🔒) no se puede editar
+hasta que lo desbloqueas. Con Ctrl+clic o Mayús+clic se seleccionan varias filas; el botón derecho
 cambia el estado de todas a la vez.
 
 Arriba se elige la vista, *Manuscrito* o *Línea temporal*. Un clic en el nombre de una columna
@@ -603,9 +604,12 @@ siempre. Se puede filtrar por texto, estado, POV, personaje (donde es el POV o s
 lista) y lugar.
 
 *Columnas* (o el botón derecho sobre los nombres de las columnas) elige cuáles se ven; de
-fábrica, *Lugar* y *Cerrado* están ocultas. La sinopsis se lee entera, en varias líneas, si no
+fábrica, *Lugar* y *Bloqueado* están ocultas. La sinopsis se lee entera, en varias líneas, si no
 desactivas *Sinopsis entera*; la que una escena hereda del capítulo no se repite entera. Noto
 recuerda las columnas y la anchura que les das.
+
+El panel de metadatos (F9) muestra los de la fila elegida, y se pueden cambiar sin abrir el
+capítulo.
 
 ## Panel de consulta
 
@@ -753,7 +757,7 @@ eso Noto va de una a otra:
 - El panel de menciones de la ficha tiene el grupo *A través de la investigación*.
 
 Si mueves la nota o le cambias el nombre con Noto, el `origen:` la sigue (el de un capítulo
-cerrado, no: Noto te lo dice). Si lo haces con Obsidian, el panel avisa de que ya no está y, si en
+bloqueado, no: Noto te lo dice). Si lo haces con Obsidian, el panel avisa de que ya no está y, si en
 el vault hay una sola con el mismo nombre, te la propone: *Es esta* lo corrige.
 
 ### Plantillas de la investigación

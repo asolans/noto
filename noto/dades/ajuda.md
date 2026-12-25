@@ -18,7 +18,8 @@ vault, les carpetes: *Recerca / Fonts / Llibre*) i, a la dreta, *Veure* (el docu
 formatat al panell de consulta), les imatges i la creu que el tanca. Un clic a un grup o a
 una carpeta de la ruta et porta a l'arbre, amb aquella carpeta oberta; el panell de
 consulta té la mateixa ruta. El botó dret
-de l'editor tanca o obre el capítol (el candau, 🔒), sense tancar-ne el document.
+de l'editor, o sobre el capítol a l'arbre, el bloqueja o el desbloqueja (el candau, 🔒): bloquejat
+no s'hi pot escriure, però el document continua obert. Al fitxer, és `tancat: si`.
 
 El lateral esquerre (F8) també té una barra de botons a dalt: la carpeta és l'arbre del
 projecte, el que es veu en obrir-lo; la lupa, la cerca a tot el projecte; el retolador, la
@@ -250,9 +251,9 @@ i les següents. *Uneix amb el capítol següent…* hi porta les escenes del se
 fitxer a la paperera. Aquestes tres escriuen fitxers: no es desfan amb Ctrl+Z, però abans es
 fa una instantània de cada un (*Fitxer → Versions anteriors…*). Si l'escena heretava del capítol el POV,
 el lloc, la data, els personatges o l'estat, s'hi escriuen perquè no canviïn. Un capítol
-tancat no es toca. Els enllaços `[[capítol#escena]]` que portaven a les escenes que canvien
+bloquejat no es toca. Els enllaços `[[capítol#escena]]` que portaven a les escenes que canvien
 de capítol es reescriuen a tot el projecte perquè hi continuïn portant (els d'un capítol
-tancat no: Noto ho diu abans).
+bloquejat no: Noto ho diu abans).
 
 ## Escenes
 
@@ -479,7 +480,7 @@ llista de feina que es pot tornar a mirar sempre que calgui.
 *Edita → Substitueix a tot el projecte…* (Ctrl+Alt+H) obre el mateix panell amb una casella
 més, *Substitueix per*. *Substitueix-les totes…* canvia totes les coincidències després de
 preguntar-ho. El document obert es pot desfer amb Ctrl+Z; dels altres en queda una
-instantània. Els capítols tancats no es toquen.
+instantània. Els capítols bloquejats no es toquen.
 
 ### Carpetes dinàmiques
 
@@ -576,9 +577,9 @@ noto taula --vault ~/Recerca data llocs persones -c "tipus=fet" -o data > fets.t
 *Visualitza → Outliner* (Ctrl+Maj+L) mostra el manuscrit en una taula, un capítol o una
 escena per fila. Cada cel·la s'edita al lloc: doble clic, F2 o començant a escriure, i
 Retorn per acabar. El botó dret obre un menú per canviar l'estat, editar el POV, el lloc,
-la data, els personatges, la sinopsi o l'objectiu, tancar o obrir el capítol, obrir-lo a
+la data, els personatges, la sinopsi o l'objectiu, bloquejar o desbloquejar el capítol, obrir-lo a
 l'editor o consultar-lo al panell. En escriure el POV, el lloc o els personatges, se
-suggereixen les fitxes del projecte. Un capítol tancat (🔒) no es pot editar fins que l'obres.
+suggereixen les fitxes del projecte. Un capítol bloquejat (🔒) no es pot editar fins que el desbloqueges.
 Amb Ctrl+clic o Maj+clic se seleccionen diverses files; el botó dret canvia l'estat de totes
 alhora.
 
@@ -587,9 +588,12 @@ per aquella columna; el tercer clic, o un clic a la vista marcada, torna a l'ord
 Es pot filtrar per text, estat, POV, personatge (on n'és el POV o surt a la llista) i lloc.
 
 *Columnes* (o el botó dret sobre els noms de les columnes) tria quines es veuen; de fàbrica,
-*Lloc* i *Tancat* són amagades. La sinopsi es llegeix sencera, en diverses línies, si no
+*Lloc* i *Bloquejat* són amagades. La sinopsi es llegeix sencera, en diverses línies, si no
 desactives *Sinopsi sencera*; la que una escena hereta del capítol no es repeteix sencera.
 Noto recorda les columnes i l'amplada que els dones.
+
+El panell de metadades (F9) mostra les de la fila triada, i s'hi poden canviar sense obrir el
+capítol.
 
 ## Panell de consulta
 
@@ -731,7 +735,7 @@ Noto va d'una a l'altra:
 - El botó dret sobre la nota del vault → *Obre «Ambrogio Spinola», del projecte*.
 - El panell de mencions de la fitxa té el grup *A través de la recerca*.
 
-Si mous la nota o en canvies el nom amb Noto, l'`origen:` la segueix (el d'un capítol tancat, no:
+Si mous la nota o en canvies el nom amb Noto, l'`origen:` la segueix (el d'un capítol bloquejat, no:
 Noto t'ho diu). Si ho fas amb Obsidian, el panell avisa que ja no hi és i, si al vault n'hi ha una
 de sola amb el mateix nom, te la proposa: *És aquesta* ho corregeix.
 

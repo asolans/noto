@@ -39,7 +39,7 @@ def normalitza(camp: str, valor, escena: bool = False):
     """Comprova i neteja un valor. Torna `""` (o `[]`) per a un camp buit."""
     if camp == "tancat":
         if escena:
-            raise ValorNoValid(_("una escena no es pot tancar"))
+            raise ValorNoValid(_("una escena no es pot bloquejar"))
         return bool(valor)
     if camp in LLISTES and not escena:
         valors = llista_de_text(valor) if isinstance(valor, str) else [str(v).strip() for v in valor if str(v).strip()]
