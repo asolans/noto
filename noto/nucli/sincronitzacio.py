@@ -45,6 +45,11 @@ def es_copia_en_conflicte(cami: str | PurePosixPath) -> bool:
     return original_de(PurePosixPath(cami).name) is not None
 
 
+def ve_de_la_pi(nom: str) -> bool:
+    """La còpia l'ha feta Noto en enviar un document a la Pi (`01 - Format.md`, §29)."""
+    return "(còpia en conflicte de la Pi " in nom
+
+
 def te_marques_de_git(text: str) -> bool:
     """El text té un conflicte de git per resoldre (les tres marques, en ordre)."""
     return "<<<<<<<" in text and _RE_GIT.search(text) is not None

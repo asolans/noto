@@ -757,7 +757,7 @@ msgstr "campo de capítulo desconocido: {}"
 msgid "no hi ha cap escena {}"
 msgstr "no hay ninguna escena {}"
 
-#: noto/nucli/pi.py noto/ui/pi.py
+#: noto/nucli/pi.py
 #, python-brace-format
 msgid "No s'ha trobat l'ordre «{}». Cal un client SSH a l'ordinador."
 msgstr "No se ha encontrado la orden «{}». Hace falta un cliente SSH en el ordenador."
@@ -3875,6 +3875,11 @@ msgstr "⚠ Copias en conflicto"
 
 #: noto/ui/finestra.py
 #, python-brace-format
+msgid "Còpia de {}: una versió que era a la Pi i no havia arribat aquí"
+msgstr "Copia de {}: una versión que estaba en la Pi y no había llegado aquí"
+
+#: noto/ui/finestra.py
+#, python-brace-format
 msgid "Còpia de {}, feta per una eina de sincronització"
 msgstr "Copia de {}, hecha por una herramienta de sincronización"
 
@@ -5086,13 +5091,13 @@ msgid ""
 "\n"
 "{}\n"
 "\n"
-"Si continues, aquí s'hi torna a poder escriure, i el que s'hagi escrit a la Pi des del darrer desat que ha arribat es queda només a la Pi ({}). Vols continuar?"
+"Si continues, aquí s'hi torna a poder escriure, i el que s'hagi escrit a la Pi es queda només a la Pi ({}). Vols continuar?"
 msgstr ""
 "No se ha podido recoger «{}» de la Pi:\n"
 "\n"
 "{}\n"
 "\n"
-"Si continúas, aquí se vuelve a poder escribir, y lo que se haya escrito en la Pi desde el último guardado que ha llegado se queda solo en la Pi ({}). ¿Quieres continuar?"
+"Si continúas, aquí se podrá volver a escribir, y lo que se haya escrito en la Pi se queda solo en la Pi ({}). ¿Quieres continuar?"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5121,8 +5126,8 @@ msgstr ""
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» és cedit a la Pi: s'hi escriu allà, i els desats arriben aquí sols."
-msgstr "«{}» está cedido a la Pi: se escribe allí, y los guardados llegan aquí solos."
+msgid "«{}» és cedit a la Pi: s'hi escriu allà, fins que el recuperis."
+msgstr "«{}» está cedido a la Pi: se escribe allí, hasta que lo recuperes."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5212,11 +5217,6 @@ msgstr "Emparejado con la Pi «{}» ({}): ya se le pueden enviar documentos."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» és cedit a la Pi: el que s'hi ha escrit arriba aquí. Per escriure-hi aquí, Fitxer → Recupera de la Pi."
-msgstr "«{}» está cedido a la Pi: lo que se escribe allí llega aquí. Para escribir aquí, Archivo → Recuperar de la Pi."
-
-#: noto/ui/finestra.py
-#, python-brace-format
 msgid ""
 "A la Pi hi ha una versió de «{}» que no ha arribat aquí, i no s'ha pogut portar:\n"
 "\n"
@@ -5242,18 +5242,8 @@ msgstr "No se ha podido guardar lo que llega de la Pi: {}"
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "Torna a haver-hi connexió amb la Pi: «{}» s'hi continua escrivint."
-msgstr "Vuelve a haber conexión con la Pi: «{}» se sigue escribiendo allí."
-
-#: noto/ui/finestra.py
-#, python-brace-format
 msgid "«{}» ha tornat de la Pi: ja s'hi pot escriure aquí."
 msgstr "«{}» ha vuelto de la Pi: ya se puede escribir aquí."
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "No hi ha connexió amb la Pi ({}). «{}» hi continua cedit; Noto ho anirà provant."
-msgstr "No hay conexión con la Pi ({}). «{}» sigue cedido allí; Noto lo irá intentando."
 
 #: noto/ui/finestra.py
 msgid "Cancel·la la cessió"
@@ -5264,11 +5254,11 @@ msgstr "Cancelar la cesión"
 msgid ""
 "Vols cancel·lar la cessió de «{}» a la Pi?\n"
 "\n"
-"Aquí s'hi tornarà a poder escriure, amb el text del darrer desat que ha arribat. El que s'hagi escrit a la Pi després no es portarà: es queda a la Pi ({}). Per portar-lo, fes servir Recupera de la Pi."
+"Aquí s'hi tornarà a poder escriure, amb el text que tenia en enviar-lo. El que s'hagi escrit a la Pi no es portarà: es queda a la Pi ({}). Per portar-lo, fes servir Recupera de la Pi."
 msgstr ""
 "¿Quieres cancelar la cesión de «{}» a la Pi?\n"
 "\n"
-"Aquí se podrá volver a escribir, con el texto del último guardado que ha llegado. Lo que se haya escrito en la Pi después no se traerá: se queda en la Pi ({}). Para traerlo, usa Recuperar de la Pi."
+"Aquí se podrá volver a escribir, con el texto que tenía al enviarlo. Lo que se haya escrito en la Pi no se traerá: se queda en la Pi ({}). Para traerlo, usa Recuperar de la Pi."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5381,10 +5371,6 @@ msgstr "Plantilla {}"
 #: noto/ui/finestra.py
 msgid "⚠ còpia en conflicte"
 msgstr "⚠ copia en conflicto"
-
-#: noto/ui/finestra.py
-msgid "Cedit a la Pi (sense connexió)"
-msgstr "Cedido a la Pi (sin conexión)"
 
 #: noto/ui/finestra.py
 msgid "🔒 bloquejat"
@@ -5777,10 +5763,6 @@ msgstr "filtrado: se ven {} de {}"
 #: noto/ui/outliner.py
 msgid "Línia temporal"
 msgstr "Línea temporal"
-
-#: noto/ui/pi.py
-msgid "La connexió amb la Pi s'ha tallat."
-msgstr "La conexión con la Pi se ha cortado."
 
 #: noto/ui/portar.py
 msgid "Porta la selecció al projecte"

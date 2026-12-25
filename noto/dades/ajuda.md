@@ -935,17 +935,18 @@ només en deixa les 20 més noves; la resta van a `.paperera/`.
 Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Envia a la Pi (mode esclau)* hi porta el
 document obert. A la Pi, tria *esclau* al menú BYOK de Phileas: el document s'hi obre sol.
 Mentre hi és, el document està **cedit**: a Noto no es pot canviar, ni moure, ni retirar, i
-porta una icona a l'arbre, a l'outliner i a la barra d'estat («Cedit a la Pi»). Però cada
-vegada que Phileas desa, el text arriba a Noto i es veu a l'editor. Quan surts de Phileas a
-la Pi, el document torna i s'hi pot tornar a escriure aquí. *Fitxer → Recupera de la Pi* el
-fa tornar sense esperar: a la Pi, Phileas el desa i se'n surt.
+porta una icona a l'arbre, a l'outliner i a la barra d'estat («Cedit a la Pi»).
 
-Pots tancar Noto o apagar l'ordinador: el document continua cedit i a la Pi s'hi pot continuar
-escrivint. En tornar a obrir un projecte, Noto s'hi connecta sol i porta el que s'hi ha escrit; si
-a la Pi ja n'has sortit, el document torna. Si la Pi és apagada, ho va provant.
+A partir d'aquí Noto no torna a parlar amb la Pi fins que li ho dius. Pots tancar Noto, apagar
+l'ordinador o la Pi, i sortir de Phileas: el document continua cedit, amb el text que tenia en
+enviar-lo. El que escrius a la Pi és només a la Pi fins que el recuperes.
+
+*Fitxer → Pi → Recupera de la Pi* porta el document tal com és a la Pi, i s'hi torna a poder
+escriure aquí. Si a la Pi encara és obert des d'*esclau*, Phileas el desa i se'n surt. Si l'hi has
+obert a mà (per exemple, després de tornar-la a engegar), desa'l i surt-ne abans de recuperar-lo.
 
 *Fitxer → Pi → Cancel·la la cessió a la Pi…* et deixa tornar a escriure aquí sense esperar la Pi,
-amb el darrer text que ha arribat. El que hi hagi de més a la Pi no es porta, però no es perd:
+amb el text que tenia en enviar-lo. El que hi hagi de nou a la Pi no es porta, però no es perd:
 es queda a la Pi i, quan hi tornis a enviar el document, arriba com una còpia en conflicte.
 
 Res del que s'escriu a la Pi no es perd: si hi ha una versió que no ha arribat mai a Noto, no

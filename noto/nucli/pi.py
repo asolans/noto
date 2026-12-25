@@ -3,7 +3,7 @@
 És l'única connexió de xarxa de Noto, i només quan l'usuari la demana (P11, excepció
 del 2026-12-13). Tot passa per SSH, amb l'ordre `ssh` de l'ordinador i les seves claus:
 la imatge de BYOK ja porta la de l'usuari a `root`. A la Pi no cal res més que una
-shell de busybox (`cat`, `cmp`, `cp`, `mv`, `wc`, `sleep`) i, per obrir el document
+shell de busybox (`cat`, `cmp`, `cp`, `mv`, `sleep`) i, per obrir el document
 amb Phileas, l'script `esclau` de la imatge.
 
 Hi ha tres ordres remotes, que són text de shell (no en sap res, de SSH: les proves
@@ -11,11 +11,6 @@ les executen amb `sh -c` en una carpeta temporal):
 
 - `ordre_envia`: deixa el document a la carpeta de la Pi i en diu el nom a `obre`, que
   l'script `esclau` de la Pi espera per obrir-lo.
-- `ordre_vigila`: un bucle que, cada segon, mira si el document ha canviat i, si és
-  així, l'escriu a la sortida (`NOTO-DOC <bytes>` i els bytes). Quan Phileas acaba,
-  `esclau` crea `tancat` i el bucle escriu `NOTO-FI`. Cada `VIU_S` segons escriu
-  `NOTO-VIU`: si Noto ja no hi és, l'escriptura falla i el bucle s'acaba (no en queden
-  d'orfes a la Pi).
 - `ordre_cancella`: Noto ja no espera el document: `esclau` no l'ha d'obrir i, si Phileas el té
   obert, desa i surt. El que hi hagi escrit es queda a la Pi.
 - `ordre_recull`: torna el document tal com és ara a la Pi. Si Phileas el té obert
@@ -25,8 +20,9 @@ les executen amb `sh -c` en una carpeta temporal):
 De cada document, `.<nom>.vist` és el darrer que ha arribat a Noto. En enviar, si a la Pi hi
 ha una versió diferent que no ha arribat mai (`CanvisALaPi`), no es trepitja.
 
-El document s'edita en un sol lloc alhora: mentre és a la Pi, l'editor de Noto no
-deixa escriure-hi. Per això no hi ha fusió ni conflictes.
+Entre enviar-lo i recollir-lo no hi ha cap connexió: el document és cedit, i Noto no en
+demana res a la Pi fins que l'usuari ho diu. El document s'edita en un sol lloc alhora:
+mentre és a la Pi, l'editor de Noto no deixa escriure-hi. Per això no hi ha fusió.
 """
 
 from __future__ import annotations
@@ -39,7 +35,6 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -48,12 +43,7 @@ from ..i18n import _
 CARPETA = "/data/noto"
 USUARI = "root"
 ADRECA = "pi1b"  # el nom que la imatge de BYOK dona per DHCP
-VIU_S = 10
 ESPERA_S = 20  # el que pot trigar, com a molt, enviar o recollir (la Pi 1B és lenta)
-
-DOC = b"NOTO-DOC "
-FI = b"NOTO-FI"
-VIU = b"NOTO-VIU"
 
 
 class ErrorPi(Exception):
@@ -139,9 +129,8 @@ def ordre_envia(carpeta: str, nom: str, desconfia: bool = False) -> str:
     No ho fa (surt amb `CODI_OBERT` i el nom) si Phileas encara té un document obert a la Pi,
     ni (`CODI_CANVIS`) si la Pi en té una versió diferent de l'enviada que no ha arribat a Noto.
 
-    `desconfia`: la darrera cessió es va cancel·lar i `.vist` no és segur (el bucle el posa al
-    dia just abans d'escriure el document, i potser ningú ja no l'escoltava): qualsevol
-    diferència surt amb `CODI_CANVIS`, i Noto mira si és el que ja tenia."""
+    `desconfia`: la darrera cessió es va cancel·lar i `.vist` no és segur (`ordre_recull` el
+    posa al dia, i potser el que va arribar no es va poder desar): qualsevol diferència surt amb `CODI_CANVIS`, i Noto mira si és el que ja tenia."""
     c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
     return (
         f"set -e; mkdir -p {c}; cd {c}; cat > .rebut.tmp; "
@@ -150,37 +139,6 @@ def ordre_envia(carpeta: str, nom: str, desconfia: bool = False) -> str:
         f"if [ -f {n} ] && ! cmp -s {n} .rebut.tmp && {{ [ ! -f {v} ] || ! cmp -s {n} {v}; }}; then "
         f"rm -f .rebut.tmp; exit {CODI_CANVIS}; fi; "
         f"mv .rebut.tmp {n}; cp {n} {v}; rm -f tancat; printf '%s\\n' {n} > .obre.tmp; mv .obre.tmp obre"
-    )
-
-
-def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S, des_de_zero: bool = False) -> str:
-    """Escriu el document cada vegada que canvia, i `NOTO-FI` quan Phileas acaba.
-
-    `des_de_zero`: l'escriu de seguida, encara que no hagi canviat (Noto es va tancar malament
-    i potser el darrer desat no hi va arribar)."""
-    c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
-    return (
-        f"cd {c} || exit 1; "
-        + (f"rm -f {v}; " if des_de_zero else "") +
-        # Un bucle d'abans (Noto s'ha tancat malament) plega; només si el pid encara és un
-        # bucle: després d'arrencar la Pi, el número pot ser d'un altre procés.
-        "p=$(cat .vigila.pid 2>/dev/null); "
-        "[ -n \"$p\" ] && grep -q NOTO-VIU \"/proc/$p/cmdline\" 2>/dev/null && kill \"$p\"; "
-        "echo $$ > .vigila.pid; "
-        f"f={n}; v={v}; n=0; "
-        "while :; do "
-        # `tancat` es mira abans que el document: Phileas desa i després surt, i un desat fet
-        # entre les dues mirades no s'ha de perdre (Noto no recull res en rebre NOTO-FI).
-        "t=0; [ -f tancat ] && t=1; "
-        "if [ -f \"$f\" ] && ! cmp -s \"$f\" \"$v\"; then "
-        "cp \"$f\" .vist.tmp && mv .vist.tmp \"$v\" || exit 1; "
-        "echo \"NOTO-DOC $(($(wc -c < \"$v\")))\" && cat \"$v\" || exit 0; "
-        "fi; "
-        "if [ $t = 1 ]; then echo NOTO-FI; exit 0; fi; "
-        "n=$((n + 1)); "
-        f"if [ $n -ge {int(viu_s)} ]; then echo NOTO-VIU || exit 0; n=0; fi; "
-        "sleep 1; "
-        "done"
     )
 
 
@@ -201,47 +159,6 @@ def ordre_recull(carpeta: str, nom: str, espera_s: int = 15) -> str:
     """El mateix que `ordre_cancella`, i escriu el document tal com ha quedat a la Pi."""
     n, v = shlex.quote(nom), _vist(nom)
     return f"{ordre_cancella(carpeta, nom, espera_s)}; cat {n} && cp {n} {v}"
-
-
-@dataclass
-class Esdeveniment:
-    tipus: str  # "document", "fi" o "viu"
-    dades: bytes = b""
-
-
-class Lector:
-    """Separa la sortida de `ordre_vigila` en esdeveniments, a mesura que arriba."""
-
-    def __init__(self) -> None:
-        self._pendent = b""
-        self._falten: int | None = None  # bytes del document que encara han d'arribar
-
-    def afegeix(self, dades: bytes) -> list[Esdeveniment]:
-        self._pendent += dades
-        sortida = []
-        while True:
-            if self._falten is not None:
-                if len(self._pendent) < self._falten:
-                    break
-                sortida.append(Esdeveniment("document", self._pendent[:self._falten]))
-                self._pendent = self._pendent[self._falten:]
-                self._falten = None
-                continue
-            linia, salt, resta = self._pendent.partition(b"\n")
-            if not salt:
-                break
-            self._pendent = resta
-            linia = linia.strip()
-            if linia.startswith(DOC):
-                try:
-                    self._falten = int(linia[len(DOC):])
-                except ValueError:
-                    continue
-            elif linia == FI:
-                sortida.append(Esdeveniment("fi"))
-            elif linia == VIU:
-                sortida.append(Esdeveniment("viu"))
-        return sortida
 
 
 def _opcions_proces() -> dict:

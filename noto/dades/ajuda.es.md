@@ -959,17 +959,17 @@ Con la Pi de BYOK en la misma red, *Archivo → Enviar a la Pi (modo esclavo)* l
 documento abierto. En la Pi, elige *esclau* en el menú BYOK de Phileas: el documento se abre
 solo. Mientras está allí, el documento está **cedido**: en Noto no se puede cambiar, ni mover, ni
 retirar, y lleva un icono en el árbol, en el outliner y en la barra de estado («Cedido a la Pi»).
-Pero cada vez que Phileas guarda, el texto llega a Noto y se ve en el editor. Cuando
-sales de Phileas en la Pi, el documento vuelve y se puede volver a escribir aquí.
-*Archivo → Recuperar de la Pi* lo hace volver sin esperar: en la Pi, Phileas lo guarda y se
-cierra.
 
-Puedes cerrar Noto o apagar el ordenador: el documento sigue cedido y en la Pi se puede seguir
-escribiendo. Al volver a abrir un proyecto, Noto se conecta solo y trae lo que se ha escrito; si en
-la Pi ya has salido, el documento vuelve. Si la Pi está apagada, lo va intentando.
+A partir de aquí Noto no vuelve a hablar con la Pi hasta que se lo dices. Puedes cerrar Noto, apagar
+el ordenador o la Pi, y salir de Phileas: el documento sigue cedido, con el texto que tenía al
+enviarlo. Lo que escribes en la Pi está solo en la Pi hasta que lo recuperas.
+
+*Archivo → Pi → Recuperar de la Pi* trae el documento tal como está en la Pi, y se puede volver a
+escribir aquí. Si en la Pi sigue abierto desde *esclau*, Phileas lo guarda y se cierra. Si lo has
+abierto a mano (por ejemplo, después de volver a encenderla), guárdalo y sal antes de recuperarlo.
 
 *Archivo → Pi → Cancelar la cesión a la Pi…* te deja volver a escribir aquí sin esperar a la Pi, con
-el último texto que ha llegado. Lo que haya de más en la Pi no se trae, pero no se pierde: se queda
+el texto que tenía al enviarlo. Lo que haya de nuevo en la Pi no se trae, pero no se pierde: se queda
 en la Pi y, cuando vuelvas a enviar el documento, llega como una copia en conflicto.
 
 Nada de lo que se escribe en la Pi se pierde: si hay una versión que nunca ha llegado a Noto, no se

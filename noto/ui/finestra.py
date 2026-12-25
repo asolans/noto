@@ -127,7 +127,6 @@ from .temes_propis import DialegTemes
 from .tira_taula import TiraTaula
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
-from .pi import VigilantPi
 from .posicions import Posicions
 from .vault_nou import DialegVaultNou
 from .vaults import Vaults
@@ -165,8 +164,6 @@ VIGENCIA_VAULT = 3.0
 
 # El diari (.fabula/diari.csv) s'apunta poc després de desar, no a cada desat automàtic.
 ESPERA_DIARI_MS = 30_000
-# Amb un document cedit i sense connexió amb la Pi (§29): cada quant es torna a provar.
-REINTENT_PI_MS = 30_000
 # La llista de marques, si es veu, es refà quan fa aquesta estona que no s'escriu.
 ESPERA_MARQUES_MS = 800
 ESPERA_MENCIONS_MS = 250  # en canviar de document, abans que el panell de mencions el segueixi
@@ -612,13 +609,8 @@ class FinestraPrincipal(QMainWindow):
         self._t_sondeig_vault = QTimer(self, interval=SONDEIG_VAULT_MS)
         self._t_sondeig_vault.timeout.connect(self._sondeja_vault)
         # Mode esclau (§29): el document que és a la Pi (un com a molt) i la connexió que el vigila.
-        self._pi: VigilantPi | None = None
         self._pi_cami = None
         self._pi_titol = ""
-        self._pi_perduda = False  # no hi ha connexió: es torna a provar cada tant
-        self._pi_sense_desar: str | None = None  # l'error, si el darrer que ha arribat no s'ha pogut desar
-        self._t_pi = QTimer(self, singleShot=True, interval=REINTENT_PI_MS)
-        self._t_pi.timeout.connect(self._reconnecta_la_pi)
         self.base_pi: list[str] | None = None  # l'ordre ssh; les proves hi posen «sh -c»
         self.port_aparella = pi.PORT_APARELLA  # les proves hi posen el d'un servidor fals
         self.carpeta_pi = pi.CARPETA
@@ -3298,7 +3290,7 @@ class FinestraPrincipal(QMainWindow):
             )
         self._avisa_conflictes()
         QTimer.singleShot(0, self.ofereix_recuperacio)  # quan la finestra ja es veu
-        self._restaura_pi()
+        self._actualitza_pi()  # si n'hi ha un de cedit, només es marca: no es parla amb la Pi (§29)
         # El document on s'havia deixat d'escriure o, si no n'hi ha (o ja no hi és), el primer.
         darrer = self.posicions.darrer(projecte.arrel)
         primer = next((e for e in projecte.elements() if darrer is not None and e.relatiu == darrer), None)
@@ -4288,22 +4280,27 @@ class FinestraPrincipal(QMainWindow):
             item = QTreeWidgetItem(g, [c.cami.name, ""])
             ArbreProjecte.marca_fix(item)
             item.setData(0, ROL_ELEMENT, c)
-            item.setToolTip(0, _("Còpia de {}, feta per una eina de sincronització").format(c.relatiu_original))
+            consell = (_("Còpia de {}: una versió que era a la Pi i no havia arribat aquí")
+                       if sincronitzacio.ve_de_la_pi(c.cami.name)
+                       else _("Còpia de {}, feta per una eina de sincronització"))
+            item.setToolTip(0, consell.format(c.relatiu_original))
             self._items[id(c)] = item
         g.setExpanded(True)
 
     def _avisa_conflictes(self) -> None:
         p = self.projecte
         git = p.amb_marques_de_git()
-        if not p.conflictes and not git:
+        # Les de la Pi les fa Noto i ja ho ha dit en fer-les (`_copia_de_la_pi`): són a l'arbre.
+        copies = [c for c in p.conflictes if not sincronitzacio.ve_de_la_pi(c.cami.name)]
+        if not copies and not git:
             return
         linies = []
-        if p.conflictes:
+        if copies:
             linies.append(_(
                 "Una eina de sincronització ha deixat còpies en conflicte. Són al final de l'arbre, "
                 "només de lectura: compara-les amb l'original, copia'n el que calgui i mou-les a la paperera."
             ))
-            linies += [f"  • {c.relatiu}" for c in p.conflictes]
+            linies += [f"  • {c.relatiu}" for c in copies]
         if git:
             linies.append(_("Aquests fitxers tenen marques de conflicte de git (<<<<<<< ======= >>>>>>>):"))
             linies += [f"  • {e.relatiu}" for e in git]
@@ -8568,8 +8565,7 @@ class FinestraPrincipal(QMainWindow):
         resposta = QMessageBox.question(
             self, _("Pi de BYOK"),
             _("No s'ha pogut recollir «{}» de la Pi:\n\n{}\n\nSi continues, aquí s'hi torna a poder "
-              "escriure, i el que s'hagi escrit a la Pi des del darrer desat que ha arribat es queda "
-              "només a la Pi ({}). Vols continuar?").format(titol, error, self.carpeta_pi),
+              "escriure, i el que s'hagi escrit a la Pi es queda només a la Pi ({}). Vols continuar?").format(titol, error, self.carpeta_pi),
         )
         return resposta == QMessageBox.StandardButton.Yes
 
@@ -8587,7 +8583,7 @@ class FinestraPrincipal(QMainWindow):
 
     def envia_a_la_pi(self) -> bool:
         """Fitxer → Envia a la Pi: el document obert s'escriu a la Pi, i aquí queda bloquejat fins
-        que torna (en sortir de Phileas a la Pi, o amb Recupera de la Pi)."""
+        que es recupera (Recupera de la Pi) o se'n cancel·la la cessió."""
         e = self.element
         if e is None:
             return False
@@ -8632,9 +8628,8 @@ class FinestraPrincipal(QMainWindow):
         self._pi_cami, self._pi_titol = e.cami, e.titol
         projecte = self.projecte.arrel if self.projecte is not None else e.cami.parent
         self.posicions.recorda_a_la_pi({"projecte": projecte, "cami": e.cami, "titol": e.titol})
-        self._vigila_la_pi(nom)
         self._actualitza_pi()
-        missatge = _("«{}» és cedit a la Pi: s'hi escriu allà, i els desats arriben aquí sols.").format(e.titol)
+        missatge = _("«{}» és cedit a la Pi: s'hi escriu allà, fins que el recuperis.").format(e.titol)
         if self.prefs.pi_adreca != adreca:
             missatge += " " + _("(La Pi és a {}: s'ha desat a Preferències → BYOK.)").format(self.prefs.pi_adreca)
         self.statusBar().showMessage(missatge, 10000)
@@ -8707,37 +8702,12 @@ class FinestraPrincipal(QMainWindow):
             _("Aparellat amb la Pi «{}» ({}): ja s'hi poden enviar documents.").format(nom, adreca), 10000)
         return True
 
-    def _vigila_la_pi(self, nom: str, des_de_zero: bool = False) -> None:
-        self._t_pi.stop()
-        self._pi = VigilantPi(self._ordre_pi(), self.carpeta_pi, nom, self, des_de_zero=des_de_zero)
-        self._pi.connectat.connect(self._connectada_la_pi)
-        self._pi.document.connect(self._rebut_de_la_pi)
-        self._pi.acabat.connect(self._acabat_a_la_pi)
-        self._pi.perdut.connect(self._perduda_la_pi)
-        self._pi.comenca()
-
     def _recorda_cessio(self) -> None:
         """El document que era cedit quan es va tancar Noto ho continua sent, sigui del projecte
         que sigui."""
         deixat = self.posicions.a_la_pi()
         if self._pi_cami is None and deixat is not None:
             self._pi_cami, self._pi_titol = Path(deixat["cami"]), deixat["titol"]
-
-    def _restaura_pi(self) -> None:
-        """En obrir un projecte: si hi ha un document cedit i cap connexió que el vigili, se'n fa
-        una. El que s'hi ha desat des de llavors arriba, i si a la Pi ja s'ha acabat, torna."""
-        self._recorda_cessio()
-        self._actualitza_pi()
-        if self._pi_cami is None or self._pi is not None:
-            return
-        self._reconnecta_la_pi()
-        self.statusBar().showMessage(
-            _("«{}» és cedit a la Pi: el que s'hi ha escrit arriba aquí. Per escriure-hi aquí, Fitxer → Recupera "
-              "de la Pi.").format(self._pi_titol), 10000)
-
-    def _reconnecta_la_pi(self) -> None:
-        if self._pi_cami is not None and self._pi is None:
-            self._vigila_la_pi(pi.nom_remot(self._pi_cami.name), des_de_zero=True)
 
     def _copia_de_la_pi(self, e: Element, nom: str) -> bool:
         """La Pi té una versió d'`e` que no ha arribat aquí: es porta al costat, com una còpia en
@@ -8764,12 +8734,11 @@ class FinestraPrincipal(QMainWindow):
         return False
 
     def _rebut_de_la_pi(self, dades: bytes) -> str | None:
-        """Un desat de la Pi: va al fitxer i, si és l'obert, a l'editor (com un canvi extern, P3).
+        """El que s'ha recollit de la Pi: va al fitxer i, si és l'obert, a l'editor (com un canvi extern, P3).
         Torna l'error, si no s'ha pogut desar: llavors el document no es dona per tornat."""
         cami = self._pi_cami
         if cami is None:
             return None
-        self._pi_sense_desar = None
         try:
             llegit = fitxer.llegeix_dades(cami)
             if llegit is not None and llegit[0] == dades:
@@ -8778,62 +8747,21 @@ class FinestraPrincipal(QMainWindow):
             with cessio.permet():
                 fitxer.desa(cami, text, empremta=llegit[1] if llegit else None, bom=dades.startswith(codecs.BOM_UTF8))
         except (UnicodeDecodeError, OSError, ConflicteExtern) as err:
-            self._pi_sense_desar = _("No s'ha pogut desar el que arriba de la Pi: {}").format(err)
-            self.statusBar().showMessage(self._pi_sense_desar, 8000)
-            return self._pi_sense_desar
+            return _("No s'ha pogut desar el que arriba de la Pi: {}").format(err)
         if self.element is not None and self.element.cami == cami:
             self.comprova_canvis_externs()
         return None
 
-    def _deixa_la_pi(self, oblida: bool = True) -> None:
-        """S'acaba la cessió. `oblida=False`: no s'acaba, però es tanca Noto; es recorda i
-        continua en tornar-lo a obrir (`_restaura_pi`)."""
-        self._t_pi.stop()
-        if self._pi is not None:
-            self._pi.atura()
-            self._pi.deleteLater()
-        self._pi, self._pi_cami = None, None
-        self._pi_perduda, self._pi_sense_desar = False, None
-        if oblida:
-            self.posicions.recorda_a_la_pi(None)
+    def _deixa_la_pi(self) -> None:
+        """S'acaba la cessió."""
+        self._pi_cami = None
+        self.posicions.recorda_a_la_pi(None)
         self._actualitza_pi()
-
-    def _connectada_la_pi(self) -> None:
-        if self._pi_perduda:
-            self._pi_perduda = False
-            self._actualitza_titol()
-            self.statusBar().showMessage(
-                _("Torna a haver-hi connexió amb la Pi: «{}» s'hi continua escrivint.").format(self._pi_titol), 8000)
-
-    def _acabat_a_la_pi(self) -> None:
-        """A la Pi s'ha sortit del document: torna. Si el darrer desat no s'ha pogut escriure
-        aquí, continua cedit i es torna a demanar."""
-        if self._pi_sense_desar is None:
-            self._tornat_de_la_pi()
-            return
-        self._pi.deleteLater()
-        self._pi = None
-        self._t_pi.start()
 
     def _tornat_de_la_pi(self) -> None:
         titol = self._pi_titol
         self._deixa_la_pi()
         self.statusBar().showMessage(_("«{}» ha tornat de la Pi: ja s'hi pot escriure aquí.").format(titol), 8000)
-
-    def _perduda_la_pi(self, motiu: str) -> None:
-        """No hi ha connexió: el document continua cedit, i es torna a provar cada `REINTENT_PI_MS`
-        sense dir-ho cada vegada (la Pi pot estar apagada hores)."""
-        if self._pi is not None:
-            self._pi.deleteLater()
-            self._pi = None
-        self._t_pi.start()
-        if self._pi_perduda:
-            return
-        self._pi_perduda = True
-        self._actualitza_titol()
-        self.statusBar().showMessage(
-            _("No hi ha connexió amb la Pi ({}). «{}» hi continua cedit; Noto ho anirà provant.").format(
-                motiu, self._pi_titol), 10000)
 
     def _recull_de_la_pi(self) -> str | None:
         """Porta aquí el document tal com és a la Pi (si Phileas el té obert, el tanca: desa i surt).
@@ -8846,14 +8774,7 @@ class FinestraPrincipal(QMainWindow):
             return str(err)
         finally:
             QApplication.restoreOverrideCursor()
-        if self._pi is not None:
-            self._pi.atura()  # que no arribi res més després d'això
-            self._pi.deleteLater()
-            self._pi = None
-        err = self._rebut_de_la_pi(dades)
-        if err is not None:
-            self._t_pi.start()
-        return err
+        return self._rebut_de_la_pi(dades)
 
     def recupera_de_la_pi(self) -> bool:
         """Fitxer → Recupera de la Pi: porta aquí el document tal com és a la Pi i s'hi torna a
@@ -8861,8 +8782,6 @@ class FinestraPrincipal(QMainWindow):
         if self._pi_cami is None:
             return True
         err = self._recull_de_la_pi()
-        if self._pi_cami is None:  # mentrestant ha tornat sol
-            return True
         if err is not None:
             if not self.pregunta_deixa_la_pi(self._pi_titol, err):
                 return False
@@ -8875,35 +8794,30 @@ class FinestraPrincipal(QMainWindow):
         resposta = QMessageBox.question(
             self, _("Cancel·la la cessió"),
             _("Vols cancel·lar la cessió de «{}» a la Pi?\n\nAquí s'hi tornarà a poder escriure, amb el text "
-              "del darrer desat que ha arribat. El que s'hagi escrit a la Pi després no es portarà: es queda "
+              "que tenia en enviar-lo. El que s'hagi escrit a la Pi no es portarà: es queda "
               "a la Pi ({}). Per portar-lo, fes servir Recupera de la Pi.").format(titol, self.carpeta_pi),
         )
         return resposta == QMessageBox.StandardButton.Yes
 
     def cancella_cessio(self) -> bool:
         """Fitxer → Cancel·la la cessió a la Pi: s'hi torna a escriure aquí, sense esperar la Pi ni
-        portar-ne res. Si hi ha connexió, a la Pi Phileas desa el document i se'n surt; si no, no
-        s'intenta: no cal que la Pi hi sigui."""
+        portar-ne res. Si la Pi respon, Phileas hi desa el document i se'n surt; si no, es
+        cancel·la igualment, sense buscar-la a la xarxa."""
         if self._pi_cami is None or not self.pregunta_cancella_cessio(self._pi_titol):
             return False
-        if self._pi_cami is None:  # ha tornat mentre es preguntava
-            return True
-        if self._pi is not None and not self._pi_perduda:
-            nom = self._pi.nom
-            self._pi.atura()  # el que es desi en sortir ja no ha d'arribar
-            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            try:
-                pi.cancella(self._ordre_pi(), self.carpeta_pi, nom)
-            except pi.ErrorPi:
-                pass  # es cancel·la igualment: en tornar a enviar, no es trepitja res (`CanvisALaPi`)
-            finally:
-                QApplication.restoreOverrideCursor()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            pi.cancella(self._ordre_pi(), self.carpeta_pi, pi.nom_remot(self._pi_cami.name))
+        except pi.ErrorPi:
+            pass  # es cancel·la igualment: en tornar a enviar, no es trepitja res (`CanvisALaPi`)
+        finally:
+            QApplication.restoreOverrideCursor()
         self._cessio_cancellada()
         return True
 
     def _cessio_cancellada(self) -> None:
         titol, cami = self._pi_titol, self._pi_cami
-        # Quin és el darrer text que va arribar: el que hi hagi de diferent a la Pi en tornar-hi a
+        # Quin és el text d'aquí en cancel·lar: el que hi hagi de diferent a la Pi en tornar-hi a
         # enviar el document no s'ha de trepitjar.
         try:
             resum = hashlib.sha256(cami.read_bytes()).hexdigest()
@@ -9229,7 +9143,7 @@ class FinestraPrincipal(QMainWindow):
         if self.element is not None and self.element.nomes_lectura:
             self.l_estat.setText(_("⚠ còpia en conflicte"))
         elif self.a_la_pi():
-            self.l_estat.setText(_("Cedit a la Pi (sense connexió)") if self._pi_perduda else _("Cedit a la Pi"))
+            self.l_estat.setText(_("Cedit a la Pi"))
         elif self._es_tancat():
             self.l_estat.setText(_("🔒 bloquejat"))
         else:
@@ -9272,9 +9186,6 @@ class FinestraPrincipal(QMainWindow):
         config().setValue("finestra/centre", self.centre.saveState())
         config().setValue("finestra/outliner_columnes", self.outliner.estat_columnes())
         self._tancada = True
-        self._t_pi.stop()
-        if self._pi is not None:  # el document continua cedit: es recorda (§29)
-            self._pi.atura()
         self._t_extern.stop()
         if vigilats := self._vigilant.files() + self._vigilant.directories():
             self._vigilant.removePaths(vigilats)
