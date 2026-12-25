@@ -3311,6 +3311,9 @@ class TemesPropis(BaseFinestra):
         self.assertEqual(tp.llegeix_fitxer(self.f.carpeta_temes / "tema-nit.json").grafic, grafic)
         # La línia de y = 39 és la mateixa al marge i a la columna, i no es mou en desplaçar-se.
         # Marges amples amb una columna estreta, no amb una finestra gran: pot no cabre a la pantalla.
+        # Sense els laterals: en una pantalla petita (el CI de Windows), l'editor es quedaria sense marge.
+        self.f.esquerra.hide()
+        self.f.dret.hide()
         ed.posa_columna(15)
         self.app.processEvents()
         marge = ed.viewportMargins().left()
@@ -3318,7 +3321,8 @@ class TemesPropis(BaseFinestra):
         for valor in (0, 25):
             ed.verticalScrollBar().setValue(valor)
             self.app.processEvents()
-            linia = {self.color_a(x, 39) for x in (10, marge - 5, marge + 3)}
+            # Fora de les línies verticals (x = 39, 79…), que en l'encreuament es veuen més.
+            linia = {self.color_a(x - (x % 40 == 39), 39) for x in (10, marge - 5, marge + 3)}
             self.assertEqual(len(linia), 1)
             self.assertNotEqual(linia, {self.fons()})
             self.assertEqual(self.color_a(10, 20), self.fons())
