@@ -941,6 +941,11 @@ A partir d'aquí Noto no torna a parlar amb la Pi fins que li ho dius. Pots tanc
 l'ordinador o la Pi, i sortir de Phileas: el document continua cedit, amb el text que tenia en
 enviar-lo. El que escrius a la Pi és només a la Pi fins que el recuperes.
 
+Si la Pi és apagada quan hi envies el document, el pots deixar **pendent d'enviar**: aquí queda
+bloquejat, i Noto l'hi porta quan la troba engegada. Ho prova cada 30 segons, sense dir res, i cal
+que Noto sigui obert; si el tanques, hi torna quan obres un projecte. *Cancel·la la cessió a la Pi…*
+ho deixa córrer.
+
 *Fitxer → Pi → Recupera de la Pi* porta el document tal com és a la Pi, i s'hi torna a poder
 escriure aquí. Si a la Pi encara és obert des d'*esclau*, Phileas el desa i se'n surt. Si l'hi has
 obert a mà (per exemple, després de tornar-la a engegar), desa'l i surt-ne abans de recuperar-lo.

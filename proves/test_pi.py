@@ -75,6 +75,18 @@ class AmbUnaPiDeProva(unittest.TestCase):
         with self.assertRaises(pi.CanvisALaPi):
             pi.envia(self.base, str(self.pi), "b.md", b"d'aqu\xc3\xad\n")
 
+    def test_un_lliurament_repetit_no_toca_el_que_ja_s_hi_ha_escrit(self):
+        pi.envia(self.base, str(self.pi), "a.md", b"u\n", lliurament="x1")
+        (self.pi / "a.md").write_bytes(b"u\nescrit a la Pi\n")
+        (self.pi / "obre").unlink()  # `esclau` ja l'ha obert
+        pi.envia(self.base, str(self.pi), "a.md", b"u\n", lliurament="x1")
+        self.assertEqual((self.pi / "a.md").read_bytes(), b"u\nescrit a la Pi\n")
+        self.assertFalse((self.pi / "obre").exists())
+        self.assertFalse((self.pi / ".rebut.tmp").exists())
+        # Un altre enviament és un altre: la versió de la Pi no ha arribat mai.
+        with self.assertRaises(pi.CanvisALaPi):
+            pi.envia(self.base, str(self.pi), "a.md", b"u\n", lliurament="x2")
+
     def _phileas(self, nom):
         """Un «phileas» fals, com el que obre `esclau`: amb SIGTERM, desa (afegeix una línia) i surt."""
         self.pi.mkdir(parents=True, exist_ok=True)

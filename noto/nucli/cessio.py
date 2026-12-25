@@ -14,21 +14,31 @@ from pathlib import Path
 from ..i18n import _
 
 _cedit: Path | None = None
+_pendent = False  # encara no hi ha arribat: espera que la Pi respongui
 
 
 class DocumentCedit(OSError):
     """S'ha volgut canviar el document que és cedit a la Pi."""
 
     def __init__(self, cami: Path):
-        super().__init__(_("«{}» és cedit a la Pi: aquí no es pot canviar fins que torni o se'n "
-                           "cancel·li la cessió").format(cami.name))
+        super().__init__((
+            _("«{}» és pendent d'enviar a la Pi: aquí no es pot canviar fins que torni o se'n cancel·li la cessió")
+            if _pendent else
+            _("«{}» és cedit a la Pi: aquí no es pot canviar fins que torni o se'n "
+              "cancel·li la cessió")).format(cami.name))
         self.cami = cami
 
 
-def cedeix(cami: Path | None) -> None:
-    """El document cedit és `cami`; None, ja no n'hi ha cap."""
-    global _cedit
+def cedeix(cami: Path | None, pendent: bool = False) -> None:
+    """El document cedit és `cami`; None, ja no n'hi ha cap. `pendent`: encara no és a la Pi."""
+    global _cedit, _pendent
     _cedit = None if cami is None else Path(cami)
+    _pendent = pendent and cami is not None
+
+
+def estat() -> str:
+    """Com es diu, a la interfície, l'estat del document cedit."""
+    return _("Pendent d'enviar a la Pi") if _pendent else _("Cedit a la Pi")
 
 
 def es_cedit(cami) -> bool:
@@ -49,9 +59,9 @@ def comprova(*camins) -> None:
 @contextlib.contextmanager
 def permet():
     """Per desar-hi el que arriba de la Pi."""
-    cedit = _cedit
+    cedit, pendent = _cedit, _pendent
     cedeix(None)
     try:
         yield
     finally:
-        cedeix(cedit)
+        cedeix(cedit, pendent)

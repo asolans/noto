@@ -657,7 +657,7 @@ class Outliner(QWidget):
         fila: list[QStandardItem] = []
         if escena is None:
             titol = self._item(c.titol + ("  🔒" if c.tancat else ""), propi=c.titol, editable=obert)
-            titol.setToolTip(c.relatiu + ("\n" + _("Cedit a la Pi") if cedit else ""))
+            titol.setToolTip(c.relatiu + ("\n" + cessio.estat() if cedit else ""))
             titol.setData(cedit, ROL_CEDIT)
         else:
             e = c.escenes[escena]

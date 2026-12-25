@@ -428,8 +428,21 @@ msgstr "(sin valor)"
 
 #: noto/nucli/cessio.py
 #, python-brace-format
+msgid "«{}» és pendent d'enviar a la Pi: aquí no es pot canviar fins que torni o se'n cancel·li la cessió"
+msgstr "«{}» está pendiente de enviar a la Pi: aquí no se puede cambiar hasta que vuelva o se cancele la cesión"
+
+#: noto/nucli/cessio.py
+#, python-brace-format
 msgid "«{}» és cedit a la Pi: aquí no es pot canviar fins que torni o se'n cancel·li la cessió"
 msgstr "«{}» está cedido a la Pi: aquí no se puede cambiar hasta que vuelva o se cancele la cesión"
+
+#: noto/nucli/cessio.py noto/ui/finestra.py
+msgid "Pendent d'enviar a la Pi"
+msgstr "Pendiente de enviar a la Pi"
+
+#: noto/nucli/cessio.py noto/ui/finestra.py
+msgid "Cedit a la Pi"
+msgstr "Cedido a la Pi"
 
 #: noto/nucli/compilacio.py
 #, python-brace-format
@@ -4965,10 +4978,6 @@ msgstr "Editar la &sinopsis…"
 msgid "Edita l'o&bjectiu…"
 msgstr "Editar el o&bjetivo…"
 
-#: noto/ui/finestra.py noto/ui/outliner.py
-msgid "Cedit a la Pi"
-msgstr "Cedido a la Pi"
-
 #: noto/ui/finestra.py
 msgid "El capítol és bloquejat: desbloqueja'l abans"
 msgstr "El capítulo está bloqueado: desbloquéalo antes"
@@ -5101,6 +5110,21 @@ msgstr ""
 
 #: noto/ui/finestra.py
 #, python-brace-format
+msgid ""
+"No s'ha pogut enviar «{}» a la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"El vols deixar pendent? Aquí no s'hi podrà escriure, i Noto l'hi portarà quan la Pi sigui engegada (cal que Noto sigui obert). Es pot cancel·lar quan vulguis."
+msgstr ""
+"No se ha podido enviar «{}» a la Pi:\n"
+"\n"
+"{}\n"
+"\n"
+"¿Quieres dejarlo pendiente? Aquí no se podrá escribir, y Noto lo llevará cuando la Pi esté encendida (Noto tiene que estar abierto). Se puede cancelar cuando quieras."
+
+#: noto/ui/finestra.py
+#, python-brace-format
 msgid "«{}» ({}) ja és cedit a la Pi. Recupera'l, o cancel·la'n la cessió, abans d'enviar-n'hi un altre."
 msgstr "«{}» ({}) ya está cedido a la Pi. Recupéralo, o cancela la cesión, antes de enviar otro."
 
@@ -5112,6 +5136,11 @@ msgstr "En este documento no se puede escribir: no se envía a la Pi."
 #, python-brace-format
 msgid "No s'ha pogut llegir {}: {}"
 msgstr "No se ha podido leer {}: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és pendent d'enviar a la Pi: hi anirà quan sigui engegada."
+msgstr "«{}» está pendiente de enviar a la Pi: irá cuando esté encendida."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5133,6 +5162,16 @@ msgstr "«{}» está cedido a la Pi: se escribe allí, hasta que lo recuperes."
 #, python-brace-format
 msgid "(La Pi és a {}: s'ha desat a Preferències → BYOK.)"
 msgstr "(La Pi está en {}: se ha guardado en Preferencias → BYOK.)"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» ja és a la Pi: s'hi escriu allà, fins que el recuperis."
+msgstr "«{}» ya está en la Pi: se escribe allí, hasta que lo recuperes."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» continua pendent d'enviar a la Pi: {}"
+msgstr "«{}» sigue pendiente de enviar a la Pi: {}"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5262,8 +5301,18 @@ msgstr ""
 
 #: noto/ui/finestra.py
 #, python-brace-format
+msgid "«{}» ja no s'enviarà a la Pi: s'hi pot escriure aquí."
+msgstr "«{}» ya no se enviará a la Pi: se puede escribir aquí."
+
+#: noto/ui/finestra.py
+#, python-brace-format
 msgid "S'ha cancel·lat la cessió de «{}»: ja s'hi pot escriure aquí."
 msgstr "Se ha cancelado la cesión de «{}»: ya se puede escribir aquí."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és pendent d'enviar a la Pi. Per tornar-hi a escriure aquí, Fitxer → Cancel·la la cessió a la Pi."
+msgstr "«{}» está pendiente de enviar a la Pi. Para volver a escribir aquí, Archivo → Cancelar la cesión a la Pi."
 
 #: noto/ui/finestra.py
 #, python-brace-format

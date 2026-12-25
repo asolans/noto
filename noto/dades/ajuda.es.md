@@ -964,6 +964,11 @@ A partir de aquí Noto no vuelve a hablar con la Pi hasta que se lo dices. Puede
 el ordenador o la Pi, y salir de Phileas: el documento sigue cedido, con el texto que tenía al
 enviarlo. Lo que escribes en la Pi está solo en la Pi hasta que lo recuperas.
 
+Si la Pi está apagada cuando envías el documento, puedes dejarlo **pendiente de enviar**: aquí queda
+bloqueado, y Noto lo lleva cuando la encuentra encendida. Lo intenta cada 30 segundos, sin decir nada,
+y Noto tiene que estar abierto; si lo cierras, sigue cuando abres un proyecto. *Cancelar la cesión a
+la Pi…* lo anula.
+
 *Archivo → Pi → Recuperar de la Pi* trae el documento tal como está en la Pi, y se puede volver a
 escribir aquí. Si en la Pi sigue abierto desde *esclau*, Phileas lo guarda y se cierra. Si lo has
 abierto a mano (por ejemplo, después de volver a encenderla), guárdalo y sal antes de recuperarlo.

@@ -11910,6 +11910,103 @@ class ModeEsclau(BaseFinestra):
             nova.close()
             nova.deleteLater()
 
+    def espera(self, condicio, ms=8000):
+        for _ in range(ms // 50):
+            if condicio():
+                return
+            QTest.qWait(50)
+        self.fail("no ha passat a temps")
+
+    def deixa_pendent(self):
+        self.sense_la_pi()
+        self.f.avisa_pi = lambda text: self.fail(text)
+        self.f.pregunta_deixa_pendent = lambda titol, error: True
+        self.assertTrue(self.f.envia_a_la_pi())
+
+    def test_pendent_d_enviar_i_lliurat_quan_la_pi_respon(self):
+        from noto.nucli import cessio
+        self.f._t_pi.setInterval(100)
+        self.deixa_pendent()
+        self.assertTrue(self.f.editor.isReadOnly())
+        self.assertEqual(self.f.l_estat.text(), "Pendent d'enviar a la Pi")
+        item = self.f._items[id(self.c)]
+        self.assertTrue(item.toolTip(0).endswith("\nPendent d'enviar a la Pi"))
+        self.assertFalse(self.f.a_recupera_pi.isEnabled())
+        self.assertFalse(self.f.recupera_de_la_pi())
+        self.assertTrue(self.f.a_cancella_pi.isEnabled())
+        with self.assertRaisesRegex(cessio.DocumentCedit, "pendent"):
+            cessio.comprova(self.c.cami)
+        # Els intents que fallen no diuen res, i un de cada quatre la busca a la xarxa.
+        cerques = []
+        self.f.cerca_la_pi = lambda: cerques.append(1)
+        self.f.statusBar().clearMessage()
+        self.espera(lambda: cerques and self.f._pi_intents > 5)
+        self.assertEqual(self.f.statusBar().currentMessage(), "")
+        self.assertLess(len(cerques), self.f._pi_intents / 2)
+
+        self.f.base_pi = [shutil.which("sh"), "-c"]  # s'engega la Pi
+        self.espera(lambda: self.f._pi_pendent is None)
+        self.assertEqual((self.pi / self.c.cami.name).read_bytes(), self.c.cami.read_bytes())
+        self.assertTrue((self.pi / "obre").exists())
+        self.assertEqual(self.f.l_estat.text(), "Cedit a la Pi")
+        self.assertTrue(item.toolTip(0).endswith("\nCedit a la Pi"))
+        self.assertNotIn("Pendent", item.toolTip(0))
+        self.assertTrue(self.f.a_recupera_pi.isEnabled())
+        self.assertNotIn("pendent", self.f.posicions.a_la_pi())
+        # I aquí Noto torna a callar.
+        self.assertFalse(self.f._t_pi.isActive())
+        self.assertTrue(self.f.recupera_de_la_pi())
+
+    def test_pendent_es_recorda_en_tancar_noto(self):
+        self.deixa_pendent()
+        self.f.close()
+        self.assertFalse(self.f._t_pi.isActive())
+        nova = FinestraPrincipal()
+        try:
+            nova.base_pi, nova.carpeta_pi = [shutil.which("sh"), "-c"], self.f.carpeta_pi
+            self.assertTrue(nova.obre_projecte(self.projecte))
+            self.assertIsNotNone(nova._pi_pendent)
+            self.espera(lambda: nova._pi_pendent is None)
+            self.assertEqual(nova._pi_cami, self.c.cami)
+            self.assertTrue((self.pi / "obre").exists())
+        finally:
+            nova._deixa_la_pi()
+            nova.close()
+            nova.deleteLater()
+
+    def test_cancella_un_enviament_pendent(self):
+        self.deixa_pendent()
+        self.f.pregunta_cancella_cessio = lambda titol: self.fail("no cal preguntar-ho")
+        # Amb un intent en marxa, que hi arriba quan ja s'ha cancel·lat: el mateix intent el treu.
+        self.f.base_pi = [shutil.which("sh"), "-c", 'sleep 0.5; exec sh -c "$0"']
+        self.f._prova_de_lliurar()
+        self.assertTrue(self.f.cancella_cessio())
+        self.assertFalse(self.f.editor.isReadOnly())
+        self.assertIsNone(self.f.posicions.a_la_pi())
+        self.espera(lambda: (self.pi / self.c.cami.name).exists() and not (self.pi / "obre").exists())
+        QTest.qWait(700)
+        self.assertFalse((self.pi / "obre").exists())
+        self.assertFalse(self.f.a_la_pi())
+        self.assertFalse(self.f._t_pi.isActive())
+        # Es pot tornar a enviar sense cap còpia en conflicte.
+        self.f.base_pi = [shutil.which("sh"), "-c"]
+        self.escriu_al_final(" més")
+        self.assertTrue(self.f.envia_a_la_pi())
+
+    def test_pendent_i_la_pi_en_te_una_versio_que_no_ha_arribat(self):
+        self.deixa_pendent()
+        self.pi.mkdir(parents=True)
+        (self.pi / self.c.cami.name).write_bytes(b"Mai arribat.\n")
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.f.base_pi = [shutil.which("sh"), "-c"]
+        self.f._prova_de_lliurar()
+        self.espera(lambda: avisos)
+        self.assertIn("no havia arribat aquí", avisos[0])
+        self.assertEqual(len(self.f.projecte.conflictes), 1)
+        self.espera(lambda: not self.f.a_la_pi())
+        self.assertFalse(self.f.editor.isReadOnly())
+
     def test_cancella_la_cessio(self):
         avisos, preguntes = [], []
         self.f.avisa_pi = avisos.append
@@ -12145,6 +12242,7 @@ class ModeEsclau(BaseFinestra):
             self.f.avisa_pi = avisos.append
             self.f.prefs.pi_adreca = "pi1b"
             self.f.cerca_la_pi = lambda: None
+            self.f.pregunta_deixa_pendent = lambda titol, error: avisos.append(error) or False
             self.assertFalse(self.f.envia_a_la_pi())
             self.assertIn("Could not resolve", avisos[-1])
             self.assertIn("Tampoc no s'ha trobat", avisos[-1])

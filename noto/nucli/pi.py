@@ -123,22 +123,30 @@ def _vist(nom: str) -> str:
     return shlex.quote(f".{nom}.vist")
 
 
-def ordre_envia(carpeta: str, nom: str, desconfia: bool = False) -> str:
+def ordre_envia(carpeta: str, nom: str, desconfia: bool = False, lliurament: str = "") -> str:
     """Desa l'entrada estàndard com a `carpeta/nom` i demana a `esclau` que l'obri.
 
     No ho fa (surt amb `CODI_OBERT` i el nom) si Phileas encara té un document obert a la Pi,
     ni (`CODI_CANVIS`) si la Pi en té una versió diferent de l'enviada que no ha arribat a Noto.
 
     `desconfia`: la darrera cessió es va cancel·lar i `.vist` no és segur (`ordre_recull` el
-    posa al dia, i potser el que va arribar no es va poder desar): qualsevol diferència surt amb `CODI_CANVIS`, i Noto mira si és el que ja tenia."""
+    posa al dia, i potser el que va arribar no es va poder desar): qualsevol diferència
+    surt amb `CODI_CANVIS`, i Noto mira si és el que ja tenia.
+
+    `lliurament`: un identificador d'aquest enviament, que es pot repetir. Queda apuntat a la Pi:
+    si un intent hi va arribar sense que Noto ho sabés (es va tallar la connexió, es va tancar
+    Noto), el següent no hi torna a tocar res, i el que ja s'hi hagi escrit no es perd."""
     c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
+    l, fet = shlex.quote(lliurament), shlex.quote(f".{nom}.lliurat")
     return (
         f"set -e; mkdir -p {c}; cd {c}; cat > .rebut.tmp; "
+        + (f"if [ \"$(cat {fet} 2>/dev/null)\" = {l} ]; then rm -f .rebut.tmp; exit 0; fi; " if lliurament else "") +
         f"if {_PHILEAS_VIU}; then rm -f .rebut.tmp; cat .phileas.nom 2>/dev/null || true; exit {CODI_OBERT}; fi; "
         + (f"rm -f {v}; " if desconfia else "") +
         f"if [ -f {n} ] && ! cmp -s {n} .rebut.tmp && {{ [ ! -f {v} ] || ! cmp -s {n} {v}; }}; then "
         f"rm -f .rebut.tmp; exit {CODI_CANVIS}; fi; "
         f"mv .rebut.tmp {n}; cp {n} {v}; rm -f tancat; printf '%s\\n' {n} > .obre.tmp; mv .obre.tmp obre"
+        + (f"; printf '%s\\n' {l} > {fet}" if lliurament else "")
     )
 
 
@@ -191,9 +199,10 @@ def executa(base: list[str], remota: str, entrada: bytes = b"", espera_s: float 
     return r.stdout
 
 
-def envia(base: list[str], carpeta: str, nom: str, dades: bytes, desconfia: bool = False) -> None:
+def envia(base: list[str], carpeta: str, nom: str, dades: bytes, desconfia: bool = False,
+          lliurament: str = "") -> None:
     """`CanvisALaPi` o `ObertALaPi` si no s'hi pot enviar sense trepitjar res."""
-    executa(base, ordre_envia(carpeta, nom, desconfia), dades)
+    executa(base, ordre_envia(carpeta, nom, desconfia, lliurament), dades)
 
 
 def recull(base: list[str], carpeta: str, nom: str) -> bytes:

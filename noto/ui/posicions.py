@@ -230,11 +230,12 @@ class Posicions:
 
     def a_la_pi(self) -> dict | None:
         """El document cedit a la Pi (mode esclau, `01 - Format.md`, §29), també després de
-        tancar Noto: {"projecte", "cami", "titol"}, amb camins absoluts."""
+        tancar Noto: {"projecte", "cami", "titol"}, amb camins absoluts. Si encara no hi ha
+        arribat, també "pendent", l'identificador de l'enviament (`pi.ordre_envia`)."""
         d = self._dades_pi()
         if not isinstance(d, dict) or not all(isinstance(d.get(k), str) for k in ("projecte", "cami", "titol")):
             return None
-        return {k: d[k] for k in ("projecte", "cami", "titol")}
+        return {k: d[k] for k in ("projecte", "cami", "titol", "pendent") if isinstance(d.get(k), str)}
 
     def _dades_pi(self):
         self._projectes()
@@ -247,7 +248,7 @@ class Posicions:
         if dades is None:
             self._dades.pop("pi", None)
         else:
-            self._dades["pi"] = {k: str(dades[k]) for k in ("projecte", "cami", "titol")}
+            self._dades["pi"] = {k: str(dades[k]) for k in ("projecte", "cami", "titol", "pendent") if dades.get(k)}
         self._desa()
 
     def cessio_cancellada(self, nom: str) -> str | None:
