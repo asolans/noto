@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..i18n import _
+from . import cessio
 from .text import detecta_salt
 
 BOM = "﻿"
@@ -102,6 +103,7 @@ def desa(
     amb l'empremta, tampoc. En tots dos casos es llança `ConflicteExtern`.
     """
     cami = Path(cami)
+    cessio.comprova(cami)  # el document cedit a la Pi (§29)
     actual = empremta_actual(cami)
     if empremta is None and actual is not None:
         raise ConflicteExtern(cami, _("ja existeix"))

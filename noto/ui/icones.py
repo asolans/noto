@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QRectF, Qt, qAddPostRoutine
+from PySide6.QtCore import QByteArray, QRect, QRectF, Qt, qAddPostRoutine
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QToolButton
@@ -63,6 +63,20 @@ def _pinta(nom: str, color: str, premuda: str | None, triada: str | None) -> QIc
 
 
 qAddPostRoutine(_pinta.cache_clear)  # cap imatge no pot sobreviure a l'aplicació
+
+
+CEDIT = "cedit_pi"  # el document cedit a la Pi (`01 - Format.md`, §29)
+ESPAI_CEDIT = 6  # entre el nom i la icona
+
+
+def amplada_cedit(alcada: int) -> int:
+    """El lloc que ocupa la marca de cedit darrere d'un nom; `alcada`, la de la lletra."""
+    return alcada + ESPAI_CEDIT
+
+
+def pinta_cedit(pintor: QPainter, x: int, y: int, alcada: int, color: QColor) -> None:
+    """La marca de cedit, darrere d'un nom que acaba a `x`, a l'arbre i a l'outliner."""
+    icona(CEDIT, color).paint(pintor, QRect(x + ESPAI_CEDIT, y, alcada, alcada))
 
 
 class BotoIcona(QToolButton):

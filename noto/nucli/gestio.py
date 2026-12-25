@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 from ..i18n import _
-from . import fitxer, paperera, reanomena, versions
+from . import cessio, fitxer, paperera, reanomena, versions
 from .capcalera import Capcalera, formata
 from .document import Document
 from .escenes import analitza
@@ -467,6 +467,7 @@ def canvia_titol(p: Projecte, element: Element, titol: str, permet_tancat: bool 
         raise ValueError(_("cal un títol"))
     if element.nomes_lectura:
         raise PermissionError(element.relatiu)
+    cessio.comprova(element.cami)
     _comprova_tancat(element, permet_tancat)
     if element.modificat:
         raise CalDesar(element.relatiu)

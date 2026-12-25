@@ -11873,28 +11873,191 @@ class ModeEsclau(BaseFinestra):
         self.assertTrue(self.f.envia_a_la_pi())
         self.assertEqual(self.f._pi_cami, self.c.cami)
 
-    def test_si_no_es_pot_recollir_en_tancar_es_queda_a_la_pi(self):
-        avisos = []
-        self.f.avisa_pi = avisos.append
+    def test_tancar_el_projecte_no_el_recull_i_continua_cedit(self):
+        self.f.avisa_pi = lambda text: self.fail(text)
         self.assertTrue(self.f.envia_a_la_pi())
         remot = self.pi / self.c.cami.name
-        self.sense_la_pi()
-        self.assertTrue(self.f.tanca_projecte())  # no es queda encallat
-        self.assertIn("Es queda a la Pi", avisos[-1])
-        self.assertIsNone(self.f._pi_cami)
+        disc = self.c.cami.read_bytes()
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertTrue((self.pi / "obre").exists())  # a la Pi, res no ha canviat
+        self.assertEqual(self.f._pi_cami, self.c.cami)
         self.assertEqual(self.f.posicions.a_la_pi()["cami"], str(self.c.cami))
 
-        # Mentrestant, a la Pi s'hi continua escrivint; en tornar a obrir el projecte, arriba.
-        remot.write_bytes(remot.read_bytes() + b"Escrit amb Noto tancat.\n")
-        self.f.base_pi = [shutil.which("sh"), "-c"]
+        # Amb el projecte tancat, els desats continuen arribant al fitxer.
+        remot.write_bytes(remot.read_bytes() + b"Amb el projecte tancat.\n")
+        self.espera(lambda: b"projecte tancat" in self.c.cami.read_bytes())
+        self.assertNotEqual(self.c.cami.read_bytes(), disc)
         self.assertTrue(self.f.obre_projecte(self.projecte))
-        self.assertEqual(self.f._pi_cami, self.c.cami)
-        self.espera(lambda: b"Escrit amb Noto tancat." in self.c.cami.read_bytes())
-        self.f.obre_element(next(c for c in self.f.projecte.capitols if c.cami == self.c.cami))
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
         self.assertTrue(self.f.editor.isReadOnly())
-        self.assertTrue(self.f.recupera_de_la_pi())
-        self.assertIsNone(self.f.posicions.a_la_pi())
+
+    def test_tancar_noto_i_tornar_quan_a_la_pi_s_ha_acabat(self):
+        from noto.nucli import cessio
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        self.f.close()
+        self.assertIsNotNone(self.f.posicions.a_la_pi())
+        self.assertFalse(self.f._pi.en_marxa())
+        self.assertFalse(self.f._t_pi.isActive())
+        # Amb l'ordinador apagat, a la Pi s'escriu i se surt de Phileas.
+        remot.write_bytes(remot.read_bytes() + b"Amb l'ordinador apagat.\n")
+        (self.pi / "tancat").touch()
+        nova = FinestraPrincipal()
+        try:
+            nova.base_pi, nova.carpeta_pi = self.f.base_pi, self.f.carpeta_pi
+            self.assertTrue(nova.obre_projecte(self.projecte))
+            self.assertTrue(cessio.es_cedit(self.c.cami))
+            self.espera(lambda: nova._pi_cami is None)  # la connexió nova el torna
+            self.assertIn(b"ordinador apagat", self.c.cami.read_bytes())
+            self.assertIsNone(nova.posicions.a_la_pi())
+            self.assertFalse(cessio.es_cedit(self.c.cami))
+        finally:
+            nova.close()
+            nova.deleteLater()
+
+    def test_sense_la_pi_en_obrir_continua_cedit_i_es_torna_a_provar(self):
+        self.f.avisa_pi = lambda text: self.fail(text)  # cap diàleg: la Pi pot estar apagada
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        self.f._deixa_la_pi(oblida=False)
+        self.sense_la_pi()
+        self.f._t_pi.setInterval(100)
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.espera(lambda: self.f._pi_perduda)
+        self.assertEqual(self.f.l_estat.text(), "Cedit a la Pi (sense connexió)")
+        self.assertTrue(self.f.editor.isReadOnly())
+        remot.write_bytes(remot.read_bytes() + b"Quan torna la Pi.\n")
+        self.f.base_pi = [shutil.which("sh"), "-c"]
+        self.espera(lambda: "Quan torna la Pi" in self.f.editor.toPlainText())
+        self.assertEqual(self.f.l_estat.text(), "Cedit a la Pi")
+        self.assertTrue(self.f.a_la_pi())
+
+    def test_cancella_la_cessio(self):
+        avisos, preguntes = [], []
+        self.f.avisa_pi = avisos.append
+        self.assertFalse(self.f.a_cancella_pi.isEnabled())
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertTrue(self.f.a_cancella_pi.isEnabled())
+        self.f.pregunta_cancella_cessio = lambda titol: preguntes.append(titol) or False
+        self.assertFalse(self.f.cancella_cessio())
+        self.assertTrue(self.f.a_la_pi())
+        self.f.pregunta_cancella_cessio = lambda titol: True
+        self.assertTrue(self.f.cancella_cessio())
+        self.assertEqual(preguntes, [self.c.titol])
+        self.assertFalse((self.pi / "obre").exists())  # `esclau` ja no l'obrirà
         self.assertFalse(self.f.editor.isReadOnly())
+        self.assertIsNone(self.f.posicions.a_la_pi())
+        self.assertFalse(self.f.a_cancella_pi.isEnabled())
+
+        # Es torna a enviar, amb canvis d'aquí i res de nou a la Pi: cap còpia en conflicte.
+        self.escriu_al_final(" escrit aquí")
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertEqual(avisos, [])
+        self.assertEqual((self.pi / self.c.cami.name).read_bytes(), self.c.cami.read_bytes())
+
+    def test_cancella_sense_la_pi_i_el_que_hi_ha_no_es_trepitja(self):
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.f.pregunta_cancella_cessio = lambda titol: True
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.f._deixa_la_pi(oblida=False)
+        self.sense_la_pi()
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.espera(lambda: self.f._pi_perduda)
+        self.assertTrue(self.f.cancella_cessio())
+        self.assertFalse(self.f.editor.isReadOnly())
+        # A la Pi s'hi va escriure, i el bucle ho va donar per arribat quan ja ningú no escoltava.
+        remot = self.pi / self.c.cami.name
+        remot.write_bytes(b"Mai arribat.\n")
+        shutil.copy(remot, self.pi / f".{self.c.cami.name}.vist")
+        self.f.base_pi = [shutil.which("sh"), "-c"]
+        self.f.obre_element(self.capitol("10-lorem-ipsum.md"))
+        self.assertFalse(self.f.envia_a_la_pi())
+        self.assertIn("no havia arribat", avisos[-1])
+        copies = [c for c in self.f.projecte.conflictes if "de la Pi" in c.cami.name]
+        self.assertEqual([c.cami.read_bytes() for c in copies], [b"Mai arribat.\n"])
+        self.assertTrue(self.f.envia_a_la_pi())
+
+    def test_cedit_no_es_pot_canviar_de_cap_manera(self):
+        from noto.nucli import cessio, gestio
+        from noto.nucli import cerca_projecte as cp
+        from noto.nucli import metadades as md
+        avisos = []
+        self.f.avisa_pi = avisos.append
+        self.f._error_operacio = lambda titol, e: avisos.append(str(e))
+        self.f.demana_titol = lambda *a: self.fail("no s'ha de preguntar res")
+        self.assertTrue(self.f.envia_a_la_pi())
+        altre = next(c for c in self.f.projecte.capitols if c is not self.c and not c.tancat)
+        self.f.obre_element(altre)  # que no el salvi l'editor de només lectura
+        disc = {p: p.read_bytes() for p in (self.projecte / "manuscrit").glob("*.md")}
+        c, p = self.c, self.f.projecte
+
+        for fes in (lambda: gestio.canvia_titol(p, c, "Un altre", permet_tancat=True),
+                    lambda: gestio.retira(p, c, permet_tancat=True),
+                    lambda: md.aplica(p.arrel, c, None, "estat", "revisat", permet_tancat=True),
+                    lambda: cp.substitueix_element(c, "lorem", cp.Opcions(), "x")):
+            with self.assertRaises(cessio.DocumentCedit):
+                fes()
+        self.assertFalse(c.modificat)  # el model tampoc no queda a mitges
+
+        self.f._canvi_outliner(c, None, "estat", "revisat")
+        self.assertIn("cedit a la Pi", self.f.statusBar().currentMessage())
+        self.assertFalse(self.f.commuta_candau(c))
+        self.assertEqual(self.f.estat_a_files([(c, None)], "revisat"), 0)
+        self.assertFalse(self.f.mou_capitol(c, len(p.capitols)))
+        self.assertIn("cedit a la Pi", avisos.pop())
+        self.f._selecciona_a_l_arbre(c, None)
+        self.assertFalse(self.f.canvia_titol())
+        self.assertIn("cedit a la Pi", avisos.pop())
+        self.assertFalse(self.f.retira_element())
+        self.assertIn("cedit a la Pi", avisos.pop())
+        self.assertFalse(self.f._prepara_escena(c))
+        self.assertTrue(self.f._cap_tancat("Mou", c))
+        self.assertEqual({q: q.read_bytes() for q in (self.projecte / "manuscrit").glob("*.md")}, disc)
+
+    def test_el_cedit_es_marca_a_l_arbre_i_a_l_outliner(self):
+        from noto.ui.arbre import ROL_CEDIT
+        from noto.ui.outliner import ROL_CEDIT as ROL_OUTLINER
+        self.f.show()
+        self.f.mostra_outliner(True)
+        item = lambda: self.f._items[id(self.c)]  # noqa: E731
+        nom, ample = item().text(0), self.f.arbre.sizeHintForColumn(0)
+        self.assertFalse(item().data(0, ROL_CEDIT))
+        self.assertFalse(self.f.l_cedit.isVisible())
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertEqual(item().text(0), nom)  # la marca és una icona, no text
+        self.assertTrue(item().toolTip(0).endswith("\nCedit a la Pi"))
+        self.assertEqual([i for i in self.f._items.values() if i.data(0, ROL_CEDIT)], [item()])
+        self.assertGreaterEqual(self.f.arbre.sizeHintForColumn(0), ample)
+        self.assertTrue(self.f.l_cedit.isVisible())
+        self.assertFalse(self.f.l_cedit.pixmap().isNull())
+        fila = self.f.outliner._fila(self.c, None, 0)
+        self.assertTrue(fila[0].data(ROL_OUTLINER))
+        self.assertIn("Cedit a la Pi", fila[0].toolTip())
+        self.assertFalse(fila[0].isEditable())
+        self.f.grab()  # que els delegats la pintin
+        self.f._refresca_arbre()
+        self.assertTrue(item().data(0, ROL_CEDIT))
+        self.assertTrue(self.f.recupera_de_la_pi())
+        self.assertFalse(item().data(0, ROL_CEDIT))
+        self.assertNotIn("Cedit", item().toolTip(0))
+        self.assertFalse(self.f.l_cedit.isVisible())
+        self.assertTrue(self.f.outliner._fila(self.c, None, 0)[0].isEditable())
+
+    def test_si_no_es_pot_desar_el_que_torna_continua_cedit(self):
+        self.assertTrue(self.f.envia_a_la_pi())
+        remot = self.pi / self.c.cami.name
+        self.f.pregunta_deixa_la_pi = lambda titol, error: False
+        self.f._t_pi.setInterval(100)
+        remot.write_bytes(remot.read_bytes() + b"El darrer.\n")
+        with mock.patch("noto.ui.finestra.fitxer.desa", side_effect=OSError("disc ple")):
+            self.assertFalse(self.f.recupera_de_la_pi())
+            self.assertTrue(self.f.a_la_pi())
+            (self.pi / "tancat").touch()
+            QTest.qWait(1500)
+            self.assertTrue(self.f.a_la_pi())
+        self.espera(lambda: not self.f.a_la_pi())
+        self.assertIn(b"El darrer.", self.c.cami.read_bytes())
 
     def test_si_noto_es_tanca_malament_es_recull_en_tornar(self):
         self.assertTrue(self.f.envia_a_la_pi())
@@ -11930,9 +12093,15 @@ class ModeEsclau(BaseFinestra):
         avisos = []
         self.f.avisa_pi = avisos.append
         self.f.posicions.recorda_a_la_pi({"projecte": "/un/altre", "cami": "/un/altre/x.md", "titol": "Equis"})
+        self.assertTrue(self.f.obre_projecte(self.projecte))
         self.assertFalse(self.f.envia_a_la_pi())
         self.assertIn("Equis", avisos[-1])
         self.assertFalse(self.f.a_la_pi())
+        self.assertFalse(self.f.editor.isReadOnly())
+        # Des d'aquest projecte també es pot cancel·lar (l'altre potser ja no hi és).
+        self.f.pregunta_cancella_cessio = lambda titol: True
+        self.assertTrue(self.f.cancella_cessio())
+        self.assertTrue(self.f.envia_a_la_pi())
 
     def espera(self, condicio, ms=8000):
         for _ in range(ms // 50):
@@ -11953,7 +12122,7 @@ class ModeEsclau(BaseFinestra):
         self.assertTrue(self.f.a_la_pi())
         self.assertFalse(self.f.a_envia_pi.isEnabled())
         self.assertTrue(self.f.a_recupera_pi.isEnabled())
-        self.assertEqual(self.f.l_estat.text(), "📟 a la Pi")
+        self.assertEqual(self.f.l_estat.text(), "Cedit a la Pi")
 
         # Phileas desa a la Pi: arriba al fitxer i a l'editor, sense que s'hi hagi escrit aquí.
         remot.write_bytes(remot.read_bytes() + "Escrit a la Pi, amb accents.\n".encode("utf-8"))
@@ -11971,7 +12140,7 @@ class ModeEsclau(BaseFinestra):
         self.assertTrue(self.f.a_envia_pi.isEnabled())
         self.assertFalse(self.f.a_recupera_pi.isEnabled())
 
-    def test_recupera_i_tancar_el_projecte_el_porten(self):
+    def test_recupera_sense_esperar(self):
         self.assertTrue(self.f.envia_a_la_pi())
         remot = self.pi / self.c.cami.name
         remot.write_bytes(remot.read_bytes() + b"Sense esperar el vigilant.\n")
@@ -11980,13 +12149,6 @@ class ModeEsclau(BaseFinestra):
         self.assertFalse(self.f.a_la_pi())
         self.assertFalse(self.f.editor.isReadOnly())
 
-        self.assertTrue(self.f.envia_a_la_pi())
-        remot.write_bytes(remot.read_bytes() + b"En tancar.\n")
-        self.assertTrue(self.f.tanca_projecte())
-        self.assertIn(b"En tancar.", self.c.cami.read_bytes())
-        self.assertIsNone(self.f._pi_cami)
-        self.assertTrue(self.f.obre_projecte(self.projecte))
-
     def test_un_sol_document_i_els_errors(self):
         avisos = []
         self.f.avisa_pi = avisos.append
@@ -11994,7 +12156,7 @@ class ModeEsclau(BaseFinestra):
         self.f.obre_element(next(c for c in self.f.projecte.capitols if c is not self.c and not c.tancat))
         self.assertFalse(self.f.editor.isReadOnly())  # un altre document: s'hi escriu
         self.assertFalse(self.f.envia_a_la_pi())
-        self.assertIn("ja és a la Pi", avisos[-1])
+        self.assertIn("ja és cedit a la Pi", avisos[-1])
 
         # La Pi ja no hi és: es pregunta abans de tornar-hi a escriure aquí. El procés que la
         # vigila hi pot estar escrivint encara: s'esborra fins que no hi queda res.
@@ -12019,12 +12181,10 @@ class ModeEsclau(BaseFinestra):
         self.assertFalse(self.f.a_la_pi())
 
     def test_si_es_talla_la_connexio_continua_a_la_pi(self):
-        avisos = []
-        self.f.avisa_pi = avisos.append
         self.assertTrue(self.f.envia_a_la_pi())
         self.f._pi._proces.kill()
-        self.espera(lambda: avisos)
-        self.assertIn("perdut la connexió", avisos[0])
+        self.espera(lambda: self.f._pi_perduda)
+        self.assertIn("No hi ha connexió", self.f.statusBar().currentMessage())
         self.assertTrue(self.f.a_la_pi())
         self.assertTrue(self.f.editor.isReadOnly())
         self.assertTrue(self.f.recupera_de_la_pi())

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from ..i18n import _
-from . import fitxer, paperera, reanomena, sincronitzacio, versions
+from . import cessio, fitxer, paperera, reanomena, sincronitzacio, versions
 from .capcalera import Capcalera
 from .document import Document
 from .enllacos import Enllac, troba as troba_enllacos
@@ -187,6 +187,8 @@ class Element:
         (i, si havia desaparegut, es torna a crear), però el que hi havia al
         disc es desa abans a `.versions/` (P4).
         """
+        if self.modificat or sobreescriu:
+            cessio.comprova(self.cami)
         empremta = self.empremta
         if sobreescriu:
             disc = fitxer.llegeix_dades(self.cami)

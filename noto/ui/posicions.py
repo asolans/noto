@@ -229,8 +229,8 @@ class Posicions:
         self._desa()
 
     def a_la_pi(self) -> dict | None:
-        """El document que és a la Pi (mode esclau, `01 - Format.md`, §29), si Noto es va tancar
-        sense recollir-lo: {"projecte", "cami", "titol"}, amb camins absoluts."""
+        """El document cedit a la Pi (mode esclau, `01 - Format.md`, §29), també després de
+        tancar Noto: {"projecte", "cami", "titol"}, amb camins absoluts."""
         d = self._dades_pi()
         if not isinstance(d, dict) or not all(isinstance(d.get(k), str) for k in ("projecte", "cami", "titol")):
             return None
@@ -248,6 +248,28 @@ class Posicions:
             self._dades.pop("pi", None)
         else:
             self._dades["pi"] = {k: str(dades[k]) for k in ("projecte", "cami", "titol")}
+        self._desa()
+
+    def cessio_cancellada(self, nom: str) -> str | None:
+        """Si la darrera cessió del document que a la Pi es diu `nom` es va cancel·lar, el resum
+        (SHA-256) del darrer text que n'havia arribat ("" si no se sap)."""
+        self._projectes()
+        totes = self._dades.get("pi_cancellades")
+        resum = totes.get(nom) if isinstance(totes, dict) else None
+        return resum if isinstance(resum, str) else None
+
+    def recorda_cancellada(self, nom: str, resum: str | None) -> None:
+        """None: el document hi ha tornat a anar, o el que hi havia ja ha arribat."""
+        if resum is None and self.cessio_cancellada(nom) is None:
+            return
+        self._projectes()
+        totes = self._dades.get("pi_cancellades")
+        if not isinstance(totes, dict):
+            totes = self._dades["pi_cancellades"] = {}
+        if resum is None:
+            del totes[nom]
+        else:
+            totes[nom] = resum
         self._desa()
 
     def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:

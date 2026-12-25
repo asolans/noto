@@ -20,13 +20,14 @@ from PySide6.QtWidgets import (
     QFrame,
     QStyle,
     QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTreeWidget,
     QTreeWidgetItem,
 )
 
 from ..i18n import N_, _
 from ..nucli.vault import NOTA, Entrada, sense_inclosos
-from . import fitxers_de_fora
+from . import fitxers_de_fora, icones
 from .estil_panell import Vestidor, full_de_capcalera
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
@@ -34,6 +35,7 @@ ROL_ESCENA = Qt.ItemDataRole.UserRole + 1
 ROL_CONFLICTES = Qt.ItemDataRole.UserRole + 2
 ROL_GRUP = Qt.ItemDataRole.UserRole + 3  # el nom del grup a l'element de capçalera
 ROL_VAULT = Qt.ItemDataRole.UserRole + 4  # l'entrada del vault de recerca (`vault.Entrada`)
+ROL_CEDIT = Qt.ItemDataRole.UserRole + 5  # cert si és el document cedit a la Pi (§29): porta la icona
 GRUP_MANUSCRIT = "\0manuscrit"
 # El cami (UTF-8) del fitxer del vault que s'arrossega, perquè l'editor hi pugui escriure l'enllaç.
 MIME_VAULT = "application/x-noto-fitxer-vault"
@@ -71,7 +73,28 @@ class DelegatEspaiat(QStyledItemDelegate):
     def sizeHint(self, option, index):
         mida = super().sizeHint(option, index)
         mida.setHeight(mida.height() + round(option.fontMetrics.height() * self.MARGE))
+        if index.data(ROL_CEDIT):
+            mida.setWidth(mida.width() + icones.amplada_cedit(option.fontMetrics.height()))
         return mida
+
+    def paint(self, pintor, option, index) -> None:
+        if not index.data(ROL_CEDIT):
+            return super().paint(pintor, option, index)
+        # El nom, escurçat si cal, i la icona de cedit al darrere (on hi ha el cadenat).
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        estil = opt.widget.style()
+        rect = estil.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
+        marge = estil.pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, None, opt.widget) + 1
+        alcada = opt.fontMetrics.height()
+        opt.text = opt.fontMetrics.elidedText(opt.text, Qt.TextElideMode.ElideRight, max(
+            0, opt.rect.right() - rect.left() - 2 * marge - icones.amplada_cedit(alcada)))
+        estil.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, pintor, opt.widget)
+        triat = bool(opt.state & QStyle.StateFlag.State_Selected)
+        grup = QPalette.ColorGroup.Active if opt.state & QStyle.StateFlag.State_Active else QPalette.ColorGroup.Inactive
+        color = opt.palette.color(grup, QPalette.ColorRole.HighlightedText if triat else QPalette.ColorRole.Text)
+        icones.pinta_cedit(pintor, rect.left() + marge + opt.fontMetrics.horizontalAdvance(opt.text),
+                           opt.rect.center().y() - alcada // 2, alcada, color)
 
 
 class ArbreProjecte(QTreeWidget):

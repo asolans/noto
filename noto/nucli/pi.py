@@ -16,6 +16,8 @@ les executen amb `sh -c` en una carpeta temporal):
   `esclau` crea `tancat` i el bucle escriu `NOTO-FI`. Cada `VIU_S` segons escriu
   `NOTO-VIU`: si Noto ja no hi és, l'escriptura falla i el bucle s'acaba (no en queden
   d'orfes a la Pi).
+- `ordre_cancella`: Noto ja no espera el document: `esclau` no l'ha d'obrir i, si Phileas el té
+  obert, desa i surt. El que hi hagi escrit es queda a la Pi.
 - `ordre_recull`: torna el document tal com és ara a la Pi. Si Phileas el té obert
   (`esclau` n'apunta el pid a `.phileas.pid`), primer el tanca amb SIGTERM: Phileas desa
   i surt, i a la Pi no s'hi continua escrivint un document que ja ha tornat.
@@ -131,15 +133,20 @@ def _vist(nom: str) -> str:
     return shlex.quote(f".{nom}.vist")
 
 
-def ordre_envia(carpeta: str, nom: str) -> str:
+def ordre_envia(carpeta: str, nom: str, desconfia: bool = False) -> str:
     """Desa l'entrada estàndard com a `carpeta/nom` i demana a `esclau` que l'obri.
 
     No ho fa (surt amb `CODI_OBERT` i el nom) si Phileas encara té un document obert a la Pi,
-    ni (`CODI_CANVIS`) si la Pi en té una versió diferent de l'enviada que no ha arribat a Noto."""
+    ni (`CODI_CANVIS`) si la Pi en té una versió diferent de l'enviada que no ha arribat a Noto.
+
+    `desconfia`: la darrera cessió es va cancel·lar i `.vist` no és segur (el bucle el posa al
+    dia just abans d'escriure el document, i potser ningú ja no l'escoltava): qualsevol
+    diferència surt amb `CODI_CANVIS`, i Noto mira si és el que ja tenia."""
     c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
     return (
         f"set -e; mkdir -p {c}; cd {c}; cat > .rebut.tmp; "
         f"if {_PHILEAS_VIU}; then rm -f .rebut.tmp; cat .phileas.nom 2>/dev/null || true; exit {CODI_OBERT}; fi; "
+        + (f"rm -f {v}; " if desconfia else "") +
         f"if [ -f {n} ] && ! cmp -s {n} .rebut.tmp && {{ [ ! -f {v} ] || ! cmp -s {n} {v}; }}; then "
         f"rm -f .rebut.tmp; exit {CODI_CANVIS}; fi; "
         f"mv .rebut.tmp {n}; cp {n} {v}; rm -f tancat; printf '%s\\n' {n} > .obre.tmp; mv .obre.tmp obre"
@@ -177,18 +184,23 @@ def ordre_vigila(carpeta: str, nom: str, viu_s: int = VIU_S, des_de_zero: bool =
     )
 
 
-def ordre_recull(carpeta: str, nom: str, espera_s: int = 15) -> str:
-    """Escriu el document tal com és a la Pi; `esclau` ja no l'ha d'obrir. Si Phileas el té
-    obert, primer el tanca (SIGTERM: desa i surt) i n'espera el darrer desat."""
-    c, n, v = shlex.quote(carpeta), shlex.quote(nom), _vist(nom)
+def ordre_cancella(carpeta: str, nom: str, espera_s: int = 15) -> str:
+    """`esclau` ja no ha d'obrir el document. Si Phileas el té obert, el tanca (SIGTERM: desa
+    i surt) i s'espera que hagi acabat."""
+    c, n = shlex.quote(carpeta), shlex.quote(nom)
     return (
         f"cd {c} || exit 1; rm -f obre; "
         f"if {_PHILEAS_VIU} && [ \"$(cat .phileas.nom 2>/dev/null)\" = {n} ]; then "
         "kill -TERM \"$p\" 2>/dev/null; i=0; "
         f"while grep -q phileas \"/proc/$p/cmdline\" 2>/dev/null && [ $i -lt {int(espera_s) * 5} ]; do "
-        "sleep 0.2 2>/dev/null || sleep 1; i=$((i + 1)); done; fi; "
-        f"cat {n} && cp {n} {v}"
+        "sleep 0.2 2>/dev/null || sleep 1; i=$((i + 1)); done; fi"
     )
+
+
+def ordre_recull(carpeta: str, nom: str, espera_s: int = 15) -> str:
+    """El mateix que `ordre_cancella`, i escriu el document tal com ha quedat a la Pi."""
+    n, v = shlex.quote(nom), _vist(nom)
+    return f"{ordre_cancella(carpeta, nom, espera_s)}; cat {n} && cp {n} {v}"
 
 
 @dataclass
@@ -262,13 +274,17 @@ def executa(base: list[str], remota: str, entrada: bytes = b"", espera_s: float 
     return r.stdout
 
 
-def envia(base: list[str], carpeta: str, nom: str, dades: bytes) -> None:
+def envia(base: list[str], carpeta: str, nom: str, dades: bytes, desconfia: bool = False) -> None:
     """`CanvisALaPi` o `ObertALaPi` si no s'hi pot enviar sense trepitjar res."""
-    executa(base, ordre_envia(carpeta, nom), dades)
+    executa(base, ordre_envia(carpeta, nom, desconfia), dades)
 
 
 def recull(base: list[str], carpeta: str, nom: str) -> bytes:
     return executa(base, ordre_recull(carpeta, nom))
+
+
+def cancella(base: list[str], carpeta: str, nom: str) -> None:
+    executa(base, ordre_cancella(carpeta, nom))
 
 
 # ------------------------------------------------------------ trobar la Pi a la xarxa

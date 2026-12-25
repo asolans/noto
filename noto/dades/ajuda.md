@@ -934,17 +934,22 @@ només en deixa les 20 més noves; la resta van a `.paperera/`.
 
 Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Envia a la Pi (mode esclau)* hi porta el
 document obert. A la Pi, tria *esclau* al menú BYOK de Phileas: el document s'hi obre sol.
-Mentre és a la Pi, a Noto no s'hi pot escriure (la barra d'estat diu «a la Pi»), però cada
+Mentre hi és, el document està **cedit**: a Noto no es pot canviar, ni moure, ni retirar, i
+porta una icona a l'arbre, a l'outliner i a la barra d'estat («Cedit a la Pi»). Però cada
 vegada que Phileas desa, el text arriba a Noto i es veu a l'editor. Quan surts de Phileas a
 la Pi, el document torna i s'hi pot tornar a escriure aquí. *Fitxer → Recupera de la Pi* el
-fa tornar sense esperar: a la Pi, Phileas el desa i se'n surt. Tancar Noto o el projecte també
-el fa tornar.
+fa tornar sense esperar: a la Pi, Phileas el desa i se'n surt.
 
-Res del que s'escriu a la Pi no es perd. Si en tancar Noto no s'hi arriba, o l'ordinador
-s'apaga de cop, el document es queda a la Pi, i s'hi pot continuar escrivint: en tornar a
-obrir el projecte, Noto hi torna a connectar, porta el que s'hi ha escrit i el document
-continua bloquejat aquí fins que torna. Si a la Pi hi ha una versió que no ha arribat mai a
-Noto, no s'hi envia res al damunt: es desa al costat com una còpia en conflicte.
+Pots tancar Noto o apagar l'ordinador: el document continua cedit i a la Pi s'hi pot continuar
+escrivint. En tornar a obrir un projecte, Noto s'hi connecta sol i porta el que s'hi ha escrit; si
+a la Pi ja n'has sortit, el document torna. Si la Pi és apagada, ho va provant.
+
+*Fitxer → Pi → Cancel·la la cessió a la Pi…* et deixa tornar a escriure aquí sense esperar la Pi,
+amb el darrer text que ha arribat. El que hi hagi de més a la Pi no es porta, però no es perd:
+es queda a la Pi i, quan hi tornis a enviar el document, arriba com una còpia en conflicte.
+
+Res del que s'escriu a la Pi no es perd: si hi ha una versió que no ha arribat mai a Noto, no
+s'hi envia res al damunt, i es desa al costat com una còpia en conflicte.
 
 La connexió és per SSH, amb les claus de l'ordinador. Si Noto no troba la Pi a l'adreça de
 *Preferències → BYOK* (per defecte, `pi1b`), la busca a la xarxa local i se'n desa l'adreça.

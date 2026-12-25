@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..i18n import _
-from . import enllacos, fitxer
+from . import cessio, enllacos, fitxer
 from .marques import zones as calcula_zones
 from .noms import nom_lliure, ordre_natural
 from .projecte import Element
@@ -337,6 +337,7 @@ def paperera(arrel: Path) -> str:
 def a_trash(arrel: Path, cami: Path) -> Path:
     """Mou el fitxer o la carpeta a `.trash/` del vault, com Obsidian (pel nom, i amb un número
     si ja n'hi ha un d'igual). Torna on ha anat a parar."""
+    cessio.comprova(cami)
     carpeta = Path(arrel) / TRASH
     carpeta.mkdir(exist_ok=True)
     desti = nom_lliure(carpeta, cami.stem if cami.is_file() else cami.name, cami.suffix if cami.is_file() else "")
@@ -411,6 +412,7 @@ def desti_de(arrel: Path, cami: Path, carpeta: Path, nom: str | None = None) -> 
 def mou(arrel: Path, cami: Path, carpeta: Path, nom: str | None = None) -> Path:
     """Mou un fitxer o una carpeta del vault a `carpeta` (o a l'arrel), amb el mateix nom o amb
     `nom`, i torna on ha anat a parar. No es reescriu cap enllaç (§19)."""
+    cessio.comprova(cami)
     desti = desti_de(arrel, cami, carpeta, nom)
     fitxer.reintenta(os.rename, cami, desti)
     return desti
@@ -455,6 +457,7 @@ def mou_diversos(trasllats_: list[tuple[Path, Path]]) -> None:
     moguts = []
     for cami, desti in trasllats_:
         try:
+            cessio.comprova(cami)
             if desti.exists():
                 raise JaHiEs(desti)
             fitxer.reintenta(os.rename, cami, desti)

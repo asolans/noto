@@ -15,6 +15,7 @@ import copy
 from pathlib import Path
 
 from ..i18n import N_
+from . import cessio
 from . import paragrafs as pg
 from .document import Document
 from .enllacos import troba as troba_enllacos
@@ -386,7 +387,7 @@ def rangs_d_escenes(text: str, des_de: int, fins: int | None = None) -> list[tup
 class PlaEnllacos:
     textos: dict  # element -> text nou (salts `\\n`), dels que canvien
     reescrits: int
-    tancats: list  # capítols tancats amb enllaços que no es tocaran
+    tancats: list  # capítols tancats, o el document cedit a la Pi, amb enllaços que no es tocaran
 
 
 def planifica_enllacos(projecte, trasllat: Trasllat, rangs: dict | None = None) -> PlaEnllacos:
@@ -398,7 +399,7 @@ def planifica_enllacos(projecte, trasllat: Trasllat, rangs: dict | None = None) 
         nou, n = reescriu_enllacos(text, e, trasllat, projecte.resol, rangs.get(e, ()))
         if not n:
             continue
-        if getattr(e, "tancat", False) and e is not trasllat.origen and e is not trasllat.desti:
+        if (getattr(e, "tancat", False) or cessio.es_cedit(e.cami)) and e is not trasllat.origen and e is not trasllat.desti:
             pla.tancats.append(e)
             continue
         pla.textos[e] = nou

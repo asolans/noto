@@ -38,11 +38,13 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import cessio
 from ..nucli import cronologia as cr
 from ..nucli import metadades as md
 from ..nucli.historia import Noms
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
+from . import icones
 from .camps import TriaEstat
 from .estil_panell import Desplegable, vesteix, vesteix_cella
 
@@ -66,6 +68,7 @@ ROL_ORDENA = Qt.ItemDataRole.UserRole + 13
 ROL_EFECTIU = Qt.ItemDataRole.UserRole + 14  # el valor que compta per filtrar (amb herència)
 ROL_HERETAT = Qt.ItemDataRole.UserRole + 15  # es pinta atenuat, amb el color del tema d'ara
 ROL_NOMS = Qt.ItemDataRole.UserRole + 16  # el POV, els personatges o el lloc, pel títol de la fitxa
+ROL_CEDIT = Qt.ItemDataRole.UserRole + 17  # al títol: cert si el capítol és cedit a la Pi (§29)
 
 TOTS = "\0tots"
 SENSE = "\0sense"
@@ -235,6 +238,9 @@ class _Delegat(QStyledItemDelegate):
             R.PlaceholderText if index.data(ROL_HERETAT) else R.Text)
         grup = G.Active if opt.state & QStyle.StateFlag.State_Active else G.Inactive
         rect = opt.rect.adjusted(self.MARGE, self.FARCIMENT, -self.MARGE, -self.FARCIMENT)
+        cedit = bool(index.data(ROL_CEDIT))
+        if cedit:
+            rect.setRight(rect.right() - icones.amplada_cedit(opt.fontMetrics.height()))
         painter.save()
         painter.setFont(opt.font)
         painter.setPen(opt.palette.color(grup, rol))
@@ -245,6 +251,9 @@ class _Delegat(QStyledItemDelegate):
             text = opt.fontMetrics.elidedText(" ".join(text.splitlines()), Qt.TextElideMode.ElideRight, rect.width())
             horitzontal = opt.displayAlignment & Qt.AlignmentFlag.AlignHorizontal_Mask
             painter.drawText(rect, int(horitzontal | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextSingleLine), text)
+            if cedit:
+                icones.pinta_cedit(painter, rect.left() + opt.fontMetrics.horizontalAdvance(text), rect.top(),
+                                   opt.fontMetrics.height(), opt.palette.color(grup, rol))
         painter.restore()
 
     def sizeHint(self, opcio, index) -> QSize:
@@ -258,7 +267,8 @@ class _Delegat(QStyledItemDelegate):
             ample = self.outliner.vista.columnWidth(COL_SINOPSI) - 2 * self.MARGE
             cal = mida.boundingRect(QRect(0, 0, ample, 1_000_000), int(Qt.TextFlag.TextWordWrap), text)
             return QSize(ample, max(alcada, cal.height() + 2 * self.FARCIMENT))
-        return QSize(mida.horizontalAdvance(text) + 2 * self.MARGE + 2, alcada)
+        cedit = icones.amplada_cedit(mida.height()) if index.data(ROL_CEDIT) else 0
+        return QSize(mida.horizontalAdvance(text) + 2 * self.MARGE + 2 + cedit, alcada)
 
     def updateEditorGeometry(self, editor, opcio, index) -> None:
         rect = QRect(opcio.rect)
@@ -642,11 +652,13 @@ class Outliner(QWidget):
 
     def _fila(self, c: Capitol, escena: int | None, paraules: int) -> list[QStandardItem]:
         cap = c.capcalera
-        obert = not c.tancat
+        cedit = cessio.es_cedit(c.cami)  # a la Pi (§29): tampoc no es toca
+        obert = not c.tancat and not cedit
         fila: list[QStandardItem] = []
         if escena is None:
             titol = self._item(c.titol + ("  🔒" if c.tancat else ""), propi=c.titol, editable=obert)
-            titol.setToolTip(c.relatiu)
+            titol.setToolTip(c.relatiu + ("\n" + _("Cedit a la Pi") if cedit else ""))
+            titol.setData(cedit, ROL_CEDIT)
         else:
             e = c.escenes[escena]
             titol = self._item(e.titol, propi=e.titol)
@@ -686,6 +698,7 @@ class Outliner(QWidget):
             o.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             t = self._item(ordena=int(c.tancat))
             t.setCheckable(True)
+            t.setEnabled(not cedit)
             t.setCheckState(Qt.CheckState.Checked if c.tancat else Qt.CheckState.Unchecked)
             t.setToolTip(_("tancat: si"))
         else:

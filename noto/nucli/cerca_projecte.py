@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable
 
+from . import cessio
 from . import consulta as qy
 from . import etiquetes as et
 from .cerca import Cercador, Opcions, plega, substitueix
@@ -276,6 +277,7 @@ def substitueix_element(element: Element, consulta: str, opcions: Opcions, nou: 
     conserven els salts de línia del fitxer. Un document amb canvis per desar o un capítol
     tancat no es toquen (`NoEsPotSubstituir`); si ha canviat al disc, primer es torna a
     llegir. Torna quantes substitucions s'hi han fet."""
+    cessio.comprova(element.cami)
     if element.modificat:
         raise NoEsPotSubstituir(element.relatiu)
     if element.ha_canviat_al_disc():

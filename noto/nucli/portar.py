@@ -14,7 +14,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
-from . import dates, enllacos, gestio, vault
+from . import cessio, dates, enllacos, gestio, vault
 from .document import Document
 from .gestio import CalDesar
 from .marques import zones as calcula_zones
@@ -198,6 +198,7 @@ def amb_origen(text: str, origen: str) -> str:
 def posa_origen(e: Element, origen: str) -> None:
     """Canvia l'`origen:` d'un element que no és obert a l'editor i el desa (amb instantània,
     P4). Amb canvis sense desar, llança `CalDesar`; un capítol tancat, `CapitolTancat`."""
+    cessio.comprova(e.cami)
     if e.modificat:
         raise CalDesar(e.relatiu)
     if e.ha_canviat_al_disc():
@@ -245,6 +246,7 @@ def afegeix(fitxa: Element, text: str, nom: str, titol: str, sencera: bool = Tru
     """Afegeix el text de la nota al final d'una fitxa que no és oberta a l'editor, i la desa
     (el primer desat de la sessió en fa la instantània, P4). Si té canvis sense desar, llança
     `CalDesar`; si ha canviat al disc, primer es torna a llegir. Torna si ha canviat res."""
+    cessio.comprova(fitxa.cami)
     if fitxa.modificat:
         raise CalDesar(fitxa.relatiu)
     if fitxa.ha_canviat_al_disc():

@@ -11,13 +11,14 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from . import fitxer
+from . import cessio, fitxer
 
 CARPETA = ".paperera"
 
 
 def mou(arrel: Path, origen: Path, nom: str, moment: datetime | None = None) -> Path:
     """Mou el fitxer `origen` a la paperera amb el nom `nom` (i la marca de temps davant)."""
+    cessio.comprova(origen)
     moment = moment or datetime.now()
     if not origen.is_file():
         raise FileNotFoundError(origen)

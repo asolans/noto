@@ -204,7 +204,7 @@ def aplica(projecte, permet_tancat: bool = False) -> list:
     sense desar (`gestio.CalDesar`) o un de tancat sense `permet_tancat` aturen
     l'operació abans d'escriure res. Torna els elements que s'han reescrit.
     """
-    from . import fitxer, versions
+    from . import cessio, fitxer, versions
     from .document import Document
     from .gestio import CalDesar
     from .projecte import Capitol, CapitolTancat
@@ -217,6 +217,7 @@ def aplica(projecte, permet_tancat: bool = False) -> list:
     pla = planifica(projecte)
     if pla.tancats and not permet_tancat:
         raise CapitolTancat(pla.tancats[0].relatiu)
+    cessio.comprova(*(e.cami for e in pla.canvien))
     for e in pla.canvien:
         e.instantania = versions.desa(projecte.arrel, e.relatiu, fitxer.codifica(e.original, e.bom))
         e.document = Document.de_text(separa(e.document.text()))

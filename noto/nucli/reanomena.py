@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 
 from ..i18n import _
-from . import fitxer
+from . import cessio, fitxer
 
 REGISTRE = Path(".noto") / "reanomena.json"
 SUFIX_TEMPORAL = ".noto-temporal"
@@ -46,6 +46,7 @@ def reanomena(arrel: Path, parells: list[tuple[str, str]]) -> None:
     parells = [(o, d) for o, d in parells if o != d]
     if not parells:
         return
+    cessio.comprova(*(arrel / o for o, _d in parells))
     if (arrel / REGISTRE).exists():
         problemes = completa(arrel)
         if problemes:

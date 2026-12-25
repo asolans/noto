@@ -14,6 +14,7 @@ from ..nucli import pi
 
 class VigilantPi(QObject):
     document = Signal(bytes)  # el document tal com s'ha desat a la Pi
+    connectat = Signal()  # la Pi ha respost per primera vegada
     acabat = Signal()  # s'ha sortit de Phileas a la Pi
     perdut = Signal(str)  # la connexió s'ha tallat sense acabar
 
@@ -24,6 +25,7 @@ class VigilantPi(QObject):
         self.base, self.carpeta, self.nom = base, carpeta, nom
         self.des_de_zero = des_de_zero
         self._lector = pi.Lector()
+        self._connectat = False
         self._acabat = False
         self._aturat = False
         self._proces = QProcess(self)
@@ -47,6 +49,9 @@ class VigilantPi(QObject):
 
     def _llegeix(self) -> None:
         for e in self._lector.afegeix(bytes(self._proces.readAllStandardOutput())):
+            if not self._connectat:
+                self._connectat = True
+                self.connectat.emit()
             if e.tipus == "document":
                 self.document.emit(e.dades)
             elif e.tipus == "fi":

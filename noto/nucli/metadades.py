@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from ..i18n import _
-from . import fitxer, versions
+from . import cessio, fitxer, versions
 from .document import Document
 from .escenes import CAMPS as CAMPS_ESCENA
 from . import dates
@@ -162,6 +162,7 @@ def aplica(arrel, capitol, ambit, camp: str, valor, permet_tancat: bool = False)
     llegir. Un capítol tancat no es toca sense `permet_tancat`, llevat de tancar-lo.
     Torna si ha canviat res.
     """
+    cessio.comprova(capitol.cami)
     if capitol.modificat:
         raise CalDesar(capitol.relatiu)
     if capitol.ha_canviat_al_disc():

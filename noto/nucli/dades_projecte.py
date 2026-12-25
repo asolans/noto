@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 
 from ..i18n import _
-from . import fitxer, versions
+from . import cessio, fitxer, versions
 from .document import Document
 from . import dates
 from .escenes import analitza
@@ -212,6 +212,7 @@ def aplica(
         pla = planifica(p, estats, noms)  # si s'ha tornat a llegir algun capítol
         if pla.tancats and not permet_tancat:
             raise CapitolTancat(pla.tancats[0].relatiu)
+        cessio.comprova(*(c.cami for c in pla.fitxers))
         reescrits = [(c, _renomena(c, pla.noms)) for c in pla.fitxers]
 
     doc = Document.de_text(p.dades.document.text())
