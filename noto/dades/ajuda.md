@@ -922,6 +922,10 @@ no n'hi caben més, s'aclareixen, com més antigues més: es queden totes les de
 l'última de cada dia durant un mes i, d'abans, l'última de cada setmana (també les fetes a mà).
 Les altres van a `.paperera/`.
 
+L'últim botó del lateral dret (el rellotge) mostra el mateix sense obrir cap finestra: les
+versions del document obert i, a sota, el text de la triada o els canvis fins ara, que es posen
+al dia mentre escrius. *Fes instantània* en desa una del document tal com és ara. Només se'n recupera una amb el botó *Recupera aquesta versió*.
+
 Per defecte, Noto desa sol quan deixes d'escriure uns segons, quan canvies de document i
 quan surts. Es pot apagar a *Preferències → Desat*: aleshores només es desa amb Ctrl+S, i
 en canviar de document o en sortir es pregunta què fer amb els canvis. Sempre es guarda

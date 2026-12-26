@@ -5206,6 +5206,57 @@ class Instantanies(BaseFinestra):
         self.assertIn("Cinc", marques[0].cursor.selectedText())
         self.assertFalse(d.canvis.b_seguent.isEnabled())
 
+    def test_el_panell_del_lateral_dret(self):
+        self.f.show()
+        self.f.activateWindow()
+        QTest.qWaitForWindowActive(self.f)
+        self.assertEqual(list(self.f.dret.botons)[-1], "versions")  # el darrer botó
+        self.f.dret.botons["versions"].click()
+        p = self.f.versions
+        self.assertTrue(p.isVisible())
+        self.assertIn(self.lorem.titol, p.titol.text())
+        abans = len(self.llista())
+        p.b_fes.click()
+        self.assertEqual(len(self.llista()), abans + 1)
+        self.assertEqual(p.vista.triada().cami, self.llista()[-1])  # la nova queda triada
+        p.b_fes.click()  # idèntica: no se'n fa cap més
+        self.assertEqual(len(self.llista()), abans + 1)
+        self.assertEqual(p.vista.llista.count(), len(self.llista()))
+        self.assertIn("Lorem ipsum", p.vista.text.toPlainText())
+        self.assertTrue(p.b_recupera.isEnabled())
+        # Mentre s'escriu, els canvis fins ara es posen al dia, i la triada es queda.
+        original = self.f.editor.text_cru()
+        triada = p.vista.triada()
+        p.vista.pestanyes.setCurrentWidget(p.vista.canvis)
+        self.assertEqual(p.vista.canvis.llocs, [])
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, "Afegit despres.")
+        self.assertTrue(self.f._t_marques.isActive())
+        self.f._t_marques.timeout.emit()
+        self.assertEqual(len(p.vista.canvis.llocs), 1)
+        self.assertIn("Afegit despres.", p.vista.canvis.text.toPlainText())
+        self.assertTrue(self.f.desa())
+        self.assertEqual(p.vista.triada().cami, triada.cami)
+        # Un doble clic no en recupera cap; el botó, sí, i es desfà.
+        p.vista.llista.itemActivated.emit(p.vista.llista.currentItem())
+        self.assertNotEqual(self.f.editor.text_cru(), original)
+        p.b_recupera.click()
+        self.assertEqual(self.f.editor.text_cru(), original)
+        self.assertEqual(p.vista.llista.count(), len(self.llista()))  # amb la d'abans de recuperar
+        self.f.editor.undo()
+        self.assertIn("Afegit despres.", self.f.editor.text_cru())
+        # Segueix el document obert, i Esc torna el teclat a l'editor.
+        altre = self.capitol("30-consectetur.md")
+        self.f.obre_element(altre)
+        self.assertIn(altre.titol, p.titol.text())
+        p.vista.llista.setFocus()
+        QTest.keyClick(p.vista.llista, Qt.Key.Key_Escape)
+        self.assertTrue(self.f.editor.hasFocus())
+        self.f.tanca_document()
+        self.assertEqual(p.vista.llista.count(), 0)
+        self.assertFalse(p.b_recupera.isEnabled())
+        self.assertFalse(p.b_fes.isEnabled())
+
     def accio_historic(self):
         return next((a for a in self.f.menu_arbre().actions() if a.text() == "Obre l'&històric de versions…"), None)
 
@@ -11726,7 +11777,7 @@ class MencionsDelDocument(BaseVault):
 
         d = self.f.dret
         self.f.show()
-        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "esquema", "carpetes"])
+        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "esquema", "carpetes", "versions"])
         self.f.mostra_panell_dret("metadades")
         self.assertTrue(self.f.panell.isVisible())
         self.assertIsNone(self.f.mencions.objectiu)

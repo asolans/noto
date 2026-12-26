@@ -2766,6 +2766,10 @@ msgid "Carpetes dinàmiques: els documents agrupats pel valor d'un camp"
 msgstr "Carpetas dinámicas: los documentos agrupados por el valor de un campo"
 
 #: noto/ui/finestra.py
+msgid "Instantànies: les versions anteriors del document"
+msgstr "Instantáneas: las versiones anteriores del documento"
+
+#: noto/ui/finestra.py
 msgid "&Fitxer"
 msgstr "&Archivo"
 
@@ -4177,7 +4181,7 @@ msgstr "Título nuevo:"
 msgid "No s'ha pogut canviar el títol"
 msgstr "No se ha podido cambiar el título"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/versions.py
 msgid "Les instantànies són de capítols, fitxes i notes del vault."
 msgstr "Las instantáneas son de capítulos, fichas y notas del vault."
 
@@ -6831,15 +6835,6 @@ msgid "És igual que el document d'ara."
 msgstr "Es igual que el documento actual."
 
 #: noto/ui/versions.py
-#, python-brace-format
-msgid "Versions de «{}»"
-msgstr "Versiones de «{}»"
-
-#: noto/ui/versions.py
-msgid "(les mateixes)"
-msgstr "(las mismas)"
-
-#: noto/ui/versions.py
 msgid "&Text"
 msgstr "&Texto"
 
@@ -6848,16 +6843,48 @@ msgid "&Canvis fins ara"
 msgstr "&Cambios hasta ahora"
 
 #: noto/ui/versions.py
+msgid "(les mateixes)"
+msgstr "(las mismas)"
+
+#: noto/ui/versions.py
+msgid "Encara no hi ha cap instantània d'aquest document."
+msgstr "Todavía no hay ninguna instantánea de este documento."
+
+#: noto/ui/versions.py
 msgid "Instantànies desades a .versions/, les mateixes que fa Fàbula. En recuperar-ne una, abans es desa una instantània del document tal com és ara, i es pot desfer amb Ctrl+Z."
 msgstr "Instantáneas guardadas en .versions/, las mismas que hace Fàbula. Al recuperar una, antes se guarda una instantánea del documento tal como está ahora, y se puede deshacer con Ctrl+Z."
+
+#: noto/ui/versions.py
+#, python-brace-format
+msgid "Versions de «{}»"
+msgstr "Versiones de «{}»"
 
 #: noto/ui/versions.py
 msgid "&Recupera aquesta versió"
 msgstr "&Recuperar esta versión"
 
 #: noto/ui/versions.py
-msgid "Encara no hi ha cap instantània d'aquest document."
-msgstr "Todavía no hay ninguna instantánea de este documento."
+msgid "Fes instantània"
+msgstr "Hacer instantánea"
+
+#: noto/ui/versions.py
+msgid "Desa una instantània del document tal com és ara"
+msgstr "Guarda una instantánea del documento tal como está ahora"
+
+#: noto/ui/versions.py
+msgid "Instantànies"
+msgstr "Instantáneas"
+
+#: noto/ui/versions.py
+msgid "No hi ha cap document obert que en pugui tenir."
+msgstr "No hay ningún documento abierto que pueda tenerlas."
+
+#: noto/ui/versions.py
+#, python-brace-format
+msgid "{} instantània"
+msgid_plural "{} instantànies"
+msgstr[0] "{} instantánea"
+msgstr[1] "{} instantáneas"
 
 #: noto/ui/visor.py
 msgid "falta pypdfium2"

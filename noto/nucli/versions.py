@@ -211,15 +211,22 @@ def _treu_buides(carpeta: Path, fins: Path) -> None:
             pass
 
 
+@lru_cache(maxsize=8192)
+def _paraules_llegides(cami: Path, _data: int, _mida: int) -> int:
+    return compta(Document.de_text(fitxer.llegeix(cami).text).cos)
+
+
 def versions(arrel: Path, relatiu: str, id_: str | None = None) -> list[Versio]:
-    """Les instantànies amb l'hora i les paraules, de la més nova a la més antiga."""
+    """Les instantànies amb l'hora i les paraules, de la més nova a la més antiga. Les
+    paraules de cada una només es compten un cop: el panell les demana sovint."""
     resultat = []
     for marca, _n, p in reversed(_trobades(arrel, relatiu, id_)):
         try:
-            text = fitxer.llegeix(p).text
+            s = p.stat()
+            paraules = _paraules_llegides(p, s.st_mtime_ns, s.st_size)
         except (OSError, UnicodeDecodeError):
             continue
-        resultat.append(Versio(p, datetime.strptime(marca, "%Y%m%d-%H%M%S"), compta(Document.de_text(text).cos)))
+        resultat.append(Versio(p, datetime.strptime(marca, "%Y%m%d-%H%M%S"), paraules))
     return resultat
 
 

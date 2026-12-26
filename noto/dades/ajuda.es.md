@@ -945,6 +945,10 @@ cada documento. Cuando no caben más, se van aclarando, cuanto más antiguas má
 de los dos últimos días, la última de cada día durante un mes y, de antes, la última de cada semana
 (también las hechas a mano). Las demás van a `.paperera/`.
 
+El último botón del lateral derecho (el reloj) muestra lo mismo sin abrir ninguna ventana: las
+versiones del documento abierto y, debajo, el texto de la elegida o los cambios hasta ahora, que se
+actualizan mientras escribes. *Hacer instantánea* guarda una del documento tal como está ahora. Solo se recupera una con el botón *Recuperar esta versión*.
+
 Por defecto, Noto guarda solo cuando dejas de escribir unos segundos, cuando cambias de
 documento y cuando sales. Se puede desactivar en *Preferencias → Guardado*: entonces solo
 se guarda con Ctrl+S, y al cambiar de documento o al salir se pregunta qué hacer con los

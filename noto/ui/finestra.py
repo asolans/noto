@@ -144,7 +144,7 @@ from .xarxa import ImatgesXarxa
 from .dades_projecte import DialegDadesProjecte
 from .idees import DialegIdea
 from .estadistiques import DialegEstadistiques
-from .versions import DialegVersions
+from .versions import DelDocument, DialegVersions, PanellVersions
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
 
 ESPERA_RECOMPTE_MS = 300
@@ -216,6 +216,7 @@ AMPLADA_PANELL = 300
 PANELL_METADADES, PANELL_MENCIONS, PANELL_ETIQUETES = "metadades", "mencions", "etiquetes"
 PANELL_CARPETES = "carpetes"
 PANELL_ESQUEMA = "esquema"
+PANELL_VERSIONS = "versions"
 # Els del lateral esquerre.
 PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca", "marques", "aparicions"
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
@@ -457,6 +458,12 @@ class FinestraPrincipal(QMainWindow):
         self.esquema.mou.connect(self.mou_seccio)
         self.esquema.tanca.connect(self.editor.setFocus)
         self._t_marques.timeout.connect(lambda: self._esquema_visible() and self._refes_esquema())
+        self.versions = PanellVersions()
+        self.versions.font_versions = self._versions_de
+        self.versions.recupera.connect(self._recupera_del_panell)
+        self.versions.fes.connect(self._instantania_del_panell)
+        self.versions.tanca.connect(self.editor.setFocus)
+        self._t_marques.timeout.connect(self._refes_versions)
         # El lateral esquerre, com el dret: una barra de botons i, a sota, el panell triat. L'arbre
         # és el de partida; els altres botons passen per la mateixa acció que el menú.
         self.esquerra = Lateral(nom="esquerre")
@@ -551,6 +558,8 @@ class FinestraPrincipal(QMainWindow):
         self.dret.afegeix(PANELL_ESQUEMA, self.esquema, "esquema", _("Esquema: els títols del document"))
         self.dret.afegeix(PANELL_CARPETES, self.carpetes, "carpetes",
                           _("Carpetes dinàmiques: els documents agrupats pel valor d'un camp"))
+        self.dret.afegeix(PANELL_VERSIONS, self.versions, "historic",
+                          _("Instantànies: les versions anteriors del document"))
         self.dret.posa(config().value("finestra/panell_dret", PANELL_METADADES, str) or PANELL_METADADES)
         self.dret.canviat.connect(self._panell_dret_canviat)
         self.divisor.addWidget(self.dret)
@@ -3280,6 +3289,7 @@ class FinestraPrincipal(QMainWindow):
         self._vault_etiquetes = []
         self._comenca_preparacio(descongela=True)
         self.esquema.oblida()
+        self.versions.oblida()
         self._cau_esquema = None
         if self._etiquetes_visibles():  # quan s'acabi d'obrir
             QTimer.singleShot(0, lambda: self._etiquetes_visibles() and self.etiquetes.refes(rellegeix=True))
@@ -4026,6 +4036,7 @@ class FinestraPrincipal(QMainWindow):
             if self.editor.document().isModified():  # s'hi ha descartat el desat
                 self.guarda_recuperacio()
             self._actualitza_titol()
+            self._refes_versions()
 
     def _reomple_carpeta_vault(self, carpeta: Path) -> None:
         """Torna a llegir una carpeta del vault a l'arbre, si ja s'havia llegit. Les carpetes de
@@ -4521,6 +4532,7 @@ class FinestraPrincipal(QMainWindow):
             self.taula.refes()
         if self._esquema_visible():
             self._refes_esquema()
+        self._refes_versions()
         self._ajusta_centre()
         self.statusBar().showMessage(_("S'ha tancat «{}». Alt+← el torna a obrir.").format(tancat[0].titol), 6000)
         return True
@@ -4581,6 +4593,7 @@ class FinestraPrincipal(QMainWindow):
         self._vault_etiquetes = []
         self._comenca_preparacio(descongela=True)
         self.esquema.oblida()
+        self.versions.oblida()
         self._cau_esquema = None
         self.consulta.buida()
         self.consulta.buida_historial()
@@ -5320,10 +5333,40 @@ class FinestraPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ instantànies
 
+    def _pot_tenir_versions(self) -> bool:
+        """Com Fàbula: les instantànies són de capítols i fitxes (i les d'una nota del vault, al
+        .versions/ del vault, §19)."""
+        return isinstance(self.element, (Capitol, Fitxa, vlt.NotaVault)) \
+            and not isinstance(self.element, CopiaEnConflicte)
+
+    def _versions_visibles(self) -> bool:
+        return self.dret.actual() == PANELL_VERSIONS and self.versions.isVisible()
+
+    def _refes_versions(self) -> None:
+        """El panell d'instantànies, si es veu, al dia amb el document i el que hi ha a .versions/."""
+        if self._versions_visibles():
+            self.versions.refes()
+
+    def _versions_de(self) -> DelDocument | None:
+        if self.projecte is None or not self._pot_tenir_versions():
+            return None
+        e, actual = self.element, self.editor.text_cru()
+        return DelDocument(e.titol, versions.versions(e.arrel, e.relatiu, versions.id_de(actual)),
+                           compta(Document.de_text(actual).cos), actual)
+
+    def _recupera_del_panell(self, versio: versions.Versio) -> None:
+        if self._pot_tenir_versions():
+            self.mostra_editor()
+            self.recupera_versio(versio)
+
+    def _instantania_del_panell(self) -> None:
+        cami = self.desa_instantania()
+        if cami is not None:
+            self.versions.tria(cami)  # la nova, o la que ja hi havia, idèntica
+
     def _te_versions(self) -> bool:
-        """Com Fàbula: les instantànies són de capítols i fitxes."""
-        if isinstance(self.element, (Capitol, Fitxa, vlt.NotaVault)) and not isinstance(self.element, CopiaEnConflicte):
-            return True  # les d'una nota del vault, al .versions/ del vault (§19)
+        if self._pot_tenir_versions():
+            return True
         self.statusBar().showMessage(_("Les instantànies són de capítols, fitxes i notes del vault."), 4000)
         return False
 
@@ -5342,6 +5385,7 @@ class FinestraPrincipal(QMainWindow):
             self.statusBar().showMessage(_("Ja hi ha una instantània idèntica a l'actual."), 4000)
         else:
             self.statusBar().showMessage(_("Instantània de «{}» desada.").format(e.titol), 4000)
+            self._refes_versions()
         return cami
 
     def demana_versio(self, dialeg: DialegVersions) -> versions.Versio | None:
@@ -5401,6 +5445,7 @@ class FinestraPrincipal(QMainWindow):
         self.desa()
         self._recompta()
         self.actualitza_panell()
+        self._refes_versions()
         self.statusBar().showMessage(_("S'ha recuperat la versió de {}.").format(
             versio.moment.strftime(_("%d/%m/%Y %H:%M:%S"))), 5000)
         return True
@@ -7638,6 +7683,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.setReadOnly(self._bloquejat() or self.element.nomes_lectura)
         self.a_tancat.setEnabled(self._es_tancat())
         self.a_retira_conflicte.setEnabled(isinstance(self.element, CopiaEnConflicte))
+        self._refes_versions()  # també quan el text ve del disc i el de l'editor va a .versions/
 
     # ------------------------------------------------------------ canvis externs
 
@@ -9015,7 +9061,7 @@ class FinestraPrincipal(QMainWindow):
             self._t_recuperacio.start()
         if (self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles()
                 or self._etiquetes_visibles() or self._esquema_visible() or self._carpetes_visibles()
-                or self.taula_visible()):
+                or self._versions_visibles() or self.taula_visible()):
             self._t_marques.start()
         self._actualitza_titol()
 
@@ -9169,6 +9215,7 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(self.element, Capitol) and not self._t_diari.isActive():
             self._t_diari.start()
         self._actualitza_titol()
+        self._refes_versions()  # el primer desat de la sessió, i un cada hora, en fan una
         return True
 
     # ------------------------------------------------------------ desat manual
