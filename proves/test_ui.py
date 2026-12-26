@@ -9317,7 +9317,7 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.textos(self.f.menu_arbre()), [
             "Obre a l'&editor", "&Veure", "—", "Me&ncions…", "Obre l'&històric de versions…", "—",
             *crear, "—", "Canvia el &nom…", "&Mou a…", "Cop&ia a…", "—",
-            "&Porta al projecte…", "E&xporta el document…", "—", *sistema, "C&opia el camí", "—",
+            "&Porta al projecte…", "E&xporta el document…", "Pi (mode esclau)", "—", *sistema, "C&opia el camí", "—",
             "Mou a la pape&rera…"])
         self.f.arbre.setCurrentItem(self.item("Fonts"))
         self.assertEqual(self.textos(self.f.menu_arbre()), [
@@ -9334,7 +9334,8 @@ class GestioDelVault(BaseFinestra):
         self.assertEqual(self.textos(self.f.menu_arbre()), [  # el capítol obert: també es pot tancar
             "&Veure", n["tanca_document"], "—", "Me&ncions…", "Obre l'&històric de versions…", "—",
             n["nou_capitol"], n["escena_nova"], n["nova_fitxa"], "—",
-            n["canvia_titol"], n["mou_amunt"], n["mou_avall"], "&Bloqueja el capítol", "—", "E&xporta el document…", "—",
+            n["canvia_titol"], n["mou_amunt"], n["mou_avall"], "&Bloqueja el capítol", "—", "E&xporta el document…",
+            "Pi (mode esclau)", "—",
             *sistema, "C&opia el camí", "—", n["retira"]])
         # Un grup no ofereix res del document obert.
         self.assertIsNotNone(self.f.element)
@@ -11905,6 +11906,80 @@ class ModeEsclau(BaseFinestra):
         self.f.base_pi = [shutil.which("sh"), "-c", "echo 'Host key verification failed.' >&2; exit 255"]
         self.assertFalse(self.f.aparella_amb_la_pi())
         self.assertIn("ssh-keygen -R 127.0.0.1", avisos.pop())
+
+    def menu_pi(self, element):
+        """Les accions del submenú Pi del botó dret de l'arbre, sobre `element`: envia, recupera i cancel·la."""
+        self.f.arbre.setCurrentItem(self.f._items[id(element)])
+        self._menu = self.f.menu_arbre()  # si se'n va, també les accions
+        accio = next(a for a in self._menu.actions() if a.text() == "Pi (mode esclau)")
+        return submenus(self._menu)[accio].actions()
+
+    def test_el_submenu_pi_de_l_arbre(self):
+        """Actua sobre el document de la fila, sense obrir-lo ni tocar el que és a l'editor."""
+        self.f.avisa_pi = lambda text: self.fail(text)
+        actives = lambda e: [a.isEnabled() for a in self.menu_pi(e)]  # noqa: E731
+        altre = next(c for c in self.f.projecte.capitols if c is not self.c and not c.tancat)
+        self.assertEqual(actives(altre), [True, False, False])
+        self.menu_pi(altre)[0].trigger()
+        self.assertTrue(self.f.a_la_pi(altre))
+        self.assertIs(self.f.element, self.c)
+        self.assertFalse(self.f.editor.isReadOnly())
+        remot = self.pi / altre.cami.name
+        self.assertEqual(remot.read_bytes(), altre.cami.read_bytes())
+        self.assertEqual(actives(altre), [False, True, True])
+        self.assertEqual(actives(self.c), [False, False, False])  # n'hi ha un altre de cedit
+        # En recuperar-lo, el model i l'arbre ja tenen el que s'hi ha escrit.
+        abans = altre.recompte()[0]
+        remot.write_bytes(remot.read_bytes() + "\nTres paraules més.\n".encode())
+        self.menu_pi(altre)[1].trigger()
+        self.assertFalse(self.f.a_la_pi(altre))
+        self.assertIs(self.f.element, self.c)
+        self.assertIn("Tres paraules més.", altre.cami.read_text(encoding="utf-8"))
+        self.assertEqual(altre.recompte()[0], abans + 3)
+        self.assertEqual(self.f._items[id(altre)].text(1), str(abans + 3))
+        # I cancel·lar.
+        self.menu_pi(altre)[0].trigger()
+        self.f.pregunta_cancella_cessio = lambda titol: titol == altre.titol
+        self.menu_pi(altre)[2].trigger()
+        self.assertFalse(self.f.a_la_pi(altre))
+        self.assertEqual(actives(altre), [True, False, False])
+
+    def test_el_submenu_pi_amb_el_document_bloquejat_i_el_pendent(self):
+        altre = next(c for c in self.f.projecte.capitols if c is not self.c and not c.tancat)
+        with mock.patch.object(type(altre), "tancat", True):
+            self.assertFalse(self.menu_pi(altre)[0].isEnabled())
+        self.sense_la_pi()
+        self.f.pregunta_deixa_pendent = lambda titol, error: titol == altre.titol
+        self.menu_pi(altre)[0].trigger()
+        self.assertTrue(self.f.a_la_pi(altre))
+        self.assertEqual([a.isEnabled() for a in self.menu_pi(altre)], [False, False, True])
+        self.menu_pi(altre)[2].trigger()  # no ha sortit d'aquí: sense preguntar
+        self.assertFalse(self.f.a_la_pi(altre))
+
+    def test_el_submenu_pi_d_una_nota_del_vault(self):
+        self.f.avisa_pi = lambda text: self.fail(text)
+        with tempfile.TemporaryDirectory() as carpeta:
+            vault = Path(carpeta).resolve() / "Vault"
+            vault.mkdir()
+            nota = vault / "Nota.md"
+            nota.write_text("# Nota\n", encoding="utf-8", newline="")
+            self.f.demana_vault = lambda: vault
+            self.assertTrue(self.f.tria_vault())
+            self.f._refresca_arbre()
+
+            def accions():
+                self.f.arbre.setCurrentItem(self.f._item_del_vault(nota))
+                self._menu = self.f.menu_arbre()
+                accio = next(a for a in self._menu.actions() if a.text() == "Pi (mode esclau)")
+                return submenus(self._menu)[accio].actions()
+
+            accions()[0].trigger()
+            self.assertEqual(self.f._pi_cami, nota)
+            self.assertIs(self.f.element, self.c)
+            (self.pi / "Nota.md").write_text("# Nota\n\nDe la Pi.\n", encoding="utf-8", newline="")
+            accions()[1].trigger()
+            self.assertIsNone(self.f._pi_cami)
+            self.assertIn("De la Pi.", nota.read_text(encoding="utf-8"))
 
     def test_si_la_pi_no_deixa_entrar_ofereix_aparellar(self):
         avisos, preguntes = [], []

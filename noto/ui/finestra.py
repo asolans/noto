@@ -6229,6 +6229,7 @@ class FinestraPrincipal(QMainWindow):
             self._separa(menu)
             menu.addAction(self._icona_menu("exporta"), _("E&xporta el document…"),
                            lambda: self.exporta_document(element))
+            self._menu_pi(menu, element.cami, element)
         # Sistema
         if (carpeta := self._carpeta_del_projecte(element, grup)) is not None:
             # El document seleccionat o, des d'un grup, la seva carpeta.
@@ -6593,6 +6594,7 @@ class FinestraPrincipal(QMainWindow):
                                lambda: self.porta_al_projecte(entrada))
             menu.addAction(self._icona_menu("exporta"), _("E&xporta el document…"),
                            lambda: self._exporta_del_vault(entrada))
+            self._menu_pi(menu, entrada.cami, None)
         # Sistema
         if entrada is not None:
             carpeta = entrada.cami if entrada.carpeta else entrada.cami.parent
@@ -6622,6 +6624,24 @@ class FinestraPrincipal(QMainWindow):
             menu.addAction(self.a_tots_els_fitxers)
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
+
+    def _menu_pi(self, menu: QMenu, cami: Path, element: Element | None) -> None:
+        """El submenú *Pi (mode esclau)* d'un document (§29): enviar-lo, si no n'hi ha cap de cedit, i
+        recuperar-lo o cancel·lar-ne la cessió, si el cedit és ell. Sense `element`, és una nota del vault."""
+        cedit = self._pi_cami == cami
+        submenu = menu.addMenu(self._icona_menu("envia_pi"), _("Pi (mode esclau)"))
+
+        def envia() -> None:
+            e = element or self.nota_del_vault(cami)
+            if e is not None:
+                self.envia_a_la_pi(e)
+
+        a = submenu.addAction(self.a_envia_pi.text(), envia)
+        a.setEnabled(self._pi_cami is None and (element is None or not self._es_bloquejat(element)))
+        a = submenu.addAction(self.a_recupera_pi.text(), self.recupera_de_la_pi)
+        a.setEnabled(cedit and self._pi_pendent is None)
+        a = submenu.addAction(self.a_cancella_pi.text(), self.cancella_cessio)
+        a.setEnabled(cedit)
 
     def _menu_copia_cami(self, menu: QMenu, cami: Path, arrel: Path, text: str) -> None:
         """El submenú *Copia el camí* d'un `.md`: relatiu a `arrel` (amb `/`; `text` és el nom de
@@ -8667,20 +8687,21 @@ class FinestraPrincipal(QMainWindow):
         self._actualitza_titol()
         self.actualitza_panell()
 
-    def envia_a_la_pi(self) -> bool:
+    def envia_a_la_pi(self, element: Element | None = None) -> bool:
         """Fitxer → Envia a la Pi: el document obert s'escriu a la Pi, i aquí queda bloquejat fins
-        que es recupera (Recupera de la Pi) o se'n cancel·la la cessió."""
-        e = self.element
+        que es recupera (Recupera de la Pi) o se'n cancel·la la cessió. Amb `element` (el botó dret
+        de l'arbre), aquest, sense obrir-lo: el del disc."""
+        e = element or self.element
         if e is None:
             return False
         if self._pi_cami is not None:
             self.avisa_pi(_("«{}» ({}) ja és cedit a la Pi. Recupera'l, o cancel·la'n la cessió, abans "
                             "d'enviar-n'hi un altre.").format(self._pi_titol, self._pi_cami))
             return False
-        if e.nomes_lectura or self._es_tancat():
+        if e.nomes_lectura or self._es_bloquejat(e):
             self.avisa_pi(_("En aquest document no s'hi pot escriure: no s'envia a la Pi."))
             return False
-        if not self.desa():
+        if e is self.element and not self.desa():
             return False
         if self._sense_ssh_al_flatpak():
             return False
@@ -8698,13 +8719,13 @@ class FinestraPrincipal(QMainWindow):
                                                   desconfia=desconfia, lliurament=lliurament))
         except pi.CanvisALaPi:
             # Si és el que ja va arribar abans de cancel·lar la cessió, no hi ha res de nou.
-            return self._copia_de_la_pi(e.cami, e.titol) and self.envia_a_la_pi()
+            return self._copia_de_la_pi(e.cami, e.titol) and self.envia_a_la_pi(e)
         except pi.ErrorPi as err:
             QApplication.restoreOverrideCursor()
             if err.sense_permis:
                 # La Pi no coneix la clau d'aquest ordinador: s'aparella i es torna a provar.
                 if self.pregunta_aparella(str(err)) and self.aparella_amb_la_pi():
-                    return self.envia_a_la_pi()
+                    return self.envia_a_la_pi(e)
                 return False
             if err.sense_connexio:
                 if not self.pregunta_deixa_pendent(e.titol, str(err)):
@@ -8916,6 +8937,14 @@ class FinestraPrincipal(QMainWindow):
             return _("No s'ha pogut desar el que arriba de la Pi: {}").format(err)
         if self.element is not None and self.element.cami == cami:
             self.comprova_canvis_externs()
+            return None
+        e = next((x for x in self.projecte.elements() if x.cami == cami), None) if self.projecte is not None else None
+        if e is not None:  # recuperat sense obrir-lo: el model i l'arbre, amb el text que ha arribat
+            try:
+                e.recarrega()
+            except (OSError, UnicodeDecodeError):
+                return None  # ja és desat al disc: es tornarà a llegir en obrir-lo
+            self._titol_canviat(e, e.titol)
         return None
 
     def _deixa_la_pi(self) -> None:

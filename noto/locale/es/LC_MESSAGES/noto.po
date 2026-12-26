@@ -4635,6 +4635,10 @@ msgstr "Pleg&arlo desde aquí"
 msgid "&Desplega-ho des d'aquí"
 msgstr "&Desplegarlo desde aquí"
 
+#: noto/ui/finestra.py noto/ui/menus.py
+msgid "Pi (mode esclau)"
+msgstr "Pi (modo esclavo)"
+
 #: noto/ui/finestra.py
 msgid "C&opia el camí"
 msgstr "C&opiar la ruta"
@@ -5560,10 +5564,6 @@ msgstr "Proyectos"
 #: noto/ui/menus.py
 msgid "Versions"
 msgstr "Versiones"
-
-#: noto/ui/menus.py
-msgid "Pi (mode esclau)"
-msgstr "Pi (modo esclavo)"
 
 #: noto/ui/menus.py noto/ui/preferencies.py
 msgid "Corrector"
