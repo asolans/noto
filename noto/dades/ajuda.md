@@ -944,6 +944,9 @@ porta una icona a l'arbre, a l'outliner i a la barra d'estat («Cedit a la Pi»)
 També es pot fer des de l'arbre, sense obrir el document: el botó dret sobre un capítol, una
 fitxa o una nota de la recerca → *Pi (mode esclau)* l'envia, el recupera o en cancel·la la cessió.
 
+Per trobar el document cedit, *Fitxer → Pi → Ves a «…»*, amb el seu títol, l'obre i el selecciona
+a l'arbre. Si és d'un altre projecte, Noto et diu de quin i et pregunta si el vols obrir.
+
 A partir d'aquí Noto no torna a parlar amb la Pi fins que li ho dius. Pots tancar Noto, apagar
 l'ordinador o la Pi, i sortir de Phileas: el document continua cedit, amb el text que tenia en
 enviar-lo. El que escrius a la Pi és només a la Pi fins que el recuperes.

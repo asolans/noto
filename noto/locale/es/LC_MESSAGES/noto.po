@@ -2826,6 +2826,10 @@ msgid "&Cancel·la la cessió a la Pi…"
 msgstr "&Cancelar la cesión a la Pi…"
 
 #: noto/ui/finestra.py
+msgid "&Ves al document cedit"
+msgstr "I&r al documento cedido"
+
+#: noto/ui/finestra.py
 msgid "&Aparella amb la Pi…"
 msgstr "&Emparejar con la Pi…"
 
@@ -5129,6 +5133,27 @@ msgstr ""
 "{}\n"
 "\n"
 "¿Quieres dejarlo pendiente? Aquí no se podrá escribir, y Noto lo llevará cuando la Pi esté encendida (Noto tiene que estar abierto). Se puede cancelar cuando quieras."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "&Ves a «{}»"
+msgstr "I&r a «{}»"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"«{}» és d'un altre projecte: {} ({}).\n"
+"\n"
+"Vols obrir aquest projecte?"
+msgstr ""
+"«{}» es de otro proyecto: {} ({}).\n"
+"\n"
+"¿Quieres abrir ese proyecto?"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "No s'ha trobat «{}»: {}"
+msgstr "No se ha encontrado «{}»: {}"
 
 #: noto/ui/finestra.py
 #, python-brace-format

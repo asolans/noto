@@ -11956,12 +11956,44 @@ class ModeEsclau(BaseFinestra):
         self.menu_pi(altre)[2].trigger()  # no ha sortit d'aquí: sense preguntar
         self.assertFalse(self.f.a_la_pi(altre))
 
+    def test_ves_al_cedit(self):
+        self.f.avisa_pi = lambda text: self.fail(text)
+        accio = self.f.a_ves_al_cedit
+        self.assertFalse(accio.isEnabled())
+        self.assertFalse(self.f.ves_al_cedit())
+        self.assertTrue(self.f.envia_a_la_pi())
+        self.assertTrue(accio.isEnabled())
+        self.assertEqual(accio.text(), f"&Ves a «{self.c.titol}»")
+        # Amb un altre document obert, l'arbre plegat i l'outliner a la vista.
+        self.f.obre_element(next(c for c in self.f.projecte.capitols if c is not self.c))
+        self.f.arbre.manuscrit().setExpanded(False)
+        self.f.mostra_outliner(True)
+        accio.trigger()
+        self.assertIs(self.f.element, self.c)
+        self.assertFalse(self.f.outliner_visible())
+        self.assertIs(self.f.arbre.currentItem(), self.f._items[id(self.c)])
+        self.assertTrue(self.f.arbre.manuscrit().isExpanded())
+        # Sense el projecte obert, es pregunta si s'ha d'obrir.
+        self.assertTrue(self.f.tanca_projecte())
+        preguntes = []
+        self.f.pregunta_obre_projecte_cedit = lambda titol, projecte: preguntes.append(projecte)
+        self.assertFalse(self.f.ves_al_cedit())
+        self.assertEqual(preguntes, [self.projecte])
+        self.assertIsNone(self.f.projecte)
+        self.f.pregunta_obre_projecte_cedit = lambda titol, projecte: True
+        self.assertTrue(self.f.ves_al_cedit())
+        self.assertEqual(self.f.element.cami, self.c.cami)
+        self.f._deixa_la_pi()
+        self.assertFalse(accio.isEnabled())
+        self.assertEqual(accio.text(), "&Ves al document cedit")
+
     def test_el_submenu_pi_d_una_nota_del_vault(self):
         self.f.avisa_pi = lambda text: self.fail(text)
         with tempfile.TemporaryDirectory() as carpeta:
             vault = Path(carpeta).resolve() / "Vault"
             vault.mkdir()
-            nota = vault / "Nota.md"
+            nota = vault / "Fonts" / "Nota.md"
+            nota.parent.mkdir()
             nota.write_text("# Nota\n", encoding="utf-8", newline="")
             self.f.demana_vault = lambda: vault
             self.assertTrue(self.f.tria_vault())
@@ -11976,6 +12008,11 @@ class ModeEsclau(BaseFinestra):
             accions()[0].trigger()
             self.assertEqual(self.f._pi_cami, nota)
             self.assertIs(self.f.element, self.c)
+            self.f._refresca_arbre()
+            self.f._item_del_vault(nota).parent().setExpanded(False)
+            self.assertTrue(self.f.ves_al_cedit())
+            self.assertEqual(self.f.element.cami, nota)
+            self.assertIs(self.f.arbre.currentItem(), self.f._item_del_vault(nota))
             (self.pi / "Nota.md").write_text("# Nota\n\nDe la Pi.\n", encoding="utf-8", newline="")
             accions()[1].trigger()
             self.assertIsNone(self.f._pi_cami)

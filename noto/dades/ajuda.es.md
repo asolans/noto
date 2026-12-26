@@ -967,6 +967,9 @@ retirar, y lleva un icono en el árbol, en el outliner y en la barra de estado (
 También se puede hacer desde el árbol, sin abrir el documento: el botón derecho sobre un capítulo, una
 ficha o una nota de la investigación → *Pi (modo esclavo)* lo envía, lo recupera o cancela su cesión.
 
+Para encontrar el documento cedido, *Archivo → Pi → Ir a «…»*, con su título, lo abre y lo selecciona
+en el árbol. Si es de otro proyecto, Noto te dice de cuál y te pregunta si quieres abrirlo.
+
 A partir de aquí Noto no vuelve a hablar con la Pi hasta que se lo dices. Puedes cerrar Noto, apagar
 el ordenador o la Pi, y salir de Phileas: el documento sigue cedido, con el texto que tenía al
 enviarlo. Lo que escribes en la Pi está solo en la Pi hasta que lo recuperas.

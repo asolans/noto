@@ -742,6 +742,8 @@ class FinestraPrincipal(QMainWindow):
         self.a_recupera_pi.setEnabled(False)
         self.a_cancella_pi = accio("cancella_pi", _("&Cancel·la la cessió a la Pi…"), [], self.cancella_cessio)
         self.a_cancella_pi.setEnabled(False)
+        self.a_ves_al_cedit = accio("ves_al_cedit", _("&Ves al document cedit"), [], self.ves_al_cedit)
+        self.a_ves_al_cedit.setEnabled(False)
         accio("aparella_pi", _("&Aparella amb la Pi…"), [], self.aparella_amb_la_pi)
         # Al botó dret de l'editor, el candau del capítol (no tanca el document). Al panell de
         # consulta no: no s'hi edita. Una fitxa o una nota del vault no en tenen.
@@ -8679,6 +8681,12 @@ class FinestraPrincipal(QMainWindow):
         self.a_envia_pi.setEnabled(self._pi_cami is None)
         self.a_recupera_pi.setEnabled(self._pi_cami is not None and self._pi_pendent is None)
         self.a_cancella_pi.setEnabled(self._pi_cami is not None)
+        self.a_ves_al_cedit.setEnabled(self._pi_cami is not None)
+        titol = self._pi_titol if self._pi_cami is not None else ""
+        if len(titol) > 50:
+            titol = titol[:49].rstrip() + "…"
+        self.a_ves_al_cedit.setText(_("&Ves a «{}»").format(titol.replace("&", "&&")) if titol
+                                    else _("&Ves al document cedit"))
         self._marca_cedits_a_l_arbre()
         if self.projecte is not None and self.outliner_visible():
             self.outliner.omple(self.projecte)
@@ -8686,6 +8694,44 @@ class FinestraPrincipal(QMainWindow):
             self.editor.setReadOnly(self._bloquejat() or self.element.nomes_lectura)
         self._actualitza_titol()
         self.actualitza_panell()
+
+    def pregunta_obre_projecte_cedit(self, titol: str, projecte: Path) -> bool:
+        resposta = QMessageBox.question(
+            self, _("Pi de BYOK"),
+            _("«{}» és d'un altre projecte: {} ({}).\n\nVols obrir aquest projecte?").format(
+                titol, projecte.name, projecte))
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def _element_cedit(self) -> Element | None:
+        """El document cedit, si és del projecte obert o del seu vault."""
+        cami = self._pi_cami
+        if self.projecte is None or cami is None:
+            return None
+        e = next((x for x in self.projecte.elements() if x.cami == cami), None)
+        if e is None and self.vault is not None and cami.is_relative_to(self.vault) and cami.is_file():
+            e = self.nota_del_vault(cami)
+        return e
+
+    def ves_al_cedit(self) -> bool:
+        """Fitxer → Pi → Ves a «…»: obre el document cedit (o pendent d'enviar) i el selecciona a
+        l'arbre. Si és d'un altre projecte, diu de quin i pregunta si s'ha d'obrir."""
+        if self._pi_cami is None:
+            return False
+        e = self._element_cedit()
+        if e is None:
+            projecte = Path((self.posicions.a_la_pi() or {}).get("projecte") or self._pi_cami.parent)
+            if self.projecte is None or projecte != self.projecte.arrel:
+                if not self.pregunta_obre_projecte_cedit(self._pi_titol, projecte) or not self.obre_projecte(projecte):
+                    return False
+                e = self._element_cedit()
+        if e is None:
+            self.avisa_pi(_("No s'ha trobat «{}»: {}").format(self._pi_titol, self._pi_cami))
+            return False
+        if e is not self.element and not self.obre_element(e):
+            return False
+        self.mostra_editor()
+        self.ves_a_ruta(("vault", e.cami) if isinstance(e, vlt.NotaVault) else ("element", e))
+        return True
 
     def envia_a_la_pi(self, element: Element | None = None) -> bool:
         """Fitxer → Envia a la Pi: el document obert s'escriu a la Pi, i aquí queda bloquejat fins
