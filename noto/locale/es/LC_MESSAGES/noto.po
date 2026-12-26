@@ -795,8 +795,8 @@ msgid "L'ordre ha acabat amb l'error {}."
 msgstr "La orden ha terminado con el error {}."
 
 #: noto/nucli/pi.py
-msgid "No s'ha trobat l'ordre «ssh-keygen». Cal un client SSH a l'ordinador (a Linux, el paquet openssh-client; a Windows, el Client OpenSSH)."
-msgstr "No se ha encontrado la orden «ssh-keygen». Hace falta un cliente SSH en el ordenador (en Linux, el paquete openssh-client; en Windows, el Cliente OpenSSH)."
+msgid "No s'ha trobat l'ordre «ssh-keygen». Cal un client SSH a l'ordinador (a Linux, el paquet openssh-client o, a Fedora, openssh-clients; a Windows, el Client OpenSSH)."
+msgstr "No se ha encontrado la orden «ssh-keygen». Hace falta un cliente SSH en el ordenador (en Linux, el paquete openssh-client o, en Fedora, openssh-clients; en Windows, el Cliente OpenSSH)."
 
 #: noto/nucli/pi.py
 msgid "«ssh-keygen» no ha acabat."
@@ -5343,13 +5343,13 @@ msgstr "Se ha cancelado la cesión de «{}»: ya se puede escribir aquí."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» és pendent d'enviar a la Pi. Per tornar-hi a escriure aquí, Fitxer → Cancel·la la cessió a la Pi."
-msgstr "«{}» está pendiente de enviar a la Pi. Para volver a escribir aquí, Archivo → Cancelar la cesión a la Pi."
+msgid "«{}» és pendent d'enviar a la Pi. Per tornar-hi a escriure aquí, Fitxer → Pi → Cancel·la la cessió a la Pi."
+msgstr "«{}» está pendiente de enviar a la Pi. Para volver a escribir aquí, Archivo → Pi → Cancelar la cesión a la Pi."
 
 #: noto/ui/finestra.py
 #, python-brace-format
-msgid "«{}» és cedit a la Pi: s'hi escriu allà. Per tornar-hi a escriure aquí, Fitxer → Recupera de la Pi, o Cancel·la la cessió."
-msgstr "«{}» está cedido a la Pi: se escribe allí. Para volver a escribir aquí, Archivo → Recuperar de la Pi, o Cancelar la cesión."
+msgid "«{}» és cedit a la Pi: s'hi escriu allà. Per tornar-hi a escriure aquí, Fitxer → Pi → Recupera de la Pi, o Cancel·la la cessió."
+msgstr "«{}» está cedido a la Pi: se escribe allí. Para volver a escribir aquí, Archivo → Pi → Recuperar de la Pi, o Cancelar la cesión."
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -6096,8 +6096,8 @@ msgid "Usuari:"
 msgstr "Usuario:"
 
 #: noto/ui/preferencies.py
-msgid "Fitxer → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en el mode esclau; si no la troba, Noto la busca a la xarxa local i la desa aquí. La connexió és per SSH, amb les claus d'aquest ordinador."
-msgstr "Archivo → Enviar a la Pi permite escribir el documento abierto en la Pi de BYOK, en la misma red. La dirección es el nombre de la Pi (si el router lo conoce) o la IP que muestra la Pi en el modo esclavo; si no la encuentra, Noto la busca en la red local y la guarda aquí. La conexión es por SSH, con las claves de este ordenador."
+msgid "Fitxer → Pi → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en el mode esclau; si no la troba, Noto la busca a la xarxa local i la desa aquí. La connexió és per SSH, amb les claus d'aquest ordinador."
+msgstr "Archivo → Pi → Enviar a la Pi permite escribir el documento abierto en la Pi de BYOK, en la misma red. La dirección es el nombre de la Pi (si el router lo conoce) o la IP que muestra la Pi en el modo esclavo; si no la encuentra, Noto la busca en la red local y la guarda aquí. La conexión es por SSH, con las claves de este ordenador."
 
 #: noto/ui/preferencies.py
 msgid "BYOK"

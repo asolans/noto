@@ -11857,7 +11857,7 @@ class MencionsDelDocument(BaseVault):
 @unittest.skipIf(FinestraPrincipal is None or shutil.which("sh") is None or os.name != "posix",
                  "cal PySide6 i una shell POSIX")
 class ModeEsclau(BaseFinestra):
-    """Fitxer → Envia a la Pi (§29), amb una carpeta temporal que fa de Pi (`sh -c` en lloc d'ssh)."""
+    """Fitxer → Pi → Envia a la Pi (§29), amb una carpeta temporal que fa de Pi (`sh -c` en lloc d'ssh)."""
 
     def setUp(self):
         super().setUp()

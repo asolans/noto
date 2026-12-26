@@ -959,7 +959,7 @@ Fàbula, de los documentos que abras en ella solo deja las 20 más nuevas; el re
 
 ## Escribir en la Pi de BYOK
 
-Con la Pi de BYOK en la misma red, *Archivo → Enviar a la Pi (modo esclavo)* lleva allí el
+Con la Pi de BYOK en la misma red, *Archivo → Pi → Enviar a la Pi (modo esclavo)* lleva allí el
 documento abierto. En la Pi, elige *esclau* en el menú BYOK de Phileas: el documento se abre
 solo. Mientras está allí, el documento está **cedido**: en Noto no se puede cambiar, ni mover, ni
 retirar, y lleva un icono en el árbol, en el outliner y en la barra de estado («Cedido a la Pi»).
@@ -999,13 +999,13 @@ ordenador se empareja una sola vez, sin terminal ni ningún otro ordenador:
 
 1. En la Pi, elige *aparella* en el menú BYOK de Phileas. Se muestra un código de 6 cifras,
    que vale 2 minutos.
-2. En Noto, *Archivo → Emparejar con la Pi…* y escribe el código. Noto busca la Pi en la red
+2. En Noto, *Archivo → Pi → Emparejar con la Pi…* y escribe el código. Noto busca la Pi en la red
    local y le envía la clave del ordenador; si el ordenador no tiene ninguna, antes la crea.
 3. La Pi dice *Aparellat* y Noto lo comprueba. Ya se le pueden enviar documentos.
 
 Si se envía un documento a una Pi que no conoce el ordenador, Noto ofrece emparejarlo en ese
 momento. La Pi y el ordenador tienen que estar en la misma red. Hace falta el programa `ssh`
-del ordenador: en Linux suele estar (si no, el paquete `openssh-client`), y en Windows 10 y
+del ordenador: en Linux suele estar (si no, el paquete `openssh-client` o, en Fedora, `openssh-clients`), y en Windows 10 y
 11 también (si no, *Configuración → Sistema → Características opcionales → Cliente OpenSSH*).
 
 Los ordenadores emparejados se guardan en la partición de textos de la tarjeta: actualizar la

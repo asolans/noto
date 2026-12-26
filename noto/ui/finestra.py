@@ -8734,7 +8734,7 @@ class FinestraPrincipal(QMainWindow):
         return True
 
     def envia_a_la_pi(self, element: Element | None = None) -> bool:
-        """Fitxer → Envia a la Pi: el document obert s'escriu a la Pi, i aquí queda bloquejat fins
+        """Fitxer → Pi → Envia a la Pi: el document obert s'escriu a la Pi, i aquí queda bloquejat fins
         que es recupera (Recupera de la Pi) o se'n cancel·la la cessió. Amb `element` (el botó dret
         de l'arbre), aquest, sense obrir-lo: el del disc."""
         e = element or self.element
@@ -8889,7 +8889,7 @@ class FinestraPrincipal(QMainWindow):
         return pi.clau_publica_flatpak() if terminal.a_flatpak() else pi.clau_publica()
 
     def aparella_amb_la_pi(self) -> bool:
-        """Fitxer → Aparella amb la Pi: la Pi accepta la clau SSH d'aquest ordinador, amb el codi
+        """Fitxer → Pi → Aparella amb la Pi: la Pi accepta la clau SSH d'aquest ordinador, amb el codi
         que mostra «aparella» (menú BYOK de Phileas). Una vegada per ordinador; sense terminal."""
         if self._sense_ssh_al_flatpak():
             return False
@@ -9019,7 +9019,7 @@ class FinestraPrincipal(QMainWindow):
         return self._rebut_de_la_pi(dades)
 
     def recupera_de_la_pi(self) -> bool:
-        """Fitxer → Recupera de la Pi: porta aquí el document tal com és a la Pi i s'hi torna a
+        """Fitxer → Pi → Recupera de la Pi: porta aquí el document tal com és a la Pi i s'hi torna a
         escriure aquí. A la Pi, Phileas el desa i se'n surt."""
         if self._pi_cami is None:
             return True
@@ -9044,7 +9044,7 @@ class FinestraPrincipal(QMainWindow):
         return resposta == QMessageBox.StandardButton.Yes
 
     def cancella_cessio(self) -> bool:
-        """Fitxer → Cancel·la la cessió a la Pi: s'hi torna a escriure aquí, sense esperar la Pi ni
+        """Fitxer → Pi → Cancel·la la cessió a la Pi: s'hi torna a escriure aquí, sense esperar la Pi ni
         portar-ne res. Si la Pi respon, Phileas hi desa el document i se'n surt; si no, es
         cancel·la igualment, sense buscar-la a la xarxa."""
         if self._pi_cami is None:
@@ -9088,13 +9088,13 @@ class FinestraPrincipal(QMainWindow):
     def _demana_editar_tancat(self) -> None:
         if self.a_la_pi() and self._pi_pendent is not None:
             self.statusBar().showMessage(
-                _("«{}» és pendent d'enviar a la Pi. Per tornar-hi a escriure aquí, Fitxer → Cancel·la la cessió "
+                _("«{}» és pendent d'enviar a la Pi. Per tornar-hi a escriure aquí, Fitxer → Pi → Cancel·la la cessió "
                   "a la Pi.").format(self._pi_titol), 6000,
             )
             return
         if self.a_la_pi():
             self.statusBar().showMessage(
-                _("«{}» és cedit a la Pi: s'hi escriu allà. Per tornar-hi a escriure aquí, Fitxer → Recupera de "
+                _("«{}» és cedit a la Pi: s'hi escriu allà. Per tornar-hi a escriure aquí, Fitxer → Pi → Recupera de "
                   "la Pi, o Cancel·la la cessió.").format(self._pi_titol), 6000,
             )
             return

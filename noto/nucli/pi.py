@@ -328,7 +328,7 @@ def _keygen(ordre: list[str]) -> bytes:
                            **_opcions_proces())
     except FileNotFoundError:
         raise ErrorAparella(_("No s'ha trobat l'ordre «ssh-keygen». Cal un client SSH a l'ordinador "
-                              "(a Linux, el paquet openssh-client; a Windows, el Client OpenSSH)."))
+                              "(a Linux, el paquet openssh-client o, a Fedora, openssh-clients; a Windows, el Client OpenSSH)."))
     except subprocess.TimeoutExpired:
         raise ErrorAparella(_("«ssh-keygen» no ha acabat."))
     if r.returncode != 0:

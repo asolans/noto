@@ -936,7 +936,7 @@ només en deixa les 20 més noves; la resta van a `.paperera/`.
 
 ## Escriure a la Pi de BYOK
 
-Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Envia a la Pi (mode esclau)* hi porta el
+Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Pi → Envia a la Pi (mode esclau)* hi porta el
 document obert. A la Pi, tria *esclau* al menú BYOK de Phileas: el document s'hi obre sol.
 Mentre hi és, el document està **cedit**: a Noto no es pot canviar, ni moure, ni retirar, i
 porta una icona a l'arbre, a l'outliner i a la barra d'estat («Cedit a la Pi»).
@@ -976,13 +976,13 @@ ordinador s'aparella una sola vegada, sense terminal ni cap altre ordinador:
 
 1. A la Pi, tria *aparella* al menú BYOK de Phileas. S'hi mostra un codi de 6 xifres, que
    val 2 minuts.
-2. A Noto, *Fitxer → Aparella amb la Pi…* i escriu-hi el codi. Noto busca la Pi a la xarxa
+2. A Noto, *Fitxer → Pi → Aparella amb la Pi…* i escriu-hi el codi. Noto busca la Pi a la xarxa
    local i li envia la clau de l'ordinador; si l'ordinador no en té cap, abans la crea.
 3. La Pi diu *Aparellat* i Noto ho comprova. Ja s'hi poden enviar documents.
 
 Si s'envia un document a una Pi que no coneix l'ordinador, Noto ofereix d'aparellar-lo en
 aquell moment. La Pi i l'ordinador han de ser a la mateixa xarxa. Cal el programa `ssh` de
-l'ordinador: a Linux sol ser-hi (si no, el paquet `openssh-client`), i a Windows 10 i 11
+l'ordinador: a Linux sol ser-hi (si no, el paquet `openssh-client` o, a Fedora, `openssh-clients`), i a Windows 10 i 11
 també (si no, *Configuració → Sistema → Funcions opcionals → Client OpenSSH*).
 
 Els ordinadors aparellats es guarden a la partició de textos de la targeta: posar-hi al dia
