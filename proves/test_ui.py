@@ -8810,6 +8810,9 @@ class VisorAlPanell(BaseFinestra):
     def test_la_imatge_ocupa_el_panell_o_va_al_mig(self):
         from PySide6.QtGui import QImage
 
+        # Amb les lletres del CI de Debian, la barra d'estat canvia d'alçada un moment després de
+        # sortir la finestra, i el panell ja no faria el que s'ha mesurat.
+        self.f.statusBar().hide()
         self.f.show()
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/foto.png"))
         QTest.qWait(150)
