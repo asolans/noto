@@ -743,6 +743,19 @@ Sobre un enlace a una página web (en el editor, en el panel de consulta, en la 
 EPUB o en un PDF), el botón derecho lleva *Abrir el enlace en el navegador* y *Copiar la
 dirección del enlace*. En el editor, Ctrl+clic también lo abre; en la lectura y en un EPUB, un clic.
 
+### Modo investigación
+
+*Ver → Modo investigación* oculta la parte literaria, para trabajar solo con la investigación. El
+árbol se queda con la *Investigación* y las *Ideas*, y desaparecen los capítulos, las escenas, el
+outliner, las estadísticas, la compilación, la revisión, las apariciones y los metadatos: de los
+menús, de la barra de herramientas, de los laterales y de la paleta de órdenes. Sus atajos tampoco
+responden.
+Solo cambia lo que se ve: la búsqueda, las menciones y los enlaces funcionan igual, y un enlace a un
+capítulo lo abre. *Ficha nueva* (Ctrl+Mayús+N) crea una nota en el vault, si lo hay, salvo que haya
+una idea seleccionada.
+Mientras está activo, la barra de estado dice *Modo investigación*: un clic lo quita. Se recuerda
+para cada proyecto.
+
 ### De la investigación al proyecto, y al revés
 
 El botón derecho sobre una nota → *Llevar al proyecto…* (o arrastrarla sobre un grupo) hace de ella una

@@ -84,7 +84,7 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
         "@plantilles", "separa_paragrafs",
     ),
     "visualitza": (
-        "outliner", "taula", "concentracio",
+        "outliner", "taula", "concentracio", "mode_recerca",
         "|",
         Submenu(N_("Panells"), "arbre", (
             "arbre", "metadades", "esquema", "|", "barra_eines", "personalitza_barra")),
@@ -166,6 +166,22 @@ def omple(menus: dict[str, QMenu], accions: dict[str, QAction], dinamics: dict[s
             sub.menuAction().setObjectName(PREFIX_SUBMENU + entrada.icona)
             for e in entrada.entrades:
                 posa(sub, e)
+
+
+def amaga_buits(arrel: QObject) -> None:
+    """Amaga els submenús de `MENUS` que no ensenyen cap opció (el mode recerca), i mostra els altres."""
+    for a, menu in submenus(arrel).items():
+        if a.objectName().startswith(PREFIX_SUBMENU):
+            a.setVisible(any(x.isVisible() and not x.isSeparator() for x in menu.actions()))
+
+
+def canvia_titol(arrel: QObject, icona: str, titol: str) -> None:
+    """Un altre títol (sense traduir) per al submenú de `MENUS` amb aquesta icona, amb una tecla
+    d'accés que no sigui la de cap veí."""
+    tots = submenus(arrel)
+    a = next(a for a in tots if a.objectName() == PREFIX_SUBMENU + icona)
+    veins = next(m.actions() for m in tots.values() if a in m.actions())
+    a.setText(amb_tecla(_(titol), {lletra(x.text()) for x in veins if x is not a}))
 
 
 # Es marca mentre s'espera el retall i es desmarca sola: no és cap estat que s'hagi de veure.

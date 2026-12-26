@@ -722,6 +722,17 @@ Sobre un enllaç a una pàgina web (a l'editor, al panell de consulta, a la lect
 en un PDF), el botó dret porta *Obre l'enllaç al navegador* i *Copia l'adreça de l'enllaç*.
 A l'editor, Ctrl+clic també l'obre; a la lectura i en un EPUB, un clic.
 
+### Mode recerca
+
+*Visualitza → Mode recerca* amaga la part literària, per treballar només amb la recerca. L'arbre
+es queda amb la *Recerca* i les *Idees*, i desapareixen els capítols, les escenes, l'outliner, les
+estadístiques, la compilació, la revisió, les aparicions i les metadades: dels menús, de la barra
+d'eines, dels laterals i de la paleta d'ordres. Les seves dreceres tampoc no responen.
+Només canvia el que es veu: la cerca, les mencions i els enllaços funcionen igual, i un enllaç a un
+capítol l'obre. *Fitxa nova* (Ctrl+Maj+N) crea una nota al vault, si n'hi ha, llevat que hi hagi
+una idea seleccionada.
+Mentre és actiu, la barra d'estat diu *Mode recerca*: un clic el treu. Es recorda per a cada projecte.
+
 ### De la recerca al projecte, i al revés
 
 El botó dret sobre una nota → *Porta al projecte…* (o arrossegar-la sobre un grup) en fa una

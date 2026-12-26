@@ -29,6 +29,8 @@ caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pag
 `zoom` si és un PDF o una imatge), les mides dels divisors (`divisor`, `centre`) i on és el
 panell (`consulta_a_sota`, `consulta_primer`). Noto només hi comprova els tipus que fa servir.
 
+`mode_recerca` (només si és cert) diu que el projecte s'obre amb la part literària amagada.
+
 `consultes` (a part de `projectes`, perquè no surtin amb els projectes vells) són les consultes
 desades de la cerca a tot el projecte (`01 - Format.md`, §16 bis), per projecte:
 `{"consultes": {"/camí/del/projecte": [{"nom", "consulta", "ambit", "majuscules", …}]}}`
@@ -166,6 +168,18 @@ class Posicions:
             p.pop("consulta", None)
         else:
             p["consulta"] = {k: v for k, v in dades.items() if v is not None}
+        self._desa()
+
+    def mode_recerca(self, projecte) -> bool:
+        """Si el projecte es va deixar en mode recerca (Visualitza → Mode recerca)."""
+        return self._projecte(projecte).get("mode_recerca") is True
+
+    def recorda_mode_recerca(self, projecte, actiu: bool) -> None:
+        p = self._per_escriure(projecte)
+        if actiu:
+            p["mode_recerca"] = True
+        else:
+            p.pop("mode_recerca", None)
         self._desa()
 
     def composicio(self, projecte) -> dict | None:

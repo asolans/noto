@@ -113,6 +113,7 @@ from . import revisio as revisio_ui
 from .revisio import PanellMarques
 from .aparicions import PanellAparicions
 from .lateral_dret import Lateral
+from . import mode_recerca
 from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
 from .etiquetes import TOTS_DOS, PanellEtiquetes
@@ -345,7 +346,10 @@ class FinestraPrincipal(QMainWindow):
         self.editor.afegeix_al_diccionari.connect(self._afegeix_al_diccionari)
         self.editor.enllac_seguit.connect(lambda e, consulta: self.segueix_enllac(e, consulta=consulta))
         self.editor.idea_demanada.connect(lambda: self.nova_idea(consulta=False))
-        self.editor.pot_portar = lambda: self.projecte is not None and isinstance(self.element, vlt.NotaVault)
+        self._mode_recerca = False  # Visualitza → Mode recerca: la part literària, amagada
+        self._panell_abans_del_mode: str | None = None  # el del lateral dret, si el mode l'ha canviat
+        self.editor.pot_portar = lambda: (self.projecte is not None and not self._mode_recerca
+                                          and isinstance(self.element, vlt.NotaVault))
         self.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=False))
         self.editor.text_per_deixar = self.enllac_per_deixar
         self.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.element)
@@ -531,7 +535,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.deixa.connect(lambda: self._recorda_fitxer_consultat())
         for vista in (self.consulta.editor, self.consulta.lectura, self.consulta.epub, self.consulta.visor):
             vista.idea_demanada.connect(lambda: self.nova_idea(consulta=True))
-        self.consulta.editor.pot_portar = lambda: (self.projecte is not None
+        self.consulta.editor.pot_portar = lambda: (self.projecte is not None and not self._mode_recerca
                                                    and isinstance(self.consulta.element, vlt.NotaVault))
         self.consulta.editor.portar_demanat.connect(lambda: self.porta_seleccio(consulta=True))
         self.consulta.editor.resol_imatge = lambda desti: self.imatge_de(desti, self.consulta.element)
@@ -588,6 +592,13 @@ class FinestraPrincipal(QMainWindow):
         # El desplaçament de la màquina d'escriure, com a Phileas; un clic el canvia.
         self.b_maquina = QToolButton(autoRaise=True, focusPolicy=Qt.FocusPolicy.NoFocus)
         self.b_maquina.clicked.connect(self.canvia_maquina_mode)
+        # Només amb el mode recerca: diu que hi ha coses amagades, i un clic les torna.
+        self.b_mode_recerca = QToolButton(autoRaise=True, focusPolicy=Qt.FocusPolicy.NoFocus)
+        self.b_mode_recerca.setText(_("Mode recerca"))
+        self.b_mode_recerca.setToolTip(_("La part literària del projecte és amagada. Un clic la torna a mostrar."))
+        self.b_mode_recerca.clicked.connect(lambda: self.a_mode_recerca.trigger())
+        self.b_mode_recerca.hide()
+        self.statusBar().addPermanentWidget(self.b_mode_recerca)
         self.statusBar().addPermanentWidget(self.b_maquina)
         self.statusBar().addPermanentWidget(self.b_idioma)
         self.statusBar().addPermanentWidget(self.l_cedit)
@@ -922,6 +933,10 @@ class FinestraPrincipal(QMainWindow):
         self.a_concentracio = accio(
             "concentracio", _("Mode &concentració"), ["F11"], self._concentracio, checkable=True
         )
+        self.a_mode_recerca = accio(
+            "mode_recerca", _("&Mode recerca"), [], self.mostra_mode_recerca, checkable=True
+        )
+        self.a_mode_recerca.setEnabled(False)
         self.a_plega_capcalera = accio(
             "plega_capcalera", _("Plega la capçalera &YAML i els enllaços"), ["Ctrl+Shift+Y"],
             lambda v: self._canvia_preferencia("plega_capcalera", v), checkable=True,
@@ -1145,6 +1160,7 @@ class FinestraPrincipal(QMainWindow):
         ids, amb_text = accions_de(p.barra_accions), parteix(p.barra_amb_text)
         self.botons_barra: dict[str, QToolButton] = {}
         self._grups_barra: list[QFrame] = []
+        self._accions_grups_barra: dict[QFrame, QAction] = {}
         grups: list[list[str]] = [[]]
         for id_ in ids:
             if id_ in ("|", ">"):
@@ -1184,13 +1200,14 @@ class FinestraPrincipal(QMainWindow):
                 boto.setIconSize(self.barra.iconSize())
                 capsa.addWidget(boto)
                 self.botons_barra[id_] = boto
-            self.barra.addWidget(marc)
+            self._accions_grups_barra[marc] = self.barra.addWidget(marc)
             self._grups_barra.append(marc)
         for id_, pila in (("enrere", self._enrere), ("endavant", self._endavant)):
             if (boto := self.botons_barra.get(id_)) is not None:
                 self._menu_historial(boto, pila, id_ == "enrere")
         self._actualitza_historial()
         self._pinta_icones()
+        self._mode_a_la_barra()
 
     def _menu_historial(self, boto: QToolButton, pila: list, enrere: bool) -> None:
         """Mantenir premut el botó (o el botó dret) mostra els documents de l'historial, el més
@@ -1685,7 +1702,11 @@ class FinestraPrincipal(QMainWindow):
     def _panell_dret_canviat(self, clau: str | None) -> None:
         """S'ha triat un altre panell a la barra del lateral dret: es posa al dia. Les mencions,
         si encara no en tenen cap, les del document obert."""
-        config().setValue("finestra/panell_dret", clau)
+        if self._mode_recerca and self._panell_abans_del_mode is not None and clau == PANELL_ESQUEMA:
+            pass  # l'ha posat el mode recerca, no l'usuari
+        else:
+            config().setValue("finestra/panell_dret", clau)
+            self._panell_abans_del_mode = None
         if clau == PANELL_METADADES:
             self.actualitza_panell()
         elif clau == PANELL_ESQUEMA and self.dret.isVisible():
@@ -3219,6 +3240,76 @@ class FinestraPrincipal(QMainWindow):
             self.showNormal()
         self.editor.setFocus()
 
+    # ------------------------------------------------------------ mode recerca
+
+    def mostra_mode_recerca(self, actiu: bool) -> None:
+        """Visualitza → Mode recerca: amaga la part literària (`mode_recerca.py`), o la torna. Es
+        recorda per projecte."""
+        if self.projecte is None:
+            self.a_mode_recerca.setChecked(False)
+            return
+        self.posicions.recorda_mode_recerca(self.projecte.arrel, actiu)
+        self._posa_mode_recerca(actiu)
+        if not actiu:
+            return
+        if self.vault is None and VAULT_GRUP not in self.projecte.grups:
+            self.statusBar().showMessage(
+                _("El projecte no té cap vault de recerca: tria'l o crea'l a Projecte → Recerca."), 8000)
+        else:
+            self.statusBar().showMessage(_("Mode recerca: la part literària és amagada."), 5000)
+
+    def _posa_mode_recerca(self, actiu: bool) -> None:
+        """Només el que es veu. El document obert, encara que sigui un capítol, no es tanca."""
+        self.a_mode_recerca.setChecked(actiu)
+        if actiu == self._mode_recerca:
+            return
+        if actiu and self.outliner_visible():
+            self.mostra_outliner(False)
+        self._mode_recerca = actiu
+        for id_ in mode_recerca.LITERARIES:
+            self.accions[id_].setVisible(not actiu)
+        self.m_plantilles.menuAction().setVisible(not actiu)
+        menus.amaga_buits(self.menuBar())
+        menus.canvia_titol(self.menuBar(), "nova_fitxa",
+                           N_("Document seleccionat") if actiu else N_("Capítol o fitxa seleccionats"))
+        self._mode_a_la_barra()
+        self._mode_a_l_arbre()
+        self.esquerra.mostra_boto(PANELL_APARICIONS, not actiu)
+        self.dret.mostra_boto(PANELL_METADADES, not actiu)
+        if actiu:
+            if self.esquerra.actual() == PANELL_APARICIONS:
+                self.esquerra.posa(PANELL_ARBRE)
+            if self.dret.actual() == PANELL_METADADES:
+                self._panell_abans_del_mode = PANELL_METADADES
+                self.dret.posa(PANELL_ESQUEMA)
+        else:
+            abans, self._panell_abans_del_mode = self._panell_abans_del_mode, None
+            if abans is not None and self.dret.actual() == PANELL_ESQUEMA:
+                self.dret.posa(abans)
+        self.b_mode_recerca.setVisible(actiu)
+
+    def _mode_a_la_barra(self) -> None:
+        amagades = mode_recerca.LITERARIES if self._mode_recerca else frozenset()
+        for id_, boto in self.botons_barra.items():
+            boto.setVisible(id_ not in amagades)
+        for marc, accio_ in self._accions_grups_barra.items():
+            accio_.setVisible(any(not b.isHidden() for b in marc.findChildren(QToolButton)))
+
+    def _mode_a_l_arbre(self) -> None:
+        """Els grups literaris hi són, però amagats: la resta de Noto els troba com sempre. Les
+        còpies en conflicte es veuen en tots dos modes (P4)."""
+        for i in range(self.arbre.topLevelItemCount()):
+            g = self.arbre.topLevelItem(i)
+            g.setHidden(self._mode_recerca and not g.data(0, ROL_CONFLICTES)
+                        and g.data(0, ROL_GRUP) not in mode_recerca.GRUPS)
+        # Cap ordre no ha d'anar a una fila triada que ja no es veu.
+        item = self.arbre.currentItem()
+        while item is not None and item.parent() is not None:
+            item = item.parent()
+        if item is not None and item.isHidden():
+            self.arbre.clearSelection()
+            self.arbre.setCurrentIndex(QModelIndex())
+
     # ------------------------------------------------------------ projecte
 
     def obre_projecte(self, arrel: Path) -> bool:
@@ -3303,6 +3394,8 @@ class FinestraPrincipal(QMainWindow):
         if self.a_consulta.isChecked():
             self.a_consulta.setChecked(False)
         self._ajusta_centre()
+        self.a_mode_recerca.setEnabled(True)
+        self._posa_mode_recerca(self.posicions.mode_recerca(arrel))
         self._omple_arbre()
         if self.outliner_visible():
             self.outliner.omple(projecte)
@@ -3323,7 +3416,7 @@ class FinestraPrincipal(QMainWindow):
         if darrer_vault is not None and self.vault is not None and (self.vault / darrer_vault).is_file() \
                 and vlt.tipus_de(self.vault / darrer_vault) == vlt.NOTA:
             primer = self.nota_del_vault(self.vault / darrer_vault) or primer
-        if primer is None:
+        if primer is None and not self._mode_recerca:
             primer = projecte.capitols[0] if projecte.capitols else (projecte.fitxes or [None])[0]
         if primer is not None:
             self.obre_element(primer)
@@ -3368,6 +3461,7 @@ class FinestraPrincipal(QMainWindow):
                 self._items[id(f)] = item
 
         self._omple_conflictes()
+        self._mode_a_l_arbre()
 
     # ------------------------------------------------------------ vault de recerca (§19)
 
@@ -4551,6 +4645,8 @@ class FinestraPrincipal(QMainWindow):
                   self._t_marques, self._t_extern):
             t.stop()
         self.mostra_editor()
+        self._posa_mode_recerca(False)  # el del projecte continua recordat
+        self.a_mode_recerca.setEnabled(False)
         if self.barra_cerca.oberta:
             self.barra_cerca.amaga()
         self.esquerra.setCurrentWidget(self.arbre)
@@ -4889,10 +4985,19 @@ class FinestraPrincipal(QMainWindow):
         cada grup o una idea; a la recerca (si n'hi ha), una nota al vault."""
         if self.projecte is None:
             return
+        te_vault = self.vault is not None and self.vault.is_dir()
+        if self._mode_recerca:
+            if te_vault:
+                menu.addAction(_("&Nota nova…"), lambda: self.nova_nota_vault())
+                self._menu_plantilles_vault(menu, self.vault)
+            else:
+                menu.addAction(self.accions["vault_recerca"])
+                menu.addAction(self.accions["nou_vault"])
+            menu.addAction(self.accions["nova_idea"])
+            return
         menu.addSection(_("Al projecte"))
         menu.addAction(icones.icona("nou_capitol", QApplication.palette().color(QPalette.ColorRole.WindowText)),
                        _("&Capítol…"), self.nou_capitol)
-        te_vault = self.vault is not None and self.vault.is_dir()
         # Amb vault, el grup Recerca de l'arbre és el vault: les seves notes van a la secció de sota.
         fora = {idees.GRUP} | ({VAULT_GRUP} if te_vault else set())
         grups = [g for g in dict.fromkeys([*self.projecte.grups, *gestio.GRUPS_DE_FABRICA]) if g not in fora]
@@ -4911,6 +5016,9 @@ class FinestraPrincipal(QMainWindow):
         if titol is None and grup is None and not self.outliner_visible() and (
                 entrada := self._entrada_vault(self._item_seleccionat())) is not None:
             return self.nova_nota_vault(entrada.cami if entrada.carpeta else entrada.cami.parent)
+        if (titol is None and grup is None and self._mode_recerca and self._item_seleccionat() is None
+                and self.vault is not None and self.vault.is_dir()):
+            return self.nova_nota_vault()  # els altres grups no es veuen
         if not self._prepara_operacio():
             return None
         item = self._item_seleccionat() if titol is None else None
@@ -6196,7 +6304,7 @@ class FinestraPrincipal(QMainWindow):
         # Consultar
         if element is not None and not en_conflicte:
             self._separa(menu)
-            if isinstance(element, Fitxa):
+            if isinstance(element, Fitxa) and not self._mode_recerca:
                 menu.addAction(self._icona_menu("lateral_aparicions"), _("On &surt al manuscrit…"),
                                lambda: self.mostra_aparicions(element))
             menu.addAction(self._icona_menu("mencions"), _("Me&ncions…"), lambda: self.mostra_mencions(element))
@@ -6269,6 +6377,7 @@ class FinestraPrincipal(QMainWindow):
         drecera = accio.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
         a = menu.addAction(self._icona_menu(icona), accio.text() + (f"\t{drecera}" if drecera else ""), accio.trigger)
         a.setEnabled(accio.isEnabled())
+        a.setVisible(accio.isVisible())  # el mode recerca
         return a
 
     def _menu_sistema(self, menu: QMenu, lloc: Path, carpeta: Path, md: Path | None, arrel: Path, text: str) -> None:
@@ -6591,7 +6700,7 @@ class FinestraPrincipal(QMainWindow):
         # Treure'n una còpia
         if nota:
             self._separa(menu)
-            if te_vault and self.projecte is not None:
+            if te_vault and self.projecte is not None and not self._mode_recerca:
                 menu.addAction(self._icona_menu("porta"), _("&Porta al projecte…"),
                                lambda: self.porta_al_projecte(entrada))
             menu.addAction(self._icona_menu("exporta"), _("E&xporta el document…"),

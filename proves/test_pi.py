@@ -39,6 +39,7 @@ class Ordres(unittest.TestCase):
         self.assertEqual(pi.nom_remot(""), "document.md")
 
 
+@unittest.skipUnless(SH and os.name == "posix", "cal una shell POSIX")
 class AmbUnaPiDeProva(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

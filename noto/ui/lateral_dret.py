@@ -88,6 +88,10 @@ class Lateral(QWidget):
             self.pila.setCurrentWidget(self._panells[clau])
             self.canviat.emit(clau)
 
+    def mostra_boto(self, clau: str, visible: bool) -> None:
+        """Amaga (o mostra) el botó d'un panell; si és el que es veu, qui ho crida n'ha de posar un altre."""
+        self.botons[clau].setVisible(visible)
+
     def currentWidget(self) -> QWidget | None:
         return self.pila.currentWidget()
 

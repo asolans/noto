@@ -6179,6 +6179,159 @@ class BaseVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class ModeRecerca(BaseVault):
+    """Visualitza → Mode recerca: amaga la part literària, i prou."""
+
+    # Les accions que es veuen sempre. Una de nova va aquí o a `mode_recerca.LITERARIES`.
+    COMUNES = set((
+        "ajuda amaga_format amaga_titols amplia_lletra aparella_pi arbre barra_eines cancella_pi "
+        "canvia_titol carpetes cerca cerca_anterior cerca_projecte cerca_seguent cita_a_la_nota "
+        "concentracio consulta consulta_a_sota consulta_costat consulta_dalt_baix consulta_document "
+        "consulta_endavant consulta_enrere consulta_lectura corrector cursiva dades_projecte desa "
+        "desa_composicio desa_projecte_com desplega_tot edita_temes endavant enfocament enllac_a_la_nota "
+        "enrere envia_pi esquema etiquetes exporta_document fons_grafic idioma_corrector instantania "
+        "llegeix_document llista_marques maquina_escriure maquina_mode marca_anterior marca_dubte "
+        "marca_nota marca_seguent marca_todo mencions metadades mida_original mode_recerca "
+        "mostra_imatges mou_paragraf_amunt mou_paragraf_avall negreta nota_peu nou_projecte nou_vault "
+        "nova_fitxa nova_idea numeros_linia obre_consulta_a_editor obre_projecte paleta "
+        "personalitza_barra plega_capcalera plega_tot preferencies preferit projectes quant_a quant_a_qt "
+        "recupera_pi redueix_lletra renumera_notes restaura_composicio retalla_zona retira "
+        "retira_conflicte salta_nota segueix_enllac sincronitza_consulta substitueix "
+        "substitueix_projecte suggeriments surt tanca_document tanca_projecte taula tipografia "
+        "tots_els_fitxers treu_vault tria_idioma vault_recerca versions ves_a ves_a_arbre ves_a_consulta "
+        "ves_a_pagina ves_al_cedit "
+    ).split())
+
+    def visibles(self):
+        return [g.text(0) for i in range(self.f.arbre.topLevelItemCount())
+                if not (g := self.f.arbre.topLevelItem(i)).isHidden()]
+
+    def submenu(self, menu, titol):
+        menus = submenus(self.f.menuBar())
+        dins = next(menus[a] for a in self.f.menuBar().actions() if a.text().replace("&", "") == menu)
+        return next((a for a in dins.actions() if a.text().replace("&", "") == titol), None)
+
+    def test_totes_les_accions_son_literaries_o_comunes(self):
+        from noto.ui.mode_recerca import LITERARIES
+        self.assertEqual(LITERARIES & self.COMUNES, set())
+        temes = {a.objectName() for a in self.f.accions_tema.values()}
+        self.assertEqual(set(self.f.accions) - temes, LITERARIES | self.COMUNES)
+
+    def test_amaga_la_part_literaria_i_la_torna(self):
+        self.tria()
+        f = self.f
+        f.a_outliner.trigger()
+        self.assertTrue(f.outliner_visible())
+        f.dret.posa("metadades")
+        abans, fitxers = self.visibles(), self.bytes_()
+        consell = f.arbre.topLevelItemCount()
+        f.a_mode_recerca.trigger()
+        self.assertFalse(f.outliner_visible())
+        self.assertEqual([v for v in self.visibles() if v not in ("Recerca", "Idees")], [])
+        self.assertIn("Recerca", self.visibles())
+        self.assertEqual(f.arbre.topLevelItemCount(), consell)
+        for id_ in ("nou_capitol", "compila", "outliner", "marca_afegit"):
+            self.assertFalse(f.accions[id_].isVisible(), id_)
+            self.assertFalse(f.accions[id_].isEnabled(), id_)  # tampoc la drecera
+        self.assertTrue(f.botons_barra["nou_capitol"].isHidden())
+        self.assertFalse(f.botons_barra["taula"].isHidden())
+        self.assertFalse(self.submenu("Projecte", "Escenes").isVisible())
+        self.assertFalse(self.submenu("Marques", "Revisió").isVisible())
+        self.assertTrue(self.submenu("Marques", "Per a mi").isVisible())
+        self.assertIsNotNone(self.submenu("Projecte", "Document seleccionat"))
+        titols = [e.titol for e in f._entrades_accions()]
+        self.assertNotIn("Capítol nou…", titols)
+        self.assertIn("Idea nova…", titols)
+        self.assertTrue(f.esquerra.botons["aparicions"].isHidden())
+        self.assertTrue(f.dret.botons["metadades"].isHidden())
+        self.assertEqual(f.dret.actual(), "esquema")
+        self.assertFalse(f.b_mode_recerca.isHidden())
+        f._refresca_arbre()  # l'arbre es refà sovint: continua amagat
+        self.assertNotIn("Manuscrit", self.visibles())
+        f.b_mode_recerca.click()  # el botó de la barra d'estat el treu
+        self.assertFalse(f.a_mode_recerca.isChecked())
+        self.assertEqual(self.visibles(), abans)
+        self.assertEqual(f.dret.actual(), "metadades")
+        self.assertTrue(f.b_mode_recerca.isHidden())
+        self.assertTrue(f.accions["nou_capitol"].isEnabled())
+        self.assertFalse(f.botons_barra["nou_capitol"].isHidden())
+        self.assertTrue(self.submenu("Projecte", "Escenes").isVisible())
+        self.assertIsNotNone(self.submenu("Projecte", "Capítol o fitxa seleccionats"))
+        self.assertEqual(self.bytes_(), fitxers)
+
+    def test_es_recorda_per_projecte(self):
+        from noto.ui.config import config
+        self.tria()
+        f = self.f
+        f.dret.posa("etiquetes")
+        f.dret.posa("metadades")
+        f.a_mode_recerca.trigger()
+        self.assertEqual(config().value("finestra/panell_dret"), "metadades")  # el canvi és del mode
+        self.assertTrue(f.tanca_projecte())
+        self.assertFalse(f._mode_recerca)
+        self.assertFalse(f.a_mode_recerca.isEnabled())
+        self.assertTrue(f.obre_projecte(self.projecte))
+        self.assertTrue(f.a_mode_recerca.isChecked())
+        self.assertNotIn("Manuscrit", self.visibles())
+        from noto.nucli import gestio
+        altre = gestio.crea_projecte(self.tmp, "Un altre")
+        self.assertTrue(f.obre_projecte(altre))
+        self.assertFalse(f.a_mode_recerca.isChecked())
+        self.assertIn("Manuscrit", self.visibles())
+
+    def test_no_bloqueja_res(self):
+        """Un capítol es pot obrir (un enllaç, Ctrl+O), i es desa com sempre."""
+        self.tria()
+        self.f.a_mode_recerca.trigger()
+        capitol = self.f.projecte.capitols[1]
+        self.assertTrue(self.f.obre_element(capitol))
+        self.assertIs(self.f.element, capitol)
+        self.escriu_al_final(" mes")
+        self.assertTrue(self.f.desa())
+        self.f._recompta()
+
+    def test_els_menus_contextuals(self):
+        self.tria()
+        f = self.f
+        f.a_mode_recerca.trigger()
+        nota = f.nota_del_vault(self.vault / "Idea.md")
+        f.obre_element(nota)
+        self.assertFalse(f.editor.pot_portar())
+        g = self.grup_recerca()
+        g.setExpanded(True)
+        f.arbre.setCurrentItem(self.fill(g, "Idea.md") if any(
+            g.child(i).text(0) == "Idea.md" for i in range(g.childCount())) else self.fill(g, "Idea"))
+        textos = [a.text().replace("&", "") for a in f.menu_arbre().actions()]
+        self.assertNotIn("Porta al projecte…", textos)
+        self.assertIn("Mencions…", textos)
+        f.a_mode_recerca.trigger()
+        self.assertIn("Porta al projecte…", [a.text().replace("&", "") for a in f.menu_arbre().actions()])
+        self.assertTrue(f.editor.pot_portar())
+
+    def test_fitxa_nova_es_una_nota_del_vault(self):
+        self.tria()
+        f = self.f
+        f.a_mode_recerca.trigger()
+        f.arbre.setCurrentItem(None)
+        f.demana_titol = lambda *a, **k: "Rembrandt"
+        self.assertIsNotNone(f.nova_fitxa())
+        self.assertTrue((self.vault / "Rembrandt.md").is_file())
+        menu = QMenu()
+        f.omple_menu_nou(menu)
+        self.assertNotIn("Capítol…", [a.text().replace("&", "") for a in menu.actions()])
+
+    def test_la_barra_es_refa_amb_el_mode(self):
+        f = self.f
+        f.a_mode_recerca.trigger()
+        f.prefs.barra_accions = "nou_capitol,|,cerca"
+        f._omple_barra()
+        self.assertTrue(f.botons_barra["nou_capitol"].isHidden())
+        self.assertEqual([a.isVisible() for a in f._accions_grups_barra.values()], [False, True])
+        f.a_mode_recerca.trigger()
+        self.assertFalse(f.botons_barra["nou_capitol"].isHidden())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class VaultNou(BaseVault):
     """Projecte → Nou vault de recerca… (§19 ter)."""
 
@@ -8230,6 +8383,8 @@ class VisorAlPanell(BaseFinestra):
         self.assertEqual(text_per_cercar("una\r\nlinia para\ufffeula\x02\r\nfi"), (
             "una linia paraulafi", [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 22, 23]))
         v = self.obre_pdf_amb_text()
+        # Ajustades a un panell estret, les dues pàgines hi caben i no cal moure's.
+        v.posa_zoom(3.0)
         self.f.activateWindow()
         QTest.qWaitForWindowActive(self.f)
         v.desplacament.setFocus()
@@ -8647,6 +8802,8 @@ class VisorAlPanell(BaseFinestra):
         self.assertTrue(self.f.consulta_fitxer(self.vault / "Fonts/Llibre.pdf"))
         v = self.f.consulta.visor
         self.assertEqual(v.font.etiquetes, ["i", "ii", "47", "48", "49", "50"])
+        # Pàgines més altes que el panell, sigui com sigui d'ample: la darrera pot quedar a dalt.
+        v.posa_zoom(3.0)
         QTest.qWait(20)
         self.assertEqual(v.c_pagina.text(), "i")
         self.assertEqual(v.e_pagina.text(), "(1 de 6)")

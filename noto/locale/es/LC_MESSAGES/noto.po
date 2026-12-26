@@ -2770,6 +2770,14 @@ msgid "Instantànies: les versions anteriors del document"
 msgstr "Instantáneas: las versiones anteriores del documento"
 
 #: noto/ui/finestra.py
+msgid "Mode recerca"
+msgstr "Modo investigación"
+
+#: noto/ui/finestra.py
+msgid "La part literària del projecte és amagada. Un clic la torna a mostrar."
+msgstr "La parte literaria del proyecto está oculta. Un clic la vuelve a mostrar."
+
+#: noto/ui/finestra.py
 msgid "&Fitxer"
 msgstr "&Archivo"
 
@@ -3137,6 +3145,10 @@ msgstr "Tabla"
 #: noto/ui/finestra.py
 msgid "Mode &concentració"
 msgstr "Modo &concentración"
+
+#: noto/ui/finestra.py
+msgid "&Mode recerca"
+msgstr "&Modo investigación"
 
 #: noto/ui/finestra.py
 msgid "Plega la capçalera &YAML i els enllaços"
@@ -3599,6 +3611,22 @@ msgid "Al panell de consulta no hi ha cap PDF."
 msgstr "En el panel de consulta no hay ningún PDF."
 
 #: noto/ui/finestra.py
+msgid "El projecte no té cap vault de recerca: tria'l o crea'l a Projecte → Recerca."
+msgstr "El proyecto no tiene ningún vault de investigación: elígelo o créalo en Proyecto → Investigación."
+
+#: noto/ui/finestra.py
+msgid "Mode recerca: la part literària és amagada."
+msgstr "Modo investigación: la parte literaria está oculta."
+
+#: noto/ui/finestra.py
+msgid "Document seleccionat"
+msgstr "Documento seleccionado"
+
+#: noto/ui/finestra.py noto/ui/menus.py
+msgid "Capítol o fitxa seleccionats"
+msgstr "Capítulo o ficha seleccionados"
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "La carpeta {} no existeix."
 msgstr "La carpeta {} no existe."
@@ -4047,6 +4075,10 @@ msgid "No s'ha pogut crear el capítol"
 msgstr "No se ha podido crear el capítulo"
 
 #: noto/ui/finestra.py
+msgid "&Nota nova…"
+msgstr "&Nota nueva…"
+
+#: noto/ui/finestra.py
 msgid "&Capítol…"
 msgstr "&Capítulo…"
 
@@ -4058,10 +4090,6 @@ msgstr "Ficha: {}…"
 #: noto/ui/finestra.py
 msgid "A la recerca"
 msgstr "En la investigación"
-
-#: noto/ui/finestra.py
-msgid "&Nota nova…"
-msgstr "&Nota nueva…"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5601,10 +5629,6 @@ msgstr "Revisar"
 #: noto/ui/menus.py
 msgid "Notes al peu"
 msgstr "Notas al pie"
-
-#: noto/ui/menus.py
-msgid "Capítol o fitxa seleccionats"
-msgstr "Capítulo o ficha seleccionados"
 
 #: noto/ui/menus.py
 msgid "Panells"
