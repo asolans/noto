@@ -1599,7 +1599,7 @@ class GestioDelProjecte(BaseFinestra):
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
                                  ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
-                             ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["taula"], ["metadades"]])
+                             ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["taula", "tasques"], ["metadades"]])
         self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())
@@ -1636,9 +1636,9 @@ class GestioDelProjecte(BaseFinestra):
         visibles[0].setSelected(True)
         b.afegeix()
         b._insereix(["retira"])
-        self.assertEqual(b.ids()[-5:], ["taula", "negreta", "retira", ">", "metadades"])
+        self.assertEqual(b.ids()[-6:], ["taula", "negreta", "retira", "tasques", ">", "metadades"])
         b.mou(-1)
-        self.assertEqual(b.ids()[-5:], ["taula", "retira", "negreta", ">", "metadades"])
+        self.assertEqual(b.ids()[-6:], ["taula", "retira", "negreta", "tasques", ">", "metadades"])
         b.llista.item(b.ids().index("consulta")).setCheckState(Qt.CheckState.Checked)
         self.assertEqual(b.amb_text(), "consulta, taula")
         # Es veu a la barra abans d'acceptar.
@@ -1658,7 +1658,7 @@ class GestioDelProjecte(BaseFinestra):
         self.assertEqual((llegides.barra_accions, llegides.barra_amb_text), (noves.barra_accions, noves.barra_amb_text))
         self.f.prefs = llegides
         self.f.aplica_preferencies()
-        self.assertEqual(list(self.f.botons_barra)[-3:], ["retira", "negreta", "metadades"])
+        self.assertEqual(list(self.f.botons_barra)[-4:], ["retira", "negreta", "tasques", "metadades"])
         self.assertEqual(self.dialeg_barra().valors().barra_accions, noves.barra_accions)
         # La de fàbrica es treu del fitxer.
         d = self.dialeg_barra()
@@ -11829,6 +11829,14 @@ class TasquesDelProjecte(BaseVault):
         p.filtre.setText("res de res")
         p.omple()
         self.assertEqual(p.resum.text(), "Cap tasca amb aquest filtre.")
+
+    def test_boto_de_la_barra(self):
+        boto = self.f.botons_barra["tasques"]
+        self.assertFalse(boto.icon().isNull())
+        self.assertIn("Ctrl+Alt+X", boto.toolTip())
+        boto.click()
+        self.assertEqual(self.f.dret.actual(), "tasques")
+        self.assertEqual(self.f.tasques.llista.topLevelItemCount(), 2)
 
     def test_comencades(self):
         """`- [/]`: el filtre, el grup per estat i el signe."""

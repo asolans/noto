@@ -2933,9 +2933,13 @@ msgstr "Encontrar"
 msgid "Vista"
 msgstr "Vista"
 
-#: noto/ui/finestra.py noto/ui/tira_taula.py
-msgid "Taula de resultats"
-msgstr "Tabla de resultados"
+#: noto/ui/finestra.py
+msgid "Taula i tasques"
+msgstr "Tabla y tareas"
+
+#: noto/ui/finestra.py noto/ui/tasques.py
+msgid "Tasques"
+msgstr "Tareas"
 
 #: noto/ui/finestra.py noto/ui/menus.py noto/ui/posicions.py
 msgid "Composició"
@@ -3016,6 +3020,10 @@ msgstr "Todo el manuscrito en una tabla: capítulos, escenas y metadatos"
 #: noto/ui/finestra.py
 msgid "Els documents que troba una consulta, amb els camps que es triïn en columnes"
 msgstr "Los documentos que encuentra una consulta, con los campos que se elijan en columnas"
+
+#: noto/ui/finestra.py
+msgid "Les tasques («- [ ]») del projecte i del vault, al lateral dret"
+msgstr "Las tareas («- [ ]») del proyecto y del vault, en el lateral derecho"
 
 #: noto/ui/finestra.py
 msgid "Pantalla completa, només amb el text"
@@ -6801,10 +6809,6 @@ msgid "&Prioritat"
 msgstr "P&rioridad"
 
 #: noto/ui/tasques.py
-msgid "Tasques"
-msgstr "Tareas"
-
-#: noto/ui/tasques.py
 msgid "Filtra les tasques"
 msgstr "Filtra las tareas"
 
@@ -7361,6 +7365,10 @@ msgstr "Quitar esta tira (el documento queda abierto)"
 #, python-brace-format
 msgid "Taula: {}"
 msgstr "Tabla: {}"
+
+#: noto/ui/tira_taula.py
+msgid "Taula de resultats"
+msgstr "Tabla de resultados"
 
 #: noto/ui/tira_taula.py
 msgid "Torna a la taula de resultats, tal com era"

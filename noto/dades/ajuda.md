@@ -242,7 +242,7 @@ el venciment. Tria amb ↑ i ↓ i prem Retorn o Tab; Esc la tanca. D'una data s
 tria'n un o escriu `demà`, `dilluns`, `3` (d'aquí a 3 dies, setmanes o mesos) o `15/1`. **Ctrl+Espai**
 obre la mateixa llista sense el `;` i, sobre una data que ja hi és, serveix per canviar-la.
 
-*Projecte → Recerca → Tasques…* (Ctrl+Alt+X) les mostra al lateral dret, del projecte i del
+*Projecte → Recerca → Tasques…* (Ctrl+Alt+X), o el botó de la barra d'eines que hi ha al costat de *Taula*, les mostra al lateral dret, del projecte i del
 vault. La llista de dalt tria d'on són: del projecte, del vault, de tots dos o d'una carpeta
 del vault (*A la carpeta…*), amb les subcarpetes. Les dues llistes de sota el filtre trien si es veuen les pendents, només les
 començades o les que són per fer, les fetes o totes, i si van per data (les endarrerides primer),

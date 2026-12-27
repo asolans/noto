@@ -250,7 +250,7 @@ vencimiento, día programado, día de inicio, prioridad y repetición. Las letra
 los días: elige uno o escribe `mañana`, `lunes`, `3` (dentro de 3 días, semanas o meses) o `15/1`.
 **Ctrl+Espacio** abre la misma lista sin el `;` y, sobre una fecha que ya está, sirve para cambiarla.
 
-*Proyecto → Investigación → Tareas…* (Ctrl+Alt+X) las muestra en el lateral derecho, del proyecto y
+*Proyecto → Investigación → Tareas…* (Ctrl+Alt+X), o el botón de la barra de herramientas que hay al lado de *Tabla*, las muestra en el lateral derecho, del proyecto y
 del vault. La lista de arriba elige de dónde son: del proyecto, del vault, de los dos o de una
 carpeta del vault (*En la carpeta…*), con las subcarpetas. Las dos listas de debajo del filtro eligen si se ven las
 pendientes, solo las empezadas o las que están por hacer, las hechas o todas, y si van por fecha

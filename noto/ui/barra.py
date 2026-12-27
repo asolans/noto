@@ -31,7 +31,8 @@ BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|",
     "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
     "desa_composicio", "restaura_composicio", "|",
-    "maquina_escriure", "enfocament", "|", "corrector", "tria_idioma", "|", "taula", ">", "metadades",
+    "maquina_escriure", "enfocament", "|", "corrector", "tria_idioma", "|", "taula", "tasques",
+    ">", "metadades",
 )
 # Els que porten el text al costat de la icona encara que la barra sigui només d'icones.
 AMB_TEXT_PER_DEFECTE = "taula"

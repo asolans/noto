@@ -230,7 +230,7 @@ PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca"
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
     "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
-    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Taula de resultats"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
+    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Taula i tasques"), "tasques": N_("Tasques"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
     "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
     "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"),
     "corrector": N_("Llengua"), "tria_idioma": N_("Llengua"), "metadades": N_("Lateral dret"),
@@ -262,6 +262,7 @@ CONSELLS_BARRA = {
     "paleta": N_("Troba qualsevol ordre o document escrivint-ne una part"),
     "outliner": N_("Tot el manuscrit en una taula: capítols, escenes i metadades"),
     "taula": N_("Els documents que troba una consulta, amb els camps que es triïn en columnes"),
+    "tasques": N_("Les tasques («- [ ]») del projecte i del vault, al lateral dret"),
     "concentracio": N_("Pantalla completa, només amb el text"),
     "consulta": N_("Mostra o amaga un document, un PDF o una imatge per llegir mentre escrius"),
     "maquina_escriure": N_("La línia on s'escriu no arriba mai a baix de la pantalla"),
