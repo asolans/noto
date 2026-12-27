@@ -945,6 +945,103 @@ msgstr "{}: es una copia en conflicto y no se escribe en ella"
 msgid "dos fitxers tindrien el mateix nom"
 msgstr "dos archivos tendrían el mismo nombre"
 
+#: noto/nucli/suggeriments_tasca.py noto/nucli/tasques_lectura.py
+msgid "Venciment"
+msgstr "Vencimiento"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "Dia programat"
+msgstr "Día programado"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "Dia d'inici"
+msgstr "Día de inicio"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "dilluns"
+msgstr "lunes"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "dimarts"
+msgstr "martes"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "dimecres"
+msgstr "miércoles"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "dijous"
+msgstr "jueves"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "divendres"
+msgstr "viernes"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "dissabte"
+msgstr "sábado"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "diumenge"
+msgstr "domingo"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "cada dia"
+msgstr "cada día"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "cada dia feiner"
+msgstr "cada día laborable"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "cada setmana"
+msgstr "cada semana"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "cada mes"
+msgstr "cada mes"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "cada any"
+msgstr "cada año"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "Repetició"
+msgstr "Repetición"
+
+#: noto/nucli/suggeriments_tasca.py
+#, python-brace-format
+msgid "d'aquí a {} dia"
+msgid_plural "d'aquí a {} dies"
+msgstr[0] "dentro de {} día"
+msgstr[1] "dentro de {} días"
+
+#: noto/nucli/suggeriments_tasca.py
+#, python-brace-format
+msgid "d'aquí a {} setmana"
+msgid_plural "d'aquí a {} setmanes"
+msgstr[0] "dentro de {} semana"
+msgstr[1] "dentro de {} semanas"
+
+#: noto/nucli/suggeriments_tasca.py
+#, python-brace-format
+msgid "d'aquí a {} mes"
+msgid_plural "d'aquí a {} mesos"
+msgstr[0] "dentro de {} mes"
+msgstr[1] "dentro de {} meses"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "avui"
+msgstr "hoy"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "demà"
+msgstr "mañana"
+
+#: noto/nucli/suggeriments_tasca.py
+msgid "demà passat"
+msgstr "pasado mañana"
+
 #: noto/nucli/tasques.py
 msgid "Prioritat màxima"
 msgstr "Prioridad máxima"
@@ -980,10 +1077,6 @@ msgstr "Hecha"
 #: noto/nucli/tasques_lectura.py noto/ui/tasques.py
 msgid "Cancel·lada"
 msgstr "Cancelada"
-
-#: noto/nucli/tasques_lectura.py
-msgid "Venciment"
-msgstr "Vencimiento"
 
 #: noto/nucli/tasques_lectura.py
 msgid "Programada"

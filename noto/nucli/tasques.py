@@ -149,6 +149,11 @@ def _de_linia(m: re.Match) -> Tasca:
                  dates_dolentes=tuple(dolentes), **camps)
 
 
+def linia_de_tasca(linia: str) -> re.Match | None:
+    """Si `linia` és una tasca, on té cada part (`casella`, `text`)."""
+    return _RE_TASCA.match(linia)
+
+
 def troba(text: str) -> list[Tasca]:
     """Les tasques d'un document sencer, amb les posicions del text."""
     return de_preparat(Preparat(text))

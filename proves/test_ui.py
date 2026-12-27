@@ -7797,6 +7797,14 @@ class CopiarDeForaAlVault(BaseVault):
         self.assertIn("mostra tots els fitxers", missatge)
         self.assertEqual(self.avisos, [])
 
+    def test_amb_maj_premuda_nomes_es_trien_les_copies(self):
+        self.app.processEvents()
+        QTest.keyPress(self.f, Qt.Key.Key_Shift, Qt.KeyboardModifier.ShiftModifier)
+        self.addCleanup(QTest.keyRelease, self.f, Qt.Key.Key_Shift)
+        self.assertEqual(QApplication.keyboardModifiers(), Qt.KeyboardModifier.ShiftModifier)
+        self.deixa([self.fora / "Nou.pdf", self.fora / "dades.zip"], self.fill(self.grup_recerca(), "Fonts"))
+        self.assertEqual({i.text(0) for i in self.f.arbre.selectedItems()}, {"Nou.pdf", "dades.zip"})
+
     def test_el_filtre_de_formats(self):
         noms = lambda: [self.grup_recerca().child(i).text(0)  # noqa: E731
                         for i in range(self.grup_recerca().childCount())]
@@ -10045,6 +10053,22 @@ class GestioDelVault(BaseFinestra):
         self.f.demana_vault = lambda: altre
         self.assertTrue(self.f.tria_vault())
         self.assertIsNone(self.f.vaults.plantilles(self.f.projecte.arrel))
+
+    def test_la_nota_diaria_proposa_la_data_d_avui(self):
+        from datetime import date
+        (self.vault / "Plantilles").mkdir()
+        dia, fet = self.vault / "Plantilles/Dia.md", self.vault / "Plantilles/Fet.md"
+        dia.write_text("---\ntipus: diari\n---\n\n# {{title}}\n", encoding="utf-8", newline="\n")
+        fet.write_text("---\ntipus: fet\n---\n", encoding="utf-8", newline="\n")
+        proposats = []
+        self.f.demana_titol = lambda _t, _e, valor="": proposats.append(valor) or valor or None
+        nota = self.f.nova_nota_vault(self.vault, plantilla=dia)
+        avui = date.today().isoformat()
+        self.assertEqual(nota.cami, self.vault / f"{avui}.md")
+        self.assertIn(f"\n# {avui}\n", nota.cami.read_text(encoding="utf-8"))
+        self.assertIsNone(self.f.nova_nota_vault(self.vault, plantilla=fet))
+        self.assertIsNone(self.f.nova_nota_vault(self.vault))
+        self.assertEqual(proposats, [avui, "", ""])
 
     def test_les_plantilles_no_surten_a_la_cerca_ni_als_suggeriments(self):
         from noto.nucli import cerca_projecte as cp
@@ -13544,6 +13568,86 @@ class SuggerimentsEnllac(BaseVault):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class SuggerimentsTasca(BaseVault):
+    """Els camps d'una tasca, amb `;` o Ctrl+Espai (§34)."""
+
+    def setUp(self):
+        super().setUp()
+        self.tria()
+        cami = self.vault / "Feina.md"
+        cami.write_text("# Feina\n\n- [ ] Trucar", encoding="utf-8", newline="\n")
+        self.assertTrue(self.f.obre_element(self.f.nota_del_vault(cami)))
+        self.addCleanup(self.f.editor.document().setModified, False)
+        from datetime import date
+        self.f.editor.avui = lambda: date(2026, 12, 27)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+
+    llista, final = SuggerimentsEnllac.llista, SuggerimentsEnllac.final
+
+    def escriu(self, text):
+        QTest.keyClicks(self.f.editor, text)
+
+    def tecla(self, tecla):
+        QTest.keyClick(self.f.editor, tecla)
+
+    def test_amb_el_signe_fins_a_la_data(self):
+        self.escriu(" a l'inici;")
+        self.assertEqual(self.llista(), [])
+        self.tecla(Qt.Key.Key_Backspace)
+        self.escriu(" ;v")
+        self.assertEqual(self.llista(), ["📅 Venciment"])
+        self.tecla(Qt.Key.Key_Return)
+        self.assertEqual(self.final(), "- [ ] Trucar a l’inici 📅 ")
+        self.assertEqual(self.llista()[:2], ["avui", "demà"])  # de seguida, els dies
+        self.escriu("dil")
+        self.assertEqual(self.llista(), ["dilluns"])
+        self.tecla(Qt.Key.Key_Tab)
+        self.assertEqual(self.final(), "- [ ] Trucar a l’inici 📅 2026-12-28")
+        self.assertEqual(self.llista(), [])
+        # Darrere d'un 📅 (dues unitats d'UTF-16) també es compta bé.
+        self.escriu(" ;alt")
+        self.tecla(Qt.Key.Key_Return)
+        self.assertEqual(self.final(), "- [ ] Trucar a l’inici 📅 2026-12-28 ⏫")
+        self.assertEqual(self.llista(), [])
+        self.f.editor.undo()  # un sol pas
+        self.assertEqual(self.final(), "- [ ] Trucar a l’inici 📅 2026-12-28 ;alt")
+
+    def test_retorn_i_esc_fan_el_de_sempre(self):
+        self.escriu(" ;")
+        self.assertEqual(len(self.llista()), 9)
+        self.tecla(Qt.Key.Key_Escape)
+        self.assertEqual(self.llista(), [])
+        self.assertEqual(self.final(), "- [ ] Trucar ;")
+        self.tecla(Qt.Key.Key_Return)
+        self.assertTrue(self.f.editor.text_cru().endswith("- [ ] Trucar ;\n- [ ] "))
+
+    def test_amb_la_drecera(self):
+        self.f.mostra_suggeriments()
+        self.assertEqual(len(self.llista()), 9)
+        self.escriu("s")  # s'hi escriu: era text
+        self.assertEqual(self.llista(), [])
+        self.f.mostra_suggeriments()
+        self.tecla(Qt.Key.Key_Return)
+        self.tecla(Qt.Key.Key_Down)
+        self.tecla(Qt.Key.Key_Return)
+        self.assertEqual(self.final(), "- [ ] Trucars 📅 2026-12-28")
+        self.f.mostra_suggeriments()  # sobre la data, per canviar-la
+        self.assertEqual(self.llista()[0], "avui")
+        self.tecla(Qt.Key.Key_Return)
+        self.assertEqual(self.final(), "- [ ] Trucars 📅 2026-12-27")
+        self.f.mostra_suggeriments()
+        self.tecla(Qt.Key.Key_Left)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.Start)
+        self.assertEqual(self.llista(), [])  # el cursor ja no hi és
+
+    def test_un_enllac_darrere_d_un_emoji(self):
+        self.f.editor.insertPlainText(" 📅 2027-01-15 ")  # QTest no sap teclejar un emoji
+        self.escriu("[[Ide")
+        self.assertEqual(self.llista()[0], "Idea")
+        self.tecla(Qt.Key.Key_Return)
+        self.assertEqual(self.final(), "- [ ] Trucar 📅 2027-01-15 [[Idea]]")
+
+
 class SuggerimentsValors(BaseVault):
     """Els valors dels camps de la capçalera d'una nota del vault (§6 quater)."""
 

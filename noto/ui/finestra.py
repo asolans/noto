@@ -7451,7 +7451,8 @@ class FinestraPrincipal(QMainWindow):
             and not self.projecte.estat_conegut(estat)
 
     def mostra_suggeriments(self) -> None:
-        """Ctrl+Espai: els valors del camp on és el cursor o, dins d'un `[[`, els enllaços."""
+        """Ctrl+Espai: els valors del camp on és el cursor o, dins d'un `[[`, els enllaços; en una
+        tasca, els seus camps."""
         self.mostra_editor()
         self.editor.setFocus()
         if not self.editor.mostra_suggeriments():
@@ -7761,8 +7762,11 @@ class FinestraPrincipal(QMainWindow):
                 QMessageBox.warning(self, _("No s'ha pogut llegir la plantilla"), str(e))
                 return None
         titol = _("Nota nova des de «{}»").format(plantilla.stem) if plantilla is not None else _("Nota nova")
+        idioma = (gestio.codi_idioma(self.projecte.idioma) if self.projecte is not None else "") or "ca"
+        proposat = pv.nom_proposat(self.vault, plantilla, text_plantilla, llengua=idioma) if plantilla is not None else ""
         nom = self.demana_titol(titol, _("Nom de la nota (a {}):").format(
-            carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")))
+            carpeta.relative_to(self.vault).as_posix() + "/" if carpeta != self.vault else _("l'arrel del vault")),
+            proposat)
         if nom is None:
             return None
         parts = self._parts_del_nom(nom)
@@ -7783,9 +7787,8 @@ class FinestraPrincipal(QMainWindow):
         text = ""
         if plantilla is not None:
             format_data, format_hora = pv.formats(self.vault)
-            idioma = gestio.codi_idioma(self.projecte.idioma) if self.projecte is not None else ""
             text = pv.aplica(text_plantilla, cami.stem, format_data=format_data, format_hora=format_hora,
-                             llengua=idioma or "ca")
+                             llengua=idioma)
         try:
             cami.parent.mkdir(parents=True, exist_ok=True)
             fitxer.desa(cami, text, empremta=None)

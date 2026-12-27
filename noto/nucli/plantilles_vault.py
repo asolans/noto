@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .capcalera import formata
+from .document import Document
 from .noms import ordre_natural
 
 DATA_PER_DEFECTE = "YYYY-MM-DD"  # els d'Obsidian si `templates.json` no en diu res
@@ -243,3 +244,29 @@ def formats(arrel: Path) -> tuple[str, str]:
     data, hora = config.get("dateFormat"), config.get("timeFormat")
     return (data.strip() if isinstance(data, str) and data.strip() else DATA_PER_DEFECTE,
             hora.strip() if isinstance(hora, str) and hora.strip() else HORA_PER_DEFECTE)
+
+
+# ------------------------------------------------------------ la nota diària
+
+TIPUS_DIARI = "diari"
+
+
+def nom_proposat(arrel: Path, plantilla: Path, text: str, ara: datetime | None = None, llengua: str = "ca") -> str:
+    """El nom que es proposa per a una nota feta amb `plantilla` (de contingut `text`): la data
+    d'avui si és la de la nota diària, i res si no ho és. Ho és la que té `tipus: diari` i la
+    que diu el connector *Notes diàries* d'Obsidian (`.obsidian/daily-notes.json`, només per
+    llegir), que també dona el format de la data."""
+    config = _json(Path(arrel) / ".obsidian" / "daily-notes.json")
+    d_obsidian = _normalitza(config.get("template"))
+    if d_obsidian is not None:
+        d_obsidian = d_obsidian.removesuffix(".md").casefold()
+        try:
+            relativa_ = Path(plantilla).relative_to(arrel).as_posix().removesuffix(".md").casefold()
+        except ValueError:
+            relativa_ = None
+        d_obsidian = d_obsidian == relativa_
+    if not d_obsidian and (Document.de_text(text).capcalera.text_de("tipus") or "").strip().casefold() != TIPUS_DIARI:
+        return ""
+    format_ = config.get("format")
+    format_ = format_.strip() if isinstance(format_, str) and format_.strip() else DATA_PER_DEFECTE
+    return formata_data(format_, ara or datetime.now(), llengua)

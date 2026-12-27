@@ -244,6 +244,12 @@ de Obsidian, y las mismas notas sirven en los dos programas:
 Las fechas van siempre como `2027-01-15`, y los signos, después del texto: si detrás de un signo
 hay más texto, cuenta como texto.
 
+No hace falta recordar los signos. Dentro de una tarea, escribe un espacio y **`;`** y sale la lista:
+vencimiento, día programado, día de inicio, prioridad y repetición. Las letras que añadas la filtran:
+`;v` es el vencimiento. Elige con ↑ y ↓ y pulsa Intro o Tab; Esc la cierra. De una fecha salen entonces
+los días: elige uno o escribe `mañana`, `lunes`, `3` (dentro de 3 días, semanas o meses) o `15/1`.
+**Ctrl+Espacio** abre la misma lista sin el `;` y, sobre una fecha que ya está, sirve para cambiarla.
+
 *Proyecto → Investigación → Tareas…* (Ctrl+Alt+X) las muestra en el lateral derecho, del proyecto y
 del vault. La lista de arriba elige de dónde son: del proyecto, del vault, de los dos o de una
 carpeta del vault (*En la carpeta…*), con las subcarpetas. Las dos listas de debajo del filtro eligen si se ven las pendientes, las hechas o
@@ -865,7 +871,8 @@ las plantillas (las subcarpetas, en submenús): se elige una, se escribe el nomb
 se abre con el texto de la plantilla. Las marcas son las de Obsidian: `{{title}}` (el nombre de
 la nota), `{{date}}` y `{{time}}` (con el formato que tenga Obsidian), `{{date:DD/MM/YYYY}}` o
 `{{time:HH:mm}}` (con el que se escriba). También `{{titol}}` y `{{data}}`. Las de Templater
-(`<% … %>`) no se ejecutan: se quedan tal cual.
+(`<% … %>`) no se ejecutan: se quedan tal cual. Con la plantilla de la nota diaria (la que tiene
+`tipus: diari` o la que indica el complemento *Notas diarias* de Obsidian), el nombre ya sale puesto: la fecha de hoy.
 
 Para aplicar una plantilla a un documento que ya tiene texto, ábrelo y elige *Aplica una plantilla*
 (botón derecho en el editor, o menú *Proyecto*): a una nota del vault, las del vault; a una ficha del

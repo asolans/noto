@@ -4,11 +4,12 @@ import json
 import re
 import tempfile
 import unittest
+from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
 from noto.nucli import plantilles_vault as pv
-from noto.nucli import consulta, etiquetes, manuals, revisio, vault_nou
+from noto.nucli import consulta, consulta_tasques, etiquetes, manuals, revisio, tasques, vault_nou
 from noto.nucli.document import Document
 
 
@@ -26,12 +27,12 @@ class Crea(unittest.TestCase):
         self.assertEqual(json.loads((v / ".obsidian/templates.json").read_text(encoding="utf-8")),
                          {"folder": "Plantilles"})
         self.assertEqual([p.nom for p in pv.llista(pv.carpeta(v, None))],
-                         ["Fet", "Font", "Lectura", "Lloc", "Persona"])
+                         ["Fet", "Font", "Lectura", "Lloc", "Nota diària", "Persona"])
 
     def test_en_castella(self):
         v = vault_nou.crea(self.tmp, "Delft", "es-ES")
         self.assertEqual([p.nom for p in pv.llista(pv.carpeta(v, None))],
-                         ["Fuente", "Hecho", "Lectura", "Lugar", "Persona"])
+                         ["Fuente", "Hecho", "Lectura", "Lugar", "Nota diaria", "Persona"])
         self.assertEqual(pv.carpeta(v, None).name, "Plantillas")
 
     def test_un_idioma_sense_plantilles_es_el_catala(self):
@@ -49,7 +50,30 @@ class Crea(unittest.TestCase):
                 claus.setdefault(ll, {})[cap.text_de("tipus")] = [
                     linia.split(":")[0] for linia in text.split("---")[1].strip().splitlines()]
         self.assertEqual(claus["ca"], claus["es"])
-        self.assertEqual(set(claus["ca"]), {"font", "lectura", "fet", "persona", "lloc"})
+        self.assertEqual(set(claus["ca"]), {"font", "lectura", "fet", "persona", "lloc", "diari"})
+
+    def test_els_blocs_de_la_nota_diaria(self):
+        """Cada tasca, en un sol bloc: vençudes, d'avui, dels propers 7 dies i fetes avui."""
+        fitxa = "\n".join((
+            "- [ ] vençuda 📅 2027-01-14", "- [ ] vençuda i programada ⏳ 2027-01-15 📅 2027-01-10",
+            "- [ ] venç avui 📅 2027-01-15", "- [ ] programada ahir ⏳ 2027-01-14 📅 2027-01-18",
+            "- [ ] demà 📅 2027-01-16", "- [ ] d'aquí a 7 ⏳ 2027-01-22", "- [ ] d'aquí a 8 📅 2027-01-23",
+            "- [ ] sense data", "- [x] feta avui 📅 2027-01-14 ✅ 2027-01-15", "- [x] feta ahir ✅ 2027-01-14"))
+        entrades = [tasques.Entrada("A.md", t) for t in tasques.troba(fitxa)]
+        avui = date(2027, 1, 15)
+        for ll, nom in (("ca", "Nota diària"), ("es", "Nota diaria")):
+            text = pv.aplica((vault_nou.CARPETA_DE_FABRICA / ll / f"{nom}.md").read_text(encoding="utf-8"),
+                             "2027-01-15", datetime(2027, 1, 15, 9), llengua=ll)
+            self.assertEqual(tasques.troba(text), [])  # l'exemple no és cap tasca
+            # Un element de llista buit desquadra la vista de lectura (el Markdown de Qt).
+            self.assertIsNone(re.search(r"(?m)^\s*(?:[-*+]|\d+\.)\s*$", text.split("---", 2)[2]))
+            blocs = re.findall(r"^```tasks\n(.*?)^```$", text, re.M | re.S)
+            trobades = []
+            for b in blocs:
+                r = consulta_tasques.executa(consulta_tasques.analitza(b, avui), entrades, lambda f: f, avui)
+                trobades.append([e.tasca.descripcio for _t, es in r.grups for e in es])
+            self.assertEqual(trobades, [["vençuda i programada", "vençuda"], ["programada ahir", "venç avui"],
+                                        ["demà", "d'aquí a 7"], ["feta avui"]])
 
     def test_manuals(self):
         v = vault_nou.crea(self.tmp, "A", "ca", "| Desa | Ctrl+S |")

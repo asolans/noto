@@ -17,6 +17,8 @@ _FINALS = "[]|\n"
 NOTA, SECCIO, BLOC = "nota", "seccio", "bloc"
 # El valor d'un camp de la capçalera (`valors.py`, §6 quater), a la mateixa llista de l'editor.
 VALOR = "valor"
+# Els camps d'una tasca (`suggeriments_tasca.py`, §34), també a la mateixa llista.
+TASCA = "tasca"
 
 # Grups de l'ordre en escriure (§6 ter).
 COMENCA, PARAULA, CONTE, APROXIMAT = range(4)

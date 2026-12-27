@@ -1,6 +1,6 @@
 # Recerca amb plantilles
 
-Una manera de començar una recerca amb les cinc plantilles d'aquest vault, i de treure'n profit
+Una manera de començar una recerca amb les plantilles d'aquest vault, i de treure'n profit
 amb les cerques de Noto. És un punt de partida: canvia el que et convingui.
 
 ## El camí d'una dada
@@ -34,6 +34,7 @@ Com més petita i més ben datada és una nota, més rendeixen les cerques.
 | Font | `font` | `autor`, `titol`, `any`, `genere`, `estat` |
 | Lectura | `lectura` | `font`, `pagines` |
 | Lloc | `lloc` | `aliases`, `genere`, `regio` |
+| Nota diària | `diari` | `dia` |
 | Persona | `persona` | `aliases`, `naixement`, `mort`, `rol`, `llocs` |
 
 Totes tenen, a més, `creada` (la plantilla la posa sola) i `tags`.
@@ -80,6 +81,21 @@ cerques; `tipus<>manual` els en treu.
 
 Botó dret sobre una nota → *Porta al projecte…* en fa una còpia a les fitxes del projecte. La
 nota del vault no canvia.
+
+## El dia a dia
+
+La **Nota diària** és per a cada dia de feina. Noto li proposa de nom la data d'avui, com
+`2027-01-15`: crea-la el mateix dia, perquè és la data que hi queda. Ho fa amb qualsevol plantilla
+que tingui `tipus: diari`.
+
+- A la vista de lectura (Ctrl+Alt+L), els blocs de tasques es tornen taules: les vençudes, les
+  d'avui i les dels propers 7 dies, de tot el projecte i tot el vault. Amb el botó dret, una
+  tasca es dona per feta o s'ajorna. Obsidian també els entén, amb el connector Tasks.
+- Aquestes tres llistes sempre són les del dia que les mires, també en una nota antiga. *Fet avui*,
+  en canvi, es queda amb la data de la nota.
+- Les tasques noves es poden escriure a la mateixa nota. Sense cap data no surten a les tres
+  llistes, però sí al panell de tasques (Ctrl+Alt+X).
+- Els apartats que no et calguin, treu-los de la plantilla.
 
 ## Canviar les plantilles
 

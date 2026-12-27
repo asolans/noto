@@ -236,6 +236,12 @@ connector *Tasks* d'Obsidian, i les mateixes notes serveixen als dos programes:
 Les dates van sempre com a `2027-01-15`, i els signes, després del text: si darrere d'un signe
 hi ha més text, compta com a text.
 
+No cal recordar els signes. Dins d'una tasca, escriu un espai i **`;`** i surt la llista: venciment,
+dia programat, dia d'inici, prioritat i repetició. Les lletres que hi afegeixis la filtren: `;v` és
+el venciment. Tria amb ↑ i ↓ i prem Retorn o Tab; Esc la tanca. D'una data surten llavors els dies:
+tria'n un o escriu `demà`, `dilluns`, `3` (d'aquí a 3 dies, setmanes o mesos) o `15/1`. **Ctrl+Espai**
+obre la mateixa llista sense el `;` i, sobre una data que ja hi és, serveix per canviar-la.
+
 *Projecte → Recerca → Tasques…* (Ctrl+Alt+X) les mostra al lateral dret, del projecte i del
 vault. La llista de dalt tria d'on són: del projecte, del vault, de tots dos o d'una carpeta
 del vault (*A la carpeta…*), amb les subcarpetes. Les dues llistes de sota el filtre trien si es veuen les pendents, les fetes o totes, i si
@@ -842,7 +848,8 @@ les plantilles (les subcarpetes, en submenús): se'n tria una, s'escriu el nom i
 s'obre amb el text de la plantilla. Les marques són les d'Obsidian: `{{title}}` (el nom de la
 nota), `{{date}}` i `{{time}}` (amb el format que tingui Obsidian), `{{date:DD/MM/YYYY}}` o
 `{{time:HH:mm}}` (amb el que s'hi escrigui). També `{{titol}}` i `{{data}}`. Les de Templater
-(`<% … %>`) no s'executen: es queden tal com són.
+(`<% … %>`) no s'executen: es queden tal com són. Amb la plantilla de la nota diària (la que té
+`tipus: diari` o la que diu el connector *Notes diàries* d'Obsidian), el nom ja surt posat: la data d'avui.
 
 Per aplicar una plantilla a un document que ja té text, obre'l i tria *Aplica una plantilla* (botó
 dret a l'editor, o menú *Projecte*): a una nota del vault, les del vault; a una fitxa del projecte,

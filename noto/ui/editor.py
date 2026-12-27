@@ -13,6 +13,8 @@ import bisect
 import math
 import re
 from collections import OrderedDict
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Callable
 
@@ -49,6 +51,7 @@ from ..nucli import llistes
 from ..nucli import etiquetes
 from ..nucli.tipografia import substitucio
 from ..nucli import suggeriments as sg
+from ..nucli import suggeriments_tasca as sgt
 from ..nucli import valors as vals
 from ..nucli.temes_propis import FonsGrafic
 from . import fons as fons_mod
@@ -140,6 +143,15 @@ def es_comentari_d_escena(bloc: QTextBlock) -> bool:
         dalt = dalt.previous()
     m = _RE_TITOL.match(dalt.text()) if dalt.isValid() and dalt.userState() not in (YAML, CODI) else None
     return m is not None and len(m.group(1)) == 3
+
+
+def _a_qt(text: str, columna: int) -> int:
+    """La columna de Python, en UTF-16, com compta Qt: un 📅 n'ocupa dues."""
+    return len(text[:columna].encode("utf-16-le")) // 2
+
+
+def _de_qt(text: str, columna: int) -> int:
+    return len(text.encode("utf-16-le")[: 2 * columna].decode("utf-16-le", "ignore"))
 
 
 class Ressaltador(QSyntaxHighlighter):
@@ -792,6 +804,7 @@ class Editor(QPlainTextEdit):
         self.suggeriments_valor: Callable[[str, str], tuple[list, bool] | None] | None = None
         self._valors_tots = False  # la llista s'ha obert sense escriure: hi surten tots
         self._valors_demanats = False  # amb la drecera: també d'un camp que no és tancat
+        self.avui: Callable[[], date] = date.today  # per als dies d'una tasca (§34)
         self.llista_suggeriments = LlistaSuggeriments(self.viewport())
         self.llista_suggeriments.itemClicked.connect(lambda _i: self._tria_suggeriment())
         self._candidats_sugg: tuple[tuple, list, list] | None = None  # ((mode, nota), candidats, recents)
@@ -2173,6 +2186,10 @@ class Editor(QPlainTextEdit):
             camp = self._camp_del_cursor()
             if camp is None or self._clau_camp(camp) != cau[0]:
                 self.tanca_suggeriments()
+        elif self._de_tasca():
+            ctx = self._context_tasca(self._valors_demanats)
+            if ctx is None or self._clau_tasca(ctx) != cau[0]:
+                self.tanca_suggeriments()
         elif not self.llista_suggeriments.isHidden() and self._context_suggeriments() is None:
             self.tanca_suggeriments()
 
@@ -2216,9 +2233,15 @@ class Editor(QPlainTextEdit):
         return not self.llista_suggeriments.isHidden()
 
     def mostra_suggeriments(self) -> bool:
-        """La drecera: els enllaços, dins d'un `[[`, o els valors del camp. Torna si n'hi ha."""
+        """La drecera: els enllaços, dins d'un `[[`, els camps d'una tasca o els valors del camp.
+        Torna si n'hi ha."""
         if self._context_suggeriments() is not None:
             self.actualitza_suggeriments(obre=True)
+            return not self.llista_suggeriments.isHidden()
+        if not self.isReadOnly() and (tasca := self._context_tasca(demanat=True)) is not None:
+            self.tanca_suggeriments()
+            self._valors_demanats = True
+            self._actualitza_tasca(tasca)
             return not self.llista_suggeriments.isHidden()
         return self.obre_valors(demanats=True)
 
@@ -2230,8 +2253,7 @@ class Editor(QPlainTextEdit):
             return False
         cursor = self.textCursor()
         bloc = cursor.block()
-        # Qt compta en UTF-16.
-        abans = len(bloc.text()[:camp.fi].encode("utf-16-le")) // 2
+        abans = _a_qt(bloc.text(), camp.fi)
         cursor.beginEditBlock()
         cursor.setPosition(bloc.position() + camp.inici)
         cursor.setPosition(bloc.position() + abans, QTextCursor.MoveMode.KeepAnchor)
@@ -2251,7 +2273,63 @@ class Editor(QPlainTextEdit):
         cursor = self.textCursor()
         if cursor.hasSelection() or cursor.block().userState() == CODI:
             return None
-        return sg.context(cursor.block().text(), cursor.positionInBlock())
+        linia = cursor.block().text()
+        ctx = sg.context(linia, _de_qt(linia, cursor.positionInBlock()))
+        return ctx and replace(ctx, inici=_a_qt(linia, ctx.inici), fi=_a_qt(linia, ctx.fi))
+
+    def _context_tasca(self, demanat: bool = False) -> "sgt.Context | None":
+        """El camp d'una tasca que s'escriu on és el cursor (§34), amb columnes de Python."""
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().userState() in (CODI, YAML):
+            return None
+        linia = cursor.block().text()
+        return sgt.context(linia, _de_qt(linia, cursor.positionInBlock()), demanat)
+
+    @staticmethod
+    def _clau_tasca(ctx: "sgt.Context") -> tuple:
+        return (sg.TASCA, ctx.fase, ctx.camp, ctx.inici)
+
+    def _de_tasca(self) -> bool:
+        return self._candidats_sugg is not None and self._candidats_sugg[0][0] == sg.TASCA
+
+    def _actualitza_tasca(self, ctx: "sgt.Context") -> None:
+        linia = self.textCursor().block().text()
+        trobats = sgt.proposa(linia, ctx, self.avui())
+        if not trobats:
+            self.tanca_suggeriments()
+            return
+        self._candidats_sugg = (self._clau_tasca(ctx), trobats, [])
+        self.llista_suggeriments.posa(trobats)
+        self._situa_suggeriments(_a_qt(linia, ctx.inici))
+
+    def _tria_tasca(self) -> bool:
+        """Escriu el camp o el dia triat, en un sol pas de desfer, i, d'un camp que té valors per
+        triar, els ensenya."""
+        s, ctx = self.llista_suggeriments.triat(), self._context_tasca(self._valors_demanats)
+        self.tanca_suggeriments()
+        if s is None or ctx is None:
+            return False
+        cursor = self.textCursor()
+        bloc = cursor.block()
+        linia, inici = bloc.text(), bloc.position()
+        nova, columna = sgt.tria(linia, ctx, s)
+        # Només el tros que canvia.
+        i = 0
+        while i < min(len(linia), len(nova)) and linia[i] == nova[i]:
+            i += 1
+        j = 0
+        while j < min(len(linia), len(nova)) - i and linia[-1 - j] == nova[-1 - j]:
+            j += 1
+        cursor.beginEditBlock()
+        cursor.setPosition(inici + _a_qt(linia, i))
+        cursor.setPosition(inici + _a_qt(linia, len(linia) - j), QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(nova[i: len(nova) - j])
+        cursor.endEditBlock()
+        cursor.setPosition(inici + _a_qt(nova, columna))
+        self.setTextCursor(cursor)
+        if ctx.fase == sgt.CAMP:
+            self.actualitza_suggeriments(obre=True)
+        return True
 
     def actualitza_suggeriments(self, obre: bool = False) -> None:
         """Torna a filtrar la llista amb el que s'ha escrit després de `[[`, i la tanca si el
@@ -2261,6 +2339,10 @@ class Editor(QPlainTextEdit):
             return
         ctx = self._context_suggeriments()
         if ctx is None:
+            tasca = self._context_tasca(self._valors_demanats and self._de_tasca())
+            if tasca is not None:
+                self._actualitza_tasca(tasca)
+                return
             camp = self._camp_del_cursor()
             if camp is None:
                 self.tanca_suggeriments()
@@ -2291,6 +2373,8 @@ class Editor(QPlainTextEdit):
         deixa el cursor darrere de l'enllaç. Un sol pas de desfer."""
         if self._de_valors():
             return self._tria_valor()
+        if self._de_tasca():
+            return self._tria_tasca()
         s, ctx = self.llista_suggeriments.triat(), self._context_suggeriments()
         self.tanca_suggeriments()
         if s is None or ctx is None:

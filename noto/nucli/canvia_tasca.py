@@ -26,9 +26,13 @@ def llegeix(linia: str) -> tq.Tasca | None:
     return tasques[0] if tasques else None
 
 
+def on_afegir(linia: str) -> int:
+    """On s'acaba la tasca: abans del `^bloc`."""
+    return _RE_CUA.search(linia).start()
+
+
 def _afegeix(linia: str, tros: str) -> str:
-    """`tros` al final, abans del `^bloc`."""
-    on = _RE_CUA.search(linia).start()
+    on = on_afegir(linia)
     return f"{linia[:on].rstrip()} {tros}{linia[on:]}"
 
 

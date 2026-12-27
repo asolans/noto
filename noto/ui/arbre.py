@@ -210,6 +210,15 @@ class ArbreProjecte(QTreeWidget):
         """Una fila que es pot moure del vault: una entrada que no és l'arrel (el grup)."""
         return cls._entrada(item) is not None and item.parent() is not None
 
+    def setCurrentItem(self, item, *args) -> None:
+        """La tria del programa: la fila sola, encara que hi hagi una tecla premuda (Alt+Maj+↑,
+        o Maj en deixar-hi un fitxer), que Qt prendria per estendre la selecció. No es pot fer
+        a `selectionCommand`: Qt també la crida sense esdeveniment enmig d'un clic."""
+        if item is not None and not args:
+            Sel = QItemSelectionModel.SelectionFlag
+            args = (0, Sel.ClearAndSelect | Sel.Rows)
+        super().setCurrentItem(item, *args)
+
     def selectionCommand(self, index, event=None):
         """Ctrl i Maj només afegeixen files si tant la fila nova com la de partida són del
         vault; si no, es tria la fila sola, com sense la tecla."""

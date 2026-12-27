@@ -100,5 +100,34 @@ class Aplica(unittest.TestCase):
                          '---\r\ntitol: "A: b"\r\n---\r\n# A: b\r\n')
 
 
+class NomDeLaNotaDiaria(unittest.TestCase):
+    ARA = datetime(2027, 1, 5, 9)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.v = Path(tmp.name)
+        self.p = self.v / "Plantilles" / "Dia.md"
+
+    def nom(self, text):
+        return pv.nom_proposat(self.v, self.p, text, self.ARA)
+
+    def obsidian(self, dades):
+        (self.v / ".obsidian").mkdir(exist_ok=True)
+        (self.v / ".obsidian/daily-notes.json").write_text(json.dumps(dades), encoding="utf-8")
+
+    def test_pel_tipus(self):
+        self.assertEqual(self.nom("---\ntipus: diari\ndia: {{date:YYYY-MM-DD}}\n---\n"), "2027-01-05")
+        for altra in ("", "# Dia\n", "---\ntipus: fet\n---\n"):
+            self.assertEqual(self.nom(altra), "")
+
+    def test_per_obsidian(self):
+        self.obsidian({"template": "Plantilles/Dia", "format": "DD-MM-YYYY"})
+        self.assertEqual(self.nom("# Dia\n"), "05-01-2027")
+        self.obsidian({"template": "Plantilles/Altra.md", "format": ""})
+        self.assertEqual(self.nom("# Dia\n"), "")
+        self.assertEqual(self.nom("---\ntipus: diari\n---\n"), "2027-01-05")
+
+
 if __name__ == "__main__":
     unittest.main()

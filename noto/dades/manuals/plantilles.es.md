@@ -1,6 +1,6 @@
 # Investigación con plantillas
 
-Una manera de empezar una investigación con las cinco plantillas de este vault, y de sacarles
+Una manera de empezar una investigación con las plantillas de este vault, y de sacarles
 partido con las búsquedas de Noto. Es un punto de partida: cambia lo que te convenga.
 
 ## El camino de un dato
@@ -36,6 +36,7 @@ Los nombres de los campos y los valores de `tipus` están en catalán, como en e
 | Fuente | `font` | `autor`, `titol`, `any`, `genere`, `estat` |
 | Lectura | `lectura` | `font`, `pagines` |
 | Lugar | `lloc` | `aliases`, `genere`, `regio` |
+| Nota diaria | `diari` | `dia` |
 | Persona | `persona` | `aliases`, `naixement`, `mort`, `rol`, `llocs` |
 
 Todas tienen, además, `creada` (la plantilla la pone sola) y `tags`.
@@ -82,6 +83,21 @@ en las búsquedas; `tipus<>manual` los quita.
 
 Botón derecho sobre una nota → *Llevar al proyecto…* hace una copia en las fichas del proyecto.
 La nota del vault no cambia.
+
+## El día a día
+
+La **Nota diaria** es para cada día de trabajo. Noto le propone por nombre la fecha de hoy,
+como `2027-01-15`: créala el mismo día, porque es la fecha que queda en ella. Lo hace con
+cualquier plantilla que tenga `tipus: diari`.
+
+- En la vista de lectura (Ctrl+Alt+L), los bloques de tareas se convierten en tablas: las vencidas,
+  las de hoy y las de los próximos 7 días, de todo el proyecto y todo el vault. Con el clic
+  derecho, una tarea se da por hecha o se aplaza. Obsidian también los entiende, con el complemento Tasks.
+- Estas tres listas siempre son las del día en que las miras, también en una nota antigua. *Hecho
+  hoy*, en cambio, se queda con la fecha de la nota.
+- Las tareas nuevas se pueden escribir en la misma nota. Sin ninguna fecha no salen en las tres
+  listas, pero sí en el panel de tareas (Ctrl+Alt+X).
+- Los apartados que no necesites, quítalos de la plantilla.
 
 ## Cambiar las plantillas
 
