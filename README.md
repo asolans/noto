@@ -4,7 +4,7 @@
 
 Noto és una aplicació d'escriptori per escriure textos llargs (novel·les, assaigs, tesis), organitzar-los en projectes i documentar-ne la recerca. Funciona a Linux (GNOME i KDE, Wayland i X11) i a Windows 10/11. Està feta en Python amb Qt 6 (PySide6) i és programari lliure (GPL-3.0 o posterior).
 
-Estat: **beta** (versió 0.24.0). Fa tot el que diuen els principis del projecte; el que queda és polir.
+Estat: **beta** (versió 0.25.0). Fa tot el que diuen els principis del projecte; el que queda és polir.
 
 ## Per què Noto
 
@@ -44,6 +44,7 @@ Estat: **beta** (versió 0.24.0). Fa tot el que diuen els principis del projecte
 - El grup Recerca mostra un vault d'Obsidian: les notes s'obren a l'editor i els `[[enllaços]]` se segueixen (també a seccions i blocs), amb Enrere i Endavant.
 - Moure i reanomenar notes al vault, amb els enllaços actualitzats com ho fa Obsidian.
 - Panell de consulta a qualsevol banda de l'editor, de només lectura, on també es llegeixen PDF i imatges (amb zoom i text seleccionable).
+- Tasques (`- [ ]`) del projecte i del vault, amb el format del connector Tasks d'Obsidian: dates, prioritats i llistes ` ```tasks `.
 - Portar una nota o un fragment del vault al projecte com una fitxa o un capítol, amb l'`origen:` anotat.
 
 ### Treballar còmode

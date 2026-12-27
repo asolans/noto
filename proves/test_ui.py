@@ -84,6 +84,12 @@ class BaseFinestra(AmbCopia):
         )
         QMessageBox.warning = staticmethod(lambda *a, **k: self.missatges.append(a[1]))
         self._bloqueja_dialegs()
+        # En un ordinador lent, els 100 ms d'espera no basten per preparar el vault, i un panell
+        # quedaria esperant-lo. Les proves de l'espera la posen a 0.
+        from unittest import mock
+        espera = mock.patch("noto.ui.finestra.ESPERA_PREPARACIO_MS", 30_000)
+        espera.start()
+        self.addCleanup(espera.stop)
         # Les neteges van al revés: després de les de la prova (que encara poden fer servir la
         # finestra), s'eliminen les finestres i, al final de tot, es restauren els diàlegs. En
         # eliminar-les encara hi pot saltar un temporitzador que pregunti alguna cosa.
