@@ -4,6 +4,11 @@ Aproximacions, per a Noto, d'alguns dels temes més descarregats d'Obsidian (des
 Només en porten els colors: ni el CSS, ni les lletres, ni les icones dels originals. Alguns s'han
 retocat una mica perquè el text es llegeixi bé.
 
+Els temes que a Obsidian tenen un color per a cada nivell de títol també el tenen aquí (cal Noto
+0.26.2 o més nou; amb un d'anterior, tots els títols surten d'un sol color). Els de Willemstad són
+els de les plaques que l'original posa darrere dels títols, i Border només acoloreix una ratlla del
+costat: aquí els seus títols són tots iguals.
+
 Per fer-ne servir un, baixa'n el `.json` i, a Noto, *Visualitza → Temes → Edita els temes… → Importa…*.
 
 No són obra ni responsabilitat dels autors dels temes originals, que són aquests:

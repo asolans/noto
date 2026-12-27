@@ -13,6 +13,12 @@
   },
   "editor": {
     "titol": "#dadada",
+    "titol1": "#dadada",
+    "titol2": "#dadada",
+    "titol3": "#2e80f2",
+    "titol4": "#e5b567",
+    "titol5": "#e83e3e",
+    "titol6": "#bec6cf",
     "negreta": "#ff82b2",
     "cursiva": "#ff82b2",
     "signe": "#5d6d7e",

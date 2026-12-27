@@ -90,6 +90,10 @@ class TemesPropis(unittest.TestCase):
         self.assertEqual(len({t.nom for t in temes.values()}), len(temes))
         for tema in temes.values():
             self.assertEqual(tp.poc_contrast(tema.colors, tema.grafic), [], tema.nom)
+            nivells = [c for c in (f"titol{n}" for n in range(1, 7)) if c in tema.editor]
+            self.assertIn(len(nivells), (0, 6), tema.nom)  # tots o cap
+            for clau in ["titol", *nivells]:
+                self.assertGreaterEqual(tp.contrast(tema.editor[clau], tema.colors["fons"]), 3, (tema.nom, clau))
 
     def test_contrast_amb_resplendor(self):
         colors = {**COLORS, "text": "#808080"}
