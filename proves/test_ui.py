@@ -3497,6 +3497,40 @@ class TemesPropis(BaseFinestra):
         self.assertEqual(len(list(self.f.carpeta_temes.iterdir())), 3)
         self.assertEqual(self.f.editor.ressaltador.f_titol.foreground().color().name(), "#ffffff")
 
+    def test_un_color_per_nivell_de_titol(self):
+        from noto.nucli import temes_propis as tp
+        nivells = {"titol": "#ffffff", "titol1": "#ff0001", "titol3": "#ff0003", "titol5": "#ff0005", "escena": "#00ff00"}
+        tp.escriu(self.f.carpeta_temes / "tema-blau.json", tp.Tema("Blau", COLORS_BLAU, nivells))
+        tp.escriu(self.f.carpeta_temes / "tema-llis.json",
+                  tp.Tema("Llis", COLORS_BLAU, {"titol": "#ffffff", "escena": "#00ff00"}))
+        self.f._llegeix_temes()
+        self.f._omple_temes()
+        text = "".join(f"{'#' * n} Nivell {n}\n\n" for n in range(1, 7))
+
+        def colors(ed):
+            trobats, bloc = [], ed.document().firstBlock()
+            while bloc.isValid():
+                if (t := bloc.text()).startswith("#"):
+                    n = t.index(" ")
+                    trobats.append(next(r.format.foreground().color().name() for r in bloc.layout().formats()
+                                        if r.start <= n + 2 < r.start + r.length))
+                bloc = bloc.next()
+            return trobats
+
+        amb_nivells = ["#ff0001", "#ffffff", "#ff0003", "#ffffff", "#ff0005", "#ffffff"]
+        capitol, fitxa = self.f.projecte.capitols[0], self.f.projecte.fitxes[0]
+        self.f.accions["tema_propi_tema-blau"].trigger()
+        for element, tercer in ((capitol, "#00ff00"), (fitxa, "#ff0003"), (capitol, "#00ff00")):
+            element.cami.write_text(text, encoding="utf-8", newline="\n")
+            self.assertTrue(self.f.obre_element(element))
+            self.f.consulta.mostra(element)
+            esperat = amb_nivells[:2] + [tercer] + amb_nivells[3:]
+            self.assertEqual(colors(self.f.editor), esperat)
+            self.assertEqual(colors(self.f.consulta.editor), esperat)
+        self.f.obre_element(fitxa)
+        self.f.accions["tema_propi_tema-llis"].trigger()  # sense nivells, com sempre
+        self.assertEqual(colors(self.f.editor), ["#ffffff"] * 2 + ["#00ff00"] + ["#ffffff"] * 3)
+
     def test_avisa_si_costa_de_llegir(self):
         def fes(d):
             d.tria("clar")

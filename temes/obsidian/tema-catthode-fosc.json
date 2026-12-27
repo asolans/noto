@@ -12,7 +12,13 @@
     "enllac": "#9cd9e6"
   },
   "editor": {
-    "titol": "#fae2c8",
+    "titol": "#f08d49",
+    "titol1": "#fae2c8",
+    "titol2": "#d9b98c",
+    "titol3": "#ffb86c",
+    "titol4": "#ff9e3b",
+    "titol5": "#f08d49",
+    "titol6": "#b3b3b3",
     "negreta": "#ffffff",
     "cursiva": "#ffffff",
     "escena": "#ff9e3b",

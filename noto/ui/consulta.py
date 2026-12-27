@@ -25,7 +25,7 @@ from ..nucli import lectura as nucli_lectura
 from ..nucli import tasques_lectura
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
-from ..nucli.projecte import Element
+from ..nucli.projecte import Capitol, Element
 from . import icones
 from .cerca import BarraCerca
 from .ruta import RutaDocument
@@ -158,6 +158,7 @@ class PanellConsulta(QWidget):
 
         self.editor = Editor()
         self.editor.setReadOnly(True)
+        self.editor.te_escenes = lambda: isinstance(self.element, Capitol)
         self.editor.tipografia = False
         self.editor.escriptura_bloquejada.connect(self.nomes_lectura)
 

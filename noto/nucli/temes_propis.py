@@ -25,7 +25,9 @@ NOM_MAXIM = 60
 # Els colors d'un tema, en l'ordre de l'editor de temes.
 CLAUS = ("fons", "text", "fons_panells", "text_panells", "seleccio", "text_seleccio", "enllac")
 # Els propis del ressaltat, facultatius: només els porta el fitxer; el diàleg no els edita, però els conserva.
-CLAUS_EDITOR = ("titol", "negreta", "cursiva", "escena", "signe", "yaml", "yaml_clau", "comentari", "codi",
+# `titol1`…`titol6`, un per nivell; el que falta és `titol` (o, el 3, `escena`: `Ressaltador.format_titol`).
+CLAUS_EDITOR = ("titol", "titol1", "titol2", "titol3", "titol4", "titol5", "titol6", "negreta", "cursiva",
+                "escena", "signe", "yaml", "yaml_clau", "comentari", "codi",
                 "adreca", "etiqueta", "afegit", "tret", "ressalt", "ressalt_text", "vermell", "enfocament")
 # (text, fons, contrast mínim): els de la WCAG per a text normal i, a la selecció i els enllaços, per a text gran.
 PARELLES = (("text", "fons", 4.5), ("text_panells", "fons_panells", 4.5), ("text_seleccio", "seleccio", 3.0),

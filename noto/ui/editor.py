@@ -172,6 +172,8 @@ class Ressaltador(QSyntaxHighlighter):
         self.bloc_cursor = -1
         # Si un `estat:` no és a la llista del projecte: se subratlla (el posa la finestra).
         self.estat_desconegut: Callable[[str], bool] | None = None
+        # Si els títols de nivell 3 són escenes (un capítol); sense, ho són (el posa l'editor).
+        self.te_escenes: Callable[[], bool] | None = None
         self.actualitza_colors()
 
     def actualitza_colors(self) -> None:
@@ -218,6 +220,8 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_adreca = fmt(c("adreca", atenuat), corregir=False)
         self.f_titol = fmt(propis.get("titol"), negreta=True)
         self.f_escena = fmt(c("escena", accent), negreta=True)
+        # Els nivells que tenen color al tema; els altres, `format_titol`.
+        self.f_titols = {n: fmt(propis[clau], negreta=True) for n in range(1, 7) if (clau := f"titol{n}") in propis}
         self.f_enllac = fmt(enllac, corregir=False)
         self.f_text_enllac = fmt(enllac)  # el text d'un enllaç plegat: és prosa, es corregeix
         self.f_etiqueta = fmt(c("etiqueta", accent), corregir=False)
@@ -235,6 +239,14 @@ class Ressaltador(QSyntaxHighlighter):
         self.f_amagat_format.setFontPointSize(MIDA_AMAGAT_FORMAT)
         self._formats_enllac.clear()
         self.rehighlight()
+
+    def format_titol(self, nivell: int) -> QTextCharFormat:
+        """El d'un títol, segons el nivell. En un capítol, el 3 és sempre el d'una escena."""
+        if nivell != 3:
+            return self.f_titols.get(nivell, self.f_titol)
+        if self.te_escenes is None or self.te_escenes():
+            return self.f_escena
+        return self.f_titols.get(3, self.f_escena)
 
     # -- ressaltat per línia
 
@@ -270,8 +282,7 @@ class Ressaltador(QSyntaxHighlighter):
         self.setCurrentBlockState(NORMAL)
         m = _RE_TITOL.match(text)
         if m:
-            f = self.f_escena if len(m.group(1)) == 3 else self.f_titol
-            self.setFormat(0, len(text), f)
+            self.setFormat(0, len(text), self.format_titol(len(m.group(1))))
             self.setFormat(0, len(m.group(1)), self.f_signe)
         plegats = self._enllacos_plegats(text) if self.amaga_enllacos else ()
         for e in plegats:  # abans de `_en_linia`, perquè una negreta del text s'hi vegi
@@ -766,6 +777,7 @@ class Editor(QPlainTextEdit):
         self.setStyleSheet("QPlainTextEdit { background: palette(base); }")
         self.document().setDocumentMargin(24)
         self.ressaltador = Ressaltador(self.document())
+        self.ressaltador.te_escenes = lambda: self.te_escenes is None or self.te_escenes()
         # L'enllaç desplegat perquè hi ha el cursor: (bloc, columna del `[`), o None.
         self._enllac_obert: tuple[int, int] | None = None
         self._sense_cursor = False  # mentre es posa un text nou, el cursor no compta
