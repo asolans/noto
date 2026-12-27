@@ -79,6 +79,13 @@ class Resol(unittest.TestCase):
         self.assertEqual(resolt("TODO revisar\n", "todo"), "revisar\n")
         self.assertEqual(resolt("Text. TODO\n", "todo"), "Text.\n")
 
+    def test_dubte_en_una_llista(self):
+        """`- [?] …` és un dubte sobre l'element, no una tasca: es llista amb el que diu."""
+        for linia, text in (("- [?] Era a Delft?", "Era a Delft?"), ("  1. [?] Any", "Any"), ("> * [?] Cita", "Cita"),
+                            ("- [?]", ""), ("- Era a Delft [?]", "- Era a Delft")):
+            self.assertEqual([(m.tipus, m.text) for m in rv.troba(linia + "\n", vault=True)], [("dubte", text)], linia)
+        self.assertEqual(resolt("- [?] Era a Delft?\n", "dubte"), "- Era a Delft?\n")
+
     def test_totes(self):
         t = "A {++b ++}c {--d --}e {~~f~>g~~} {>>h<<} TODO\n"
         ms = rv.troba(t)

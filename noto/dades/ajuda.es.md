@@ -910,7 +910,8 @@ Son cifras de un ordenador actual; en uno más modesto, o en Windows, todo va al
 
 - `%% una nota %%`: una nota para ti. No sale en el manuscrito compilado ni la revisa el corrector.
 - `TODO`: algo por hacer. Se conserva en el texto, y al compilar se avisa.
-- `[?]`: una duda (un dato por comprobar, una palabra por decidir). También se avisa al compilar.
+- `[?]`: una duda (un dato por comprobar, una palabra por decidir). También se avisa al compilar. Al principio de un elemento
+  de lista (`- [?] ¿Estaba en Delft?`) es una duda, no una tarea.
 
 ## Marcas de revisión (CriticMarkup)
 

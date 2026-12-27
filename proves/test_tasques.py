@@ -18,7 +18,7 @@ class QueEsUnaTasca(unittest.TestCase):
             self.assertEqual([t.descripcio for t in tq.troba(linia)], ["a"], linia)
 
     def test_no_ho_son(self):
-        for linia in ("- a", "[ ] a", "-[ ] a", "- [] a", "- [ab] a", "text - [ ] a", "- [enllaç](x) a"):
+        for linia in ("- a", "[ ] a", "-[ ] a", "- [] a", "- [ab] a", "text - [ ] a", "- [enllaç](x) a", "- [?] dubte"):
             self.assertEqual(tq.troba(linia), [], linia)
 
     def test_capcalera_codi_i_notes(self):
@@ -35,7 +35,7 @@ class QueEsUnaTasca(unittest.TestCase):
 
     def test_estats(self):
         for casella, estat, oberta in ((" ", tq.PER_FER, True), ("x", tq.FETA, False), ("X", tq.FETA, False),
-                                       ("/", tq.COMENCADA, True), ("-", tq.CANCELADA, False), ("?", tq.PER_FER, True)):
+                                       ("/", tq.COMENCADA, True), ("-", tq.CANCELADA, False), ("!", tq.PER_FER, True)):
             t = una(f"- [{casella}] a")
             self.assertEqual((t.estat, t.oberta), (estat, oberta), casella)
 

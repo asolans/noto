@@ -885,7 +885,8 @@ Són xifres d'un ordinador actual; en un de més modest, o a Windows, tot va una
 
 - `%% una nota %%`: una nota per a tu. No surt al manuscrit compilat ni la revisa el corrector.
 - `TODO`: una cosa per fer. Es conserva al text, i en compilar se n'avisa.
-- `[?]`: un dubte (una dada per comprovar, una paraula per decidir). També se n'avisa en compilar.
+- `[?]`: un dubte (una dada per comprovar, una paraula per decidir). També se n'avisa en compilar. A l'inici d'un element de
+  llista (`- [?] Era a Delft?`) és un dubte, no una tasca.
 
 ## Marques de revisió (CriticMarkup)
 

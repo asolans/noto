@@ -7,7 +7,7 @@ El format és el del connector Tasks d'Obsidian (`TaskRegularExpressions.ts` i
   cita) amb una casella d'un caràcter, `[ ]`. No ho són les de la capçalera, del codi, dels
   comentaris ni de les notes `%% %%`.
 - **Estat**: `[ ]` per fer, `[x]` feta, `[/]` començada i `[-]` cancel·lada. Un altre caràcter
-  és per fer, com a Tasks.
+  és per fer, com a Tasks, llevat de `[?]`, que a Noto és un dubte (§14) i no una tasca.
 - **Camps**, al final de la línia i en qualsevol ordre: `📅` venciment, `⏳` programada, `🛫`
   inici, `➕` creada, `✅` feta, `❌` cancel·lada, `🔺 ⏫ 🔼 🔽 ⏬` prioritat, `🔁` repetició, `🏁` en
   acabar, `🆔` identificador i `⛔` de què depèn. Les etiquetes hi poden anar barrejades. El que
@@ -42,7 +42,8 @@ SIGNES_DATA = {
     "feta": "✅", "cancelada": "❌", "venciment": "📅📆🗓", "programada": "⏳⌛", "inici": "🛫", "creada": "➕",
 }
 
-_RE_TASCA = re.compile(r"^(?P<sagnat>[ \t>]*)(?:[-*+]|[0-9]+[.)]) +\[(?P<casella>[^\n])\] *(?P<text>[^\n]*)$", re.M)
+# `- [?]` no hi és: `[?]` és la marca de dubte (§14).
+_RE_TASCA = re.compile(r"^(?P<sagnat>[ \t>]*)(?:[-*+]|[0-9]+[.)]) +\[(?P<casella>[^\n?])\] *(?P<text>[^\n]*)$", re.M)
 _RE_BLOC = re.compile(r" \^[a-zA-Z0-9-]+$")
 _FE = "\ufe0f?"  # el selector de variant que alguns teclats posen darrere d'un emoji
 _RE_PRIORITAT = re.compile(rf"([{''.join(SIGNES_PRIORITAT)}]){_FE}$")

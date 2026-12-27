@@ -35,6 +35,7 @@ _RE_CRITIC = re.compile(
     re.S,
 )
 _RE_PER_A_MI = re.compile(r"(?P<todo>\bTODO\b)|(?P<dubte>\[\?\])")
+_RE_MARCA_DE_LLISTA = re.compile(r"[ \t>]*(?:[-*+]|[0-9]+[.)])[ \t]+")
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,10 @@ def troba(text: str, vault: bool = False) -> list[Marca]:
         resta = text[desp + m.end() : fi_linia if fi_linia >= 0 else len(text)].strip()
         if tipus == DUBTE:  # el que es dubta és el que hi ha davant
             inici_linia = text.rfind("\n", 0, a) + 1
-            resta = text[inici_linia:a].strip()
+            abans = text[inici_linia:a]
+            # `- [?] Era a Delft`: davant només hi ha la marca de la llista; es dubta de l'element.
+            if not _RE_MARCA_DE_LLISTA.fullmatch(abans):
+                resta = abans.strip()
         resultat.append(Marca(tipus, a, desp + m.end(), resta))
     if vault:
         resultat = [m for m in resultat if m.tipus in PER_A_MI]
