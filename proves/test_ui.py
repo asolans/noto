@@ -19,7 +19,7 @@ try:
     from PySide6.QtGui import QFontMetricsF, QKeySequence, QPalette, QTextCursor
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import (
-        QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QToolButton,
+        QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QToolButton, QWidget,
     )
 
     from noto.nucli import corrector
@@ -59,6 +59,15 @@ def elimina_finestres() -> None:
     gc.collect()
 
 
+def deixa_anar_les_tecles() -> None:
+    """Un Ctrl+clic simulat deixa la tecla premuda, per a Qt, fins al clic o la tecla següents, també
+    en una altra prova, i qui mira `keyboardModifiers()` (`VistaLectura._clic`) la hi trobaria."""
+    if QApplication.keyboardModifiers() != Qt.KeyboardModifier.NoModifier:
+        giny = QWidget()
+        QTest.mouseClick(giny, Qt.MouseButton.LeftButton)
+        giny.deleteLater()
+
+
 class BaseFinestra(AmbCopia):
     @classmethod
     def setUpClass(cls):
@@ -76,6 +85,7 @@ class BaseFinestra(AmbCopia):
 
     def setUp(self):
         super().setUp()
+        deixa_anar_les_tecles()
         self.prepara()
         self.missatges = []
         self._originals = (QMessageBox.question, QMessageBox.warning)
