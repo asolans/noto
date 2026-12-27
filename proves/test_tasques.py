@@ -104,12 +104,19 @@ class Llista(unittest.TestCase):
                          [(tq.MAXIMA, ["c"]), (tq.NORMAL, ["b"]), (tq.BAIXA, ["a"])])
         self.assertEqual(self.noms(tq.agrupa(es, tq.PER_DOCUMENT, self.AVUI)), [(0, ["b", "a"]), (1, ["c"])])
 
+    def test_per_estat(self):
+        es = self.entrades("- [-] fora\n- [x] fet\n- [ ] sense\n- [ ] aviat 📅 2026-12-29\n- [/] mig")
+        self.assertEqual(self.noms(tq.agrupa(es, tq.PER_ESTAT, self.AVUI)), [
+            (tq.COMENCADA, ["mig"]), (tq.PER_FER, ["aviat", "sense"]), (tq.FETA, ["fet"]), (tq.CANCELADA, ["fora"])])
+
     def test_filtra(self):
         es = self.entrades("- [ ] Càrrega #x\n- [/] mig\n- [x] fet\n- [-] fora")
 
         def noms(*a):
             return [e.tasca.descripcio for e in tq.filtra(es, *a)]
         self.assertEqual(noms(tq.PENDENTS), ["Càrrega #x", "mig"])
+        self.assertEqual(noms(tq.COMENCADA), ["mig"])
+        self.assertEqual(noms(tq.PER_FER), ["Càrrega #x"])
         self.assertEqual(noms(tq.FETES), ["fet"])
         self.assertEqual(len(noms(tq.TOTES)), 4)
         self.assertEqual(noms(tq.TOTES, "#X carrega"), ["Càrrega #x"])

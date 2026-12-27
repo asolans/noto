@@ -1,9 +1,9 @@
 """Tasques del projecte i del vault (Ctrl+Alt+X), un panell del lateral dret (§34).
 
 Tots els `- [ ]` del text, amb el format del connector Tasks d'Obsidian, agrupats per data (les
-endarrerides primer), per prioritat o per document. Es tria d'on són i si es veuen les pendents,
-les fetes o totes, i es poden filtrar. Un clic porta l'editor a la tasca sense treure el teclat
-de la llista; el doble clic o Retorn hi van. ↻ torna a mirar el vault. El botó dret canvia la
+endarrerides primer), per prioritat, per estat o per document. Es tria d'on són i si es
+veuen les pendents, només les començades o les que són per fer, les fetes o totes, i es poden
+filtrar. Un clic porta l'editor a la tasca sense treure el teclat de la llista; el doble clic o Retorn hi van. ↻ torna a mirar el vault. El botó dret canvia la
 tasca (l'estat, la data, la prioritat): el menú és `omple_menu_tasca`, i qui escriu, la finestra
 (`canvia_tasca`). El nucli és `noto.nucli.tasques`.
 """
@@ -43,6 +43,7 @@ from ..nucli.tasques_lectura import SIGNES
 ROL_ENTRADA = Qt.ItemDataRole.UserRole
 ROL_GRUP = Qt.ItemDataRole.UserRole + 1
 ESPERA_FILTRE_MS = 120
+SIGNE_COMENCADA = "◐"
 
 NOMS_GRUPS = {
     tq.DATA_DOLENTA: N_("Amb una data que no existeix"), tq.ENDARRERIDES: N_("Endarrerides"), tq.AVUI: N_("Avui"),
@@ -135,11 +136,14 @@ class PanellTasques(AmbitCarpeta, QWidget):
         self.filtre.setClearButtonEnabled(True)
         self.quines = Desplegable()
         self.quines.addItem(_("Pendents"), tq.PENDENTS)
+        for estat in (tq.COMENCADA, tq.PER_FER):
+            self.quines.addItem(_(tq.NOMS_ESTATS[estat]), estat)
         self.quines.addItem(_("Fetes"), tq.FETES)
         self.quines.addItem(_("Totes"), tq.TOTES)
         self.per = Desplegable()
         self.per.addItem(_("Per data"), tq.PER_DATA)
         self.per.addItem(_("Per prioritat"), tq.PER_PRIORITAT)
+        self.per.addItem(_("Per estat"), tq.PER_ESTAT)
         self.per.addItem(_("Per document"), tq.PER_DOCUMENT)
         tria = QHBoxLayout()
         tria.setContentsMargins(0, 0, 0, 0)
@@ -319,13 +323,16 @@ class PanellTasques(AmbitCarpeta, QWidget):
         per = self.per.currentData()
         if per == tq.PER_DOCUMENT:
             return self.nom_de(clau)
-        return _((NOMS_GRUPS if per == tq.PER_DATA else tq.NOMS_PRIORITATS)[clau])
+        noms = {tq.PER_DATA: NOMS_GRUPS, tq.PER_ESTAT: tq.NOMS_ESTATS}.get(per, tq.NOMS_PRIORITATS)
+        return _(noms[clau])
 
     def _fila(self, pare: QTreeWidgetItem, e: tq.Entrada) -> QTreeWidgetItem:
         t = e.tasca
         text = t.visible or _("(sense text)")
         if t.prioritat != tq.NORMAL:
             text = f"{SIGNES[t.prioritat]} {text}"
+        if t.estat == tq.COMENCADA:
+            text = f"{SIGNE_COMENCADA} {text}"
         dia = t.feta if t.estat == tq.FETA and t.feta else t.quan
         fila = QTreeWidgetItem(pare, [text, dia.isoformat() if dia else ""])
         fila.setData(0, ROL_ENTRADA, e)

@@ -11830,6 +11830,23 @@ class TasquesDelProjecte(BaseVault):
         p.omple()
         self.assertEqual(p.resum.text(), "Cap tasca amb aquest filtre.")
 
+    def test_comencades(self):
+        """`- [/]`: el filtre, el grup per estat i el signe."""
+        (self.vault / "Mig.md").write_text("- [/] A mitges ⏫\n- [-] Fora\n", encoding="utf-8", newline="\n")
+        p = self.f.mostra_tasques()
+        p.refes(rellegeix=True)
+        self.tria_a(p.per, "estat")
+        self.assertEqual(self.files(), [
+            ("Començades  (1)", [("◐ ⏫ A mitges", "")]),
+            ("Per fer  (2)", [("Llegir la idea", "2026-12-20"), ("Algun dia", "")])])
+        self.tria_a(p.quines, "comencada")
+        self.assertEqual([g for g, _f in self.files()], ["Començades  (1)"])
+        self.tria_a(p.quines, "per_fer")
+        self.assertEqual([g for g, _f in self.files()], ["Per fer  (2)"])
+        self.tria_a(p.quines, "totes")
+        self.assertEqual([g for g, _f in self.files()],
+                         ["Començades  (1)", "Per fer  (2)", "Fetes  (1)", "Cancel·lades  (1)"])
+
     def test_hi_va_i_no_canvia_cap_fitxer(self):
         abans = (self.vault / "Tasques.md").read_bytes()
         p = self.f.mostra_tasques()

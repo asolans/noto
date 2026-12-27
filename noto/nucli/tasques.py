@@ -33,6 +33,9 @@ from .preparat import Preparat, Preparats
 PER_FER, COMENCADA, FETA, CANCELADA = "per_fer", "comencada", "feta", "cancelada"
 _ESTATS = {"x": FETA, "X": FETA, "/": COMENCADA, "-": CANCELADA}
 OBERTES = (PER_FER, COMENCADA)
+ORDRE_ESTATS = (COMENCADA, PER_FER, FETA, CANCELADA)  # com Tasks
+NOMS_ESTATS = {COMENCADA: N_("Començades"), PER_FER: N_("Per fer"), FETA: N_("Fetes"),
+               CANCELADA: N_("Cancel·lades")}
 
 # Prioritats, de més a menys; sense signe, `NORMAL` (entre la mitjana i la baixa, com a Tasks).
 MAXIMA, ALTA, MITJANA, NORMAL, BAIXA, MINIMA = range(6)
@@ -202,11 +205,11 @@ class Entrada:
     tasca: Tasca
 
 
-# Quines es mostren.
+# Quines es mostren: un d'aquests o un sol estat (`PER_FER`, `COMENCADA`…).
 PENDENTS, FETES, TOTES = "pendents", "fetes", "totes"
 
 # Com s'agrupen.
-PER_DATA, PER_PRIORITAT, PER_DOCUMENT = "data", "prioritat", "document"
+PER_DATA, PER_PRIORITAT, PER_ESTAT, PER_DOCUMENT = "data", "prioritat", "estat", "document"
 
 # Els grups per data, en ordre.
 DATA_DOLENTA, ENDARRERIDES, AVUI, SETMANA, MES_ENDAVANT, SENSE_DATA = (
@@ -234,13 +237,14 @@ def plega(text: str) -> str:
 
 def filtra(entrades: Iterable[Entrada], quines: str = PENDENTS, text: str = "",
            sense_data: bool = True) -> list[Entrada]:
-    """Les tasques de l'estat triat que contenen totes les paraules de `text` a la descripció
+    """Les tasques de l'estat triat (`PENDENTS`, les obertes; `FETES`, `TOTES` o un estat) que contenen totes les paraules de `text` a la descripció
     (sense majúscules ni accents). Una de cancel·lada no és ni pendent ni feta.
     Amb `sense_data` fals, no hi són les del grup `SENSE_DATA`; una amb una data que no existeix, sí."""
     paraules = plega(text).split()
+    estats = {PENDENTS: OBERTES, FETES: (FETA,), TOTES: ORDRE_ESTATS}.get(quines, (quines,))
     resultat = []
     for e in entrades:
-        if quines == PENDENTS and not e.tasca.oberta or quines == FETES and e.tasca.estat != FETA:
+        if e.tasca.estat not in estats:
             continue
         if not sense_data and e.tasca.quan is None and not e.tasca.dates_dolentes:
             continue
@@ -253,15 +257,17 @@ def filtra(entrades: Iterable[Entrada], quines: str = PENDENTS, text: str = "",
 
 
 def agrupa(entrades: Iterable[Entrada], per: str, avui: date) -> list[tuple[object, list[Entrada]]]:
-    """(clau del grup, tasques), sense grups buits. Per data i per prioritat, dins de cada grup
+    """(clau del grup, tasques), sense grups buits. Per data, per prioritat i per estat, dins de cada grup
     van per data (les que no en tenen, al final) i per prioritat; per document, en l'ordre del
-    text. La clau és un de `GRUPS_DATA`, una prioritat o el document."""
+    text. La clau és un de `GRUPS_DATA`, una prioritat, un estat o el document."""
     grups: dict[object, list[Entrada]] = {}
     for e in entrades:
         if per == PER_DATA:
             clau = grup_de_data(e.tasca, avui)
         elif per == PER_PRIORITAT:
             clau = e.tasca.prioritat
+        elif per == PER_ESTAT:
+            clau = e.tasca.estat
         else:
             clau = e.font
         grups.setdefault(clau, []).append(e)
@@ -269,7 +275,7 @@ def agrupa(entrades: Iterable[Entrada], per: str, avui: date) -> list[tuple[obje
         return list(grups.items())
     for llista in grups.values():
         llista.sort(key=lambda e: (e.tasca.quan or date.max, e.tasca.prioritat))
-    ordre = GRUPS_DATA if per == PER_DATA else range(MINIMA + 1)
+    ordre = {PER_DATA: GRUPS_DATA, PER_ESTAT: ORDRE_ESTATS}.get(per, range(MINIMA + 1))
     return [(clau, grups[clau]) for clau in ordre if clau in grups]
 
 

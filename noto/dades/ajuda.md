@@ -244,8 +244,10 @@ obre la mateixa llista sense el `;` i, sobre una data que ja hi és, serveix per
 
 *Projecte → Recerca → Tasques…* (Ctrl+Alt+X) les mostra al lateral dret, del projecte i del
 vault. La llista de dalt tria d'on són: del projecte, del vault, de tots dos o d'una carpeta
-del vault (*A la carpeta…*), amb les subcarpetes. Les dues llistes de sota el filtre trien si es veuen les pendents, les fetes o totes, i si
-van per data (les endarrerides primer), per prioritat o per document. La data que compta és el
+del vault (*A la carpeta…*), amb les subcarpetes. Les dues llistes de sota el filtre trien si es veuen les pendents, només les
+començades o les que són per fer, les fetes o totes, i si van per data (les endarrerides primer),
+per prioritat, per estat o per document. Les pendents són les que són per fer i les començades,
+que porten un ◐ al davant; les cancel·lades només es veuen amb *Totes*. La data que compta és el
 venciment o, si no n'hi ha, el dia programat (⏳). Un clic porta l'editor a la tasca; el doble
 clic o Retorn hi van. Desmarca *Tasques sense data* per amagar les que no tenen ni venciment ni dia
 programat. La carpeta i aquesta casella es recorden per a cada projecte. Amb el ratolí a sobre se'n veuen el document i totes les dates. 
@@ -275,14 +277,15 @@ projecte.
 
 | Instrucció | Què fa |
 |---|---|
-| `not done`, `done` | les pendents, les acabades |
+| `not done`, `done` | les pendents (també les començades), les acabades (també les cancel·lades) |
+| `status.type is IN_PROGRESS` | només les començades, `- [/]`; `TODO`, les que són per fer; `DONE`, les fetes; `CANCELLED`, les cancel·lades |
 | `due before 2027-01-15`, `due this week`, `due today` | pel venciment (també `scheduled`, `starts`, `done`) |
 | `no due date`, `has due date` | sense venciment, o amb |
 | `priority is high`, `priority above none` | per la prioritat |
 | `path includes Fonts`, `tags include #arxiu`, `description includes carta` | pel lloc, l'etiqueta o el text |
 | `(due today) OR (priority is high)` | combinades amb `AND`, `OR` i `NOT`, cada una entre parèntesis |
 | `sort by due`, `sort by priority reverse` | l'ordre |
-| `group by filename`, `group by due`, `group by priority` | en grups |
+| `group by filename`, `group by due`, `group by priority`, `group by status.type` | en grups |
 | `limit 20`, `hide backlink`, `hide due date` | quantes, i quines columnes no es veuen |
 
 Si una línia no s'entén, la lectura ho diu i no fa la llista.

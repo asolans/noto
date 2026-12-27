@@ -360,11 +360,8 @@ def urgencia(t: Tasca, avui: date) -> float:
         t.prioritat, 0.0)
 
 
-_ORDRE_ESTATS = (tq.COMENCADA, tq.PER_FER, tq.FETA, tq.CANCELADA)
 _RE_ORDENA = re.compile(r"sort by (\S+)(?: (\d+))?( reverse)?", re.I)
 _RE_AGRUPA = re.compile(r"group by (\S+)( reverse)?", re.I)
-NOMS_ESTATS = {tq.COMENCADA: N_("Començades"), tq.PER_FER: N_("Per fer"), tq.FETA: N_("Fetes"),
-               tq.CANCELADA: N_("Cancel·lades")}
 _SENSE_DATA = {"due": N_("Sense venciment"), "scheduled": N_("Sense programar"), "start": N_("Sense data d'inici"),
                "created": N_("Sense data de creació"), "done": N_("Sense data d'acabament"),
                "cancelled": N_("Sense data de cancel·lació"), "happens": N_("Sense data")}
@@ -385,7 +382,7 @@ def _ordre(camp: str, n: int | None, avui: date) -> Callable[[_Fila], object] | 
     return {
         "happens": _clau_happens,
         "status": lambda f: not f.tasca.oberta,
-        "status.type": lambda f: _ORDRE_ESTATS.index(f.tasca.estat),
+        "status.type": lambda f: tq.ORDRE_ESTATS.index(f.tasca.estat),
         "priority": lambda f: f.tasca.prioritat,
         "urgency": lambda f: -urgencia(f.tasca, avui),
         "description": lambda f: _natural(f.tasca.visible),
@@ -414,7 +411,7 @@ def _grup(camp: str, avui: date) -> Grup | None:
     return {
         "priority": lambda f: [(f.tasca.prioritat, _(tq.NOMS_PRIORITATS[f.tasca.prioritat]))],
         "status": lambda f: [(not f.tasca.oberta, _("Pendents") if f.tasca.oberta else _("Acabades"))],
-        "status.type": lambda f: [(_ORDRE_ESTATS.index(f.tasca.estat), _(NOMS_ESTATS[f.tasca.estat]))],
+        "status.type": lambda f: [(tq.ORDRE_ESTATS.index(f.tasca.estat), _(tq.NOMS_ESTATS[f.tasca.estat]))],
         "recurring": lambda f: [(not f.tasca.repeticio, _("Es repeteixen") if f.tasca.repeticio
                                  else _("No es repeteixen"))],
         "urgency": lambda f: [(-round(u := urgencia(f.tasca, avui), 2), f"{u:.2f}")],

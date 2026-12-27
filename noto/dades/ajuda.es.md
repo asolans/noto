@@ -252,8 +252,10 @@ los días: elige uno o escribe `mañana`, `lunes`, `3` (dentro de 3 días, seman
 
 *Proyecto → Investigación → Tareas…* (Ctrl+Alt+X) las muestra en el lateral derecho, del proyecto y
 del vault. La lista de arriba elige de dónde son: del proyecto, del vault, de los dos o de una
-carpeta del vault (*En la carpeta…*), con las subcarpetas. Las dos listas de debajo del filtro eligen si se ven las pendientes, las hechas o
-todas, y si van por fecha (las atrasadas primero), por prioridad o por documento. La fecha que
+carpeta del vault (*En la carpeta…*), con las subcarpetas. Las dos listas de debajo del filtro eligen si se ven las
+pendientes, solo las empezadas o las que están por hacer, las hechas o todas, y si van por fecha
+(las atrasadas primero), por prioridad, por estado o por documento. Las pendientes son las que
+están por hacer y las empezadas, que llevan un ◐ delante; las canceladas solo se ven con *Todas*. La fecha que
 cuenta es el vencimiento o, si no hay, el día programado (⏳). Un clic lleva el editor a la tarea;
 el doble clic o Intro van a ella. Desmarca *Tareas sin fecha* para ocultar las que no tienen ni
 vencimiento ni día programado. La carpeta y esta casilla se recuerdan para cada proyecto. Con el ratón encima se ven el documento y todas las fechas. 
@@ -283,14 +285,15 @@ del proyecto.
 
 | Instrucción | Qué hace |
 |---|---|
-| `not done`, `done` | las pendientes, las terminadas |
+| `not done`, `done` | las pendientes (también las empezadas), las terminadas (también las canceladas) |
+| `status.type is IN_PROGRESS` | solo las empezadas, `- [/]`; `TODO`, las que están por hacer; `DONE`, las hechas; `CANCELLED`, las canceladas |
 | `due before 2027-01-15`, `due this week`, `due today` | por el vencimiento (también `scheduled`, `starts`, `done`) |
 | `no due date`, `has due date` | sin vencimiento, o con |
 | `priority is high`, `priority above none` | por la prioridad |
 | `path includes Fuentes`, `tags include #archivo`, `description includes carta` | por el lugar, la etiqueta o el texto |
 | `(due today) OR (priority is high)` | combinadas con `AND`, `OR` y `NOT`, cada una entre paréntesis |
 | `sort by due`, `sort by priority reverse` | el orden |
-| `group by filename`, `group by due`, `group by priority` | en grupos |
+| `group by filename`, `group by due`, `group by priority`, `group by status.type` | en grupos |
 | `limit 20`, `hide backlink`, `hide due date` | cuántas, y qué columnas no se ven |
 
 Si una línea no se entiende, la lectura lo dice y no hace la lista.

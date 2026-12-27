@@ -567,22 +567,6 @@ msgid "No s'entén «{}»"
 msgstr "No se entiende «{}»"
 
 #: noto/nucli/consulta_tasques.py
-msgid "Començades"
-msgstr "Empezadas"
-
-#: noto/nucli/consulta_tasques.py noto/nucli/tasques_lectura.py
-msgid "Per fer"
-msgstr "Por hacer"
-
-#: noto/nucli/consulta_tasques.py noto/ui/tasques.py
-msgid "Fetes"
-msgstr "Hechas"
-
-#: noto/nucli/consulta_tasques.py
-msgid "Cancel·lades"
-msgstr "Canceladas"
-
-#: noto/nucli/consulta_tasques.py
 msgid "Sense venciment"
 msgstr "Sin vencimiento"
 
@@ -1041,6 +1025,22 @@ msgstr "mañana"
 #: noto/nucli/suggeriments_tasca.py
 msgid "demà passat"
 msgstr "pasado mañana"
+
+#: noto/nucli/tasques.py
+msgid "Començades"
+msgstr "Empezadas"
+
+#: noto/nucli/tasques.py noto/nucli/tasques_lectura.py
+msgid "Per fer"
+msgstr "Por hacer"
+
+#: noto/nucli/tasques.py noto/ui/tasques.py
+msgid "Fetes"
+msgstr "Hechas"
+
+#: noto/nucli/tasques.py
+msgid "Cancel·lades"
+msgstr "Canceladas"
 
 #: noto/nucli/tasques.py
 msgid "Prioritat màxima"
@@ -6819,6 +6819,10 @@ msgstr "Por fecha"
 #: noto/ui/tasques.py
 msgid "Per prioritat"
 msgstr "Por prioridad"
+
+#: noto/ui/tasques.py
+msgid "Per estat"
+msgstr "Por estado"
 
 #: noto/ui/tasques.py
 msgid "Per document"
