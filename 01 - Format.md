@@ -680,13 +680,16 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
 - **`seccio`, `pagina` i `capitol`** hi eren fins al 2026-12-24. Les idees d'abans no es toquen; una plantilla del projecte que encara els tingui els deixa buits.
 - **`utilitzada`**: es canvia a mà, com qualsevol metadada. Com el `tancat` de Fàbula, només `si` vol dir que sí.
 
-## 21. Composició
+## 21. Composicions
 
-Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura la composició* (`restaura_composicio`, Ctrl+Alt+J), també a la barra d'eines: per anar d'un document a un altre i tornar de pressa a una manera de treballar.
+Visualitza → Composició, també a la barra d'eines: per anar d'un document a un altre i tornar de pressa a una manera de treballar. N'hi pot haver diverses, amb nom (*Tasques*, *Tauler d'encàrrecs*).
 
-- **Què es desa**: el document obert a l'editor (un capítol, una fitxa o una nota del vault), amb el cursor i el primer caràcter que es veia; el panell de consulta (el document, si es veu i on s'és: el primer caràcter que es veia d'un text o d'un EPUB, o la pàgina, la part de la pàgina i el zoom d'un PDF o una imatge); les mides dels divisors (els laterals, l'editor i el panell) i on és el panell (a un costat o a sota, abans o després de l'editor).
-- **On**: a `posicions.json` (la carpeta de dades de Noto, no el projecte, P3), una per projecte; desar-ne una altra la substitueix. Si es mou o es canvia el nom d'un fitxer del vault (§19), la composició el segueix.
-- **Restaurar-la** obre el document (el d'abans es desa, com sempre), hi posa el cursor i el desplaçament, torna a posar el panell com era (també amagat, si ho era) i les mides. El que ja no hi és es deixa com està, i la barra d'estat ho diu.
+- **La darrera utilitzada** (l'última que s'ha desat o restaurat) és la de *Restaura la composició* (`restaura_composicio`, Ctrl+Alt+J), el botó de la barra, i la de *Desa la composició* (`desa_composicio`, Ctrl+Alt+K), que hi desa els canvis sense preguntar. Si encara no n'hi ha cap, desar-la en demana el nom.
+- **La llista** (la fletxa del botó, *Composicions desades* al menú i, pel nom, la paleta d'ordres) torna a la que es tria, que passa a ser la darrera. Des d'aquí també se'n canvia el nom i se suprimeixen (es pregunta abans). Si se suprimeix la darrera utilitzada, ho passa a ser l'última de la llista.
+- **Una de nova**: *Desa la composició com a…* (`desa_composicio_com`). Els noms són com els de les consultes desades (§16 bis): no distingeixen majúscules i, amb `/`, porten la secció. Si ja n'hi ha una que es diu igual, es pregunta si se substitueix.
+- **Què es desa**: el document obert a l'editor (un capítol, una fitxa o una nota del vault), amb el cursor i el primer caràcter que es veia; el panell de consulta (el document, si es veu i on s'és: el primer caràcter que es veia d'un text o d'un EPUB, o la pàgina, la part de la pàgina i el zoom d'un PDF o una imatge); què hi ha al centre (l'editor, l'outliner o la taula de resultats, amb la consulta, les columnes i l'ordre); de cada lateral, quin panell hi ha i si es veu; les mides dels divisors (els laterals, l'editor i el panell) i on és el panell (a un costat o a sota, abans o després de l'editor). Les opcions de dins dels panells (l'àmbit de les tasques, per exemple) no en són part.
+- **On**: a `posicions.json` (la carpeta de dades de Noto, no el projecte, P3), per projecte: `composicions` i `composicio_actual`. La d'abans, única i sense nom (`composicio`, fins a la 0.24.0), es conserva amb el nom *Composició*. Si es mou o es canvia el nom d'un fitxer o una carpeta del vault (§19), les composicions el segueixen.
+- **Restaurar-la** obre el document (el d'abans es desa, com sempre), hi posa el cursor i el desplaçament, torna a posar els panells com eren (també amagats, si ho eren) i les mides. El que ja no hi és es deixa com està, i la barra d'estat ho diu. En mode recerca no mostra ni l'outliner ni els panells literaris.
 
 ## 22. Portar la recerca al projecte
 

@@ -20,6 +20,12 @@ from ..nucli import cerca_projecte as cp
 MIDA_ESTRELLA = 1.4  # de la lletra de la interfície
 
 
+def buida_menu(menu: QMenu) -> None:
+    menu.clear()
+    for s in menu.findChildren(QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
+        s.deleteLater()  # `clear` no treu els submenús
+
+
 class BotoDesades(QToolButton):
     """La ★, a l'esquerra de la consulta. `omple` omple el menú cada cop que s'obre."""
 
@@ -39,9 +45,7 @@ class BotoDesades(QToolButton):
     def buida(self) -> QMenu:
         """El menú, buit i amb els colors del tema d'ara."""
         m = self.menu_desades
-        m.clear()
-        for s in m.findChildren(QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
-            s.deleteLater()  # `clear` no treu els submenús
+        buida_menu(m)
         # Amb un marc del color de la selecció i files altes, es distingeix del que hi ha a sota.
         m.setStyleSheet(estil_menu(self.palette()))
         return m
@@ -92,8 +96,8 @@ def estil_menu(pal: QPalette) -> str:
 
 
 def omple_arbre(menu: QMenu, desades: list, tria: Callable[[object], object],
-                consell: Callable[[object], str]) -> None:
-    """Posa les desades al menú, amb un submenú per secció."""
+                consell: Callable[[object], str], marcada: str | None = None) -> None:
+    """Posa les desades al menú, amb un submenú per secció. La que es diu `marcada`, amb la marca."""
     def posa(m: QMenu, seccio: cp.Seccio) -> None:
         for s in seccio.seccions:
             sub = m.addMenu(icones.icona("carpetes", menu.palette().color(QPalette.ColorRole.Text)),
@@ -101,7 +105,11 @@ def omple_arbre(menu: QMenu, desades: list, tria: Callable[[object], object],
             sub.setToolTipsVisible(True)
             posa(sub, s)
         for nom, d in seccio.desades:
-            m.addAction(nom.replace("&", "&&"), lambda d=d: tria(d)).setToolTip(consell(d))
+            a = m.addAction(nom.replace("&", "&&"), lambda d=d: tria(d))
+            a.setToolTip(consell(d))
+            if marcada is not None and d.nom.casefold() == marcada.casefold():
+                a.setCheckable(True)
+                a.setChecked(True)
     posa(menu, cp.arbre_desades(desades))
 
 

@@ -23,11 +23,16 @@ guarden amb la clau del vault (`element.arrel`); el projecte només apunta, amb
 veia. De cada PDF o imatge es recorda la pàgina (0, la primera), on era dins de la
 pàgina (fracció de l'alçada) i el zoom (null: ajusta a l'amplada).
 
-`composicio` és la que l'usuari ha desat (Visualitza → *Desa la composició*) per tornar-hi:
+`composicions` són les que l'usuari ha desat (Visualitza → Composició) per tornar-hi, una llista
+de diccionaris amb `nom`, i `composicio_actual`, el nom de la darrera que s'ha fet servir (desat
+o restaurat). Fins a la 0.24.0 n'hi havia una de sola, `composicio`, sense nom: es llegeix com la
+primera de la llista, i s'hi passa en desar-ne cap canvi. De cadascuna:
 el document obert (`document`, amb `relatiu` i `vault`, i `cursor` i `dalt`, el primer
 caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pagina`, `dins` i
 `zoom` si és un PDF o una imatge), les mides dels divisors (`divisor`, `centre`) i on és el
-panell (`consulta_a_sota`, `consulta_primer`). Noto només hi comprova els tipus que fa servir.
+panell (`consulta_a_sota`, `consulta_primer`), els laterals (`esquerra` i `dret`, amb `panell` i
+`visible`) i què hi ha al centre (`vista`: `editor`, `outliner` o `taula`; amb la taula, `taula`,
+com una de desada). Noto només hi comprova els tipus que fa servir.
 
 `mode_recerca` (només si és cert) diu que el projecte s'obre amb la part literària amagada.
 `tasques` són les opcions del panell de tasques que no són les de partida: `ambit` (`vault`, `tot`
@@ -48,13 +53,23 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
+from ..i18n import _
 from ..nucli import fitxer
+from ..nucli.cerca_projecte import desa_consulta, nom_desada, suprimeix_consulta
 from ..nucli.taula import PREFIX_CARPETA, carpeta_de
 
 MAX_PROJECTES = 50
 MAX_FITXERS = 500
+
+
+@dataclass
+class Composicio:
+    """Una composició desada: el nom (amb seccions, com el de les consultes) i què s'hi recorda."""
+    nom: str
+    dades: dict
 
 
 class Posicions:
@@ -199,13 +214,62 @@ class Posicions:
             p.pop("tasques", None)
         self._desa()
 
-    def composicio(self, projecte) -> dict | None:
-        d = self._projecte(projecte).get("composicio")
-        return d if isinstance(d, dict) else None
+    def composicions(self, projecte) -> list[Composicio]:
+        """Les composicions desades, en l'ordre en què es van crear, sense noms repetits."""
+        p = self._projecte(projecte)
+        resultat: dict[str, Composicio] = {}
+        totes = p.get("composicions")
+        if isinstance(p.get("composicio"), dict):  # la d'abans, que era única i sense nom
+            totes = [{**p["composicio"], "nom": _("Composició")}, *(totes if isinstance(totes, list) else [])]
+        for d in totes if isinstance(totes, list) else []:
+            nom = nom_desada(d["nom"]) if isinstance(d, dict) and isinstance(d.get("nom"), str) else ""
+            if nom:
+                resultat.setdefault(nom.casefold(), Composicio(nom, {k: v for k, v in d.items() if k != "nom"}))
+        return list(resultat.values())
 
-    def recorda_composicio(self, projecte, dades: dict) -> None:
-        self._per_escriure(projecte)["composicio"] = dades
+    def composicio(self, projecte, nom: str | None = None) -> Composicio | None:
+        """La que es diu `nom` o, sense, la darrera que s'ha fet servir."""
+        totes = self.composicions(projecte)
+        actual = self._projecte(projecte).get("composicio_actual") if nom is None else nom
+        trobada = next((c for c in totes if isinstance(actual, str) and c.nom.casefold() == actual.casefold()), None)
+        return trobada or (totes[-1] if totes and nom is None else None)
+
+    def _recorda_composicions(self, projecte, totes: list[Composicio], actual: str | None) -> None:
+        p = self._per_escriure(projecte)
+        for clau in ("composicio", "composicions", "composicio_actual"):
+            p.pop(clau, None)
+        if totes:
+            p["composicions"] = [{"nom": c.nom, **c.dades} for c in totes]
+            if actual is not None:
+                p["composicio_actual"] = actual
         self._desa()
+
+    def recorda_composicio(self, projecte, nom: str, dades: dict) -> None:
+        """Desa la composició `nom` (si ja hi és, la substitueix al seu lloc), que és la darrera."""
+        self._recorda_composicions(projecte, desa_consulta(self.composicions(projecte), Composicio(nom, dades)), nom)
+
+    def tria_composicio(self, projecte, nom: str) -> None:
+        """`nom` és la darrera que s'ha fet servir."""
+        if self._projecte(projecte).get("composicio_actual") != nom:
+            self._recorda_composicions(projecte, self.composicions(projecte), nom)
+
+    def canvia_nom_composicio(self, projecte, vell: str, nou: str) -> None:
+        """Si n'hi ha una altra que es diu `nou`, la substitueix."""
+        era = self.composicio(projecte)
+        totes = [c for c in self.composicions(projecte)
+                 if c.nom.casefold() == vell.casefold() or c.nom.casefold() != nou.casefold()]
+        for c in totes:
+            if c.nom.casefold() == vell.casefold():
+                c.nom = nou
+        actual = era.nom if era is not None else None
+        if actual is not None and actual.casefold() == vell.casefold():
+            actual = nou
+        self._recorda_composicions(projecte, totes, actual)
+
+    def suprimeix_composicio(self, projecte, nom: str) -> None:
+        era = self.composicio(projecte)
+        self._recorda_composicions(projecte, suprimeix_consulta(self.composicions(projecte), nom),
+                                   era.nom if era is not None and era.nom.casefold() != nom.casefold() else None)
 
     def exclosos_compilacio(self, projecte) -> set[str]:
         """Els `id:` dels capítols que no es van triar en compilar (els nous hi van)."""
@@ -322,12 +386,14 @@ class Posicions:
         q = self._projecte(projecte) if projecte is not None and str(projecte) != str(arrel) else {}
         if isinstance(q.get("darrer_vault"), str) and trasllada(q["darrer_vault"]) != q["darrer_vault"]:
             q["darrer_vault"], canviat = trasllada(q["darrer_vault"]), True
-        composicio = q.get("composicio") if isinstance(q.get("composicio"), dict) else {}
-        for c in (q.get("consulta"), composicio.get("document"), composicio.get("consulta")):
+        composicions = [c for c in (q.get("composicio"), *(q["composicions"] if isinstance(q.get("composicions"), list)
+                                                           else [])) if isinstance(c, dict)]
+        for c in (q.get("consulta"), *(c.get(clau) for c in composicions for clau in ("document", "consulta"))):
             if isinstance(c, dict) and c.get("vault") is True and isinstance(c.get("relatiu"), str) \
                     and trasllada(c["relatiu"]) != c["relatiu"]:
                 c["relatiu"], canviat = trasllada(c["relatiu"]), True
-        for t in self.taules(projecte) if projecte is not None else []:  # les que cerquen en una carpeta
+        # Les taules que cerquen en una carpeta, també les de les composicions.
+        for t in [*self.taules(projecte), *(c.get("taula") for c in composicions)] if projecte is not None else []:
             carpeta = carpeta_de(t["ambit"]) if isinstance(t, dict) and isinstance(t.get("ambit"), str) else None
             if carpeta is not None and trasllada(carpeta) != carpeta:
                 t["ambit"], canviat = PREFIX_CARPETA + trasllada(carpeta), True

@@ -747,6 +747,23 @@ web, una nota o un capítulo: la ventana ya lleva la cita y la fuente, y la idea
 el grupo *Ideas* del proyecto sin abrirse, para que puedas seguir leyendo. La fuente es un enlace
 al lugar exacto (la página, el capítulo o el apartado): Ctrl+clic, en la ficha de la idea, vuelve a él.
 
+### Composiciones
+
+Una composición es una forma de tener la ventana: el documento abierto y el del panel de
+consulta (y dónde estás en cada uno), el panel de cada lateral, los tamaños y si en el centro
+está el editor, el outliner o la tabla de resultados. Puedes tener tantas como quieras, cada
+una con su nombre (*Tareas*, *Tablero de encargos*…), y cada proyecto tiene las suyas.
+
+- *Ver → Composición → Guardar la composición como…* crea una y pide el nombre. Con
+  `Sección/Nombre`, la lista la agrupa en un submenú.
+- El botón *Restaurar la composición* de la barra de herramientas (Ctrl+Alt+J) vuelve a la
+  última que has usado. La flecha de al lado abre la lista, para elegir otra, cambiarle el
+  nombre o eliminarla.
+- *Guardar la composición* (Ctrl+Alt+K) guarda los cambios en la última que has usado, sin
+  preguntar. La ayuda emergente del botón dice cuál es.
+
+También salen en la paleta de órdenes, por el nombre.
+
 ## Investigación: el vault de Obsidian
 
 En *Proyecto → Vault de investigación…* se elige una carpeta de cualquier lugar del

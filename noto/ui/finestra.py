@@ -134,7 +134,8 @@ from .tira_taula import TiraTaula
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
 from .pi import LliuramentPi, espera_la_pi
-from .posicions import Posicions
+from .desades import buida_menu, demana_nom, omple_arbre
+from .posicions import Composicio, Posicions
 from .vault_nou import DialegVaultNou
 from .vaults import Vaults
 from .barra import AccioDeBarra, BARRA_PER_DEFECTE, accions_de, nom_icona, nom_net, parteix
@@ -243,10 +244,10 @@ ESTIL_GRUP_BARRA = (
 )
 # El consell de cada botó: què fa (el títol és el text del menú, i la drecera s'hi afegeix).
 CONSELLS_BARRA = {
-    "desa_composicio": N_("Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i "
-                         "les mides dels panells"),
-    "restaura_composicio": N_("Torna a la composició desada: el document i el panell de consulta, on eres, i les "
-                             "mides dels panells"),
+    "desa_composicio": N_("Desa com ho tens ara (els documents, on ets, els panells i les mides) a la darrera "
+                         "composició que has fet servir"),
+    "restaura_composicio": N_("Torna a la darrera composició que has fet servir; la fletxa obre la llista per "
+                             "triar-ne una altra"),
     "corrector": N_("Activa o desactiva la correcció ortogràfica mentre s'escriu"),
     "tria_idioma": N_("Tria la llengua del corrector, per al document obert o per a tot el projecte"),
     "arbre": N_("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
@@ -1063,7 +1064,12 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.canvia.connect(self._alinea_consulta)
         self._actualitza_obre_consulta()
         accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio)
-        accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], self.restaura_composicio)
+        accio("desa_composicio_com", _("Desa la composició co&m a…"), [], self.desa_composicio_com)
+        accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], lambda: self.restaura_composicio())
+        # També a la fletxa del botó de la barra d'eines.
+        self.m_composicions = QMenu(_("Composicions &desades"), self)
+        self.m_composicions.setToolTipsVisible(True)
+        self.m_composicions.aboutToShow.connect(self._omple_menu_composicions)
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
             lambda v: self._canvia_preferencia("maquina_escriure", v), checkable=True,
@@ -1119,7 +1125,7 @@ class FinestraPrincipal(QMainWindow):
         menus.omple({"fitxer": fitxer, "edita": edita, "marques": marques, "projecte": projecte,
                      "visualitza": vista, "ves": ves, "ajuda": ajuda}, self.accions,
                     {"recents": self.m_recents, "preferits": self.m_preferits, "plantilles": self.m_plantilles,
-                     "aplica_plantilla": self.m_aplica_plantilla})
+                     "aplica_plantilla": self.m_aplica_plantilla, "composicions": self.m_composicions})
         self._grup_tema = grup_tema
         self.m_temes = next(m for m in submenus(self.menuBar()).values() if self.accions["edita_temes"] in m.actions())
         self.m_temes.insertActions(self.accions["edita_temes"], list(self.accions_tema.values()))
@@ -1226,6 +1232,9 @@ class FinestraPrincipal(QMainWindow):
         for id_, pila in (("enrere", self._enrere), ("endavant", self._endavant)):
             if (boto := self.botons_barra.get(id_)) is not None:
                 self._menu_historial(boto, pila, id_ == "enrere")
+        if (boto := self.botons_barra.get("restaura_composicio")) is not None:
+            boto.setMenu(self.m_composicions)
+            boto.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self._actualitza_historial()
         self._pinta_icones()
         self._mode_a_la_barra()
@@ -1308,6 +1317,9 @@ class FinestraPrincipal(QMainWindow):
             consell = f"<b>{html.escape(text)}</b>"
             if drecera:
                 consell += f"&nbsp;&nbsp;<span style='opacity:.7'>{html.escape(drecera)}</span>"
+            if a.objectName() in ("desa_composicio", "restaura_composicio") and self.projecte is not None \
+                    and (c := self.posicions.composicio(self.projecte.arrel)) is not None:
+                consell += f"<br>«{html.escape(cp.nom_visible_desada(c.nom))}»"
             if a.objectName() in CONSELLS_BARRA:
                 consell += f"<br>{html.escape(_(CONSELLS_BARRA[a.objectName()]))}"
             boto.defaultAction().setToolTip(consell)
@@ -1351,6 +1363,13 @@ class FinestraPrincipal(QMainWindow):
                 tecla = a.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
                 entrades.append(Entrada(titol, " · ".join(x for x in (tecla, nom_menu) if x), a.trigger))
         return entrades
+
+    def _entrades_composicions(self) -> list[Entrada]:
+        if self.projecte is None:
+            return []
+        return [Entrada(_("Composició «{}»").format(cp.nom_visible_desada(c.nom)), "",
+                        lambda nom=c.nom: self.restaura_composicio(nom))
+                for c in self.posicions.composicions(self.projecte.arrel)]
 
     def _entrades_projectes(self) -> list[Entrada]:
         """Els projectes preferits i recents, a la paleta d'ordres (P9)."""
@@ -1424,7 +1443,7 @@ class FinestraPrincipal(QMainWindow):
             entrades = self._entrades_documents()
             titol, guia = _("Ves a un document"), _("Capítol, escena, fitxa o nota…")
         else:
-            entrades = self._entrades_accions() + self._entrades_projectes()
+            entrades = self._entrades_accions() + self._entrades_composicions() + self._entrades_projectes()
             titol, guia = _("Paleta d'ordres"), _("Ordre o projecte…")
         paleta = Paleta(entrades, guia, titol, self)
         paleta.open()
@@ -3167,12 +3186,95 @@ class FinestraPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ composició
 
+    def _omple_menu_composicions(self) -> None:
+        """Les composicions desades (la darrera que s'ha fet servir, marcada) i què s'hi pot fer."""
+        m = self.m_composicions
+        buida_menu(m)
+        totes = self.posicions.composicions(self.projecte.arrel) if self.projecte is not None else []
+        if totes:
+            omple_arbre(m, totes, lambda c: self.restaura_composicio(c.nom), self._consell_composicio,
+                        self.posicions.composicio(self.projecte.arrel).nom)
+        else:
+            m.addAction(_("Encara no n'hi ha cap")).setEnabled(False)
+        m.addSeparator()
+        for id_ in ("desa_composicio", "desa_composicio_com"):
+            m.addAction(self.accions[id_])
+        if totes:
+            m.addSeparator()
+            omple_arbre(m.addMenu(_("Canvia el nom")), totes, lambda c: self.canvia_nom_composicio(c.nom),
+                        self._consell_composicio)
+            omple_arbre(m.addMenu(_("Suprimeix")), totes, lambda c: self.suprimeix_composicio(c.nom),
+                        self._consell_composicio)
+
+    @staticmethod
+    def _consell_composicio(c: Composicio) -> str:
+        """Els documents que hi ha."""
+        return "\n".join(d["relatiu"] for d in (c.dades.get("document"), c.dades.get("consulta"))
+                         if isinstance(d, dict) and isinstance(d.get("relatiu"), str))
+
     def desa_composicio(self) -> dict | None:
-        """Visualitza → Desa la composició: el document obert, el panell de consulta (amb on
-        s'és a cadascun) i les mides dels panells, per tornar-hi amb `restaura_composicio`
-        després d'anar per altres documents. Una per projecte, a `posicions.json`."""
+        """Visualitza → Desa la composició: com està tot ara, a la darrera composició que s'ha fet
+        servir. Si encara no n'hi ha cap, en demana el nom."""
         if self.projecte is None:
             return None
+        actual = self.posicions.composicio(self.projecte.arrel)
+        return self._desa_composicio(actual.nom) if actual is not None else self.desa_composicio_com()
+
+    def desa_composicio_com(self) -> dict | None:
+        """Visualitza → Desa la composició com a…: amb un altre nom."""
+        if self.projecte is None:
+            return None
+        nom = cp.nom_desada(self.demana_nom_composicio(
+            _("Desa la composició"), cp.nom_proposat(self.element.titol) if self.element is not None else "") or "")
+        if not nom:
+            return None
+        if self.posicions.composicio(self.projecte.arrel, nom) is not None \
+                and not self.pregunta_sobreescriu_composicio(nom):
+            return None
+        return self._desa_composicio(nom)
+
+    def _desa_composicio(self, nom: str) -> dict:
+        dades = self._composicio_d_ara()
+        self.posicions.recorda_composicio(self.projecte.arrel, nom, dades)
+        self._actualitza_consells()
+        self.statusBar().showMessage(_("S'ha desat la composició «{}».").format(cp.nom_visible_desada(nom)), 6000)
+        return dades
+
+    def canvia_nom_composicio(self, vell: str) -> bool:
+        nou = cp.nom_desada(self.demana_nom_composicio(_("Canvia el nom de la composició"), vell) or "")
+        if not nou or nou == vell:
+            return False
+        if nou.casefold() != vell.casefold() and self.posicions.composicio(self.projecte.arrel, nou) is not None \
+                and not self.pregunta_sobreescriu_composicio(nou):
+            return False
+        self.posicions.canvia_nom_composicio(self.projecte.arrel, vell, nou)
+        self._actualitza_consells()
+        return True
+
+    def suprimeix_composicio(self, nom: str) -> bool:
+        if not self.pregunta_suprimeix_composicio(nom):
+            return False
+        self.posicions.suprimeix_composicio(self.projecte.arrel, nom)
+        self._actualitza_consells()
+        return True
+
+    def demana_nom_composicio(self, titol: str, proposta: str) -> str | None:
+        return demana_nom(self, titol, _("Nom de la composició:"), proposta,
+                          self.posicions.composicions(self.projecte.arrel))
+
+    def pregunta_sobreescriu_composicio(self, nom: str) -> bool:
+        return QMessageBox.question(self, _("Desa la composició"),
+                                    _("Ja hi ha una composició «{}». Vols substituir-la?").format(nom)) \
+            == QMessageBox.StandardButton.Yes
+
+    def pregunta_suprimeix_composicio(self, nom: str) -> bool:
+        return QMessageBox.question(self, _("Suprimeix la composició"),
+                                    _("Vols suprimir la composició desada «{}»?").format(nom)) \
+            == QMessageBox.StandardButton.Yes
+
+    def _composicio_d_ara(self) -> dict:
+        """El document obert i el panell de consulta (amb on s'és a cadascun), què hi ha al centre,
+        els laterals i les mides."""
         document = self._referencia(self.element)
         if document is not None:
             document["cursor"] = self.editor.textCursor().position()
@@ -3183,21 +3285,24 @@ class FinestraPrincipal(QMainWindow):
             consulta["zoom"] = self.consulta.zoom_fitxer()
         dades = {"document": document, "consulta": consulta, "divisor": self.divisor.sizes(),
                  "centre": self.centre.sizes(), "consulta_a_sota": self.a_consulta_a_sota.isChecked(),
-                 "consulta_primer": self.consulta_primer()}
-        self.posicions.recorda_composicio(self.projecte.arrel, dades)
-        self.statusBar().showMessage(_("S'ha desat la composició: la recupera Visualitza → Restaura la composició."),
-                                     6000)
+                 "consulta_primer": self.consulta_primer(),
+                 "vista": "outliner" if self.outliner_visible() else "taula" if self.taula_visible() else "editor"}
+        if self.taula_visible():
+            dades["taula"] = self.taula.actual(self.taula.nom_desada).a_dict()
+        for clau, (accio_, _clau, giny) in zip(("esquerra", "dret"), self._laterals()):
+            dades[clau] = {"panell": giny.actual(), "visible": accio_.isChecked()}
         return dades
 
-    def restaura_composicio(self) -> bool:
-        """Visualitza → Restaura la composició: torna a la que es va desar (`desa_composicio`).
-        El que ja no hi és es deixa com està."""
+    def restaura_composicio(self, nom: str | None = None) -> bool:
+        """Visualitza → Restaura la composició: torna a la que es diu `nom` o, sense, a la darrera
+        que s'ha fet servir. El que ja no hi és es deixa com està."""
         if self.projecte is None:
             return False
-        d = self.posicions.composicio(self.projecte.arrel)
-        if d is None:
+        composicio = self.posicions.composicio(self.projecte.arrel, nom)
+        if composicio is None:
             self.statusBar().showMessage(_("Encara no s'ha desat cap composició en aquest projecte."), 6000)
             return False
+        d = composicio.dades
         # On és el panell, abans de les mides.
         if isinstance(d.get("consulta_a_sota"), bool) and d["consulta_a_sota"] != self.a_consulta_a_sota.isChecked():
             self.a_consulta_a_sota.setChecked(d["consulta_a_sota"])
@@ -3214,6 +3319,9 @@ class FinestraPrincipal(QMainWindow):
             self._posa_cursor(self.editor, document.get("dalt"), document.get("cursor"))
         elif isinstance(document, dict):
             falten.append(document.get("relatiu", ""))
+        self.posicions.tria_composicio(self.projecte.arrel, composicio.nom)
+        self._actualitza_consells()
+        self._restaura_vista(d)
         consulta = d.get("consulta")
         if isinstance(consulta, dict):
             if not self._posa_consulta(consulta):
@@ -3222,15 +3330,62 @@ class FinestraPrincipal(QMainWindow):
                 self.a_consulta.trigger()
         elif self.a_consulta.isChecked():
             self.a_consulta.trigger()  # no n'hi havia
+        self._previa = None  # en deixar la taula, el panell es queda com diu la composició
+        self._restaura_laterals(d)
         mides = lambda m, n: isinstance(m, list) and len(m) == n and all(  # noqa: E731
             isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in m)
-        for divisor, clau in ((self.divisor, "divisor"), (self.centre, "centre")):
-            if mides(d.get(clau), divisor.count()):
-                divisor.setSizes(d[clau])
-                QTimer.singleShot(0, lambda divisor=divisor, m=d[clau]: divisor.setSizes(m))
+
+        def posa_mides() -> None:
+            for divisor, clau in ((self.divisor, "divisor"), (self.centre, "centre")):
+                if mides(d.get(clau), divisor.count()):
+                    divisor.setSizes(d[clau])
+            for _accio, _clau, giny in self._laterals():
+                if giny.isVisible():  # desada en mode concentració, no en tenia cap
+                    self._desplega(giny)
+        posa_mides()
+        QTimer.singleShot(0, posa_mides)
         if falten:
             self.statusBar().showMessage(_("Ja no hi és: {}").format(", ".join(falten)), 8000)
+        else:
+            self.statusBar().showMessage(_("Composició «{}»").format(cp.nom_visible_desada(composicio.nom)), 4000)
         return True
+
+    def _restaura_vista(self, d: dict) -> None:
+        """Al centre, l'editor, l'outliner o la taula de resultats, com diu la composició `d`."""
+        vista = d.get("vista")
+        if vista == "outliner" and not self._mode_recerca:
+            if not self.outliner_visible():
+                self.mostra_outliner(True)
+        elif vista == "taula":
+            dades = d.get("taula")
+            # Una taula sense nom és vàlida aquí, però no entre les desades.
+            taula = tl.TaulaDesada.de_dict({**dades, "nom": dades.get("nom") or "-"}) if isinstance(dades, dict) else None
+            if taula is not None:
+                taula.nom = dades.get("nom") or ""
+                self.taula.aplica_taula(taula)
+            if not self.taula_visible():
+                self.mostra_taula(True)
+        else:
+            self.mostra_editor()
+
+    def _restaura_laterals(self, d: dict) -> None:
+        """El panell de cada lateral, i si es veu. Les composicions velles no ho diuen."""
+        for clau, (accio_, _clau, giny) in zip(("esquerra", "dret"), self._laterals()):
+            lateral = d.get(clau)
+            if not isinstance(lateral, dict):
+                continue
+            panell = lateral.get("panell")
+            literari = self._mode_recerca and panell in (PANELL_APARICIONS, PANELL_METADADES)
+            sense_fitxa = panell == PANELL_APARICIONS and self.aparicions.fitxa is None
+            if isinstance(panell, str) and not literari and not sense_fitxa:
+                giny.posa(panell)
+            if isinstance(lateral.get("visible"), bool) and lateral["visible"] != accio_.isChecked():
+                accio_.trigger()
+        if self.esquerra.actual() == PANELL_MARQUES and self.marques.isVisible():
+            focus = QApplication.focusWidget()
+            self.marques.comenca()
+            if focus is not None:
+                focus.setFocus()
 
     def _posa_cursor(self, editor, dalt, cursor) -> None:
         """`dalt` (el primer caràcter que es veia) a dalt de tot i el cursor a `cursor`; també
@@ -3575,6 +3730,7 @@ class FinestraPrincipal(QMainWindow):
             self.editor.posa_text("")
             self._actualitza_titol()
         self._restaura_consulta()
+        self._actualitza_consells()  # la composició del botó
         return True
 
     def _omple_arbre(self) -> None:
@@ -4883,6 +5039,7 @@ class FinestraPrincipal(QMainWindow):
         config().remove("projecte/darrer")  # en tornar a obrir Noto, la llista de projectes
         self.setWindowModified(False)
         self._actualitza_titol()
+        self._actualitza_consells()
         self.panell.mostra(None, None, None, editable=False)
         self.statusBar().showMessage(_("S'ha tancat el projecte. Ctrl+Shift+O obre la llista de projectes."), 8000)
         return True

@@ -1789,7 +1789,7 @@ msgstr[1] "Solo dentro de los {} documentos encontrados antes"
 msgid "Desa la consulta…"
 msgstr "Guardar la consulta…"
 
-#: noto/ui/cerca_projecte.py noto/ui/taula.py
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py noto/ui/taula.py
 msgid "Suprimeix"
 msgstr "Suprimir"
 
@@ -2844,7 +2844,7 @@ msgstr "Vista"
 msgid "Taula de resultats"
 msgstr "Tabla de resultados"
 
-#: noto/ui/finestra.py noto/ui/menus.py
+#: noto/ui/finestra.py noto/ui/menus.py noto/ui/posicions.py
 msgid "Composició"
 msgstr "Composición"
 
@@ -2861,12 +2861,12 @@ msgid "Lateral dret"
 msgstr "Lateral derecho"
 
 #: noto/ui/finestra.py
-msgid "Desa la composició d'ara: el document i el panell de consulta, on ets a cadascun i les mides dels panells"
-msgstr "Guarda la composición actual: el documento y el panel de consulta, dónde estás en cada uno y el tamaño de los paneles"
+msgid "Desa com ho tens ara (els documents, on ets, els panells i les mides) a la darrera composició que has fet servir"
+msgstr "Guarda cómo lo tienes ahora (los documentos, dónde estás, los paneles y los tamaños) en la última composición que has usado"
 
 #: noto/ui/finestra.py
-msgid "Torna a la composició desada: el document i el panell de consulta, on eres, i les mides dels panells"
-msgstr "Vuelve a la composición guardada: el documento y el panel de consulta, dónde estabas y el tamaño de los paneles"
+msgid "Torna a la darrera composició que has fet servir; la fletxa obre la llista per triar-ne una altra"
+msgstr "Vuelve a la última composición que has usado; la flecha abre la lista para elegir otra"
 
 #: noto/ui/finestra.py
 msgid "Activa o desactiva la correcció ortogràfica mentre s'escriu"
@@ -3474,8 +3474,16 @@ msgid "Desa la &composició"
 msgstr "Guardar la &composición"
 
 #: noto/ui/finestra.py
+msgid "Desa la composició co&m a…"
+msgstr "Guardar la composición co&mo…"
+
+#: noto/ui/finestra.py
 msgid "&Restaura la composició"
 msgstr "&Restaurar la composición"
+
+#: noto/ui/finestra.py
+msgid "Composicions &desades"
+msgstr "Composiciones guar&dadas"
 
 #: noto/ui/finestra.py
 msgid "Mode &màquina d'escriure"
@@ -3564,6 +3572,11 @@ msgstr "Acerca de Q&t…"
 #: noto/ui/finestra.py
 msgid "Barra d'eines"
 msgstr "Barra de herramientas"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Composició «{}»"
+msgstr "Composición «{}»"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -3835,8 +3848,43 @@ msgid "El text de l'enllaç no és a la pàgina {}: es mostra la pàgina."
 msgstr "El texto del enlace no está en la página {}: se muestra la página."
 
 #: noto/ui/finestra.py
-msgid "S'ha desat la composició: la recupera Visualitza → Restaura la composició."
-msgstr "Se ha guardado la composición: la recupera Ver → Restaurar la composición."
+msgid "Encara no n'hi ha cap"
+msgstr "Todavía no hay ninguna"
+
+#: noto/ui/finestra.py
+msgid "Canvia el nom"
+msgstr "Cambiar el nombre"
+
+#: noto/ui/finestra.py
+msgid "Desa la composició"
+msgstr "Guardar la composición"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha desat la composició «{}»."
+msgstr "Se ha guardado la composición «{}»."
+
+#: noto/ui/finestra.py
+msgid "Canvia el nom de la composició"
+msgstr "Cambiar el nombre de la composición"
+
+#: noto/ui/finestra.py
+msgid "Nom de la composició:"
+msgstr "Nombre de la composición:"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Ja hi ha una composició «{}». Vols substituir-la?"
+msgstr "Ya hay una composición «{}». ¿Quieres sustituirla?"
+
+#: noto/ui/finestra.py
+msgid "Suprimeix la composició"
+msgstr "Eliminar la composición"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Vols suprimir la composició desada «{}»?"
+msgstr "¿Quieres eliminar la composición guardada «{}»?"
 
 #: noto/ui/finestra.py
 msgid "Encara no s'ha desat cap composició en aquest projecte."
@@ -3993,10 +4041,6 @@ msgstr "Mover y &actualizar los enlaces"
 #: noto/ui/finestra.py
 msgid "Mou &sense actualitzar-los"
 msgstr "Mover &sin actualizarlos"
-
-#: noto/ui/finestra.py
-msgid "Canvia el nom"
-msgstr "Cambiar el nombre"
 
 #: noto/ui/finestra.py
 #, python-brace-format

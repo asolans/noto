@@ -93,7 +93,8 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
             "consulta_lectura", "sincronitza_consulta", "|",
             "consulta_a_sota", "consulta_costat", "consulta_dalt_baix", "|",
             "consulta_enrere", "consulta_endavant")),
-        Submenu(N_("Composició"), "desa_composicio", ("desa_composicio", "restaura_composicio")),
+        Submenu(N_("Composició"), "desa_composicio", (
+            "restaura_composicio", "@composicions", "|", "desa_composicio", "desa_composicio_com")),
         "|",
         Submenu(N_("Document"), "document", (
             "plega_capcalera", "amaga_titols", "amaga_format", "|", "mostra_imatges", "numeros_linia")),

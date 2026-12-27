@@ -730,6 +730,23 @@ web, una nota o un capítol: la finestra ja porta la cita i la font, i la idea e
 *Idees* del projecte sense obrir-se, perquè puguis continuar llegint. La font és un enllaç al
 lloc exacte (la pàgina, el capítol o l'apartat): Ctrl+clic, a la fitxa de la idea, hi torna.
 
+### Composicions
+
+Una composició és una manera de tenir la finestra: el document obert i el del panell de
+consulta (i on ets a cadascun), el panell de cada lateral, les mides i si al centre hi ha
+l'editor, l'outliner o la taula de resultats. En pots tenir tantes com vulguis, cadascuna amb
+el seu nom (*Tasques*, *Tauler d'encàrrecs*…), i cada projecte té les seves.
+
+- *Visualitza → Composició → Desa la composició com a…* en crea una i en demana el nom. Amb
+  `Secció/Nom`, la llista l'agrupa en un submenú.
+- El botó *Restaura la composició* de la barra d'eines (Ctrl+Alt+J) torna a la darrera que has
+  fet servir. La fletxa del costat obre la llista, per triar-ne una altra, canviar-ne el nom o
+  suprimir-la.
+- *Desa la composició* (Ctrl+Alt+K) desa els canvis a la darrera que has fet servir, sense
+  preguntar. El consell del botó diu quina és.
+
+També surten a la paleta d'ordres, pel nom.
+
 ## Recerca: el vault d'Obsidian
 
 A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'ordinador,

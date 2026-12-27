@@ -1,6 +1,7 @@
 """Proves de la interfície sense pantalla (`offscreen`). Se salten sense PySide6."""
 
 import gc
+import json
 import os
 import shutil
 import sys
@@ -6097,18 +6098,50 @@ class PosicioDelCursor(BaseFinestra):
         cami.write_text("no és json", encoding="utf-8", newline="\n")
         self.assertIsNone(Posicions(cami).darrer("/a"))
 
-    def test_la_composicio_segueix_el_que_es_mou_al_vault(self):
+    def test_les_composicions_segueixen_el_que_es_mou_al_vault(self):
         from noto.ui.posicions import Posicions
         cami = self.tmp / "posicions.json"
         p = Posicions(cami)
         self.assertIsNone(p.composicio("/p"))
-        p.recorda_composicio("/p", {"document": {"relatiu": "Fonts/a.md", "vault": True},
-                                    "consulta": {"relatiu": "Fonts/b.pdf", "vault": True, "pagina": 3},
-                                    "divisor": [1, 2, 3]})
+        p.recorda_composicio("/p", "Una", {"document": {"relatiu": "Fonts/a.md", "vault": True},
+                                           "consulta": {"relatiu": "Fonts/b.pdf", "vault": True, "pagina": 3},
+                                           "divisor": [1, 2, 3]})
+        p.recorda_composicio("/p", "Altra", {"taula": {"ambit": "carpeta:Fonts"}, "consulta": None})
         p.mou("/v", "Fonts", "Arxiu/Fonts", projecte="/p")
-        d = Posicions(cami).composicio("/p")
+        q = Posicions(cami)
+        d = q.composicio("/p", "una").dades
         self.assertEqual((d["document"]["relatiu"], d["consulta"]["relatiu"], d["consulta"]["pagina"]),
                          ("Arxiu/Fonts/a.md", "Arxiu/Fonts/b.pdf", 3))
+        self.assertEqual(q.composicio("/p", "Altra").dades["taula"]["ambit"], "carpeta:Arxiu/Fonts")
+
+    def test_composicions_amb_nom(self):
+        from noto.ui.posicions import Posicions
+        cami = self.tmp / "posicions.json"
+        # La d'abans, única i sense nom, es conserva.
+        cami.write_text(json.dumps({"projectes": {"/p": {"darrer": "x.md", "composicio": {"divisor": [1]}}}}),
+                        encoding="utf-8", newline="\n")
+        p = Posicions(cami)
+        noms = lambda: [c.nom for c in Posicions(cami).composicions("/p")]  # noqa: E731
+        actual = lambda: Posicions(cami).composicio("/p").nom  # noqa: E731
+        self.assertEqual((noms(), actual()), (["Composició"], "Composició"))
+        p.recorda_composicio("/p", "Tasques", {"divisor": [2]})
+        p.recorda_composicio("/p", "Tauler d'Encàrrecs", {"divisor": [3]})
+        self.assertEqual((noms(), actual()), (["Composició", "Tasques", "Tauler d'Encàrrecs"], "Tauler d'Encàrrecs"))
+        self.assertEqual(p.composicio("/p", "Composició").dades, {"divisor": [1]})
+        p.tria_composicio("/p", "Tasques")
+        self.assertEqual(actual(), "Tasques")
+        p.recorda_composicio("/p", "tasques", {"divisor": [4]})  # la mateixa, al seu lloc
+        self.assertEqual(noms(), ["Composició", "tasques", "Tauler d'Encàrrecs"])
+        p.canvia_nom_composicio("/p", "tasques", "Feina")
+        self.assertEqual((noms(), actual()), (["Composició", "Feina", "Tauler d'Encàrrecs"], "Feina"))
+        p.canvia_nom_composicio("/p", "Composició", "Tauler d'Encàrrecs")  # en substitueix una altra
+        self.assertEqual((noms(), actual()), (["Tauler d'Encàrrecs", "Feina"], "Feina"))
+        self.assertEqual(p.composicio("/p", "Tauler d'Encàrrecs").dades, {"divisor": [1]})
+        p.suprimeix_composicio("/p", "Feina")
+        self.assertEqual((noms(), actual()), (["Tauler d'Encàrrecs"], "Tauler d'Encàrrecs"))
+        p.suprimeix_composicio("/p", "Tauler d'Encàrrecs")
+        self.assertIsNone(Posicions(cami).composicio("/p"))
+        self.assertEqual(Posicions(cami).darrer("/p"), "x.md")
 
     def test_fitxer_de_posicions_amb_recerca(self):
         from noto.ui.posicions import Posicions
@@ -6188,7 +6221,7 @@ class ModeRecerca(BaseVault):
         "canvia_titol carpetes cerca cerca_anterior cerca_projecte cerca_seguent cita_a_la_nota "
         "concentracio consulta consulta_a_sota consulta_costat consulta_dalt_baix consulta_document "
         "consulta_endavant consulta_enrere consulta_lectura corrector cursiva dades_projecte desa "
-        "desa_composicio desa_projecte_com desplega_tot edita_temes endavant enfocament enllac_a_la_nota "
+        "desa_composicio desa_composicio_com desa_projecte_com desplega_tot edita_temes endavant enfocament enllac_a_la_nota "
         "enrere envia_pi esquema etiquetes exporta_document fons_grafic idioma_corrector instantania "
         "llegeix_document llista_marques maquina_escriure maquina_mode marca_anterior marca_dubte "
         "marca_nota marca_seguent marca_todo mencions metadades mida_original mode_recerca "
@@ -8697,6 +8730,7 @@ class VisorAlPanell(BaseFinestra):
         f.consulta.visor.posa_zoom(1.5)
         f.consulta.visor.ves_a_pagina(5)
         mides = self.mides_del_centre()
+        f.demana_nom_composicio = lambda titol, proposta: "Lectura"
         desada = f.desa_composicio()
         self.assertEqual(desada["document"]["relatiu"], capitol.relatiu)
         self.assertEqual(desada["consulta"]["zoom"], 1.5)
@@ -8717,7 +8751,7 @@ class VisorAlPanell(BaseFinestra):
         for ara, abans in zip(restaurades, mides):  # la maquetació hi pot moure algun píxel
             self.assertAlmostEqual(ara, abans, delta=8)
         # Es guarda amb les posicions: també en tornar a obrir Noto.
-        self.assertEqual(f.posicions.composicio(self.projecte)["document"]["relatiu"], capitol.relatiu)
+        self.assertEqual(f.posicions.composicio(self.projecte).dades["document"]["relatiu"], capitol.relatiu)
         self.assertEqual(self.oberts, [])
 
     def test_la_composicio_amb_el_que_ja_no_hi_es(self):
@@ -8725,12 +8759,98 @@ class VisorAlPanell(BaseFinestra):
         nota = f.nota_del_vault(self.vault / "Fonts/Llibre.md")
         self.assertTrue(f.obre_element(nota))
         self.assertTrue(f.consulta_fitxer(self.vault / "Fonts/foto.png"))
+        f.demana_nom_composicio = lambda titol, proposta: "Notes"
         f.desa_composicio()
         f.obre_element(f.projecte.capitols[0])
         (self.vault / "Fonts/foto.png").unlink()
         self.assertTrue(f.restaura_composicio())
         self.assertIs(f.element, nota)  # el que hi és, s'hi torna
         self.assertIn("foto.png", f.statusBar().currentMessage())
+
+    def menu_composicions(self):
+        """Les entrades del menú, sense els separadors: {text: acció}."""
+        self.f.m_composicions.aboutToShow.emit()
+        return {a.text().replace("&", ""): a for a in self.f.m_composicions.actions() if not a.isSeparator()}
+
+    def test_diverses_composicions(self):
+        f = self.f
+        noms = []
+        f.demana_nom_composicio = lambda titol, proposta: noms.pop(0)
+        entrades = self.menu_composicions()
+        self.assertFalse(entrades["Encara no n'hi ha cap"].isEnabled())
+        self.assertNotIn("Suprimeix", entrades)
+        noms.append(None)  # cancel·lat
+        self.assertIsNone(f.desa_composicio())
+        self.assertIsNone(f.posicions.composicio(self.projecte))
+        # «Tasques»: el primer capítol, amb el panell de tasques i sense l'arbre.
+        f.obre_element(f.projecte.capitols[0])
+        f.mostra_panell_dret("tasques")
+        f.a_arbre.trigger()
+        noms.append("Tasques")
+        f.desa_composicio()
+        # «Tauler d'Encàrrecs»: la taula de resultats, l'arbre i les etiquetes.
+        f.a_arbre.trigger()
+        f.mostra_panell_dret("etiquetes")
+        f.mostra_taula(True)
+        f.taula.posa_consulta("tag:feina", "tot", False)
+        noms.append("Tauler d'Encàrrecs")
+        f.accions["desa_composicio_com"].trigger()
+        self.assertEqual(noms, [])
+        f.taula.posa_consulta("", "tot", False)
+
+        boto = f.botons_barra["restaura_composicio"]
+        self.assertIs(boto.menu(), f.m_composicions)
+        self.assertEqual(boto.popupMode(), QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        entrades = self.menu_composicions()
+        self.assertEqual([t for t, a in entrades.items() if a.isChecked()], ["Tauler d'Encàrrecs"])
+        entrades["Tasques"].trigger()
+        self.assertFalse(f.taula_visible() or f.a_arbre.isChecked() or f.esquerra.isVisible())
+        self.assertIs(f.element, f.projecte.capitols[0])
+        self.assertEqual(f.dret.actual(), "tasques")
+        self.assertIn("Tasques", boto.toolTip())
+        # El botó torna a la darrera utilitzada, i no a la darrera desada.
+        f.obre_element(f.projecte.capitols[1])
+        f.dret.posa("esquema")
+        boto.click()
+        self.assertEqual((f.element, f.dret.actual()), (f.projecte.capitols[0], "tasques"))
+        # Desa sense preguntar, a la mateixa.
+        f.obre_element(f.projecte.capitols[1])
+        f.accions["desa_composicio"].trigger()
+        self.assertEqual(f.posicions.composicio(self.projecte, "Tasques").dades["document"]["relatiu"],
+                         f.projecte.capitols[1].relatiu)
+        self.assertTrue(f.restaura_composicio("Tauler d'Encàrrecs"))
+        self.assertTrue(f.taula_visible() and f.a_arbre.isChecked())
+        self.assertEqual((f.taula.consulta.text(), f.taula.nom_desada, f.dret.actual()), ("tag:feina", "", "etiquetes"))
+        self.assertIn("Composició «Tasques»", [e.titol for e in f._entrades_composicions()])
+
+        # Un nom que ja hi és: pregunta.
+        noms.append("tasques")
+        f.pregunta_sobreescriu_composicio = lambda nom: False
+        self.assertIsNone(f.desa_composicio_com())
+        noms.append("Feina/Pendents")
+        self.assertTrue(f.canvia_nom_composicio("Tasques"))
+        self.assertIn("Feina", self.menu_composicions())  # la secció
+        f.pregunta_suprimeix_composicio = lambda nom: True
+        self.assertTrue(f.suprimeix_composicio("Tauler d'Encàrrecs"))
+        self.assertEqual([c.nom for c in f.posicions.composicions(self.projecte)], ["Feina/Pendents"])
+        self.assertTrue(f.tanca_projecte())
+        self.assertNotIn("Pendents", boto.toolTip())
+        self.assertIn("Encara no n'hi ha cap", self.menu_composicions())
+
+    def test_la_composicio_en_mode_recerca_no_mostra_la_part_literaria(self):
+        f = self.f
+        f.mostra_panell_dret("metadades")
+        f.mostra_outliner(True)
+        f.demana_nom_composicio = lambda titol, proposta: "Estructura"
+        self.assertEqual(f.desa_composicio()["vista"], "outliner")
+        f.mostra_outliner(False)
+        self.assertTrue(f.restaura_composicio())
+        self.assertTrue(f.outliner_visible())
+        f.a_mode_recerca.trigger()
+        self.assertTrue(f.restaura_composicio())
+        self.assertFalse(f.outliner_visible())
+        self.assertNotEqual(f.dret.actual(), "metadades")
+        f.a_mode_recerca.trigger()
 
     @unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
     def test_zoom(self):
