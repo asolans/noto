@@ -1,0 +1,32 @@
+{
+  "tipus": "noto-tema",
+  "versio": 1,
+  "nom": "Catthode fosc",
+  "colors": {
+    "fons": "#000000",
+    "text": "#ffffff",
+    "fons_panells": "#141414",
+    "text_panells": "#b3b3b3",
+    "seleccio": "#2d2d2d",
+    "text_seleccio": "#ffffff",
+    "enllac": "#9cd9e6"
+  },
+  "editor": {
+    "titol": "#fae2c8",
+    "negreta": "#ffffff",
+    "cursiva": "#ffffff",
+    "escena": "#ff9e3b",
+    "signe": "#757575",
+    "yaml": "#b3b3b3",
+    "yaml_clau": "#fae2c8",
+    "comentari": "#b3b3b3",
+    "codi": "#e8e8e8",
+    "adreca": "#757575",
+    "etiqueta": "#ffb86c",
+    "afegit": "#b9d665",
+    "tret": "#ff6b6b",
+    "ressalt": "#2d2d2d",
+    "ressalt_text": "#ffffff",
+    "vermell": "#ff6b6b"
+  }
+}

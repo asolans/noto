@@ -36,4 +36,5 @@ No són obra ni responsabilitat dels autors dels temes originals, que són aques
 | Cybertron | fosc | nickmilo | [nickmilo/Cybertron](https://github.com/nickmilo/Cybertron) | no en diu cap |
 | Solarized | fosc, clar | harmtemolder | [harmtemolder/obsidian-solarized](https://github.com/harmtemolder/obsidian-solarized) | MIT |
 | Cupertino | fosc, clar | Alexis C | [svnaxis/obsidian-cupertino](https://github.com/svnaxis/obsidian-cupertino) | MIT |
+| Catthode | fosc | Catthode | [catthode/obsidian](https://github.com/catthode/obsidian) | MIT |
 | Deep Space Observatory | fosc, amb quadrícula i resplendor | Kaveesha | [kaveeshagimw](https://github.com/kaveeshagimw) | MIT |
