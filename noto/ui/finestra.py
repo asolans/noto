@@ -4169,15 +4169,21 @@ class FinestraPrincipal(QMainWindow):
         if not bloc:
             return False
         cursor = self.editor.textCursor()
-        on, text = cita.insercio(self.editor.text_cru(), cursor.selectionEnd(), bloc)
-        cursor.beginEditBlock()
-        cursor.setPosition(on)
-        cursor.insertText(text)
-        cursor.endEditBlock()
+        self._insereix_bloc(cursor, bloc)
         self.editor.setTextCursor(cursor)
         self.editor.ensureCursorVisible()
         self.statusBar().showMessage(_("Cita afegida a {}").format(self.element.titol), 5000)
         return True
+
+    def _insereix_bloc(self, cursor: QTextCursor, bloc: str) -> None:
+        """Una cita o un retall, després del paràgraf del cursor, en un pas de desfer."""
+        cru = self.editor.text_cru()
+        on, text = cita.insercio(cru, de_utf16(cru, cursor.selectionEnd()), bloc)
+        (on, _fi), = a_utf16(cru, [(on, on)])
+        cursor.beginEditBlock()
+        cursor.setPosition(on)
+        cursor.insertText(text)
+        cursor.endEditBlock()
 
     def enllaca_a_la_nota(self) -> bool:
         """Edita → Enllaça aquí a la nota (i el botó dret del visor sense selecció): un enllaç a la
@@ -4207,8 +4213,9 @@ class FinestraPrincipal(QMainWindow):
         cursor.beginEditBlock()
         if text is None:
             cursor.setPosition(cursor.selectionEnd())
-            on = cursor.position()
-            ref = cita.espai_davant(self.editor.text_cru()[on - 1:on]) + ref
+            cru = self.editor.text_cru()
+            on = de_utf16(cru, cursor.position())
+            ref = cita.espai_davant(cru[max(on - 1, 0):on]) + ref
         cursor.insertText(ref)
         cursor.endEditBlock()
         self.editor.setTextCursor(cursor)
@@ -4262,11 +4269,7 @@ class FinestraPrincipal(QMainWindow):
         else:
             ref = f"[[{enllac_font[2:-2]}|{font.stem}]]"
         cursor = self.editor.textCursor()
-        on, text = cita.insercio(self.editor.text_cru(), cursor.selectionEnd(), retall.bloc(enllac, ref))
-        cursor.beginEditBlock()
-        cursor.setPosition(on)
-        cursor.insertText(text)
-        cursor.endEditBlock()
+        self._insereix_bloc(cursor, retall.bloc(enllac, ref))
         self.editor.setTextCursor(cursor)
         self.editor.ensureCursorVisible()
         self.statusBar().showMessage(_("Imatge {} afegida a {}").format(desti.name, self.element.titol), 5000)
@@ -5580,7 +5583,8 @@ class FinestraPrincipal(QMainWindow):
         conserva = len(doc.rstrip("\n"))
         cursor = self.editor.textCursor()
         cursor.beginEditBlock()
-        cursor.setPosition(conserva)
+        (on, _fi), = a_utf16(doc, [(conserva, conserva)])
+        cursor.setPosition(on)
         cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
         cursor.insertText(nou[conserva:])
         cursor.endEditBlock()
@@ -5728,7 +5732,8 @@ class FinestraPrincipal(QMainWindow):
             editor = self.consulta.editor if consulta else self.editor
             cursor = editor.textCursor()
             text = cursor.selectedText().replace("\u2029", "\n")
-            seccio = idees.seccio_a(editor.toPlainText(), cursor.selectionStart(), element.titol)
+            cru = editor.toPlainText()
+            seccio = idees.seccio_a(cru, de_utf16(cru, cursor.selectionStart()), element.titol)
             if not text and not consulta and not isinstance(element, vlt.NotaVault):
                 return idees.Idea()  # s'escriu el llibre: la idea no en ve
         if isinstance(element, vlt.NotaVault):
@@ -7331,6 +7336,7 @@ class FinestraPrincipal(QMainWindow):
         if index >= len(escenes):
             return
         pos = doc.desplacament + escenes[index].inici
+        (pos, _fi), = a_utf16(text, [(pos, pos)])
         cursor = self.editor.textCursor()
         cursor.setPosition(pos)
         self.editor.setTextCursor(cursor)
@@ -8198,7 +8204,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.blockSignals(False)
         if conserva_posicio:
             c = self.editor.textCursor()
-            c.setPosition(min(cursor, len(text)))
+            c.setPosition(min(cursor, self.editor.document().characterCount() - 1))
             self.editor.setTextCursor(c)
             self.editor.verticalScrollBar().setValue(desplacament)
         self.editor.setReadOnly(self._bloquejat() or self.element.nomes_lectura)

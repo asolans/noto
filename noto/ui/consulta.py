@@ -27,7 +27,7 @@ from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.projecte import Capitol, Element
 from . import icones
-from .cerca import BarraCerca
+from .cerca import BarraCerca, a_utf16
 from .ruta import RutaDocument
 from .editor import Editor
 from .epub import VistaEpub
@@ -545,7 +545,7 @@ class PanellConsulta(QWidget):
         cursor, desplacament = self.editor.textCursor().position(), self.editor.verticalScrollBar().value()
         self.editor.posa_text(text)
         c = self.editor.textCursor()
-        c.setPosition(min(cursor, len(text)))
+        c.setPosition(min(cursor, self.editor.document().characterCount() - 1))
         self.editor.setTextCursor(c)
         self.editor.verticalScrollBar().setValue(desplacament)
         return True
@@ -581,12 +581,15 @@ class PanellConsulta(QWidget):
     def ves_a_escena(self, index: int) -> None:
         """L'escena `index`, al text (també en mode lectura: s'hi és en tornar-hi; la lectura no
         té els títols de les escenes, que hi són separadors)."""
-        doc = Document.de_text(self.editor.text_cru())
+        cru = self.editor.text_cru()
+        doc = Document.de_text(cru)
         escenes = analitza(doc.cos).escenes
         if index >= len(escenes):
             return
         cursor = self.editor.textCursor()
-        cursor.setPosition(doc.desplacament + escenes[index].inici)
+        inici = doc.desplacament + escenes[index].inici
+        (inici, _fi), = a_utf16(cru, [(inici, inici)])
+        cursor.setPosition(inici)
         self.editor.setTextCursor(cursor)
         self.editor.mostra_cursor_a_dalt()
         if self.en_lectura():
@@ -595,10 +598,12 @@ class PanellConsulta(QWidget):
     def _ves_a_escena_lectura(self, doc: Document, escenes, index: int) -> bool:
         """A la lectura, l'escena no té títol: el seu primer paràgraf que hi és, a dalt, amb el
         separador de sobre (§24)."""
-        text = self.editor.document()
-        inici = text.findBlock(doc.desplacament + escenes[index].inici).blockNumber()
-        fi = (text.findBlock(doc.desplacament + escenes[index + 1].inici).blockNumber()
-              if index + 1 < len(escenes) else text.blockCount())
+        text, cru = self.editor.document(), self.editor.text_cru()
+
+        def linia(i: int) -> int:
+            return cru.count("\n", 0, doc.desplacament + escenes[i].inici)
+        inici = linia(index)
+        fi = (linia(index + 1) if index + 1 < len(escenes) else text.blockCount())
         lectura = self.lectura.document()
         bloc = sincronia.correspon_endavant(sincronia.Index(text), sincronia.Index(lectura), inici + 1, fi)
         if bloc is None:

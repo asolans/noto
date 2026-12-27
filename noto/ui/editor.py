@@ -174,6 +174,7 @@ class Ressaltador(QSyntaxHighlighter):
         self.estat_desconegut: Callable[[str], bool] | None = None
         # Si els títols de nivell 3 són escenes (un capítol); sense, ho són (el posa l'editor).
         self.te_escenes: Callable[[], bool] | None = None
+        self._text_amb_dobles: str | None = None  # vegeu `setFormat`
         self.actualitza_colors()
 
     def actualitza_colors(self) -> None:
@@ -254,6 +255,7 @@ class Ressaltador(QSyntaxHighlighter):
         # El darrer bloc que s'ha tornat a ressaltar (l'editor revisa les separacions del voltant;
         # el ressaltador va endavant, i el primer és el del canvi).
         self.tocats = self.currentBlock().blockNumber()
+        self._text_amb_dobles = text if self.currentBlock().length() - 1 != len(text) else None
         self._ressalta(text)
         if not text.strip() and self.currentBlockState() != YAML:  # la capçalera plegada la governa l'editor
             # La separació s'amaga aquí, abans que Qt maqueti la línia: obrir un llibre
@@ -262,6 +264,19 @@ class Ressaltador(QSyntaxHighlighter):
             visible = not es_separacio(bloc, self.document().documentLayout().bloc_nou, self.currentBlockState())
             if bloc.isVisible() != visible:
                 bloc.setVisible(visible)
+
+    # Tot el ressaltat compta en caràcters de Python, i Qt, en UTF-16: un emoji (🔴) n'ocupa dos. Es
+    # tradueix aquí, i només a les línies que en tenen.
+
+    def setFormat(self, inici: int, llargada: int, f: QTextCharFormat) -> None:
+        if (text := self._text_amb_dobles) is not None:
+            fi = _a_qt(text, inici + llargada)
+            inici = _a_qt(text, inici)
+            llargada = fi - inici
+        super().setFormat(inici, llargada, f)
+
+    def format(self, columna: int) -> QTextCharFormat:
+        return super().format(columna if self._text_amb_dobles is None else _a_qt(self._text_amb_dobles, columna))
 
     def _ressalta(self, text: str) -> None:
         anterior = self.previousBlockState()
@@ -309,6 +324,8 @@ class Ressaltador(QSyntaxHighlighter):
         trams = fmt.enllacos_md(text)
         if trams and self.posicio_cursor is not None:
             columna = self.posicio_cursor() - self.currentBlock().position()
+            if self._text_amb_dobles is not None:
+                columna = _de_qt(text, columna) if columna >= 0 else -1
             trams = [e for e in trams if not e.inici <= columna <= e.fi]
         return trams
 
@@ -379,8 +396,7 @@ class Ressaltador(QSyntaxHighlighter):
         tram = vals.tram_estat(text, escena)
         if tram is None or not self.estat_desconegut(tram[2]):
             return
-        # Qt compta en UTF-16.
-        inici, fi = (len(text[:n].encode("utf-16-le")) // 2 for n in tram[:2])
+        inici, fi = tram[:2]
         f = self.format(inici)
         f.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
         f.setUnderlineColor(self.vermell)
@@ -893,7 +909,8 @@ class Editor(QPlainTextEdit):
 
     def _enllac_del_cursor_ara(self) -> tuple[int, int] | None:
         cursor = self.textCursor()
-        bloc, columna = cursor.block(), cursor.positionInBlock()
+        bloc = cursor.block()
+        columna = _de_qt(bloc.text(), cursor.positionInBlock())
         for e in fmt.enllacos_md(bloc.text()):
             if e.inici <= columna <= e.fi:
                 return bloc.blockNumber(), e.inici
@@ -1235,7 +1252,7 @@ class Editor(QPlainTextEdit):
         """El text del bloc del cursor i la columna, en caràcters de Python (Qt compta en
         UTF-16: un emoji en val dues)."""
         text = cursor.block().text()
-        return text, len(text.encode("utf-16-le")[: 2 * cursor.positionInBlock()].decode("utf-16-le", "ignore"))
+        return text, _de_qt(text, cursor.positionInBlock())
 
     def enllac_a(self, cursor: QTextCursor, fins_al_final: bool = True) -> Enllac | None:
         """L'enllaç `[[…]]` on és `cursor`, o None."""
@@ -1444,8 +1461,9 @@ class Editor(QPlainTextEdit):
             return None
         cursor = self.cursorForPosition(pos)
         bloc = cursor.block()
-        columna = cursor.positionInBlock()
-        for inici, fi, paraula in paraules(bloc.text()):
+        columna, text = cursor.positionInBlock(), bloc.text()
+        for inici, fi, paraula in paraules(text):
+            inici, fi = _a_qt(text, inici), _a_qt(text, fi)
             if inici <= columna <= fi:
                 if self._es_incorrecta(bloc, inici, paraula):
                     return bloc.position() + inici, bloc.position() + fi, paraula
@@ -1623,7 +1641,8 @@ class Editor(QPlainTextEdit):
         cursor.beginEditBlock()
         cursor.removeSelectedText()
         bloc = cursor.block()
-        abans = bloc.text()[: cursor.positionInBlock()]
+        text, columna = self._columna(cursor)
+        abans, despres = text[:columna], text[columna:]
         tipus = _tipus_bloc(bloc)
         if pg.base(tipus) in (pg.LLISTA, pg.CITA) and self._retorn_llista(cursor):
             cursor.endEditBlock()
@@ -1633,7 +1652,7 @@ class Editor(QPlainTextEdit):
         units = pg.base(tipus) in (pg.META, pg.CODI, pg.OBRE_CODI, pg.LLISTA, pg.CITA, pg.TAULA, pg.SAGNAT) \
             or tipus & pg.SALT_DUR and cursor.atBlockEnd()
         salt = "\n" if units or not abans.strip() else "\n\n"
-        if not bloc.text()[cursor.positionInBlock():].strip():
+        if not despres.strip():
             # La línia nova quedarà buida: compta com a text des d'ara, perquè no es prengui per la separació.
             self._posa_bloc_nou(bloc.blockNumber() + len(salt))
         cursor.insertText(salt)
@@ -1646,7 +1665,7 @@ class Editor(QPlainTextEdit):
         """Retorn en un element de llista o una cita (`01 - Format.md`, §4 ter): l'element següent,
         amb la marca (i els números de sota posats al dia); en un element buit, s'acaba."""
         bloc = cursor.block()
-        r = llistes.retorn(bloc.text(), cursor.positionInBlock())
+        r = llistes.retorn(*self._columna(cursor))
         if r is None:
             return False
         if r.acaba:
@@ -1679,7 +1698,7 @@ class Editor(QPlainTextEdit):
         cursor = self.textCursor()
         if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
             return False
-        tros = llistes.treu_marca(cursor.block().text(), cursor.positionInBlock())
+        tros = llistes.treu_marca(*self._columna(cursor))
         if tros is None:
             return False
         inici = cursor.block().position()
@@ -1717,7 +1736,7 @@ class Editor(QPlainTextEdit):
         for b, vell, nou in zip(blocs, abans, noves):
             if vell != nou:
                 c.setPosition(b.position())
-                c.setPosition(b.position() + len(vell), QTextCursor.MoveMode.KeepAnchor)
+                c.setPosition(b.position() + b.length() - 1, QTextCursor.MoveMode.KeepAnchor)
                 c.insertText(nou)
         c.endEditBlock()
         cursor = QTextCursor(self.document().findBlockByNumber(primer.blockNumber() + i))
@@ -1745,8 +1764,8 @@ class Editor(QPlainTextEdit):
             cursor.setPosition(fi + len(obre), QTextCursor.MoveMode.KeepAnchor)
             self.setTextCursor(cursor)
             return True
-        columna = cursor.positionInBlock()
-        accio = fmt.tecla_enllac(bloc.text()[:columna], bloc.text()[columna:], c)
+        linia, columna = self._columna(cursor)
+        accio = fmt.tecla_enllac(linia[:columna], linia[columna:], c)
         if accio is None:
             return False
         if accio == fmt.SALTA:
@@ -1761,7 +1780,7 @@ class Editor(QPlainTextEdit):
         cursor = self.textCursor()
         if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
             return False
-        text, columna = cursor.block().text(), cursor.positionInBlock()
+        text, columna = self._columna(cursor)
         if not fmt.esborra_parell_enllac(text[:columna], text[columna:]):
             return False
         cursor.beginEditBlock()
@@ -1780,16 +1799,17 @@ class Editor(QPlainTextEdit):
         bloc = cursor.block()
         if self.document().findBlock(cursor.anchor()) != bloc or bloc.userState() in (YAML, CODI):
             return  # d'una línia a una altra, el format no es pot partir bé
-        inici = min(cursor.anchor(), cursor.position()) - bloc.position()
-        fi = max(cursor.anchor(), cursor.position()) - bloc.position()
-        c = fmt.commuta(bloc.text(), inici, fi, signe)
+        text = bloc.text()
+        inici, fi = (_de_qt(text, p - bloc.position()) for p in (cursor.selectionStart(), cursor.selectionEnd()))
+        c = fmt.commuta(text, inici, fi, signe)
         cursor.beginEditBlock()
-        cursor.setPosition(bloc.position() + c.inici)
-        cursor.setPosition(bloc.position() + c.fi, QTextCursor.MoveMode.KeepAnchor)
+        cursor.setPosition(bloc.position() + _a_qt(text, c.inici))
+        cursor.setPosition(bloc.position() + _a_qt(text, c.fi), QTextCursor.MoveMode.KeepAnchor)
         cursor.insertText(c.text)
         cursor.endEditBlock()
-        cursor.setPosition(bloc.position() + c.sel_inici)
-        cursor.setPosition(bloc.position() + c.sel_fi, QTextCursor.MoveMode.KeepAnchor)
+        text = bloc.text()  # el nou: la selecció hi compta
+        cursor.setPosition(bloc.position() + _a_qt(text, c.sel_inici))
+        cursor.setPosition(bloc.position() + _a_qt(text, c.sel_fi), QTextCursor.MoveMode.KeepAnchor)
         self.setTextCursor(cursor)
 
     def _normalitza_llista(self) -> None:
@@ -1797,7 +1817,8 @@ class Editor(QPlainTextEdit):
         cursor = self.textCursor()
         if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
             return
-        n = llistes.normalitza(cursor.block().text()[: cursor.positionInBlock()])
+        text, columna = self._columna(cursor)
+        n = llistes.normalitza(text[:columna])
         if n is None:
             return
         cursor.beginEditBlock()
@@ -2177,7 +2198,7 @@ class Editor(QPlainTextEdit):
             if cursor.block().userState() == CODI or not es_comentari_d_escena(cursor.block()) \
                     or self.te_escenes is None or not self.te_escenes():
                 return None
-            return vals.camp_escena(cursor.block().text(), cursor.positionInBlock())
+            return vals.camp_escena(*self._columna(cursor))
         rang = self.rang_capcalera()
         if rang is None or not rang[0] <= cursor.blockNumber() < rang[1]:
             return None
@@ -2185,7 +2206,7 @@ class Editor(QPlainTextEdit):
         while bloc.isValid() and bloc.blockNumber() <= rang[1]:
             linies.append(bloc.text() + "\n")
             bloc = bloc.next()
-        return vals.camp(linies, cursor.blockNumber(), cursor.positionInBlock())
+        return vals.camp(linies, cursor.blockNumber(), self._columna(cursor)[1])
 
     @staticmethod
     def _clau_camp(camp: "vals.Camp") -> tuple:
@@ -2224,7 +2245,7 @@ class Editor(QPlainTextEdit):
             llista.hide()
             return
         llista.posa(trobats, tria=False)
-        self._situa_suggeriments(camp.inici)
+        self._situa_suggeriments(_a_qt(self.textCursor().block().text(), camp.inici))
 
     def _situa_suggeriments(self, columna: int) -> None:
         cursor = QTextCursor(self.textCursor())
@@ -2265,10 +2286,10 @@ class Editor(QPlainTextEdit):
             return False
         cursor = self.textCursor()
         bloc = cursor.block()
-        abans = _a_qt(bloc.text(), camp.fi)
+        inici, fi = (_a_qt(bloc.text(), n) for n in (camp.inici, camp.fi))
         cursor.beginEditBlock()
-        cursor.setPosition(bloc.position() + camp.inici)
-        cursor.setPosition(bloc.position() + abans, QTextCursor.MoveMode.KeepAnchor)
+        cursor.setPosition(bloc.position() + inici)
+        cursor.setPosition(bloc.position() + fi, QTextCursor.MoveMode.KeepAnchor)
         cursor.insertText(vals.text_per_escriure(s.valor, camp.escena))
         cursor.endEditBlock()
         self.setTextCursor(cursor)
@@ -2410,9 +2431,10 @@ class Editor(QPlainTextEdit):
     @staticmethod
     def _salta_tancament(cursor: QTextCursor) -> None:
         """El cursor, darrere del `]]` que tanca l'enllaç on és."""
-        j = cursor.block().text().find("]]", cursor.positionInBlock())
+        text, columna = Editor._columna(cursor)
+        j = text.find("]]", columna)
         if j >= 0:
-            cursor.setPosition(cursor.block().position() + j + 2)
+            cursor.setPosition(cursor.block().position() + _a_qt(text, j + 2))
 
     def _de_valors(self) -> bool:
         """Si la llista és dels valors d'un camp, i no d'enllaços."""
@@ -2527,8 +2549,8 @@ class Editor(QPlainTextEdit):
         cursor = self.textCursor()
         if cursor.hasSelection() or cursor.block().userState() in (YAML, CODI):
             return
-        linia = cursor.block().text()[: cursor.positionInBlock()]
-        s = substitucio(linia)
+        text, columna = self._columna(cursor)
+        s = substitucio(text[:columna])
         if s is None:
             return
         # Un pas de desfer propi: Ctrl+Z torna el que s'havia escrit tal com era.

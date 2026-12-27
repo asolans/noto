@@ -3541,6 +3541,57 @@ class TemesPropis(BaseFinestra):
         self.f.accions["tema_propi_tema-llis"].trigger()  # sense nivells, com sempre
         self.assertEqual(colors(self.f.editor), ["#ffffff"] * 2 + ["#00ff00"] + ["#ffffff"] * 3)
 
+    def test_el_ressaltat_amb_emojis(self):
+        """Un emoji ocupa dues posicions per a Qt: el format no se n'ha de desplaçar."""
+        ed = self.f.editor
+        r = ed.ressaltador
+
+        def amb(text, f):
+            """El que té aquest color o aquest gruix a la primera línia."""
+            bloc = ed.document().firstBlock()
+            cru = bloc.text().encode("utf-16-le")
+            return "".join(cru[2 * t.start:2 * (t.start + t.length)].decode("utf-16-le") for t in bloc.layout().formats()
+                           if t.format.foreground() == f.foreground() and t.format.fontWeight() == f.fontWeight())
+        ed.posa_amaga_titols(False)
+        ed.posa_amaga_format(False)
+        ed.posa_amaga_enllacos(False)
+        for signe in ("\u2705", "\U0001f534", "\U0001f534\U0001f7e0"):
+            for text, format_, esperat in (
+                    (f"## {signe} Avui", r.f_titol, f" {signe} Avui"),
+                    (f"{signe} un **mot** i prou", r.f_negreta, "mot"),
+                    (f"{signe} vegeu [[Nota]] {signe} i [[Altra]].", r.f_enllac, "NotaAltra"),
+                    (f"{signe} `codi` final", r.f_codi, "codi")):
+                ed.posa_text(text)
+                self.assertEqual(amb(text, format_), esperat, text)
+        # Els enllaços plegats, i el del cursor, que es desplega.
+        ed.posa_amaga_enllacos(True)
+        text = "\U0001f534 [web](https://web.example/) final"
+        ed.posa_text(text)
+        c = ed.textCursor()
+        for posicio, obert in ((len(text) + 1, False), (3, True), (2, False), (text.index(")") + 2, True), (text.index(")") + 3, False)):
+            c.setPosition(posicio)
+            ed.setTextCursor(c)
+            self.assertEqual(ed._enllac_obert is not None, obert, posicio)
+
+    def test_el_corrector_amb_emojis(self):
+        ed = self.f.editor
+
+        class Corrector:
+            def es_correcta(self, paraula):
+                return paraula != "dolnt"
+        ed.ressaltador.corrector = Corrector()
+        ed.posa_text("\U0001f534 un mot dolnt final")
+        c = ed.textCursor()
+        c.setPosition(14)
+        inici, fi, paraula = ed._paraula_incorrecta_a(ed.cursorRect(c).center())
+        self.assertEqual(paraula, "dolnt")
+        c.setPosition(inici)
+        c.setPosition(fi, QTextCursor.MoveMode.KeepAnchor)
+        self.assertEqual(c.selectedText(), "dolnt")
+        ones = [(t.start, t.start + t.length) for t in ed.document().firstBlock().layout().formats()
+                if t.format.underlineStyle() != t.format.UnderlineStyle.NoUnderline]
+        self.assertEqual(ones, [(inici, fi)])
+
     def test_avisa_si_costa_de_llegir(self):
         def fes(d):
             d.tria("clar")
@@ -11781,6 +11832,119 @@ class DesplacamentSincronitzat(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class PosicionsAmbEmojis(BaseFinestra):
+    """Qt compta en UTF-16 i Python en caràcters: amb un emoji davant (dues posicions), cada acció ha
+    de fer el mateix que amb un signe que n'ocupa una (✅)."""
+
+    UNA = "\u2705"
+    EMOJIS = ("\U0001f534", "\U0001f534\U0001f7e0\U0001f534")
+
+    def igual(self, text, accio):
+        """`text` té `@` (on va el signe o l'emoji) i `|` (el cursor); `accio` rep l'editor. El
+        resultat, amb el cursor marcat i l'emoji altra vegada `@`, no ha de dependre de quin és."""
+        resultats = []
+        for signe in (self.UNA, *self.EMOJIS):
+            e = self.f.editor
+            cru = text.replace("@", signe)
+            abans, *mig, despres = cru.split("|")
+            e.posa_text(abans + "".join(mig) + despres)
+
+            def qt(t):
+                return len(t.encode("utf-16-le")) // 2
+            c = e.textCursor()
+            c.setPosition(qt(abans))
+            c.setPosition(qt(abans + "".join(mig)), QTextCursor.MoveMode.KeepAnchor)
+            e.setTextCursor(c)
+            accio(e)
+            c = e.textCursor()
+            cru = e.text_cru().encode("utf-16-le")
+            a, b = 2 * c.selectionStart(), 2 * c.selectionEnd()
+            trams = [t.decode("utf-16-le") for t in (cru[:a], cru[a:b], cru[b:])]
+            resultats.append("|".join(trams).replace(signe, "@"))
+        for r in resultats[1:]:
+            self.assertEqual(r, resultats[0], text)
+        return resultats[0].replace("||", "|")
+
+    def tecles(self, text):
+        return lambda e: QTest.keyClicks(e, text)
+
+    def tecla(self, tecla, mod=Qt.KeyboardModifier.NoModifier):
+        return lambda e: QTest.keyClick(e, tecla, mod)
+
+    def test_negreta_i_cursiva(self):
+        self.assertEqual(self.igual("@ |mot| @ fi", lambda e: e.commuta_format("**")), "@ **|mot|** @ fi")
+        self.assertEqual(self.igual("@ m|ot fi", lambda e: e.commuta_format("*")), "@ *|mot|* fi")
+        self.assertEqual(self.igual("@ **|mot|** fi", lambda e: e.commuta_format("**")), "@ |mot| fi")
+        self.assertEqual(self.igual("a |b @ c| d", lambda e: e.commuta_format("**")), "a **|b @ c|** d")
+
+    def test_llistes(self):
+        self.assertIn("  - @ un dos", self.igual("- a\n- @ un| dos\n- @ tres", self.tecla(Qt.Key.Key_Tab)).replace("|", ""))
+        self.igual("1. @ un| dos\n2. @ tres", self.tecla(Qt.Key.Key_Return))
+        self.igual("- @ un|", self.tecla(Qt.Key.Key_Return))
+        self.igual("- |@ un", self.tecla(Qt.Key.Key_Backspace))
+        self.igual("- a\n  - @ un| dos", self.tecla(Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier))
+
+    def test_retorn_enllac_i_tipografia(self):
+        self.igual("@@ u|n", self.tecla(Qt.Key.Key_Return))
+        self.igual("@@ |u", self.tecla(Qt.Key.Key_Return))
+        self.assertEqual(self.igual("@ | fi", self.tecles("[[No]]z")), "@ [[No]]z| fi")
+        self.igual("@ [[|]] fi", self.tecla(Qt.Key.Key_Backspace))
+        self.f.editor.tipografia = True
+        self.igual("@ fi..|. @", self.tecles("."))
+        self.igual("@ | mot", self.tecles('"hola" -- '))
+
+    def test_marques_i_notes_al_peu(self):
+        tipus = [i.removeprefix("marca_") for i in self.f.accions if i.startswith("marca_")]
+        for t in set(tipus) - {"seguent", "anterior"}:
+            self.igual("@ un |mot| final @", lambda e, t=t: self.assertTrue(self.f.marca(t), t))
+            self.igual("@|@", lambda e, t=t: self.assertTrue(self.f.marca(t), t))
+        self.assertIn("mot[^1] fi", self.igual("@ un mot| fi @\n\nAltre @.", lambda e: self.assertTrue(self.f.nota_peu())))
+        text = "@ un[^1]| fi[^2] @\n\n[^1]: @ nota\n[^2]: @ altra\n"
+        self.igual(text, lambda e: self.assertTrue(self.f.salta_nota()))
+        self.igual("@ un[^2]| fi[^1] @\n\n[^1]: @ nota\n[^2]: @ altra\n", lambda e: self.assertTrue(self.f.renumera_notes()))
+        for accepta in (True, False):
+            self.igual("@ {++a|fegit++} fi @", lambda e, a=accepta: self.f.resol_marca(a))
+            self.igual("@ {~~v|ell~>nou~~} fi @", lambda e, a=accepta: self.f.resol_marca(a))
+
+    def test_cita_text_portat_i_idea(self):
+        r = self.igual("@ un\n\n@@ d|os\n\n@ tres\n", lambda e: self.f._insereix_bloc(e.textCursor(), "> Cita"))
+        self.assertIn("@@ dos\n\n> Cita", r.replace("|", ""))
+        r = self.igual("@@ un\n\n@ dos|\n", lambda e: self.f._afegeix_portat(self.f.element, "Portat.", "N", "N"))
+        self.assertIn("@ dos\n\n", r.replace("|", ""))
+        seccions = []
+
+        def idea(e):
+            seccions.append(self.f._idea_del_que_es_llegeix(False).font)
+        self.igual("@@@@@@ inici\n\n## Primera\n\n|text|\n\n## Segona\n\nfi\n", idea)
+        self.assertEqual(len(set(seccions)), 1, seccions)
+        self.assertIn("#Primera", seccions[0])
+
+    def test_anar_a_una_escena(self):
+        capitol = self.f.projecte.capitols[1]
+        for signe in (self.UNA, *self.EMOJIS):
+            capitol.cami.write_text(
+                f"# T\n\n### Una\n\n{signe * 9} a.\n\n### Dues\n\n{signe} b.\n\n### Tres\n\nc.\n", encoding="utf-8", newline="\n")
+            self.assertTrue(self.f.obre_element(capitol))
+            self.f._ves_a_escena(2)
+            self.assertEqual(self.f.editor.textCursor().block().text(), "### Tres")
+            self.assertEqual(self.f.editor.textCursor().positionInBlock(), 0)
+            self.assertTrue(self.f.consulta_element(capitol))
+            self.f.consulta.refresca()
+            self.f.consulta.ves_a_escena(1)
+            c = self.f.consulta.editor.textCursor()
+            self.assertEqual((c.block().text(), c.positionInBlock()), ("### Dues", 0))
+
+    def test_valors_de_la_capcalera(self):
+        from noto.nucli.suggeriments import Suggeriment
+
+        def tria(e):
+            e.suggeriments_valor = lambda clau, tipus: ([Suggeriment("Delft", "", ("Delft",), valor="Delft")], True)
+            self.assertTrue(e.obre_valors(demanats=True))
+            QTest.keyClick(e, Qt.Key.Key_Down)
+            QTest.keyClick(e, Qt.Key.Key_Return)
+        self.assertEqual(self.igual("---\nlloc: @@ v|ell\nt: a\n---\n\nfi\n", tria), "---\nlloc: Delft|\nt: a\n---\n\nfi\n")
+
+
 class ClausDeSincronia(unittest.TestCase):
     def test_clau(self):
         from noto.ui.sincronia import clau
