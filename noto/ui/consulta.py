@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence, QPalette, QTextFormat
@@ -21,6 +22,7 @@ from ..i18n import _
 from ..nucli import fitxer
 from ..nucli import epub as nucli_epub
 from ..nucli import lectura as nucli_lectura
+from ..nucli import tasques_lectura
 from ..nucli.document import Document
 from ..nucli.escenes import analitza
 from ..nucli.projecte import Element
@@ -113,6 +115,10 @@ class PanellConsulta(QWidget):
         self._resum: str | None = None
         self._text: str | None = None  # el del disc, per a la lectura
         self.mode_lectura = False
+        # Les tasques dels blocs ```tasks de la lectura (§34); la finestra ho posa. Rep si s'ha de
+        # tornar a mirar el vault. Sense, els blocs es veuen com a codi.
+        self._amb_blocs: tuple[str, bool] | None = None  # `te_tasques`: del text, si en té
+        self.font_tasques: Callable[[bool], tasques_lectura.FontTasques | None] | None = None
         # Els enllaços seguits al panell: d'on es venia (Enrere) i on s'era (Endavant).
         self.enrere: list[Lloc] = []
         self.endavant: list[Lloc] = []
@@ -355,8 +361,29 @@ class PanellConsulta(QWidget):
         if self._text is None or self.element is None or self.es_fitxer():
             self.lectura.posa(None)
             return
-        self.lectura.posa(nucli_lectura.prepara(self.element, self._text, self.editor.resol_imatge,
-                                                self.editor.resol_imatge_md), conserva_posicio)
+        self.lectura.posa(self._prepara_lectura(), conserva_posicio)
+
+    def _prepara_lectura(self, rellegeix: bool = False) -> nucli_lectura.Lectura:
+        tasques = self.font_tasques(rellegeix) if self.font_tasques is not None and self.te_tasques() else None
+        return nucli_lectura.prepara(self.element, self._text, self.editor.resol_imatge,
+                                     self.editor.resol_imatge_md, tasques)
+
+    def te_tasques(self) -> bool:
+        """Si es veu, en lectura, un document amb algun bloc ```tasks."""
+        if not self.en_lectura() or self._text is None:
+            return False
+        if self._amb_blocs is None or self._amb_blocs[0] is not self._text:  # es demana a cada tecla
+            self._amb_blocs = self._text, tasques_lectura.te_blocs(self._text)
+        return self._amb_blocs[1]
+
+    def refresca_tasques(self, rellegeix: bool = False) -> None:
+        """Torna a fer les taules dels blocs ```tasks, si n'hi ha i han canviat."""
+        if not self.te_tasques():
+            return
+        nova = self._prepara_lectura(rellegeix)
+        if self.lectura.posa_tasques(nova):
+            return
+        self.lectura.posa(nova, conserva_posicio=True)
 
     def imatge_arribada(self, url: str) -> None:
         """Una imatge de la xarxa que ja es pot pintar (§6 bis): al text i a la lectura, si hi és."""

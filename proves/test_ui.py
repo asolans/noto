@@ -11757,6 +11757,100 @@ class TasquesDelProjecte(BaseVault):
         self.assertTrue(self.f.retira_del_vault(vlt.Entrada(nota, vlt.tipus_de(nota))))
         self.assertEqual(self.files(), [])
 
+    # -- els blocs ```tasks, a la vista de lectura
+
+    def llegeix(self, text, nom="Tauler.md"):
+        """Un document del vault amb `text`, en lectura al panell de consulta."""
+        cami = self.vault / nom
+        cami.write_text(text, encoding="utf-8", newline="\n")
+        self.f._avanca_preparacio(10_000)
+        self.assertTrue(self.f.consulta_element(self.f.nota_del_vault(cami)))
+        self.f.consulta.posa_lectura(True)
+        return self.f.consulta.lectura
+
+    def enllac_de_tasca(self, vista, text):
+        """El clic sobre la tasca que es llegeix `text`."""
+        c = vista.document().find(text)
+        self.assertFalse(c.isNull(), vista.text_cru())
+        c.setPosition(c.selectionStart() + 1)
+        url = c.charFormat().anchorHref()
+        self.assertTrue(url.startswith("noto-tasca:"), url)
+        vista.anchorClicked.emit(QUrl(url))
+
+    def test_bloc_a_la_lectura(self):
+        v = self.llegeix("Pendents:\n\n```tasks\nnot done\nsort by due\n```\n")
+        self.assertIn("Llegir la idea", v.text_cru())
+        self.assertIn("2 tasques", v.text_cru())
+        self.assertNotIn("sort by", v.text_cru())
+        self.enllac_de_tasca(v, "Llegir la idea")
+        self.assertEqual(self.f.element.cami, self.vault / "Tasques.md")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "- [ ] Llegir [[Idea|la idea]] 📅 2026-12-20")
+        # El text del fitxer continua sent el bloc.
+        self.f.consulta.posa_lectura(False)
+        self.assertIn("```tasks", self.f.consulta.editor.text_cru())
+
+    def test_bloc_segueix_l_editor(self):
+        v = self.llegeix("```tasks\nnot done\n```\n")
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Tasques.md"))
+        c = self.f.editor.textCursor()
+        c.movePosition(QTextCursor.MoveOperation.End)
+        c.insertText("\n- [ ] De nova\n")
+        self.assertTrue(self.f._t_marques.isActive())
+        self.f._t_marques.timeout.emit()
+        self.assertIn("De nova", v.text_cru())
+        # Si les tasques només canvien de lloc, l'enllaç hi continua portant.
+        c.movePosition(QTextCursor.MoveOperation.Start)
+        self.f.editor.setTextCursor(c)
+        c.movePosition(QTextCursor.MoveOperation.Down, n=3)
+        c.insertText("Un paràgraf més.\n\n")
+        self.f._t_marques.timeout.emit()
+        self.enllac_de_tasca(v, "De nova")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "- [ ] De nova")
+
+    def test_bloc_mentre_es_prepara(self):
+        v = self.llegeix("```tasks\nnot done\n```\n")
+        self.f._comenca_preparacio()
+        self.f.consulta.refresca_tasques()
+        self.assertIn("preparant", v.text_cru())
+        self.f._avanca_preparacio(10_000)
+        QApplication.processEvents()
+        self.assertIn("Algun dia", v.text_cru())
+
+    def test_bloc_en_un_capitol_i_al_vault(self):
+        """En un document del projecte hi ha les del projecte i les del vault; en una nota, només
+        les del vault, com a Obsidian."""
+        capitol = self.f.projecte.capitols[0]
+        self.f.obre_element(capitol)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.f.editor.textCursor().insertText("\n\n- [ ] Del capítol\n\n```tasks\nnot done\n```\n")
+        self.assertTrue(self.f.desa())
+        self.f._avanca_preparacio(10_000)
+        self.f.consulta_element(capitol)
+        self.f.consulta.posa_lectura(True)
+        text = self.f.consulta.lectura.text_cru()
+        self.assertIn("3 tasques", text)
+        self.assertIn("Algun dia", text)
+        v = self.llegeix("```tasks\nnot done\n```\n")
+        self.assertNotIn("Del capítol", v.text_cru())
+
+    def test_treure_el_vault_refa_el_bloc(self):
+        capitol = self.f.projecte.capitols[0]
+        capitol.cami.write_text(capitol.original + "\n```tasks\nnot done\n```\n", encoding="utf-8", newline="\n")
+        self.f._avanca_preparacio(10_000)
+        self.f.consulta_element(capitol)
+        self.f.consulta.posa_lectura(True)
+        self.assertIn("Algun dia", self.f.consulta.lectura.text_cru())
+        self.f.treu_vault()
+        self.f._avanca_preparacio(10_000)
+        QApplication.processEvents()
+        self.assertNotIn("Algun dia", self.f.consulta.lectura.text_cru())
+
+    def test_la_taula_no_s_aparella_amb_el_text(self):
+        from noto.ui import sincronia
+        v = self.llegeix("```tasks\nnot done\n```\n\n- [ ] Escriure la carta avui mateix\n", "Mateixa.md")
+        index = sincronia.Index(v.document())
+        self.assertEqual(len(index.blocs["escriure la carta avui mateix"]), 1)
+
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class EtiquetesDelProjecte(BaseVault):

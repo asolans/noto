@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Iterable
 
+from ..i18n import N_
 from .enllacos import troba as troba_enllacos
 from .etiquetes import del_cos as etiquetes_del_cos
 from .preparat import Preparat, Preparats
@@ -36,6 +37,10 @@ OBERTES = (PER_FER, COMENCADA)
 # Prioritats, de més a menys; sense signe, `NORMAL` (entre la mitjana i la baixa, com a Tasks).
 MAXIMA, ALTA, MITJANA, NORMAL, BAIXA, MINIMA = range(6)
 SIGNES_PRIORITAT = {"🔺": MAXIMA, "⏫": ALTA, "🔼": MITJANA, "🔽": BAIXA, "⏬": MINIMA}
+NOMS_PRIORITATS = {
+    MAXIMA: N_("Prioritat màxima"), ALTA: N_("Prioritat alta"), MITJANA: N_("Prioritat mitjana"),
+    NORMAL: N_("Sense prioritat"), BAIXA: N_("Prioritat baixa"), MINIMA: N_("Prioritat mínima"),
+}
 
 # Els camps amb data i els signes que els marquen (el primer és el que escriu Tasks).
 SIGNES_DATA = {
@@ -217,20 +222,21 @@ def grup_de_data(t: Tasca, avui: date) -> str:
     return SETMANA if t.quan <= avui + timedelta(days=DIES_SETMANA) else MES_ENDAVANT
 
 
-def _plega(text: str) -> str:
+def plega(text: str) -> str:
+    """Sense majúscules ni accents, per filtrar i ordenar."""
     return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
 def filtra(entrades: Iterable[Entrada], quines: str = PENDENTS, text: str = "") -> list[Entrada]:
     """Les tasques de l'estat triat que contenen totes les paraules de `text` a la descripció
     (sense majúscules ni accents). Una de cancel·lada no és ni pendent ni feta."""
-    paraules = _plega(text).split()
+    paraules = plega(text).split()
     resultat = []
     for e in entrades:
         if quines == PENDENTS and not e.tasca.oberta or quines == FETES and e.tasca.estat != FETA:
             continue
         if paraules:
-            on = _plega(e.tasca.descripcio)
+            on = plega(e.tasca.descripcio)
             if not all(p in on for p in paraules):
                 continue
         resultat.append(e)

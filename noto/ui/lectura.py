@@ -20,6 +20,7 @@ from ..nucli import imatges as nucli_imatges
 from ..nucli.format import es_adreca, sense_signes_finals
 from ..nucli.lectura import ESQUEMA, ESQUEMA_IMATGE, Lectura
 from ..nucli.seccions import normalitza
+from ..nucli.tasques_lectura import ESQUEMA_TASCA
 from .editor import MOSTRA_PROSA, _barreja, _lector
 
 INTERLINIAT = 135  # %: més aire que l'editor, per llegir
@@ -30,6 +31,7 @@ MOSTRA_SAGNAT = "000. "  # el sagnat de les llistes hi ha de cabre: Qt hi pinta 
 
 class VistaLectura(QTextBrowser):
     enllac_seguit = Signal(object, bool)  # l'`Enllac`; True amb Ctrl (a l'editor)
+    tasca_seguida = Signal(object)  # l'`Entrada` d'una tasca d'un bloc ```tasks (§34)
     idea_demanada = Signal()  # «Crea una idea…» del botó dret
     enllac_de_fora = Signal(str)  # un enllaç `http:`, `https:`, `ftp:` o `mailto:`, per al navegador
     ESQUEMA_IMATGES = ESQUEMA_IMATGE  # les imatges que llegeix i encaixa la vista
@@ -115,6 +117,14 @@ class VistaLectura(QTextBrowser):
         self._lectura = lectura
         self._pinta()
         barra.setValue(valor)
+
+    def posa_tasques(self, nova: Lectura) -> bool:
+        """Si `nova` es veu igual que el que hi ha, en pren les tasques (on són pot haver canviat)
+        sense tornar a pintar res, i torna True."""
+        if self._lectura is None or nova.text != self._lectura.text or nova.imatges != self._lectura.imatges:
+            return False
+        self._lectura = nova
+        return True
 
     def text_markdown(self) -> str:
         return self._lectura.text if self._lectura is not None else ""
@@ -257,9 +267,12 @@ class VistaLectura(QTextBrowser):
         if es_adreca(url.toString()):  # de fora: amb el navegador
             self.enllac_de_fora.emit(sense_signes_finals(url.toString()))
             return
-        if url.scheme() != ESQUEMA or self._lectura is None:
+        if url.scheme() not in (ESQUEMA, ESQUEMA_TASCA) or self._lectura is None:
             return
         try:
+            if url.scheme() == ESQUEMA_TASCA:
+                self.tasca_seguida.emit(self._lectura.tasques[int(url.path())])
+                return
             enllac = self._lectura.enllacos[int(url.path())]
         except (ValueError, IndexError):
             return

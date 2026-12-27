@@ -251,6 +251,36 @@ cuenta es el vencimiento o, si no hay, el día programado (⏳). Un clic lleva e
 el doble clic o Intro van a ella. Con el ratón encima se ven el documento y todas las fechas. Noto
 no marca las tareas desde el panel ni repite las que llevan 🔁: se cambian en el texto.
 
+**Una lista de tareas dentro de un documento.** Escribe un bloque de código con la palabra `tasks` y
+una instrucción por línea, en inglés, como en el complemento de Obsidian:
+
+    ```tasks
+    not done
+    due before next month
+    path includes Fuentes
+    sort by due
+    group by filename
+    ```
+
+En la vista de lectura (Ctrl+Alt+L) se ve como una tabla, siempre al día; un clic en una tarea lleva
+el editor a su línea. En el editor y en los documentos exportados está el bloque tal como lo has
+escrito. En una nota del vault salen las tareas del vault; en un documento del proyecto, también las
+del proyecto.
+
+| Instrucción | Qué hace |
+|---|---|
+| `not done`, `done` | las pendientes, las terminadas |
+| `due before 2027-01-15`, `due this week`, `due today` | por el vencimiento (también `scheduled`, `starts`, `done`) |
+| `no due date`, `has due date` | sin vencimiento, o con |
+| `priority is high`, `priority above none` | por la prioridad |
+| `path includes Fuentes`, `tags include #archivo`, `description includes carta` | por el lugar, la etiqueta o el texto |
+| `(due today) OR (priority is high)` | combinadas con `AND`, `OR` y `NOT`, cada una entre paréntesis |
+| `sort by due`, `sort by priority reverse` | el orden |
+| `group by filename`, `group by due`, `group by priority` | en grupos |
+| `limit 20`, `hide backlink`, `hide due date` | cuántas, y qué columnas no se ven |
+
+Si una línea no se entiende, la lectura lo dice y no hace la lista.
+
 ## Esquema del documento
 
 *Ver → Esquema del documento* (Ctrl+Alt+O) muestra en el lateral derecho los títulos del

@@ -53,6 +53,7 @@ from ..nucli import mencions as mn
 from ..nucli import consulta as qy
 from ..nucli import etiquetes as etq
 from ..nucli import tasques as tq
+from ..nucli import tasques_lectura
 from ..nucli import esquema as esq
 from ..nucli import escenes_ops as eo
 from ..nucli import corrector as corr
@@ -539,6 +540,9 @@ class FinestraPrincipal(QMainWindow):
         # A la lectura (§24), un clic segueix l'enllaç al mateix panell; Ctrl+clic, a l'editor.
         self.consulta.lectura.enllac_seguit.connect(
             lambda e, ctrl: self.segueix_enllac(e, self.consulta.element, consulta=not ctrl, des_del_panell=True))
+        self.consulta.font_tasques = self._font_tasques_de_la_lectura
+        self.consulta.lectura.tasca_seguida.connect(lambda e: self._obre_tasca(e, True))
+        self._t_marques.timeout.connect(self.consulta.refresca_tasques)
         self.consulta.navega.connect(lambda enrere: self.consulta_enrere() if enrere else self.consulta_endavant())
         self.consulta.historial_canviat.connect(self._actualitza_historial_consulta)
         self.consulta.obre_fora.connect(lambda cami: self.obre_fora(cami))
@@ -2138,6 +2142,8 @@ class FinestraPrincipal(QMainWindow):
                 next(self._preparacio)
         except StopIteration:
             self._preparacio = None
+        if self._preparacio is None and self.consulta.te_tasques():  # la lectura les esperava
+            QTimer.singleShot(0, self.consulta.refresca_tasques)
         return self._preparacio is None
 
     def preparacio_acabada(self) -> bool:
@@ -2186,6 +2192,7 @@ class FinestraPrincipal(QMainWindow):
             self.carpetes.refes(rellegeix=True)
         if self.taula_visible():
             self.taula.refes(rellegeix=True)
+        self.consulta.refresca_tasques(rellegeix=True)
 
     def _cerca_etiqueta(self, cami: str, nomes_vault: bool) -> None:
         """S'ha triat una etiqueta al panell: la cerca a tot el projecte, `tag:nom` (§16). Si
@@ -2212,19 +2219,31 @@ class FinestraPrincipal(QMainWindow):
     def _tasques_visibles(self) -> bool:
         return self.dret.actual() == PANELL_TASQUES and self.tasques.isVisible()
 
-    def _tasques_de(self, rellegeix: bool, ambit: str) -> "list[tq.Entrada] | None":
+    def _tasques_de(self, rellegeix: bool, ambit: str, esperar: bool = True) -> "list[tq.Entrada] | None":
         """Les tasques del projecte, del vault o de tots dos, amb el text de l'editor. Sense
         `rellegeix` (mentre s'escriu), el vault només es torna a mirar passats `VIGENCIA_VAULT`
         segons. None si la preparació en segon pla no ha acabat: el panell l'espera."""
         if self.projecte is None:
             return []
-        espera = 0 if self.tasques.esperant is not None else ESPERA_PREPARACIO_MS
+        espera = 0 if self.tasques.esperant is not None or not esperar else ESPERA_PREPARACIO_MS
         if not self._avanca_preparacio(espera):
             return None
         textos = self._textos_per_cercar(cp.TOT) if ambit != cp.VAULT else []
         if ambit != cp.TOT:
             textos = textos + self._textos_per_cercar(cp.VAULT, escrivint=not rellegeix)
         return self._tasques.totes(textos)
+
+    def _font_tasques_de_la_lectura(self, rellegeix: bool) -> "tasques_lectura.FontTasques | None":
+        """Les tasques dels blocs ```tasks del document del panell de consulta: les del vault, si
+        n'és una nota (com a Obsidian), i les del projecte i del vault, si és del projecte."""
+        element = self.consulta.element
+        if self.projecte is None or element is None:
+            return None
+        ambit = cp.VAULT if isinstance(element, vlt.NotaVault) else TOTS_DOS
+        return tasques_lectura.FontTasques(
+            entrades=lambda: self._tasques_de(rellegeix, ambit, esperar=False),
+            cami_de=lambda font: vlt.relatiu_o_cami(self.vault, font) if isinstance(font, Path) else font.relatiu,
+            nom_de=self._nom_a_les_marques, avui=self.tasques.avui, cami=element.relatiu)
 
     def _obre_tasca(self, entrada: tq.Entrada, ves: bool) -> bool:
         """Obre el document de la tasca (si cal) i hi selecciona la línia."""
@@ -4228,6 +4247,8 @@ class FinestraPrincipal(QMainWindow):
             self._t_extern.start()
             if self._dates_vault or self._vigilant_vault.directories():
                 self._t_vault.start()
+            if self.consulta.te_tasques():  # potser se n'ha marcat alguna amb un altre programa
+                QTimer.singleShot(0, lambda: self.consulta.refresca_tasques(rellegeix=True))
 
     def _carpetes_llegides_vault(self) -> dict[Path, QTreeWidgetItem]:
         """Les carpetes del vault que l'arbre ja ha llegit (desplegades o no), amb el seu element."""
@@ -4435,6 +4456,7 @@ class FinestraPrincipal(QMainWindow):
         self.tasques.posa_vault(vault)
         if self._tasques_visibles():
             self.tasques.refes(rellegeix=True)
+        self.consulta.refresca_tasques()
 
     def treu_vault(self) -> bool:
         """Projecte → Deixa de fer servir el vault: el grup Recerca torna a ser la carpeta del projecte."""
@@ -9329,7 +9351,7 @@ class FinestraPrincipal(QMainWindow):
             self._t_recuperacio.start()
         if (self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles()
                 or self._etiquetes_visibles() or self._tasques_visibles() or self._esquema_visible() or self._carpetes_visibles()
-                or self._versions_visibles() or self.taula_visible()):
+                or self._versions_visibles() or self.taula_visible() or self.consulta.te_tasques()):
             self._t_marques.start()
         self._actualitza_titol()
 

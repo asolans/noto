@@ -243,6 +243,36 @@ venciment o, si no n'hi ha, el dia programat (⏳). Un clic porta l'editor a la 
 clic o Retorn hi van. Amb el ratolí a sobre se'n veuen el document i totes les dates. Noto no
 marca les tasques des del panell ni repeteix les que porten 🔁: es canvien al text.
 
+**Una llista de tasques dins d'un document.** Escriu un bloc de codi amb la paraula `tasks` i una
+instrucció per línia, en anglès, com al connector d'Obsidian:
+
+    ```tasks
+    not done
+    due before next month
+    path includes Fonts
+    sort by due
+    group by filename
+    ```
+
+A la vista de lectura (Ctrl+Alt+L) es veu com una taula, sempre al dia; un clic en una tasca porta
+l'editor a la seva línia. A l'editor i als documents exportats hi ha el bloc tal com l'has escrit.
+En una nota del vault hi surten les tasques del vault; en un document del projecte, també les del
+projecte.
+
+| Instrucció | Què fa |
+|---|---|
+| `not done`, `done` | les pendents, les acabades |
+| `due before 2027-01-15`, `due this week`, `due today` | pel venciment (també `scheduled`, `starts`, `done`) |
+| `no due date`, `has due date` | sense venciment, o amb |
+| `priority is high`, `priority above none` | per la prioritat |
+| `path includes Fonts`, `tags include #arxiu`, `description includes carta` | pel lloc, l'etiqueta o el text |
+| `(due today) OR (priority is high)` | combinades amb `AND`, `OR` i `NOT`, cada una entre parèntesis |
+| `sort by due`, `sort by priority reverse` | l'ordre |
+| `group by filename`, `group by due`, `group by priority` | en grups |
+| `limit 20`, `hide backlink`, `hide due date` | quantes, i quines columnes no es veuen |
+
+Si una línia no s'entén, la lectura ho diu i no fa la llista.
+
 ## Esquema del document
 
 *Visualitza → Esquema del document* (Ctrl+Alt+O) mostra al lateral dret els títols del

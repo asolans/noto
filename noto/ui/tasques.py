@@ -32,6 +32,7 @@ from .etiquetes import TOTS_DOS
 from ..i18n import N_, _, ngettext
 from ..nucli import cerca_projecte as cp
 from ..nucli import tasques as tq
+from ..nucli.tasques_lectura import SIGNES
 
 ROL_ENTRADA = Qt.ItemDataRole.UserRole
 ROL_GRUP = Qt.ItemDataRole.UserRole + 1
@@ -41,11 +42,6 @@ NOMS_GRUPS = {
     tq.DATA_DOLENTA: N_("Amb una data que no existeix"), tq.ENDARRERIDES: N_("Endarrerides"), tq.AVUI: N_("Avui"),
     tq.SETMANA: N_("Els 7 dies següents"), tq.MES_ENDAVANT: N_("Més endavant"), tq.SENSE_DATA: N_("Sense data"),
 }
-NOMS_PRIORITATS = {
-    tq.MAXIMA: N_("Prioritat màxima"), tq.ALTA: N_("Prioritat alta"), tq.MITJANA: N_("Prioritat mitjana"),
-    tq.NORMAL: N_("Sense prioritat"), tq.BAIXA: N_("Prioritat baixa"), tq.MINIMA: N_("Prioritat mínima"),
-}
-SIGNES = {prioritat: signe for signe, prioritat in tq.SIGNES_PRIORITAT.items()}
 
 # Font: (rellegeix, àmbit) -> [Entrada], la dona la finestra; None si encara no es pot (els textos
 # s'estan preparant: la finestra torna a cridar `refes` quan ja es pot).
@@ -215,7 +211,7 @@ class PanellTasques(QWidget):
         per = self.per.currentData()
         if per == tq.PER_DOCUMENT:
             return self.nom_de(clau)
-        return _((NOMS_GRUPS if per == tq.PER_DATA else NOMS_PRIORITATS)[clau])
+        return _((NOMS_GRUPS if per == tq.PER_DATA else tq.NOMS_PRIORITATS)[clau])
 
     def _fila(self, pare: QTreeWidgetItem, e: tq.Entrada) -> QTreeWidgetItem:
         t = e.tasca
@@ -241,7 +237,7 @@ class PanellTasques(QWidget):
         elif t.estat == tq.CANCELADA:
             linies.append(_("Cancel·lada"))
         if t.prioritat != tq.NORMAL:
-            linies.append(_(NOMS_PRIORITATS[t.prioritat]))
+            linies.append(_(tq.NOMS_PRIORITATS[t.prioritat]))
         for text, dia in ((_("Venciment: {}"), t.venciment), (_("Programada: {}"), t.programada),
                           (_("Inici: {}"), t.inici_previst), (_("Creada: {}"), t.creada),
                           (_("Feta: {}"), t.feta), (_("Cancel·lada: {}"), t.cancelada)):

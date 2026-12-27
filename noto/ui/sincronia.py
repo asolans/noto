@@ -18,6 +18,8 @@ import re
 from PySide6.QtGui import QTextBlock, QTextDocument
 from PySide6.QtWidgets import QAbstractScrollArea, QPlainTextEdit
 
+from ..nucli.tasques_lectura import ESQUEMA_TASCA
+
 _PARAULA = re.compile(r"[^\W_]+")
 PARAULES_CLAU = 6
 
@@ -37,12 +39,19 @@ class Index:
         self.blocs: dict[str, list[int]] = {}
         b = doc.firstBlock()
         while b.isValid():
-            k = clau(b.text())
+            k = clau(b.text()) if not _es_tasca(b) else ""
             llista = self.blocs.setdefault(k, []) if k else []
             self.ocurrencia.append(len(llista))
             llista.append(b.blockNumber())
             self.claus.append(k)
             b = b.next()
+
+
+def _es_tasca(b: QTextBlock) -> bool:
+    """Si el bloc és la tasca d'una taula d'un bloc ```tasks (§34): és una còpia, i s'aparellaria
+    amb la línia on és escrita, si és al mateix document."""
+    it = b.begin()
+    return not it.atEnd() and it.fragment().charFormat().anchorHref().startswith(ESQUEMA_TASCA + ":")
 
 
 class Sincronia:

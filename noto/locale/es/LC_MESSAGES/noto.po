@@ -546,6 +546,104 @@ msgstr "Falta qué buscar antes de {}."
 msgid "Falta què cercar després de {}."
 msgstr "Falta qué buscar después de {}."
 
+#: noto/nucli/consulta_tasques.py
+#, python-brace-format
+msgid "Entre dos parèntesis hi va AND, OR o XOR: «{}»"
+msgstr "Entre dos paréntesis va AND, OR o XOR: «{}»"
+
+#: noto/nucli/consulta_tasques.py
+#, python-brace-format
+msgid "Cada filtre ha d'anar entre parèntesis: «{}»"
+msgstr "Cada filtro debe ir entre paréntesis: «{}»"
+
+#: noto/nucli/consulta_tasques.py
+#, python-brace-format
+msgid "Falta tancar un parèntesi: «{}»"
+msgstr "Falta cerrar un paréntesis: «{}»"
+
+#: noto/nucli/consulta_tasques.py
+#, python-brace-format
+msgid "No s'entén «{}»"
+msgstr "No se entiende «{}»"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Començades"
+msgstr "Empezadas"
+
+#: noto/nucli/consulta_tasques.py noto/nucli/tasques_lectura.py
+msgid "Per fer"
+msgstr "Por hacer"
+
+#: noto/nucli/consulta_tasques.py noto/ui/tasques.py
+msgid "Fetes"
+msgstr "Hechas"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Cancel·lades"
+msgstr "Canceladas"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense venciment"
+msgstr "Sin vencimiento"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense programar"
+msgstr "Sin programar"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense data d'inici"
+msgstr "Sin fecha de inicio"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense data de creació"
+msgstr "Sin fecha de creación"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense data d'acabament"
+msgstr "Sin fecha de finalización"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense data de cancel·lació"
+msgstr "Sin fecha de cancelación"
+
+#: noto/nucli/consulta_tasques.py noto/ui/tasques.py
+msgid "Sense data"
+msgstr "Sin fecha"
+
+#: noto/nucli/consulta_tasques.py noto/ui/tasques.py
+msgid "Amb una data que no existeix"
+msgstr "Con una fecha que no existe"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Sense etiquetes"
+msgstr "Sin etiquetas"
+
+#: noto/nucli/consulta_tasques.py noto/ui/tasques.py
+msgid "Pendents"
+msgstr "Pendientes"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Acabades"
+msgstr "Terminadas"
+
+#: noto/nucli/consulta_tasques.py
+msgid "Es repeteixen"
+msgstr "Se repiten"
+
+#: noto/nucli/consulta_tasques.py
+msgid "No es repeteixen"
+msgstr "No se repiten"
+
+#: noto/nucli/consulta_tasques.py
+#, python-brace-format
+msgid "No es pot ordenar així: «{}»"
+msgstr "No se puede ordenar así: «{}»"
+
+#: noto/nucli/consulta_tasques.py
+#, python-brace-format
+msgid "No es pot agrupar així: «{}»"
+msgstr "No se puede agrupar así: «{}»"
+
 #: noto/nucli/corrector.py
 msgid "no s'ha trobat la biblioteca de Hunspell"
 msgstr "no se ha encontrado la biblioteca de Hunspell"
@@ -846,6 +944,127 @@ msgstr "{}: es una copia en conflicto y no se escribe en ella"
 #: noto/nucli/reanomena.py
 msgid "dos fitxers tindrien el mateix nom"
 msgstr "dos archivos tendrían el mismo nombre"
+
+#: noto/nucli/tasques.py
+msgid "Prioritat màxima"
+msgstr "Prioridad máxima"
+
+#: noto/nucli/tasques.py
+msgid "Prioritat alta"
+msgstr "Prioridad alta"
+
+#: noto/nucli/tasques.py
+msgid "Prioritat mitjana"
+msgstr "Prioridad media"
+
+#: noto/nucli/tasques.py
+msgid "Sense prioritat"
+msgstr "Sin prioridad"
+
+#: noto/nucli/tasques.py
+msgid "Prioritat baixa"
+msgstr "Prioridad baja"
+
+#: noto/nucli/tasques.py
+msgid "Prioritat mínima"
+msgstr "Prioridad mínima"
+
+#: noto/nucli/tasques_lectura.py noto/ui/tasques.py
+msgid "Començada"
+msgstr "Empezada"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Feta"
+msgstr "Hecha"
+
+#: noto/nucli/tasques_lectura.py noto/ui/tasques.py
+msgid "Cancel·lada"
+msgstr "Cancelada"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Venciment"
+msgstr "Vencimiento"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Programada"
+msgstr "Programada"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Inici"
+msgstr "Inicio"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Creada"
+msgstr "Creada"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Feta el"
+msgstr "Hecha el"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Cancel·lada el"
+msgstr "Cancelada el"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Es repeteix"
+msgstr "Se repite"
+
+#: noto/nucli/tasques_lectura.py
+msgid "La consulta de tasques no es pot fer."
+msgstr "La consulta de tareas no se puede hacer."
+
+#: noto/nucli/tasques_lectura.py
+msgid "S'estan preparant les tasques…"
+msgstr "Se están preparando las tareas…"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Cap tasca compleix aquesta consulta."
+msgstr "Ninguna tarea cumple esta consulta."
+
+#: noto/nucli/tasques_lectura.py noto/ui/tasques.py
+#, python-brace-format
+msgid "{} tasca"
+msgid_plural "{} tasques"
+msgstr[0] "{} tarea"
+msgstr[1] "{} tareas"
+
+#: noto/nucli/tasques_lectura.py noto/ui/cerca.py noto/ui/compilacio.py noto/ui/tira_taula.py
+#, python-brace-format
+msgid "{} de {}"
+msgstr "{} de {}"
+
+#: noto/nucli/tasques_lectura.py
+#, python-brace-format
+msgid "{} (no existeix)"
+msgstr "{} (no existe)"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Tasca"
+msgstr "Tarea"
+
+#: noto/nucli/tasques_lectura.py noto/ui/estadistiques.py noto/ui/outliner.py
+msgid "Estat"
+msgstr "Estado"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Dates"
+msgstr "Fechas"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Identificador"
+msgstr "Identificador"
+
+#: noto/nucli/tasques_lectura.py
+msgid "Urgència"
+msgstr "Urgencia"
+
+#: noto/nucli/tasques_lectura.py noto/ui/menus.py
+msgid "Document"
+msgstr "Documento"
+
+#: noto/nucli/tasques_lectura.py noto/ui/tasques.py
+msgid "(sense text)"
+msgstr "(sin texto)"
 
 #: noto/nucli/taula.py noto/nucli/temes_propis.py
 msgid "no és un fitxer JSON vàlid"
@@ -1418,11 +1637,6 @@ msgid "{} coincidència"
 msgid_plural "{} coincidències"
 msgstr[0] "{} coincidencia"
 msgstr[1] "{} coincidencias"
-
-#: noto/ui/cerca.py noto/ui/compilacio.py noto/ui/tira_taula.py
-#, python-brace-format
-msgid "{} de {}"
-msgstr "{} de {}"
 
 #: noto/ui/cerca.py noto/ui/finestra.py
 #, python-brace-format
@@ -2217,10 +2431,6 @@ msgstr[1] "{} capítulos"
 #, python-brace-format
 msgid "objectiu: {} ({} %)"
 msgstr "objetivo: {} ({} %)"
-
-#: noto/ui/estadistiques.py noto/ui/outliner.py
-msgid "Estat"
-msgstr "Estado"
 
 #: noto/ui/estadistiques.py
 msgid "Capítols"
@@ -5647,10 +5857,6 @@ msgid "Panell de consulta"
 msgstr "Panel de consulta"
 
 #: noto/ui/menus.py
-msgid "Document"
-msgstr "Documento"
-
-#: noto/ui/menus.py
 msgid "Arbre i outliner"
 msgstr "Árbol y outliner"
 
@@ -6365,10 +6571,6 @@ msgid "Tanca la marca"
 msgstr "Cerrar la marca"
 
 #: noto/ui/tasques.py
-msgid "Amb una data que no existeix"
-msgstr "Con una fecha que no existe"
-
-#: noto/ui/tasques.py
 msgid "Endarrerides"
 msgstr "Atrasadas"
 
@@ -6381,48 +6583,12 @@ msgid "Més endavant"
 msgstr "Más adelante"
 
 #: noto/ui/tasques.py
-msgid "Sense data"
-msgstr "Sin fecha"
-
-#: noto/ui/tasques.py
-msgid "Prioritat màxima"
-msgstr "Prioridad máxima"
-
-#: noto/ui/tasques.py
-msgid "Prioritat alta"
-msgstr "Prioridad alta"
-
-#: noto/ui/tasques.py
-msgid "Prioritat mitjana"
-msgstr "Prioridad media"
-
-#: noto/ui/tasques.py
-msgid "Sense prioritat"
-msgstr "Sin prioridad"
-
-#: noto/ui/tasques.py
-msgid "Prioritat baixa"
-msgstr "Prioridad baja"
-
-#: noto/ui/tasques.py
-msgid "Prioritat mínima"
-msgstr "Prioridad mínima"
-
-#: noto/ui/tasques.py
 msgid "Tasques"
 msgstr "Tareas"
 
 #: noto/ui/tasques.py
 msgid "Filtra les tasques"
 msgstr "Filtra las tareas"
-
-#: noto/ui/tasques.py
-msgid "Pendents"
-msgstr "Pendientes"
-
-#: noto/ui/tasques.py
-msgid "Fetes"
-msgstr "Hechas"
 
 #: noto/ui/tasques.py
 msgid "Totes"
@@ -6453,31 +6619,12 @@ msgid "S'estan preparant les notes del projecte i del vault; les tasques es most
 msgstr "Se están preparando las notas del proyecto y del vault; las tareas se mostrarán cuando termine."
 
 #: noto/ui/tasques.py
-#, python-brace-format
-msgid "{} tasca"
-msgid_plural "{} tasques"
-msgstr[0] "{} tarea"
-msgstr[1] "{} tareas"
-
-#: noto/ui/tasques.py
 msgid "Cap tasca. Una tasca és una línia que comença amb «- [ ]»."
 msgstr "Ninguna tarea. Una tarea es una línea que empieza con «- [ ]»."
 
 #: noto/ui/tasques.py
 msgid "Cap tasca amb aquest filtre."
 msgstr "Ninguna tarea con este filtro."
-
-#: noto/ui/tasques.py
-msgid "(sense text)"
-msgstr "(sin texto)"
-
-#: noto/ui/tasques.py
-msgid "Començada"
-msgstr "Empezada"
-
-#: noto/ui/tasques.py
-msgid "Cancel·lada"
-msgstr "Cancelada"
 
 #: noto/ui/tasques.py
 #, python-brace-format

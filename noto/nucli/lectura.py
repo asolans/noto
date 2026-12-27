@@ -8,7 +8,8 @@ per seguir-los mentre es llegeix.
 
 El resultat és el Markdown que entén Qt (`QTextDocument.setMarkdown`, CommonMark amb
 algunes extensions de GitHub). El que Qt no fa, ho fa aquí: les notes al peu van al final,
-numerades, amb la marca en superíndex.
+numerades, amb la marca en superíndex; i els blocs ```` ```tasks ````, que es tornen taules
+(`tasques_lectura.py`, §34).
 
 Sense Qt. No es toca cap fitxer (P3): es treballa sobre el text que es dona.
 """
@@ -28,6 +29,7 @@ from .etiquetes import CONSERVA
 from .document import Document
 from .enllacos import Enllac
 from . import imatges as nucli_imatges
+from . import tasques_lectura
 from .marques import zones as calcula_zones
 from .projecte import Capitol, Element
 
@@ -54,6 +56,7 @@ class Lectura:
     # La imatge n que és tot el text d'un enllaç (`[![](imatge)](destí)`): el destí. Qt el perd
     # en llegir el Markdown, i la vista l'hi torna a posar (`VistaLectura._enllaca_imatges`).
     enllacos_imatges: dict[int, str] = field(default_factory=dict)
+    tasques: list = field(default_factory=list)  # les `Entrada` dels blocs ```tasks (`ESQUEMA_TASCA`)
 
 
 def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str | None] | None:
@@ -73,15 +76,19 @@ def _imatges(resol: Resolutor | None, imatges: list) -> Callable[[Enllac], str |
 
 
 def prepara(element: Element, text: str, resol: Resolutor | None = None,
-            resol_md: ResolutorMarkdown | None = None) -> Lectura:
+            resol_md: ResolutorMarkdown | None = None,
+            tasques: tasques_lectura.FontTasques | None = None) -> Lectura:
     """El document `element` amb el contingut `text` (el del disc), a punt per llegir. Amb
-    `resol`, les imatges `![[…]]` que es troben s'hi veuen; amb `resol_md`, les `![](…)`."""
+    `resol`, les imatges `![[…]]` que es troben s'hi veuen; amb `resol_md`, les `![](…)`.
+    Amb `tasques`, els blocs ```tasks es tornen taules; sense, es queden com són."""
     if isinstance(element, Capitol):
         lectura = de_capitol(element, text, resol)
     else:
         lectura = de_nota(element, text, resol)
     if resol_md is not None:
         lectura.text = imatges_markdown(lectura.text, resol_md, lectura.imatges, lectura.enllacos_imatges)
+    if tasques is not None:
+        lectura.text = tasques_lectura.posa(lectura.text, tasques, lectura.tasques)
     return lectura
 
 
