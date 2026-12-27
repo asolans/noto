@@ -30,6 +30,8 @@ caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pag
 panell (`consulta_a_sota`, `consulta_primer`). Noto només hi comprova els tipus que fa servir.
 
 `mode_recerca` (només si és cert) diu que el projecte s'obre amb la part literària amagada.
+`tasques` són les opcions del panell de tasques que no són les de partida: `ambit` (`vault`, `tot`
+o `carpeta:Fonts`, relativa al vault) i `sense_data` (fals si no es veuen les que no en tenen).
 
 `consultes` (a part de `projectes`, perquè no surtin amb els projectes vells) són les consultes
 desades de la cerca a tot el projecte (`01 - Format.md`, §16 bis), per projecte:
@@ -180,6 +182,21 @@ class Posicions:
             p["mode_recerca"] = True
         else:
             p.pop("mode_recerca", None)
+        self._desa()
+
+    def tasques(self, projecte) -> dict:
+        """Les opcions del panell de tasques (`PanellTasques.opcions`)."""
+        d = self._projecte(projecte).get("tasques")
+        return d if isinstance(d, dict) else {}
+
+    def recorda_tasques(self, projecte, dades: dict) -> None:
+        if dades == self.tasques(projecte):
+            return
+        p = self._per_escriure(projecte)
+        if dades:
+            p["tasques"] = dades
+        else:
+            p.pop("tasques", None)
         self._desa()
 
     def composicio(self, projecte) -> dict | None:

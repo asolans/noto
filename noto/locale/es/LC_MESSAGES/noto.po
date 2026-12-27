@@ -36,7 +36,7 @@ msgstr "(sin ficha)"
 msgid "Temps: de {} a {} ({}) · data a {} de {} escenes · {}"
 msgstr "Tiempo: de {} a {} ({}) · fecha en {} de {} escenas · {}"
 
-#: noto/cli.py noto/ui/estadistiques.py
+#: noto/cli.py noto/ui/estadistiques.py noto/ui/tasques.py
 #, python-brace-format
 msgid "{} dia"
 msgid_plural "{} dies"
@@ -1409,7 +1409,7 @@ msgstr "Quita «{}»"
 msgid "Afegeix…"
 msgstr "Añade…"
 
-#: noto/ui/carpeta_vault.py noto/ui/taula.py
+#: noto/ui/carpeta_vault.py noto/ui/tasques.py noto/ui/taula.py
 msgid "A la carpeta…"
 msgstr "En la carpeta…"
 
@@ -1468,6 +1468,11 @@ msgstr "&Moverlos"
 #: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py noto/ui/taula.py noto/ui/temes_propis.py
 msgid "Cancel·la"
 msgstr "Cancelar"
+
+#: noto/ui/carpeta_vault.py
+#, python-brace-format
+msgid "A la carpeta «{}»"
+msgstr "En la carpeta «{}»"
 
 #: noto/ui/carpetes.py
 msgid "Carpetes dinàmiques"
@@ -3684,6 +3689,34 @@ msgid "Per veure'n les mencions, obre o selecciona un document."
 msgstr "Para ver sus menciones, abre o selecciona un documento."
 
 #: noto/ui/finestra.py
+msgid "Ajorna la tasca"
+msgstr "Aplazar la tarea"
+
+#: noto/ui/finestra.py
+msgid "Quants dies, a partir de la data que té o, si ja ha passat, d'avui:"
+msgstr "Cuántos días, a partir de la fecha que tiene o, si ya ha pasado, de hoy:"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha canviat la tasca a «{}»."
+msgstr "Se ha cambiado la tarea en «{}»."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: el text ha canviat"
+msgstr "{}: el texto ha cambiado"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: té canvis sense desar o és bloquejat"
+msgstr "{}: tiene cambios sin guardar o está bloqueado"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Es repeteix ({}): Noto no crea la següent, s'ha d'escriure a mà."
+msgstr "Se repite ({}): Noto no crea la siguiente, hay que escribirla a mano."
+
+#: noto/ui/finestra.py
 msgid "Ja no hi és: el document ha canviat."
 msgstr "Ya no está: el documento ha cambiado."
 
@@ -3728,16 +3761,6 @@ msgstr[1] "en {} documentos."
 #: noto/ui/finestra.py
 msgid "Abans es desa una còpia de cada document a les instantànies."
 msgstr "Antes se guarda una copia de cada documento en las instantáneas."
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "{}: té canvis sense desar o és bloquejat"
-msgstr "{}: tiene cambios sin guardar o está bloqueado"
-
-#: noto/ui/finestra.py
-#, python-brace-format
-msgid "{}: el text ha canviat"
-msgstr "{}: el texto ha cambiado"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -6583,6 +6606,64 @@ msgid "Més endavant"
 msgstr "Más adelante"
 
 #: noto/ui/tasques.py
+msgid "&Obre la tasca"
+msgstr "&Abrir la tarea"
+
+#: noto/ui/tasques.py
+msgid "Dona-la per &feta"
+msgstr "Darla por &hecha"
+
+#: noto/ui/tasques.py
+msgid "Torna-la a deixar per f&er"
+msgstr "Volver a dejarla &pendiente"
+
+#: noto/ui/tasques.py
+msgid "Marca-la com a &començada"
+msgstr "Marcarla como &empezada"
+
+#: noto/ui/tasques.py
+msgid "Cance&l·la-la"
+msgstr "&Cancelarla"
+
+#: noto/ui/tasques.py
+msgid "Posa-hi &venciment"
+msgstr "Poner &vencimiento"
+
+#: noto/ui/tasques.py
+msgid "&Ajorna el venciment"
+msgstr "Ap&lazar el vencimiento"
+
+#: noto/ui/tasques.py
+msgid "&Ajorna el dia programat"
+msgstr "Ap&lazar el día programado"
+
+#: noto/ui/tasques.py
+#, python-brace-format
+msgid "{} setmana"
+msgid_plural "{} setmanes"
+msgstr[0] "{} semana"
+msgstr[1] "{} semanas"
+
+#: noto/ui/tasques.py
+#, python-brace-format
+msgid "{} mes"
+msgid_plural "{} mesos"
+msgstr[0] "{} mes"
+msgstr[1] "{} meses"
+
+#: noto/ui/tasques.py
+msgid "Altres dies…"
+msgstr "Otros días…"
+
+#: noto/ui/tasques.py
+msgid "Treu la data"
+msgstr "Quitar la fecha"
+
+#: noto/ui/tasques.py
+msgid "&Prioritat"
+msgstr "P&rioridad"
+
+#: noto/ui/tasques.py
 msgid "Tasques"
 msgstr "Tareas"
 
@@ -6607,16 +6688,40 @@ msgid "Per document"
 msgstr "Por documento"
 
 #: noto/ui/tasques.py
-msgid "D'on són les tasques que es mostren"
-msgstr "De dónde son las tareas que se muestran"
+msgid "Tasques sense data"
+msgstr "Tareas sin fecha"
+
+#: noto/ui/tasques.py
+msgid "Mostra també les tasques que no tenen venciment ni dia programat"
+msgstr "Muestra también las tareas que no tienen vencimiento ni día programado"
 
 #: noto/ui/tasques.py
 msgid "El projecte no té cap vault de recerca: només hi ha les seves tasques. Per triar-ne un, Projecte → Vault de recerca…"
 msgstr "El proyecto no tiene ningún vault de investigación: solo hay sus tareas. Para elegir uno, Proyecto → Vault de investigación…"
 
 #: noto/ui/tasques.py
+msgid "D'on són les tasques que es mostren"
+msgstr "De dónde son las tareas que se muestran"
+
+#: noto/ui/tasques.py
 msgid "S'estan preparant les notes del projecte i del vault; les tasques es mostraran quan s'acabi."
 msgstr "Se están preparando las notas del proyecto y del vault; las tareas se mostrarán cuando termine."
+
+#: noto/ui/tasques.py
+#, python-brace-format
+msgid "{} sense data, amagada"
+msgid_plural "{} sense data, amagades"
+msgstr[0] "{} sin fecha, oculta"
+msgstr[1] "{} sin fecha, ocultas"
+
+#: noto/ui/tasques.py noto/ui/taula.py
+#, python-brace-format
+msgid "La carpeta «{}» ja no és al vault."
+msgstr "La carpeta «{}» ya no está en el vault."
+
+#: noto/ui/tasques.py
+msgid "Cap tasca amb data."
+msgstr "Ninguna tarea con fecha."
 
 #: noto/ui/tasques.py
 msgid "Cap tasca. Una tasca és una línia que comença amb «- [ ]»."
@@ -6719,18 +6824,8 @@ msgid "Columnes:"
 msgstr "Columnas:"
 
 #: noto/ui/taula.py
-#, python-brace-format
-msgid "A la carpeta «{}»"
-msgstr "En la carpeta «{}»"
-
-#: noto/ui/taula.py
 msgid "S'estan preparant les notes del vault; la taula es farà quan s'acabi."
 msgstr "Se están preparando las notas del vault; la tabla se hará cuando se acabe."
-
-#: noto/ui/taula.py
-#, python-brace-format
-msgid "La carpeta «{}» ja no és al vault."
-msgstr "La carpeta «{}» ya no está en el vault."
 
 #: noto/ui/taula.py
 msgid "No hi ha cap document."

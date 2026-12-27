@@ -3,13 +3,14 @@
 Tots els `- [ ]` del text, amb el format del connector Tasks d'Obsidian, agrupats per data (les
 endarrerides primer), per prioritat o per document. Es tria d'on són i si es veuen les pendents,
 les fetes o totes, i es poden filtrar. Un clic porta l'editor a la tasca sense treure el teclat
-de la llista; el doble clic o Retorn hi van. ↻ torna a mirar el vault. Només llegeix: no marca
-cap tasca com a feta. El nucli és `noto.nucli.tasques`.
+de la llista; el doble clic o Retorn hi van. ↻ torna a mirar el vault. El botó dret canvia la
+tasca (l'estat, la data, la prioritat): el menú és `omple_menu_tasca`, i qui escriu, la finestra
+(`canvia_tasca`). El nucli és `noto.nucli.tasques`.
 """
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMenu,
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
@@ -26,11 +28,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .carpeta_vault import AmbitCarpeta
 from .esquema import buida
-from .estil_panell import Desplegable, vesteix
+from .estil_panell import Desplegable, Pastilla, vesteix
 from .etiquetes import TOTS_DOS
 from ..i18n import N_, _, ngettext
+from ..nucli import canvia_tasca as ct
 from ..nucli import cerca_projecte as cp
+from ..nucli.consulta_tasques import suma_mesos
+from ..nucli import taula as tl
 from ..nucli import tasques as tq
 from ..nucli.tasques_lectura import SIGNES
 
@@ -48,13 +54,59 @@ NOMS_GRUPS = {
 Font = Callable[[bool, str], "list[tq.Entrada] | None"]
 
 
-class PanellTasques(QWidget):
+def omple_menu_tasca(menu: QMenu, e: tq.Entrada, avui: date, obre: Callable[[], object],
+                     canvia: Callable[[Callable[[str], str]], object], demana_dies: Callable[[], "int | None"]) -> None:
+    """Les accions sobre una tasca. `canvia` rep la funció que torna la línia nova."""
+    t = e.tasca
+    menu.addAction(_("&Obre la tasca"), obre)
+    menu.addSeparator()
+    for estat, text in ((tq.FETA, _("Dona-la per &feta")), (tq.PER_FER, _("Torna-la a deixar per f&er")),
+                        (tq.COMENCADA, _("Marca-la com a &començada")), (tq.CANCELADA, _("Cance&l·la-la"))):
+        if estat != t.estat:
+            menu.addAction(text, lambda estat=estat: canvia(lambda l: ct.posa_estat(l, estat, avui)))
+    menu.addSeparator()
+    if t.oberta:
+        camp = ct.camp_per_ajornar(t)
+        dia = getattr(t, camp)
+        base = max(dia, avui) if dia is not None else avui  # d'una que ja ha passat, a partir d'avui
+        submenu = menu.addMenu(_("Posa-hi &venciment") if dia is None and camp == "venciment" else
+                               _("&Ajorna el venciment") if camp == "venciment" else _("&Ajorna el dia programat"))
+
+        def posa(nou: date) -> None:
+            canvia(lambda l: ct.posa_data(l, camp, nou))
+
+        def altres() -> None:
+            if (n := demana_dies()) is not None:
+                posa(base + timedelta(days=n))
+
+        opcions = [(ngettext("{} dia", "{} dies", n).format(n), base + timedelta(days=n)) for n in (1, 2, 3)]
+        opcions += [(ngettext("{} setmana", "{} setmanes", n).format(n), base + timedelta(days=7 * n)) for n in (1, 2)]
+        opcions.append((ngettext("{} mes", "{} mesos", 1).format(1), suma_mesos(base, 1)))
+        if dia is None or dia < avui:
+            opcions.insert(0, (_("Avui"), avui))
+        for text, nou in opcions:
+            submenu.addAction(f"{text}  ({nou.isoformat()})", lambda nou=nou: posa(nou))
+        submenu.addAction(_("Altres dies…"), altres)
+        if dia is not None:
+            submenu.addSeparator()
+            submenu.addAction(_("Treu la data"), lambda: canvia(lambda l: ct.treu_data(l, camp)))
+    prioritats = menu.addMenu(_("&Prioritat"))
+    for p, nom in tq.NOMS_PRIORITATS.items():
+        a = prioritats.addAction(f"{SIGNES.get(p, '')} {_(nom)}".strip(),
+                                 lambda p=p: canvia(lambda l: ct.posa_prioritat(l, p)))
+        a.setCheckable(True)
+        a.setChecked(p == t.prioritat)
+
+
+class PanellTasques(AmbitCarpeta, QWidget):
     obre = Signal(object, bool)  # l'entrada, i si s'hi ha d'anar (el teclat a l'editor)
+    opcions_canviades = Signal()  # l'usuari ha triat un àmbit o si es veuen les que no tenen data
     tanca = Signal()  # Esc: el teclat torna a l'editor
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.font_tasques: Font | None = None
+        self.omple_menu: Callable[[QMenu, tq.Entrada], None] | None = None  # el botó dret
         self.nom_de: Callable[[object], str] = lambda font: font.titol
         self.avui: Callable[[], date] = date.today
         # None, o el `rellegeix` de la llista que espera que s'acabi la preparació.
@@ -75,7 +127,9 @@ class PanellTasques(QWidget):
         self.ambit = Desplegable()
         self.ambit.addItem(_("Al projecte i al vault"), TOTS_DOS)
         self.ambit.addItem(_("Al vault de recerca"), cp.VAULT)
+        self.ambit.addItem(_("A la carpeta…"), tl.PREFIX_CARPETA)
         self.ambit.addItem(_("Al projecte"), cp.TOT)
+        self._ambit_abans = TOTS_DOS  # per tornar-hi si no es tria cap carpeta
         self.posa_vault(None)
         self.filtre = QLineEdit(placeholderText=_("Filtra les tasques"))
         self.filtre.setClearButtonEnabled(True)
@@ -91,6 +145,9 @@ class PanellTasques(QWidget):
         tria.setContentsMargins(0, 0, 0, 0)
         tria.addWidget(self.quines, 1)
         tria.addWidget(self.per, 1)
+        self.sense_data = Pastilla(_("Tasques sense data"), toolTip=_(
+            "Mostra també les tasques que no tenen venciment ni dia programat"))
+        self.sense_data.setChecked(True)
         self.resum = QLabel()
         self.resum.setWordWrap(True)
 
@@ -103,6 +160,8 @@ class PanellTasques(QWidget):
         self.llista.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.llista.itemClicked.connect(lambda item: self._ves(item, ves=False))
         self.llista.itemActivated.connect(lambda item: self._ves(item, ves=True))
+        self.llista.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.llista.customContextMenuRequested.connect(self._obre_menu)
         self.llista.itemCollapsed.connect(lambda item: self._plegats.add(item.data(0, ROL_GRUP)))
         self.llista.itemExpanded.connect(lambda item: self._plegats.discard(item.data(0, ROL_GRUP)))
 
@@ -111,6 +170,7 @@ class PanellTasques(QWidget):
         capsa.addWidget(self.ambit)
         capsa.addWidget(self.filtre)
         capsa.addLayout(tria)
+        capsa.addWidget(self.sense_data, 0, Qt.AlignmentFlag.AlignLeft)
         capsa.addWidget(self.resum)
         capsa.addWidget(self.llista, 1)
         vesteix(self, self.titol, self.resum)
@@ -118,7 +178,8 @@ class PanellTasques(QWidget):
         self._t_filtre = QTimer(self, singleShot=True, interval=ESPERA_FILTRE_MS)
         self._t_filtre.timeout.connect(self.omple)
         self.filtre.textChanged.connect(self._t_filtre.start)
-        self.ambit.currentIndexChanged.connect(lambda _i: self.refes())
+        self.ambit.currentIndexChanged.connect(self._ambit_canviat)
+        self.sense_data.toggled.connect(self._sense_data_canviat)
         self.quines.currentIndexChanged.connect(lambda _i: self.omple())
         self.per.currentIndexChanged.connect(lambda _i: self.omple())
         self.filtre.installEventFilter(self)
@@ -130,17 +191,50 @@ class PanellTasques(QWidget):
         nou = vault is not None and vault != self.vault
         self.vault = vault
         self.ambit.setEnabled(vault is not None)
-        self.ambit.setToolTip(
-            _("D'on són les tasques que es mostren") if vault is not None
-            else _("El projecte no té cap vault de recerca: només hi ha les seves tasques. "
-                   "Per triar-ne un, Projecte → Vault de recerca…"))
         if nou or vault is None:
+            self.posa_ambit(TOTS_DOS if nou else cp.TOT)
             self.ambit.blockSignals(True)
-            self.ambit.setCurrentIndex(self.ambit.findData(TOTS_DOS if nou else cp.TOT))
+            for i in reversed(range(self.ambit.count())):  # la carpeta triada era de l'altre
+                if tl.carpeta_de(self.ambit.itemData(i)) is not None:
+                    self.ambit.removeItem(i)
             self.ambit.blockSignals(False)
 
+    def _consell_ambit(self) -> None:
+        carpeta = tl.carpeta_de(self.ambit_actual())
+        self.ambit.setToolTip(
+            _("El projecte no té cap vault de recerca: només hi ha les seves tasques. "
+              "Per triar-ne un, Projecte → Vault de recerca…") if self.vault is None
+            else carpeta or _("D'on són les tasques que es mostren"))
+
+    def _ambit_triat(self) -> None:
+        self.opcions_canviades.emit()
+        self.refes()
+
+    def _sense_data_canviat(self, _marcada: bool) -> None:
+        self.opcions_canviades.emit()
+        self.omple()
+
+    def opcions(self) -> dict:
+        """El que es recorda per al projecte: només el que no és el de partida."""
+        d = {}
+        if self.vault is not None and self.ambit_actual() != TOTS_DOS:
+            d["ambit"] = self.ambit_actual()
+        if not self.sense_data.isChecked():
+            d["sense_data"] = False
+        return d
+
+    def posa_opcions(self, d: dict) -> None:
+        """Les d'un projecte que s'obre (`opcions`), sense llegir cap tasca."""
+        ambit = d.get("ambit")
+        if self.vault is not None and not (isinstance(ambit, str) and ambit != tl.PREFIX_CARPETA
+                                           and self.posa_ambit(ambit)):
+            self.posa_ambit(TOTS_DOS)
+        self.sense_data.blockSignals(True)
+        self.sense_data.setChecked(d.get("sense_data") is not False)
+        self.sense_data.blockSignals(False)
+
     def ambit_actual(self) -> str:
-        """`TOTS_DOS`, `cp.VAULT` o `cp.TOT`; sense vault, sempre el projecte."""
+        """`TOTS_DOS`, `cp.VAULT`, `cp.TOT` o una carpeta (`carpeta:Fonts`); sense vault, sempre el projecte."""
         return self.ambit.currentData() if self.vault is not None else cp.TOT
 
     def oblida(self) -> None:
@@ -171,7 +265,13 @@ class PanellTasques(QWidget):
         self._t_filtre.stop()
         avui = self.avui()
         entrades = tq.filtra(self.entrades, self.quines.currentData(), self.filtre.text())
-        fet = (entrades, self.per.currentData(), avui)
+        totes = len(entrades)
+        if not self.sense_data.isChecked():
+            entrades = tq.filtra(entrades, tq.TOTES, sense_data=False)
+        amagades = totes - len(entrades)
+        carpeta = tl.carpeta_de(self.ambit_actual())
+        perduda = carpeta is not None and not (self.vault / carpeta).is_dir()
+        fet = (entrades, self.per.currentData(), avui, amagades, perduda)
         if fet == self._fet:
             return  # mentre s'escriu, el més habitual
         self._fet = fet
@@ -188,8 +288,10 @@ class PanellTasques(QWidget):
             pare.setFont(0, lletra)
             for e in tasques:
                 fill = self._fila(pare, e)
-                if actual is not None and e.font == actual.font and e.tasca.linia == actual.tasca.linia:
-                    # De diverses línies iguals, la que és més a prop d'on era.
+                if actual is not None and e.font == actual.font and (
+                        e.tasca.linia == actual.tasca.linia or e.tasca.inici == actual.tasca.inici):
+                    # De diverses línies iguals, la que és més a prop d'on era; una que ha canviat
+                    # (ajornada, amb una altra prioritat), al mateix lloc.
                     distancia = abs(e.tasca.inici - actual.tasca.inici)
                     if propera is None or distancia < propera:
                         seleccio, propera = fill, distancia
@@ -200,9 +302,15 @@ class PanellTasques(QWidget):
             self.llista.setCurrentItem(seleccio)
         self.llista.blockSignals(False)
         documents = len({e.font for e in entrades})
-        if entrades:
+        sense = ngettext("{} sense data, amagada", "{} sense data, amagades", amagades).format(amagades)
+        if perduda:
+            self.resum.setText(_("La carpeta «{}» ja no és al vault.").format(carpeta))
+        elif entrades:
             self.resum.setText(ngettext("{} tasca", "{} tasques", len(entrades)).format(len(entrades)) + " · "
-                               + ngettext("{} document", "{} documents", documents).format(documents))
+                               + ngettext("{} document", "{} documents", documents).format(documents)
+                               + (f" · {sense}" if amagades else ""))
+        elif amagades:
+            self.resum.setText(_("Cap tasca amb data.") + f" · {sense}")
         else:
             self.resum.setText(_("Cap tasca. Una tasca és una línia que comença amb «- [ ]».") if not self.entrades
                                else _("Cap tasca amb aquest filtre."))
@@ -252,6 +360,19 @@ class PanellTasques(QWidget):
     def actual(self) -> tq.Entrada | None:
         item = self.llista.currentItem()
         return item.data(0, ROL_ENTRADA) if item is not None else None
+
+    def menu_contextual(self, item: QTreeWidgetItem | None) -> QMenu | None:
+        entrada = item.data(0, ROL_ENTRADA) if item is not None else None
+        if entrada is None or self.omple_menu is None:
+            return None
+        menu = QMenu(self)
+        self.omple_menu(menu, entrada)
+        return menu
+
+    def _obre_menu(self, pos) -> None:
+        if (menu := self.menu_contextual(self.llista.itemAt(pos))) is not None:
+            menu.exec(self.llista.viewport().mapToGlobal(pos))
+            menu.deleteLater()
 
     def _ves(self, item: QTreeWidgetItem | None, ves: bool) -> None:
         if item is not None and (e := item.data(0, ROL_ENTRADA)) is not None:

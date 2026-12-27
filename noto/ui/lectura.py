@@ -52,6 +52,8 @@ class VistaLectura(QTextBrowser):
         self.accio_idea: QAction | None = None  # *Idea nova…*: si es pot fer (la posa la finestra)
         # El submenú *Cerca a Internet* amb la selecció (§23): el posa la finestra.
         self.menu_cerca: Callable[[str, QWidget], QMenu | None] | None = None
+        # Les accions del botó dret sobre una tasca d'un bloc ```tasks (§34): les posa la finestra.
+        self.omple_menu_tasca: Callable[[QMenu, object], None] | None = None
         self._naturals: dict[str, tuple[int, int]] = {}  # la mida de cada imatge llegida
         self._amplada_imatges = (0, 0)  # el lloc amb què s'han encaixat
 
@@ -71,6 +73,11 @@ class VistaLectura(QTextBrowser):
     def menu_contextual(self, pos) -> QMenu:
         """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir l'enllaç de fora on s'ha
         fet clic amb el navegador, obrir el document a l'editor i exportar-lo."""
+        tasca = self.tasca_a(pos)
+        if tasca is not None and self.omple_menu_tasca is not None:
+            menu = QMenu(self)
+            self.omple_menu_tasca(menu, tasca)
+            return menu
         menu = self.createStandardContextMenu(pos)
         url = self.url_a(pos)
         if url is not None:
@@ -263,16 +270,28 @@ class VistaLectura(QTextBrowser):
         url = self.anchorAt(pos)
         return sense_signes_finals(url) if url and es_adreca(url) else None
 
+    def tasca_a(self, pos):
+        """L'`Entrada` de la tasca d'un bloc ```tasks que hi ha a `pos`, o None."""
+        return self._tasca_de(QUrl(self.anchorAt(pos)))
+
+    def _tasca_de(self, url: QUrl):
+        if url.scheme() != ESQUEMA_TASCA or self._lectura is None:
+            return None
+        try:
+            return self._lectura.tasques[int(url.path())]
+        except (ValueError, IndexError):
+            return None
+
     def _clic(self, url: QUrl) -> None:
         if es_adreca(url.toString()):  # de fora: amb el navegador
             self.enllac_de_fora.emit(sense_signes_finals(url.toString()))
             return
-        if url.scheme() not in (ESQUEMA, ESQUEMA_TASCA) or self._lectura is None:
+        if (tasca := self._tasca_de(url)) is not None:
+            self.tasca_seguida.emit(tasca)
+            return
+        if url.scheme() != ESQUEMA or self._lectura is None:
             return
         try:
-            if url.scheme() == ESQUEMA_TASCA:
-                self.tasca_seguida.emit(self._lectura.tasques[int(url.path())])
-                return
             enllac = self._lectura.enllacos[int(url.path())]
         except (ValueError, IndexError):
             return

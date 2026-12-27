@@ -227,13 +227,17 @@ def plega(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
-def filtra(entrades: Iterable[Entrada], quines: str = PENDENTS, text: str = "") -> list[Entrada]:
+def filtra(entrades: Iterable[Entrada], quines: str = PENDENTS, text: str = "",
+           sense_data: bool = True) -> list[Entrada]:
     """Les tasques de l'estat triat que contenen totes les paraules de `text` a la descripció
-    (sense majúscules ni accents). Una de cancel·lada no és ni pendent ni feta."""
+    (sense majúscules ni accents). Una de cancel·lada no és ni pendent ni feta.
+    Amb `sense_data` fals, no hi són les del grup `SENSE_DATA`; una amb una data que no existeix, sí."""
     paraules = plega(text).split()
     resultat = []
     for e in entrades:
         if quines == PENDENTS and not e.tasca.oberta or quines == FETES and e.tasca.estat != FETA:
+            continue
+        if not sense_data and e.tasca.quan is None and not e.tasca.dates_dolentes:
             continue
         if paraules:
             on = plega(e.tasca.descripcio)

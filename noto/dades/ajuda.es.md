@@ -245,11 +245,19 @@ Las fechas van siempre como `2027-01-15`, y los signos, después del texto: si d
 hay más texto, cuenta como texto.
 
 *Proyecto → Investigación → Tareas…* (Ctrl+Alt+X) las muestra en el lateral derecho, del proyecto y
-del vault. Las dos listas de debajo del filtro eligen si se ven las pendientes, las hechas o
+del vault. La lista de arriba elige de dónde son: del proyecto, del vault, de los dos o de una
+carpeta del vault (*En la carpeta…*), con las subcarpetas. Las dos listas de debajo del filtro eligen si se ven las pendientes, las hechas o
 todas, y si van por fecha (las atrasadas primero), por prioridad o por documento. La fecha que
 cuenta es el vencimiento o, si no hay, el día programado (⏳). Un clic lleva el editor a la tarea;
-el doble clic o Intro van a ella. Con el ratón encima se ven el documento y todas las fechas. Noto
-no marca las tareas desde el panel ni repite las que llevan 🔁: se cambian en el texto.
+el doble clic o Intro van a ella. Desmarca *Tareas sin fecha* para ocultar las que no tienen ni
+vencimiento ni día programado. La carpeta y esta casilla se recuerdan para cada proyecto. Con el ratón encima se ven el documento y todas las fechas. 
+
+Con el botón derecho sobre una tarea, en la lista o en la tabla de un bloque `tasks`, puedes darla
+por hecha (le pone la fecha, ✅), dejarla por hacer, empezada o cancelada, aplazarla los días que
+quieras y cambiar su prioridad. Una atrasada se aplaza a partir de hoy. Solo cambia la línea de
+la tarea. En el documento abierto se puede deshacer con Ctrl+Z; de los otros se guarda antes una
+copia en las instantáneas. De las que llevan 🔁, Noto no crea la repetición siguiente: te lo
+recuerda cuando das una por hecha.
 
 **Una lista de tareas dentro de un documento.** Escribe un bloque de código con la palabra `tasks` y
 una instrucción por línea, en inglés, como en el complemento de Obsidian:

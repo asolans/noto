@@ -11757,6 +11757,158 @@ class TasquesDelProjecte(BaseVault):
         self.assertTrue(self.f.retira_del_vault(vlt.Entrada(nota, vlt.tipus_de(nota))))
         self.assertEqual(self.files(), [])
 
+    def amb_carpeta(self):
+        (self.vault / "Fonts/Delft.md").write_text("- [ ] De Delft 📅 2026-12-30\n", encoding="utf-8", newline="\n")
+        p = self.f.mostra_tasques()
+        p.demana_carpeta = lambda _a: self.vault / "Fonts"
+        self.tria_a(p.ambit, "carpeta:")
+        return p
+
+    def noms(self):
+        return [t for _g, files in self.files() for t, _d in files]
+
+    def test_a_la_carpeta(self):
+        p = self.amb_carpeta()
+        self.assertEqual(self.noms(), ["De Delft"])
+        self.assertEqual(p.ambit.currentText(), "A la carpeta «Fonts»")
+        p.demana_carpeta = lambda _a: None  # cancel·la: es queda on era
+        self.tria_a(p.ambit, "carpeta:")
+        self.assertEqual((p.ambit_actual(), p.ambit.toolTip()), ("carpeta:Fonts", "Fonts"))
+        # Si la carpeta canvia de nom, la segueix, i ho recorda.
+        (self.vault / "Fonts").rename(self.vault / "Arxius")
+        self.f._segueix_al_vault(self.vault / "Fonts", self.vault / "Arxius")
+        self.assertEqual(p.ambit_actual(), "carpeta:Arxius")
+        self.assertEqual(self.f.posicions.tasques(self.f.projecte.arrel)["ambit"], "carpeta:Arxius")
+        p.refes(rellegeix=True)
+        self.assertEqual(self.noms(), ["De Delft"])
+        import shutil
+        shutil.rmtree(self.vault / "Arxius")
+        p.refes(rellegeix=True)
+        self.assertIn("ja no és al vault", p.resum.text())
+
+    def test_sense_data(self):
+        p = self.f.mostra_tasques()
+        p.sense_data.setChecked(False)
+        self.assertEqual(self.noms(), ["Llegir la idea"])
+        self.assertIn("1 sense data, amagada", p.resum.text())
+        p.filtre.setText("algun")
+        p.omple()
+        self.assertEqual(p.resum.text(), "Cap tasca amb data. · 1 sense data, amagada")
+        p.sense_data.setChecked(True)
+        self.assertEqual(self.noms(), ["Algun dia"])
+
+    def test_les_opcions_es_recorden_per_projecte(self):
+        p = self.amb_carpeta()
+        p.sense_data.setChecked(False)
+        arrel = self.f.projecte.arrel
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertEqual(p.ambit_actual(), "tot")
+        self.assertTrue(self.f.obre_projecte(arrel))
+        self.assertEqual((p.ambit_actual(), p.sense_data.isChecked()), ("carpeta:Fonts", False))
+        p.refes(rellegeix=True)
+        self.f._avanca_preparacio(10_000)
+        p.refes(rellegeix=True)
+        self.assertEqual(self.noms(), ["De Delft"])
+        # Sense el vault, la carpeta no val; en tornar-lo a triar, es comença pels dos.
+        self.f.treu_vault()
+        self.assertEqual(self.f.posicions.tasques(arrel), {"sense_data": False})
+        self.tria()
+        self.assertEqual(p.ambit_actual(), "tots_dos")
+        self.assertEqual([p.ambit.itemData(i) for i in range(p.ambit.count())],
+                         ["tots_dos", "vault", "carpeta:", "tot"])
+
+    # -- el botó dret: canviar la tasca
+
+    def menu(self, text):
+        """El menú de la tasca que es veu com a `text` a la llista."""
+        a = self.f.tasques.llista
+        for i in range(a.topLevelItemCount()):
+            for j in range(a.topLevelItem(i).childCount()):
+                if a.topLevelItem(i).child(j).text(0) == text:
+                    return self.f.tasques.menu_contextual(a.topLevelItem(i).child(j))
+        self.fail(self.files())
+
+    def tria_accio(self, menu, *textos):
+        for text in textos:
+            a = next((a for a in menu.actions() if a.text().replace("&", "").startswith(text)), None)
+            self.assertIsNotNone(a, [a.text() for a in menu.actions()])
+            menu = a.menu() if a.menu() is not None else menu
+        a.trigger()
+
+    def nota(self):
+        return (self.vault / "Tasques.md").read_text(encoding="utf-8")
+
+    def test_menu_feta_en_una_nota_no_oberta(self):
+        abans = self.nota()
+        self.f.mostra_tasques()
+        self.tria_accio(self.menu("Algun dia"), "Dona-la per feta")
+        self.assertEqual(self.nota(), abans.replace("- [ ] Algun dia", "- [x] Algun dia ✅ 2026-12-27"))
+        self.assertEqual(self.noms(), ["Llegir la idea"])
+        self.assertTrue(list((self.vault / ".versions").rglob("*.md")))  # P4
+        self.assertIsNone(self.f.tasques.menu_contextual(self.f.tasques.llista.topLevelItem(0)))  # un grup
+
+    def test_menu_ajorna(self):
+        p = self.f.mostra_tasques()
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(0))
+        # Una d'endarrerida s'ajorna a partir d'avui.
+        self.tria_accio(self.menu("Llegir la idea"), "Ajorna el venciment", "2 dies  (2026-12-29)")
+        self.assertIn("- [ ] Llegir [[Idea|la idea]] 📅 2026-12-29\n", self.nota())
+        self.assertEqual(p.actual().tasca.visible, "Llegir la idea")  # continua triada
+        self.f.demana_dies = lambda: 10
+        self.tria_accio(self.menu("Llegir la idea"), "Ajorna el venciment", "Altres dies")
+        self.assertIn("📅 2027-01-08\n", self.nota())
+        self.f.demana_dies = lambda: None
+        self.tria_accio(self.menu("Llegir la idea"), "Ajorna el venciment", "Altres dies")
+        self.assertIn("📅 2027-01-08\n", self.nota())
+        self.tria_accio(self.menu("Algun dia"), "Posa-hi venciment", "Avui")
+        self.assertIn("- [ ] Algun dia 📅 2026-12-27\n", self.nota())
+        self.tria_accio(self.menu("Algun dia"), "Prioritat", "⏫")
+        self.assertIn("- [ ] Algun dia 📅 2026-12-27 ⏫\n", self.nota())
+
+    def test_menu_document_obert_es_pot_desfer(self):
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Tasques.md"))
+        abans = self.f.editor.text_cru()
+        self.f.mostra_tasques()
+        self.tria_accio(self.menu("Algun dia"), "Cancel·la-la")
+        self.assertIn("- [-] Algun dia ❌ 2026-12-27", self.f.editor.text_cru())
+        self.f.editor.undo()
+        self.assertEqual(self.f.editor.text_cru(), abans)
+
+    def test_menu_repetida_i_text_canviat(self):
+        (self.vault / "Tasques.md").write_text("- [ ] Cada 🔁 every week 📅 2026-12-28\r\n- [ ] Una\r\n",
+                                               encoding="utf-8", newline="")
+        self.f.mostra_tasques()
+        menu = self.menu("Una")
+        self.tria_accio(self.menu("Cada"), "Dona-la per feta")
+        self.assertIn("Noto no crea la següent", self.f.statusBar().currentMessage())
+        cru = (self.vault / "Tasques.md").read_bytes().decode("utf-8")
+        self.assertEqual(cru, "- [x] Cada 🔁 every week 📅 2026-12-28 ✅ 2026-12-27\r\n- [ ] Una\r\n")
+        (self.vault / "Tasques.md").write_text("res\n", encoding="utf-8", newline="\n")
+        self.tria_accio(menu, "Dona-la per feta")
+        self.assertIn("el text ha canviat", self.f.statusBar().currentMessage())
+        self.assertEqual(self.nota(), "res\n")
+
+    def test_menu_en_un_capitol_bloquejat(self):
+        capitol = next(c for c in self.f.projecte.capitols if c.tancat)
+        text = capitol.cami.read_text(encoding="utf-8") + "\n- [ ] Al bloquejat\n"
+        capitol.cami.write_text(text, encoding="utf-8", newline="\n")
+        capitol.recarrega()
+        self.f.mostra_tasques()
+        self.tria_accio(self.menu("Al bloquejat"), "Dona-la per feta")
+        self.assertEqual(capitol.cami.read_text(encoding="utf-8"), text)
+        self.assertIn("- [ ] Al bloquejat", capitol.document.text())
+
+    def test_menu_a_la_taula_de_la_lectura(self):
+        v = self.llegeix("```tasks\nnot done\n```\n")
+        c = v.document().find("Algun dia")
+        c.setPosition(c.selectionStart() + 2)
+        self.f.show()
+        QApplication.processEvents()
+        menu = v.menu_contextual(v.cursorRect(c).center())
+        self.tria_accio(menu, "Dona-la per feta")
+        self.assertIn("- [x] Algun dia ✅ 2026-12-27", self.nota())
+        self.assertNotIn("Algun dia", v.text_cru())
+
     # -- els blocs ```tasks, a la vista de lectura
 
     def llegeix(self, text, nom="Tauler.md"):

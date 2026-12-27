@@ -237,11 +237,19 @@ Les dates van sempre com a `2027-01-15`, i els signes, després del text: si dar
 hi ha més text, compta com a text.
 
 *Projecte → Recerca → Tasques…* (Ctrl+Alt+X) les mostra al lateral dret, del projecte i del
-vault. Les dues llistes de sota el filtre trien si es veuen les pendents, les fetes o totes, i si
+vault. La llista de dalt tria d'on són: del projecte, del vault, de tots dos o d'una carpeta
+del vault (*A la carpeta…*), amb les subcarpetes. Les dues llistes de sota el filtre trien si es veuen les pendents, les fetes o totes, i si
 van per data (les endarrerides primer), per prioritat o per document. La data que compta és el
 venciment o, si no n'hi ha, el dia programat (⏳). Un clic porta l'editor a la tasca; el doble
-clic o Retorn hi van. Amb el ratolí a sobre se'n veuen el document i totes les dates. Noto no
-marca les tasques des del panell ni repeteix les que porten 🔁: es canvien al text.
+clic o Retorn hi van. Desmarca *Tasques sense data* per amagar les que no tenen ni venciment ni dia
+programat. La carpeta i aquesta casella es recorden per a cada projecte. Amb el ratolí a sobre se'n veuen el document i totes les dates. 
+
+Amb el botó dret sobre una tasca, a la llista o a la taula d'un bloc `tasks`, la pots donar per
+feta (hi posa la data, ✅), deixar per fer, començada o cancel·lada, ajornar-la els dies que
+vulguis i canviar-ne la prioritat. Una d'endarrerida s'ajorna a partir d'avui. Només
+canvia la línia de la tasca. Al document obert es pot desfer amb Ctrl+Z; dels altres es desa abans
+una còpia a les instantànies. De les que porten 🔁, Noto no en crea la repetició següent: t'ho
+recorda quan en dones una per feta.
 
 **Una llista de tasques dins d'un document.** Escriu un bloc de codi amb la paraula `tasks` i una
 instrucció per línia, en anglès, com al connector d'Obsidian:

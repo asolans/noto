@@ -127,5 +127,15 @@ class Llista(unittest.TestCase):
         self.assertIsNone(tq.localitza("- [x] a\n", t))
 
 
+
+class SenseData(unittest.TestCase):
+    def test_filtre(self):
+        """Les que surten a «Sense data»; una data que no existeix no s'amaga: s'ha d'arreglar."""
+        entrades = tq.Index().totes([("a", "- [ ] res\n- [ ] inici 🛫 2027-01-01\n- [ ] venc 📅 2027-01-01\n"
+                                           "- [ ] prog ⏳ 2027-01-01\n- [ ] mal 📅 2026-02-30\n")])
+        self.assertEqual(len(tq.filtra(entrades)), 5)
+        self.assertEqual([e.tasca.visible for e in tq.filtra(entrades, sense_data=False)], ["venc", "prog", "mal"])
+
+
 if __name__ == "__main__":
     unittest.main()

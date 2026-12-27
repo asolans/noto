@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from .camps import CampLlista
-from .carpeta_vault import DialegCarpetaVault
+from .carpeta_vault import AmbitCarpeta
 from .desades import BotoDesades, Resum, demana_nom, omple_arbre
 from ..i18n import _, ngettext
 from ..nucli import carpetes as cr
@@ -121,7 +121,7 @@ class DialegExportaTaules(QDialog):
         return [t for i, t in enumerate(self.taules) if self.llista.item(i).checkState() == Qt.CheckState.Checked]
 
 
-class TaulaResultats(QWidget):
+class TaulaResultats(AmbitCarpeta, QWidget):
     def childEvent(self, event) -> None:
         vesteix_caixa(event)
         super().childEvent(event)
@@ -259,49 +259,8 @@ class TaulaResultats(QWidget):
         self._ambit_abans = self.ambit.currentData()
         self.ambit.blockSignals(False)
 
-    def posa_ambit(self, ambit: str) -> bool:
-        """Tria l'àmbit sense refer la taula. Una carpeta del vault (`carpeta:Fonts`) ocupa una
-        entrada de la llista, que se substitueix en triar-ne una altra. Torna si s'ha pogut."""
-        carpeta = tl.carpeta_de(ambit)
-        if carpeta is not None and self.vault is None:
-            return False
-        self.ambit.blockSignals(True)
-        if carpeta is not None and self.ambit.findData(ambit) < 0:
-            i = self.ambit.findData(cp.VAULT) + 1
-            if tl.carpeta_de(self.ambit.itemData(i)) is not None:
-                self.ambit.removeItem(i)
-            self.ambit.insertItem(i, _("A la carpeta «{}»").format(carpeta.rpartition("/")[2]), ambit)
-            self.ambit.setItemData(i, carpeta, Qt.ItemDataRole.ToolTipRole)
-        i = self.ambit.findData(ambit)
-        self.ambit.setCurrentIndex(i if i >= 0 else self.ambit.findData(self._ambit_abans))
-        self._ambit_abans = self.ambit.currentData()
-        self.ambit.blockSignals(False)
-        self.ambit.setToolTip(tl.carpeta_de(self._ambit_abans) or "")
-        return i >= 0
-
-    def _ambit_canviat(self, _i: int) -> None:
-        ambit = self.ambit.currentData()
-        if ambit == tl.PREFIX_CARPETA:  # «A la carpeta…»: quina?
-            triada = self.demana_carpeta(self.vault / (tl.carpeta_de(self._ambit_abans) or ""))
-            if triada is None:
-                self.posa_ambit(self._ambit_abans)
-                return
-            relatiu = triada.relative_to(self.vault).as_posix()
-            ambit = cp.VAULT if relatiu == "." else tl.PREFIX_CARPETA + relatiu
-        self.posa_ambit(ambit)
+    def _ambit_triat(self) -> None:
         self.refes(omple_camps=True)
-
-    def demana_carpeta(self, actual: Path) -> Path | None:
-        """La carpeta del vault on es cerca, o None si es cancel·la."""
-        dialeg = DialegCarpetaVault(self.vault, "", parent=self, cerca=True)
-        dialeg.tria(actual)
-        return dialeg.carpeta() if dialeg.exec() == DialegCarpetaVault.DialogCode.Accepted else None
-
-    def segueix_carpeta(self, trasllada: Callable[[Path], Path]) -> None:
-        """S'ha mogut o canviat de nom una carpeta del vault: si és la triada (o la conté), la segueix."""
-        carpeta = tl.carpeta_de(self.ambit.currentData() or "")
-        if carpeta is not None and (nova := trasllada(self.vault / carpeta)) != self.vault / carpeta:
-            self.posa_ambit(tl.PREFIX_CARPETA + nova.relative_to(self.vault).as_posix())
 
     def oblida(self) -> None:
         """Es canvia de projecte: ni consulta, ni columnes, ni files."""

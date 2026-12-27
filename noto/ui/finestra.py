@@ -53,6 +53,7 @@ from ..nucli import mencions as mn
 from ..nucli import consulta as qy
 from ..nucli import etiquetes as etq
 from ..nucli import tasques as tq
+from ..nucli import canvia_tasca as ct
 from ..nucli import tasques_lectura
 from ..nucli import esquema as esq
 from ..nucli import escenes_ops as eo
@@ -119,7 +120,7 @@ from . import mode_recerca
 from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
 from .etiquetes import TOTS_DOS, PanellEtiquetes
-from .tasques import PanellTasques
+from .tasques import PanellTasques, omple_menu_tasca
 from .esquema import PanellEsquema
 from .estil_panell import vesteix_caixa
 from .config import carpeta_dades, config
@@ -458,6 +459,8 @@ class FinestraPrincipal(QMainWindow):
         self.tasques.nom_de = self._nom_a_les_marques
         self.tasques.obre.connect(self._obre_tasca)
         self.tasques.tanca.connect(self.editor.setFocus)
+        self.tasques.omple_menu = self._menu_tasca
+        self.tasques.opcions_canviades.connect(self._recorda_tasques)
         self._t_marques.timeout.connect(lambda: self._tasques_visibles() and self.tasques.refes())
         self.carpetes = PanellCarpetes(self._preparats)
         self.carpetes.font_textos = lambda ambit, rellegeix: self._textos_per_cercar(ambit, escrivint=not rellegeix)
@@ -541,6 +544,7 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.lectura.enllac_seguit.connect(
             lambda e, ctrl: self.segueix_enllac(e, self.consulta.element, consulta=not ctrl, des_del_panell=True))
         self.consulta.font_tasques = self._font_tasques_de_la_lectura
+        self.consulta.lectura.omple_menu_tasca = self._menu_tasca
         self.consulta.lectura.tasca_seguida.connect(lambda e: self._obre_tasca(e, True))
         self._t_marques.timeout.connect(self.consulta.refresca_tasques)
         self.consulta.navega.connect(lambda enrere: self.consulta_enrere() if enrere else self.consulta_endavant())
@@ -2228,10 +2232,53 @@ class FinestraPrincipal(QMainWindow):
         espera = 0 if self.tasques.esperant is not None or not esperar else ESPERA_PREPARACIO_MS
         if not self._avanca_preparacio(espera):
             return None
+        if (carpeta := tl.carpeta_de(ambit)) is not None:
+            return self._tasques.totes(tl.a_la_carpeta(
+                self._textos_per_cercar(cp.VAULT, escrivint=not rellegeix), self.vault / carpeta))
         textos = self._textos_per_cercar(cp.TOT) if ambit != cp.VAULT else []
         if ambit != cp.TOT:
             textos = textos + self._textos_per_cercar(cp.VAULT, escrivint=not rellegeix)
         return self._tasques.totes(textos)
+
+    def _menu_tasca(self, menu: QMenu, entrada: tq.Entrada) -> None:
+        """El botó dret sobre una tasca, al panell o a la taula d'un bloc ```tasks."""
+        omple_menu_tasca(menu, entrada, self.tasques.avui(), lambda: self._obre_tasca(entrada, True),
+                         lambda funcio: self.canvia_tasca(entrada, funcio), self.demana_dies)
+
+    def demana_dies(self) -> int | None:
+        dies, fet = QInputDialog.getInt(self, _("Ajorna la tasca"), _("Quants dies, a partir de la data que té "
+                                        "o, si ja ha passat, d'avui:"), 10, 1, 3650)
+        return dies if fet else None
+
+    def canvia_tasca(self, entrada: tq.Entrada, funcio: "Callable[[str], str]") -> bool:
+        """Canvia la línia d'una tasca (`canvia_tasca.py`) allà on és escrita. La del document
+        obert, a l'editor (es pot desfer); les altres, al fitxer, amb instantània."""
+        nom = self._nom_a_les_marques(entrada.font)
+        fet = False
+        try:
+            fet = bool(self._reescriu_document(entrada.font, lambda text: ct.canvia(text, entrada.tasca, funcio)))
+            missatge = _("S'ha canviat la tasca a «{}».").format(nom) if fet \
+                else _("{}: el text ha canviat").format(nom)
+        except cp.NoEsPotSubstituir:
+            missatge = _("{}: té canvis sense desar o és bloquejat").format(nom)
+        except (ConflicteExtern, CapitolTancat, OSError, UnicodeDecodeError, ValueError) as e:
+            missatge = f"{nom}: {e}"
+        if fet and entrada.tasca.repeticio and entrada.tasca.oberta \
+                and (nova := ct.llegeix(funcio(entrada.tasca.linia))) is not None and nova.estat == tq.FETA:
+            missatge += " " + _("Es repeteix ({}): Noto no crea la següent, s'ha d'escriure a mà.").format(
+                entrada.tasca.repeticio)
+        if self.consulta.element is not None:
+            self.consulta.refresca()
+        self.consulta.refresca_tasques(rellegeix=True)
+        if self.tasques.isVisibleTo(self):
+            self.tasques.refes(rellegeix=True)
+        self.statusBar().showMessage(missatge, 10000)
+        return fet
+
+    def _recorda_tasques(self) -> None:
+        """L'àmbit del panell de tasques i si s'hi veuen les que no tenen data, per projecte."""
+        if self.projecte is not None:
+            self.posicions.recorda_tasques(self.projecte.arrel, self.tasques.opcions())
 
     def _font_tasques_de_la_lectura(self, rellegeix: bool) -> "tasques_lectura.FontTasques | None":
         """Les tasques dels blocs ```tasks del document del panell de consulta: les del vault, si
@@ -2593,6 +2640,46 @@ class FinestraPrincipal(QMainWindow):
             + _("Abans es desa una còpia de cada document a les instantànies."))
         return resposta == QMessageBox.StandardButton.Yes
 
+    def _reescriu_document(self, font, canvia: "Callable[[str], tuple[str, int]]") -> int:
+        """Aplica `canvia` (el text, amb salts `\\n` → el nou i quants canvis) a un document del
+        projecte o del vault. L'obert, a l'editor (un sol pas de desfer); un altre, al fitxer, amb
+        instantània (P4). Torna quants canvis. `NoEsPotSubstituir`, `CapitolTancat`,
+        `ConflicteExtern`… si no s'hi pot escriure."""
+        obert = self.element is not None and (
+            font is self.element or (isinstance(font, Path) and isinstance(self.element, vlt.NotaVault)
+                                     and self.element.cami == font))
+        cessio.comprova(font if isinstance(font, Path) else font.cami)
+        if obert:
+            if self.editor.isReadOnly():
+                raise cp.NoEsPotSubstituir(self._nom_de_font(font))
+            nou, n = canvia(self.editor.text_cru())
+            if n:
+                self._substitueix_text(nou)
+        elif isinstance(font, Path):
+            llegit = fitxer.llegeix(font)
+            crlf = "\r\n" in llegit.text
+            nou, n = canvia(llegit.text.replace("\r\n", "\n"))
+            if n:
+                relatiu = font.relative_to(self.vault).as_posix()
+                versions.desa(self.vault, relatiu, fitxer.codifica(llegit.text, llegit.bom))
+                fitxer.desa(font, nou.replace("\n", "\r\n") if crlf else nou,
+                            empremta=llegit.empremta, bom=llegit.bom)
+                self._notes_vault.pop(font, None)  # la d'abans ja no hi és
+        else:
+            if font.modificat:
+                raise cp.NoEsPotSubstituir(font.relatiu)
+            if font.ha_canviat_al_disc():
+                font.recarrega()
+            if isinstance(font, Capitol) and font.tancat:
+                raise CapitolTancat(font.relatiu)
+            actual = font.document.text()
+            crlf = "\r\n" in actual
+            nou, n = canvia(actual.replace("\r\n", "\n") if crlf else actual)
+            if n:
+                font.document = Document.de_text(nou.replace("\n", "\r\n") if crlf else nou)
+                font.desa()
+        return n
+
     def enllaca_mencions(self, mencions: list) -> int:
         """Converteix les mencions sense enllaç en `[[…]]` que porten al document del panell
         (§28). La del document obert, a l'editor (un sol pas de desfer); les altres, al fitxer,
@@ -2619,40 +2706,8 @@ class FinestraPrincipal(QMainWindow):
         fetes, errors = 0, []
         for font in fonts:
             canvis = per_font[font]
-            obert = self.element is not None and (
-                font is self.element or (isinstance(font, Path) and isinstance(self.element, vlt.NotaVault)
-                                         and self.element.cami == font))
             try:
-                cessio.comprova(font if isinstance(font, Path) else font.cami)
-                if obert:
-                    if self.editor.isReadOnly():
-                        raise cp.NoEsPotSubstituir(self._nom_de_font(font))
-                    nou, n = mn.enllaca(self.editor.text_cru(), canvis)
-                    if n:
-                        self._substitueix_text(nou)
-                elif isinstance(font, Path):
-                    llegit = fitxer.llegeix(font)
-                    crlf = "\r\n" in llegit.text
-                    nou, n = mn.enllaca(llegit.text.replace("\r\n", "\n"), canvis)
-                    if n:
-                        relatiu = font.relative_to(self.vault).as_posix()
-                        versions.desa(self.vault, relatiu, fitxer.codifica(llegit.text, llegit.bom))
-                        fitxer.desa(font, nou.replace("\n", "\r\n") if crlf else nou,
-                                    empremta=llegit.empremta, bom=llegit.bom)
-                        self._notes_vault.pop(font, None)  # la d'abans ja no hi és
-                else:
-                    if font.modificat:
-                        raise cp.NoEsPotSubstituir(font.relatiu)
-                    if font.ha_canviat_al_disc():
-                        font.recarrega()
-                    if isinstance(font, Capitol) and font.tancat:
-                        raise CapitolTancat(font.relatiu)
-                    actual = font.document.text()
-                    crlf = "\r\n" in actual
-                    nou, n = mn.enllaca(actual.replace("\r\n", "\n") if crlf else actual, canvis)
-                    if n:
-                        font.document = Document.de_text(nou.replace("\n", "\r\n") if crlf else nou)
-                        font.desa()
+                n = self._reescriu_document(font, lambda text, canvis=canvis: mn.enllaca(text, canvis))
             except cp.NoEsPotSubstituir:
                 errors.append(_("{}: té canvis sense desar o és bloquejat").format(self._nom_de_font(font)))
                 continue
@@ -3460,6 +3515,7 @@ class FinestraPrincipal(QMainWindow):
         self.marques.posa_vault(self.vault)
         self.etiquetes.posa_vault(self.vault)
         self.tasques.posa_vault(self.vault)
+        self.tasques.posa_opcions(self.posicions.tasques(arrel))
         self.carpetes.oblida()
         self.taula.oblida()
         self.tira_taula.buida()
@@ -4217,6 +4273,10 @@ class FinestraPrincipal(QMainWindow):
         except OSError as e:  # el fitxer ja s'ha mogut: les versions es queden on eren
             QMessageBox.warning(self, _("No s'han pogut moure les versions anteriors"), f"{vell_rel}: {e}")
         self.taula.segueix_carpeta(lambda c: trasllada(c) if dins(c) else c)
+        if self.tasques.segueix_carpeta(lambda c: trasllada(c) if dins(c) else c):
+            self._recorda_tasques()
+        if self._tasques_visibles():
+            self._t_marques.start()
         self.tira_taula.trasllada(lambda c: trasllada(c) if dins(c) else c)
         if self._index_vault is not None:
             self._index_vault.invalida()
@@ -4454,6 +4514,7 @@ class FinestraPrincipal(QMainWindow):
             self.etiquetes.refes(rellegeix=True)
         self.tasques.oblida()
         self.tasques.posa_vault(vault)
+        self._recorda_tasques()  # la carpeta triada era de l'altre vault
         if self._tasques_visibles():
             self.tasques.refes(rellegeix=True)
         self.consulta.refresca_tasques()

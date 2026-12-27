@@ -1,6 +1,7 @@
 """El diàleg de *Mou a…* i *Copia a…* per a una o diverses entrades del vault triades a l'arbre (`01 - Format.md`, §19).
 
-També serveix per triar la carpeta on cerca la taula de resultats (§16 quater).
+També serveix per triar la carpeta on cerquen la taula de resultats (§16 quater) i el
+panell de tasques (§34), que comparteixen `AmbitCarpeta`.
 
 Mostra les carpetes del vault (sense les amagades ni les que es mouen, ni el que tenen a dins) i
 torna la triada. Aquí no es mou ni es copia res: ho fa la finestra.
@@ -10,11 +11,14 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from ..i18n import _
+from ..nucli import cerca_projecte as cp
+from ..nucli import taula as tl
 from ..nucli.noms import ordre_natural
 from .estil_panell import vesteix_dialeg
 
@@ -93,3 +97,59 @@ class DialegCarpetaVault(QDialog):
     def carpeta(self) -> Path | None:
         item = self.arbre.currentItem()
         return Path(item.data(0, Qt.ItemDataRole.UserRole)) if item is not None else None
+
+
+class AmbitCarpeta:
+    """L'àmbit «A la carpeta…» d'un giny (la taula de resultats, el panell de tasques), amb la
+    llista `ambit`, el `vault` i `_ambit_abans`. Una entrada de la llista és `cp.VAULT`, i una
+    altra, `tl.PREFIX_CARPETA`, la que demana la carpeta. `_ambit_triat`: l'usuari n'ha triat un."""
+
+    def posa_ambit(self, ambit: str) -> bool:
+        """Tria l'àmbit sense refer res. Una carpeta del vault (`carpeta:Fonts`) ocupa una
+        entrada de la llista, que se substitueix en triar-ne una altra. Torna si s'ha pogut."""
+        carpeta = tl.carpeta_de(ambit)
+        if carpeta is not None and self.vault is None:
+            return False
+        self.ambit.blockSignals(True)
+        if carpeta is not None and self.ambit.findData(ambit) < 0:
+            i = self.ambit.findData(cp.VAULT) + 1
+            if tl.carpeta_de(self.ambit.itemData(i)) is not None:
+                self.ambit.removeItem(i)
+            self.ambit.insertItem(i, _("A la carpeta «{}»").format(carpeta.rpartition("/")[2]), ambit)
+            self.ambit.setItemData(i, carpeta, Qt.ItemDataRole.ToolTipRole)
+        i = self.ambit.findData(ambit)
+        self.ambit.setCurrentIndex(i if i >= 0 else self.ambit.findData(self._ambit_abans))
+        self._ambit_abans = self.ambit.currentData()
+        self.ambit.blockSignals(False)
+        self._consell_ambit()
+        return i >= 0
+
+    def _consell_ambit(self) -> None:
+        self.ambit.setToolTip(tl.carpeta_de(self._ambit_abans) or "")
+
+    def _ambit_canviat(self, _i: int) -> None:
+        ambit = self.ambit.currentData()
+        if ambit == tl.PREFIX_CARPETA:  # «A la carpeta…»: quina?
+            triada = self.demana_carpeta(self.vault / (tl.carpeta_de(self._ambit_abans) or ""))
+            if triada is None:
+                self.posa_ambit(self._ambit_abans)
+                return
+            relatiu = triada.relative_to(self.vault).as_posix()
+            ambit = cp.VAULT if relatiu == "." else tl.PREFIX_CARPETA + relatiu
+        self.posa_ambit(ambit)
+        self._ambit_triat()
+
+    def demana_carpeta(self, actual: Path) -> Path | None:
+        """La carpeta del vault on es cerca, o None si es cancel·la."""
+        dialeg = DialegCarpetaVault(self.vault, "", parent=self, cerca=True)
+        dialeg.tria(actual)
+        return dialeg.carpeta() if dialeg.exec() == DialegCarpetaVault.DialogCode.Accepted else None
+
+    def segueix_carpeta(self, trasllada: Callable[[Path], Path]) -> bool:
+        """S'ha mogut o canviat de nom una carpeta del vault: si és la triada (o la conté), la segueix,
+        i torna True."""
+        carpeta = tl.carpeta_de(self.ambit.currentData() or "")
+        if carpeta is not None and (nova := trasllada(self.vault / carpeta)) != self.vault / carpeta:
+            self.posa_ambit(tl.PREFIX_CARPETA + nova.relative_to(self.vault).as_posix())
+            return True
+        return False

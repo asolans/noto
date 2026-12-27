@@ -106,7 +106,8 @@ def _dolenta(t: Tasca, camp: str) -> bool:
     return any(es_del_camp(d, camp) for d in t.dates_dolentes)
 
 
-def _suma_mesos(d: date, n: int) -> date:
+def suma_mesos(d: date, n: int) -> date:
+    """El mateix dia, `n` mesos després, o l'últim del mes si no hi és."""
     any_, mes = divmod(d.year * 12 + d.month - 1 + n, 12)
     return date(any_, mes + 1, min(d.day, calendar.monthrange(any_, mes + 1)[1]))
 
@@ -118,7 +119,7 @@ def _periode(unitat: str, d: date) -> tuple[date, date]:
         return inici, inici + timedelta(days=6)
     mesos = {"month": 1, "quarter": 3, "year": 12}[unitat]
     inici = date(d.year, (d.month - 1) // mesos * mesos + 1, 1)
-    return inici, _suma_mesos(inici, mesos) - timedelta(days=1)
+    return inici, suma_mesos(inici, mesos) - timedelta(days=1)
 
 
 _RE_RELATIU = re.compile(r"(last|this|next) (week|month|quarter|year)")
@@ -139,7 +140,7 @@ def rang(text: str, avui: date) -> tuple[date, date] | None:
             inici, _fi = _periode(unitat, avui)
             if unitat == "week":
                 return _periode(unitat, inici + timedelta(days=7 * quin))
-            return _periode(unitat, _suma_mesos(inici, {"month": 1, "quarter": 3, "year": 12}[unitat] * quin))
+            return _periode(unitat, suma_mesos(inici, {"month": 1, "quarter": 3, "year": 12}[unitat] * quin))
         if m := _RE_COMPTA.fullmatch(t):
             n = 1 if m.group(1) in ("a", "an") else int(m.group(1))
             if m.group(3) == " ago":
@@ -147,7 +148,7 @@ def rang(text: str, avui: date) -> tuple[date, date] | None:
             if m.group(2) in ("day", "week"):
                 d = avui + timedelta(days=n * (7 if m.group(2) == "week" else 1))
             else:
-                d = _suma_mesos(avui, n * (12 if m.group(2) == "year" else 1))
+                d = suma_mesos(avui, n * (12 if m.group(2) == "year" else 1))
             return d, d
         if m := _RE_DIES.fullmatch(t):
             a = date.fromisoformat(m.group(1))
