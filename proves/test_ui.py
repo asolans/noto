@@ -163,7 +163,9 @@ class BaseFinestra(AmbCopia):
         return next(c for c in self.f.projecte.capitols if c.cami.name == nom)
 
     def bytes_(self):
-        return {p: p.read_bytes() for p in self.projecte.rglob("*") if p.is_file()}
+        """Els fitxers del projecte, llevat d'on s'és (`.noto/estat.json`, §35), que canvia en navegar."""
+        estat = self.projecte / ".noto" / "estat.json"
+        return {p: p.read_bytes() for p in self.projecte.rglob("*") if p.is_file() and p != estat}
 
     def escriu_al_final(self, text):
         cursor = self.f.editor.textCursor()
@@ -6134,8 +6136,20 @@ class PosicioDelCursor(BaseFinestra):
         p.recorda("/a", "notes/y.md", 3)
         q = Posicions(cami)
         self.assertEqual((q.darrer("/a"), q.cursor("/a", "manuscrit/x.md")), ("notes/y.md", 10))
-        q.recorda_consultes("/a", [{"nom": "x", "consulta": "a AND b"}])
-        q.copia("/a", "/b")
+        # Desar com (§35): la còpia de la carpeta ja porta les dades; la coberta de fora se segueix trobant.
+        una, dues = self.tmp / "una", self.tmp / "sota" / "dues"
+        shutil.copytree(self.projecte, una)
+        q.recorda_consultes(una, [{"nom": "x", "consulta": "a AND b"}])
+        q.recorda(una, "notes/y.md", 3)
+        q.recorda_coberta_epub(una, self.tmp / "coberta.png")
+        shutil.copytree(una, dues)
+        q.copia(una, dues)
+        r = Posicions(cami)
+        self.assertEqual((r.cursor(dues, "notes/y.md"), r.consultes(dues), r.coberta_epub(dues)),
+                         (3, [{"nom": "x", "consulta": "a AND b"}], self.tmp / "coberta.png"))
+        q.recorda_consultes("/b", [{"nom": "x", "consulta": "a AND b"}])
+        q.recorda("/b", "manuscrit/x.md", 10)
+        q.recorda("/b", "notes/y.md", 3)
         self.assertEqual(Posicions(cami).cursor("/b", "notes/y.md"), 3)
         self.assertEqual(Posicions(cami).consultes("/b"), [{"nom": "x", "consulta": "a AND b"}])
         self.assertEqual(Posicions(cami).consultes("/c"), [])
@@ -6416,6 +6430,132 @@ class ModeRecerca(BaseVault):
         self.assertEqual([a.isVisible() for a in f._accions_grups_barra.values()], [False, True])
         f.a_mode_recerca.trigger()
         self.assertFalse(f.botons_barra["nou_capitol"].isHidden())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class DinsDelProjecte(BaseVault):
+    """El que es recorda d'un projecte viu a la seva carpeta (§35)."""
+
+    def llegeix(self, cami):
+        return json.loads(Path(cami).read_text(encoding="utf-8"))
+
+    def escriu(self, cami, dades):
+        Path(cami).parent.mkdir(parents=True, exist_ok=True)
+        Path(cami).write_text(json.dumps(dades), encoding="utf-8", newline="\n")
+
+    def de_nou(self):
+        from noto.ui.posicions import Posicions
+        from noto.ui.vaults import Vaults
+        p = Posicions(self.f.posicions.cami)
+        return p, Vaults(self.f.vaults.cami, p)
+
+    def tearDown(self):  # la carpeta de dades és de tota la classe
+        self.f.posicions.cami.unlink(missing_ok=True)
+        self.f.vaults.cami.unlink(missing_ok=True)
+        super().tearDown()
+
+    def test_res_no_queda_a_la_carpeta_de_dades(self):
+        self.tria()
+        self.f.demana_nom_composicio = lambda *a: "Feina"
+        self.f.desa_composicio_com()
+        self.f.posicions.recorda_consultes(self.projecte, [{"nom": "x", "consulta": "a"}])
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Fonts/Llibre.md"))
+        self.f.tanca_projecte()
+        config = self.llegeix(self.projecte / "noto.json")
+        estat = self.llegeix(self.projecte / ".noto/estat.json")
+        self.assertEqual((config["versio"], config["composicions"][0]["nom"], config["consultes"][0]["nom"]),
+                         (1, "Feina", "x"))
+        self.assertNotIn("cursors", config)
+        self.assertEqual(estat["darrer_vault"], "Fonts/Llibre.md")
+        self.assertIn("Fonts/Llibre.md", estat["vaults"][self.vault.name]["cursors"])
+        for cami in (self.f.posicions.cami, self.f.vaults.cami):
+            if cami.exists():
+                self.assertNotIn(self.projecte.name, cami.read_text(encoding="utf-8"))
+        self.assertEqual([p for p in self.vault.rglob("*.json") if p.parent.name != ".obsidian"], [])  # al vault, res
+
+    def test_segueix_el_projecte_si_es_mou(self):
+        self.tria()
+        self.f.posicions.recorda_composicio(self.projecte, "Feina", {"divisor": [1]})
+        self.f.tanca_projecte()
+        nou = self.tmp / "un" / "altre" / "lloc"
+        nou.parent.mkdir(parents=True)
+        shutil.move(self.projecte, nou)
+        self.assertTrue(self.f.obre_projecte(nou))
+        self.assertEqual(self.f.posicions.composicio(nou).nom, "Feina")
+        self.assertEqual(self.f.vault, self.vault)  # el vault no s'ha mogut
+
+    def migra(self):
+        clau, vault = str(self.projecte), str(self.vault)
+        self.escriu(self.f.posicions.cami, {
+            "projectes": {"/ja/no/hi/és": {"darrer": "x.md"},
+                          clau: {"darrer": "a.md", "cursors": {"a.md": 3}, "composicio": {"divisor": [1]},
+                                 "composicions": [{"nom": "Una", "divisor": [2]}],
+                                 "coberta_epub": str(self.projecte / "imatges/c.png")},
+                          vault: {"cursors": {"Fonts/Llibre.md": 7}}},
+            "taules": {clau: [{"nom": "T", "consulta": "x"}], "/ja/no/hi/és": [{"nom": "U", "consulta": "y"}]},
+            "pi": {"projecte": "/p", "cami": "/p/x.md", "titol": "X"}})
+        self.escriu(self.f.vaults.cami, {"projectes": {clau: vault}, "plantilles": {clau: "Fonts"}})
+        p, v = self.de_nou()
+        return p, v, p.obre(self.projecte, v)
+
+    def test_hi_passa_el_que_hi_havia(self):
+        p, v, be = self.migra()
+        self.assertTrue(be)
+        self.assertEqual([c.nom for c in p.composicions(self.projecte)], ["Composició", "Una"])
+        self.assertEqual((p.cursor(self.projecte, "a.md"), p.cursor(self.vault, "Fonts/Llibre.md")), (3, 7))
+        self.assertEqual((v.de(self.projecte), v.plantilles(self.projecte)), (self.vault, "Fonts"))
+        self.assertEqual(p.taules(self.projecte)[0]["nom"], "T")
+        self.assertEqual(self.llegeix(self.projecte / "noto.json")["coberta_epub"], "imatges/c.png")
+        self.assertEqual(p.coberta_epub(self.projecte), self.projecte.absolute() / "imatges/c.png")
+        # Fora només queda el d'una carpeta que no hi és, i la Pi.
+        fora = self.llegeix(self.f.posicions.cami)
+        self.assertEqual((list(fora["projectes"]), list(fora["taules"]), fora["pi"]["titol"]),
+                         (["/ja/no/hi/és"], ["/ja/no/hi/és"], "X"))
+        self.assertEqual(self.llegeix(self.f.vaults.cami)["projectes"], {})
+
+    def test_el_del_projecte_mana_i_s_hi_afegeix_el_que_falta(self):
+        self.escriu(self.projecte / "noto.json", {"versio": 1, "composicions": [{"nom": "una", "divisor": [9]}],  # un altre ordinador
+                                                  "clau_del_futur": 1})
+        p, _v, _be = self.migra()
+        self.assertEqual([(c.nom, c.dades["divisor"]) for c in p.composicions(self.projecte)],
+                         [("una", [9]), ("Composició", [1]), ("Una 2", [2])])
+        self.migra()  # tornar-hi no en repeteix cap
+        self.assertEqual(len(self.llegeix(self.projecte / "noto.json")["composicions"]), 3)
+        self.assertEqual(self.llegeix(self.projecte / "noto.json")["clau_del_futur"], 1)
+
+    def test_un_noto_json_que_no_s_enten_no_es_toca(self):
+        cami = self.projecte / "noto.json"
+        cami.write_text("{ mal escrit", encoding="utf-8", newline="\n")
+        p, _v, be = self.migra()
+        self.assertFalse(be)
+        self.assertIn(str(self.projecte), self.llegeix(self.f.posicions.cami)["projectes"])  # no es perd
+        avisos = []
+        p.avisa = lambda: avisos.append(1)
+        p.recorda_composicio(self.projecte, "Nova", {})
+        self.assertTrue(avisos)
+        self.assertEqual(cami.read_text(encoding="utf-8"), "{ mal escrit")
+
+    def test_un_canvi_de_fora_no_es_trepitja(self):
+        self.f.posicions.recorda_consultes(self.projecte, [{"nom": "x", "consulta": "a"}])
+        d = self.llegeix(self.projecte / "noto.json")
+        self.escriu(self.projecte / "noto.json", {**d, "composicions": [{"nom": "De fora"}]})
+        self.f.posicions.recorda_taules(self.projecte, [{"nom": "t", "consulta": "b"}])
+        d = self.llegeix(self.projecte / "noto.json")
+        self.assertEqual((d["composicions"], d["consultes"][0]["nom"], d["taules"][0]["nom"]),
+                         ([{"nom": "De fora"}], "x", "t"))
+
+    def test_el_vault_d_un_altre_ordinador(self):
+        self.escriu(self.projecte / "noto.json", {"versio": 1, "vault": "../no-es-aqui", "plantilles": "P"})
+        p, v = self.de_nou()
+        p.obre(self.projecte, v)
+        self.assertFalse(v.de(self.projecte).exists())
+        v.posa(self.projecte, self.vault)
+        v.posa_plantilles(self.projecte, "Fonts")
+        p, v = self.de_nou()
+        p.obre(self.projecte, v)
+        self.assertEqual((v.de(self.projecte), v.plantilles(self.projecte)), (self.vault, "Fonts"))
+        d = self.llegeix(self.projecte / "noto.json")
+        self.assertEqual((d["vault"], d["plantilles"]), ("../no-es-aqui", "P"))
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -6793,8 +6933,12 @@ class VaultDeRecerca(BaseVault):
         self.assertIsNone(self.f.vault)
         self.assertTrue(self.f.obre_projecte(self.projecte))
         self.assertEqual(self.f.vault, self.vault)
-        self.f.vaults.copia(self.projecte, self.tmp / "copia")
-        self.assertEqual(self.f.vaults.de(self.tmp / "copia"), self.vault)
+        copia = self.tmp / "més" / "avall" / "copia"  # el camí relatiu al vault ja no és el mateix
+        shutil.copytree(self.projecte, copia)
+        self.f.vaults.copia(self.projecte, copia)
+        self.assertEqual(self.f.vaults.de(copia), self.vault)
+        self.assertEqual(json.loads((copia / "noto.json").read_text(encoding="utf-8"))["vault"],
+                         "../../../" + self.vault.name)
         self.assertTrue(self.f.treu_vault())
         self.assertIsNone(self.f.vaults.de(self.projecte))
         self.assertEqual(self.grup_recerca().childCount(), len(self.f.projecte.grups["recerca"]))

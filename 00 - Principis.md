@@ -24,7 +24,8 @@ Aquest document fixa el que no es negocia (els principis) i el que encara cal de
 
 Tot el que és de l'usuari viu en fitxers `.md` amb capçalera YAML i en carpetes normals. L'aplicació no té cap base de dades pròpia que contingui informació que no es pugui reconstruir a partir dels fitxers.
 
-- Els índexs (cerca, enllaços, recomptes) són **memòria cau**: van a una carpeta amb punt (`.noto/`), es poden esborrar sense perdre res i es refan sols.
+- Els índexs (cerca, enllaços, recomptes) són **memòria cau**: van a una carpeta amb punt (`.noto/`), es poden esborrar sense perdre res i es refan sols. També hi va on s'havia deixat la feina (`.noto/estat.json`): esborrar-lo només fa perdre la posició.
+- El que l'usuari configura per a un projecte (composicions, cerques i taules desades, vault) va dins del projecte, a `noto.json`, no a les preferències de Noto (2026-12-27).
 - Si l'aplicació desapareix demà, el projecte continua sent llegible i editable amb qualsevol editor de text o amb Obsidian.
 - La configuració de l'usuari és un fitxer de text llegible, no un registre ni un format binari.
 - **El document mana** (2026-12-11). Els panells, els formularis i les vistes de propietats (metadades del capítol i de l'escena, propietats d'una nota) són una manera de veure i d'editar el text del fitxer, no un magatzem: llegeixen el que hi ha al document i hi escriuen com si l'usuari ho hagués escrit a mà (P3, i a l'editor, amb Ctrl+Z). Res que canviï el sentit d'una propietat no es guarda fora del projecte: el tipus d'una propietat es dedueix del valor, i el que s'hagi de definir (camps propis, llistes d'estats) va dins del projecte, no a les preferències de Noto.
@@ -318,6 +319,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-12-27 | **Els camps d'una tasca, amb `;`** (P6; `01 - Format.md`, §34; demanat per l'usuari). Dins d'una tasca, un `;` darrere d'un espai (o Ctrl+Espai) obre la llista de camps i, d'una data, els dies. Es va descartar que sortís sola quan una paraula s'assembla a un camp: «inici» també és una paraula. |
 | 2026-12-27 | **Botó de tasques a la barra d'eines** (demanat per l'usuari). Al costat de *Taula*, al mateix grup, només amb la icona: obre el panell de tasques del lateral dret, com Ctrl+Alt+X. Qui tingui la barra personalitzada l'hi pot afegir a Preferències → *Barra*. |
 | 2026-12-27 | **Selectors de projecte i de composició a la barra d'estat** (P9; demanat per l'usuari). A l'esquerra: el projecte obert, que obre la llista de preferits i recents, i la darrera composició utilitzada, que obre la de les desades. Els missatges temporals surten a la seva dreta i no els tapen (`noto/ui/barra_estat.py`); el que no hi cap s'escurça, amb el text sencer al consell. |
+| 2026-12-27 | **El que és d'un projecte viu dins del projecte** (P1, P3; `01 - Format.md`, §35; demanat per l'usuari). Canvia les decisions del 2026-11-22, 2026-11-25, 2026-11-28 i 2026-12-17, que ho deixaven a la carpeta de dades de l'usuari: en moure un projecte o canviar-ne el nom, se'n perdien les composicions, les taules i el vault. `noto.json` té el que s'ha configurat; `.noto/estat.json`, els cursors, les pàgines i el darrer document, a part perquè canvien contínuament i es poden excloure de la sincronització. Fora només queda el que no pot ser d'un sol projecte: la llista de recents i preferits, la recuperació, el document cedit a la Pi i, si el vault del projecte no és en aquest ordinador, on és aquí. |
 
 ---
 

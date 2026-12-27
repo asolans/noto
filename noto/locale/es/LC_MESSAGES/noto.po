@@ -4052,6 +4052,10 @@ msgid "Fitxers que no s'han pogut llegir"
 msgstr "Archivos que no se han podido leer"
 
 #: noto/ui/finestra.py
+msgid "No s'ha pogut llegir o escriure la configuració del projecte (noto.json): el que canviïs de les composicions, les cerques o les taules desades no es conservarà."
+msgstr "No se ha podido leer o escribir la configuración del proyecto (noto.json): lo que cambies de las composiciones, las búsquedas o las tablas guardadas no se conservará."
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "{} (no es troba el vault)"
 msgstr "{} (no se encuentra el vault)"

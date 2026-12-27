@@ -115,7 +115,7 @@ class PanellCercaProjecte(QWidget):
         self.esperant = False  # la cerca espera que s'acabi la preparació del vault
         self.vault: Path | None = None
         # Les consultes desades del projecte (diccionaris, `cp.ConsultaDesada`): les dona i
-        # les desa la finestra (`posicions.json`).
+        # les desa la finestra (`noto.json`).
         self.llegeix_desades: Callable[[], list] | None = None
         self.escriu_desades: Callable[[list], None] | None = None
         self.nom_desada = ""  # la consulta desada d'on ve la del panell: el nom que es proposa en desar

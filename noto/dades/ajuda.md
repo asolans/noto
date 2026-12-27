@@ -758,6 +758,12 @@ També surten a la paleta d'ordres, pel nom, i a l'esquerra de la barra d'estat,
 diu la darrera que has fet servir i obre la mateixa llista. Al seu costat, el botó amb el títol
 del projecte obre la dels projectes preferits (★) i recents, per canviar-ne.
 
+Les composicions, com les cerques i les taules desades, el vault i el mode recerca, es desen dins
+del projecte, al fitxer `noto.json`: si mous la carpeta, la copies o en canvies el nom, hi van.
+On t'havies quedat a cada document és a part, a `.noto/estat.json`, que es pot esborrar sense
+perdre res més que la posició. Si sincronitzes el projecte entre ordinadors, val la pena excloure
+la carpeta `.noto/`.
+
 ## Recerca: el vault d'Obsidian
 
 A *Projecte → Vault de recerca…* es tria una carpeta de qualsevol lloc de l'ordinador,

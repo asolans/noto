@@ -678,7 +678,8 @@ class FinestraPrincipal(QMainWindow):
 
         self.projectes = LlistaProjectes(config())
         self.posicions = Posicions(carpeta_dades() / "posicions.json")
-        self.vaults = Vaults(carpeta_dades() / "vaults.json")
+        self.posicions.avisa = self._avisa_noto_json
+        self.vaults = Vaults(carpeta_dades() / "vaults.json", self.posicions)
         self.carpeta_temes = carpeta_dades() / "temes"
         self._llegeix_temes()
         self.prefs = Preferencies.llegeix()  # abans de les accions: diuen quina barra s'ha de fer
@@ -3130,7 +3131,7 @@ class FinestraPrincipal(QMainWindow):
             c.restaura_fitxer(*on)
 
     def _referencia(self, e) -> dict | None:
-        """Com es desa un document (del projecte o del vault) a `posicions.json`: {"relatiu",
+        """Com es desa un document (del projecte o del vault) a `noto.json` o `.noto/estat.json`: {"relatiu",
         "vault"}, o None si no és de cap dels dos."""
         if e is None or self.projecte is None:
             return None
@@ -3659,6 +3660,7 @@ class FinestraPrincipal(QMainWindow):
         self._recorda_cessio()  # abans d'omplir l'arbre, que el marca
         self.projecte = projecte
         self.element = None
+        noto_json_be = self.posicions.obre(arrel, self.vaults)  # abans de demanar-ne res (§35)
         self.vault = self.vaults.de(arrel)
         self._notes_vault.clear()
         self._textos_vault = None
@@ -3757,7 +3759,15 @@ class FinestraPrincipal(QMainWindow):
             self._actualitza_titol()
         self._restaura_consulta()
         self._actualitza_consells()  # la composició del botó
+        if not noto_json_be:
+            self._avisa_noto_json()
         return True
+
+    def _avisa_noto_json(self) -> None:
+        """El que es recorda del projecte no s'ha pogut desar a dins (§35)."""
+        self.statusBar().showMessage(
+            _("No s'ha pogut llegir o escriure la configuració del projecte (noto.json): el que canviïs "
+              "de les composicions, les cerques o les taules desades no es conservarà."), 12000)
 
     def _omple_arbre(self) -> None:
         self.arbre.clear()
@@ -5105,7 +5115,7 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_compilacio(self) -> tuple[comp.Opcions, Path, list[Capitol]] | None:
         """El diàleg de la compilació: (opcions, fitxer de sortida, capítols triats), o None.
-        Els capítols que no es trien es recorden per al projecte (`posicions.json`, per `id:`):
+        Els capítols que no es trien es recorden per al projecte (`noto.json`, per `id:`):
         la vegada següent surten desmarcats, i els nous, marcats."""
         carpeta = Path(str(config().value("compilacio/carpeta", self.projecte.arrel.absolute().parent)))
         capitols = list(self.projecte.capitols)
@@ -7976,7 +7986,7 @@ class FinestraPrincipal(QMainWindow):
 
     def posa_carpeta_plantilles(self, carpeta: Path | None) -> None:
         """Botó dret sobre una carpeta del vault → *Carpeta de plantilles*: la fa servir (o, amb
-        None, cap) per al projecte. Es desa a `vaults.json`, no al vault (P6)."""
+        None, cap) per al projecte. Es desa a `noto.json`, no al vault (P6)."""
         if self.projecte is None or self.vault is None:
             return
         relativa = "" if carpeta is None else carpeta.relative_to(self.vault).as_posix()

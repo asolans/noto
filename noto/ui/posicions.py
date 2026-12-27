@@ -1,52 +1,36 @@
-"""On s'havia deixat d'escriure: el darrer document de cada projecte i el cursor de cada fitxer.
+"""El que Noto recorda de cada projecte: composicions, consultes i taules desades, on s'havia
+deixat d'escriure…
 
-No és del projecte sinó de l'usuari, com els projectes recents: va a
-`posicions.json`, a la carpeta de dades de Noto, i no dins del projecte, perquè
-no se sincronitzi entre màquines ni toqui res que llegeixi Fàbula (P3). Si el
-fitxer no es pot llegir o escriure, no passa res: s'obre com abans, al principi.
+Viu dins del projecte (`noto.json` i `.noto/estat.json`; `noto/nucli/noto_json.py` i
+`01 - Format.md`, §35), perquè el segueixi si es mou o es copia. El que hi ha de cada clau:
 
-    {"projectes": {"/camí/del/projecte": {"darrer": "manuscrit/10-x.md",
-                                          "cursors": {"manuscrit/10-x.md": 1234},
-                                          "darrer_vault": "Fonts/Llibre.md",
-                                          "consulta": {"relatiu": "Fonts/Article.pdf", "vault": true,
-                                                       "visible": true, "posicio": 0}},
-                   "/camí/del/vault": {"darrer": "Fonts/Llibre.md",
-                                       "cursors": {"Fonts/Llibre.md": 87},
-                                       "pagines": {"Fonts/Article.pdf":
-                                                   {"pagina": 12, "dins": 0.4, "zoom": null}}}}}
+- `darrer`, el darrer document del projecte, i `cursors`, la posició en caràcters a cada fitxer.
+- `darrer_vault`, si el darrer document que s'hi va escriure era una nota del vault.
+- `vaults`, per nom de vault, els `cursors`, les `pagines` i el `darrer` dels seus fitxers. De
+  cada PDF o imatge, la pàgina (0, la primera), on era dins de la pàgina (fracció de l'alçada)
+  i el zoom (null: ajusta a l'amplada).
+- `consulta`, el que hi havia al panell de consulta: un element del projecte o, amb `vault`, un
+  fitxer del vault, i per a un text, `posicio`, el primer caràcter que es veia.
+- `composicions`, les que l'usuari ha desat (Visualitza → Composició), una llista de diccionaris
+  amb `nom`, i `composicio_actual`, el nom de la darrera que s'ha fet servir (desat o restaurat).
+  De cadascuna: el document obert (`document`, amb `relatiu` i `vault`, i `cursor` i `dalt`, el
+  primer caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pagina`,
+  `dins` i `zoom` si és un PDF o una imatge), les mides dels divisors (`divisor`, `centre`) i on
+  és el panell (`consulta_a_sota`, `consulta_primer`), els laterals (`esquerra` i `dret`, amb
+  `panell` i `visible`) i què hi ha al centre (`vista`: `editor`, `outliner` o `taula`; amb la
+  taula, `taula`, com una de desada). Noto només hi comprova els tipus que fa servir.
+- `mode_recerca` (només si és cert): el projecte s'obre amb la part literària amagada.
+- `tasques`, les opcions del panell de tasques que no són les de partida: `ambit` (`vault`, `tot`
+  o `carpeta:Fonts`, relativa al vault) i `sense_data` (fals si no es veuen les que no en tenen).
+- `consultes` (`cerca_projecte.ConsultaDesada`, §16 bis) i `taules` (`taula.TaulaDesada`, §16 quater).
 
-El cursor és la posició en caràcters del text de l'editor. Les notes del vault es
-guarden amb la clau del vault (`element.arrel`); el projecte només apunta, amb
-`darrer_vault`, que el darrer document que s'hi va escriure era una nota del vault.
-`consulta` és el que hi havia al panell de consulta: un element del projecte o, amb
-`vault`, un fitxer del vault, i per a un text, `posicio`, el primer caràcter que es
-veia. De cada PDF o imatge es recorda la pàgina (0, la primera), on era dins de la
-pàgina (fracció de l'alçada) i el zoom (null: ajusta a l'amplada).
+A `posicions.json`, a la carpeta de dades de Noto, només hi queda el document cedit a la Pi (`pi`,
+`pi_cancellades`), que n'hi ha un per a tot Noto. Fins a la 0.25.0 hi era tot, per camí del
+projecte: en obrir un projecte, `importa` ho passa a dins (`projectes`, `consultes`, `taules`). El
+d'una carpeta que ja no hi és s'hi queda.
 
-`composicions` són les que l'usuari ha desat (Visualitza → Composició) per tornar-hi, una llista
-de diccionaris amb `nom`, i `composicio_actual`, el nom de la darrera que s'ha fet servir (desat
-o restaurat). Fins a la 0.24.0 n'hi havia una de sola, `composicio`, sense nom: es llegeix com la
-primera de la llista, i s'hi passa en desar-ne cap canvi. De cadascuna:
-el document obert (`document`, amb `relatiu` i `vault`, i `cursor` i `dalt`, el primer
-caràcter que es veia), el panell de consulta (`consulta`, com l'altra, amb `pagina`, `dins` i
-`zoom` si és un PDF o una imatge), les mides dels divisors (`divisor`, `centre`) i on és el
-panell (`consulta_a_sota`, `consulta_primer`), els laterals (`esquerra` i `dret`, amb `panell` i
-`visible`) i què hi ha al centre (`vista`: `editor`, `outliner` o `taula`; amb la taula, `taula`,
-com una de desada). Noto només hi comprova els tipus que fa servir.
-
-`mode_recerca` (només si és cert) diu que el projecte s'obre amb la part literària amagada.
-`tasques` són les opcions del panell de tasques que no són les de partida: `ambit` (`vault`, `tot`
-o `carpeta:Fonts`, relativa al vault) i `sense_data` (fals si no es veuen les que no en tenen).
-
-`consultes` (a part de `projectes`, perquè no surtin amb els projectes vells) són les consultes
-desades de la cerca a tot el projecte (`01 - Format.md`, §16 bis), per projecte:
-`{"consultes": {"/camí/del/projecte": [{"nom", "consulta", "ambit", "majuscules", …}]}}`
-(`cerca_projecte.ConsultaDesada`). `taules`, igual, les taules de resultats desades (§16
-quater; `taula.TaulaDesada`).
-
-Es guarden com a molt `MAX_PROJECTES` projectes i `MAX_FITXERS` fitxers (cursors i
-pàgines, cadascun) per projecte; els que fa més temps que no s'han fet servir surten
-primer.
+Es guarden com a molt `MAX_FITXERS` fitxers (cursors i pàgines, cadascun) per projecte i per
+vault; els que fa més temps que no s'han fet servir surten primer.
 """
 
 from __future__ import annotations
@@ -57,7 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..i18n import _
-from ..nucli import fitxer
+from ..nucli import fitxer, noto_json
 from ..nucli.cerca_projecte import desa_consulta, nom_desada, suprimeix_consulta
 from ..nucli.taula import PREFIX_CARPETA, carpeta_de
 
@@ -76,11 +60,101 @@ class Posicions:
     def __init__(self, cami: Path):
         self.cami = Path(cami)
         self._dades: dict | None = None
+        self._desat = ""  # el `posicions.json` tal com es va llegir o desar
+        self._magatzems: dict[str, noto_json.DadesDelProjecte] = {}
+        self._obert: str | None = None  # el projecte obert: els fitxers del vault s'hi apunten
+        self.avisa = lambda: None  # quan no s'ha pogut escriure al projecte
+
+    def dades(self, arrel) -> noto_json.DadesDelProjecte | None:
+        """Les dades de dins del projecte, posades al dia, o None si `arrel` no n'és cap."""
+        clau = str(arrel)
+        m = self._magatzems.get(clau)
+        if m is None:
+            if not noto_json.es_projecte(arrel):
+                return None
+            m = self._magatzems[clau] = noto_json.DadesDelProjecte(arrel)
+        m.refresca()
+        return m
+
+    def _del_vault(self, arrel, crea: bool) -> dict | None:
+        """Si `arrel` no és el projecte obert, és el d'un vault: el que se'n recorda al projecte."""
+        if self._obert is None or str(arrel) == self._obert or (m := self.dades(self._obert)) is None:
+            return None
+        return m.del_vault(Path(arrel).name, crea)
+
+    def obre(self, arrel, vaults=None) -> bool:
+        """`arrel` és el projecte obert. Hi passa el que se'n recordava a la carpeta de dades de
+        Noto. Fals si no s'hi ha pogut escriure o el seu `noto.json` no s'entén."""
+        self._magatzems.clear()
+        self._obert = str(arrel)
+        m = self.dades(arrel)
+        if m is None:
+            return True
+        be = self.importa(arrel, vaults)
+        return be and not m.config.malmes
+
+    def importa(self, arrel, vaults=None) -> bool:
+        """Passa a dins del projecte el que hi havia a `posicions.json` i a `vaults.json`, i ho
+        treu d'allà només si s'ha comprovat que és al disc. El que ja hi ha al projecte mana; de
+        les llistes amb nom (composicions, consultes, taules), s'hi afegeixen les que falten
+        (`_afegeix_desades`)."""
+        clau, m = str(arrel), self.dades(arrel)
+        vell = self._projectes().get(clau)
+        vell = dict(vell) if isinstance(vell, dict) else {}
+        for llista in ("consultes", "taules"):
+            if desades := self._desades_velles(llista, arrel):
+                vell[llista] = desades
+        vault, plantilles = vaults.velles(arrel) if vaults is not None else (None, None)
+        if not vell and vault is None and plantilles is None:
+            return True
+        unica = vell.pop("composicio", None)  # la d'abans, que era única i sense nom
+        if isinstance(unica, dict):
+            totes = vell.get("composicions")
+            vell["composicions"] = [{**unica, "nom": _("Composició")}, *(totes if isinstance(totes, list) else [])]
+        if isinstance(coberta := vell.get("coberta_epub"), str) and coberta:
+            vell["coberta_epub"] = noto_json.cami_relatiu(coberta, arrel)
+        for k, valor in json.loads(json.dumps(vell)).items():
+            hi_es = m.get(k)
+            if hi_es is None:
+                m[k] = valor
+            elif k in ("composicions", "consultes", "taules") and isinstance(hi_es, list) and isinstance(valor, list):
+                _afegeix_desades(hi_es, valor)
+        if vault is None:
+            if plantilles is not None and m.get("plantilles") is None:
+                m["plantilles"] = plantilles
+        else:
+            if m.get("vault") is None:
+                m["vault"] = noto_json.cami_relatiu(vault, arrel)
+                m["vault_cami"] = str(vault)
+                if plantilles is not None:
+                    m["plantilles"] = plantilles
+            del_vault = self._projectes().get(str(vault))
+            if isinstance(del_vault, dict) and not noto_json.es_projecte(vault):
+                desti = m.del_vault(Path(vault).name, crea=True)
+                for k, valor in json.loads(json.dumps(del_vault)).items():
+                    desti.setdefault(k, valor)
+        if not m.desa() or not m.es_al_disc():
+            return False
+        self._projectes().pop(clau, None)
+        for llista in ("consultes", "taules"):
+            if isinstance(self._dades.get(llista), dict):
+                self._dades[llista].pop(clau, None)
+                if not self._dades[llista]:
+                    del self._dades[llista]
+        if vaults is not None:
+            # Si el del projecte mana i no és aquí, el d'aquest ordinador es conserva.
+            if vault is None or noto_json.cami_absolut(str(m["vault"]), arrel) == Path(os.path.normpath(vault)):
+                vaults.oblida_velles(arrel)
+            if vault is not None and not vaults.el_fan_servir(vault):
+                self._projectes().pop(str(vault), None)
+        self.desa()
+        return True
 
     def _projectes(self) -> dict:
         if self._dades is None:
             try:
-                dades = json.loads(self.cami.read_text(encoding="utf-8"))
+                self._desat = self.cami.read_text(encoding="utf-8")
+                dades = json.loads(self._desat)
             except (OSError, ValueError):
                 dades = {}
             if not isinstance(dades, dict) or not isinstance(dades.get("projectes"), dict):
@@ -88,7 +162,9 @@ class Posicions:
             self._dades = dades
         return self._dades["projectes"]
 
-    def _projecte(self, arrel) -> dict:
+    def _projecte(self, arrel):
+        if (m := self._del_vault(arrel, crea=False)) is not None or (m := self.dades(arrel)) is not None:
+            return m
         p = self._projectes().get(str(arrel))
         return p if isinstance(p, dict) else {}
 
@@ -112,8 +188,11 @@ class Posicions:
         darrer = self._projecte(projecte).get("darrer_vault")
         return darrer if isinstance(darrer, str) else None
 
-    def _per_escriure(self, arrel) -> dict:
-        """L'entrada d'`arrel`, al final (és la més recent), i les més velles fora."""
+    def _per_escriure(self, arrel):
+        """El que es recorda d'`arrel`, per canviar-ho. Si no és cap projecte ni n'hi ha cap
+        d'obert, a `posicions.json`, al final (és la més recent), i les més velles fora."""
+        if (m := self._del_vault(arrel, crea=True)) is not None or (m := self.dades(arrel)) is not None:
+            return m
         projectes = self._projectes()
         p = projectes.pop(str(arrel), None)
         if not isinstance(p, dict):
@@ -145,7 +224,7 @@ class Posicions:
                 q.pop("darrer_vault", None)
             else:
                 q["darrer_vault"] = relatiu
-        self._desa()
+        self.desa()
 
     def pagina(self, arrel, relatiu: str) -> tuple[int, float, float | None] | None:
         """On era el PDF o la imatge: (pàgina, fracció dins de la pàgina, zoom o None)."""
@@ -164,7 +243,7 @@ class Posicions:
         p = self._per_escriure(arrel)
         self._apunta(p, "pagines", relatiu, {"pagina": max(0, int(pagina)), "dins": round(float(dins), 4),
                                              "zoom": None if zoom is None else round(float(zoom), 4)})
-        self._desa()
+        self.desa()
 
     def consulta(self, projecte) -> dict | None:
         """El que hi havia al panell de consulta: {"relatiu", "vault", "visible", "posicio"}."""
@@ -185,7 +264,7 @@ class Posicions:
             p.pop("consulta", None)
         else:
             p["consulta"] = {k: v for k, v in dades.items() if v is not None}
-        self._desa()
+        self.desa()
 
     def mode_recerca(self, projecte) -> bool:
         """Si el projecte es va deixar en mode recerca (Visualitza → Mode recerca)."""
@@ -197,7 +276,7 @@ class Posicions:
             p["mode_recerca"] = True
         else:
             p.pop("mode_recerca", None)
-        self._desa()
+        self.desa()
 
     def tasques(self, projecte) -> dict:
         """Les opcions del panell de tasques (`PanellTasques.opcions`)."""
@@ -212,7 +291,7 @@ class Posicions:
             p["tasques"] = dades
         else:
             p.pop("tasques", None)
-        self._desa()
+        self.desa()
 
     def composicions(self, projecte) -> list[Composicio]:
         """Les composicions desades, en l'ordre en què es van crear, sense noms repetits."""
@@ -242,7 +321,7 @@ class Posicions:
             p["composicions"] = [{"nom": c.nom, **c.dades} for c in totes]
             if actual is not None:
                 p["composicio_actual"] = actual
-        self._desa()
+        self.desa()
 
     def recorda_composicio(self, projecte, nom: str, dades: dict) -> None:
         """Desa la composició `nom` (si ja hi és, la substitueix al seu lloc), que és la darrera."""
@@ -278,19 +357,19 @@ class Posicions:
 
     def recorda_exclosos_compilacio(self, projecte, ids: set[str]) -> None:
         self._per_escriure(projecte)["compilacio_exclosos"] = sorted(ids)
-        self._desa()
+        self.desa()
 
     def coberta_epub(self, projecte) -> Path | None:
         """La imatge triada per a la coberta de l'EPUB del projecte (Compila el manuscrit)."""
         cami = self._projecte(projecte).get("coberta_epub")
-        return Path(cami) if isinstance(cami, str) and cami else None
+        return noto_json.cami_absolut(cami, projecte) if isinstance(cami, str) and cami else None
 
     def recorda_coberta_epub(self, projecte, cami: Path | None) -> None:
         if cami is None:
             self._per_escriure(projecte).pop("coberta_epub", None)
         else:
-            self._per_escriure(projecte)["coberta_epub"] = str(cami)
-        self._desa()
+            self._per_escriure(projecte)["coberta_epub"] = noto_json.cami_relatiu(cami, projecte)
+        self.desa()
 
     def consultes(self, projecte) -> list:
         """Les consultes desades del projecte, tal com són al fitxer (una llista de diccionaris)."""
@@ -307,21 +386,29 @@ class Posicions:
         self._recorda_desades("taules", projecte, taules)
 
     def _desades(self, clau: str, projecte) -> list:
+        if (m := self.dades(projecte)) is None:
+            return self._desades_velles(clau, projecte)
+        llista = m.get(clau)
+        return llista if isinstance(llista, list) else []
+
+    def _desades_velles(self, clau: str, projecte) -> list:
         self._projectes()
         totes = self._dades.get(clau)
         llista = totes.get(str(projecte)) if isinstance(totes, dict) else None
         return llista if isinstance(llista, list) else []
 
     def _recorda_desades(self, clau: str, projecte, llista: list[dict]) -> None:
-        self._projectes()
-        totes = self._dades.get(clau)
-        if not isinstance(totes, dict):
-            totes = self._dades[clau] = {}
+        totes, nom = self.dades(projecte), clau
+        if totes is None:
+            self._projectes()
+            totes, nom = self._dades.get(clau), str(projecte)
+            if not isinstance(totes, dict):
+                totes = self._dades[clau] = {}
         if llista:
-            totes[str(projecte)] = llista
+            totes[nom] = llista
         else:
-            totes.pop(str(projecte), None)
-        self._desa()
+            totes.pop(nom, None)
+        self.desa()
 
     def a_la_pi(self) -> dict | None:
         """El document cedit a la Pi (mode esclau, `01 - Format.md`, §29), també després de
@@ -344,7 +431,7 @@ class Posicions:
             self._dades.pop("pi", None)
         else:
             self._dades["pi"] = {k: str(dades[k]) for k in ("projecte", "cami", "titol", "pendent") if dades.get(k)}
-        self._desa()
+        self.desa()
 
     def cessio_cancellada(self, nom: str) -> str | None:
         """Si la darrera cessió del document que a la Pi es diu `nom` es va cancel·lar, el resum
@@ -366,7 +453,7 @@ class Posicions:
             del totes[nom]
         else:
             totes[nom] = resum
-        self._desa()
+        self.desa()
 
     def mou(self, arrel, vell: str, nou: str, projecte=None) -> None:
         """`vell` (un fitxer o una carpeta, relatiu a `arrel`) ara és `nou`: les posicions dels
@@ -398,23 +485,56 @@ class Posicions:
             if carpeta is not None and trasllada(carpeta) != carpeta:
                 t["ambit"], canviat = PREFIX_CARPETA + trasllada(carpeta), True
         if canviat:
-            self._desa()
+            self.desa()
 
     def copia(self, origen, desti) -> None:
-        """El projecte `desti` és una còpia d'`origen`: comença amb les mateixes posicions."""
-        p = self._projecte(origen)
-        if p:
-            self._projectes()[str(desti)] = json.loads(json.dumps(p))
-            self._desa()
-        for clau in ("consultes", "taules"):
-            if desades := self._desades(clau, origen):
-                self._recorda_desades(clau, desti, json.loads(json.dumps(desades)))
+        """El projecte `desti` és una còpia d'`origen` (la carpeta sencera, també `noto.json` i
+        `.noto/`): els camins relatius a l'original s'hi refan."""
+        m, n = self.dades(origen), self.dades(desti)
+        if m is None or n is None:
+            return
+        # El que no s'ha pogut escriure a l'original només és a memòria.
+        for k, valor in json.loads(json.dumps(dict(m))).items():
+            n[k] = valor
+        if (coberta := self.coberta_epub(origen)) is not None and not coberta.is_relative_to(Path(origen).absolute()):
+            n["coberta_epub"] = noto_json.cami_relatiu(coberta, desti)
+        self.desa()
 
-    def _desa(self) -> None:
+    def desa(self) -> None:
+        if not all([m.desa() for m in self._magatzems.values()]):
+            self.avisa()
+        if self._dades is None:
+            return
+        text = json.dumps(self._dades, ensure_ascii=False, indent=1)
+        if text == self._desat:
+            return
         try:
             self.cami.parent.mkdir(parents=True, exist_ok=True)
             temporal = self.cami.with_name(self.cami.name + ".tmp")
-            temporal.write_text(json.dumps(self._dades, ensure_ascii=False, indent=1), encoding="utf-8")
+            temporal.write_text(text, encoding="utf-8", newline="\n")
             fitxer.reintenta(os.replace, temporal, self.cami)
+            self._desat = text
         except OSError:
             pass
+
+
+def _afegeix_desades(llista: list, altres: list) -> None:
+    """Afegeix a `llista` les desades d'`altres` que no hi són. Una de diferent amb el mateix nom
+    (la d'un altre ordinador) hi va amb un número al darrere: no se'n perd cap."""
+    for d in altres:
+        nom = _nom(d)
+        if not nom or d in llista:
+            continue
+        noms, n, nou = {_nom(x) for x in llista}, 2, d
+        while _nom(nou) in noms:
+            nou, n = {**d, "nom": f"{nom_desada(d['nom'])} {n}"}, n + 1
+            if {**nou, "nom": None} in [{**x, "nom": None} for x in llista
+                                        if isinstance(x, dict) and _nom(x) == _nom(nou)]:
+                break  # ja s'hi havia afegit
+        else:
+            llista.append(nou)
+
+
+def _nom(desada) -> str | None:
+    nom = desada.get("nom") if isinstance(desada, dict) else None
+    return nom_desada(nom).casefold() if isinstance(nom, str) else None

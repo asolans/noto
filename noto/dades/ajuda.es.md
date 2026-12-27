@@ -775,6 +775,12 @@ También salen en la paleta de órdenes, por el nombre, y a la izquierda de la b
 abajo: el botón dice la última que has usado y abre la misma lista. A su lado, el botón con el
 título del proyecto abre la de los proyectos preferidos (★) y recientes, para cambiar de uno a otro.
 
+Las composiciones, como las búsquedas y las tablas guardadas, el vault y el modo investigación, se
+guardan dentro del proyecto, en el archivo `noto.json`: si mueves la carpeta, la copias o le cambias
+el nombre, van con ella. El punto donde te habías quedado en cada documento está aparte, en
+`.noto/estat.json`, que se puede borrar sin perder nada más que la posición. Si sincronizas el
+proyecto entre ordenadores, vale la pena excluir la carpeta `.noto/`.
+
 ## Investigación: el vault de Obsidian
 
 En *Proyecto → Vault de investigación…* se elige una carpeta de cualquier lugar del

@@ -499,7 +499,7 @@ def seccions_desades(desades: Iterable) -> list[str]:
 @dataclass
 class ConsultaDesada:
     """Una consulta amb nom, per tornar-hi: el text, on, les opcions i l'ordre. Es desen per
-    projecte, a les dades de l'usuari (`posicions.json`, P3)."""
+    projecte (`noto.json`, §35)."""
     nom: str
     consulta: str
     ambit: str = TOT
