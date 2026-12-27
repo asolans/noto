@@ -12052,7 +12052,7 @@ class TasquesDelProjecte(BaseVault):
         for text in textos:
             a = next((a for a in menu.actions() if a.text().replace("&", "").startswith(text)), None)
             self.assertIsNotNone(a, [a.text() for a in menu.actions()])
-            menu = a.menu() if a.menu() is not None else menu
+            menu = submenus(menu).get(a, menu)  # no `a.menu()`: vegeu `menus.submenus`
         a.trigger()
 
     def nota(self):
