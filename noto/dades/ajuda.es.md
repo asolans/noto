@@ -226,6 +226,31 @@ tiene ninguno, la lista sale desactivada (se elige uno en *Proyecto → Vault de
 pueden ordenar alfabéticamente o por frecuencia, y la casilla las filtra. Haz clic en una (o
 Intro) y la búsqueda muestra dónde sale. ↻ vuelve a mirar el vault.
 
+## Tareas
+
+Una **tarea** es una línea de lista con una casilla: `- [ ] Pedir el libro`. Para marcarla como
+hecha, escribe una `x` dentro: `- [x]`. También valen `- [/]` (empezada) y `- [-]` (cancelada).
+Al final de la línea se pueden añadir fechas y prioridad, con los signos del complemento *Tasks*
+de Obsidian, y las mismas notas sirven en los dos programas:
+
+| Signo | Qué dice | Ejemplo |
+|---|---|---|
+| 📅 | vencimiento | `- [ ] Devolver el libro 📅 2027-01-15` |
+| ⏳ | cuándo piensas hacerla | `⏳ 2027-01-10` |
+| 🛫 | a partir de cuándo | `🛫 2027-01-07` |
+| ✅ | cuándo se hizo | `✅ 2027-01-12` |
+| 🔺 ⏫ 🔼 🔽 ⏬ | prioridad, de la máxima a la mínima | `- [ ] Llamar al archivo ⏫` |
+
+Las fechas van siempre como `2027-01-15`, y los signos, después del texto: si detrás de un signo
+hay más texto, cuenta como texto.
+
+*Proyecto → Investigación → Tareas…* (Ctrl+Alt+X) las muestra en el lateral derecho, del proyecto y
+del vault. Las dos listas de debajo del filtro eligen si se ven las pendientes, las hechas o
+todas, y si van por fecha (las atrasadas primero), por prioridad o por documento. La fecha que
+cuenta es el vencimiento o, si no hay, el día programado (⏳). Un clic lleva el editor a la tarea;
+el doble clic o Intro van a ella. Con el ratón encima se ven el documento y todas las fechas. Noto
+no marca las tareas desde el panel ni repite las que llevan 🔁: se cambian en el texto.
+
 ## Esquema del documento
 
 *Ver → Esquema del documento* (Ctrl+Alt+O) muestra en el lateral derecho los títulos del

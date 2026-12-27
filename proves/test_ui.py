@@ -6197,7 +6197,7 @@ class ModeRecerca(BaseVault):
         "personalitza_barra plega_capcalera plega_tot preferencies preferit projectes quant_a quant_a_qt "
         "recupera_pi redueix_lletra renumera_notes restaura_composicio retalla_zona retira "
         "retira_conflicte salta_nota segueix_enllac sincronitza_consulta substitueix "
-        "substitueix_projecte suggeriments surt tanca_document tanca_projecte taula tipografia "
+        "substitueix_projecte suggeriments surt tanca_document tanca_projecte tasques taula tipografia "
         "tots_els_fitxers treu_vault tria_idioma vault_recerca versions ves_a ves_a_arbre ves_a_consulta "
         "ves_a_pagina ves_al_cedit "
     ).split())
@@ -11646,6 +11646,119 @@ class EsquemaDelDocument(BaseVault):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class TasquesDelProjecte(BaseVault):
+    """El panell de tasques del lateral dret (§34)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.vault / "Tasques.md").write_text(
+            "---\ntags: [x]\n---\nEmoji 😀 abans.\n\n- [ ] Llegir [[Idea|la idea]] 📅 2026-12-20\n- [x] Feta ✅ 2026-12-01\n"
+            "- [ ] Algun dia\n\n```tasks\n- [ ] no compta\n```\n", encoding="utf-8", newline="\n")
+        self.tria()
+        from datetime import date
+        self.f.tasques.avui = lambda: date(2026, 12, 27)
+
+    def files(self):
+        """[(grup, [(text, data)])], amb el que es veu."""
+        a = self.f.tasques.llista
+        return [(g.text(0), [(g.child(j).text(0), g.child(j).text(1)) for j in range(g.childCount())])
+                for g in (a.topLevelItem(i) for i in range(a.topLevelItemCount()))]
+
+    def tria_a(self, desplegable, valor):
+        desplegable.setCurrentIndex(desplegable.findData(valor))
+
+    def test_panell(self):
+        p = self.f.mostra_tasques()
+        self.assertEqual(self.f.dret.actual(), "tasques")
+        self.assertEqual(p.ambit_actual(), "tots_dos")
+        self.assertEqual(self.files(), [("Endarrerides  (1)", [("Llegir la idea", "2026-12-20")]),
+                                        ("Sense data  (1)", [("Algun dia", "")])])
+        self.assertIn("2 tasques · 1 document", p.resum.text())
+        self.tria_a(p.quines, "fetes")
+        self.assertEqual(self.files(), [("Sense data  (1)", [("Feta", "2026-12-01")])])
+        self.tria_a(p.quines, "totes")
+        self.tria_a(p.per, "document")
+        self.assertEqual([(g, len(f)) for g, f in self.files()], [("Tasques  (3)", 3)])
+        p.filtre.setText("ALGUN")
+        p.omple()
+        self.assertEqual(self.files(), [("Tasques  (1)", [("Algun dia", "")])])
+        p.filtre.setText("res de res")
+        p.omple()
+        self.assertEqual(p.resum.text(), "Cap tasca amb aquest filtre.")
+
+    def test_hi_va_i_no_canvia_cap_fitxer(self):
+        abans = (self.vault / "Tasques.md").read_bytes()
+        p = self.f.mostra_tasques()
+        fila = p.llista.topLevelItem(0).child(0)
+        p.llista.itemClicked.emit(fila, 0)
+        self.assertEqual(self.f.element.cami, self.vault / "Tasques.md")
+        self.assertEqual(self.f.editor.textCursor().selectedText(), "- [ ] Llegir [[Idea|la idea]] 📅 2026-12-20")
+        self.f.desa()
+        self.assertEqual((self.vault / "Tasques.md").read_bytes(), abans)
+        # Si la línia ja no hi és, ho diu.
+        entrada = p.llista.topLevelItem(1).child(0).data(0, Qt.ItemDataRole.UserRole)
+        self.f.editor.setPlainText("res")
+        self.assertFalse(self.f._obre_tasca(entrada, True))
+
+    def test_segueix_l_editor_i_els_grups_plegats(self):
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Tasques.md"))
+        self.f.show()
+        p = self.f.mostra_tasques()
+        p.llista.topLevelItem(0).setExpanded(False)
+        p.llista.setCurrentItem(p.llista.topLevelItem(1).child(0))
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        QTest.keyClicks(self.f.editor, "- [ ] nova")
+        self.assertTrue(self.f._t_marques.isActive())  # en aturar-se d'escriure, es refà sol
+        self.f._t_marques.timeout.emit()
+        self.assertEqual(self.files()[1], ("Sense data  (2)", [("Algun dia", ""), ("nova", "")]))
+        self.assertFalse(p.llista.topLevelItem(0).isExpanded())
+        self.assertEqual(p.actual().tasca.descripcio, "Algun dia")
+
+    def test_ambit_i_projecte_tancat(self):
+        p = self.f.mostra_tasques()
+        self.tria_a(p.ambit, "tot")
+        self.assertEqual(self.files(), [])
+        self.assertIn("- [ ]", p.resum.text())
+        self.tria_a(p.ambit, "vault")
+        self.assertEqual(len(self.files()), 2)
+        self.assertTrue(self.f.treu_vault())
+        self.assertFalse(p.ambit.isEnabled())
+        self.assertEqual((p.ambit_actual(), p.ambit.currentData()), ("tot", "tot"))
+        self.f._avanca_preparacio(10_000)
+        p.refes(rellegeix=True)
+        self.assertEqual(self.files(), [])
+        self.tria()
+        self.f._avanca_preparacio(10_000)
+        p.refes(rellegeix=True)
+        self.assertEqual(len(self.files()), 2)
+        self.f.tanca_projecte()
+        self.assertEqual(p.llista.topLevelItemCount(), 0)
+
+    def test_esperen_la_preparacio(self):
+        from unittest import mock
+        from noto.ui import finestra as fin
+        self.assertFalse(self.f.preparacio_acabada())
+        with mock.patch.object(fin, "ESPERA_PREPARACIO_MS", 0):
+            p = self.f.mostra_tasques()
+        self.assertIsNotNone(p.esperant)
+        self.assertIn("preparant", p.resum.text())
+        for _i in range(2000):
+            if self.f.preparacio_acabada():
+                break
+            self.app.processEvents()
+            QTest.qWait(1)
+        self.assertIsNone(p.esperant)
+        self.assertEqual(len(self.files()), 2)
+
+    def test_suprimir_la_nota_les_treu(self):
+        from noto.nucli import vault as vlt
+        self.f.mostra_tasques()
+        nota = self.vault / "Tasques.md"
+        self.assertTrue(self.f.retira_del_vault(vlt.Entrada(nota, vlt.tipus_de(nota))))
+        self.assertEqual(self.files(), [])
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class EtiquetesDelProjecte(BaseVault):
     """El panell d'etiquetes del lateral dret i la cerca `tag:` (§30)."""
 
@@ -11938,7 +12051,7 @@ class MencionsDelDocument(BaseVault):
 
         d = self.f.dret
         self.f.show()
-        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "esquema", "carpetes", "versions"])
+        self.assertEqual(list(d.botons), ["metadades", "mencions", "etiquetes", "tasques", "esquema", "carpetes", "versions"])
         self.f.mostra_panell_dret("metadades")
         self.assertTrue(self.f.panell.isVisible())
         self.assertIsNone(self.f.mencions.objectiu)

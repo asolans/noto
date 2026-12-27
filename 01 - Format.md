@@ -888,3 +888,17 @@ Visualitza → *Desa la composició* (`desa_composicio`, Ctrl+Alt+K) i *Restaura
 - **Editar**: el diàleg treballa amb una còpia, que es veu a tot Noto. No s'escriu ni s'esborra cap fitxer fins que s'accepta. Els temes de fàbrica i el del sistema només es poden duplicar.
 - **Contrast**: s'avisa si el del text (de l'editor o dels panells) és de menys de 4,5, o el de la selecció o els enllaços, de menys de 3 (WCAG). Amb resplendor, el fons de l'editor es mira també on és més forta. No impedeix desar.
 - **Si falta el fitxer** del tema triat o no es pot llegir, es fa servir el del sistema i es diu; la preferència es conserva, per si el fitxer torna.
+
+## 34. Tasques
+
+`noto/nucli/tasques.py`, el panell `noto/ui/tasques.py` (al lateral dret) i Projecte → Recerca → *Tasques…* (Ctrl+Alt+X, identificador `tasques`). Demanat per l'usuari el 2026-12-27. *Fàbula no ho té; el projecte no canvia.* El format és el dels emojis del connector Tasks d'Obsidian (P6), amb les regles del seu codi (`TaskRegularExpressions.ts`, `DefaultTaskSerializer.ts`).
+
+- **Què és una tasca**: un element de llista (`-`, `*`, `+`, `1.` o `1)`, sagnat o dins d'una cita), almenys un espai i una casella d'un sol caràcter. No ho són les de la capçalera, del codi (tampoc les d'un bloc ` ```tasks `), dels comentaris ni de les notes `%% %%` (les zones de §14).
+- **Estat**: `[ ]` per fer, `[x]` o `[X]` feta, `[/]` començada, `[-]` cancel·lada. Qualsevol altre caràcter és per fer. *Pendents* són les que són per fer i les començades; una de cancel·lada només es veu amb *Totes*.
+- **Camps**: `📅` (o `📆`, `🗓`) venciment, `⏳` (o `⌛`) programada, `🛫` inici, `➕` creada, `✅` feta, `❌` cancel·lada, amb la data `AAAA-MM-DD`; `🔺` `⏫` `🔼` `🔽` `⏬` prioritat (sense signe, entre la mitjana i la baixa); `🔁` repetició, `🏁` en acabar, `🆔` identificador, `⛔` de què depèn. Es llegeixen del final de la línia cap enrere, en qualsevol ordre: on hi ha un text que no és cap camp, s'acaben. Les etiquetes (§30) hi poden anar barrejades i tornen a la descripció. D'un camp repetit, compta el de més a l'esquerra. Un `^bloc` al final no és de la descripció.
+- **Una data que no existeix** (`📅 2026-02-30`) no compta, però la tasca surt en un grup propi, el primer, perquè el venciment no es perdi.
+- **Per data**: la del venciment o, si no en té, la programada. Grups: endarrerides, avui, els 7 dies següents, més endavant i sense data; a dins, per data i per prioritat. La d'inici es veu al consell, però no amaga la tasca. *Per document*, en l'ordre de l'arbre i del text; una nota del vault, amb el camí.
+- **D'on són**: del projecte i del vault (de partida), d'un o de l'altre. L'obert, amb el text de l'editor. Les plantilles del vault (§19 bis) no hi són. Es llegeixen amb els textos preparats (§32), en segon pla.
+- **Només llegeix** (P3). Un clic porta l'editor a la línia; si el document ha canviat, a la línia igual més propera.
+- **No es llegeix encara**: el format de Dataview (`[due:: 2027-01-15]`) i el filtre global de Tasks (totes les caselles són tasques).
+- **Següents fases, proposades**: els blocs ` ```tasks ` a la vista de lectura, amb un subconjunt del llenguatge de consulta, i marcar una tasca des del panell.

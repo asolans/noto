@@ -218,6 +218,31 @@ desactivada (se'n tria un a *Projecte → Vault de recerca…*). Es poden ordena
 alfabèticament o per freqüència, i la casella les filtra. Fes clic en una (o Retorn) i la
 cerca en mostra on surt. ↻ torna a mirar el vault.
 
+## Tasques
+
+Una **tasca** és una línia de llista amb una casella: `- [ ] Demanar el llibre`. Per marcar-la
+com a feta, escriu una `x` a dins: `- [x]`. També valen `- [/]` (començada) i `- [-]`
+(cancel·lada). Al final de la línia s'hi poden afegir dates i prioritat, amb els signes del
+connector *Tasks* d'Obsidian, i les mateixes notes serveixen als dos programes:
+
+| Signe | Què diu | Exemple |
+|---|---|---|
+| 📅 | venciment | `- [ ] Tornar el llibre 📅 2027-01-15` |
+| ⏳ | quan penses fer-la | `⏳ 2027-01-10` |
+| 🛫 | a partir de quan | `🛫 2027-01-07` |
+| ✅ | quan es va fer | `✅ 2027-01-12` |
+| 🔺 ⏫ 🔼 🔽 ⏬ | prioritat, de la màxima a la mínima | `- [ ] Trucar a l'arxiu ⏫` |
+
+Les dates van sempre com a `2027-01-15`, i els signes, després del text: si darrere d'un signe
+hi ha més text, compta com a text.
+
+*Projecte → Recerca → Tasques…* (Ctrl+Alt+X) les mostra al lateral dret, del projecte i del
+vault. Les dues llistes de sota el filtre trien si es veuen les pendents, les fetes o totes, i si
+van per data (les endarrerides primer), per prioritat o per document. La data que compta és el
+venciment o, si no n'hi ha, el dia programat (⏳). Un clic porta l'editor a la tasca; el doble
+clic o Retorn hi van. Amb el ratolí a sobre se'n veuen el document i totes les dates. Noto no
+marca les tasques des del panell ni repeteix les que porten 🔁: es canvien al text.
+
 ## Esquema del document
 
 *Visualitza → Esquema del document* (Ctrl+Alt+O) mostra al lateral dret els títols del

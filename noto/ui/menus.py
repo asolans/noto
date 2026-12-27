@@ -79,7 +79,7 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
             "divideix_capitol", "uneix_capitol")),
         "|",
         Submenu(N_("Recerca"), "vault_recerca", (
-            "etiquetes", "carpetes", "|", "vault_recerca", "nou_vault", "treu_vault")),
+            "etiquetes", "tasques", "carpetes", "|", "vault_recerca", "nou_vault", "treu_vault")),
         "|",
         "@plantilles", "separa_paragrafs",
     ),

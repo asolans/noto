@@ -52,6 +52,7 @@ from ..nucli import aparicions as apr
 from ..nucli import mencions as mn
 from ..nucli import consulta as qy
 from ..nucli import etiquetes as etq
+from ..nucli import tasques as tq
 from ..nucli import esquema as esq
 from ..nucli import escenes_ops as eo
 from ..nucli import corrector as corr
@@ -117,6 +118,7 @@ from . import mode_recerca
 from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
 from .etiquetes import TOTS_DOS, PanellEtiquetes
+from .tasques import PanellTasques
 from .esquema import PanellEsquema
 from .estil_panell import vesteix_caixa
 from .config import carpeta_dades, config
@@ -215,6 +217,7 @@ AMPLADA_PANELL = 300
 # (per defecte), `icones_i_text` o `text`.
 # Els panells del lateral dret (la clau també es desa a `finestra/panell_dret`).
 PANELL_METADADES, PANELL_MENCIONS, PANELL_ETIQUETES = "metadades", "mencions", "etiquetes"
+PANELL_TASQUES = "tasques"
 PANELL_CARPETES = "carpetes"
 PANELL_ESQUEMA = "esquema"
 PANELL_VERSIONS = "versions"
@@ -447,6 +450,14 @@ class FinestraPrincipal(QMainWindow):
         self.etiquetes.del_vault = lambda font: isinstance(font, Path)
         self.etiquetes.cerca.connect(self._cerca_etiqueta)
         self.etiquetes.tanca.connect(self.editor.setFocus)
+        self.tasques = PanellTasques()
+        self._tasques = tq.Index(self._preparats)  # les de cada document, mentre no canvia
+        self._tasques_refetes = False  # `mostra_tasques`: si en mostrar el panell ja s'han llegit
+        self.tasques.font_tasques = self._tasques_de
+        self.tasques.nom_de = self._nom_a_les_marques
+        self.tasques.obre.connect(self._obre_tasca)
+        self.tasques.tanca.connect(self.editor.setFocus)
+        self._t_marques.timeout.connect(lambda: self._tasques_visibles() and self.tasques.refes())
         self.carpetes = PanellCarpetes(self._preparats)
         self.carpetes.font_textos = lambda ambit, rellegeix: self._textos_per_cercar(ambit, escrivint=not rellegeix)
         self.carpetes.de_la_cerca = self._trobats_a_la_cerca
@@ -559,6 +570,7 @@ class FinestraPrincipal(QMainWindow):
                           _("Mencions: els enllaços que porten al document i on se'n parla sense enllaç"))
         self.dret.afegeix(PANELL_ETIQUETES, self.etiquetes, "etiquetes",
                           _("Etiquetes del projecte i del vault"))
+        self.dret.afegeix(PANELL_TASQUES, self.tasques, "tasques", _("Tasques del projecte i del vault"))
         self.dret.afegeix(PANELL_ESQUEMA, self.esquema, "esquema", _("Esquema: els títols del document"))
         self.dret.afegeix(PANELL_CARPETES, self.carpetes, "carpetes",
                           _("Carpetes dinàmiques: els documents agrupats pel valor d'un camp"))
@@ -861,6 +873,7 @@ class FinestraPrincipal(QMainWindow):
             accio("nou_vault", _("Nou vault de &recerca…"), [], self.nou_vault),
             accio("treu_vault", _("Deixa de fer servir el va&ult"), [], self.treu_vault),
             accio("etiquetes", _("E&tiquetes…"), ["Ctrl+Alt+E"], lambda: self.mostra_etiquetes()),
+            accio("tasques", _("Tas&ques…"), ["Ctrl+Alt+X"], lambda: self.mostra_tasques()),
             accio("carpetes", _("Car&petes dinàmiques…"), ["Ctrl+Alt+C"], lambda: self.mostra_carpetes()),
         ]
         self.accions_projecte += [
@@ -1714,6 +1727,9 @@ class FinestraPrincipal(QMainWindow):
         elif clau == PANELL_ETIQUETES and self.dret.isVisible() and self.projecte is not None:
             self.etiquetes.refes(rellegeix=True)
             self._etiquetes_refetes = True
+        elif clau == PANELL_TASQUES and self.dret.isVisible() and self.projecte is not None:
+            self.tasques.refes(rellegeix=True)
+            self._tasques_refetes = True
         elif clau == PANELL_CARPETES and self.dret.isVisible() and self.projecte is not None:
             self.carpetes.refes(rellegeix=True)
         elif clau == PANELL_MENCIONS and self.dret.isVisible() and not self._posant_mencions:
@@ -2060,6 +2076,7 @@ class FinestraPrincipal(QMainWindow):
             gc.unfreeze()
         self._preparats.oblida()
         self._etiquetes.oblida()
+        self._tasques.oblida()
         self._preparacio = self._passos_preparacio() if self.projecte is not None else None
         if self._preparacio is not None:
             self._t_preparacio.start()
@@ -2084,6 +2101,7 @@ class FinestraPrincipal(QMainWindow):
     def _prepara_text(self, font, text: str) -> None:
         self._etiquetes.de(font, text)  # primer: en llegir la capçalera, ja en deixa els camps
         self._preparats.de(font, text).prepara()
+        self._tasques.de(font, text)
 
     def _pas_preparacio(self) -> None:
         """Un tros de la preparació en segon pla; el següent, quan la interfície hagi respost."""
@@ -2103,6 +2121,8 @@ class FinestraPrincipal(QMainWindow):
                 self.mencions.refes(rellegeix=self.mencions.esperant)
             if self.etiquetes.esperant is not None and self.etiquetes.isVisibleTo(self):
                 self.etiquetes.refes(rellegeix=self.etiquetes.esperant)
+            if self.tasques.esperant is not None and self.tasques.isVisibleTo(self):
+                self.tasques.refes(rellegeix=self.tasques.esperant)
             if self.cerca_projecte.esperant and self.cerca_projecte.isVisibleTo(self):
                 self.cerca_projecte.refes()
             if self.taula.esperant and self.taula_visible():
@@ -2160,6 +2180,8 @@ class FinestraPrincipal(QMainWindow):
             self.etiquetes.refes(rellegeix=True)
         else:
             self._vault_etiquetes = []  # en tornar-lo a mostrar, es tornarà a llegir
+        if self.dret.actual() == PANELL_TASQUES and self.tasques.isVisibleTo(self):
+            self.tasques.refes(rellegeix=True)
         if self.dret.actual() == PANELL_CARPETES and self.carpetes.isVisibleTo(self):
             self.carpetes.refes(rellegeix=True)
         if self.taula_visible():
@@ -2170,6 +2192,56 @@ class FinestraPrincipal(QMainWindow):
         només surt al vault, s'hi cerca."""
         self.mostra_cerca_projecte(etq.PREFIX_CONSULTA + cami,
                                    ambit=cp.VAULT if nomes_vault and self.vault is not None else cp.TOT)
+
+    # ------------------------------------------------------------ tasques (§34)
+
+    def mostra_tasques(self) -> PanellTasques | None:
+        """Ctrl+Alt+X: les tasques `- [ ]` del projecte i del vault, al lateral dret."""
+        if self.projecte is None:
+            return None
+        self._tasques_refetes = False
+        self.mostra_panell_dret(PANELL_TASQUES)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            # Si en mostrar-lo ja s'han tornat a llegir, no es torna a mirar el vault.
+            self.tasques.comenca(refes=not self._tasques_refetes)
+        finally:
+            QApplication.restoreOverrideCursor()
+        return self.tasques
+
+    def _tasques_visibles(self) -> bool:
+        return self.dret.actual() == PANELL_TASQUES and self.tasques.isVisible()
+
+    def _tasques_de(self, rellegeix: bool, ambit: str) -> "list[tq.Entrada] | None":
+        """Les tasques del projecte, del vault o de tots dos, amb el text de l'editor. Sense
+        `rellegeix` (mentre s'escriu), el vault només es torna a mirar passats `VIGENCIA_VAULT`
+        segons. None si la preparació en segon pla no ha acabat: el panell l'espera."""
+        if self.projecte is None:
+            return []
+        espera = 0 if self.tasques.esperant is not None else ESPERA_PREPARACIO_MS
+        if not self._avanca_preparacio(espera):
+            return None
+        textos = self._textos_per_cercar(cp.TOT) if ambit != cp.VAULT else []
+        if ambit != cp.TOT:
+            textos = textos + self._textos_per_cercar(cp.VAULT, escrivint=not rellegeix)
+        return self._tasques.totes(textos)
+
+    def _obre_tasca(self, entrada: tq.Entrada, ves: bool) -> bool:
+        """Obre el document de la tasca (si cal) i hi selecciona la línia."""
+        self.mostra_editor()
+        font = entrada.font
+        element = self.nota_del_vault(font) if isinstance(font, Path) else font
+        if element is None or (element is not self.element and not self.obre_element(element)):
+            return False
+        text = self.editor.text_cru()
+        lloc = tq.localitza(text, entrada.tasca)
+        if lloc is None:
+            self.statusBar().showMessage(_("Ja no hi és: el document ha canviat."), 4000)
+            return False
+        self._selecciona_rang(text, *lloc)
+        if ves:
+            self.editor.setFocus()
+        return True
 
     # ------------------------------------------------------------ carpetes dinàmiques (§16 ter)
 
@@ -3368,6 +3440,7 @@ class FinestraPrincipal(QMainWindow):
         self.taula.posa_vault(self.vault)
         self.marques.posa_vault(self.vault)
         self.etiquetes.posa_vault(self.vault)
+        self.tasques.posa_vault(self.vault)
         self.carpetes.oblida()
         self.taula.oblida()
         self.tira_taula.buida()
@@ -3378,13 +3451,16 @@ class FinestraPrincipal(QMainWindow):
         self._mencions.oblida()
         self._vault_mencions = []
         self.etiquetes.oblida()
+        self.tasques.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
         self._comenca_preparacio(descongela=True)
         self.esquema.oblida()
         self.versions.oblida()
         self._cau_esquema = None
-        if self._etiquetes_visibles():  # quan s'acabi d'obrir
+        if self._tasques_visibles():  # quan s'acabi d'obrir
+            QTimer.singleShot(0, lambda: self._tasques_visibles() and self.tasques.refes(rellegeix=True))
+        if self._etiquetes_visibles():
             QTimer.singleShot(0, lambda: self._etiquetes_visibles() and self.etiquetes.refes(rellegeix=True))
         if self._carpetes_visibles():
             QTimer.singleShot(0, lambda: self._carpetes_visibles() and self.carpetes.refes(rellegeix=True))
@@ -4341,7 +4417,7 @@ class FinestraPrincipal(QMainWindow):
         self.carpetes.posa_vault(vault)
         self.taula.posa_vault(vault)
         self.marques.posa_vault(vault)
-        self._vault_a_les_etiquetes(vault)
+        self._vault_als_panells_drets(vault)
         if self._carpetes_visibles():
             self.carpetes.refes(rellegeix=True)
         if self.taula_visible():
@@ -4349,12 +4425,16 @@ class FinestraPrincipal(QMainWindow):
         self._refresca_arbre()
         self._mostra_grup_vault()
 
-    def _vault_a_les_etiquetes(self, vault: Path | None) -> None:
-        """El projecte obert ha canviat de vault: les etiquetes de l'altre ja no hi compten."""
+    def _vault_als_panells_drets(self, vault: Path | None) -> None:
+        """El projecte obert ha canviat de vault: les etiquetes i les tasques de l'altre ja no hi compten."""
         self._vault_etiquetes = []
         self.etiquetes.posa_vault(vault)
         if self._etiquetes_visibles():
             self.etiquetes.refes(rellegeix=True)
+        self.tasques.oblida()
+        self.tasques.posa_vault(vault)
+        if self._tasques_visibles():
+            self.tasques.refes(rellegeix=True)
 
     def treu_vault(self) -> bool:
         """Projecte → Deixa de fer servir el vault: el grup Recerca torna a ser la carpeta del projecte."""
@@ -4373,7 +4453,7 @@ class FinestraPrincipal(QMainWindow):
         if self.taula_visible():
             self.taula.refes(rellegeix=True)
         self.marques.posa_vault(None)
-        self._vault_a_les_etiquetes(None)
+        self._vault_als_panells_drets(None)
         self._refresca_arbre()
         return True
 
@@ -4622,6 +4702,8 @@ class FinestraPrincipal(QMainWindow):
             self.mencions.refes()
         if self._etiquetes_visibles():
             self.etiquetes.refes()
+        if self._tasques_visibles():
+            self.tasques.refes()
         if self._carpetes_visibles():
             self.carpetes.refes()
         if self.taula_visible():
@@ -4662,6 +4744,7 @@ class FinestraPrincipal(QMainWindow):
         self.taula.posa_vault(None)
         self.marques.posa_vault(None)
         self.etiquetes.posa_vault(None)
+        self.tasques.posa_vault(None)
         self.carpetes.oblida()
         self.taula.oblida()
         self.tira_taula.buida()
@@ -4687,6 +4770,7 @@ class FinestraPrincipal(QMainWindow):
         self._mencions.oblida()
         self._vault_mencions = []
         self.etiquetes.oblida()
+        self.tasques.oblida()
         self._etiquetes.oblida()
         self._vault_etiquetes = []
         self._comenca_preparacio(descongela=True)
@@ -9244,7 +9328,7 @@ class FinestraPrincipal(QMainWindow):
         if not self._t_recuperacio.isActive():  # no es reinicia: compta des del primer canvi
             self._t_recuperacio.start()
         if (self._marques_visibles() or self._aparicions_visibles() or self._mencions_visibles()
-                or self._etiquetes_visibles() or self._esquema_visible() or self._carpetes_visibles()
+                or self._etiquetes_visibles() or self._tasques_visibles() or self._esquema_visible() or self._carpetes_visibles()
                 or self._versions_visibles() or self.taula_visible()):
             self._t_marques.start()
         self._actualitza_titol()
