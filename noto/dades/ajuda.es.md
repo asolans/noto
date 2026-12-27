@@ -771,7 +771,9 @@ una con su nombre (*Tareas*, *Tablero de encargos*…), y cada proyecto tiene la
 - *Guardar la composición* (Ctrl+Alt+K) guarda los cambios en la última que has usado, sin
   preguntar. La ayuda emergente del botón dice cuál es.
 
-También salen en la paleta de órdenes, por el nombre.
+También salen en la paleta de órdenes, por el nombre, y a la izquierda de la barra de estado,
+abajo: el botón dice la última que has usado y abre la misma lista. A su lado, el botón con el
+título del proyecto abre la de los proyectos preferidos (★) y recientes, para cambiar de uno a otro.
 
 ## Investigación: el vault de Obsidian
 

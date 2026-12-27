@@ -754,7 +754,9 @@ el seu nom (*Tasques*, *Tauler d'encàrrecs*…), i cada projecte té les seves.
 - *Desa la composició* (Ctrl+Alt+K) desa els canvis a la darrera que has fet servir, sense
   preguntar. El consell del botó diu quina és.
 
-També surten a la paleta d'ordres, pel nom.
+També surten a la paleta d'ordres, pel nom, i a l'esquerra de la barra d'estat, a baix: el botó
+diu la darrera que has fet servir i obre la mateixa llista. Al seu costat, el botó amb el títol
+del projecte obre la dels projectes preferits (★) i recents, per canviar-ne.
 
 ## Recerca: el vault d'Obsidian
 

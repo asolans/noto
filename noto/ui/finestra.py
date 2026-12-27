@@ -101,6 +101,7 @@ from ..nucli.projecte import (
 )
 from ..nucli.recuperacio import Pendent, Recuperacio
 from .barra_document import BarraDocument
+from .barra_estat import BarraEstat
 from .boto_nou import BotoNotaNova
 from .sincronia import Sincronia
 from .divisor import Divisor
@@ -151,7 +152,7 @@ from .dades_projecte import DialegDadesProjecte
 from .idees import DialegIdea
 from .estadistiques import DialegEstadistiques
 from .versions import DelDocument, DialegVersions, PanellVersions
-from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes
+from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes, clau_de_cami
 
 ESPERA_RECOMPTE_MS = 300
 # En documents grans, el recompte espera més, perquè es faci quan l'usuari
@@ -601,6 +602,8 @@ class FinestraPrincipal(QMainWindow):
         self._amplada_abans_ajust: tuple[int, int] | None = None  # (abans, ajustada)
         self.setCentralWidget(self.divisor)
 
+        self.barra_estat = BarraEstat(self)  # a l'esquerra, els selectors de projecte i de composició
+        self.setStatusBar(self.barra_estat)
         self.l_paraules = QLabel()
         self.l_paraules.setMinimumWidth(self.fontMetrics().horizontalAdvance("000.000 paraules") + 16)
         self.l_paraules.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -1071,6 +1074,10 @@ class FinestraPrincipal(QMainWindow):
         self.m_composicions = QMenu(_("Composicions &desades"), self)
         self.m_composicions.setToolTipsVisible(True)
         self.m_composicions.aboutToShow.connect(self._omple_menu_composicions)
+        self.m_projectes = QMenu(self)
+        self.m_projectes.setToolTipsVisible(True)
+        self.m_projectes.aboutToShow.connect(self._omple_menu_selector_projectes)
+        self.barra_estat.posa_menus(self.m_projectes, self.m_composicions)
         self.a_maquina = accio(
             "maquina_escriure", _("Mode &màquina d'escriure"), ["Ctrl+Shift+M"],
             lambda v: self._canvia_preferencia("maquina_escriure", v), checkable=True,
@@ -1292,6 +1299,7 @@ class FinestraPrincipal(QMainWindow):
             boto.setIcon(icones.icona(nom, QApplication.palette().color(QPalette.ColorRole.WindowText)))
         self.l_cedit.setPixmap(icones.icona(
             icones.CEDIT, QApplication.palette().color(QPalette.ColorRole.WindowText)).pixmap(16, 16))
+        self.barra_estat.pinta(QApplication.palette().color(QPalette.ColorRole.WindowText))
         self.taula.b_previa.setIcon(icones.icona(
             "veure", QApplication.palette().color(QPalette.ColorRole.WindowText),
             QApplication.palette().color(QPalette.ColorRole.HighlightedText)))
@@ -1324,6 +1332,23 @@ class FinestraPrincipal(QMainWindow):
             if a.objectName() in CONSELLS_BARRA:
                 consell += f"<br>{html.escape(_(CONSELLS_BARRA[a.objectName()]))}"
             boto.defaultAction().setToolTip(consell)
+        self._actualitza_selectors()
+
+    def _actualitza_selectors(self) -> None:
+        """Els selectors de la barra d'estat: el projecte obert i la darrera composició utilitzada."""
+        b = self.barra_estat
+        b.composicio.setVisible(self.projecte is not None)
+        if self.projecte is None:
+            b.projecte.posa(_("Cap projecte"), _("Obre un projecte"))
+            return
+        b.projecte.posa(self.projecte.titol, _("Canvia de projecte") + f"\n{self.projecte.arrel}")
+        c = self.posicions.composicio(self.projecte.arrel)
+        if c is None:
+            b.composicio.posa(_("Composició"), _("Encara no hi ha cap composició desada"))
+        else:
+            nom = cp.nom_visible_desada(c.nom)
+            b.composicio.posa(nom, _("La darrera composició utilitzada: «{}»").format(nom) + "\n"
+                              + _("Tria'n una per restaurar-la"))
 
     def _mostra_barra(self, visible: bool) -> None:
         config().setValue("finestra/barra", visible)
@@ -4830,6 +4855,33 @@ class FinestraPrincipal(QMainWindow):
         if not camins:
             menu.addAction(_("(cap)")).setEnabled(False)
         menu.setToolTipsVisible(True)
+
+    def _omple_menu_selector_projectes(self) -> None:
+        """El selector de la barra d'estat: els preferits i, després, els altres recents, amb el
+        projecte obert marcat; a sota, obrir-ne o crear-ne un altre."""
+        m = self.m_projectes
+        m.clear()
+        actual = clau_de_cami(str(self.projecte.arrel.absolute())) if self.projecte is not None else None
+        vistos: set[str] = set()
+        for camins, estrella in ((self.projectes.preferits, "★ "), (self.projectes.recents, "")):
+            m.addSeparator()
+            for cami in camins:
+                clau = clau_de_cami(cami)
+                if clau in vistos:
+                    continue
+                vistos.add(clau)
+                titol, hi_es = self.projectes.descriu(cami)
+                a = m.addAction(estrella + titol.replace("&", "&&") + ("" if hi_es else "  " + _("(no es troba)")))
+                a.setToolTip(cami)
+                a.setEnabled(hi_es)
+                if clau == actual:
+                    a.setCheckable(True)
+                    a.setChecked(True)  # ja és obert: triar-lo no fa res
+                else:
+                    a.triggered.connect(lambda _c=False, cami=cami: self.obre_projecte(Path(cami)))
+        m.addSeparator()
+        for id_ in ("projectes", "obre_projecte", "nou_projecte"):
+            m.addAction(self.accions[id_])
 
     def _commuta_preferit(self, preferit: bool) -> None:
         if self.projecte is None:
@@ -9826,6 +9878,7 @@ class FinestraPrincipal(QMainWindow):
         elif self.element is not None:
             parts.insert(0, self.element.titol + "[*]")
         self.setWindowTitle(" — ".join(parts))
+        self._actualitza_selectors()  # el títol del projecte pot haver canviat
         if self.element is None:
             self.barra_document.posa_titol("")
         elif self.element.grup == PLANTILLES:

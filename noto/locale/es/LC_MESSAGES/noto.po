@@ -1446,6 +1446,14 @@ msgstr "→ A la derecha →"
 msgid "De fàbrica i ara no hi són: {}."
 msgstr "De fábrica y ahora no están: {}."
 
+#: noto/ui/barra_estat.py noto/ui/finestra.py noto/ui/projectes.py
+msgid "Projecte"
+msgstr "Proyecto"
+
+#: noto/ui/barra_estat.py noto/ui/finestra.py noto/ui/menus.py noto/ui/posicions.py
+msgid "Composició"
+msgstr "Composición"
+
 #: noto/ui/boto_nou.py noto/ui/finestra.py
 msgid "Nota nova"
 msgstr "Nota nueva"
@@ -2941,10 +2949,6 @@ msgstr "Tabla y tareas"
 msgid "Tasques"
 msgstr "Tareas"
 
-#: noto/ui/finestra.py noto/ui/menus.py noto/ui/posicions.py
-msgid "Composició"
-msgstr "Composición"
-
 #: noto/ui/finestra.py noto/ui/menus.py noto/ui/preferencies.py
 msgid "Escriptura"
 msgstr "Escritura"
@@ -3040,10 +3044,6 @@ msgstr "La línea donde se escribe nunca llega al fondo de la pantalla"
 #: noto/ui/finestra.py
 msgid "Atenua tot el text menys el paràgraf on és el cursor"
 msgstr "Atenúa todo el texto excepto el párrafo donde está el cursor"
-
-#: noto/ui/finestra.py noto/ui/projectes.py
-msgid "Projecte"
-msgstr "Proyecto"
 
 #: noto/ui/finestra.py
 msgid "Arbre del projecte"
@@ -3675,6 +3675,31 @@ msgid "Barra d'eines"
 msgstr "Barra de herramientas"
 
 #: noto/ui/finestra.py
+msgid "Cap projecte"
+msgstr "Ningún proyecto"
+
+#: noto/ui/finestra.py
+msgid "Obre un projecte"
+msgstr "Abrir un proyecto"
+
+#: noto/ui/finestra.py
+msgid "Canvia de projecte"
+msgstr "Cambiar de proyecto"
+
+#: noto/ui/finestra.py
+msgid "Encara no hi ha cap composició desada"
+msgstr "Todavía no hay ninguna composición guardada"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La darrera composició utilitzada: «{}»"
+msgstr "La última composición utilizada: «{}»"
+
+#: noto/ui/finestra.py
+msgid "Tria'n una per restaurar-la"
+msgstr "Elige una para restaurarla"
+
+#: noto/ui/finestra.py
 #, python-brace-format
 msgid "Composició «{}»"
 msgstr "Composición «{}»"
@@ -3749,10 +3774,6 @@ msgstr "El tema elegido no está o no se puede leer: se usa el del sistema."
 #, python-brace-format
 msgid "{} · {} pt"
 msgstr "{} · {} pt"
-
-#: noto/ui/finestra.py
-msgid "Obre un projecte"
-msgstr "Abrir un proyecto"
 
 #: noto/ui/finestra.py
 #, python-brace-format

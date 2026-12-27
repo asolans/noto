@@ -1791,6 +1791,54 @@ class Projectes(BaseFinestra):
         entrades = self.f._entrades_projectes()
         self.assertEqual([e.detall for e in entrades], [str(altre)])
 
+    def test_selector_de_projectes_a_la_barra_d_estat(self):
+        import shutil
+        altre, perdut = self.tmp / "altre", self.tmp / "perdut"
+        shutil.copytree(self.projecte, altre)
+        f, b = self.f, self.f.barra_estat
+        for cami in f.projectes.preferits + f.projectes.recents:  # els de les altres proves
+            f.projectes.treu(cami)
+        f.projectes.obert(self.projecte)
+        f.projectes.obert(altre)
+        f.projectes.obert(perdut)
+        f.projectes.posa_preferit(altre, True)
+
+        def entrades():
+            f.m_projectes.aboutToShow.emit()
+            return [a for a in f.m_projectes.actions() if not a.isSeparator()]
+        self.assertIs(b.projecte.menu(), f.m_projectes)
+        self.assertEqual(b.projecte.text(), "Lorem ipsum")
+        llista = entrades()
+        self.assertEqual([a.text() for a in llista[:3]], ["★ Lorem ipsum", "perdut  (no es troba)", "Lorem ipsum"])
+        self.assertEqual([a.toolTip() for a in llista[:3]], [str(altre), str(perdut), str(self.projecte)])
+        self.assertEqual([a.isChecked() for a in llista[:3]], [False, False, True])
+        self.assertFalse(llista[1].isEnabled())
+        self.assertEqual(llista[3:], [f.accions[i] for i in ("projectes", "obre_projecte", "nou_projecte")])
+        obert = f.projecte
+        llista[2].trigger()  # ja és obert
+        self.assertIs(f.projecte, obert)
+        entrades()[0].trigger()
+        self.assertEqual(f.projecte.arrel, altre)
+        self.assertIn(str(altre), b.projecte.toolTip())
+        self.assertTrue(entrades()[0].isChecked())
+        self.assertTrue(f.tanca_projecte())
+        self.assertEqual(b.projecte.text(), "Cap projecte")
+        self.assertTrue(b.composicio.isHidden())
+        self.assertFalse(any(a.isChecked() for a in entrades()))
+
+    def test_els_missatges_no_tapen_els_selectors(self):
+        f, b = self.f, self.f.barra_estat
+        f.resize(1000, 600)
+        f.show()
+        b.showMessage("Un missatge " * 40)
+        self.app.processEvents()
+        self.assertTrue(b.projecte.isVisible() and b.composicio.isVisible())
+        self.assertEqual(b.missatge.text(), b.currentMessage())
+        self.assertEqual(b.missatge.toolTip(), b.currentMessage())  # no hi cap
+        self.assertLessEqual(f.width(), 1000)
+        b.clearMessage()
+        self.assertEqual((b.missatge.text(), b.missatge.toolTip()), ("", ""))
+
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class PanellDeMetadades(BaseFinestra):
@@ -8816,6 +8864,9 @@ class VisorAlPanell(BaseFinestra):
         self.assertIs(f.element, f.projecte.capitols[0])
         self.assertEqual(f.dret.actual(), "tasques")
         self.assertIn("Tasques", boto.toolTip())
+        selector = f.barra_estat.composicio
+        self.assertIs(selector.menu(), f.m_composicions)
+        self.assertEqual(selector.text(), "Tasques")
         # El botó torna a la darrera utilitzada, i no a la darrera desada.
         f.obre_element(f.projecte.capitols[1])
         f.dret.posa("esquema")

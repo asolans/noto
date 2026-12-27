@@ -317,6 +317,7 @@ Aquestes són obertes. Al costat de cadascuna hi ha la proposta inicial, que s'h
 | 2026-12-27 | **Canviar una tasca des del panell o de la taula** (P3, P4; `01 - Format.md`, §34; tercera fase, demanat per l'usuari). El botó dret la dona per feta, per fer, començada o cancel·lada, l'ajorna o en canvia la prioritat; només canvia la seva línia, amb instantània si el document no és obert. La repetició (`🔁`) no es crea, i es diu. L'àmbit pot ser una carpeta del vault, i les tasques sense data es poden amagar; es recorda per projecte. |
 | 2026-12-27 | **Els camps d'una tasca, amb `;`** (P6; `01 - Format.md`, §34; demanat per l'usuari). Dins d'una tasca, un `;` darrere d'un espai (o Ctrl+Espai) obre la llista de camps i, d'una data, els dies. Es va descartar que sortís sola quan una paraula s'assembla a un camp: «inici» també és una paraula. |
 | 2026-12-27 | **Botó de tasques a la barra d'eines** (demanat per l'usuari). Al costat de *Taula*, al mateix grup, només amb la icona: obre el panell de tasques del lateral dret, com Ctrl+Alt+X. Qui tingui la barra personalitzada l'hi pot afegir a Preferències → *Barra*. |
+| 2026-12-27 | **Selectors de projecte i de composició a la barra d'estat** (P9; demanat per l'usuari). A l'esquerra: el projecte obert, que obre la llista de preferits i recents, i la darrera composició utilitzada, que obre la de les desades. Els missatges temporals surten a la seva dreta i no els tapen (`noto/ui/barra_estat.py`); el que no hi cap s'escurça, amb el text sencer al consell. |
 
 ---
 

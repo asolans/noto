@@ -35,7 +35,7 @@ MAXIM_RECENTS = 15
 ROL_CAMI = Qt.ItemDataRole.UserRole
 
 
-def _clau(cami: str) -> str:
+def clau_de_cami(cami: str) -> str:
     """Per comparar camins: a Windows, sense majúscules."""
     return os.path.normcase(os.path.normpath(cami))
 
@@ -68,14 +68,14 @@ class LlistaProjectes:
 
     @staticmethod
     def _sense(llista: list[str], cami: str) -> list[str]:
-        return [c for c in llista if _clau(c) != _clau(cami)]
+        return [c for c in llista if clau_de_cami(c) != clau_de_cami(cami)]
 
     def obert(self, cami: Path | str) -> None:
         cami = str(Path(cami).absolute())
         self._posa("projectes/recents", [cami, *self._sense(self.recents, cami)][:MAXIM_RECENTS])
 
     def es_preferit(self, cami: Path | str) -> bool:
-        return any(_clau(c) == _clau(str(Path(cami).absolute())) for c in self.preferits)
+        return any(clau_de_cami(c) == clau_de_cami(str(Path(cami).absolute())) for c in self.preferits)
 
     def posa_preferit(self, cami: Path | str, preferit: bool) -> None:
         cami = str(Path(cami).absolute())
@@ -182,7 +182,7 @@ class DialegProjectes(QDialog):
 
     def _selecciona(self, cami: str | None) -> None:
         visibles = [i for i in self._items() if i.data(0, ROL_CAMI) and not i.isHidden()]
-        tria = next((i for i in visibles if cami and _clau(i.data(0, ROL_CAMI)) == _clau(cami)), None)
+        tria = next((i for i in visibles if cami and clau_de_cami(i.data(0, ROL_CAMI)) == clau_de_cami(cami)), None)
         self.arbre.setCurrentItem(tria or (visibles[0] if visibles else None))
         self._actualitza_botons()
 
