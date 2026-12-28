@@ -668,6 +668,15 @@ El botó *Escenes* les amaga i deixa només els capítols. És una vista de l'ou
   tanca el projecte; Ctrl+Maj+Z els refà. Si el text d'una escena moguda ha canviat després, no
   es desfà i Noto ho diu.
 
+**Per revisar**, cada targeta té a l'esquerra una ratlla amb el color del seu estat (una escena sense
+estat propi, el del capítol) i, si té text, una barra amb la llargada, comparada amb el capítol o
+l'escena més llargs del llibre. A baix de tot hi ha la llegenda, amb quantes peces hi ha a cada
+estat. El filtre *Buits* deixa només les que no tenen sinopsi o no tenen text: amb *Sense sinopsi*,
+escriu i prem Tab per anar-les omplint una rere l'altra.
+
+*Fitxer → Exporta el resum del llibre…* fa un document (Word, PDF, Markdown…) amb els títols i les
+sinopsis, amb les escenes o sense. Hi va tot el llibre, encara que hi hagi un filtre posat.
+
 **La safata** és la franja de baix, per a les peces que encara no saps on van. Arrossega-les-hi (o
 botó dret, *Aparta a la safata*) i, quan ho sàpigues, arrossega-les cap al llibre. No es compilen
 ni compten com a paraules del manuscrit. Doble clic n'obre una a l'editor. Són a la carpeta

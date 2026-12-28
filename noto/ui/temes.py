@@ -217,6 +217,25 @@ def barreja(fons: QColor, text: QColor, t: float) -> QColor:
                   round(fons.blue() * (1 - t) + text.blue() * t))
 
 
+TONS_ESTATS = (28, 210, 275, 330, 55, 185)  # taronja, blau, lila, rosa, groc, turquesa
+TO_FINAL = 140  # verd: l'últim estat de la llista, el de la feina acabada
+
+
+def colors_estats(estats: list[str], *fons: QColor) -> dict[str, QColor]:
+    """Un color per a cada estat del projecte, segons l'ordre de la llista, que es distingeix de
+    tots els `fons` (contrast de 3, el de la WCAG per als gràfics)."""
+    colors = {}
+    clar = sum(f.lightnessF() for f in fons) / len(fons) > 0.5
+    for i, estat in enumerate(estats):
+        to = TO_FINAL if i and i == len(estats) - 1 else TONS_ESTATS[i % len(TONS_ESTATS)]
+        for llum in (range(55, 4, -5) if clar else range(50, 96, 5)):
+            color = QColor.fromHslF(to / 360, 0.7, llum / 100)
+            if all(tp.contrast(color.name(), f.name()) >= 3 for f in fons):
+                break
+        colors[estat] = color
+    return colors
+
+
 def color_de_guia(pal: QPalette) -> QColor:
     """El del text guia dels camps, opac: a la paleta de l'escriptori sol ser el del text, mig
     transparent, i un full d'estil que en llegís només el color el pintaria com el text."""

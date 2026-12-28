@@ -12,6 +12,7 @@ amb `canvi` perquè la finestra l'apliqui.
 
 from __future__ import annotations
 
+import html
 import json
 
 from PySide6.QtCore import QItemSelectionModel, QLocale, QRect, QSize, QSortFilterProxyModel, Qt, Signal
@@ -46,7 +47,7 @@ from ..nucli import sinopsi as sn
 from ..nucli.historia import Noms
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
-from . import icones
+from . import icones, temes
 from .camps import TriaEstat
 from .estil_panell import Desplegable, vesteix, vesteix_cella
 from .pla import SINOPSI, TITOL, VistaPla
@@ -77,6 +78,7 @@ ROL_CEDIT = Qt.ItemDataRole.UserRole + 17  # al títol: cert si el capítol és 
 
 TOTS = "\0tots"
 SENSE = "\0sense"
+SENSE_SINOPSI, SENSE_TEXT = "sinopsi", "text"  # el filtre dels buits
 
 
 def _capcaleres() -> list[str]:
@@ -92,6 +94,7 @@ class _Filtre(QSortFilterProxyModel):
         self.pov = TOTS
         self.personatge = TOTS
         self.lloc = TOTS
+        self.buits = TOTS
         self.setRecursiveFilteringEnabled(True)  # un capítol es veu si en passa alguna escena
         self.setSortRole(ROL_ORDENA)
 
@@ -107,6 +110,14 @@ class _Filtre(QSortFilterProxyModel):
                 continue
             hi_son = [n for c in cols for n in noms(c)]
             if (hi_son if triat == SENSE else triat not in hi_son):
+                return False
+        if self.buits == SENSE_SINOPSI and model.index(fila, COL_SINOPSI, pare).data(ROL_PROPI):
+            return False
+        if self.buits == SENSE_TEXT:
+            primer = model.index(fila, 0, pare)
+            capitol, escena = primer.data(ROL_CAPITOL), primer.data(ROL_ESCENA)
+            total, per_escena = capitol.recompte() if capitol is not None else (0, [])
+            if total if escena is None else escena < len(per_escena) and per_escena[escena]:
                 return False
         if self.paraules:
             text = normalitza(" ".join(str(model.index(fila, c, pare).data() or "") for c in range(COL_PARAULES)))
@@ -366,6 +377,10 @@ class Outliner(QWidget):
         self.f_personatge = _DesplegableFiltre(_("Personatge"))
         self.f_personatge.setToolTip(_("Els capítols i les escenes on surt: n'és el POV o és a la llista de personatges"))
         self.f_lloc = _DesplegableFiltre(_("Lloc"))
+        self.f_buits = _DesplegableFiltre(_("Buits"))
+        self.f_buits.setToolTip(_("Les peces per acabar: les que encara no tenen sinopsi, o no tenen text"))
+        for nom, valor in ((_("Tots"), TOTS), (_("Sense sinopsi"), SENSE_SINOPSI), (_("Sense text"), SENSE_TEXT)):
+            self.f_buits.addItem(nom, valor)
         # La vista: sempre n'hi ha una de marcada. Un clic a la marcada treu l'ordre per columna.
         self.b_pla = QPushButton(_("&Pla"), checkable=True)
         self.b_pla.setToolTip(_("El llibre per les sinopsis: cada capítol amb la seva i, al costat, les escenes"))
@@ -408,7 +423,7 @@ class Outliner(QWidget):
         self.posa_desfer(None)
         barra.addWidget(self.b_desfes)
         filtres = QHBoxLayout()
-        for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc):
+        for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc, self.f_buits):
             filtres.addWidget(w, 1)
 
         self.model = QStandardItemModel(self)
@@ -465,7 +480,7 @@ class Outliner(QWidget):
         vesteix(self, resum=self.resum)
 
         self.cerca.textChanged.connect(self._filtra)
-        for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc):
+        for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc, self.f_buits):
             w.currentIndexChanged.connect(self._filtra)
         self._posa_capcaleres()
 
@@ -688,6 +703,7 @@ class Outliner(QWidget):
         self.b_columnes.setVisible(not self.pla)
         self.b_escenes.setVisible(self.pla)
         self.b_desfes.setVisible(self.pla)
+        self.resum.setWordWrap(self.pla)  # amb la llegenda dels estats, pot ser llarg
         self.vistes.setCurrentWidget(self.pagina_pla if self.pla else self.vista)
         self.omple(self.projecte)
         if actual is not None:
@@ -835,6 +851,7 @@ class Outliner(QWidget):
         self.filtre.pov = self.f_pov.currentData() or TOTS
         self.filtre.personatge = self.f_personatge.currentData() or TOTS
         self.filtre.lloc = self.f_lloc.currentData() or TOTS
+        self.filtre.buits = self.f_buits.currentData() or TOTS
         self.filtre.refes()
         self.vista.expandAll()
         if self.pla:
@@ -878,7 +895,21 @@ class Outliner(QWidget):
         ]
         if capitols != total:
             parts.append(_("filtrat: es veuen {} de {} capítols").format(capitols, total))
-        self.resum.setText(" · ".join(parts))
+        text = " · ".join(parts)
+        if self.pla and (compte := self.vista_pla.compte_d_estats()):
+            # La llegenda dels colors, amb quantes peces hi ha a cada estat.
+            pal = QApplication.palette()
+            fons = pal.color(QPalette.ColorRole.Window)
+            colors = self.vista_pla.colors_estats()
+            gris = temes.barreja(fons, pal.color(QPalette.ColorRole.WindowText), 0.45)
+            text = html.escape(text) + " &nbsp; " + " &nbsp; ".join(
+                f'<span style="color:{colors.get(e, gris).name()}">{"■" if e else "□"}</span> {html.escape(e or _("sense estat"))} {n}'
+                for e, n in compte.items())
+        self.resum.setText(text)
+
+    def actualitza_llegenda(self) -> None:
+        if self.pla:
+            self._actualitza_resum()
 
     def _actualitza_resum_temps(self) -> None:
         r = self._resum_temps or cr.Resum(0, 0, 0, 0)

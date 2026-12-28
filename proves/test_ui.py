@@ -5934,6 +5934,124 @@ class MouAlPla(BaseFinestra):
         self.assertEqual(self.ol.safata.targetes, [])
 
 
+class RevisaAlPla(BaseFinestra):
+    """Color per estat, llargada, buits i exportar el resum (§37, fase 3)."""
+
+    A, B = "10-lorem-ipsum.md", "30-consectetur.md"
+
+    def setUp(self):
+        super().setUp()
+        from noto.ui import outliner
+        from noto.ui.config import config
+        self.o = outliner
+        self.addCleanup(config().remove, "finestra/outliner_vista")
+        self.addCleanup(config().remove, "resum")
+        self.f.resize(1200, 900)
+        self.f.show()
+        self.f.mostra_pla()
+        self.ol = self.f.outliner
+        self.v = self.ol.vista_pla
+
+    def peca(self, nom, escena=None):
+        return self.v._peca_de((self.capitol(nom).cami, escena))
+
+    def test_estat_propi_i_heretat(self):
+        self.assertEqual(self.peca(self.A).estat, "revisat")
+        self.assertEqual(self.peca(self.A, 0).estat, "esborrany")
+        self.assertIn("esborrany", self.peca(self.A, 0).peu)
+        self.assertEqual(self.peca(self.A, 1).estat, "revisat")  # el del capítol: no es repeteix
+        self.assertNotIn("revisat", self.peca(self.A, 1).peu)
+        n = sum(len(c.escenes) or 1 for c in self.f.projecte.capitols)
+        self.assertEqual(sum(self.v.compte_d_estats().values()), n)
+        self.assertIn("■", self.ol.resum.text())
+        self.v.grab()
+        self.ol.posa_vista(self.o.MANUSCRIT)
+        self.assertNotIn("■", self.ol.resum.text())
+
+    def test_colors_es_distingeixen_a_tots_els_temes(self):
+        from noto.nucli import temes_propis as tp
+        from noto.ui import temes
+        R = QPalette.ColorRole
+        for tema, _nom in temes.noms():
+            pal = temes.paleta(tema)
+            base, finestra = pal.color(R.Base), pal.color(R.Window)
+            fons = (base, finestra, temes.barreja(finestra, pal.color(R.WindowText), 0.05))
+            colors = temes.colors_estats(["a", "b", "c", "d", "e"], *fons)
+            with self.subTest(tema=tema):
+                self.assertEqual(len({c.name() for c in colors.values()}), 5)
+                for c in colors.values():
+                    self.assertGreaterEqual(min(tp.contrast(c.name(), x.name()) for x in fons), 3)
+        self.assertEqual(temes.colors_estats([], base), {})
+
+    def test_llargada(self):
+        parts = [p.part for p in self.v.peces if p.escena is None]
+        self.assertEqual(max(parts), 1)
+        llarg = max(self.f.projecte.capitols, key=lambda c: c.paraules)
+        a = self.peca(self.A)
+        self.assertAlmostEqual(a.part, a.capitol.paraules / llarg.paraules)
+        self.ol.cerca.setText(self.capitol(self.B).escenes[0].titol)  # el filtre no canvia l'escala
+        b = self.peca(self.B)
+        self.assertAlmostEqual(b.part, b.capitol.paraules / llarg.paraules)
+
+    def test_filtre_de_buits(self):
+        c = self.f.projecte.capitols
+        self.ol.f_buits.setCurrentIndex(self.ol.f_buits.findData(self.o.SENSE_SINOPSI))
+        esperat = {(x.cami, i) for x in c for i, e in enumerate(x.escenes) if not (e.metadades or {}).get("sinopsi")}
+        self.assertEqual({p.clau for p in self.v.peces if p.escena is not None}, esperat)
+        for vista in (self.o.MANUSCRIT, self.o.TEMPS, self.o.PLA):
+            self.ol.posa_vista(vista)  # el filtre val per a totes
+        self.ol.f_buits.setCurrentIndex(self.ol.f_buits.findData(self.o.SENSE_TEXT))
+        for p in self.v.peces:
+            total, escenes = p.capitol.recompte()
+            self.assertTrue(p.escena is None or escenes[p.escena] == 0)
+        self.f.demana_peca = lambda _t: ("Per escriure", "")
+        self.f.nova_peca(self.capitol(self.B))
+        self.assertIn("Per escriure", [p.titol for p in self.v.peces])
+
+    def test_omplir_les_sinopsis_buides_amb_tab(self):
+        """Amb el filtre, la peça que s'acaba d'omplir desapareix: Tab va a la següent, sense saltar-ne cap."""
+        self.ol.f_buits.setCurrentIndex(self.ol.f_buits.findData(self.o.SENSE_SINOPSI))
+        buides = [p.clau for p in self.v.peces if p.escena is not None and p.editable]
+        i = next(k for k in range(len(buides) - 1) if buides[k][0] == buides[k + 1][0])
+        cami, escena = buides[i]
+        self.ol.selecciona(self.capitol(cami.name), escena)
+        self.v.edita("sinopsi")
+        self.v._editor.setPlainText("Ja en té")
+        QTest.keyClick(self.v._editor, Qt.Key.Key_Tab)
+        self.assertTrue(self.v.editant)
+        self.assertEqual(self.v._editat[0], buides[i + 1])
+        self.assertIn("Ja en té", self.capitol(cami.name).cami.read_text(encoding="utf-8"))
+        self.v.acaba_edicio()
+
+    def test_exporta_el_resum(self):
+        abans = {p: p.read_bytes() for p in self.f.projecte.arrel.rglob("*.md")}
+        with tempfile.TemporaryDirectory() as d:
+            desti = Path(d) / "resum.md"
+            self.f.demana_resum = lambda: (True, desti)
+            self.f.accions["exporta_resum"].trigger()
+            text = desti.read_text(encoding="utf-8")
+            self.assertIn("L'Anna arriba al mas i troba el pou tapat.", text)
+            self.assertIn("## Consectetur\n\nUna escena sense pov propi", text)
+            self.assertNotIn("Duis aute", text)
+            self.f.demana_resum = lambda: (False, desti)
+            self.assertTrue(self.f.exporta_resum())
+            self.assertNotIn("\n## ", desti.read_text(encoding="utf-8"))
+        self.assertEqual({p: p.read_bytes() for p in self.f.projecte.arrel.rglob("*.md")}, abans)
+        self.f.demana_resum = lambda: None
+        self.assertFalse(self.f.exporta_resum())
+
+    def test_dialeg_del_resum(self):
+        from noto.ui.config import config
+        from noto.ui.resum_pla import DialegResum
+        d = DialegResum(self.f.projecte, Path("/tmp/x"), config(), self.f)
+        self.assertTrue(d.desti().name.endswith("-resum.md"))
+        d.e_desti.setText("/tmp/x/Llibre v1.2")
+        self.assertEqual(d.desti().name, "Llibre v1.2.md")
+        d.x_escenes.setChecked(False)
+        self.assertEqual(d.valors(), (False, Path("/tmp/x/Llibre v1.2.md")))
+        self.assertFalse(DialegResum(self.f.projecte, Path("/tmp/x"), config(), self.f).x_escenes.isChecked())
+
+
 class MenuOutliner(OutlinerUI):
     """El menú del botó dret, els suggeriments i el focus després d'editar."""
 

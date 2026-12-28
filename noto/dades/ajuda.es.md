@@ -683,6 +683,15 @@ El botón *Escenas* las oculta y deja solo los capítulos. Es una vista del outl
   cierra el proyecto; Ctrl+Mayús+Z los rehace. Si el texto de una escena movida ha cambiado
   después, no se deshace y Noto lo dice.
 
+**Para revisar**, cada tarjeta tiene a la izquierda una raya con el color de su estado (una escena sin
+estado propio, el del capítulo) y, si tiene texto, una barra con la longitud, comparada con el
+capítulo o la escena más largos del libro. Abajo del todo está la leyenda, con cuántas piezas hay en
+cada estado. El filtro *Huecos* deja solo las que no tienen sinopsis o no tienen texto: con *Sin
+sinopsis*, escribe y pulsa Tab para ir llenándolas una tras otra.
+
+*Archivo → Exporta el resumen del libro…* hace un documento (Word, PDF, Markdown…) con los títulos y
+las sinopsis, con las escenas o sin ellas. Va todo el libro, aunque haya un filtro puesto.
+
 **La bandeja** es la franja de abajo, para las piezas que aún no sabes adónde van. Arrástralas ahí
 (o botón derecho, *Aparta a la bandeja*) y, cuando lo sepas, arrástralas hacia el libro. No se
 compilan ni cuentan como palabras del manuscrito. Doble clic abre una en el editor. Están en la

@@ -38,6 +38,7 @@ MARGE, FARCIMENT, ENTRE = 12, 14, 8  # el de la vista, el d'un capítol i el d'e
 AMPLE_MAX = 1200  # més ample, les línies de la sinopsi serien massa llargues per llegir
 AMPLE_DUES = 560  # més estret, les escenes van a sota del capítol i no al costat
 PAS_RODA = 24
+GRUIX_BARRA = 4  # el de la llargada
 VORA_DESPLACA = 36  # arrossegant prop de dalt o de baix, la vista es desplaça
 
 
@@ -52,10 +53,13 @@ class _Peca:
     peu: str
     editable: bool
     cedit: bool = False
+    estat: str = ""  # el d'una escena, el seu o el del capítol
+    part: float = 0  # la llargada, respecte del capítol o l'escena més llargs del llibre
     marc: QRect = field(default_factory=QRect)
     r_titol: QRect = field(default_factory=QRect)
     r_sinopsi: QRect = field(default_factory=QRect)
     r_peu: QRect = field(default_factory=QRect)
+    r_barra: QRect = field(default_factory=QRect)
     r_nova: QRect = field(default_factory=QRect)  # «+ Escena», als capítols
 
     @property
@@ -145,20 +149,30 @@ class VistaPla(QAbstractScrollArea):
         filtre = self.outliner.filtre
         nombre = QLocale().toString
 
+        recomptes = [c.recompte() for c in self.outliner.projecte.capitols] if self.outliner.projecte else []
+        maxims = max((t for t, _e in recomptes), default=0), max((n for _t, e in recomptes for n in e), default=0)
+
         def peca(index) -> _Peca:
             capitol, escena = index.data(ROL_CAPITOL), index.data(ROL_ESCENA)
             total, per_escena = capitol.recompte()
             n = total if escena is None else per_escena[escena] if escena < len(per_escena) else 0
             cel = index.siblingAtColumn(COL_SINOPSI)
             peu = ngettext("{} paraula", "{} paraules", n).format(nombre(n)) if n else _("Encara sense text")
-            if escena is None and (estat := capitol.capcalera.text_de("estat")):
-                peu += " · " + estat
+            estat = capitol.capcalera.text_de("estat") or ""
+            if escena is None:
+                peu += " · " + estat if estat else ""
+            else:
+                # El d'una escena, només el que diu de nou: les paraules i l'estat, si en té un altre.
+                propi = (capitol.escenes[escena].metadades or {}).get("estat") or estat
+                peu = " · ".join(t for t in (peu if n else "", propi if propi != estat else "") if t)
+                estat = propi
+            maxim = maxims[escena is not None]
             titol = capitol.titol if escena is None else capitol.escenes[escena].titol
             if escena is None and capitol.tancat:
                 titol += "  🔒"
             editable = bool(cel.flags() & Qt.ItemFlag.ItemIsEditable)
             return _Peca(capitol, escena, titol, sn.per_mostrar(cel.data(ROL_PROPI)), peu, editable,
-                         cedit=self.outliner.es_cedit(capitol))
+                         cedit=self.outliner.es_cedit(capitol), estat=estat, part=n / maxim if maxim else 0)
 
         for i in range(filtre.rowCount()):
             index = filtre.index(i, 0)
@@ -174,6 +188,7 @@ class VistaPla(QAbstractScrollArea):
         self.acaba_edicio()
         self.amb_escenes = activa
         self.refes()
+        self.outliner.actualitza_llegenda()
         self.mostra_actual()
 
     def _peca_de(self, clau: tuple) -> _Peca | None:
@@ -233,10 +248,14 @@ class VistaPla(QAbstractScrollArea):
             alt = self._alcada(p.sinopsi or self._buida(), lletra, ample)
         p.r_sinopsi = QRect(x, y, ample, alt)
         y += alt
-        if capitol:
+        p.r_peu = p.r_barra = QRect()
+        if p.peu:
             alt = QFontMetrics(self._lletra(True, "peu")).lineSpacing()
             p.r_peu = QRect(x, y + 6, ample, alt)
             y += 6 + alt
+        if p.part:
+            p.r_barra = QRect(x, y + 3, ample, GRUIX_BARRA)
+            y += 3 + GRUIX_BARRA
         return y
 
     def _alcada_editor(self, ample: int) -> int:
@@ -281,7 +300,7 @@ class VistaPla(QAbstractScrollArea):
             i += 1
             while i < len(self.peces) and self.peces[i].escena is not None:
                 e = self.peces[i]
-                fi_e = self._posa_peca(e, x_escenes + 10, y2 + 8, ample_escenes - 20)
+                fi_e = self._posa_peca(e, x_escenes + 14, y2 + 8, ample_escenes - 26)
                 e.marc = QRect(x_escenes, y2, ample_escenes, fi_e + 8 - y2)
                 y2 = fi_e + 8 + ENTRE
                 i += 1
@@ -324,6 +343,23 @@ class VistaPla(QAbstractScrollArea):
         super().changeEvent(event)
         if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
             self._maqueta()
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange) and self.isVisible():
+            self.outliner.actualitza_llegenda()  # els colors dels estats segueixen el tema
+
+    def colors_estats(self) -> dict:
+        """Els de les ratlles i els de la llegenda: es distingeixen dels fons de les targetes."""
+        R = QPalette.ColorRole
+        pal = QApplication.palette()
+        return temes.colors_estats(self.outliner.estats, pal.color(R.Base), pal.color(R.Window),
+                                   temes.barreja(pal.color(R.Window), pal.color(R.WindowText), 0.05))
+
+    def compte_d_estats(self) -> dict[str, int]:
+        """Quantes peces que es veuen hi ha a cada estat: les escenes i els capítols sense."""
+        compte = dict.fromkeys(self.outliner.estats, 0)
+        for p in self.peces:
+            if p.escena is not None or not p.capitol.escenes or not self.amb_escenes:
+                compte[p.estat] = compte.get(p.estat, 0) + 1
+        return {k: n for k, n in compte.items() if n}
 
     # ------------------------------------------------------------ pintar
 
@@ -335,6 +371,7 @@ class VistaPla(QAbstractScrollArea):
         vora = temes.barreja(finestra, text, 0.18)
         dy = self.verticalScrollBar().value()
         zona = event.rect().translated(0, dy)
+        colors = self.colors_estats()
         actual = self.actual()
         amb_focus = self.hasFocus() or self._editor is not None
         p = QPainter(self.viewport())
@@ -366,6 +403,18 @@ class VistaPla(QAbstractScrollArea):
             p.setOpacity(0.35 if agafada else 1)
             marc(peca.marc, fons, color, 2 if es_actual else 1, 10 if capitol else 6)
             atenuat = temes.barreja(fons, tinta, 0.7)
+            if peca.estat:  # una ratlla a la vora; gris, si l'estat no és a la llista del projecte
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(colors.get(peca.estat, temes.barreja(fons, tinta, 0.45)))
+                p.drawRoundedRect(QRectF(peca.marc.left() + 4, peca.marc.top() + 8, 4, peca.marc.height() - 16), 2, 2)
+            if not peca.r_barra.isNull():
+                r = QRectF(peca.r_barra)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(temes.barreja(fons, tinta, 0.12))
+                p.drawRoundedRect(r, 2, 2)
+                r.setWidth(max(GRUIX_BARRA, r.width() * peca.part))
+                p.setBrush(temes.barreja(fons, tinta, 0.5))
+                p.drawRoundedRect(r, 2, 2)
             editat = self._editat[1] if self._editor is not None and self._editat[0] == peca.clau else None
             if editat != TITOL:
                 p.setPen(tinta)
@@ -379,10 +428,12 @@ class VistaPla(QAbstractScrollArea):
                 p.setPen(tinta if peca.sinopsi else atenuat)
                 self._pinta_text(p, peca.r_sinopsi, peca.sinopsi or self._buida(),
                                  self._lletra(capitol, SINOPSI if peca.sinopsi else "buida"))
-            if capitol:
+            if peca.peu:
                 p.setPen(atenuat)
                 p.setFont(self._lletra(True, "peu"))
-                p.drawText(peca.r_peu, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), peca.peu)
+                p.drawText(peca.r_peu, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                           p.fontMetrics().elidedText(peca.peu, Qt.TextElideMode.ElideRight, peca.r_peu.width()))
+            if capitol:
                 if not peca.r_nova.isNull():
                     boto(peca.r_nova, self._text_escena(), self._sobre == peca.clau)
         p.setOpacity(1)
@@ -797,10 +848,18 @@ class VistaPla(QAbstractScrollArea):
         passa a la seva sinopsi. Tot desa. Torna si la tecla és seva."""
         K, tecla = Qt.Key, event.key()
         if tecla in (K.Key_Tab, K.Key_Backtab):
+            clau = self._editat[0] if self._editat is not None else None
+            fila = next((i for i, p in enumerate(self.peces) if p.clau == clau), None)
             self.acaba_edicio()
             if self.editant:
                 return True  # no s'ha pogut desar
-            if (ara := self.actual()) is not None and self._mou_actual(1 if tecla == K.Key_Tab else -1) is not ara:
+            if fila is not None and self._peca_de(clau) is None:
+                # El filtre l'ha treta (el de les que no tenen sinopsi): la que n'ocupa el lloc.
+                fila -= tecla == K.Key_Backtab
+                if 0 <= fila < len(self.peces):
+                    self.tria(self.peces[fila])
+                    self.edita(SINOPSI)
+            elif (ara := self.actual()) is not None and self._mou_actual(1 if tecla == K.Key_Tab else -1) is not ara:
                 self.edita(SINOPSI)
             return True
         if self.es_seva(event):

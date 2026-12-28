@@ -14,7 +14,7 @@ from ..nucli.idees import GRUP as IDEES
 
 RECERCA = "recerca"
 LITERARIES = frozenset({
-    "compila", "outliner", "pla", "estadistiques", "separa_paragrafs", "aparicions", "edita_tancat",
+    "compila", "exporta_resum", "outliner", "pla", "estadistiques", "separa_paragrafs", "aparicions", "edita_tancat",
     # capítols i escenes
     "nou_capitol", "mou_amunt", "mou_avall", "escena_nova", "divideix_escena", "mou_escena_capitol",
     "divideix_capitol", "uneix_capitol", "metadades_escena",

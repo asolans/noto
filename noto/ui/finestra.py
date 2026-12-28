@@ -62,6 +62,7 @@ from ..nucli import compilacio as comp
 from ..nucli import format as fmt
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
+from ..nucli import resum_pla
 from ..nucli import safata as sf
 from ..nucli import sinopsi as sn
 from ..nucli import dades_projecte as dp
@@ -134,6 +135,7 @@ from .outliner import (
     COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, PLA, Outliner
 )
 from .pla import DialegPeca
+from .resum_pla import DialegResum
 from .taula import TaulaResultats
 from .temes_propis import DialegTemes
 from .tira_taula import TiraTaula
@@ -820,6 +822,7 @@ class FinestraPrincipal(QMainWindow):
                                    lambda: self.desa_instantania())
         self.a_versions = accio("versions", _("&Versions anteriors…"), ["Ctrl+Alt+V"],
                                 lambda: self.mostra_versions())
+        self.a_exporta_resum = accio("exporta_resum", _("Exporta el &resum del llibre…"), [], self.exporta_resum)
         self.a_compila = accio("compila", _("Co&mpila el manuscrit…"), ["Ctrl+Shift+X"], self.compila)
         self.a_retira_conflicte = accio(
             "retira_conflicte", _("Mou la còpia en conflic&te a la paperera…"), [], self.retira_conflicte
@@ -966,7 +969,7 @@ class FinestraPrincipal(QMainWindow):
         self.m_plantilles = QMenu(_("Edita la &plantilla"), self)
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
-        self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_envia_copia, self.a_tanca_projecte, self.a_tanca_document]
+        self.accions_projecte += [self.a_compila, self.a_exporta_resum, self.a_desa_com, self.a_envia_copia, self.a_tanca_projecte, self.a_tanca_document]
         for a in self.accions_projecte:
             a.setEnabled(False)
 
@@ -9109,6 +9112,41 @@ class FinestraPrincipal(QMainWindow):
             if escena is not None:
                 self._ves_a_escena(escena)
             self.editor.setFocus()
+
+    def demana_resum(self) -> tuple[bool, Path] | None:
+        """El diàleg d'Exporta el resum: (amb les escenes, fitxer de sortida), o None."""
+        carpeta = Path(str(config().value("compilacio/carpeta", self.projecte.arrel.absolute().parent)))
+        dialeg = DialegResum(self.projecte, carpeta, config(), self)
+        try:
+            return dialeg.valors() if dialeg.exec() else None
+        finally:
+            dialeg.deleteLater()
+
+    def exporta_resum(self) -> bool:
+        """Fitxer → Exporta el resum del llibre: els títols i les sinopsis, en un document (§37).
+        No desa ni toca cap fitxer del projecte (P3), llevat de la sinopsi que s'escrivia al Pla."""
+        if self.projecte is None:
+            return False
+        self.outliner.acaba_edicio()
+        valors = self.demana_resum()
+        if valors is None:
+            return False
+        escenes, desti = valors
+        if self.element is not None and self.editor.document().isModified():
+            self._sincronitza_model()
+        nom = _("Exporta el resum del llibre")
+        if not self._desti_md_valid(desti, nom):
+            return False
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            comp.exporta(resum_pla.fes(self.projecte, escenes), desti, pdf_de_html=pdf_de_html)
+        except (comp.ErrorExportacio, OSError) as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, _("No s'ha pogut exportar"), str(e))
+            return False
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage(_("S'ha exportat el resum a {}.").format(desti), 8000)
+        return True
 
     def _obre_menu_safata(self, pos, element: Element, escena: int | None) -> None:
         menu = self.menu_safata(element, escena)

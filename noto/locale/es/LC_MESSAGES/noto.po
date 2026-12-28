@@ -2174,7 +2174,7 @@ msgstr "S&uprimir"
 msgid "Esborra el perfil triat"
 msgstr "Borra el perfil elegido"
 
-#: noto/ui/compilacio.py noto/ui/projectes.py noto/ui/vault_nou.py
+#: noto/ui/compilacio.py noto/ui/projectes.py noto/ui/resum_pla.py noto/ui/vault_nou.py
 msgid "&Tria…"
 msgstr "&Elegir…"
 
@@ -2182,7 +2182,7 @@ msgstr "&Elegir…"
 msgid "Pe&rfil:"
 msgstr "Pe&rfil:"
 
-#: noto/ui/compilacio.py
+#: noto/ui/compilacio.py noto/ui/resum_pla.py
 msgid "&Format:"
 msgstr "&Formato:"
 
@@ -2206,7 +2206,7 @@ msgstr "As&pecto del PDF:"
 msgid "Co&berta:"
 msgstr "Cu&bierta:"
 
-#: noto/ui/compilacio.py
+#: noto/ui/compilacio.py noto/ui/resum_pla.py
 msgid "&Desa a:"
 msgstr "&Guardar en:"
 
@@ -3373,6 +3373,10 @@ msgstr "Guardar una &instantánea"
 #: noto/ui/finestra.py
 msgid "&Versions anteriors…"
 msgstr "&Versiones anteriores…"
+
+#: noto/ui/finestra.py
+msgid "Exporta el &resum del llibre…"
+msgstr "Exporta el &resumen del libro…"
 
 #: noto/ui/finestra.py
 msgid "Co&mpila el manuscrit…"
@@ -5730,6 +5734,15 @@ msgstr "Rehecho: {}."
 msgid "Desfet: {}."
 msgstr "Deshecho: {}."
 
+#: noto/ui/finestra.py noto/ui/resum_pla.py
+msgid "Exporta el resum del llibre"
+msgstr "Exporta el resumen del libro"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha exportat el resum a {}."
+msgstr "Se ha exportado el resumen a {}."
+
 #: noto/ui/finestra.py
 msgid "Torna-la al &manuscrit, després del capítol triat"
 msgstr "Devuélvela al &manuscrito, después del capítulo elegido"
@@ -6528,6 +6541,22 @@ msgid "Els capítols i les escenes on surt: n'és el POV o és a la llista de pe
 msgstr "Los capítulos y las escenas donde sale: es el POV o está en la lista de personajes"
 
 #: noto/ui/outliner.py
+msgid "Buits"
+msgstr "Huecos"
+
+#: noto/ui/outliner.py
+msgid "Les peces per acabar: les que encara no tenen sinopsi, o no tenen text"
+msgstr "Las piezas por terminar: las que aún no tienen sinopsis, o no tienen texto"
+
+#: noto/ui/outliner.py noto/ui/pla.py noto/ui/safata.py
+msgid "Sense sinopsi"
+msgstr "Sin sinopsis"
+
+#: noto/ui/outliner.py
+msgid "Sense text"
+msgstr "Sin texto"
+
+#: noto/ui/outliner.py
 msgid "&Pla"
 msgstr "&Plan"
 
@@ -6630,6 +6659,10 @@ msgid "filtrat: es veuen {} de {} capítols"
 msgstr "filtrado: se ven {} de {} capítulos"
 
 #: noto/ui/outliner.py
+msgid "sense estat"
+msgstr "sin estado"
+
+#: noto/ui/outliner.py
 #, python-brace-format
 msgid "{} amb data"
 msgid_plural "{} amb data"
@@ -6662,10 +6695,6 @@ msgstr "Línea temporal"
 #: noto/ui/pla.py
 msgid "Encara sense text"
 msgstr "Aún sin texto"
-
-#: noto/ui/pla.py noto/ui/safata.py
-msgid "Sense sinopsi"
-msgstr "Sin sinopsis"
 
 #: noto/ui/pla.py
 msgid "Què hi passa? Retorn fa un paràgraf nou."
@@ -7064,6 +7093,14 @@ msgstr "Dónde se crea el proyecto"
 #, python-brace-format
 msgid "Es crearà {}"
 msgstr "Se creará {}"
+
+#: noto/ui/resum_pla.py
+msgid "També les &escenes"
+msgstr "También las &escenas"
+
+#: noto/ui/resum_pla.py
+msgid "E&xporta"
+msgstr "E&xporta"
 
 #: noto/ui/revisio.py
 msgid "Totes les marques"
