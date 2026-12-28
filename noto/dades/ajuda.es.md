@@ -689,11 +689,11 @@ capítulo o la escena más largos del libro. Abajo del todo está la leyenda, co
 cada estado. El filtro *Huecos* deja solo las que no tienen sinopsis o no tienen texto: con *Sin
 sinopsis*, escribe y pulsa Tab para ir llenándolas una tras otra.
 
-*Archivo → Exporta el resumen del libro…* hace un documento (Word, PDF, Markdown…) con los títulos y
+*Archivo → Exportar → Exportar el resumen del libro…* hace un documento (Word, PDF, Markdown…) con los títulos y
 las sinopsis, con las escenas o sin ellas. Va todo el libro, aunque haya un filtro puesto.
 
 **La bandeja** es la franja de abajo, para las piezas que aún no sabes adónde van. Arrástralas ahí
-(o botón derecho, *Aparta a la bandeja*) y, cuando lo sepas, arrástralas hacia el libro. No se
+(o botón derecho, *Apartar a la bandeja*) y, cuando lo sepas, arrástralas hacia el libro. No se
 compilan ni cuentan como palabras del manuscrito. Doble clic abre una en el editor. Están en la
 carpeta `safata/` del proyecto: los capítulos, con su archivo, y las escenas, en
 `escenes-soltes.md`.
@@ -1054,7 +1054,7 @@ Ctrl+Alt+R aceptan o rechazan la marca donde está el cursor. Todo se puede desh
 
 ## Compilar
 
-*Archivo → Compilar el manuscrito…* (Ctrl+Mayús+X) hace un solo documento con los capítulos
+*Archivo → Exportar → Compilar el manuscrito…* (Ctrl+Mayús+X) hace un solo documento con los capítulos
 que se marcan, en Markdown o, si hay pandoc, en Word, OpenDocument, EPUB, HTML o PDF (con Typst, que va con
 Noto: divide las palabras según el idioma del proyecto y pone las notas a pie de página). Las
 marcas de revisión se aceptan y las notas para ti se quitan, salvo que se marque *Conservar
@@ -1079,7 +1079,7 @@ los títulos, el salto de página y las dos de revisión): elige las opciones y 
 perfil…*. Después basta con elegirlo en *Perfil*. Los perfiles sirven para todos los libros;
 los capítulos marcados se recuerdan para cada uno.
 
-*Archivo → Exportar el documento…* hace lo mismo con un solo documento: el capítulo, la ficha
+*Archivo → Exportar → Exportar el documento…* hace lo mismo con un solo documento: el capítulo, la ficha
 o la nota abierta. También está en el botón derecho del editor, del panel de consulta y del
 árbol, con el documento sobre el que se hace clic (sobre el Manuscrito, *Compilar el manuscrito…*).
 

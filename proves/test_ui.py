@@ -4559,8 +4559,11 @@ class Menus(BaseFinestra):
         projectes = next(menus[a] for a in fitxer.actions() if a.text().replace("&", "") == "Projectes")
         self.assertIn(self.f.accions["nou_projecte"], projectes.actions())
         # Les més corrents, sense submenú.
-        for id_ in ("desa", "tanca_document", "exporta_document", "compila", "surt"):
+        for id_ in ("desa", "tanca_document", "surt"):
             self.assertIn(self.f.accions[id_], fitxer.actions())
+        exporta = next(menus[a] for a in fitxer.actions() if a.text().replace("&", "") == "Exporta")
+        self.assertEqual([a for a in exporta.actions() if not a.isSeparator()],
+                         [self.f.accions[i] for i in ("exporta_document", "exporta_resum", "compila")])
         # La lletra i els temes, dos submenús de Visualitza, sense cap altre nivell.
         visualitza = next(menus[a] for a in self.f.menuBar().actions() if a.text().replace("&", "") == "Visualitza")
         dins = {a.text().replace("&", ""): menus[a] for a in visualitza.actions() if a in menus}

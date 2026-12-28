@@ -3376,7 +3376,7 @@ msgstr "&Versiones anteriores…"
 
 #: noto/ui/finestra.py
 msgid "Exporta el &resum del llibre…"
-msgstr "Exporta el &resumen del libro…"
+msgstr "Exportar el &resumen del libro…"
 
 #: noto/ui/finestra.py
 msgid "Co&mpila el manuscrit…"
@@ -5695,7 +5695,7 @@ msgstr "Escena nueva en «{}»"
 #: noto/ui/finestra.py
 #, python-brace-format
 msgid "Mou «{}»"
-msgstr "Mueve «{}»"
+msgstr "Mover «{}»"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5736,7 +5736,7 @@ msgstr "Deshecho: {}."
 
 #: noto/ui/finestra.py noto/ui/resum_pla.py
 msgid "Exporta el resum del llibre"
-msgstr "Exporta el resumen del libro"
+msgstr "Exportar el resumen del libro"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5814,7 +5814,7 @@ msgstr "&Consultar en el panel"
 
 #: noto/ui/finestra.py
 msgid "A&parta a la safata"
-msgstr "A&parta a la bandeja"
+msgstr "A&partar a la bandeja"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -6399,6 +6399,10 @@ msgstr "Proyectos"
 #: noto/ui/menus.py
 msgid "Versions"
 msgstr "Versiones"
+
+#: noto/ui/menus.py
+msgid "Exporta"
+msgstr "Exportar"
 
 #: noto/ui/menus.py noto/ui/preferencies.py
 msgid "Corrector"
@@ -7100,7 +7104,7 @@ msgstr "También las &escenas"
 
 #: noto/ui/resum_pla.py
 msgid "E&xporta"
-msgstr "E&xporta"
+msgstr "E&xportar"
 
 #: noto/ui/revisio.py
 msgid "Totes les marques"

@@ -674,7 +674,7 @@ l'escena més llargs del llibre. A baix de tot hi ha la llegenda, amb quantes pe
 estat. El filtre *Buits* deixa només les que no tenen sinopsi o no tenen text: amb *Sense sinopsi*,
 escriu i prem Tab per anar-les omplint una rere l'altra.
 
-*Fitxer → Exporta el resum del llibre…* fa un document (Word, PDF, Markdown…) amb els títols i les
+*Fitxer → Exporta → Exporta el resum del llibre…* fa un document (Word, PDF, Markdown…) amb els títols i les
 sinopsis, amb les escenes o sense. Hi va tot el llibre, encara que hi hagi un filtre posat.
 
 **La safata** és la franja de baix, per a les peces que encara no saps on van. Arrossega-les-hi (o
@@ -1028,7 +1028,7 @@ rebutgen la marca on és el cursor. Tot es pot desfer amb Ctrl+Z.
 
 ## Compilar
 
-*Fitxer → Compila el manuscrit…* (Ctrl+Maj+X) fa un sol document amb els capítols que es
+*Fitxer → Exporta → Compila el manuscrit…* (Ctrl+Maj+X) fa un sol document amb els capítols que es
 marquen, en Markdown o, si hi ha pandoc, en Word, OpenDocument, EPUB, HTML o PDF (amb Typst, que va amb
 Noto: parteix els mots segons l'idioma del projecte i posa les notes a peu de pàgina). Les
 marques de revisió s'accepten i les notes per a tu es treuen, tret que es marqui *Conserva
@@ -1053,7 +1053,7 @@ títols, el salt de pàgina i les dues de revisió): tria les opcions i *Desa co
 Després n'hi ha prou de triar-lo a *Perfil*. Els perfils serveixen per a tots els llibres;
 els capítols marcats es recorden per a cada un.
 
-*Fitxer → Exporta el document…* fa el mateix amb un sol document: el capítol, la fitxa o la
+*Fitxer → Exporta → Exporta el document…* fa el mateix amb un sol document: el capítol, la fitxa o la
 nota oberta. També hi és al botó dret de l'editor, del panell de consulta i de l'arbre,
 amb el document sobre el qual es fa clic (sobre el Manuscrit, *Compila el manuscrit…*).
 
