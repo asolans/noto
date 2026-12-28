@@ -349,6 +349,9 @@ el panel de metadatos (F9), sin tener que saber cómo se escriben: *Proyecto →
 la escena…*, o el botón derecho del editor dentro de una escena, lo abre con la escena del
 cursor. En el panel:
 
+- La **sinopsis**, la del capítulo y la de la escena, puede tener varios párrafos: Intro crea
+  uno nuevo. En el archivo queda en una sola línea, con `¶` entre párrafos, para que Fàbula la
+  pueda leer.
 - La **fecha** se puede elegir en el calendario (el botón de al lado). Debajo eliges qué
   parte se quiere: el día, solo el mes o solo el año, si no se sabe exactamente cuándo pasa.
   También se puede escribir como quieras: `01/10/1657`, `1-10-1657`, `1 de octubre de 1657`,

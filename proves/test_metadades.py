@@ -47,11 +47,11 @@ class Capitol(unittest.TestCase):
         md.posa_capitol(doc, "personatges", ["Anna"])
         self.assertIn("personatges:\r\n  - Anna\r\netiquetes", doc.text())
 
-    def test_valors_amb_cometes_i_sinopsi_d_una_linia(self):
+    def test_valors_amb_cometes_i_sinopsi_en_una_linia(self):
         doc = llegeix("10-lorem-ipsum.md")
         md.posa_capitol(doc, "sinopsi", "Arriba: troba\nel pou  tapat. ")
-        self.assertIn('sinopsi: "Arriba: troba el pou tapat."\n', doc.text())
-        self.assertEqual(md.valor_capitol(doc, "sinopsi"), "Arriba: troba el pou tapat.")
+        self.assertIn('sinopsi: "Arriba: troba ¶ el pou tapat."\n', doc.text())
+        self.assertEqual(md.valor_capitol(doc, "sinopsi"), "Arriba: troba ¶ el pou tapat.")
 
     def test_valida(self):
         doc = llegeix("10-lorem-ipsum.md")

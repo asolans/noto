@@ -339,6 +339,9 @@ poden canviar al panell de metadades (F9), sense haver de saber com s'escriuen: 
 Metadades de l'escena…*, o el botó dret de l'editor dins d'una escena, l'obre amb l'escena
 del cursor. Al panell:
 
+- La **sinopsi**, la del capítol i la de l'escena, pot tenir uns quants paràgrafs: Retorn en fa
+  un de nou. Al fitxer queda en una sola línia, amb `¶` entre paràgrafs, perquè Fàbula la
+  pugui llegir.
 - La **data** es pot triar al calendari (el botó del costat). A sota hi tries quina part se'n
   vol: el dia, només el mes o només l'any, si no se sap exactament quan passa. També es pot
   escriure com vulguis: `01/10/1657`, `1-10-1657`, `1 d'octubre de 1657`, `octubre de 1657`…

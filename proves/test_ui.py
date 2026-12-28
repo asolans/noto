@@ -1918,7 +1918,7 @@ class PanellDeMetadades(BaseFinestra):
         self.assertTrue(self.p.e_titol.text().startswith("Consectetur"))
         self.assertEqual(self.p.e["pov"].currentText(), "")
         self.assertEqual(self.p.e["pov"].lineEdit().placeholderText(), "Anna")  # heretat del capítol
-        self.assertEqual(self.p.e["sinopsi"].text(), "Una escena sense pov propi")
+        self.assertEqual(self.p.e["sinopsi"].toPlainText(), "Una escena sense pov propi")
         self.cursor_a("Lorem ipsum dolor sit amet, consectetur")
         self.assertEqual(self.p.escena, 0)
         self.assertEqual(self.p.e["pov"].currentText(), "Neus")
@@ -2069,7 +2069,27 @@ class PanellDeMetadades(BaseFinestra):
         from PySide6.QtCore import QEvent
         from PySide6.QtGui import QFocusEvent
         QApplication.sendEvent(w, QFocusEvent(QEvent.Type.FocusOut))  # sense pantalla, el focus no surt sol
-        self.assertIn("sinopsi: Una sinopsi nova\n", self.c.cami.read_text(encoding="utf-8"))
+        self.assertIn("sinopsi: Una ¶ sinopsi nova\n", self.c.cami.read_text(encoding="utf-8"))
+        w.clearFocus()
+        self.f.actualitza_panell()
+        self.assertEqual(w.toPlainText(), "Una\nsinopsi nova")
+
+    def test_sinopsi_d_escena_amb_paragrafs(self):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QFocusEvent
+        from noto.ui import outliner as o
+        self.cursor_a("Duis aute")
+        w = self.p.e["sinopsi"]
+        w.setFocus()
+        w.selectAll()
+        w.insertPlainText("Una; dues\ntres")
+        QApplication.sendEvent(w, QFocusEvent(QEvent.Type.FocusOut))
+        self.assertIn("sinopsi: Una； dues ¶ tres", self.c.cami.read_text(encoding="utf-8"))
+        self.f.outliner.omple(self.f.projecte)
+        self.assertTrue(self.f.outliner.selecciona(self.c, 1))
+        cel = self.f.outliner.vista.currentIndex().siblingAtColumn(o.COL_SINOPSI)
+        self.assertEqual(cel.data(), "Una; dues\ntres")
+        self.assertEqual(cel.data(o.ROL_PROPI), "Una; dues ¶ tres")
 
     def test_tancar_i_obrir(self):
         self.p.c["tancat"].setChecked(True)

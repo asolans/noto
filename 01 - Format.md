@@ -62,7 +62,7 @@ Dins d'una llista en línia, una cometa només obre un text entre cometes si és
 Fàbula (Phileas, `fabula/project.c`, tecla `D`) fa la mateixa operació amb les mateixes regles, perquè els dos programes deixin els fitxers iguals. *Contrastat amb el codi de Fàbula el 2026-11-21.*
 
 - Canviar un camp reescriu només la seva línia (§2); un de nou va al final de la capçalera. Buidar-lo **treu la clau**, llevat del títol, que no pot quedar buit. Les claus que Noto no coneix es conserven.
-- Tots els valors són d'una sola línia (P2): els salts de la sinopsi es converteixen en espais.
+- Tots els valors són d'una sola línia (P2); els paràgrafs de la sinopsi, amb `¶` (§12 bis).
 - `idioma`: un codi (`ca`, `es`, `en-GB`, `ca_ES`). Sense `idioma:`, Fàbula fa servir `ca` i Noto, el de les preferències. `objectiu`: un nombre de paraules més gran que zero. `data-limit`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD` (les altres formes de §5 bis s'escriuen així). Un valor que no ho compleix no s'escriu, i no s'escriu res més.
 - `estats`: com a mínim un, sense repetits ni buits, i sense `,`, `;`, `-->`, `[` o `]`, que trencarien la llista o el comentari d'una escena. La llista **no es pot buidar**: sense `estats:`, Fàbula fa servir `[esborrany, revisat, final]`. Noto conserva l'estil en bloc si hi era; Fàbula encara no llegeix les llistes en bloc (hi veu els estats de fàbrica), però en escriure-hi la reescriu sencera en línia.
 - **Canvi de nom d'un estat**: es reescriu l'`estat:` dels capítols, de les **fitxes** (Fàbula també els en posa) i de les escenes que l'escriuen (no on s'hereta), amb una instantània de cada fitxer abans (P4). Els canvis de nom s'apliquen tots alhora: `a → b` i `b → a` els intercanvien. Un fitxer tancat (`tancat: si`, també en una fitxa) només es toca amb permís, i un fitxer amb canvis sense desar atura l'operació. Tot això es comprova abans d'escriure res; després s'escriuen els fitxers i, al final, `projecte.md`, de manera que repetir una operació interrompuda l'acaba.
@@ -273,7 +273,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 - Canviar un camp reescriu només la seva línia (§2); un camp que no hi era va al final de la capçalera. Buidar-lo **treu la clau**, en lloc de deixar-la buida.
 - `personatges` és una llista: s'escriu en línia o en bloc segons com ja hi fos (en línia si és nova). Al panell, separats per comes.
-- Tots els valors són d'una sola línia (P2): els espais i els salts de línia de la sinopsi es redueixen a un espai.
+- Tots els valors són d'una sola línia (P2): els espais i els salts de línia es redueixen a un espai. Els paràgrafs de la sinopsi, amb `¶` (§12 bis).
 - `data`: `AAAA`, `AAAA-MM` o `AAAA-MM-DD`; una altra forma que Noto entén (§5 bis) s'escriu així (`01/10/1657` → `1657-10-01`). `objectiu`: un nombre de paraules més gran que zero. Un valor que no ho compleix no s'escriu.
 - `tancat` (a la interfície, *Bloquejat*, *Bloqueja* i *Desbloqueja el capítol*, 2026-12-25: tancar i obrir són dels documents): tancar-lo escriu `tancat: si`; obrir-lo **treu la clau**. *Contrastat amb Fàbula (`fabula/project.c`, `compile.c`, `diary.c`) el 2026-11-23*: Fàbula hi escriu `tancat: no`; tots dos ho llegeixen igual (només `si`, `sí`, `yes`, `true` i `1` tanquen). Obrir-lo des del panell demana confirmació, com escriure-hi.
 - Una clau que Noto no interpreta (amb una estructura niada, §2) no es canvia: s'avisa i no s'escriu res.
@@ -282,7 +282,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 
 - Es reescriu aquella línia, `<!-- clau: valor; clau: valor -->`, amb el salt i el sagnat que ja tenia. Els camps que ja hi eren conserven l'ordre; un de nou va al final. Si es buiden tots, la línia desapareix.
 - Si l'escena no en tenia, s'afegeix just sota el títol, encara que a sota hi hagi un altre comentari (que no és de metadades i es conserva).
-- Un valor no pot tenir `;` ni `-->`, perquè trencarien el comentari.
+- Un valor no pot tenir `;` ni `-->`, perquè trencarien el comentari. A la sinopsi, el `;` s'escriu d'una altra manera (§12 bis).
 - El que l'escena no diu, ho hereta del capítol. El panell ho mostra en gris i no ho escriu a l'escena.
 
 **El panell, per a qui no coneix el format** (2026-12-11; `00 - Principis.md`, P1, *el document mana*). Els ginys són a `noto/ui/camps.py`; el panell no guarda res, i cada canvi passa per les mateixes operacions d'aquesta secció.
@@ -302,6 +302,19 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 **Diverses files de l'outliner alhora** (`Outliner.seleccionades`, `FinestraPrincipal.estat_a_files`). Amb Ctrl+clic o Maj+clic se'n seleccionen diverses (capítols i escenes); el botó dret sobre una d'elles ofereix *Estat de les N files*, amb els estats de la llista i *Sense estat* (una escena torna a fer servir el del capítol). Cada fila es canvia com si s'editès sola: el capítol obert, a l'editor; els altres, al fitxer. Les dels capítols tancats es deixen, i la barra d'estat diu quantes han canviat i quantes no. La selecció es conserva.
 
 **Al document obert**. El canvi s'aplica al text de l'editor substituint només el tros que canvia: es pot desfer amb Ctrl+Z i el cursor no es mou. Després es desa de seguida. Abans del primer canvi de metadades d'un document en una sessió, si ja s'havia desat, l'estat del disc es desa a `.versions/` (P4); si encara no, ja ho fa el primer desat. Només una vegada per document i sessió, perquè cada camp del panell no en deixi una de nova.
+
+## 12 bis. La sinopsi amb paràgrafs
+
+`noto/nucli/sinopsi.py` (2026-12-28, demanat per l'usuari). Val per a la del projecte (§3 bis), la del capítol i la de l'escena (§12).
+
+- **Al fitxer**, una sola línia (P2), amb ` ¶ ` entre paràgrafs: `sinopsi: Primer paràgraf. ¶ Segon paràgraf.` No es fa amb un bloc `|` de YAML: Fàbula només en llegiria el signe `|`, i al comentari d'una escena no hi cap. Una sinopsi escrita a mà amb `|` o `>` continua sent una clau no interpretada (§2): no es mostra ni es canvia.
+- **Al comentari d'una escena**, on `;` separa els camps, el punt i coma del text s'escriu `；` (U+FF1B, el d'amplada completa), i es mostra `;`. `-->` continua sense poder-hi ser.
+- **A la interfície**, un paràgraf per línia. Retorn en fa un de nou; els buits i els espais repetits no es desen. A la cel·la de l'outliner, que s'edita en una línia, s'hi veu el `¶`. L'editor de text ensenya el que hi ha al fitxer.
+- Les sinopsis d'abans no canvien. Res no es reescriu fins que se'n canvia el text.
+- **Fàbula** les llegeix i les conserva, i mostra els signes `¶` i `；` tal com són. *Llegit al codi el 2026-12-28 (`fabula/project.c`, `comu/yaml.c`), no provat en marxa.* Límits seus, també amb una sinopsi llarga d'un sol paràgraf (pendents a `BYOK/byok/12`, P3.10):
+  - en canviar un camp d'una escena, `scene_edit` refà el comentari en 1.024 bytes: el que no hi cap **es perd del fitxer**, i pot escriure fora de la memòria reservada. Mentre no s'arregli, les escenes amb una sinopsi llarga no s'han de canviar des de Fàbula;
+  - només llegeix els primers 4.096 bytes d'un capítol per trobar-ne la capçalera: si és més llarga, no en veu cap camp;
+  - en mostra uns 500 bytes.
 
 ## 13. Compilació
 
@@ -956,3 +969,15 @@ Regles:
 - **Mida**: el missatge ja codificat, 25 MB com a màxim (uns 18 MB de `.zip`). Si no hi cap, es proposa fer-la sense `.versions/` ni `.paperera/`, i el missatge ho diu; si tampoc no hi cap, no s'envia.
 - **Enviament**: SMTP amb TLS (port 465) o STARTTLS (587), sempre amb el certificat comprovat i mai sense xifrar. Al servidor no se li diu el nom de l'ordinador.
 - **Compte**: a `noto.ini`, `[correu]` (`destinatari`, `remitent`, `servidor`, `port`, `seguretat`, `usuari`), comú a tots els projectes. Es canvia a Preferències → *Correu*, on també es treu o es torna a posar el botó (és la mateixa llista de la pestanya *Barra*). La **contrasenya**, al clauer del sistema (`libsecret` a Linux, el Gestor de credencials a Windows); si no n'hi ha o no es vol, només a la memòria, fins que es tanca Noto.
+
+## 37. El Pla del llibre
+
+*Regles del 2026-12-28, escrites abans del codi i decidides amb l'usuari. Encara no hi ha res fet, llevat de la sinopsi amb paràgrafs (§12 bis).* Una vista per planificar i, després, revisar el llibre llegint-ne les sinopsis: cada capítol amb la seva i, al costat, les escenes.
+
+- **On**: la primera posició del selector de l'outliner, *Pla | Manuscrit | Línia temporal*. La disposició és un fil vertical, que es llegeix de dalt a baix. Un tauler en columnes, només si es troba a faltar.
+- **No guarda res** (P1): els títols i les sinopsis són els dels fitxers. S'editen a la mateixa targeta, amb les operacions de §12.
+- **Peces sense text**: es pot crear un capítol o una escena només amb el títol i la sinopsi.
+- **Moure**: s'arrosseguen els capítols (§11) i les escenes, dins del capítol o a un punt concret d'un altre (§27, amb les metadades heretades fetes explícites i els enllaços reescrits), sense preguntar.
+- **Desfés**: el Pla recorda els seus moviments mentre el projecte és obert. Si un fitxer ha canviat després, el moviment no es desfà i s'avisa; queden les instantànies (§9).
+- **La safata**: les peces que encara no se sap on van, a la carpeta `safata/` del projecte. Un capítol hi va amb el fitxer sencer, l'`id:` i les instantànies; les escenes, a `safata/escenes-soltes.md`, cadascuna amb el seu `###`. No es compila ni es compta al manuscrit. Per a Fàbula és un grup de fitxes més (§3).
+- **Fases**: 1, la vista, editar i crear; 2, moure, la safata i desfer; 3, per revisar: color per estat, llargada, buits, filtres i exportar el resum.

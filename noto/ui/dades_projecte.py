@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import dades_projecte as dp
+from ..nucli import sinopsi as sn
 from ..nucli.metadades import ValorNoValid
 from ..nucli.projecte import Projecte
 from .estil_panell import Desplegable, Nombre, vesteix_dialeg
@@ -59,10 +60,10 @@ class DialegDadesProjecte(QDialog):
         if self.abans["objectiu"].isdigit():
             self.s_objectiu.setValue(int(self.abans["objectiu"]))
         self.e_data = QLineEdit(self.abans["data-limit"], placeholderText=_("AAAA-MM-DD"))
-        self.e_sinopsi = QPlainTextEdit(self.abans["sinopsi"])
+        self.e_sinopsi = QPlainTextEdit(sn.per_mostrar(self.abans["sinopsi"]))
         self.e_sinopsi.setTabChangesFocus(True)
         self.e_sinopsi.setFixedHeight(self.e_sinopsi.fontMetrics().lineSpacing() * 4 + 12)
-        self.e_sinopsi.setToolTip(_("Es desa en una sola línia (els salts es converteixen en espais)."))
+        self.e_sinopsi.setToolTip(_("Retorn fa un paràgraf nou. Al fitxer es desa en una sola línia, amb «¶» entre paràgrafs."))
 
         # -- estats
         self.l_estats = QListWidget()
@@ -209,7 +210,8 @@ class DialegDadesProjecte(QDialog):
         }
         canviats = {}
         for camp, valor in ara.items():
-            if " ".join(valor.split()) != self.abans[camp]:
+            net = sn.per_desar(valor) if camp == "sinopsi" else " ".join(valor.split())
+            if net != self.abans[camp]:
                 canviats[camp] = valor
         return canviats
 

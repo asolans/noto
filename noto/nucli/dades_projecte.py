@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 
 from ..i18n import _
-from . import cessio, fitxer, versions
+from . import cessio, fitxer, sinopsi, versions
 from .document import Document
 from . import dates
 from .escenes import analitza
@@ -35,7 +35,8 @@ def normalitza(camp: str, valor: str) -> str:
     """Comprova i neteja el valor d'un camp. Torna `""` per a un camp buit."""
     if camp not in CAMPS:
         raise ValorNoValid(_("camp del projecte desconegut: {}").format(camp))
-    valor = " ".join(str(valor).split())  # una sola línia (P2)
+    # Una sola línia (P2); els paràgrafs de la sinopsi, amb `¶` (§12 bis).
+    valor = sinopsi.per_desar(str(valor)) if camp == "sinopsi" else " ".join(str(valor).split())
     if not valor:
         if camp == "titol":
             raise ValorNoValid(_("el projecte ha de tenir un títol"))

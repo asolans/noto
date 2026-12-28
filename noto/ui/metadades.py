@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 from ..i18n import _, ngettext
 from ..nucli import dates
 from ..nucli import metadades as md
+from ..nucli import sinopsi as sn
 from ..nucli.projecte import Capitol, Projecte
 from .camps import CampLlista, EtiquetaCamp, Interruptor, TriaData, TriaEstat, pinta_fletxa
 from .estil_panell import AmbFletxa, Desplegable, Vestidor, paper, posa_propietat
@@ -144,7 +145,7 @@ class PanellMetadades(QScrollArea):
             "lloc": self._desplegable(CAPITOL, "lloc"),
             "data": self._linia(CAPITOL, "data", _("AAAA-MM-DD")),
             "personatges": self._llista(CAPITOL),
-            "sinopsi": self._sinopsi(),
+            "sinopsi": self._sinopsi(CAPITOL),
             "objectiu": self._objectiu(),
             "tancat": self._tancat(),
         }
@@ -176,7 +177,7 @@ class PanellMetadades(QScrollArea):
             "lloc": self._desplegable(ESCENA, "lloc"),
             "data": self._linia(ESCENA, "data"),
             "personatges": self._llista(ESCENA),
-            "sinopsi": self._linia(ESCENA, "sinopsi"),
+            "sinopsi": self._sinopsi(ESCENA),
         }
         for camp, etiqueta in self._etiquetes():
             if camp in self.e:
@@ -189,7 +190,7 @@ class PanellMetadades(QScrollArea):
         capsa.addWidget(self.g_escena)
         capsa.addStretch(1)
         for w in (*self.c.values(), *self.e.values()):
-            if isinstance(w, (QComboBox, QPlainTextEdit)) or w is self.e["sinopsi"]:
+            if isinstance(w, (QComboBox, QPlainTextEdit)):
                 w.setProperty("camp", True)  # els altres van dins d'un marc (`_marc`)
         self.setWidget(contingut)
         self._vestidor = Vestidor(contingut, self._mides)
@@ -199,8 +200,8 @@ class PanellMetadades(QScrollArea):
 
     def _mides(self) -> None:
         """El que depèn de la lletra i no és al full d'estil: es refà amb ell."""
-        sinopsi = self.c["sinopsi"]
-        sinopsi.setFixedHeight(sinopsi.fontMetrics().lineSpacing() * 4 + 16)
+        for w in (self.c["sinopsi"], self.e["sinopsi"]):
+            w.setFixedHeight(w.fontMetrics().lineSpacing() * 4 + 16)
         costat = max(16, round(self.fontMetrics().height() * 0.8))
         for boto in self.widget().findChildren(QToolButton):
             if boto.property("pla"):
@@ -425,12 +426,13 @@ class PanellMetadades(QScrollArea):
         w.activated.connect(lambda _i: self._emet(ambit, "estat", w.valor()))
         return w
 
-    def _sinopsi(self) -> QPlainTextEdit:
+    def _sinopsi(self, ambit) -> QPlainTextEdit:
+        """Amb paràgrafs (§12 bis): Retorn en fa un de nou, i s'escriu en sortir del camp."""
         w = QPlainTextEdit()
-        w.setObjectName("capitol_sinopsi")
+        w.setObjectName(f"{ambit}_sinopsi")
         w.setTabChangesFocus(True)
         w.installEventFilter(_SortidaDeFocus(
-            lambda: w.document().isModified() and self._emet(CAPITOL, "sinopsi", w.toPlainText()), self
+            lambda: w.document().isModified() and self._emet(ambit, "sinopsi", w.toPlainText()), self
         ))
         return w
 
@@ -568,8 +570,9 @@ class PanellMetadades(QScrollArea):
             self._completa(projecte)
             self._completat = projecte
         self.c["estat"].posa(self._estats(), cap.text_de("estat") or "", _("Sense estat"))
-        for camp in ("pov", "lloc", "data", "sinopsi", "objectiu"):
+        for camp in ("pov", "lloc", "data", "objectiu"):
             self._posa(self.c[camp], cap.text_de(camp) or "")
+        self._posa(self.c["sinopsi"], sn.per_mostrar(cap.text_de("sinopsi")))
         self._posa(self.c["personatges"], ", ".join(cap.llista("personatges")))
         self._posa(self.c["tancat"], capitol.tancat)
         self._posa_avisos(CAPITOL, {camp: cap.text_de(camp) or "" for camp in ("estat", "pov", "lloc", "data")})
@@ -603,8 +606,11 @@ class PanellMetadades(QScrollArea):
             # El que l'escena no diu, ho hereta del capítol (annex A): es veu com a guia, en gris.
             del_capitol = ", ".join(cap.llista(camp)) if camp in md.LLISTES else (cap.text_de(camp) or "")
             hereta = hereta or bool(del_capitol and camp not in propis)
+            propi = propis.get(camp, "")
+            if camp == "sinopsi":
+                del_capitol, propi = sn.per_mostrar(del_capitol), sn.per_mostrar(propi, escena=True)
             (w.lineEdit() if isinstance(w, QComboBox) else w).setPlaceholderText(del_capitol)
-            self._posa(w, propis.get(camp, ""))
+            self._posa(w, propi)
             w.setEnabled(editable)
         self.e_herencia.setVisible(hereta)
         self._posa_avisos(ESCENA, propis)

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from ..i18n import _
-from . import cessio, fitxer, versions
+from . import cessio, fitxer, sinopsi, versions
 from .document import Document
 from .escenes import CAMPS as CAMPS_ESCENA
 from . import dates
@@ -50,7 +50,7 @@ def normalitza(camp: str, valor, escena: bool = False):
     if isinstance(valor, (list, tuple)):
         valor = ", ".join(str(v).strip() for v in valor if str(v).strip())
     # Una sola línia (P2: YAML pla; el comentari de l'escena també és d'una línia).
-    valor = " ".join(str(valor).split())
+    valor = sinopsi.per_desar(str(valor), escena) if camp == "sinopsi" else " ".join(str(valor).split())
     if not valor:
         return ""
     if camp == "data":

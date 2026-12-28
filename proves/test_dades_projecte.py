@@ -15,7 +15,7 @@ def capitol(p, nom):
 
 class Camps(unittest.TestCase):
     def test_normalitza(self):
-        self.assertEqual(dp.normalitza("sinopsi", " Una\nhistòria  de pous. "), "Una història de pous.")
+        self.assertEqual(dp.normalitza("sinopsi", " Una\nhistòria  de pous. "), "Una ¶ història de pous.")
         self.assertEqual(dp.normalitza("objectiu", "080000"), "80000")
         self.assertEqual(dp.normalitza("idioma", "en-GB"), "en-GB")
         self.assertEqual(dp.normalitza("autor", "  "), "")

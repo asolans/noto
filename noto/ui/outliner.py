@@ -41,6 +41,7 @@ from ..i18n import _, ngettext
 from ..nucli import cessio
 from ..nucli import cronologia as cr
 from ..nucli import metadades as md
+from ..nucli import sinopsi as sn
 from ..nucli.historia import Noms
 from ..nucli.noms import normalitza
 from ..nucli.projecte import Capitol, Projecte
@@ -675,6 +676,9 @@ class Outliner(QWidget):
                 propi = propis.get(camp, "")
                 efectiu = propi or del_capitol
                 heretat = not propi and bool(del_capitol)
+            if camp == "sinopsi":  # es veu amb els paràgrafs i s'edita en una línia, amb «¶» (§12 bis)
+                efectiu = sn.per_mostrar(efectiu, escena=escena is not None and not heretat)
+                propi = sn.en_una_linia(propi, escena=escena is not None)
             item = self._item(efectiu, propi=propi, efectiu=efectiu, editable=obert, heretat=heretat)
             if efectiu and camp in ("pov", "lloc", "personatges"):
                 noms = self._noms["llocs" if camp == "lloc" else "personatges"]

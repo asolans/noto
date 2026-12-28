@@ -2373,8 +2373,8 @@ msgid "AAAA-MM-DD"
 msgstr "AAAA-MM-DD"
 
 #: noto/ui/dades_projecte.py
-msgid "Es desa en una sola línia (els salts es converteixen en espais)."
-msgstr "Se guarda en una sola línea (los saltos se convierten en espacios)."
+msgid "Retorn fa un paràgraf nou. Al fitxer es desa en una sola línia, amb «¶» entre paràgrafs."
+msgstr "Intro crea un párrafo nuevo. En el archivo se guarda en una sola línea, con «¶» entre párrafos."
 
 #: noto/ui/dades_projecte.py
 msgid "&Afegeix"
