@@ -1046,12 +1046,13 @@ només en deixa les 20 més noves; la resta van a `.paperera/`.
 
 ### Còpia de seguretat per correu
 
-El botó del sobre (també a *Fitxer → Còpia per correu*) envia el projecte sencer, comprimit en un
+El botó del sobre, a la barra d'eines, envia el projecte sencer, comprimit en un
 fitxer `.zip`, a l'adreça que hagis triat. Abans desa el document obert. S'envia en segon pla, i a
 la barra d'estat es diu quan ha sortit. Per recuperar una còpia, descomprimeix-la i obre la carpeta.
 
 La primera vegada demana a qui s'envia i amb quin compte: la teva adreça, la contrasenya i el
-servidor de sortida (amb Gmail, iCloud i Yahoo s'omple sol). Es canvia a *Configura el correu…*.
+servidor de sortida (amb Gmail, iCloud i Yahoo s'omple sol). Després, l'adreça i el
+compte es canvien a *Edita → Preferències → Correu*, on també es tria si el botó es veu o no.
 
 - **Gmail** no accepta la contrasenya de sempre: cal una *contrasenya d'aplicació*, que es crea a
   `myaccount.google.com/apppasswords` amb la verificació en dos passos activada. Outlook.com no

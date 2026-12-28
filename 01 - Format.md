@@ -948,11 +948,11 @@ Regles:
 
 ## 36. Còpia de seguretat per correu
 
-`noto/nucli/copia_correu.py`, `noto/nucli/clauer.py` i `noto/ui/correu.py` (2026-12-28; P11). Només quan es prem el botó o l'ordre.
+`noto/nucli/copia_correu.py`, `noto/nucli/clauer.py` i `noto/ui/correu.py` (2026-12-28; P11). Només quan es prem el botó del sobre, que és facultatiu i no té cap entrada als menús.
 
 - **Què hi va**: la carpeta del projecte sencera, també el que comença amb punt (`.versions/`, `.paperera/`, `.fabula/`, `.noto/`), en un `.zip` amb una sola carpeta a dins, la del projecte. El vault, només si és a dins. Abans es desa el document obert, com en deixar-lo. El projecte no es toca, i el `.zip` no es queda al disc.
 - **Nom**: `<slug del títol>-AAAAMMDD-HHMM.zip`.
 - **Enllaços simbòlics**: d'un fitxer, hi va el contingut; una carpeta enllaçada o un enllaç trencat no hi van, i es diu al missatge i en acabar. Un fitxer que no es pot llegir fa fallar tota la còpia.
 - **Mida**: el missatge ja codificat, 25 MB com a màxim (uns 18 MB de `.zip`). Si no hi cap, es proposa fer-la sense `.versions/` ni `.paperera/`, i el missatge ho diu; si tampoc no hi cap, no s'envia.
 - **Enviament**: SMTP amb TLS (port 465) o STARTTLS (587), sempre amb el certificat comprovat i mai sense xifrar. Al servidor no se li diu el nom de l'ordinador.
-- **Compte**: a `noto.ini`, `[correu]` (`destinatari`, `remitent`, `servidor`, `port`, `seguretat`, `usuari`), comú a tots els projectes. La **contrasenya**, al clauer del sistema (`libsecret` a Linux, el Gestor de credencials a Windows); si no n'hi ha o no es vol, només a la memòria, fins que es tanca Noto.
+- **Compte**: a `noto.ini`, `[correu]` (`destinatari`, `remitent`, `servidor`, `port`, `seguretat`, `usuari`), comú a tots els projectes. Es canvia a Preferències → *Correu*, on també es treu o es torna a posar el botó (és la mateixa llista de la pestanya *Barra*). La **contrasenya**, al clauer del sistema (`libsecret` a Linux, el Gestor de credencials a Windows); si no n'hi ha o no es vol, només a la memòria, fins que es tanca Noto.

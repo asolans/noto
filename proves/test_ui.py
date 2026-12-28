@@ -4556,7 +4556,8 @@ class Menus(BaseFinestra):
     def test_totes_les_accions_son_a_un_menu(self):
         """Una acció nova s'ha de posar a `noto/ui/menus.py`: si no, no surt enlloc, ni a la paleta."""
         hi_son = {a for m in submenus(self.f.menuBar()).values() for a in m.actions()}
-        self.assertEqual([i for i, a in self.f.accions.items() if a not in hi_son], [])
+        from noto.ui.menus import NOMES_BARRA
+        self.assertEqual({i for i, a in self.f.accions.items() if a not in hi_son}, NOMES_BARRA)
 
     def test_cap_separador_sobrer(self):
         for menu in submenus(self.f.menuBar()).values():
@@ -6437,7 +6438,7 @@ class CopiaPerCorreu(BaseFinestra):
     def test_la_primera_vegada_demana_el_compte_i_despres_no(self):
         self.assertTrue(self.f.envia_copia_correu())
         self.espera()
-        self.assertEqual(self.demanats, [(self.cc.Compte("", "", "", 465), False, True)])
+        self.assertEqual(self.demanats, [(self.cc.Compte("", "", "", 465), False)])
         self.assertEqual(self.f.clauer.desades, {self.compte.clau: "clau"})
         self.assertEqual(self.correus[0][:2], (self.compte, "clau"))
         self.assertIn("copia@exemple.cat", self.f.statusBar().currentMessage())
@@ -6512,7 +6513,7 @@ class CopiaPerCorreu(BaseFinestra):
         self.f.envia_copia_correu()
         self.espera()
         self.assertEqual(fetes, ["clau", "bona"])
-        self.assertEqual(self.demanats, [(self.compte, False, True)])
+        self.assertEqual(self.demanats, [(self.compte, False)])
         self.assertEqual(len(self.avisos), 1)
 
     def test_un_error_s_avisa_i_es_pot_tornar_a_provar(self):
@@ -6569,33 +6570,107 @@ class CopiaPerCorreu(BaseFinestra):
     def test_dialeg(self):
         from PySide6.QtWidgets import QDialogButtonBox
         from noto.ui.correu import DialegCorreu
-        d = DialegCorreu(self.cc.Compte("", "", "", 465), False, True, self.f)
+        d = DialegCorreu(self.cc.Compte("", "", "", 465), False, self.f)
         ok = d.botons.button(QDialogButtonBox.StandardButton.Ok)
         self.assertFalse(ok.isEnabled())
-        d.destinatari.setText("copia@exemple.cat")
-        d.remitent.setText("jo@gmail.com")
-        self.assertEqual((d.servidor.text(), d.port.value()), ("smtp.gmail.com", 465))
-        self.assertIn("apppasswords", d.nota.text())
+        d.formulari.destinatari.setText("copia@exemple.cat")
+        d.formulari.remitent.setText("jo@gmail.com")
+        self.assertEqual((d.formulari.servidor.text(), d.formulari.port.value()), ("smtp.gmail.com", 465))
+        self.assertIn("apppasswords", d.formulari.nota.text())
         self.assertFalse(ok.isEnabled())  # hi falta la contrasenya
-        d.contrasenya.setText("x")
+        d.formulari.contrasenya.setText("x")
         self.assertTrue(ok.isEnabled())
-        d.remitent.setText("jo@exemple.cat")
-        self.assertEqual(d.servidor.text(), "")
-        d.servidor.setText("smtp.exemple.cat")
-        d.seguretat.setCurrentIndex(d.seguretat.findData(self.cc.STARTTLS))
-        self.assertEqual(d.port.value(), 587)
-        d.remitent.setText("jo@gmail.com")  # el que ha escrit l'usuari es queda
-        self.assertEqual(d.servidor.text(), "smtp.exemple.cat")
+        d.formulari.remitent.setText("jo@exemple.cat")
+        self.assertEqual(d.formulari.servidor.text(), "")
+        d.formulari.servidor.setText("smtp.exemple.cat")
+        d.formulari.seguretat.setCurrentIndex(d.formulari.seguretat.findData(self.cc.STARTTLS))
+        self.assertEqual(d.formulari.port.value(), 587)
+        d.formulari.remitent.setText("jo@gmail.com")  # el que ha escrit l'usuari es queda
+        self.assertEqual(d.formulari.servidor.text(), "smtp.exemple.cat")
 
     def test_dialeg_amb_la_contrasenya_desada(self):
         from PySide6.QtWidgets import QDialogButtonBox
         from noto.ui.correu import DialegCorreu
-        d = DialegCorreu(self.compte, True, False, self.f)
+        d = DialegCorreu(self.compte, True, self.f)
         ok = d.botons.button(QDialogButtonBox.StandardButton.Ok)
         self.assertTrue(ok.isEnabled())
         self.assertEqual(d.valors(), (self.compte, None, True))
-        d.usuari.setText("un-altre")  # la desada és d'un altre compte
+        d.formulari.usuari.setText("un-altre")  # la desada és d'un altre compte
         self.assertFalse(ok.isEnabled())
+
+    def preferencies(self, canvia, accepta=True):
+        """Edita → Preferències, amb `canvia(dialeg)` abans d'acceptar o cancel·lar."""
+        from noto.ui.preferencies import DialegPreferencies
+
+        def exec_(d):
+            canvia(d)
+            return QDialog.DialogCode.Accepted if accepta else QDialog.DialogCode.Rejected
+        with mock.patch.object(DialegPreferencies, "exec", exec_):
+            self.f._dialeg_preferencies(pestanya="pestanya_correu")
+
+    def test_l_adreca_es_canvia_a_preferencies(self):
+        self.configura()
+
+        def canvia(d):
+            self.assertIs(d.pestanyes.currentWidget(), d.pestanya_correu)
+            self.assertEqual(d.correu.destinatari.text(), "copia@exemple.cat")
+            d.correu.destinatari.setText("nova@exemple.cat")
+        self.preferencies(canvia, accepta=False)
+        self.assertEqual(self.f.prefs.correu_destinatari, "copia@exemple.cat")
+        self.preferencies(canvia)
+        self.assertEqual(self.f.clauer.desades, {self.compte.clau: "clau"})  # la contrasenya es queda
+        self.f.envia_copia_correu()
+        self.espera()
+        self.assertEqual((self.correus[0][2]["To"], self.demanats), ("nova@exemple.cat", []))
+
+    def test_contrasenya_nova_a_preferencies(self):
+        self.configura()
+        self.preferencies(lambda d: d.correu.contrasenya.setText("nova"))
+        self.assertEqual(self.f.clauer.desades, {self.compte.clau: "nova"})
+        self.preferencies(lambda d: [c.clear() for c in (d.correu.destinatari, d.correu.remitent, d.correu.servidor)])
+        self.assertEqual((self.f.clauer.desades, self.f._contrasenyes_correu), ({}, {}))
+        self.assertFalse(self.f.prefs.compte_correu().complet())
+
+    def test_preferencies_sense_tocar_el_correu_no_va_al_clauer(self):
+        self.f.clauer = None
+        self.preferencies(lambda d: None)
+
+    def test_el_boto_de_la_barra_es_facultatiu(self):
+        from noto.ui.barra import BARRA_PER_DEFECTE
+
+        def a_la_barra():
+            return [b.objectName() for m in self.f._grups_barra for b in m.findChildren(QToolButton)
+                    if b.objectName().endswith("envia_copia_correu")]
+        self.assertEqual(len(a_la_barra()), 1)
+
+        def amaga(d):
+            self.assertTrue(d.boto_correu.isChecked())
+            d.boto_correu.setChecked(False)
+            ids = d.barra.ids()
+            self.assertNotIn(("|", "|"), list(zip(ids, ids[1:])))
+        self.preferencies(amaga)
+        self.assertEqual(a_la_barra(), [])
+
+        def mostra(d):
+            self.assertFalse(d.boto_correu.isChecked())
+            d.boto_correu.setChecked(True)
+            self.assertEqual(d.barra.ids(), list(BARRA_PER_DEFECTE))
+            d.barra.posa("envia_copia_correu", False)  # des de la pestanya Barra, la casella ho segueix
+            self.assertFalse(d.boto_correu.isChecked())
+            d.barra.fabrica()
+            self.assertTrue(d.boto_correu.isChecked())
+        self.preferencies(mostra)
+        self.assertEqual((len(a_la_barra()), self.f.prefs.barra_accions), (1, ""))
+
+    def test_el_boto_en_una_barra_personalitzada(self):
+        from noto.ui.barra import PestanyaBarra
+        for abans, amb in (("cerca", "cerca, |, envia_copia_correu"),
+                           ("taula, |, cerca, corrector", "taula, |, cerca, |, envia_copia_correu, |, corrector"),
+                           ("corrector", "envia_copia_correu, |, corrector")):
+            p = PestanyaBarra()
+            p.mostra(abans, "icones", "")
+            p.posa("envia_copia_correu", True)
+            self.assertEqual(p.accions(), amb)
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
@@ -6607,7 +6682,7 @@ class ModeRecerca(BaseVault):
         "ajuda amaga_format amaga_titols amplia_lletra aparella_pi arbre barra_eines cancella_pi "
         "canvia_titol carpetes cerca cerca_anterior cerca_projecte cerca_seguent cita_a_la_nota "
         "concentracio consulta consulta_a_sota consulta_costat consulta_dalt_baix consulta_document "
-        "configura_correu consulta_endavant consulta_enrere consulta_lectura corrector cursiva dades_projecte desa "
+        "consulta_endavant consulta_enrere consulta_lectura corrector cursiva dades_projecte desa "
         "desa_composicio desa_composicio_com desa_projecte_com desplega_tot edita_temes endavant enfocament enllac_a_la_nota "
         "enrere envia_copia_correu envia_pi esquema etiquetes exporta_document fons_grafic idioma_corrector instantania "
         "llegeix_document llista_marques maquina_escriure maquina_mode marca_anterior marca_dubte "

@@ -35,10 +35,12 @@ from ..nucli import copia_correu, pi
 from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
 from . import barra, temes
 from .config import config
+from .correu import FormulariCorreu
 from .editor import COLUMNA_CARACTERS, ESPAI_PARAGRAFS, FIXA, MIDA_MAXIMA, MIDA_MINIMA, MODES_MAQUINA, SALT
 from .estil_panell import Casella, Desplegable, Nombre, paper, TriaLletra, vesteix_dialeg
 
 IDIOMES = [("ca", "Català"), ("es", "Castellano")]
+BOTO_CORREU = "envia_copia_correu"
 MIDA_INTERFICIE_MAXIMA = 32  # punts; més enllà, les finestres i els diàlegs no hi caben
 
 _font_interficie_sistema: QFont | None = None
@@ -92,7 +94,7 @@ class Preferencies:
     # BYOK (mode esclau, §29)
     pi_adreca: str = pi.ADRECA  # el nom o l'adreça IP de la Pi a la xarxa local
     pi_usuari: str = pi.USUARI
-    # Còpia de seguretat per correu (§36): es canvien al seu diàleg. La contrasenya, al clauer.
+    # Còpia de seguretat per correu (§36). La contrasenya, al clauer.
     correu_destinatari: str = ""
     correu_remitent: str = ""
     correu_servidor: str = ""
@@ -428,6 +430,19 @@ class DialegPreferencies(QDialog):
         f.addRow(nota)
         pestanyes.addTab(byok, _("BYOK"))
 
+        # -- Correu (còpia de seguretat, §36)
+        self.pestanya_correu = QWidget()
+        capsa = QVBoxLayout(self.pestanya_correu)
+        self.correu = FormulariCorreu(prefs.compte_correu(), _("Deixa-la buida per no canviar-la")
+                                      if prefs.compte_correu().complet() else "")
+        self.boto_correu = Casella(_("Mostra el botó del sobre a la barra d'eines"))
+        self.boto_correu.toggled.connect(lambda si: self.barra.posa(BOTO_CORREU, si))
+        self.barra.canviada.connect(self._mira_boto_correu)
+        capsa.addWidget(self.boto_correu)
+        capsa.addWidget(self.correu)
+        capsa.addStretch()
+        pestanyes.addTab(self.pestanya_correu, _("Correu"))
+
         # -- Dreceres
         dreceres = QWidget()
         capsa = QVBoxLayout(dreceres)
@@ -470,7 +485,6 @@ class DialegPreferencies(QDialog):
         disposicio = QVBoxLayout(self)
         disposicio.addWidget(pestanyes)
         disposicio.addWidget(botons)
-        self._inicials = prefs
         self._mostra(prefs)
         if vista_previa is not None:
             for senyal in (
@@ -519,6 +533,7 @@ class DialegPreferencies(QDialog):
         i = self.idioma_interficie.findData(p.idioma_interficie)
         self.idioma_interficie.setCurrentIndex(i if i >= 0 else 0)
         self.barra.mostra(p.barra_accions, p.barra_estil, p.barra_amb_text)
+        self._mira_boto_correu()
         self.visor_intern.setChecked(p.visor_intern)
         self.tots_els_fitxers.setChecked(p.tots_els_fitxers)
         self.cercadors.setPlainText(p.cercadors)
@@ -533,6 +548,12 @@ class DialegPreferencies(QDialog):
             editor_.setKeySequence(primera)
             editor_.blockSignals(False)
             self._dreceres_mostrades[id_] = (text, primera.toString(QKeySequence.SequenceFormat.PortableText))
+
+    def _mira_boto_correu(self) -> None:
+        """La casella diu el que hi ha a la pestanya Barra, que mana."""
+        self.boto_correu.blockSignals(True)
+        self.boto_correu.setChecked(self.barra.hi_es(BOTO_CORREU))
+        self.boto_correu.blockSignals(False)
 
     def _dreceres(self, mostrades: Preferencies) -> dict[str, str]:
         """Les dreceres que no són les de fàbrica. Si no es toca una fila, es conserva el que hi havia."""
@@ -573,7 +594,7 @@ class DialegPreferencies(QDialog):
     def valors(self) -> Preferencies:
         familia = self.familia.currentFont().family()
         mida = self.mida.value()
-        return Preferencies(
+        p = Preferencies(
             font_familia=self._mostrades.font_familia if familia == self._familia_mostrada else familia,
             font_mida=self._mostrades.font_mida if mida == self._mida_mostrada else mida,
             columna=self.columna.value(),
@@ -606,6 +627,7 @@ class DialegPreferencies(QDialog):
             pi_adreca=self.pi_adreca.text().strip() or pi.ADRECA,
             pi_usuari=self.pi_usuari.text().strip(),
             dreceres=self._dreceres(self._mostrades),
-            # No surten en aquest diàleg: ni «Restaura els valors per defecte» no els ha d'esborrar.
-            **{c: getattr(self._inicials, c) for c in Preferencies.CLAUS if c.startswith("correu_")},
         )
+        # «Restaura els valors per defecte» no esborra el compte (`_mostra` no el toca).
+        p.posa_compte_correu(self.correu.compte())
+        return p

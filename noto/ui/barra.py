@@ -224,6 +224,27 @@ class PestanyaBarra(QWidget):
         self.mostra("", ICONES, AMB_TEXT_PER_DEFECTE)
         self.canviada.emit()
 
+    def hi_es(self, id_: str) -> bool:
+        return id_ in self.ids()
+
+    def posa(self, id_: str, visible: bool) -> None:
+        """Posa el botó en un grup propi, al lloc on va de fàbrica, o el treu, amb el separador que sobra."""
+        ids = self.ids()
+        if visible == (id_ in ids):
+            return
+        if visible:
+            abans = BARRA_PER_DEFECTE[:BARRA_PER_DEFECTE.index(id_)] if id_ in BARRA_PER_DEFECTE else ()
+            i = max((n + 1 for n, x in enumerate(ids) if x in abans and x not in (SEPARADOR, EMPENY)), default=0)
+            nous = [SEPARADOR] * (i > 0) + [id_] + [SEPARADOR] * (i < len(ids) and ids[i] not in (SEPARADOR, EMPENY))
+            ids[i:i] = nous
+        else:
+            i = ids.index(id_)
+            del ids[i]
+            if i < len(ids) and ids[i] == SEPARADOR and (i == 0 or ids[i - 1] == SEPARADOR):
+                del ids[i]
+        self.mostra(", ".join(ids), self.valor_estil(), self.amb_text())
+        self.canviada.emit()
+
     def _insereix(self, ids: list[str]) -> None:
         """Després del botó triat o, si no n'hi ha cap, al final."""
         if not ids:

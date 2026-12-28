@@ -776,7 +776,6 @@ class FinestraPrincipal(QMainWindow):
                                 self.desa_projecte_com)
         self.a_envia_copia = accio("envia_copia_correu", _("&Envia una còpia del projecte per correu"), [],
                                    lambda: self.envia_copia_correu())
-        accio("configura_correu", _("&Configura el correu…"), [], lambda: self.configura_correu())
         self.a_tanca_projecte = accio("tanca_projecte", _("&Tanca el projecte"), ["Ctrl+Shift+W"],
                                       self.tanca_projecte)
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa())
@@ -1690,9 +1689,11 @@ class FinestraPrincipal(QMainWindow):
         if dialeg.exec() != QDialog.DialogCode.Accepted:
             self.aplica_preferencies()  # cancel·lat: es torna al que hi havia
         else:
-            idioma_abans = self.prefs.idioma
+            idioma_abans, correu_abans = self.prefs.idioma, self.prefs.compte_correu()
             self.prefs = dialeg.valors()
             self.prefs.desa()
+            if dialeg.correu.tocat():
+                self._desa_contrasenya_correu(correu_abans, *dialeg.correu.valors())
             if self.prefs.idioma != idioma_abans:
                 self._diccionaris.clear()
             self.aplica_preferencies()
@@ -4979,18 +4980,25 @@ class FinestraPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ còpia per correu (§36)
 
-    def configura_correu(self, per_enviar: bool = False, rebutjada: bool = False) -> bool:
-        """Fitxer → Còpia per correu → Configura el correu…: l'adreça i el compte. La contrasenya va al
-        clauer del sistema o, si no es vol o no es pot, es recorda només fins que es tanca Noto."""
+    def configura_correu(self, rebutjada: bool = False) -> bool:
+        """El compte, en enviar una còpia, si en falta alguna cosa. Es canvia a Preferències → Correu."""
         abans = self.prefs.compte_correu()
         # Si el servidor l'ha `rebutjada`, la desada no serveix: se n'ha d'escriure una altra.
         te = not rebutjada and abans.complet() and self._contrasenya_correu(abans) is not None
-        valors = self.demana_correu(abans, te, per_enviar)
+        valors = self.demana_correu(abans, te)
         if valors is None:
             return False
-        compte, contrasenya, recorda = valors
-        self.prefs.posa_compte_correu(compte)
+        self.prefs.posa_compte_correu(valors[0])
         self.prefs.desa()
+        self._desa_contrasenya_correu(abans, *valors)
+        return True
+
+    def _desa_contrasenya_correu(self, abans: copia_correu.Compte, compte: copia_correu.Compte,
+                                 contrasenya: str | None, recorda: bool) -> None:
+        """Al clauer del sistema o, si no es vol o no es pot, només a la memòria, fins que es tanca
+        Noto. `None` és que no canvia. La del compte d'`abans`, si és un altre, s'oblida."""
+        if not compte.complet():
+            contrasenya = None
 
         def al_clauer() -> bool:
             if abans.complet() and abans.clau != compte.clau:
@@ -5008,7 +5016,6 @@ class FinestraPrincipal(QMainWindow):
         if not self._espera_correu(_("S'està desant la contrasenya al clauer del sistema…"), al_clauer):
             self.avisa_correu(_("No s'ha pogut desar la contrasenya al clauer del sistema. "
                                 "Noto la recordarà només fins que el tanquis."))
-        return True
 
     def _espera_correu(self, text: str, fes):
         return espera_la_pi(self, text, fes, titol=_("Còpia de seguretat per correu"))
@@ -5023,9 +5030,8 @@ class FinestraPrincipal(QMainWindow):
             self._contrasenyes_correu[compte.clau] = trobada
         return self._contrasenyes_correu[compte.clau]
 
-    def demana_correu(self, compte: copia_correu.Compte, te_contrasenya: bool,
-                      per_enviar: bool) -> tuple[copia_correu.Compte, str | None, bool] | None:
-        dialeg = DialegCorreu(compte, te_contrasenya, per_enviar, self)
+    def demana_correu(self, compte: copia_correu.Compte, te_contrasenya: bool) -> tuple[copia_correu.Compte, str | None, bool] | None:
+        dialeg = DialegCorreu(compte, te_contrasenya, self)
         return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
 
     def avisa_correu(self, text: str) -> None:
@@ -5054,7 +5060,7 @@ class FinestraPrincipal(QMainWindow):
         compte = self.prefs.compte_correu()
         contrasenya = self._contrasenya_correu(compte) if compte.complet() else None
         if contrasenya is None:
-            if not self.configura_correu(per_enviar=True):
+            if not self.configura_correu():
                 return False
             compte = self.prefs.compte_correu()
             contrasenya = self._contrasenya_correu(compte)
@@ -5119,7 +5125,7 @@ class FinestraPrincipal(QMainWindow):
         if error.credencials:
             # La desada no val: es torna a demanar, i el botó del diàleg la torna a enviar.
             self._contrasenyes_correu.pop(enviament.clau, None)
-            if self.projecte is not None and self.configura_correu(per_enviar=True, rebutjada=True):
+            if self.projecte is not None and self.configura_correu(rebutjada=True):
                 self.envia_copia_correu()
 
     def tanca_document(self) -> bool:

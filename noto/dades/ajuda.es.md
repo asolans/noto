@@ -1071,13 +1071,15 @@ Fàbula, de los documentos que abras en ella solo deja las 20 más nuevas; el re
 
 ### Copia de seguridad por correo
 
-El botón del sobre (también en *Archivo → Copia por correo*) envía el proyecto entero, comprimido
+El botón del sobre, en la barra de herramientas, envía el proyecto entero, comprimido
 en un archivo `.zip`, a la dirección que hayas elegido. Antes guarda el documento abierto. Se envía
 en segundo plano, y en la barra de estado se dice cuándo ha salido. Para recuperar una copia,
 descomprímela y abre la carpeta.
 
 La primera vez pregunta a quién se envía y con qué cuenta: tu dirección, la contraseña y el
-servidor de salida (con Gmail, iCloud y Yahoo se rellena solo). Se cambia en *Configurar el correo…*.
+servidor de salida (con Gmail, iCloud y Yahoo se rellena solo). Después, la
+dirección y la cuenta se cambian en *Editar → Preferencias → Correo*, donde también se elige si el
+botón se ve o no.
 
 - **Gmail** no acepta la contraseña de siempre: hace falta una *contraseña de aplicación*, que se
   crea en `myaccount.google.com/apppasswords` con la verificación en dos pasos activada.

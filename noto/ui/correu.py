@@ -16,15 +16,16 @@ from ..nucli import copia_correu as cc
 from .estil_panell import Casella, Desplegable, Nombre, paper, vesteix_dialeg
 
 
-class DialegCorreu(QDialog):
-    """A qui s'envia i amb quin compte. No desa res: ho fa la finestra amb `compte`, `contrasenya` i `recorda`."""
+class FormulariCorreu(QWidget):
+    """A qui s'envia i amb quin compte: al diàleg del primer enviament i a Preferències → Correu. No
+    desa res: ho fa la finestra amb `valors` (`FinestraPrincipal._desa_correu`)."""
 
-    def __init__(self, compte: cc.Compte, te_contrasenya: bool, per_enviar: bool = False,
-                 pare: QWidget | None = None):
+    canviat = Signal()
+
+    def __init__(self, compte: cc.Compte, desada: str = "", pare: QWidget | None = None):
+        """`desada` és el que diu el camp de la contrasenya, buit, mentre val la que ja hi ha."""
         super().__init__(pare)
-        self.setWindowTitle(_("Còpia de seguretat per correu"))
-        self._abans = compte
-        self._te_contrasenya = te_contrasenya  # n'hi ha una de desada per al compte d'abans
+        self._abans, self._desada = compte, desada
         self._servidor_proposat = ""
         explicacio = QLabel(_(
             "El projecte sencer s'envia comprimit en un fitxer adjunt, amb el teu compte de correu. "
@@ -61,15 +62,11 @@ class DialegCorreu(QDialog):
         form.addRow(_("Se&guretat:"), self.seguretat)
         form.addRow(_("&Port:"), self.port)
         form.addRow(_("&Usuari:"), self.usuari)
-        self.botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.botons.button(QDialogButtonBox.StandardButton.Ok).setText(_("&Desa i envia") if per_enviar else _("&Desa"))
-        self.botons.accepted.connect(self.accept)
-        self.botons.rejected.connect(self.reject)
         capsa = QVBoxLayout(self)
+        capsa.setContentsMargins(0, 0, 0, 0)
         capsa.addWidget(explicacio)
         capsa.addLayout(form)
         capsa.addWidget(self.nota)
-        capsa.addWidget(self.botons)
 
         self.remitent.textChanged.connect(self._proposa_servidor)
         self.seguretat.currentIndexChanged.connect(self._proposa_port)
@@ -77,11 +74,6 @@ class DialegCorreu(QDialog):
             camp.textChanged.connect(self._actualitza)
         self._proposa_servidor()
         self._actualitza()
-        vesteix_dialeg(self)
-        self.ensurePolished()
-        self.resize(560, max(capsa.heightForWidth(560), capsa.sizeHint().height()))
-        if compte.complet():
-            self.contrasenya.setFocus()
 
     def _proposa_servidor(self) -> None:
         """Els dels correus coneguts, si l'usuari no n'ha escrit cap altre."""
@@ -102,14 +94,11 @@ class DialegCorreu(QDialog):
         if self.port.value() in cc.PORTS.values():
             self.port.setValue(cc.PORTS[self.seguretat.currentData()])
 
-    def _val_la_desada(self) -> bool:
-        return self._te_contrasenya and self.compte().clau == self._abans.clau
+    def val_la_desada(self) -> bool:
+        return bool(self._desada) and self.compte().clau == self._abans.clau
 
     def _actualitza(self) -> None:
-        desada = self._val_la_desada()
-        self.contrasenya.setPlaceholderText(_("Desada") if desada else "")
-        self.botons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(
-            self.compte().complet() and (desada or bool(self.contrasenya.text())))
+        self.contrasenya.setPlaceholderText(self._desada if self.val_la_desada() else "")
         if self.servidor.text().strip().lower() == "smtp.gmail.com":
             self.nota.setText(_(
                 "Google no accepta la contrasenya de sempre: cal una contrasenya d'aplicació, que es crea a "
@@ -118,6 +107,7 @@ class DialegCorreu(QDialog):
             self.nota.setText(_(
                 "El servidor i el port els diu l'ajuda del teu correu. Alguns serveis demanen una "
                 "contrasenya d'aplicació, i d'altres (Outlook.com) no admeten programes que envien amb contrasenya."))
+        self.canviat.emit()
 
     def compte(self) -> cc.Compte:
         remitent, usuari = self.remitent.text().strip(), self.usuari.text().strip()
@@ -127,6 +117,39 @@ class DialegCorreu(QDialog):
     def valors(self) -> tuple[cc.Compte, str | None, bool]:
         """(compte, contrasenya, recorda-la); la contrasenya és `None` si continua valent la desada."""
         return self.compte(), self.contrasenya.text() or None, self.recorda.isChecked()
+
+    def tocat(self) -> bool:
+        """Si hi ha res per desar."""
+        return self.valors() != (self._abans, None, True)
+
+
+class DialegCorreu(QDialog):
+    """El compte, quan en falta alguna cosa per enviar la còpia."""
+
+    def __init__(self, compte: cc.Compte, te_contrasenya: bool, pare: QWidget | None = None):
+        super().__init__(pare)
+        self.setWindowTitle(_("Còpia de seguretat per correu"))
+        self.formulari = FormulariCorreu(compte, _("Desada") if te_contrasenya else "")
+        self.valors = self.formulari.valors
+        self.botons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.botons.button(QDialogButtonBox.StandardButton.Ok).setText(_("&Desa i envia"))
+        self.botons.accepted.connect(self.accept)
+        self.botons.rejected.connect(self.reject)
+        capsa = QVBoxLayout(self)
+        capsa.addWidget(self.formulari)
+        capsa.addWidget(self.botons)
+        self.formulari.canviat.connect(self._actualitza)
+        self._actualitza()
+        vesteix_dialeg(self)
+        self.ensurePolished()
+        self.resize(560, max(capsa.heightForWidth(560), capsa.sizeHint().height()))
+        if compte.complet():
+            self.formulari.contrasenya.setFocus()
+
+    def _actualitza(self) -> None:
+        f = self.formulari
+        self.botons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(
+            f.compte().complet() and (f.val_la_desada() or bool(f.contrasenya.text())))
 
 
 class Enviament(QObject):

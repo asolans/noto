@@ -2292,10 +2292,6 @@ msgstr "{} (ya no está en el disco)"
 msgid "{} (no és UTF-8)"
 msgstr "{} (no es UTF-8)"
 
-#: noto/ui/correu.py noto/ui/finestra.py
-msgid "Còpia de seguretat per correu"
-msgstr "Copia de seguridad por correo"
-
 #: noto/ui/correu.py
 msgid "El projecte sencer s'envia comprimit en un fitxer adjunt, amb el teu compte de correu. El correu el pot llegir qui tingui accés a la bústia."
 msgstr "El proyecto entero se envía comprimido en un archivo adjunto, con tu cuenta de correo. El correo lo puede leer quien tenga acceso al buzón."
@@ -2337,24 +2333,24 @@ msgid "&Usuari:"
 msgstr "&Usuario:"
 
 #: noto/ui/correu.py
-msgid "&Desa i envia"
-msgstr "Guar&dar y enviar"
-
-#: noto/ui/correu.py noto/ui/dades_projecte.py noto/ui/finestra.py
-msgid "&Desa"
-msgstr "&Guardar"
-
-#: noto/ui/correu.py
-msgid "Desada"
-msgstr "Guardada"
-
-#: noto/ui/correu.py
 msgid "Google no accepta la contrasenya de sempre: cal una contrasenya d'aplicació, que es crea a myaccount.google.com/apppasswords amb la verificació en dos passos activada."
 msgstr "Google no acepta la contraseña de siempre: hace falta una contraseña de aplicación, que se crea en myaccount.google.com/apppasswords con la verificación en dos pasos activada."
 
 #: noto/ui/correu.py
 msgid "El servidor i el port els diu l'ajuda del teu correu. Alguns serveis demanen una contrasenya d'aplicació, i d'altres (Outlook.com) no admeten programes que envien amb contrasenya."
 msgstr "El servidor y el puerto los dice la ayuda de tu correo. Algunos servicios piden una contraseña de aplicación, y otros (Outlook.com) no admiten programas que envían con contraseña."
+
+#: noto/ui/correu.py noto/ui/finestra.py
+msgid "Còpia de seguretat per correu"
+msgstr "Copia de seguridad por correo"
+
+#: noto/ui/correu.py
+msgid "Desada"
+msgstr "Guardada"
+
+#: noto/ui/correu.py
+msgid "&Desa i envia"
+msgstr "Guar&dar y enviar"
 
 #: noto/ui/dades_projecte.py
 msgid "Dades del projecte"
@@ -2431,6 +2427,10 @@ msgstr "&Estados:"
 #: noto/ui/dades_projecte.py
 msgid "Canviar el nom d'un estat (doble clic o F2) el canvia també als capítols, a les fitxes i a les escenes que el fan servir. Treure'n un de la llista no toca cap fitxer."
 msgstr "Cambiar el nombre de un estado (doble clic o F2) lo cambia también en los capítulos, las fichas y las escenas que lo usan. Quitar uno de la lista no toca ningún archivo."
+
+#: noto/ui/dades_projecte.py noto/ui/finestra.py
+msgid "&Desa"
+msgstr "&Guardar"
 
 #: noto/ui/dades_projecte.py
 msgid "estat nou"
@@ -3110,7 +3110,7 @@ msgstr "Tabla y tareas"
 msgid "Tasques"
 msgstr "Tareas"
 
-#: noto/ui/finestra.py noto/ui/menus.py
+#: noto/ui/finestra.py
 msgid "Còpia per correu"
 msgstr "Copia por correo"
 
@@ -3301,10 +3301,6 @@ msgstr "Guardar el proyecto &como…"
 #: noto/ui/finestra.py
 msgid "&Envia una còpia del projecte per correu"
 msgstr "&Enviar una copia del proyecto por correo"
-
-#: noto/ui/finestra.py
-msgid "&Configura el correu…"
-msgstr "&Configurar el correo…"
 
 #: noto/ui/finestra.py
 msgid "&Tanca el projecte"
@@ -6783,6 +6779,18 @@ msgstr "Archivo → Pi → Enviar a la Pi permite escribir el documento abierto 
 #: noto/ui/preferencies.py
 msgid "BYOK"
 msgstr "BYOK"
+
+#: noto/ui/preferencies.py
+msgid "Deixa-la buida per no canviar-la"
+msgstr "Déjala vacía para no cambiarla"
+
+#: noto/ui/preferencies.py
+msgid "Mostra el botó del sobre a la barra d'eines"
+msgstr "Mostrar el botón del sobre en la barra de herramientas"
+
+#: noto/ui/preferencies.py
+msgid "Correu"
+msgstr "Correo"
 
 #: noto/ui/preferencies.py
 msgid "Fes clic a una drecera i prem les tecles noves. Si una acció en té més d'una, només se'n mostra la primera; si la canvies, es queda només la nova."
