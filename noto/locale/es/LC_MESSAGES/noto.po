@@ -15,7 +15,7 @@ msgstr "Personajes"
 msgid "Llocs"
 msgstr "Lugares"
 
-#: noto/cli.py noto/ui/outliner.py
+#: noto/cli.py noto/ui/outliner.py noto/ui/safata.py
 #, python-brace-format
 msgid "{} escena"
 msgid_plural "{} escenes"
@@ -833,6 +833,10 @@ msgid "és l'última escena del capítol"
 msgstr "es la última escena del capítulo"
 
 #: noto/nucli/escenes_ops.py
+msgid "ja és al seu lloc"
+msgstr "ya está en su sitio"
+
+#: noto/nucli/escenes_ops.py
 msgid "és el mateix capítol"
 msgstr "es el mismo capítulo"
 
@@ -1029,6 +1033,26 @@ msgstr "{}: es una copia en conflicto y no se escribe en ella"
 #: noto/nucli/reanomena.py
 msgid "dos fitxers tindrien el mateix nom"
 msgstr "dos archivos tendrían el mismo nombre"
+
+#: noto/nucli/safata.py
+#, python-brace-format
+msgid "{} ja no hi és"
+msgstr "{} ya no está"
+
+#: noto/nucli/safata.py
+#, python-brace-format
+msgid "«{}» ha canviat després"
+msgstr "«{}» ha cambiado después"
+
+#: noto/nucli/safata.py
+#, python-brace-format
+msgid "«{}» és bloquejat"
+msgstr "«{}» está bloqueado"
+
+#: noto/nucli/safata.py
+#, python-brace-format
+msgid "ja hi ha un fitxer amb el nom {}"
+msgstr "ya hay un archivo con el nombre {}"
 
 #: noto/nucli/suggeriments_tasca.py noto/nucli/tasques_lectura.py
 msgid "Venciment"
@@ -1465,6 +1489,10 @@ msgstr "Notas"
 #: noto/ui/arbre.py
 msgid "Idees"
 msgstr "Ideas"
+
+#: noto/ui/arbre.py
+msgid "Safata"
+msgstr "Bandeja"
 
 #: noto/ui/barra.py
 msgid "Filtra les accions"
@@ -2715,7 +2743,7 @@ msgstr "(sin estado)"
 msgid "(no és a la llista)"
 msgstr "(no está en la lista)"
 
-#: noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/pla.py
+#: noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/pla.py noto/ui/safata.py
 msgid "Capítol"
 msgstr "Capítulo"
 
@@ -5661,6 +5689,65 @@ msgid "Escena nova a «{}»"
 msgstr "Escena nueva en «{}»"
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "Mou «{}»"
+msgstr "Mueve «{}»"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» és a la safata."
+msgstr "«{}» está en la bandeja."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "«{}» s'ha mogut."
+msgstr "«{}» se ha movido."
+
+#: noto/ui/finestra.py
+msgid "Ctrl+Z, al Pla, ho desfà."
+msgstr "Ctrl+Z, en el Plan, lo deshace."
+
+#: noto/ui/finestra.py
+msgid "No hi ha cap moviment per refer."
+msgstr "No hay ningún movimiento que rehacer."
+
+#: noto/ui/finestra.py
+msgid "No hi ha cap moviment per desfer."
+msgstr "No hay ningún movimiento que deshacer."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "{}: no es pot desfer ({}). Les instantànies hi són."
+msgstr "{}: no se puede deshacer ({}). Las instantáneas están ahí."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Refet: {}."
+msgstr "Rehecho: {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Desfet: {}."
+msgstr "Deshecho: {}."
+
+#: noto/ui/finestra.py
+msgid "Torna-la al &manuscrit, després del capítol triat"
+msgstr "Devuélvela al &manuscrito, después del capítulo elegido"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Posa-la al final de «{}»"
+msgstr "Ponla al final de «{}»"
+
+#: noto/ui/finestra.py
+msgid "Posa-la al final del capítol triat"
+msgstr "Ponla al final del capítulo elegido"
+
+#: noto/ui/finestra.py
+msgid "&Obre a l'editor"
+msgstr "&Abrir en el editor"
+
+#: noto/ui/finestra.py
 msgid "&Estat"
 msgstr "&Estado"
 
@@ -5709,12 +5796,12 @@ msgid "El capítol és bloquejat: desbloqueja'l abans"
 msgstr "El capítulo está bloqueado: desbloquéalo antes"
 
 #: noto/ui/finestra.py
-msgid "&Obre a l'editor"
-msgstr "&Abrir en el editor"
-
-#: noto/ui/finestra.py
 msgid "&Consulta al panell"
 msgstr "&Consultar en el panel"
+
+#: noto/ui/finestra.py
+msgid "A&parta a la safata"
+msgstr "A&parta a la bandeja"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -6481,6 +6568,10 @@ msgid "Mostra les escenes al costat de cada capítol, o només els capítols"
 msgstr "Muestra las escenas al lado de cada capítulo, o solo los capítulos"
 
 #: noto/ui/outliner.py
+msgid "&Desfés"
+msgstr "&Deshacer"
+
+#: noto/ui/outliner.py
 msgid "&Sinopsi sencera, en diverses línies"
 msgstr "&Sinopsis entera, en varias líneas"
 
@@ -6500,6 +6591,15 @@ msgstr "↶ Salto atrás: el texto llega después de una escena posterior."
 #: noto/ui/outliner.py
 msgid "No és una data: escriu-la com 1657-10-01, 01/10/1657 o 1 d'octubre de 1657"
 msgstr "No es una fecha: escríbela como 1657-10-01, 01/10/1657 o 1 de octubre de 1657"
+
+#: noto/ui/outliner.py
+#, python-brace-format
+msgid "Desfés: {} (Ctrl+Z)"
+msgstr "Deshacer: {} (Ctrl+Z)"
+
+#: noto/ui/outliner.py
+msgid "Encara no s'ha mogut cap peça"
+msgstr "Aún no se ha movido ninguna pieza"
 
 #: noto/ui/outliner.py
 #, python-brace-format
@@ -6563,7 +6663,7 @@ msgstr "Línea temporal"
 msgid "Encara sense text"
 msgstr "Aún sin texto"
 
-#: noto/ui/pla.py
+#: noto/ui/pla.py noto/ui/safata.py
 msgid "Sense sinopsi"
 msgstr "Sin sinopsis"
 
@@ -7077,6 +7177,10 @@ msgstr "Ninguna marca."
 #: noto/ui/revisio.py
 msgid "Tanca la marca"
 msgstr "Cerrar la marca"
+
+#: noto/ui/safata.py
+msgid "Safata: arrossega aquí el que encara no saps on va"
+msgstr "Bandeja: arrastra aquí lo que aún no sabes adónde va"
 
 #: noto/ui/tasques.py
 msgid "Endarrerides"

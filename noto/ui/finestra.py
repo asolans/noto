@@ -62,6 +62,7 @@ from ..nucli import compilacio as comp
 from ..nucli import format as fmt
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
+from ..nucli import safata as sf
 from ..nucli import sinopsi as sn
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
@@ -518,6 +519,12 @@ class FinestraPrincipal(QMainWindow):
         self.outliner.obre.connect(self._obre_des_de_outliner)
         self.outliner.fila_canviada.connect(self.actualitza_panell)
         self.outliner.nova_peca.connect(self.nova_peca)
+        self.outliner.peca_moguda.connect(self.mou_peca)
+        self.outliner.desfer_demanat.connect(self.desfes_moviment)
+        self.outliner.obre_de_la_safata.connect(self.obre_de_la_safata)
+        self.outliner.menu_safata_demanat.connect(self._obre_menu_safata)
+        self._moviments: list[sf.Moviment] = []  # del Pla: els que es poden desfer
+        self._desfets: list[sf.Moviment] = []  # i refer
         self.outliner.menu_demanat.connect(lambda pos: (m := self.menu_outliner()) and m.exec(pos))
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
@@ -3684,6 +3691,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         self._tanca_estadistiques()
         self._recorda_cessio()  # abans d'omplir l'arbre, que el marca
+        self._oblida_moviments()
         self.projecte = projecte
         self.element = None
         noto_json_be = self.posicions.obre(arrel, self.vaults)  # abans de demanar-ne res (§35)
@@ -5215,6 +5223,7 @@ class FinestraPrincipal(QMainWindow):
             self.barra_cerca.amaga()
         self.esquerra.setCurrentWidget(self.arbre)
         self._tanca_estadistiques()
+        self._oblida_moviments()
         self.projecte = None
         self.element = None
         self.vault = None
@@ -6479,6 +6488,8 @@ class FinestraPrincipal(QMainWindow):
 
     def mou_capitol_pas(self, pas: int) -> bool:
         """Alt+Maj+↑/↓: l'escena seleccionada (o la del cursor, a l'editor) o, si no, el capítol."""
+        if self.pla_visible() and (actual := self.outliner.actual()) is not None:
+            return self._mou_peca_pas(*actual, pas)
         if (lloc := self._escena_seleccionada()) is not None and lloc[1] is not None:
             focus_editor = self.editor.hasFocus()
             fet = self.mou_escena(lloc[0], lloc[1], pas)
@@ -8944,6 +8955,186 @@ class FinestraPrincipal(QMainWindow):
         self.outliner.torna_focus()
         return desat
 
+    # -- moure al Pla (§37): es desa als fitxers, i es pot desfer amb `self._moviments`
+
+    def _oblida_moviments(self) -> None:
+        self._moviments.clear()
+        self._desfets.clear()
+        self.outliner.posa_desfer(None)
+
+    def _mou_peca_pas(self, capitol: Capitol, escena: int | None, pas: int) -> bool:
+        """Alt+Maj+↑/↓ al Pla. Una escena, als extrems, passa al capítol del costat."""
+        caps = self.projecte.capitols
+        if escena is None:
+            nova = caps.index(capitol) + pas
+            return 0 <= nova < len(caps) and self.mou_peca(capitol, None, None, nova)
+        if 0 <= escena + pas < len(capitol.escenes):
+            return self.mou_peca(capitol, escena, capitol, escena + pas)
+        vei = caps.index(capitol) + pas
+        if not 0 <= vei < len(caps):
+            return False
+        return self.mou_peca(capitol, escena, caps[vei], 0 if pas > 0 else len(caps[vei].escenes))
+
+    def mou_peca(self, element: Element, escena: int | None, on: Capitol | str | None, posicio: int = 0) -> bool:
+        """Mou un capítol o una escena del Pla o de la safata a la safata (`on` és `sf.SAFATA`), al
+        manuscrit (None) o, una escena, a un capítol; a `posicio`, comptada sense la peça."""
+        nom_peca = element.titol if escena is None else element.estructura.escenes[escena].titol
+        nom = _("Mou «{}»").format(nom_peca)
+        implicats = [element] + ([on] if isinstance(on, Capitol) else [])
+        if any(self._cedit_a_la_barra(e) for e in implicats):
+            return False
+        if escena is not None and self._cap_tancat(nom, *(e for e in implicats if isinstance(e, Capitol))):
+            return False
+        if not self._prepara_operacio():
+            return False
+        convertits: dict[Element, Element] = {}
+        afegit = ""
+        abans = sf.estat(self.projecte)
+        try:
+            if escena is None:
+                if on == sf.SAFATA:
+                    convertits[element] = sf.aparta(self.projecte, element)
+                elif isinstance(element, Capitol):
+                    gestio.mou_capitol(self.projecte, element, posicio)
+                else:
+                    convertits[element] = sf.torna(self.projecte, element, posicio)
+                tria = (convertits.get(element, element), None)
+            else:
+                desti = sf.soltes(self.projecte, crea=True) if on == sf.SAFATA else on
+                abans = sf.estat(self.projecte)  # amb el fitxer de les escenes soltes, si s'acaba de fer
+                fet, afegit = self._mou_escena_a(nom, element, escena, desti, None if on == sf.SAFATA else posicio)
+                tria = (desti, min(posicio, len(desti.estructura.escenes) - 1))
+                if not fet:
+                    # Si ha fallat a mig camí, el que ja s'ha escrit es pot desfer.
+                    self._apunta_moviment(sf.moviment(self.projecte, nom, abans))
+                    self._despres_al_pla(convertits)
+                    return False
+        except (OSError, ValueError) as e:
+            self._error_operacio(nom, e)
+            self._despres_al_pla(convertits)
+            return False
+        self._apunta_moviment(sf.moviment(self.projecte, nom, abans))
+        self._despres_al_pla(convertits, None if on == sf.SAFATA else tria)
+        self.statusBar().showMessage(
+            (_("«{}» és a la safata.").format(nom_peca) if on == sf.SAFATA else _("«{}» s'ha mogut.").format(nom_peca))
+            + afegit + " " + _("Ctrl+Z, al Pla, ho desfà."), 8000)
+        return True
+
+    def _mou_escena_a(self, nom: str, origen: Element, escena: int, desti: Element,
+                      posicio: int | None) -> tuple[bool, str]:
+        """L'escena, a un altre punt del document o a un altre, amb els enllaços. Torna si s'ha
+        fet i què cal afegir a l'avís."""
+        text = eo._text(origen)
+        if desti is origen:
+            nou = eo.mou_dins(text, escena, posicio).text
+            return self._escriu_capitols(nom, [(origen, eo._amb_salt(origen, nou))]), ""
+        titol = origen.estructura.escenes[escena].titol
+        pla = eo.planifica_enllacos(self.projecte, eo.Trasllat(origen, desti, {eo.normalitza(titol)}),
+                                    {origen: eo.rangs_d_escenes(text, escena, escena + 1)})
+        o = eo.amb_text(origen, pla.textos.get(origen, text))
+        d = eo.amb_text(desti, pla.textos.get(desti, eo._text(desti)))
+        textos = eo.mou_a_capitol(o, escena, d, posicio=posicio)
+        fet = self._escriu_capitols(nom, [(desti, textos[d]), (origen, textos[o])] + self._altres(pla, origen, desti))
+        return fet, self._amb_enllacos("", pla) + self._avis_tancats(pla)
+
+    def _apunta_moviment(self, m: "sf.Moviment | None") -> None:
+        if m is not None:
+            self._moviments.append(m)
+            self._desfets.clear()
+            self.outliner.posa_desfer(m.nom)
+
+    def _despres_al_pla(self, convertits: dict[Element, Element], tria: tuple | None = None) -> None:
+        """L'arbre i el Pla al dia. Un document que ha canviat de carpeta és un altre objecte:
+        l'editor i el panell de consulta passen a tenir el nou."""
+        if (nou := convertits.get(self.element)) is not None:
+            pos = self.editor.textCursor().position()
+            self.recuperacio.esborra(self.projecte.arrel, self.element.relatiu)
+            self.element = None
+            self.obre_element(nou)
+            cursor = self.editor.textCursor()
+            cursor.setPosition(min(pos, self.editor.document().characterCount() - 1))
+            self.editor.setTextCursor(cursor)
+        elif isinstance(self.element, Capitol):
+            self._vigila(self.element)  # pot haver canviat de nom
+        if (nou := convertits.get(self.consulta.element)) is not None:
+            self.consulta_element(nou)
+        self._cau_aparicions.clear()
+        self._refresca_arbre()
+        self._recompte_manuscrit()
+        self._recompta()
+        self._documents_canviats()
+        self._actualitza_titol()
+        if self.outliner_visible():
+            if tria is not None:
+                self.outliner.selecciona(*tria)
+            if self.outliner.pla:
+                self.outliner.vista_pla.mostra_actual()
+            self.outliner.torna_focus()
+
+    def desfes_moviment(self, refes: bool = False) -> bool:
+        """Ctrl+Z i Ctrl+Maj+Z al Pla: l'últim moviment, si els fitxers són com els va deixar."""
+        origen, desti = (self._desfets, self._moviments) if refes else (self._moviments, self._desfets)
+        if not origen:
+            self.statusBar().showMessage(_("No hi ha cap moviment per refer.") if refes
+                                         else _("No hi ha cap moviment per desfer."), 4000)
+            return False
+        if not self._prepara_operacio():
+            return False
+        m = origen[-1]
+        try:
+            canviats, convertits = sf.aplica(self.projecte, m, refes)
+        except (sf.NoEsPotDesfer, cessio.DocumentCedit) as e:
+            # Els d'abans partien d'aquest: tampoc no es podrien desfer bé.
+            self._oblida_moviments()
+            self.statusBar().showMessage(
+                _("{}: no es pot desfer ({}). Les instantànies hi són.").format(m.nom, e), 10000)
+            return False
+        except (OSError, ValueError, ConflicteExtern) as e:
+            self._oblida_moviments()
+            self._error_operacio(m.nom, e)
+            self._despres_al_pla({})
+            return False
+        desti.append(origen.pop())
+        self.outliner.posa_desfer(self._moviments[-1].nom if self._moviments else None)
+        if self.element in canviats:
+            self._mostra_text(conserva_posicio=True)
+        self._despres_al_pla(convertits)
+        self.statusBar().showMessage((_("Refet: {}.") if refes else _("Desfet: {}.")).format(m.nom), 5000)
+        return True
+
+    def obre_de_la_safata(self, element: Element, escena: int | None) -> None:
+        """Doble clic a la safata: la peça, a l'editor."""
+        if self.obre_element(element):
+            self.mostra_editor()
+            if escena is not None:
+                self._ves_a_escena(escena)
+            self.editor.setFocus()
+
+    def _obre_menu_safata(self, pos, element: Element, escena: int | None) -> None:
+        menu = self.menu_safata(element, escena)
+        menu.exec(pos)
+        menu.deleteLater()
+
+    def menu_safata(self, element: Element, escena: int | None) -> QMenu:
+        """El menú del botó dret sobre una peça de la safata."""
+        menu = QMenu(self)
+        cedit = self.a_la_pi(element)
+        if escena is None:
+            actual = self.outliner.actual()
+            caps = self.projecte.capitols
+            on = caps.index(actual[0]) + 1 if actual is not None and actual[0] in caps else len(caps)
+            a = menu.addAction(_("Torna-la al &manuscrit, després del capítol triat"),
+                               lambda: self.mou_peca(element, None, None, on))
+            a.setEnabled(not cedit)
+        else:
+            capitol = (self.outliner.actual() or (None,))[0]
+            a = menu.addAction(_("Posa-la al final de «{}»").format(capitol.titol) if capitol is not None
+                               else _("Posa-la al final del capítol triat"),
+                               lambda: self.mou_peca(element, escena, capitol, len(capitol.escenes)))
+            a.setEnabled(not cedit and capitol is not None and not capitol.tancat)
+        menu.addAction(_("&Obre a l'editor"), lambda: self.obre_de_la_safata(element, escena))
+        return menu
+
     def _capitol_al_pla(self, despres: Capitol | None) -> bool:
         """Un capítol nou després de `despres` (o al final), que no s'obre a l'editor."""
         if not self._prepara_operacio():
@@ -9049,6 +9240,9 @@ class FinestraPrincipal(QMainWindow):
         for id_ in ids:
             if not self.outliner.pla or id_ != "canvia_titol":
                 menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
+            if self.outliner.pla and id_ == "mou_avall":
+                menu.addAction(_("A&parta a la safata"), lambda: self.mou_peca(capitol, escena, sf.SAFATA)) \
+                    .setEnabled(not cedit and (escena is None or editable))
             if self.outliner.pla and id_ == "escena_nova" and escena is None:
                 menu.addAction(self.accions["nou_capitol"])
         if self.outliner.pla:

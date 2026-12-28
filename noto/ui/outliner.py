@@ -50,6 +50,7 @@ from . import icones
 from .camps import TriaEstat
 from .estil_panell import Desplegable, vesteix, vesteix_cella
 from .pla import SINOPSI, TITOL, VistaPla
+from .safata import FranjaSafata
 
 (COL_TITOL, COL_ESTAT, COL_POV, COL_LLOC, COL_DATA, COL_PERSONATGES, COL_SINOPSI,
  COL_PARAULES, COL_OBJECTIU, COL_TANCAT) = range(10)
@@ -338,6 +339,10 @@ class Outliner(QWidget):
     obre = Signal(object, object)  # capítol, escena (o None): a l'editor
     fila_canviada = Signal()  # una altra fila actual, o la taula refeta: el panell de metadades la segueix
     menu_demanat = Signal(object)  # la posició global; la fila on s'ha fet clic ja és l'actual
+    peca_moguda = Signal(object, object, object, int)  # al Pla: element, escena, on (`VistaPla._desti_a`) i posició
+    desfer_demanat = Signal(bool)  # al Pla: desfer l'últim moviment o, cert, refer-lo
+    obre_de_la_safata = Signal(object, object)  # (element, escena)
+    menu_safata_demanat = Signal(object, object, object)  # (posició global, element, escena)
     nova_peca = Signal(object, object)  # al Pla: (None, None), un capítol al final; (capítol, None), una escena
 
     def __init__(self, pare: QWidget | None = None):
@@ -397,6 +402,11 @@ class Outliner(QWidget):
         barra.addWidget(self.cerca, 1)
         barra.addWidget(self.b_columnes)
         barra.addWidget(self.b_escenes)
+        self.b_desfes = QPushButton(_("&Desfés"))
+        self.b_desfes.clicked.connect(lambda: self.desfer_demanat.emit(False))
+        self.b_desfes.hide()
+        self.posa_desfer(None)
+        barra.addWidget(self.b_desfes)
         filtres = QHBoxLayout()
         for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc):
             filtres.addWidget(w, 1)
@@ -435,7 +445,14 @@ class Outliner(QWidget):
         self.b_escenes.toggled.connect(self.vista_pla.posa_escenes)
         self.vistes = QStackedWidget()
         self.vistes.addWidget(self.vista)
-        self.vistes.addWidget(self.vista_pla)
+        self.safata = FranjaSafata(self)
+        self.pagina_pla = QWidget()
+        pla = QVBoxLayout(self.pagina_pla)
+        pla.setContentsMargins(0, 0, 0, 0)
+        pla.setSpacing(6)
+        pla.addWidget(self.vista_pla, 1)
+        pla.addWidget(self.safata)
+        self.vistes.addWidget(self.pagina_pla)
 
         self.resum = QLabel()
         # El resum no fixa l'amplada mínima (l'outliner comparteix el lloc amb l'editor).
@@ -670,7 +687,8 @@ class Outliner(QWidget):
         self.pla, self.cronologia = nom == PLA, nom == TEMPS
         self.b_columnes.setVisible(not self.pla)
         self.b_escenes.setVisible(self.pla)
-        self.vistes.setCurrentWidget(self.vista_pla if self.pla else self.vista)
+        self.b_desfes.setVisible(self.pla)
+        self.vistes.setCurrentWidget(self.pagina_pla if self.pla else self.vista)
         self.omple(self.projecte)
         if actual is not None:
             self.selecciona(*actual)
@@ -679,6 +697,12 @@ class Outliner(QWidget):
 
     def posa_cronologia(self, activa: bool) -> None:
         self.posa_vista(TEMPS if activa else MANUSCRIT)
+
+    def posa_desfer(self, nom: str | None) -> None:
+        """El moviment que desfaria el botó; None, cap."""
+        self.b_desfes.setEnabled(nom is not None)
+        self.b_desfes.setToolTip(_("Desfés: {} (Ctrl+Z)").format(nom) if nom is not None
+                                 else _("Encara no s'ha mogut cap peça"))
 
     def acaba_edicio(self) -> None:
         """Desa el que s'està escrivint al Pla (abans de deixar el document, el projecte o Noto)."""

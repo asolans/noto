@@ -676,7 +676,18 @@ El botón *Escenas* las oculta y deja solo los capítulos. Es una vista del outl
   del Plan. Ctrl+N pone el capítulo nuevo después del elegido.
 - **Moverse**: ↑ y ↓ pasan de una pieza a otra, ← vuelve al capítulo y → va a la primera escena.
   Ctrl+Intro, o un doble clic fuera del texto, abre la pieza en el editor.
-- **Reordenar**: Alt+Mayús+↑ y ↓ mueven la pieza elegida, como en todas partes.
+- **Reordenar**: arrastra un capítulo o una escena; una línea dice adónde irá. Una escena puede ir a
+  cualquier punto de otro capítulo. Con el teclado, Alt+Mayús+↑ y ↓. Esc, al arrastrar, lo
+  cancela.
+- **Deshacer**: el botón *Deshacer* o Ctrl+Z deshacen los movimientos, uno tras otro, hasta que se
+  cierra el proyecto; Ctrl+Mayús+Z los rehace. Si el texto de una escena movida ha cambiado
+  después, no se deshace y Noto lo dice.
+
+**La bandeja** es la franja de abajo, para las piezas que aún no sabes adónde van. Arrástralas ahí
+(o botón derecho, *Aparta a la bandeja*) y, cuando lo sepas, arrástralas hacia el libro. No se
+compilan ni cuentan como palabras del manuscrito. Doble clic abre una en el editor. Están en la
+carpeta `safata/` del proyecto: los capítulos, con su archivo, y las escenas, en
+`escenes-soltes.md`.
 
 Los demás metadatos están en el panel (F9). Si cambias el título de una escena, los enlaces
 `[[capítulo#escena]]` que llevaban a ella no cambian.

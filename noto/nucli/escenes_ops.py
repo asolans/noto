@@ -231,20 +231,33 @@ def _al_final(text: str, blocs: list[str]) -> str:
     return abans + sep + "\n\n".join(blocs) + (text[fi:] if fi > desp and text[fi:] else "\n")
 
 
-def _al_principi(text: str, blocs: list[str]) -> str:
-    """Davant de la primera escena (després del preàmbul)."""
+def _davant(text: str, blocs: list[str], posicio: int = 0) -> str:
+    """Davant de l'escena `posicio` (la 0: després del preàmbul) o, si no hi és, al final."""
     _desp, escenes, _fi = _estructura(text)
-    if not escenes:
+    if posicio >= len(escenes):
         return _al_final(text, blocs)
-    p = escenes[0].inici
+    p = escenes[posicio].inici
     abans = text[:p]
     if abans.strip() and not abans.endswith("\n\n"):
         abans += "\n" if abans.endswith("\n") else "\n\n"
     return abans + "\n\n".join(blocs) + "\n\n" + text[p:]
 
 
-def mou_a_capitol(origen, index: int, desti, al_principi: bool = False) -> dict:
-    """L'escena `index` d'`origen` passa al final de `desti` (o davant de la primera escena).
+def mou_dins(text: str, index: int, posicio: int) -> Resultat:
+    """L'escena `index`, a `posicio` (comptada sense ella) del mateix capítol, pas a pas."""
+    posicio = max(0, min(posicio, len(_estructura(text)[1]) - 1))
+    if index == posicio:
+        raise NoEsPot(N_("ja és al seu lloc"))
+    pas = 1 if posicio > index else -1
+    for i in range(index, posicio, pas):
+        resultat = mou(text, i, pas)
+        text = resultat.text
+    return resultat
+
+
+def mou_a_capitol(origen, index: int, desti, al_principi: bool = False, posicio: int | None = None) -> dict:
+    """L'escena `index` d'`origen` passa al final de `desti`, davant de la primera escena
+    (`al_principi`) o davant de la que hi ha a `posicio`.
     Torna {capítol: text nou} (amb el salt de línia de cada fitxer)."""
     if origen is desti:
         raise NoEsPot(N_("és el mateix capítol"))
@@ -256,8 +269,10 @@ def mou_a_capitol(origen, index: int, desti, al_principi: bool = False) -> dict:
     ultima = index == len(escenes) - 1
     bloc = fes_explicites(_nucli(text, e.inici, e.fi), origen.capcalera, desti.capcalera)
     nou_origen = _treu(text, desp, e.inici, e.fi, ultima)
-    afegeix = _al_principi if al_principi else _al_final
-    return {origen: _amb_salt(origen, nou_origen), desti: _amb_salt(desti, afegeix(_text(desti), [bloc]))}
+    if al_principi:
+        posicio = 0
+    nou_desti = _al_final(_text(desti), [bloc]) if posicio is None else _davant(_text(desti), [bloc], posicio)
+    return {origen: _amb_salt(origen, nou_origen), desti: _amb_salt(desti, nou_desti)}
 
 
 TREU_EN_DIVIDIR = ("sinopsi", "objectiu", "tancat")  # del capítol, no de les escenes

@@ -165,9 +165,10 @@ def poda(arrel: Path, relatiu: str, id_: str | None = None, maxim: int = MAXIM) 
     return [paperera.mou(arrel, p, f"versio-{p.name}") for p in camins]
 
 
-def mou(arrel: Path, vell: str, nou: str) -> None:
+def mou(arrel: Path, vell: str, nou: str, id_: str | None = None) -> None:
     """Una nota o una carpeta del vault ja s'ha mogut de `vell` a `nou` (relatius, amb `/`): les
-    instantànies hi van. No se'n sobreescriu cap: si el nom ja hi és, el segon següent."""
+    instantànies hi van. No se'n sobreescriu cap: si el nom ja hi és, el segon següent.
+    Amb l'`id_` d'un document del projecte, també les que tenen un altre nom."""
     arrel = Path(arrel)
     if (arrel / nou).is_dir():
         origen = arrel / CARPETA / vell
@@ -175,7 +176,7 @@ def mou(arrel: Path, vell: str, nou: str) -> None:
     else:
         origen, desti = carpeta_de(arrel, vell), carpeta_de(arrel, nou)
         stem = PurePosixPath(nou).stem
-        parelles = [(p, desti, stem) for p in llista(arrel, vell)] if nou.lower().endswith(".md") else []
+        parelles = [(p, desti, stem) for p in llista(arrel, vell, id_)] if nou.lower().endswith(".md") else []
     if not parelles:
         return
     for p, desti, stem in parelles:

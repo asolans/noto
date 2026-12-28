@@ -4,21 +4,23 @@ Cada capítol és un panell amb el títol i la sinopsi i, al costat, les escenes
 És una altra vista de les files de l'outliner: el model, els filtres i la fila actual són els
 seus, i aquí no es guarda res (P1). Es pinta tot en un sol giny (un llibre pot tenir centenars
 d'escenes), i només hi ha un camp de text, el de la peça que s'edita. Els canvis surten amb
-`Outliner.canvi`, com els d'una cel·la, i les peces noves, amb `Outliner.nova_peca`.
+`Outliner.canvi`, com els d'una cel·la, i les peces noves, amb `Outliner.nova_peca`. Arrossegar
+és comú amb la safata (`noto/ui/safata.py`) i s'acaba amb `Outliner.peca_moguda`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from PySide6.QtCore import QEvent, QLocale, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QFont, QFontMetrics, QPainter, QPalette, QPen
+from PySide6.QtCore import QEvent, QLocale, QPoint, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QCursor, QFont, QFontMetrics, QKeySequence, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QApplication,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QVBoxLayout,
@@ -26,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import _, ngettext
+from ..nucli import safata as sf
 from ..nucli import sinopsi as sn
 from . import icones, temes
 from .estil_panell import vesteix_cella, vesteix_dialeg
@@ -35,6 +38,7 @@ MARGE, FARCIMENT, ENTRE = 12, 14, 8  # el de la vista, el d'un capítol i el d'e
 AMPLE_MAX = 1200  # més ample, les línies de la sinopsi serien massa llargues per llegir
 AMPLE_DUES = 560  # més estret, les escenes van a sota del capítol i no al costat
 PAS_RODA = 24
+VORA_DESPLACA = 36  # arrossegant prop de dalt o de baix, la vista es desplaça
 
 
 @dataclass
@@ -112,6 +116,15 @@ class VistaPla(QAbstractScrollArea):
         self._editat: tuple | None = None  # (clau, camp) del que s'edita
         self._peca_editada: _Peca | None = None  # per desar-la encara que el filtre la tregui
         self._abans = ""
+        self._agafat: tuple | None = None  # (element, escena, títol, punt), amb el botó premut
+        self.arrossegat: tuple | None = None  # el mateix, quan ja s'arrossega
+        self._desti: tuple | None = None  # (on, posició, marca)
+        self._fantasma = QLabel(outliner)
+        self._fantasma.setObjectName("fantasma")
+        self._fantasma.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._fantasma.hide()
+        self._t_desplaca = QTimer(self, interval=30)
+        self._t_desplaca.timeout.connect(self._desplaca_arrossegant)
         self._sortint: QWidget | None = None  # el camp que ha perdut el focus
         self._t_sortida = QTimer(self, singleShot=True, interval=0)
         self._t_sortida.timeout.connect(self._acaba_si_n_ha_sortit)
@@ -155,6 +168,7 @@ class VistaPla(QAbstractScrollArea):
         if self._editor is not None and self._peca_de(self._editat[0]) is None:
             self.acaba_edicio()  # el filtre l'ha treta de la vista
         self._maqueta()
+        self.outliner.safata.refes()
 
     def posa_escenes(self, activa: bool) -> None:
         self.acaba_edicio()
@@ -347,6 +361,9 @@ class VistaPla(QAbstractScrollArea):
             fons, tinta = (temes.barreja(finestra, text, 0.05), text) if capitol else (base, text_base)
             es_actual = peca is actual
             color = (accent if amb_focus else temes.barreja(finestra, text, 0.5)) if es_actual else vora
+            agafada = self.arrossegat is not None and self.arrossegat[0] is peca.capitol \
+                and self.arrossegat[1] in (None, peca.escena)
+            p.setOpacity(0.35 if agafada else 1)
             marc(peca.marc, fons, color, 2 if es_actual else 1, 10 if capitol else 6)
             atenuat = temes.barreja(fons, tinta, 0.7)
             editat = self._editat[1] if self._editor is not None and self._editat[0] == peca.clau else None
@@ -368,6 +385,12 @@ class VistaPla(QAbstractScrollArea):
                 p.drawText(peca.r_peu, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), peca.peu)
                 if not peca.r_nova.isNull():
                     boto(peca.r_nova, self._text_escena(), self._sobre == peca.clau)
+        p.setOpacity(1)
+        if self._desti is not None and self._desti[2] is not None:
+            marca = self._desti[2]
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(accent)
+            p.drawRoundedRect(QRectF(marca), 2, 2)
         if not self.r_nou_capitol.isNull():
             boto(self.r_nou_capitol, self._text_capitol(), self._sobre == "capitol")
         p.end()
@@ -443,18 +466,25 @@ class VistaPla(QAbstractScrollArea):
         self.setFocus(Qt.FocusReason.MouseFocusReason)
         if peca is not None:
             self.tria(peca)
-        if event.button() != Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton and peca is not None and part != "nova":
+            self.agafa(peca.capitol, peca.escena, peca.titol, event.globalPosition().toPoint())
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton or self.deixa(event.globalPosition().toPoint()):
             return
+        peca, part = self._a_sota(event.position())
         if part == "capitol":
             self.outliner.nova_peca.emit(None, None)
         elif part == "nova":
             self.outliner.nova_peca.emit(peca.capitol, None)
         elif part == SINOPSI and not peca.sinopsi:
-            self.edita(SINOPSI)  # una de buida, amb un sol clic
+            if not (self.editant and self._editat == (peca.clau, SINOPSI)):
+                self.edita(SINOPSI)  # una de buida, amb un sol clic
 
     def mouseDoubleClickEvent(self, event) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
             return
+        self._agafat = None
         peca, part = self._a_sota(event.position())
         if part in (TITOL, SINOPSI):
             self.tria(peca)
@@ -463,6 +493,9 @@ class VistaPla(QAbstractScrollArea):
             self.outliner.obre.emit(peca.capitol, peca.escena)
 
     def mouseMoveEvent(self, event) -> None:
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self.arrossega(event.globalPosition().toPoint())
+            return
         peca, part = self._a_sota(event.position())
         sobre = "capitol" if part == "capitol" else peca.clau if part == "nova" else None
         if sobre != self._sobre:
@@ -491,7 +524,161 @@ class VistaPla(QAbstractScrollArea):
             lloc.setY(lloc.y() - self.verticalScrollBar().value())
             self.outliner.menu_demanat.emit(self.viewport().mapToGlobal(lloc))
 
+    # ------------------------------------------------------------ arrossegar
+
+    def agafa(self, element, escena: int | None, titol: str, punt) -> None:
+        """S'ha premut el botó sobre una peça, d'aquí o de la safata: potser s'arrossegarà."""
+        fix = self.outliner.es_cedit(element) or (escena is not None and getattr(element, "tancat", False))
+        self._agafat = None if fix else (element, escena, titol, punt)
+
+    def arrossega(self, punt) -> None:
+        """El cursor s'ha mogut fins a `punt` (de la pantalla) amb el botó premut."""
+        if self.arrossegat is None:
+            if self._agafat is None or \
+                    (punt - self._agafat[3]).manhattanLength() < QApplication.startDragDistance():
+                return
+            agafat, self._agafat = self._agafat, None
+            self.acaba_edicio()  # el que s'escrivia, desat abans de moure res
+            if self.editant:
+                return  # no s'ha pogut desar
+            self.arrossegat = agafat[:3]
+            mida = self._fantasma.fontMetrics()
+            self._fantasma.setText(mida.elidedText(agafat[2], Qt.TextElideMode.ElideRight, 260))
+            pal = QApplication.palette()
+            fons, tinta = pal.color(QPalette.ColorRole.Highlight), pal.color(QPalette.ColorRole.HighlightedText)
+            self._fantasma.setStyleSheet(f"QLabel#fantasma {{ background: {fons.name()}; color: {tinta.name()};"
+                                         " border-radius: 6px; padding: 5px 10px; }")
+            self._fantasma.adjustSize()
+            self._fantasma.show()
+            self._fantasma.raise_()
+            self._t_desplaca.start()
+            QApplication.setOverrideCursor(Qt.CursorShape.ClosedHandCursor)
+        self._fantasma.move(self.outliner.mapFromGlobal(punt) + QPoint(14, 10))
+        self._desti = self._desti_a(punt)
+        self.outliner.safata.ressalta(self._desti is not None and self._desti[0] == sf.SAFATA)
+        self.viewport().update()
+        self.outliner.safata.viewport().update()
+
+    def cancella_arrossegar(self) -> None:
+        self._agafat = None
+        if self.arrossegat is None:
+            return
+        self.arrossegat = self._desti = None
+        self._t_desplaca.stop()
+        self._fantasma.hide()
+        QApplication.restoreOverrideCursor()
+        self.outliner.safata.ressalta(False)
+        self.viewport().update()
+        self.outliner.safata.viewport().update()
+
+    def deixa(self, punt) -> bool:
+        """S'ha deixat anar el botó. Torna si s'arrossegava (i no era un clic)."""
+        if self.arrossegat is None:
+            self._agafat = None
+            return False
+        self.arrossega(punt)
+        (element, escena, _titol), desti = self.arrossegat, self._desti
+        self.cancella_arrossegar()
+        if desti is not None:
+            self.outliner.peca_moguda.emit(element, escena, desti[0], desti[1])
+        return True
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        self.cancella_arrossegar()
+
+    def _desplaca_arrossegant(self) -> None:
+        punt = QCursor.pos()
+        aqui = self.viewport().mapFromGlobal(punt)
+        if not 0 <= aqui.x() < self.viewport().width() or aqui.y() >= self.viewport().height():
+            return  # sobre la safata, no
+        falta = min(aqui.y() - VORA_DESPLACA, 0) or max(aqui.y() - self.viewport().height() + VORA_DESPLACA, 0)
+        barra = self.verticalScrollBar()
+        abans = barra.value()
+        barra.setValue(abans + max(-30, min(falta, 30)))
+        if barra.value() != abans:
+            self.arrossega(punt)
+
+    def _desti_a(self, punt) -> tuple | None:
+        """On aniria la peça que s'arrossega si es deixés a `punt`: (on, posició, la marca que s'hi
+        pinta). `on` és `sf.SAFATA`, un capítol o None (el manuscrit); la posició, comptada sense
+        la peça. None: no hi pot anar, o ja hi és."""
+        element, escena, _titol = self.arrossegat
+        safata = self.outliner.safata
+        if safata.rect().contains(safata.mapFromGlobal(punt)):
+            return None if element.grup == sf.SAFATA else (sf.SAFATA, 0, None)
+        aqui = self.viewport().mapFromGlobal(punt)
+        if not self.viewport().rect().contains(aqui) or self.outliner.projecte is None:
+            return None
+        y = aqui.y() + self.verticalScrollBar().value()
+        capitols = [p for p in self.peces if p.escena is None]
+        if escena is None:
+            return self._desti_de_capitol(element, y, capitols)
+        # Una escena: al capítol que hi ha a sota (entre dos, el de més a prop).
+        capitol = min(capitols, key=lambda p: max(p.marc.top() - y, y - p.marc.bottom(), 0), default=None)
+        if capitol is None or not capitol.editable:
+            return None
+        escenes = [p for p in self.peces if p.escena is not None and p.capitol is capitol.capitol]
+        seguent = next((p for p in escenes if y < p.marc.center().y()), None)
+        if seguent is not None:
+            posicio, ratlla = seguent.escena, seguent.marc.top() - ENTRE // 2
+        elif escenes:
+            posicio, ratlla = escenes[-1].escena + 1, escenes[-1].marc.bottom() + ENTRE // 2
+        else:  # no n'hi ha, o no es veuen
+            posicio = len(capitol.capitol.escenes)
+            ratlla = (capitol.r_nova.top() if not capitol.r_nova.isNull() else capitol.marc.bottom()) - ENTRE // 2
+        if element is capitol.capitol:
+            if posicio in (escena, escena + 1):
+                return None
+            posicio -= posicio > escena
+        r = escenes[0].marc if escenes else capitol.r_nova if not capitol.r_nova.isNull() else capitol.r_titol
+        ample = r.width() if escenes else capitol.marc.right() - FARCIMENT - r.left()
+        return capitol.capitol, posicio, QRect(r.left(), ratlla - 2, ample, 4)
+
+    def _desti_de_capitol(self, element, y: int, capitols: list[_Peca]) -> tuple | None:
+        ordre = self.outliner.projecte.capitols
+        seguent = next((p for p in capitols if y < p.marc.center().y()), None)
+        if seguent is not None:
+            posicio, ratlla, r = ordre.index(seguent.capitol), seguent.marc.top() - MARGE // 2, seguent.marc
+        elif capitols:
+            r = capitols[-1].marc
+            posicio, ratlla = ordre.index(capitols[-1].capitol) + 1, r.bottom() + MARGE // 2
+        else:
+            posicio, ratlla, r = len(ordre), MARGE // 2, QRect(MARGE, 0, self.viewport().width() - 2 * MARGE, 1)
+        if element in ordre:
+            ara = ordre.index(element)
+            if posicio in (ara, ara + 1):
+                return None
+            posicio -= posicio > ara
+        return None, posicio, QRect(r.left(), ratlla - 2, r.width(), 4)
+
+    def vol_la_tecla(self, event) -> bool:
+        """Les que també són dreceres de la finestra, i aquí volen dir una altra cosa."""
+        S = QKeySequence.StandardKey
+        return (event.key() == Qt.Key.Key_Escape and self.arrossegat is not None) \
+            or event.matches(S.Undo) or event.matches(S.Redo)
+
+    def tecla_comuna(self, event) -> bool:
+        """Esc mentre s'arrossega, i desfer i refer els moviments: aquí i a la safata."""
+        if event.key() == Qt.Key.Key_Escape and self.arrossegat is not None:
+            self.cancella_arrossegar()
+        elif event.matches(QKeySequence.StandardKey.Undo):
+            self.outliner.desfer_demanat.emit(False)
+        elif event.matches(QKeySequence.StandardKey.Redo):
+            self.outliner.desfer_demanat.emit(True)
+        else:
+            return False
+        return True
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.ShortcutOverride and self.vol_la_tecla(event):
+            event.accept()
+            return True
+        return super().event(event)
+
     def keyPressEvent(self, event) -> None:
+        if self.tecla_comuna(event):
+            return
         tecla, K = event.key(), Qt.Key
         ctrl = event.modifiers() & Qt.KeyboardModifier.ControlModifier
         peca = self.actual()

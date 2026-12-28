@@ -50,7 +50,7 @@ SAGNAT = 1.35
 
 # Els noms dels grups de fàbrica (`projecte.ORDRE_GRUPS`) a la interfície, traduïbles (P12).
 NOMS_GRUPS = {"personatges": N_("Personatges"), "llocs": N_("Llocs"), "notes": N_("Notes"),
-              "idees": N_("Idees"), "recerca": N_("Recerca")}
+              "idees": N_("Idees"), "recerca": N_("Recerca"), "safata": N_("Safata")}
 
 
 def nom_visible(grup: str) -> str:

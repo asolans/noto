@@ -383,6 +383,24 @@ def nou_capitol(p: Projecte, titol: str, posicio: int | None = None, cos: dict[s
         raise ValueError(_("cal un títol"))
     caps = p.capitols
     posicio = len(caps) if posicio is None else max(0, min(posicio, len(caps)))
+    n = prefix_per(p, posicio)
+    carpeta = p.arrel / MANUSCRIT
+    carpeta.mkdir(exist_ok=True)
+    cami = nom_lliure(carpeta, f"{n}-{slug(titol)}")
+    id_ = p.nou_id()
+    text = text_de(id_) if text_de is not None else text_nou(p, MANUSCRIT, titol, id_, cos=cos, afegits=afegits)
+    fitxer.desa(cami, text, empremta=None)
+    capitol = Capitol.llegeix(cami, p.arrel, MANUSCRIT)
+    p.capitols.insert(posicio, capitol)
+    p.invalida_index()
+    return capitol
+
+
+def prefix_per(p: Projecte, posicio: int | None = None) -> int:
+    """El número per a un capítol que ha d'anar a `posicio` (per defecte, al final). Si entre els
+    veïns no n'hi ha cap de lliure, renumera el manuscrit i li deixa el lloc."""
+    caps = p.capitols
+    posicio = len(caps) if posicio is None else max(0, min(posicio, len(caps)))
     prefixos = [prefix(c.cami.name) for c in caps]
     n = None
     if None not in prefixos:
@@ -394,16 +412,7 @@ def nou_capitol(p: Projecte, titol: str, posicio: int | None = None, cos: dict[s
         ordre.insert(posicio, None)
         _renumera(p, ordre)
         n = (posicio + 1) * PAS
-    carpeta = p.arrel / MANUSCRIT
-    carpeta.mkdir(exist_ok=True)
-    cami = nom_lliure(carpeta, f"{n}-{slug(titol)}")
-    id_ = p.nou_id()
-    text = text_de(id_) if text_de is not None else text_nou(p, MANUSCRIT, titol, id_, cos=cos, afegits=afegits)
-    fitxer.desa(cami, text, empremta=None)
-    capitol = Capitol.llegeix(cami, p.arrel, MANUSCRIT)
-    p.capitols.insert(posicio, capitol)
-    p.invalida_index()
-    return capitol
+    return n
 
 
 def mou_capitol(p: Projecte, capitol: Capitol, posicio: int) -> bool:

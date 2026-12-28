@@ -5715,6 +5715,225 @@ class PlaDelLlibre(BaseFinestra):
         self.assertTrue(self.f.pla_visible())
 
 
+class MouAlPla(BaseFinestra):
+    """Arrossegar al Pla, la safata i desfer (§37, fase 2)."""
+
+    A, B = "10-lorem-ipsum.md", "30-consectetur.md"
+
+    def setUp(self):
+        super().setUp()
+        from noto.nucli import safata
+        from noto.ui.config import config
+        self.sf = safata
+        self.addCleanup(config().remove, "finestra/outliner_vista")
+        self.f.resize(1200, 900)
+        self.f.show()
+        self.f.mostra_pla()
+        self.ol = self.f.outliner
+        self.v = self.ol.vista_pla
+        QApplication.processEvents()
+
+    def disc(self):
+        arrel = self.f.projecte.arrel
+        return {p.relative_to(arrel).as_posix(): p.read_bytes() for g in ("manuscrit", "safata", "notes", "personatges")
+                for p in (arrel / g).glob("*.md")}
+
+    def escenes(self, nom):
+        return [e.titol for e in self.capitol(nom).escenes]
+
+    def titols(self):
+        return [c.titol for c in self.f.projecte.capitols]
+
+    def punt(self, element, escena=None, dalt=True):
+        """Un punt de la pantalla a la meitat de dalt (o de baix) d'una peça, que es porta a la vista."""
+        self.ol.selecciona(element, escena)
+        self.v.mostra_actual()
+        r = self.v._peca_de((element.cami, escena)).marc
+        y = r.top() + 6 if dalt else r.bottom() - 6
+        return self.v.viewport().mapToGlobal(QPoint(r.left() + 8, y - self.v.verticalScrollBar().value()))
+
+    def ratoli(self, giny, tipus, punt, boto=True):
+        from PySide6.QtCore import QEvent, QPointF
+        from PySide6.QtGui import QMouseEvent
+        esquerre, cap = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+        T = QEvent.Type
+        QApplication.sendEvent(giny.viewport(), QMouseEvent(
+            {"prem": T.MouseButtonPress, "mou": T.MouseMove, "deixa": T.MouseButtonRelease}[tipus],
+            QPointF(giny.viewport().mapFromGlobal(punt)), QPointF(punt),
+            cap if tipus == "mou" else esquerre, cap if tipus == "deixa" else esquerre, Qt.KeyboardModifier.NoModifier))
+
+    def arrossega(self, giny, d_on, fins, deixa=True):
+        self.ratoli(giny, "prem", d_on)
+        self.ratoli(giny, "mou", d_on + QPoint(0, 30))
+        self.ratoli(giny, "mou", fins)
+        if deixa:
+            self.ratoli(giny, "deixa", fins)
+
+    def a_la_safata(self):
+        return self.ol.safata.viewport().mapToGlobal(self.ol.safata.viewport().rect().center())
+
+    def test_arrossega_un_capitol(self):
+        caps, abans = self.titols(), self.disc()
+        c = self.f.projecte.capitols
+        d_on = self.punt(c[0])
+        self.v.verticalScrollBar().setValue(0)
+        r = self.v._peca_de((c[1].cami, None)).marc
+        fins = self.v.viewport().mapToGlobal(QPoint(r.left() + 8, min(r.bottom() - 2, self.v.viewport().height() - 2)))
+        self.arrossega(self.v, d_on, fins, deixa=False)
+        self.assertIsNotNone(self.v.arrossegat)
+        self.v.grab()
+        self.ratoli(self.v, "deixa", fins)
+        self.assertEqual(self.titols(), [caps[1], caps[0], *caps[2:]])
+        self.assertTrue(self.f.pla_visible())
+        self.assertTrue(self.ol.b_desfes.isEnabled())
+        self.v.setFocus()
+        QTest.keyClick(self.v, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(self.disc(), abans)
+        self.assertEqual(self.titols(), caps)
+        self.assertFalse(self.ol.b_desfes.isEnabled())
+        self.assertTrue(self.f.desfes_moviment(refes=True))
+        self.assertEqual(self.titols(), [caps[1], caps[0], *caps[2:]])
+
+    def test_arrossega_una_escena_a_un_punt_d_un_altre_capitol(self):
+        a, b = self.capitol(self.A), self.capitol(self.B)
+        titol, altres = a.escenes[1].titol, self.escenes(self.B)
+        self.f.mou_capitol(b, self.f.projecte.capitols.index(a) + 1)  # de costat, que càpiguen a la vista
+        abans = self.disc()
+        fins = self.punt(b, 1)
+        d_on = self.punt(a, 1)
+        r = self.v._peca_de((b.cami, 1)).marc
+        fins = self.v.viewport().mapToGlobal(QPoint(r.left() + 8, r.top() + 4 - self.v.verticalScrollBar().value()))
+        self.arrossega(self.v, d_on, fins)
+        self.assertEqual([e.titol for e in b.escenes], [altres[0], titol, altres[1]])
+        self.assertNotIn(titol, [e.titol for e in a.escenes])
+        self.assertEqual(self.ol.actual(), (b, 1))
+        self.assertTrue(self.f.desfes_moviment())
+        self.assertEqual(self.disc(), abans)
+
+    def test_dins_del_capitol_i_deixar_la_on_era(self):
+        a = self.capitol(self.A)
+        una, dues = self.escenes(self.A)
+        abans = self.disc()
+        self.arrossega(self.v, self.punt(a, 0), self.punt(a, 0, dalt=False) + QPoint(3, 0))
+        self.assertEqual(self.disc(), abans)
+        self.arrossega(self.v, self.punt(a, 0), self.punt(a, 1, dalt=False))
+        self.assertEqual(self.escenes(self.A), [dues, una])
+        self.f.desfes_moviment()
+        self.assertEqual(self.disc(), abans)
+
+    def test_esc_cancella(self):
+        a, abans = self.capitol(self.A), self.disc()
+        self.arrossega(self.v, self.punt(a, 0), self.a_la_safata(), deixa=False)
+        self.assertTrue(self.ol.safata.ressaltada)
+        QTest.keyClick(self.v, Qt.Key.Key_Escape)
+        self.assertIsNone(self.v.arrossegat)
+        self.assertIsNone(QApplication.overrideCursor())
+        self.ratoli(self.v, "deixa", self.a_la_safata())
+        self.assertEqual(self.disc(), abans)
+        self.assertTrue(self.f.outliner_visible())
+
+    def test_el_capitol_obert_a_la_safata_i_tornar(self):
+        a = self.capitol(self.A)
+        self.assertTrue(self.f.obre_element(a))
+        self.f.consulta_element(a)
+        abans, caps, paraules = self.disc(), self.titols(), a.paraules
+        total = self.f.projecte.paraules
+        self.arrossega(self.v, self.punt(a), self.a_la_safata())
+        (f,) = self.sf.capitols(self.f.projecte)
+        self.assertIs(self.f.element, f)
+        self.assertIs(self.f.consulta.element, f)
+        self.assertEqual(self.f.projecte.paraules, total - paraules)
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.f.editor.insertPlainText("\n\nEscrit a la safata.")
+        self.assertTrue(self.f.desa())
+        self.assertTrue(self.f.desfes_moviment())  # només s'havia mogut: conserva el text nou
+        self.assertEqual(self.titols(), caps)
+        self.assertIn("Escrit a la safata.", self.capitol(self.A).document.text())
+        self.assertIs(self.f.element, self.capitol(self.A))
+        self.assertEqual({k: v for k, v in self.disc().items() if self.A not in k},
+                         {k: v for k, v in abans.items() if self.A not in k})
+
+    def test_de_la_safata_al_manuscrit(self):
+        a, b = self.capitol(self.A), self.capitol(self.B)
+        titol = a.escenes[0].titol
+        self.assertTrue(self.f.mou_peca(a, 0, self.sf.SAFATA))
+        s = self.ol.safata
+        self.assertEqual([(t.titol, t.escena) for t in s.targetes], [(titol, 0)])
+        s.grab()
+        QApplication.processEvents()
+        fins = self.punt(b, 0)
+        d_on = s.viewport().mapToGlobal(s.targetes[0].marc.center())
+        self.arrossega(s, d_on, fins)
+        self.assertEqual([e.titol for e in b.escenes][0], titol)
+        self.assertEqual(s.targetes, [])
+        self.f.mou_peca(b, None, self.sf.SAFATA)
+        (t,) = s.targetes
+        self.assertIsNone(t.escena)
+        self.ol.selecciona(self.f.projecte.capitols[0])
+        menu = self.f.menu_safata(t.element, None)
+        menu.actions()[0].trigger()
+        self.assertEqual(self.f.projecte.capitols[1].titol, t.titol)
+        self.assertEqual(s.targetes, [])
+
+    def test_si_algu_ha_tocat_el_fitxer_no_es_desfa(self):
+        a, b = self.capitol(self.A), self.capitol(self.B)
+        self.f.mou_peca(a, 0, b, 0)
+        b.cami.write_text(b.cami.read_text(encoding="utf-8") + "\nD'un altre programa.\n", encoding="utf-8", newline="")
+        abans = self.disc()
+        self.assertFalse(self.f.desfes_moviment())
+        self.assertEqual(self.disc(), abans)
+        self.assertIn("no es pot desfer", self.f.statusBar().currentMessage())
+        self.assertFalse(self.ol.b_desfes.isEnabled())
+
+    def test_el_que_s_escrivia_es_desa_abans_de_moure(self):
+        a = self.capitol(self.A)
+        self.ol.selecciona(a, None)
+        self.v.edita("sinopsi")
+        self.v._editor.setPlainText("A mig escriure")
+        self.assertTrue(self.f.mou_peca(a, None, self.sf.SAFATA))
+        (f,) = self.sf.capitols(self.f.projecte)
+        self.assertEqual(f.capcalera.text_de("sinopsi"), "A mig escriure")
+
+    def test_bloquejat(self):
+        b = self.capitol(self.B)
+        self.f._canvi_outliner(b, None, "tancat", True)
+        a, abans = self.capitol(self.A), self.disc()
+        self.assertFalse(self.f.mou_peca(a, 0, b, 0))
+        self.arrossega(self.v, self.punt(b, 0), self.a_la_safata())
+        self.assertEqual(self.disc(), abans)
+
+    def test_amb_filtre_la_posicio_es_la_del_llibre(self):
+        caps = self.f.projecte.capitols
+        a, b = self.capitol(self.A), self.capitol(self.B)
+        self.ol.cerca.setText(b.escenes[0].titol)
+        self.assertEqual([p.capitol for p in self.v.peces if p.escena is None], [b])
+        self.v.arrossegat = (a, None, "")
+        punt = self.punt(b)
+        self.assertEqual(self.v._desti_a(punt)[:2], (None, caps.index(b) - 1))  # comptada sense ell
+        self.v.arrossegat = None
+
+    def test_teclat(self):
+        a = self.capitol(self.A)
+        b = self.capitol(self.B)
+        una, dues = self.escenes(self.A)
+        self.f.mou_capitol(b, self.f.projecte.capitols.index(a) + 1)
+        self.ol.selecciona(a, 0)
+        self.assertTrue(self.f.mou_capitol_pas(1))
+        self.assertEqual([e.titol for e in a.escenes], [dues, una])
+        self.assertTrue(self.f.mou_capitol_pas(1))  # al capítol següent, sense preguntar
+        self.assertEqual(b.escenes[0].titol, una)
+        self.f.desfes_moviment()
+        self.f.desfes_moviment()
+        self.assertEqual([e.titol for e in a.escenes], [una, dues])
+        self.assertFalse(self.f.desfes_moviment())
+
+    def test_en_tancar_el_projecte_s_obliden(self):
+        self.f.mou_peca(self.capitol(self.A), None, self.sf.SAFATA)
+        self.f.tanca_projecte()
+        self.assertEqual(self.f._moviments, [])
+        self.assertEqual(self.ol.safata.targetes, [])
+
+
 class MenuOutliner(OutlinerUI):
     """El menú del botó dret, els suggeriments i el focus després d'editar."""
 

@@ -661,7 +661,17 @@ El botó *Escenes* les amaga i deixa només els capítols. És una vista de l'ou
   del Pla. Ctrl+N posa el capítol nou després del triat.
 - **Moure's**: ↑ i ↓ passen d'una peça a l'altra, ← torna al capítol i → va a la primera escena.
   Ctrl+Retorn, o un doble clic fora del text, obre la peça a l'editor.
-- **Reordenar**: Alt+Maj+↑ i ↓ mouen la peça triada, com a tot arreu.
+- **Reordenar**: arrossega un capítol o una escena; una línia diu on anirà. Una escena pot anar a
+  qualsevol punt d'un altre capítol. Amb el teclat, Alt+Maj+↑ i ↓. Esc, arrossegant, ho deixa
+  estar.
+- **Desfer**: el botó *Desfés* o Ctrl+Z desfan els moviments, un darrere l'altre, fins que es
+  tanca el projecte; Ctrl+Maj+Z els refà. Si el text d'una escena moguda ha canviat després, no
+  es desfà i Noto ho diu.
+
+**La safata** és la franja de baix, per a les peces que encara no saps on van. Arrossega-les-hi (o
+botó dret, *Aparta a la safata*) i, quan ho sàpigues, arrossega-les cap al llibre. No es compilen
+ni compten com a paraules del manuscrit. Doble clic n'obre una a l'editor. Són a la carpeta
+`safata/` del projecte: els capítols, amb el seu fitxer, i les escenes, a `escenes-soltes.md`.
 
 Les altres metadades són al panell (F9). Si canvies el títol d'una escena, els enllaços
 `[[capítol#escena]]` que hi portaven no canvien.
