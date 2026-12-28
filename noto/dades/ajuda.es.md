@@ -662,6 +662,25 @@ Desde la línea de órdenes sale separada por tabuladores, para abrirla con una 
 noto taula --vault ~/Investigacion data llocs persones -c "tipus=fet" -o data > hechos.tsv
 ```
 
+## Plan del libro
+
+*Visualiza → Plan del libro* (Ctrl+Alt+Mayús+P) muestra el libro por las sinopsis: cada capítulo
+con la suya y, al lado, las escenas. Leyéndolas de arriba abajo, se tiene el resumen del libro.
+El botón *Escenas* las oculta y deja solo los capítulos. Es una vista del outliner, como
+*Manuscrito* y *Línea temporal*, con los mismos filtros.
+
+- **Editar**: doble clic en el título o en la sinopsis (si está vacía, basta un clic). Con el
+  teclado, Intro edita la sinopsis y F2, el título. Al escribir, Intro crea un párrafo nuevo, Tab
+  pasa a la sinopsis siguiente y Esc termina. Todo se guarda solo.
+- **Crear**: *+ Capítulo* y *+ Escena* piden el título y, si se quiere, la sinopsis, sin salir
+  del Plan. Ctrl+N pone el capítulo nuevo después del elegido.
+- **Moverse**: ↑ y ↓ pasan de una pieza a otra, ← vuelve al capítulo y → va a la primera escena.
+  Ctrl+Intro, o un doble clic fuera del texto, abre la pieza en el editor.
+- **Reordenar**: Alt+Mayús+↑ y ↓ mueven la pieza elegida, como en todas partes.
+
+Los demás metadatos están en el panel (F9). Si cambias el título de una escena, los enlaces
+`[[capítulo#escena]]` que llevaban a ella no cambian.
+
 ## Outliner
 
 *Ver → Outliner* (Ctrl+Mayús+L) muestra el manuscrito en una tabla, un capítulo o una escena

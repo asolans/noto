@@ -132,7 +132,7 @@ class Escena(unittest.TestCase):
     def test_valida(self):
         doc = llegeix("10-lorem-ipsum.md")
         una = self.escenes(doc)[0]
-        for camp, valor in (("pov", "a; b"), ("sinopsi", "fi -->"), ("data", "ahir"), ("tancat", True), ("id", "x")):
+        for camp, valor in (("pov", "a; b"), ("lloc", "fi -->"), ("data", "ahir"), ("tancat", True), ("id", "x")):
             with self.assertRaises(md.ValorNoValid, msg=(camp, valor)):
                 md.posa_escena(doc.cos, una, camp, valor)
         cos = md.posa_escena(doc.cos, una, "personatges", ["Anna", " Neus "])

@@ -62,6 +62,7 @@ from ..nucli import compilacio as comp
 from ..nucli import format as fmt
 from ..nucli import fitxer, gestio, sincronitzacio, versions
 from ..nucli import metadades as md
+from ..nucli import sinopsi as sn
 from ..nucli import dades_projecte as dp
 from ..nucli import cerca_projecte as cp
 from ..nucli import cerca_web, cessio, cita, notes_peu, retall
@@ -128,7 +129,10 @@ from .config import carpeta_dades, config
 from . import editor as editor_mod
 from .editor import Editor
 from .metadades import CAPITOL, PanellMetadades
-from .outliner import COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, Outliner
+from .outliner import (
+    COL_DATA, COL_LLOC, COL_OBJECTIU, COL_PERSONATGES, COL_POV, COL_SINOPSI, COL_TITOL, PLA, Outliner
+)
+from .pla import DialegPeca
 from .taula import TaulaResultats
 from .temes_propis import DialegTemes
 from .tira_taula import TiraTaula
@@ -232,7 +236,7 @@ PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca"
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
     "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
-    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Taula i tasques"), "tasques": N_("Tasques"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
+    "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "pla": N_("Vista"), "taula": N_("Taula i tasques"), "tasques": N_("Tasques"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
     "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
     "envia_copia_correu": N_("Còpia per correu"),
     "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"),
@@ -265,6 +269,7 @@ CONSELLS_BARRA = {
     "cerca_projecte": N_("Cerca a tots els capítols i fitxes, també el que no s'ha desat"),
     "paleta": N_("Troba qualsevol ordre o document escrivint-ne una part"),
     "outliner": N_("Tot el manuscrit en una taula: capítols, escenes i metadades"),
+    "pla": N_("El llibre per les sinopsis: llegir-les seguides, editar-les i crear capítols i escenes"),
     "taula": N_("Els documents que troba una consulta, amb els camps que es triïn en columnes"),
     "tasques": N_("Les tasques («- [ ]») del projecte i del vault, al lateral dret"),
     "concentracio": N_("Pantalla completa, només amb el text"),
@@ -512,6 +517,7 @@ class FinestraPrincipal(QMainWindow):
         self.outliner.canvi.connect(self._canvi_outliner)
         self.outliner.obre.connect(self._obre_des_de_outliner)
         self.outliner.fila_canviada.connect(self.actualitza_panell)
+        self.outliner.nova_peca.connect(self.nova_peca)
         self.outliner.menu_demanat.connect(lambda pos: (m := self.menu_outliner()) and m.exec(pos))
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
@@ -697,6 +703,7 @@ class FinestraPrincipal(QMainWindow):
         if isinstance(estat_divisor, QByteArray):
             self.divisor.restoreState(estat_divisor)
         self.outliner.restaura_columnes(config().value("finestra/outliner_columnes"))
+        self.outliner.posa_vista(config().value("finestra/outliner_vista"))
         for accio_, clau, giny in self._laterals():
             accio_.blockSignals(True)
             accio_.setChecked(config().value(clau, True) not in (False, "false"))
@@ -962,6 +969,9 @@ class FinestraPrincipal(QMainWindow):
             "outliner", _("&Outliner"), ["Ctrl+Shift+L"], self.mostra_outliner, checkable=True
         )
         self.a_outliner.setEnabled(False)
+        self.a_pla = accio("pla", _("&Pla del llibre"), ["Ctrl+Alt+Shift+P"], self.mostra_pla)
+        self.a_pla.setIconText(_("Pla"))
+        self.a_pla.setEnabled(False)
         self.a_taula = accio(
             "taula", _("Taula de &resultats"), ["Ctrl+Alt+Y"], self.mostra_taula, checkable=True
         )
@@ -3326,6 +3336,8 @@ class FinestraPrincipal(QMainWindow):
                  "centre": self.centre.sizes(), "consulta_a_sota": self.a_consulta_a_sota.isChecked(),
                  "consulta_primer": self.consulta_primer(),
                  "vista": "outliner" if self.outliner_visible() else "taula" if self.taula_visible() else "editor"}
+        if self.outliner_visible():
+            dades["outliner"] = self.outliner.nom_vista()
         if self.taula_visible():
             dades["taula"] = self.taula.actual(self.taula.nom_desada).a_dict()
         for clau, (accio_, _clau, giny) in zip(("esquerra", "dret"), self._laterals()):
@@ -3393,6 +3405,8 @@ class FinestraPrincipal(QMainWindow):
         """Al centre, l'editor, l'outliner o la taula de resultats, com diu la composició `d`."""
         vista = d.get("vista")
         if vista == "outliner" and not self._mode_recerca:
+            if d.get("outliner"):
+                self.outliner.posa_vista(d["outliner"])
             if not self.outliner_visible():
                 self.mostra_outliner(True)
         elif vista == "taula":
@@ -3697,6 +3711,7 @@ class FinestraPrincipal(QMainWindow):
             a.setEnabled(True)
         self.m_plantilles.setEnabled(True)
         self.a_outliner.setEnabled(True)
+        self.a_pla.setEnabled(True)
         self.a_taula.setEnabled(True)
         self.a_consulta.setEnabled(True)
         self.a_consulta_document.setEnabled(True)
@@ -5254,7 +5269,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.posa_text("")
         self.editor.blockSignals(False)
         self.editor.setReadOnly(True)  # sense document, no s'hi pot escriure res que es perdria
-        for a in (*self.accions_projecte, self.a_outliner, self.a_taula, self.a_consulta, self.a_consulta_document,
+        for a in (*self.accions_projecte, self.a_outliner, self.a_pla, self.a_taula, self.a_consulta, self.a_consulta_document,
                   self.a_cerca_projecte, self.a_substitueix_projecte, self.a_llista_marques, self.a_preferit,
                   self.a_tancat, self.a_retira_conflicte):
             a.setEnabled(False)
@@ -5510,7 +5525,14 @@ class FinestraPrincipal(QMainWindow):
         return resposta == QMessageBox.StandardButton.Yes
 
     def nou_capitol(self) -> Capitol | None:
-        """Ctrl+N: un capítol nou després del seleccionat (o al final) i s'hi comença a escriure."""
+        """Ctrl+N: un capítol nou després del seleccionat (o al final) i s'hi comença a escriure.
+        Al Pla, amb la sinopsi i sense obrir-lo."""
+        if self.pla_visible():
+            actual = self.outliner.actual()
+            n = len(self.projecte.capitols) if self.projecte is not None else 0
+            if self._capitol_al_pla(actual[0] if actual is not None else None) and len(self.projecte.capitols) > n:
+                return self.outliner.actual()[0]
+            return None
         if not self._prepara_operacio():
             return None
         seleccionat = self._element_seleccionat()
@@ -5971,6 +5993,8 @@ class FinestraPrincipal(QMainWindow):
         Amb la selecció al vault, el nom del fitxer o de la carpeta (`canvia_nom_al_vault`)."""
         if not self.outliner_visible() and (entrada := self._entrada_vault(self._item_seleccionat())) is not None:
             return self.canvia_nom_al_vault(entrada)
+        if self.pla_visible():
+            return self.outliner.edita_actual()
         if self.outliner_visible() and self.outliner.isAncestorOf(QApplication.focusWidget()):
             if self.outliner.vista.currentIndex().column() != COL_TITOL or self.outliner.actual() is None \
                     or self.outliner.actual()[1] is not None:
@@ -6418,6 +6442,8 @@ class FinestraPrincipal(QMainWindow):
 
     def escena_nova(self) -> bool:
         """Projecte → Escena nova: després de l'escena del cursor (o de la seleccionada)."""
+        if self.pla_visible() and (actual := self.outliner.actual()) is not None:
+            return self.nova_peca(*actual)
         def fer(text, pos):
             titol = self.demana_titol_escena(_("Escena nova"))
             return eo.nova(text, pos, titol) if titol is not None else None
@@ -8790,8 +8816,9 @@ class FinestraPrincipal(QMainWindow):
             if isinstance(self.element, Capitol):
                 self.outliner.selecciona(self.element, self.escena_del_cursor())
             self.pila.setCurrentWidget(self.outliner)
-            self.outliner.vista.setFocus()
+            self.outliner.torna_focus()
         else:
+            self.outliner.acaba_edicio()
             self.pila.setCurrentWidget(self.zona_editor)
             self.editor.setFocus()
         self.a_outliner.setChecked(visible)
@@ -8865,6 +8892,95 @@ class FinestraPrincipal(QMainWindow):
             self.taula.previsualitza()
         return True
 
+    def mostra_pla(self) -> bool:
+        """Visualitza → Pla del llibre: l'outliner amb les sinopsis; si ja s'hi és, a l'editor."""
+        if self.outliner_visible() and self.outliner.pla:
+            return self.mostra_outliner(False)
+        self.outliner.posa_vista(PLA)
+        if self.outliner_visible():
+            self.outliner.torna_focus()
+            return True
+        return self.mostra_outliner(True)
+
+    def pla_visible(self) -> bool:
+        return self._mana_l_outliner() and self.outliner.pla
+
+    def demana_peca(self, titol_finestra: str) -> tuple[str, str] | None:
+        """El títol i la sinopsi d'un capítol o d'una escena nous."""
+        dialeg = DialegPeca(titol_finestra, self)
+        try:
+            return dialeg.valors() if dialeg.exec() else None
+        finally:
+            dialeg.deleteLater()
+
+    def nova_peca(self, capitol: Capitol | None = None, escena: int | None = None) -> bool:
+        """Al Pla: una escena de `capitol` (després d'`escena` o al final) o, sense, un capítol al
+        final. Només amb el títol i la sinopsi, i sense sortir del Pla."""
+        if capitol is None:
+            return self._capitol_al_pla(None)
+        if not self._prepara_escena(capitol):  # obre el capítol: es pot desfer amb Ctrl+Z
+            return False
+        peca = self.demana_peca(_("Escena nova a «{}»").format(capitol.titol))
+        if peca is None:
+            return False
+        titol, text_sinopsi = peca
+        text = self.editor.text_cru()
+        escenes = eo._estructura(text)[1]
+        pos = escenes[escena].inici if escena is not None and escena < len(escenes) else len(text)
+        try:
+            resultat = eo.nova(text, pos, titol)
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("{}: {}.").format(_("Escena nova"), _(str(e))), 6000)
+            return False
+        nou = resultat.text
+        if text_sinopsi:
+            doc = Document.de_text(nou)
+            escenes = analitza(doc.cos).escenes
+            e = escenes[eo.index_a(escenes, resultat.cursor - doc.desplacament)]
+            doc.cos = md.posa_escena(doc.cos, e, "sinopsi", text_sinopsi)
+            nou = doc.text()
+        self._aplica_escena(capitol, eo.Resultat(nou, resultat.cursor + len(nou) - len(resultat.text)))
+        desat = self.desa()
+        self.outliner.torna_focus()
+        return desat
+
+    def _capitol_al_pla(self, despres: Capitol | None) -> bool:
+        """Un capítol nou després de `despres` (o al final), que no s'obre a l'editor."""
+        if not self._prepara_operacio():
+            return False
+        peca = self.demana_peca(_("Capítol nou"))
+        if peca is None:
+            return False
+        titol, text_sinopsi = peca
+        caps = self.projecte.capitols
+        posicio = caps.index(despres) + 1 if despres in caps else None
+        try:
+            capitol = gestio.nou_capitol(self.projecte, titol, posicio, afegits={"sinopsi": sn.per_desar(text_sinopsi)})
+        except (OSError, ValueError) as e:
+            self._error_operacio(_("No s'ha pogut crear el capítol"), e)
+            self._refresca_arbre()  # si s'ha renumerat a mitges
+            return False
+        if isinstance(self.element, Capitol):
+            self._vigila(self.element)  # pot haver canviat de nom
+        self._refresca_arbre(capitol)
+        self._recompte_manuscrit()
+        self._actualitza_titol()
+        self.outliner.torna_focus()
+        return True
+
+    def _canvia_titol_escena(self, capitol: Capitol, escena: int, titol: str) -> None:
+        """Al Pla: el títol d'una escena, a l'editor (es pot desfer) i al fitxer."""
+        if not self._prepara_escena(capitol):
+            return
+        try:
+            nou = eo.canvia_titol(self.editor.text_cru(), escena, titol)
+        except eo.NoEsPot as e:
+            self.statusBar().showMessage(_("No s'ha canviat: {}").format(_(str(e))), 6000)
+            return
+        self._substitueix_text(nou)
+        self._recompta()
+        self.desa()
+
     def _obre_des_de_outliner(self, capitol: Capitol, escena: int | None) -> None:
         """Retorn (o doble clic on no s'edita) a l'outliner: a l'editor, al capítol o a l'escena."""
         self.mostra_outliner(False)
@@ -8912,6 +9028,8 @@ class FinestraPrincipal(QMainWindow):
                  (COL_PERSONATGES, _("Edita els perso&natges…")), (COL_SINOPSI, _("Edita la &sinopsi…"))]
         if escena is None:
             camps.append((COL_OBJECTIU, _("Edita l'o&bjectiu…")))
+        if self.outliner.pla:  # les altres metadades, al panell (F9)
+            camps = [(COL_TITOL, _("Edita el &títol")), (COL_SINOPSI, _("Edita la &sinopsi"))]
         for col, text in camps:
             a = menu.addAction(text, lambda c=col: self.outliner.edita_columna(c))
             a.setEnabled(editable)
@@ -8929,7 +9047,12 @@ class FinestraPrincipal(QMainWindow):
         ids = ("canvia_titol", "mou_amunt", "mou_avall", "escena_nova", "uneix_capitol", "retira") if escena is None \
             else ("mou_amunt", "mou_avall", "escena_nova", "mou_escena_capitol", "divideix_capitol")
         for id_ in ids:
-            menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
+            if not self.outliner.pla or id_ != "canvia_titol":
+                menu.addAction(self.accions[id_])  # actuen sobre la fila seleccionada
+            if self.outliner.pla and id_ == "escena_nova" and escena is None:
+                menu.addAction(self.accions["nou_capitol"])
+        if self.outliner.pla:
+            return menu
         menu.addSeparator()
         menu.addAction(self.accions["plega_tot"])
         menu.addAction(self.accions["desplega_tot"])
@@ -9002,6 +9125,9 @@ class FinestraPrincipal(QMainWindow):
         al_panell = focus is not None and self.panell.isAncestorOf(focus)
         try:
             cessio.comprova(capitol.cami)
+            if camp == "titol" and escena is not None:
+                self._canvia_titol_escena(capitol, escena, valor)
+                return
             if camp == "titol":
                 if capitol is self.element and not self.desa():
                     return
@@ -9030,13 +9156,16 @@ class FinestraPrincipal(QMainWindow):
                 self.panell.mostra_error(ambit, camp, str(e))  # i, sota el camp, per què
                 focus.setFocus()  # amagar-lo un moment li ha pres el teclat
         finally:
-            vista = self.outliner.vista
+            vista = self.outliner.vista_pla if self.outliner.pla else self.outliner.vista
             editor = QApplication.focusWidget()
             if editor is not None and not vista.isAncestorOf(editor):
                 editor = None
             if self.outliner_visible():
                 self.outliner.omple(self.projecte)
-            if self.outliner_visible() and not al_panell:  # del panell, el teclat hi continua
+            if self.outliner.pla:
+                if self.outliner_visible() and not al_panell:
+                    QTimer.singleShot(0, self.outliner.torna_focus)
+            elif self.outliner_visible() and not al_panell:  # del panell, el teclat hi continua
                 # Refer el model tanca l'editor de la cel·la, i el focus se n'anava al panell de
                 # metadades: F2 o escriure ja no editaven res. Torna a la llista, a la mateixa cel·la.
                 # Qt mou el focus quan l'editor es destrueix de debò, que pot ser després del
@@ -9926,6 +10055,8 @@ class FinestraPrincipal(QMainWindow):
         l'editor va a .versions/. Si ha desaparegut, es pregunta; el desat automàtic no
         torna a preguntar fins que l'usuari desa amb Ctrl+S.
         """
+        if not autodesat:
+            self.outliner.acaba_edicio()
         if self.element is None:
             return True
         if not self.editor.document().isModified() and not sobreescriu:
@@ -9972,6 +10103,7 @@ class FinestraPrincipal(QMainWindow):
         Amb el desat automàtic, es desa; sense, es pregunta. Torna False si no es pot
         deixar (no s'ha pogut desar, o l'usuari s'hi fa enrere).
         """
+        self.outliner.acaba_edicio()  # el que s'escriu al Pla
         self._recorda_posicio()
         if not self._cal_preguntar():
             return self.desa()
@@ -10020,7 +10152,7 @@ class FinestraPrincipal(QMainWindow):
 
     DRECERES_AJUDA = (
         "desa", "projectes", "nou_capitol", "nova_fitxa", "nova_idea", "canvia_titol", "cerca", "substitueix", "cerca_projecte", "llista_marques", "accepta_marca", "instantania", "versions",
-        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "ves_a_pagina", "segueix_enllac", "enrere", "endavant", "outliner", "concentracio", "arbre", "metadades",
+        "paleta", "ves_a", "ves_a_arbre", "consulta_document", "ves_a_consulta", "ves_a_pagina", "segueix_enllac", "enrere", "endavant", "outliner", "pla", "concentracio", "arbre", "metadades",
         "plega_capcalera", "maquina_escriure", "enfocament", "corrector", "compila", "preferencies", "ajuda",
     )
 
@@ -10085,6 +10217,7 @@ class FinestraPrincipal(QMainWindow):
         if self._enviament is not None and not self.pregunta_surt_enviant():
             event.ignore()
             return
+        self.outliner.acaba_edicio()
         self.imatges_xarxa.tanca()
         self._recorda_posicio()
         self._recorda_consulta()
@@ -10120,6 +10253,7 @@ class FinestraPrincipal(QMainWindow):
         config().setValue("finestra/divisor", self.divisor.saveState())
         config().setValue("finestra/centre", self.centre.saveState())
         config().setValue("finestra/outliner_columnes", self.outliner.estat_columnes())
+        config().setValue("finestra/outliner_vista", self.outliner.nom_vista())
         self._tancada = True
         self._t_pi.stop()
         self._lliurament = None  # si l'intent hi arriba, el de la propera vegada ho veurà

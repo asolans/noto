@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QSizePolicy,
+    QStackedWidget,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -48,11 +49,13 @@ from ..nucli.projecte import Capitol, Projecte
 from . import icones
 from .camps import TriaEstat
 from .estil_panell import Desplegable, vesteix, vesteix_cella
+from .pla import SINOPSI, TITOL, VistaPla
 
 (COL_TITOL, COL_ESTAT, COL_POV, COL_LLOC, COL_DATA, COL_PERSONATGES, COL_SINOPSI,
  COL_PARAULES, COL_OBJECTIU, COL_TANCAT) = range(10)
 CAMPS = {COL_ESTAT: "estat", COL_POV: "pov", COL_LLOC: "lloc", COL_DATA: "data",
          COL_PERSONATGES: "personatges", COL_SINOPSI: "sinopsi"}
+PLA, MANUSCRIT, TEMPS = "pla", "manuscrit", "temps"  # les vistes; es desen amb aquests noms
 # Com es desa cada columna a la configuració (l'ordre pot canviar; la clau, no).
 CLAUS = {COL_TITOL: "titol", **CAMPS, COL_PARAULES: "paraules", COL_OBJECTIU: "objectiu", COL_TANCAT: "tancat"}
 # De fàbrica, sense les dues menys necessàries: totes no caben entre els dos laterals, i la
@@ -335,6 +338,7 @@ class Outliner(QWidget):
     obre = Signal(object, object)  # capítol, escena (o None): a l'editor
     fila_canviada = Signal()  # una altra fila actual, o la taula refeta: el panell de metadades la segueix
     menu_demanat = Signal(object)  # la posició global; la fila on s'ha fet clic ja és l'actual
+    nova_peca = Signal(object, object)  # al Pla: (None, None), un capítol al final; (capítol, None), una escena
 
     def __init__(self, pare: QWidget | None = None):
         super().__init__(pare)
@@ -345,6 +349,7 @@ class Outliner(QWidget):
         self._omplint = False
         self._ordre: tuple[int, Qt.SortOrder] | None = None
         self.cronologia = False  # la línia temporal: una fila per escena, per data (§26)
+        self.pla = False  # el Pla: les mateixes files, en targetes (§37)
         self._plana = False  # el model d'ara és la llista plana
         self._resum_temps: cr.Resum | None = None
 
@@ -356,17 +361,22 @@ class Outliner(QWidget):
         self.f_personatge = _DesplegableFiltre(_("Personatge"))
         self.f_personatge.setToolTip(_("Els capítols i les escenes on surt: n'és el POV o és a la llista de personatges"))
         self.f_lloc = _DesplegableFiltre(_("Lloc"))
-        # La vista: una de les dues sempre és marcada. Un clic a la marcada treu l'ordre per columna.
+        # La vista: sempre n'hi ha una de marcada. Un clic a la marcada treu l'ordre per columna.
+        self.b_pla = QPushButton(_("&Pla"), checkable=True)
+        self.b_pla.setToolTip(_("El llibre per les sinopsis: cada capítol amb la seva i, al costat, les escenes"))
+        self.b_pla.setProperty("tros", "esquerre")
+        self.b_pla.clicked.connect(lambda: self.posa_vista(PLA))
         self.b_manuscrit = QPushButton(_("Ma&nuscrit"), checkable=True, checked=True)
         self.b_manuscrit.setToolTip(_("Els capítols i les escenes, en l'ordre del manuscrit"))
-        self.b_manuscrit.setProperty("tros", "esquerre")
-        self.b_manuscrit.clicked.connect(lambda: self.posa_cronologia(False))
+        self.b_manuscrit.setProperty("tros", "mig")
+        self.b_manuscrit.clicked.connect(lambda: self.posa_vista(MANUSCRIT))
         self.b_temps = QPushButton(_("Línia &temporal"), checkable=True)
         self.b_temps.setToolTip(_("Les escenes per la data de la història (la metadada «data»), no per "
                                   "l'ordre del text. ↶ marca on el text torna enrere en el temps."))
         self.b_temps.setProperty("tros", "dret")
-        self.b_temps.clicked.connect(lambda: self.posa_cronologia(True))
+        self.b_temps.clicked.connect(lambda: self.posa_vista(TEMPS))
         self._grup_vista = QButtonGroup(self)
+        self._grup_vista.addButton(self.b_pla)
         self._grup_vista.addButton(self.b_manuscrit)
         self._grup_vista.addButton(self.b_temps)
         self.b_columnes = QPushButton(_("&Columnes"))
@@ -374,14 +384,19 @@ class Outliner(QWidget):
         self.m_columnes = QMenu(self)
         self.m_columnes.aboutToShow.connect(self._omple_menu_columnes)
         self.b_columnes.setMenu(self.m_columnes)
+        self.b_escenes = QPushButton(_("&Escenes"), checkable=True, checked=True)
+        self.b_escenes.setToolTip(_("Mostra les escenes al costat de cada capítol, o només els capítols"))
+        self.b_escenes.hide()
         vistes = QHBoxLayout()
         vistes.setSpacing(0)
+        vistes.addWidget(self.b_pla)
         vistes.addWidget(self.b_manuscrit)
         vistes.addWidget(self.b_temps)
         barra = QHBoxLayout()
         barra.addLayout(vistes)
         barra.addWidget(self.cerca, 1)
         barra.addWidget(self.b_columnes)
+        barra.addWidget(self.b_escenes)
         filtres = QHBoxLayout()
         for w in (self.f_estat, self.f_pov, self.f_personatge, self.f_lloc):
             filtres.addWidget(w, 1)
@@ -416,13 +431,19 @@ class Outliner(QWidget):
         capcalera.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         capcalera.customContextMenuRequested.connect(lambda pos: self.m_columnes.popup(capcalera.mapToGlobal(pos)))
 
+        self.vista_pla = VistaPla(self)
+        self.b_escenes.toggled.connect(self.vista_pla.posa_escenes)
+        self.vistes = QStackedWidget()
+        self.vistes.addWidget(self.vista)
+        self.vistes.addWidget(self.vista_pla)
+
         self.resum = QLabel()
         # El resum no fixa l'amplada mínima (l'outliner comparteix el lloc amb l'editor).
         self.resum.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         capsa = QVBoxLayout(self)
         capsa.addLayout(barra)
         capsa.addLayout(filtres)
-        capsa.addWidget(self.vista, 1)
+        capsa.addWidget(self.vistes, 1)
         capsa.addWidget(self.resum)
         vesteix(self, resum=self.resum)
 
@@ -545,6 +566,14 @@ class Outliner(QWidget):
 
     # ------------------------------------------------------------ omplir
 
+    @property
+    def omplint(self) -> bool:
+        return self._omplint
+
+    @staticmethod
+    def es_cedit(capitol: Capitol) -> bool:
+        return cessio.es_cedit(capitol.cami)
+
     def omple(self, projecte: Projecte | None) -> None:
         """Torna a construir la taula. Conserva la fila actual, què és plegat i l'ordenació."""
         actual = self.actual()
@@ -588,6 +617,8 @@ class Outliner(QWidget):
         for i in range(self.model.rowCount()):
             if id(self._capitol_de_font(self.model.index(i, 0))) in plegats:
                 self.vista.collapse(self.filtre.mapFromSource(self.model.index(i, 0)))
+        if self.pla:
+            self.vista_pla.refes()
         if actual is not None:
             self.selecciona(*actual, columna=max(columna, 0))
         self._actualitza_resum()
@@ -623,18 +654,44 @@ class Outliner(QWidget):
                 data.setFont(font)
             self.model.appendRow(fila)
 
-    def posa_cronologia(self, activa: bool) -> None:
-        """Tria la vista: la línia temporal (la llista plana per data) o el manuscrit. Sempre en
-        el seu ordre, no el d'una columna."""
-        (self.b_temps if activa else self.b_manuscrit).setChecked(True)
+    def nom_vista(self) -> str:
+        return PLA if self.pla else TEMPS if self.cronologia else MANUSCRIT
+
+    def posa_vista(self, nom: str) -> None:
+        """Tria la vista: el Pla (targetes), el manuscrit o la línia temporal (la llista plana per
+        data). Sempre en el seu ordre, no el d'una columna."""
+        nom = nom if nom in (PLA, TEMPS) else MANUSCRIT
+        self.acaba_edicio()
+        {PLA: self.b_pla, TEMPS: self.b_temps, MANUSCRIT: self.b_manuscrit}[nom].setChecked(True)
         self.ordena(None)
-        if activa == self.cronologia:
+        if nom == self.nom_vista():
             return
         actual = self.actual()
-        self.cronologia = activa
+        self.pla, self.cronologia = nom == PLA, nom == TEMPS
+        self.b_columnes.setVisible(not self.pla)
+        self.b_escenes.setVisible(self.pla)
+        self.vistes.setCurrentWidget(self.vista_pla if self.pla else self.vista)
         self.omple(self.projecte)
         if actual is not None:
             self.selecciona(*actual)
+        if self.pla:
+            self.vista_pla.mostra_actual()
+
+    def posa_cronologia(self, activa: bool) -> None:
+        self.posa_vista(TEMPS if activa else MANUSCRIT)
+
+    def acaba_edicio(self) -> None:
+        """Desa el que s'està escrivint al Pla (abans de deixar el document, el projecte o Noto)."""
+        self.vista_pla.acaba_edicio()
+
+    def torna_focus(self) -> None:
+        """El teclat, a la llista o al Pla; no el treu del que s'hi edita ni d'un altre camp."""
+        if not self.pla:
+            self.vista.setFocus()
+            return
+        focus = QApplication.focusWidget()
+        if not self.vista_pla.editant and (focus is None or not self.isAncestorOf(focus)):
+            self.vista_pla.setFocus()
 
     def _item(self, text: str = "", propi: str | None = None, efectiu: str | None = None, ordena=None,
                editable: bool = False, heretat: bool = False) -> QStandardItem:
@@ -748,6 +805,7 @@ class Outliner(QWidget):
     # ------------------------------------------------------------ filtres i ordre
 
     def _filtra(self) -> None:
+        self.acaba_edicio()  # el que s'escriu al Pla, abans que el filtre en tregui la peça
         self.filtre.paraules = normalitza(self.cerca.text()).split()
         self.filtre.estat = self.f_estat.currentData() or TOTS
         self.filtre.pov = self.f_pov.currentData() or TOTS
@@ -755,6 +813,8 @@ class Outliner(QWidget):
         self.filtre.lloc = self.f_lloc.currentData() or TOTS
         self.filtre.refes()
         self.vista.expandAll()
+        if self.pla:
+            self.vista_pla.refes()
         self._actualitza_resum()
 
     def _capcalera_clicada(self, col: int) -> None:
@@ -934,6 +994,9 @@ class Outliner(QWidget):
 
     def edita_columna(self, columna: int) -> bool:
         """Obre l'editor de la cel·la `columna` de la fila actual (el menú del botó dret)."""
+        if self.pla:
+            return columna in (COL_TITOL, COL_SINOPSI) and self.vista_pla.edita(
+                TITOL if columna == COL_TITOL else SINOPSI)
         index = self.vista.currentIndex()
         if not index.isValid():
             return False
@@ -948,7 +1011,9 @@ class Outliner(QWidget):
         return True
 
     def edita_actual(self) -> bool:
-        """F2 a l'outliner: edita la cel·la actual (si es pot)."""
+        """F2 a l'outliner: edita la cel·la actual (si es pot); al Pla, el títol."""
+        if self.pla:
+            return self.vista_pla.edita(TITOL)
         index = self.vista.currentIndex()
         if index.isValid() and index.flags() & Qt.ItemFlag.ItemIsEditable:
             self.vista.edit(index)

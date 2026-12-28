@@ -31,6 +31,11 @@ class Sinopsi(unittest.TestCase):
         with self.assertRaises(md.ValorNoValid):
             md.posa_escena(nou, escena, "lloc", "a; b")
 
+    def test_una_fletxa_no_tanca_el_comentari(self):
+        cos = "### Una\nText\n"
+        nou = md.posa_escena(cos, analitza(cos).escenes[0], "sinopsi", "Va --> torna")
+        self.assertIn("<!-- sinopsi: Va → torna -->\n", nou)
+
     def test_formes(self):
         for escena in (False, True):
             desat = sn.per_desar(TEXT, escena)

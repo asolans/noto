@@ -308,7 +308,7 @@ Operacions de `noto/nucli/metadades.py`, que fa servir el panell de metadades.
 `noto/nucli/sinopsi.py` (2026-12-28, demanat per l'usuari). Val per a la del projecte (§3 bis), la del capítol i la de l'escena (§12).
 
 - **Al fitxer**, una sola línia (P2), amb ` ¶ ` entre paràgrafs: `sinopsi: Primer paràgraf. ¶ Segon paràgraf.` No es fa amb un bloc `|` de YAML: Fàbula només en llegiria el signe `|`, i al comentari d'una escena no hi cap. Una sinopsi escrita a mà amb `|` o `>` continua sent una clau no interpretada (§2): no es mostra ni es canvia.
-- **Al comentari d'una escena**, on `;` separa els camps, el punt i coma del text s'escriu `；` (U+FF1B, el d'amplada completa), i es mostra `;`. `-->` continua sense poder-hi ser.
+- **Al comentari d'una escena**, on `;` separa els camps, el punt i coma del text s'escriu `；` (U+FF1B, el d'amplada completa), i es mostra `;`. `-->`, que tancaria el comentari, s'escriu `→`.
 - **A la interfície**, un paràgraf per línia. Retorn en fa un de nou; els buits i els espais repetits no es desen. A la cel·la de l'outliner, que s'edita en una línia, s'hi veu el `¶`. L'editor de text ensenya el que hi ha al fitxer.
 - Les sinopsis d'abans no canvien. Res no es reescriu fins que se'n canvia el text.
 - **Fàbula** les llegeix i les conserva, i mostra els signes `¶` i `；` tal com són. *Llegit al codi el 2026-12-28 (`fabula/project.c`, `comu/yaml.c`), no provat en marxa.* Límits seus, també amb una sinopsi llarga d'un sol paràgraf (pendents a `BYOK/byok/12`, P3.10):
@@ -972,12 +972,15 @@ Regles:
 
 ## 37. El Pla del llibre
 
-*Regles del 2026-12-28, escrites abans del codi i decidides amb l'usuari. Encara no hi ha res fet, llevat de la sinopsi amb paràgrafs (§12 bis).* Una vista per planificar i, després, revisar el llibre llegint-ne les sinopsis: cada capítol amb la seva i, al costat, les escenes.
+*Regles del 2026-12-28, escrites abans del codi i decidides amb l'usuari. Fetes: la sinopsi amb paràgrafs (§12 bis) i la fase 1 (`noto/ui/pla.py`).* Una vista per planificar i, després, revisar el llibre llegint-ne les sinopsis: cada capítol amb la seva i, al costat, les escenes.
 
 - **On**: la primera posició del selector de l'outliner, *Pla | Manuscrit | Línia temporal*. La disposició és un fil vertical, que es llegeix de dalt a baix. Un tauler en columnes, només si es troba a faltar.
 - **No guarda res** (P1): els títols i les sinopsis són els dels fitxers. S'editen a la mateixa targeta, amb les operacions de §12.
 - **Peces sense text**: es pot crear un capítol o una escena només amb el títol i la sinopsi.
-- **Moure**: s'arrosseguen els capítols (§11) i les escenes, dins del capítol o a un punt concret d'un altre (§27, amb les metadades heretades fetes explícites i els enllaços reescrits), sense preguntar.
+- **Editar** (fase 1): el títol i la sinopsi, amb un camp de text sobre la targeta (`VistaPla.edita`). Es desa en sortir-ne (Esc, Tab, un clic fora, desar, canviar de vista, de document o tancar Noto) i, si no es pot, el camp es torna a obrir amb el que s'hi havia escrit. Una escena sense sinopsi diu *Sense sinopsi*: la del capítol no hi surt. Les altres metadades, al panell (F9).
+- **El títol d'una escena** (`escenes_ops.canvia_titol`): només canvia el text del `###`. Els `[[capítol#escena]]` que hi portaven no es reescriuen, com quan es canvia a l'editor.
+- **Crear** (fase 1; `FinestraPrincipal.nova_peca`): un capítol, al final o després del triat (Ctrl+N), que no s'obre a l'editor; una escena, al final del capítol o després de la triada, que com a §27 obre el capítol a l'editor (es pot desfer amb Ctrl+Z) i el desa.
+- **Moure** (fase 2; mentrestant, Alt+Maj+↑/↓): s'arrosseguen els capítols (§11) i les escenes, dins del capítol o a un punt concret d'un altre (§27, amb les metadades heretades fetes explícites i els enllaços reescrits), sense preguntar.
 - **Desfés**: el Pla recorda els seus moviments mentre el projecte és obert. Si un fitxer ha canviat després, el moviment no es desfà i s'avisa; queden les instantànies (§9).
 - **La safata**: les peces que encara no se sap on van, a la carpeta `safata/` del projecte. Un capítol hi va amb el fitxer sencer, l'`id:` i les instantànies; les escenes, a `safata/escenes-soltes.md`, cadascuna amb el seu `###`. No es compila ni es compta al manuscrit. Per a Fàbula és un grup de fitxes més (§3).
 - **Fases**: 1, la vista, editar i crear; 2, moure, la safata i desfer; 3, per revisar: color per estat, llargada, buits, filtres i exportar el resum.

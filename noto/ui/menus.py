@@ -84,7 +84,7 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
         "@plantilles", "separa_paragrafs",
     ),
     "visualitza": (
-        "outliner", "taula", "concentracio", "mode_recerca",
+        "outliner", "pla", "taula", "concentracio", "mode_recerca",
         "|",
         Submenu(N_("Panells"), "arbre", (
             "arbre", "metadades", "esquema", "|", "barra_eines", "personalitza_barra")),

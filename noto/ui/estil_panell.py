@@ -276,6 +276,7 @@ def full_d_estil(pal: QPalette, punts: float) -> str:
         QPushButton[pla="true"][tros="esquerre"] {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
         QPushButton[pla="true"][tros="dret"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0;
             border-left: none; }}
+        QPushButton[pla="true"][tros="mig"] {{ border-radius: 0; border-left: none; }}
         QPushButton[pla="true"][tros]:checked {{ background: {accent}; border-color: {accent};
             color: {text_sobre(pal.color(R.Accent)).name()}; }}
         QPushButton[pla="true"][tros]:checked:focus {{ border-color: {text_finestra.name()}; }}

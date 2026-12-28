@@ -9,6 +9,7 @@ blocs i deixa al final les línies buides del final del document.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import copy
@@ -22,6 +23,9 @@ from .enllacos import troba as troba_enllacos
 from .escenes import Escena, analitza
 from .marques import zones
 from .seccions import normalitza
+
+_RE_LINIA_ESCENA = re.compile(r"###[ \t]+(?P<titol>[^\r\n]*?)(?=(?:[ \t]+#+)?[ \t]*\r?(?:\n|\Z))")
+
 
 class NoEsPot(ValueError):
     """L'operació no es pot fer aquí; el missatge diu per què."""
@@ -92,6 +96,18 @@ def nova(text: str, pos: int, titol: str) -> Resultat:
     else:
         p = escenes[i + 1].inici if i + 1 < len(escenes) else fi
     return _insereix(text, max(p, desp), titol, desp)
+
+
+def canvia_titol(text: str, index: int, titol: str) -> str:
+    """El text amb un altre títol a l'escena `index`. La resta de la línia (els `#` de tancament
+    i el salt) i les metadades es queden com són."""
+    titol = titol_valid(titol)
+    _desp, escenes, _fi = _estructura(text)
+    if not 0 <= index < len(escenes):
+        raise NoEsPot(N_("no hi ha cap escena"))
+    inici = escenes[index].inici
+    m = _RE_LINIA_ESCENA.match(text, inici)
+    return text[:m.start("titol")] + titol + text[m.end("titol"):]
 
 
 def _inici_paragraf(text: str, pos: int, limit: int) -> int:

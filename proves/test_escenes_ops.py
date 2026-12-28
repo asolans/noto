@@ -152,6 +152,18 @@ class Uneix(unittest.TestCase):
             eo.uneix(Cap(U), Cap("---\ntitol: E\n---\n\n# E\n"))
 
 
+class CanviaTitol(unittest.TestCase):
+    def test_nomes_canvia_el_titol(self):
+        for salt in ("\n", "\r\n"):
+            text = salt.join(("---", "titol: U", "---", "", "### Una ##", "<!-- pov: Anna -->", "Text", "", "### Dues"))
+            nou = eo.canvia_titol(text, 0, " Altra  cosa ")
+            self.assertEqual(nou, text.replace("### Una ##", "### Altra cosa ##"))
+            self.assertEqual(eo.canvia_titol(text, 1, "Fi"), text.replace("### Dues", "### Fi"))
+        for index, titol in ((0, " "), (2, "x")):
+            with self.assertRaises(eo.NoEsPot):
+                eo.canvia_titol(text, index, titol)
+
+
 if __name__ == "__main__":
     unittest.main()
 

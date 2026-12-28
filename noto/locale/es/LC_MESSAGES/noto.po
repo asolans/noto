@@ -110,7 +110,7 @@ msgstr "objetivo: {} palabras"
 msgid "data límit: {}"
 msgstr "fecha límite: {}"
 
-#: noto/cli.py noto/ui/esquema.py noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/outliner.py noto/ui/versions.py
+#: noto/cli.py noto/ui/esquema.py noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/outliner.py noto/ui/pla.py noto/ui/versions.py
 #, python-brace-format
 msgid "{} paraula"
 msgid_plural "{} paraules"
@@ -801,6 +801,10 @@ msgid "cal un títol"
 msgstr "hace falta un título"
 
 #: noto/nucli/escenes_ops.py
+msgid "no hi ha cap escena"
+msgstr "no hay ninguna escena"
+
+#: noto/nucli/escenes_ops.py
 msgid "el cursor ha de ser en un paràgraf"
 msgstr "el cursor debe estar en un párrafo"
 
@@ -819,10 +823,6 @@ msgstr "no se puede dividir dentro de una lista, una cita, una tabla, el código
 #: noto/nucli/escenes_ops.py
 msgid "no es pot dividir dins del codi"
 msgstr "no se puede dividir dentro del código"
-
-#: noto/nucli/escenes_ops.py
-msgid "no hi ha cap escena"
-msgstr "no hay ninguna escena"
 
 #: noto/nucli/escenes_ops.py
 msgid "és la primera escena del capítol"
@@ -1667,7 +1667,7 @@ msgstr "&Mover"
 msgid "&Mou-los"
 msgstr "&Moverlos"
 
-#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/portar.py noto/ui/taula.py noto/ui/temes_propis.py
+#: noto/ui/carpeta_vault.py noto/ui/finestra.py noto/ui/idees.py noto/ui/pla.py noto/ui/portar.py noto/ui/taula.py noto/ui/temes_propis.py
 msgid "Cancel·la"
 msgstr "Cancelar"
 
@@ -2392,7 +2392,7 @@ msgstr "&Subir"
 msgid "A&vall"
 msgstr "&Bajar"
 
-#: noto/ui/dades_projecte.py noto/ui/idees.py noto/ui/portar.py noto/ui/projectes.py
+#: noto/ui/dades_projecte.py noto/ui/idees.py noto/ui/pla.py noto/ui/portar.py noto/ui/projectes.py
 msgid "&Títol:"
 msgstr "&Título:"
 
@@ -2416,7 +2416,7 @@ msgstr "&Objetivo:"
 msgid "Data &límit:"
 msgstr "Fecha &límite:"
 
-#: noto/ui/dades_projecte.py
+#: noto/ui/dades_projecte.py noto/ui/pla.py
 msgid "Si&nopsi:"
 msgstr "Si&nopsis:"
 
@@ -2715,7 +2715,7 @@ msgstr "(sin estado)"
 msgid "(no és a la llista)"
 msgstr "(no está en la lista)"
 
-#: noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py
+#: noto/ui/estadistiques.py noto/ui/finestra.py noto/ui/metadades.py noto/ui/pla.py
 msgid "Capítol"
 msgstr "Capítulo"
 
@@ -2941,7 +2941,7 @@ msgstr[1] "{} cosas que revisar."
 msgid "Res a revisar: les metadades de les escenes lliguen amb el text, i els llocs i les dates no es contradiuen."
 msgstr "Nada que revisar: los metadatos de las escenas coinciden con el texto, y los lugares y las fechas no se contradicen."
 
-#: noto/ui/estadistiques.py noto/ui/metadades.py
+#: noto/ui/estadistiques.py noto/ui/metadades.py noto/ui/pla.py
 msgid "Escena"
 msgstr "Escena"
 
@@ -3189,6 +3189,10 @@ msgstr "Encuentra cualquier orden o documento escribiendo una parte"
 #: noto/ui/finestra.py
 msgid "Tot el manuscrit en una taula: capítols, escenes i metadades"
 msgstr "Todo el manuscrito en una tabla: capítulos, escenas y metadatos"
+
+#: noto/ui/finestra.py
+msgid "El llibre per les sinopsis: llegir-les seguides, editar-les i crear capítols i escenes"
+msgstr "El libro por las sinopsis: leerlas seguidas, editarlas y crear capítulos y escenas"
 
 #: noto/ui/finestra.py
 msgid "Els documents que troba una consulta, amb els camps que es triïn en columnes"
@@ -3630,6 +3634,14 @@ msgstr "&Ver"
 #: noto/ui/finestra.py
 msgid "&Outliner"
 msgstr "&Outliner"
+
+#: noto/ui/finestra.py
+msgid "&Pla del llibre"
+msgstr "&Plan del libro"
+
+#: noto/ui/finestra.py
+msgid "Pla"
+msgstr "Plan"
 
 #: noto/ui/finestra.py
 msgid "Taula de &resultats"
@@ -5644,6 +5656,11 @@ msgid "La cerca és a tot el vault, no només a la carpeta «{}»."
 msgstr "La búsqueda es en todo el vault, no solo en la carpeta «{}»."
 
 #: noto/ui/finestra.py
+#, python-brace-format
+msgid "Escena nova a «{}»"
+msgstr "Escena nueva en «{}»"
+
+#: noto/ui/finestra.py
 msgid "&Estat"
 msgstr "&Estado"
 
@@ -5678,6 +5695,14 @@ msgstr "Editar la &sinopsis…"
 #: noto/ui/finestra.py
 msgid "Edita l'o&bjectiu…"
 msgstr "Editar el o&bjetivo…"
+
+#: noto/ui/finestra.py
+msgid "Edita el &títol"
+msgstr "Edita el &título"
+
+#: noto/ui/finestra.py
+msgid "Edita la &sinopsi"
+msgstr "Edita la &sinopsis"
 
 #: noto/ui/finestra.py
 msgid "El capítol és bloquejat: desbloqueja'l abans"
@@ -6416,6 +6441,14 @@ msgid "Els capítols i les escenes on surt: n'és el POV o és a la llista de pe
 msgstr "Los capítulos y las escenas donde sale: es el POV o está en la lista de personajes"
 
 #: noto/ui/outliner.py
+msgid "&Pla"
+msgstr "&Plan"
+
+#: noto/ui/outliner.py
+msgid "El llibre per les sinopsis: cada capítol amb la seva i, al costat, les escenes"
+msgstr "El libro por las sinopsis: cada capítulo con la suya y, al lado, las escenas"
+
+#: noto/ui/outliner.py
 msgid "Ma&nuscrit"
 msgstr "Ma&nuscrito"
 
@@ -6438,6 +6471,14 @@ msgstr "&Columnas"
 #: noto/ui/outliner.py
 msgid "Quines columnes es veuen, i si la sinopsi es llegeix sencera"
 msgstr "Qué columnas se ven, y si la sinopsis se lee entera"
+
+#: noto/ui/outliner.py
+msgid "&Escenes"
+msgstr "&Escenas"
+
+#: noto/ui/outliner.py
+msgid "Mostra les escenes al costat de cada capítol, o només els capítols"
+msgstr "Muestra las escenas al lado de cada capítulo, o solo los capítulos"
 
 #: noto/ui/outliner.py
 msgid "&Sinopsi sencera, en diverses línies"
@@ -6517,6 +6558,22 @@ msgstr "filtrado: se ven {} de {}"
 #: noto/ui/outliner.py
 msgid "Línia temporal"
 msgstr "Línea temporal"
+
+#: noto/ui/pla.py
+msgid "Encara sense text"
+msgstr "Aún sin texto"
+
+#: noto/ui/pla.py
+msgid "Sense sinopsi"
+msgstr "Sin sinopsis"
+
+#: noto/ui/pla.py
+msgid "Què hi passa? Retorn fa un paràgraf nou."
+msgstr "¿Qué pasa? Intro crea un párrafo nuevo."
+
+#: noto/ui/pla.py
+msgid "&Crea"
+msgstr "&Crea"
 
 #: noto/ui/portar.py
 msgid "Porta la selecció al projecte"

@@ -5530,6 +5530,191 @@ class SaltAEscenaAmbParagrafsLlargs(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class PlaDelLlibre(BaseFinestra):
+    """El Pla (§37): les mateixes files que la taula, en targetes."""
+
+    def setUp(self):
+        super().setUp()
+        from noto.ui import outliner, pla
+        from noto.ui.config import config
+        self.o, self.m = outliner, pla
+        self.f.show()
+        self.assertTrue(self.f.mostra_outliner(True))
+        self.ol = self.f.outliner
+        self.addCleanup(config().remove, "finestra/outliner_vista")
+        self.ol.posa_vista(self.o.PLA)
+        self.v = self.ol.vista_pla
+        QApplication.processEvents()
+
+    def llegeix(self, nom):
+        return self.capitol(nom).cami.read_text(encoding="utf-8")
+
+    def tria(self, nom, escena=None):
+        self.assertTrue(self.ol.selecciona(self.capitol(nom), escena))
+
+    def escriu(self, text):
+        self.v._editor.selectAll()
+        self.v._editor.insertPlainText(text) if hasattr(self.v._editor, "insertPlainText") else self.v._editor.setText(text)
+
+    def tecla(self, tecla, mod=Qt.KeyboardModifier.NoModifier):
+        QTest.keyClick(self.v._editor or self.v, tecla, mod)
+
+    def test_mostra_capitols_i_escenes(self):
+        self.assertTrue(self.v.isVisible())
+        self.assertFalse(self.ol.vista.isVisible())
+        self.assertFalse(self.ol.b_columnes.isVisible())
+        lorem = [p for p in self.v.peces if p.capitol is self.capitol("10-lorem-ipsum.md")]
+        self.assertEqual([p.escena for p in lorem], [None, 0, 1])
+        self.assertEqual(lorem[2].sinopsi, "Una escena sense pov propi")
+        self.assertEqual(lorem[1].sinopsi, "")  # la del capítol no s'hereta
+        self.assertTrue(lorem[0].marc.contains(lorem[1].marc))
+        self.ol.b_escenes.setChecked(False)
+        self.assertTrue(all(p.escena is None for p in self.v.peces))
+        self.assertEqual(len(self.v.peces), len(self.f.projecte.capitols))
+
+    def test_edita_la_sinopsi_i_tab_passa_a_la_seguent(self):
+        self.tria("10-lorem-ipsum.md")
+        self.tecla(Qt.Key.Key_Return)
+        self.assertTrue(self.v.editant)
+        self.escriu("Primer; paràgraf.\nSegon.")
+        self.tecla(Qt.Key.Key_Tab)
+        self.assertIn("\nsinopsi: Primer; paràgraf. ¶ Segon.\n", self.llegeix("10-lorem-ipsum.md"))
+        self.assertTrue(self.v.editant)  # ja és a la de la primera escena
+        self.assertEqual(self.ol.actual()[1], 0)
+        self.escriu("Una; dues")
+        self.tecla(Qt.Key.Key_Escape)
+        self.assertFalse(self.v.editant)
+        self.assertTrue(self.f.outliner_visible())  # Esc no ha sortit de l'outliner
+        self.assertIn("sinopsi: Una； dues", self.llegeix("10-lorem-ipsum.md"))
+        self.assertEqual(self.v.actual().sinopsi, "Una; dues")
+
+    def test_un_capitol_que_no_es_obert(self):
+        obert = self.f.element
+        self.tria("30-consectetur.md")
+        self.v.edita(self.m.SINOPSI)
+        self.escriu("Nova")
+        self.v.acaba_edicio()
+        self.assertIn("sinopsi: Nova\n", self.llegeix("30-consectetur.md"))
+        self.assertIs(self.f.element, obert)
+
+    def test_el_que_s_escriu_no_es_perd(self):
+        for surt in (lambda: self.f.mostra_outliner(False), lambda: self.ol.posa_vista(self.o.MANUSCRIT), self.f.desa,
+                     self.f.deixa_document, lambda: self.ol.cerca.setText("dolor sit")):
+            with self.subTest(surt=surt):
+                self.f.mostra_outliner(True)
+                self.ol.cerca.clear()
+                self.ol.posa_vista(self.o.PLA)
+                self.tria("30-consectetur.md")
+                self.v.edita(self.m.SINOPSI)
+                text = f"Escrit {id(surt)}"
+                self.escriu(text)
+                surt()
+                self.assertFalse(self.v.editant)
+                self.assertIn(f"sinopsi: {text}\n", self.llegeix("30-consectetur.md"))
+
+    def test_si_no_es_pot_desar_el_text_es_queda(self):
+        self.tria("30-consectetur.md")
+        self.v.edita(self.m.SINOPSI)
+        self.escriu("Molta feina")
+        with mock.patch("noto.nucli.metadades.aplica", side_effect=OSError("disc ple")):
+            self.v.acaba_edicio()
+        self.assertTrue(self.v.editant)
+        self.assertEqual(self.v._editor.toPlainText(), "Molta feina")
+        self.v.acaba_edicio()
+        self.assertIn("sinopsi: Molta feina\n", self.llegeix("30-consectetur.md"))
+
+    def test_refer_la_vista_no_tanca_el_camp(self):
+        self.tria("30-consectetur.md")
+        self.v.edita(self.m.SINOPSI)
+        self.escriu("A mitges")
+        self.ol.omple(self.f.projecte)
+        self.assertTrue(self.v.editant)
+        self.assertEqual(self.v._editor.toPlainText(), "A mitges")
+
+    def test_titols(self):
+        self.tria("10-lorem-ipsum.md", 1)
+        self.f.canvia_titol()  # F2
+        self.escriu("Nou títol")
+        self.tecla(Qt.Key.Key_Return)  # i passa a la sinopsi
+        self.assertIn("### Nou títol\n<!-- personatges:", self.llegeix("10-lorem-ipsum.md"))
+        self.assertEqual(self.v._editat[1], self.m.SINOPSI)
+        self.v.acaba_edicio()
+        self.tria("30-consectetur.md")
+        self.f.canvia_titol()
+        self.escriu("Rebatejat")
+        self.v.acaba_edicio()
+        self.assertIn("Rebatejat", [c.titol for c in self.f.projecte.capitols])
+
+    def test_escena_nova(self):
+        self.f.demana_peca = lambda _t: ("La clau", "No entra; han canviat\nel pany.")
+        self.ol.nova_peca.emit(self.capitol("10-lorem-ipsum.md"), None)
+        c = self.capitol("10-lorem-ipsum.md")
+        self.assertEqual([e.titol for e in c.escenes][-1], "La clau")
+        self.assertIn("### La clau\n<!-- sinopsi: No entra； han canviat ¶ el pany. -->\n", self.llegeix("10-lorem-ipsum.md"))
+        self.assertTrue(self.f.pla_visible())
+        self.assertEqual(self.v.actual().titol, "La clau")
+        self.tria("10-lorem-ipsum.md", 0)
+        self.f.demana_peca = lambda _t: ("Entremig", "")
+        self.assertTrue(self.f.escena_nova())
+        self.assertEqual(self.capitol("10-lorem-ipsum.md").escenes[1].titol, "Entremig")
+        self.assertEqual(self.ol.actual()[1], 1)
+
+    def test_capitol_nou(self):
+        self.f.demana_peca = lambda _t: ("Al mig", "Primer.\nSegon.")
+        self.tria("10-lorem-ipsum.md")
+        obert = self.f.element
+        nou = self.f.nou_capitol()
+        self.assertEqual(self.f.projecte.capitols[2], nou)
+        self.assertIn("sinopsi: Primer. ¶ Segon.\n", nou.cami.read_text(encoding="utf-8"))
+        self.assertIs(self.f.element, obert)
+        self.assertTrue(self.f.pla_visible())
+        self.assertEqual(self.v.actual().titol, "Al mig")
+        self.ol.nova_peca.emit(None, None)
+        self.assertEqual(self.f.projecte.capitols[-1].titol, "Al mig")
+        self.f.demana_peca = lambda _t: None
+        n = len(self.f.projecte.capitols)
+        self.assertIsNone(self.f.nou_capitol())
+        self.assertEqual(len(self.f.projecte.capitols), n)
+
+    def test_un_capitol_bloquejat_no_s_edita(self):
+        self.f._canvi_outliner(self.capitol("30-consectetur.md"), None, "tancat", True)
+        self.tria("30-consectetur.md")
+        self.assertFalse(self.v.edita(self.m.SINOPSI))
+        self.assertTrue(self.v.actual().r_nova.isNull())
+
+    def test_teclat_i_ratoli(self):
+        self.tria("10-lorem-ipsum.md")
+        self.tecla(Qt.Key.Key_Down)
+        self.assertEqual(self.ol.actual()[1], 0)
+        self.tecla(Qt.Key.Key_Left)
+        self.assertIsNone(self.ol.actual()[1])
+        self.tecla(Qt.Key.Key_End)
+        self.assertIs(self.v.actual(), self.v.peces[-1])
+        self.tria("10-lorem-ipsum.md", 0)
+        self.v.mostra_actual()
+        punt = self.v.actual().r_sinopsi.center()
+        punt.setY(punt.y() - self.v.verticalScrollBar().value())
+        QTest.mouseClick(self.v.viewport(), Qt.MouseButton.LeftButton, pos=punt)
+        self.assertTrue(self.v.editant)  # una de buida, amb un clic
+        self.v.acaba_edicio()
+        menu = self.f.menu_outliner()
+        noms = [a.text().replace("&", "") for a in menu.actions()]
+        self.assertIn("Edita la sinopsi", noms)
+        self.assertFalse(any("POV" in n for n in noms))
+        self.v.grab()
+
+    def test_l_accio_i_la_composicio(self):
+        self.f.mostra_pla()
+        self.assertFalse(self.f.outliner_visible())
+        self.f.mostra_pla()
+        self.assertTrue(self.f.pla_visible())
+        d = self.f._composicio_d_ara()
+        self.assertEqual(d["outliner"], "pla")
+        self.ol.posa_vista(self.o.TEMPS)
+        self.f._restaura_vista(d)
+        self.assertTrue(self.f.pla_visible())
+
+
 class MenuOutliner(OutlinerUI):
     """El menú del botó dret, els suggeriments i el focus després d'editar."""
 

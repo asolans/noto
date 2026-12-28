@@ -33,6 +33,7 @@ def en_una_linia(valor: str | None, escena: bool = False) -> str:
 
 
 def per_desar(valor: str | None, escena: bool = False) -> str:
-    """La forma del fitxer. La d'un valor que ja la té és la mateixa."""
+    """La forma del fitxer. La d'un valor que ja la té és la mateixa. `-->` tancaria el comentari
+    d'una escena: hi va `→`."""
     text = en_una_linia(valor, escena)
-    return text.replace(";", PUNT_I_COMA) if escena else text
+    return text.replace(";", PUNT_I_COMA).replace("-->", "→") if escena else text

@@ -647,6 +647,25 @@ Des de la línia d'ordres surt separada per tabuladors, per obrir-la amb un full
 noto taula --vault ~/Recerca data llocs persones -c "tipus=fet" -o data > fets.tsv
 ```
 
+## Pla del llibre
+
+*Visualitza → Pla del llibre* (Ctrl+Alt+Maj+P) mostra el llibre per les sinopsis: cada capítol
+amb la seva i, al costat, les escenes. Llegint-les de dalt a baix, es té el resum del llibre.
+El botó *Escenes* les amaga i deixa només els capítols. És una vista de l'outliner, com
+*Manuscrit* i *Línia temporal*, amb els mateixos filtres.
+
+- **Editar**: doble clic al títol o a la sinopsi (si és buida, amb un clic n'hi ha prou). Amb
+  el teclat, Retorn edita la sinopsi i F2, el títol. Escrivint, Retorn fa un paràgraf nou, Tab
+  passa a la sinopsi següent i Esc acaba. Tot es desa sol.
+- **Crear**: *+ Capítol* i *+ Escena* demanen el títol i, si es vol, la sinopsi, sense sortir
+  del Pla. Ctrl+N posa el capítol nou després del triat.
+- **Moure's**: ↑ i ↓ passen d'una peça a l'altra, ← torna al capítol i → va a la primera escena.
+  Ctrl+Retorn, o un doble clic fora del text, obre la peça a l'editor.
+- **Reordenar**: Alt+Maj+↑ i ↓ mouen la peça triada, com a tot arreu.
+
+Les altres metadades són al panell (F9). Si canvies el títol d'una escena, els enllaços
+`[[capítol#escena]]` que hi portaven no canvien.
+
 ## Outliner
 
 *Visualitza → Outliner* (Ctrl+Maj+L) mostra el manuscrit en una taula, un capítol o una
