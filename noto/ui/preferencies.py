@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 
 from .. import i18n
 from ..i18n import _
-from ..nucli import pi
+from ..nucli import copia_correu, pi
 from ..nucli.cerca_web import CERCADORS_PER_DEFECTE
 from . import barra, temes
 from .config import config
@@ -92,6 +92,13 @@ class Preferencies:
     # BYOK (mode esclau, §29)
     pi_adreca: str = pi.ADRECA  # el nom o l'adreça IP de la Pi a la xarxa local
     pi_usuari: str = pi.USUARI
+    # Còpia de seguretat per correu (§36): es canvien al seu diàleg. La contrasenya, al clauer.
+    correu_destinatari: str = ""
+    correu_remitent: str = ""
+    correu_servidor: str = ""
+    correu_port: int = copia_correu.PORTS[copia_correu.TLS]
+    correu_seguretat: str = copia_correu.TLS
+    correu_usuari: str = ""  # buit: l'adreça del remitent
     # Dreceres que l'usuari ha canviat: identificador de l'acció → tecles en format
     # portable, separades per «; » («Ctrl+Shift+M»). Buit: cap drecera.
     dreceres: dict[str, str] = field(default_factory=dict)
@@ -127,12 +134,18 @@ class Preferencies:
         "cercadors": "recerca/cercadors",
         "pi_adreca": "byok/adreca",
         "pi_usuari": "byok/usuari",
+        "correu_destinatari": "correu/destinatari",
+        "correu_remitent": "correu/remitent",
+        "correu_servidor": "correu/servidor",
+        "correu_port": "correu/port",
+        "correu_seguretat": "correu/seguretat",
+        "correu_usuari": "correu/usuari",
         "dreceres": "dreceres",  # un grup sencer, no una clau
     }
 
     # Límits dels valors numèrics: el que en surt es retalla.
     LIMITS = {"espai_paragrafs": (0, 200), "font_mida": (0, MIDA_MAXIMA), "columna": (40, 200), "autodesat_s": (1, 60),
-              "mida_interficie": (0, MIDA_INTERFICIE_MAXIMA)}
+              "mida_interficie": (0, MIDA_INTERFICIE_MAXIMA), "correu_port": (1, 65535)}
 
     @classmethod
     def llegeix(cls) -> "Preferencies":
@@ -181,12 +194,22 @@ class Preferencies:
             p.tema = cls.tema
         if p.barra_estil not in barra.ESTILS:
             p.barra_estil = cls.barra_estil
+        if p.correu_seguretat not in copia_correu.SEGURETATS:
+            p.correu_seguretat = cls.correu_seguretat
         return p
 
     def idioma_per_defecte(self) -> str:
         """L'idioma del corrector i dels projectes nous quan no en diuen cap: el triat o, si no
         se n'ha triat cap, el de la interfície (P12)."""
         return self.idioma or i18n.idioma()
+
+    def compte_correu(self) -> copia_correu.Compte:
+        return copia_correu.Compte(self.correu_destinatari, self.correu_remitent, self.correu_servidor,
+                                   self.correu_port, self.correu_seguretat, self.correu_usuari)
+
+    def posa_compte_correu(self, c: copia_correu.Compte) -> None:
+        self.correu_destinatari, self.correu_remitent, self.correu_servidor = c.destinatari, c.remitent, c.servidor
+        self.correu_port, self.correu_seguretat, self.correu_usuari = c.port, c.seguretat, c.usuari
 
     def desa(self) -> None:
         cfg = config()
@@ -447,6 +470,7 @@ class DialegPreferencies(QDialog):
         disposicio = QVBoxLayout(self)
         disposicio.addWidget(pestanyes)
         disposicio.addWidget(botons)
+        self._inicials = prefs
         self._mostra(prefs)
         if vista_previa is not None:
             for senyal in (
@@ -582,4 +606,6 @@ class DialegPreferencies(QDialog):
             pi_adreca=self.pi_adreca.text().strip() or pi.ADRECA,
             pi_usuari=self.pi_usuari.text().strip(),
             dreceres=self._dreceres(self._mostrades),
+            # No surten en aquest diàleg: ni «Restaura els valors per defecte» no els ha d'esborrar.
+            **{c: getattr(self._inicials, c) for c in Preferencies.CLAUS if c.startswith("correu_")},
         )

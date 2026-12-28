@@ -38,6 +38,7 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
         "|",
         "desa", "tanca_document",
         Submenu(N_("Versions"), "historic", ("instantania", "versions", "|", "retira_conflicte")),
+        Submenu(N_("Còpia per correu"), "envia_copia_correu", ("envia_copia_correu", "|", "configura_correu")),
         "|",
         "exporta_document", "compila",
         Submenu(N_("Pi (mode esclau)"), "envia_pi", ("envia_pi", "recupera_pi", "cancella_pi", "|", "ves_al_cedit", "|", "aparella_pi")),

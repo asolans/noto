@@ -30,7 +30,7 @@ SEPARADOR, EMPENY = "|", ">"
 BARRA_PER_DEFECTE = (
     "arbre", "|", "enrere", "endavant", "|", "nou_capitol", "nova_fitxa", "nova_idea", "|",
     "cerca", "cerca_projecte", "paleta", "|", "outliner", "concentracio", "consulta", "|",
-    "desa_composicio", "restaura_composicio", "|",
+    "desa_composicio", "restaura_composicio", "|", "envia_copia_correu", "|",
     "maquina_escriure", "enfocament", "|", "corrector", "tria_idioma", "|", "taula", "tasques",
     ">", "metadades",
 )

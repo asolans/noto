@@ -25,10 +25,10 @@ class DialegEspera(QDialog):
 
     acabat = Signal()  # des del fil
 
-    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+    def __init__(self, text: str, parent: QWidget | None = None, titol: str | None = None) -> None:
         super().__init__(parent)
         self.setModal(True)
-        self.setWindowTitle(_("Pi de BYOK"))
+        self.setWindowTitle(titol or _("Pi de BYOK"))
         etiqueta = QLabel(text)
         etiqueta.setWordWrap(True)
         barra = QProgressBar(textVisible=False)
@@ -46,9 +46,10 @@ class DialegEspera(QDialog):
         """Ni Esc ni la creu el tanquen: el que s'ha demanat a la Pi encara és en marxa."""
 
 
-def espera_la_pi(parent: QWidget | None, text: str, fes: Callable):
+def espera_la_pi(parent: QWidget | None, text: str, fes: Callable, titol: str | None = None):
     """Fa `fes()` en un fil i en torna el resultat (o llança el que hagi llançat). Mentrestant la
-    finestra respon a l'escriptori i es repinta. `fes` no pot tocar cap giny."""
+    finestra respon a l'escriptori i es repinta. `fes` no pot tocar cap giny. També el fa servir la
+    còpia per correu, amb el seu `titol`."""
     resultat, error = [], []
     dialeg: DialegEspera | None = None
     pany = threading.Lock()
@@ -68,7 +69,7 @@ def espera_la_pi(parent: QWidget | None, text: str, fes: Callable):
     fil.start()
     if not fet.wait(ESPERA_SENSE_DIALEG_S):
         bucle = QEventLoop()
-        nou = DialegEspera(text, parent)
+        nou = DialegEspera(text, parent, titol)
         nou.acabat.connect(bucle.quit)  # del fil a la interfície: arriba dins del bucle
         with pany:
             dialeg = nou

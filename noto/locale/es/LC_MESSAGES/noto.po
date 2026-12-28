@@ -628,6 +628,112 @@ msgstr "No se puede ordenar así: «{}»"
 msgid "No es pot agrupar així: «{}»"
 msgstr "No se puede agrupar así: «{}»"
 
+#: noto/nucli/copia_correu.py noto/nucli/gestio.py
+#, python-brace-format
+msgid "{} no és un projecte"
+msgstr "{} no es un proyecto"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid "Còpia de seguretat de «{}» ({})"
+msgstr "Copia de seguridad de «{}» ({})"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid "Còpia de seguretat del projecte «{}», feta amb Noto {}."
+msgstr "Copia de seguridad del proyecto «{}», hecha con Noto {}."
+
+#: noto/nucli/copia_correu.py
+msgid "Per recuperar-la, descomprimeix el fitxer adjunt i obre la carpeta amb Noto."
+msgstr "Para recuperarla, descomprime el archivo adjunto y abre la carpeta con Noto."
+
+#: noto/nucli/copia_correu.py
+msgid "No hi ha les instantànies ni la paperera, perquè el missatge hauria estat massa gran."
+msgstr "No incluye las instantáneas ni la papelera, porque el mensaje habría sido demasiado grande."
+
+#: noto/nucli/copia_correu.py
+msgid "No s'hi han pogut incloure:"
+msgstr "No se han podido incluir:"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid ""
+"El servidor no ha acceptat l'usuari o la contrasenya.\n"
+"\n"
+"{}"
+msgstr ""
+"El servidor no ha aceptado el usuario o la contraseña.\n"
+"\n"
+"{}"
+
+#: noto/nucli/copia_correu.py
+msgid "L'usuari o la contrasenya tenen caràcters que no es poden enviar (accents, ç…)."
+msgstr "El usuario o la contraseña tienen caracteres que no se pueden enviar (acentos, ñ…)."
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid ""
+"El servidor no accepta l'adreça {}.\n"
+"\n"
+"{}"
+msgstr ""
+"El servidor no acepta la dirección {}.\n"
+"\n"
+"{}"
+
+#: noto/nucli/copia_correu.py
+msgid "El servidor no admet una connexió xifrada amb contrasenya en aquest port. Revisa el port i la seguretat."
+msgstr "El servidor no admite una conexión cifrada con contraseña en este puerto. Revisa el puerto y la seguridad."
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid ""
+"El servidor diu que el missatge és massa gran.\n"
+"\n"
+"{}"
+msgstr ""
+"El servidor dice que el mensaje es demasiado grande.\n"
+"\n"
+"{}"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid ""
+"El servidor no ha acceptat el missatge.\n"
+"\n"
+"{}"
+msgstr ""
+"El servidor no ha aceptado el mensaje.\n"
+"\n"
+"{}"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid ""
+"No es pot comprovar que el servidor {} sigui el que diu: el certificat no és vàlid.\n"
+"\n"
+"{}"
+msgstr ""
+"No se puede comprobar que el servidor {} sea el que dice: el certificado no es válido.\n"
+"\n"
+"{}"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid "No es troba el servidor {}. Hi ha connexió a Internet?"
+msgstr "No se encuentra el servidor {}. ¿Hay conexión a Internet?"
+
+#: noto/nucli/copia_correu.py
+#, python-brace-format
+msgid ""
+"S'ha tallat la connexió amb {} (port {}), o no s'hi ha pogut arribar. Revisa la connexió, el port i la seguretat.\n"
+"\n"
+"{}"
+msgstr ""
+"Se ha cortado la conexión con {} (puerto {}), o no se ha podido conectar. Revisa la conexión, el puerto y la seguridad.\n"
+"\n"
+"{}"
+
 #: noto/nucli/corrector.py
 msgid "no s'ha trobat la biblioteca de Hunspell"
 msgstr "no se ha encontrado la biblioteca de Hunspell"
@@ -804,11 +910,6 @@ msgstr "ya no está"
 #: noto/nucli/fitxer.py
 msgid "ha canviat al disc des que es va llegir"
 msgstr "ha cambiado en el disco desde que se leyó"
-
-#: noto/nucli/gestio.py
-#, python-brace-format
-msgid "{} no és un projecte"
-msgstr "{} no es un proyecto"
 
 #: noto/nucli/gestio.py
 msgid "la còpia no pot anar dins del mateix projecte"
@@ -2191,6 +2292,70 @@ msgstr "{} (ya no está en el disco)"
 msgid "{} (no és UTF-8)"
 msgstr "{} (no es UTF-8)"
 
+#: noto/ui/correu.py noto/ui/finestra.py
+msgid "Còpia de seguretat per correu"
+msgstr "Copia de seguridad por correo"
+
+#: noto/ui/correu.py
+msgid "El projecte sencer s'envia comprimit en un fitxer adjunt, amb el teu compte de correu. El correu el pot llegir qui tingui accés a la bústia."
+msgstr "El proyecto entero se envía comprimido en un archivo adjunto, con tu cuenta de correo. El correo lo puede leer quien tenga acceso al buzón."
+
+#: noto/ui/correu.py
+msgid "Recorda-la al clauer del sistema"
+msgstr "Recordarla en el llavero del sistema"
+
+#: noto/ui/correu.py
+msgid "El mateix que l'adreça"
+msgstr "El mismo que la dirección"
+
+#: noto/ui/correu.py
+msgid "&Envia la còpia a:"
+msgstr "&Enviar la copia a:"
+
+#: noto/ui/correu.py
+msgid "&La teva adreça:"
+msgstr "&Tu dirección:"
+
+#: noto/ui/correu.py
+msgid "&Contrasenya:"
+msgstr "&Contraseña:"
+
+#: noto/ui/correu.py
+msgid "&Servidor de sortida (SMTP):"
+msgstr "&Servidor de salida (SMTP):"
+
+#: noto/ui/correu.py
+msgid "Se&guretat:"
+msgstr "Se&guridad:"
+
+#: noto/ui/correu.py
+msgid "&Port:"
+msgstr "&Puerto:"
+
+#: noto/ui/correu.py
+msgid "&Usuari:"
+msgstr "&Usuario:"
+
+#: noto/ui/correu.py
+msgid "&Desa i envia"
+msgstr "Guar&dar y enviar"
+
+#: noto/ui/correu.py noto/ui/dades_projecte.py noto/ui/finestra.py
+msgid "&Desa"
+msgstr "&Guardar"
+
+#: noto/ui/correu.py
+msgid "Desada"
+msgstr "Guardada"
+
+#: noto/ui/correu.py
+msgid "Google no accepta la contrasenya de sempre: cal una contrasenya d'aplicació, que es crea a myaccount.google.com/apppasswords amb la verificació en dos passos activada."
+msgstr "Google no acepta la contraseña de siempre: hace falta una contraseña de aplicación, que se crea en myaccount.google.com/apppasswords con la verificación en dos pasos activada."
+
+#: noto/ui/correu.py
+msgid "El servidor i el port els diu l'ajuda del teu correu. Alguns serveis demanen una contrasenya d'aplicació, i d'altres (Outlook.com) no admeten programes que envien amb contrasenya."
+msgstr "El servidor y el puerto los dice la ayuda de tu correo. Algunos servicios piden una contraseña de aplicación, y otros (Outlook.com) no admiten programas que envían con contraseña."
+
 #: noto/ui/dades_projecte.py
 msgid "Dades del projecte"
 msgstr "Datos del proyecto"
@@ -2266,10 +2431,6 @@ msgstr "&Estados:"
 #: noto/ui/dades_projecte.py
 msgid "Canviar el nom d'un estat (doble clic o F2) el canvia també als capítols, a les fitxes i a les escenes que el fan servir. Treure'n un de la llista no toca cap fitxer."
 msgstr "Cambiar el nombre de un estado (doble clic o F2) lo cambia también en los capítulos, las fichas y las escenas que lo usan. Quitar uno de la lista no toca ningún archivo."
-
-#: noto/ui/dades_projecte.py noto/ui/finestra.py
-msgid "&Desa"
-msgstr "&Guardar"
 
 #: noto/ui/dades_projecte.py
 msgid "estat nou"
@@ -2949,6 +3110,10 @@ msgstr "Tabla y tareas"
 msgid "Tasques"
 msgstr "Tareas"
 
+#: noto/ui/finestra.py noto/ui/menus.py
+msgid "Còpia per correu"
+msgstr "Copia por correo"
+
 #: noto/ui/finestra.py noto/ui/menus.py noto/ui/preferencies.py
 msgid "Escriptura"
 msgstr "Escritura"
@@ -2968,6 +3133,10 @@ msgstr "Guarda cómo lo tienes ahora (los documentos, dónde estás, los paneles
 #: noto/ui/finestra.py
 msgid "Torna a la darrera composició que has fet servir; la fletxa obre la llista per triar-ne una altra"
 msgstr "Vuelve a la última composición que has usado; la flecha abre la lista para elegir otra"
+
+#: noto/ui/finestra.py
+msgid "Envia tot el projecte, comprimit, a la teva adreça de correu"
+msgstr "Envía todo el proyecto, comprimido, a tu dirección de correo"
 
 #: noto/ui/finestra.py
 msgid "Activa o desactiva la correcció ortogràfica mentre s'escriu"
@@ -3128,6 +3297,14 @@ msgstr "Proyecto fa&vorito"
 #: noto/ui/finestra.py
 msgid "Desa el projecte &com…"
 msgstr "Guardar el proyecto &como…"
+
+#: noto/ui/finestra.py
+msgid "&Envia una còpia del projecte per correu"
+msgstr "&Enviar una copia del proyecto por correo"
+
+#: noto/ui/finestra.py
+msgid "&Configura el correu…"
+msgstr "&Configurar el correo…"
 
 #: noto/ui/finestra.py
 msgid "&Tanca el projecte"
@@ -4396,6 +4573,83 @@ msgstr "No se ha podido copiar el proyecto"
 #, python-brace-format
 msgid "S'ha desat una còpia del projecte a {}"
 msgstr "Se ha guardado una copia del proyecto en {}"
+
+#: noto/ui/finestra.py
+msgid "S'està desant la contrasenya al clauer del sistema…"
+msgstr "Guardando la contraseña en el llavero del sistema…"
+
+#: noto/ui/finestra.py
+msgid "No s'ha pogut desar la contrasenya al clauer del sistema. Noto la recordarà només fins que el tanquis."
+msgstr "No se ha podido guardar la contraseña en el llavero del sistema. Noto la recordará solo hasta que lo cierres."
+
+#: noto/ui/finestra.py
+msgid "S'està llegint la contrasenya del clauer del sistema…"
+msgstr "Leyendo la contraseña del llavero del sistema…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La còpia sencera fa {}, massa per a un correu. Sense les versions anteriors dels documents ni la paperera, sí que hi cap. Vols enviar-la sense?"
+msgstr "La copia entera ocupa {}, demasiado para un correo. Sin las versiones anteriores de los documentos ni la papelera, sí que cabe. ¿Quieres enviarla sin ellas?"
+
+#: noto/ui/finestra.py
+msgid "Surt"
+msgstr "Salir"
+
+#: noto/ui/finestra.py
+msgid "Encara s'està enviant la còpia de seguretat per correu. Si surts ara, potser no arribarà. Vols sortir igualment?"
+msgstr "Todavía se está enviando la copia de seguridad por correo. Si sales ahora, puede que no llegue. ¿Quieres salir igualmente?"
+
+#: noto/ui/finestra.py
+msgid "S'està comprimint el projecte…"
+msgstr "Comprimiendo el proyecto…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"No s'ha pogut fer la còpia del projecte:\n"
+"\n"
+"{}"
+msgstr ""
+"No se ha podido hacer la copia del proyecto:\n"
+"\n"
+"{}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "La còpia no cap en un correu: fa {}, i {} sense les versions anteriors ni la paperera. El màxim és d'uns {}."
+msgstr "La copia no cabe en un correo: ocupa {}, y {} sin las versiones anteriores ni la papelera. El máximo es de unos {}."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'està enviant la còpia de «{}» a {} ({})…"
+msgstr "Enviando la copia de «{}» a {} ({})…"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "S'ha enviat la còpia de seguretat a {} ({})"
+msgstr "Se ha enviado la copia de seguridad a {} ({})"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"La còpia s'ha enviat, però no s'hi ha pogut incloure:\n"
+"\n"
+"{}"
+msgstr ""
+"La copia se ha enviado, pero no se ha podido incluir:\n"
+"\n"
+"{}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid ""
+"No s'ha pogut enviar la còpia de seguretat.\n"
+"\n"
+"{}"
+msgstr ""
+"No se ha podido enviar la copia de seguridad.\n"
+"\n"
+"{}"
 
 #: noto/ui/finestra.py
 #, python-brace-format
@@ -5903,10 +6157,6 @@ msgstr "sin guardar"
 #: noto/ui/finestra.py
 msgid "desat"
 msgstr "guardado"
-
-#: noto/ui/finestra.py
-msgid "Surt"
-msgstr "Salir"
 
 #: noto/ui/finestra.py
 msgid "No s'ha pogut desar el document. Vols sortir igualment i perdre els canvis?"

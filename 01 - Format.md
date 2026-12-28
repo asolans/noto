@@ -945,3 +945,14 @@ Regles:
 - **Fora del projecte** queden la llista de projectes recents i preferits i les darreres carpetes utilitzades (`noto.ini`), el text de recuperació, el document cedit a la Pi i les cessions cancel·lades (`posicions.json`; §29) i, si cal, el vault d'aquest ordinador.
 - **Les dades d'abans** (fins a la 0.25.0, a `posicions.json` i `vaults.json`, per camí del projecte): en obrir un projecte s'hi passen, es comprova que són al disc i llavors es treuen d'allà. Si el projecte ja tenia `noto.json`, mana, i de les composicions, consultes i taules s'hi afegeixen les que falten; una de diferent amb el mateix nom (d'un altre ordinador que comparteix el projecte), amb un número al darrere (`Encàrrecs 2`). Les posicions d'un vault es treuen quan cap projecte que existeix no en depèn. Les de carpetes que ja no hi són no es toquen.
 - **Fàbula** no els llegeix. En sincronitzar un projecte, copia `noto.json` com qualsevol altre fitxer i no copia `.noto/`, que comença per punt (`fabula/sync.c`, `scan_paths`).
+
+## 36. Còpia de seguretat per correu
+
+`noto/nucli/copia_correu.py`, `noto/nucli/clauer.py` i `noto/ui/correu.py` (2026-12-28; P11). Només quan es prem el botó o l'ordre.
+
+- **Què hi va**: la carpeta del projecte sencera, també el que comença amb punt (`.versions/`, `.paperera/`, `.fabula/`, `.noto/`), en un `.zip` amb una sola carpeta a dins, la del projecte. El vault, només si és a dins. Abans es desa el document obert, com en deixar-lo. El projecte no es toca, i el `.zip` no es queda al disc.
+- **Nom**: `<slug del títol>-AAAAMMDD-HHMM.zip`.
+- **Enllaços simbòlics**: d'un fitxer, hi va el contingut; una carpeta enllaçada o un enllaç trencat no hi van, i es diu al missatge i en acabar. Un fitxer que no es pot llegir fa fallar tota la còpia.
+- **Mida**: el missatge ja codificat, 25 MB com a màxim (uns 18 MB de `.zip`). Si no hi cap, es proposa fer-la sense `.versions/` ni `.paperera/`, i el missatge ho diu; si tampoc no hi cap, no s'envia.
+- **Enviament**: SMTP amb TLS (port 465) o STARTTLS (587), sempre amb el certificat comprovat i mai sense xifrar. Al servidor no se li diu el nom de l'ordinador.
+- **Compte**: a `noto.ini`, `[correu]` (`destinatari`, `remitent`, `servidor`, `port`, `seguretat`, `usuari`), comú a tots els projectes. La **contrasenya**, al clauer del sistema (`libsecret` a Linux, el Gestor de credencials a Windows); si no n'hi ha o no es vol, només a la memòria, fins que es tanca Noto.

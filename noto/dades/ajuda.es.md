@@ -1069,6 +1069,26 @@ antes del primer guardado de cada documento se guarda la versión anterior en `.
 Mientras sigues escribiendo en él, se guarda otra como mucho cada hora. Si abres el proyecto con
 Fàbula, de los documentos que abras en ella solo deja las 20 más nuevas; el resto van a `.paperera/`.
 
+### Copia de seguridad por correo
+
+El botón del sobre (también en *Archivo → Copia por correo*) envía el proyecto entero, comprimido
+en un archivo `.zip`, a la dirección que hayas elegido. Antes guarda el documento abierto. Se envía
+en segundo plano, y en la barra de estado se dice cuándo ha salido. Para recuperar una copia,
+descomprímela y abre la carpeta.
+
+La primera vez pregunta a quién se envía y con qué cuenta: tu dirección, la contraseña y el
+servidor de salida (con Gmail, iCloud y Yahoo se rellena solo). Se cambia en *Configurar el correo…*.
+
+- **Gmail** no acepta la contraseña de siempre: hace falta una *contraseña de aplicación*, que se
+  crea en `myaccount.google.com/apppasswords` con la verificación en dos pasos activada.
+  Outlook.com no admite programas que envían con contraseña.
+- La contraseña se guarda en el llavero del sistema, nunca en un archivo de Noto. Si no hay
+  ninguno, o si desmarcas la casilla, Noto la recuerda solo hasta que lo cierras.
+- El vault de investigación no se incluye si está en otra carpeta.
+- Caben unos 18 MB. Si el proyecto ocupa más, se puede enviar sin las versiones anteriores ni la
+  papelera, si así cabe.
+- La conexión va cifrada, pero el archivo no: lo puede abrir quien tenga acceso al buzón.
+
 ## Escribir en la Pi de BYOK
 
 Con la Pi de BYOK en la misma red, *Archivo → Pi → Enviar a la Pi (modo esclavo)* lleva allí el

@@ -68,6 +68,24 @@ def deixa_anar_les_tecles() -> None:
         giny.deleteLater()
 
 
+class ClauerFals:
+    """El clauer del sistema (`noto/nucli/clauer.py`), a la memòria."""
+
+    def __init__(self, funciona=True):
+        self.funciona, self.desades = funciona, {}
+
+    def desa(self, compte, contrasenya):
+        if self.funciona:
+            self.desades[compte] = contrasenya
+        return self.funciona
+
+    def llegeix(self, compte):
+        return self.desades.get(compte)
+
+    def esborra(self, compte):
+        self.desades.pop(compte, None)
+
+
 class BaseFinestra(AmbCopia):
     @classmethod
     def setUpClass(cls):
@@ -116,6 +134,10 @@ class BaseFinestra(AmbCopia):
                 raise OSError("no hi és")
             return self.de_la_xarxa[url]
         self.f.imatges_xarxa.llegeix = llegeix
+        # Ni el clauer del sistema ni cap servidor de correu de debò.
+        self.f.clauer = ClauerFals()
+        self.correus: list = []
+        self.f.envia_correu = lambda compte, contrasenya, m: self.correus.append((compte, contrasenya, m))
         # Mai la paperera de debò de l'usuari: sense, va a .trash/ del vault.
         self.f.paperera_del_sistema = lambda cami: False
         self.assertTrue(self.f.obre_projecte(self.projecte))
@@ -1616,9 +1638,9 @@ class GestioDelProjecte(BaseFinestra):
         self.assertIn("F8", self.f.accions["arbre"].toolTip())
         grups = [[b.objectName()[6:] for b in m.findChildren(QToolButton)] for m in self.f._grups_barra]
         self.assertEqual(grups, [["arbre"], ["enrere", "endavant"], ["nou_capitol", "nova_fitxa", "nova_idea"], ["cerca", "cerca_projecte", "paleta"],
-                                 ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"],
+                                 ["outliner", "concentracio", "consulta"], ["desa_composicio", "restaura_composicio"], ["envia_copia_correu"],
                              ["maquina_escriure", "enfocament"], ["corrector", "tria_idioma"], ["taula", "tasques"], ["metadades"]])
-        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:7], ["Navega", "Crea", "Troba", "Vista", "Composició", "Escriptura"])
+        self.assertEqual([m.toolTip() for m in self.f._grups_barra][1:8], ["Navega", "Crea", "Troba", "Vista", "Composició", "Còpia per correu", "Escriptura"])
         self.f.accions["concentracio"].trigger()
         self.assertFalse(self.f.barra.isVisible())
         self.f.accions["concentracio"].trigger()
@@ -6375,6 +6397,208 @@ class BaseVault(BaseFinestra):
 
 
 @unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+class CopiaPerCorreu(BaseFinestra):
+    """El botó del sobre: tot el projecte, a l'adreça configurada (§36)."""
+
+    def setUp(self):
+        from noto.nucli import copia_correu as cc
+        super().setUp()
+        self.cc = cc
+        self.compte = cc.Compte("copia@exemple.cat", "jo@exemple.cat", "smtp.exemple.cat", 465)
+        self.avisos, self.demanats = [], []
+        self.f.avisa_correu = self.avisos.append
+        self.resposta = (self.compte, "clau", True)
+        self.f.demana_correu = lambda *a: self.demanats.append(a) or self.resposta
+        self.addCleanup(self.oblida)
+
+    def oblida(self):
+        """La configuració és comuna a tota la classe."""
+        prefs = self.f.prefs
+        prefs.posa_compte_correu(self.cc.Compte("", "", "", 465))
+        prefs.desa()
+
+    def configura(self):
+        self.f.prefs.posa_compte_correu(self.compte)
+        self.f.clauer.desades[self.compte.clau] = "clau"
+
+    def espera(self):
+        fi = time.monotonic() + 10
+        while self.f._enviament is not None and time.monotonic() < fi:
+            self.app.processEvents()
+            time.sleep(0.005)
+        self.assertIsNone(self.f._enviament)
+
+    def adjunt(self, i=-1):
+        import io
+        import zipfile
+        a, = self.correus[i][2].iter_attachments()
+        return zipfile.ZipFile(io.BytesIO(a.get_content()))
+
+    def test_la_primera_vegada_demana_el_compte_i_despres_no(self):
+        self.assertTrue(self.f.envia_copia_correu())
+        self.espera()
+        self.assertEqual(self.demanats, [(self.cc.Compte("", "", "", 465), False, True)])
+        self.assertEqual(self.f.clauer.desades, {self.compte.clau: "clau"})
+        self.assertEqual(self.correus[0][:2], (self.compte, "clau"))
+        self.assertIn("copia@exemple.cat", self.f.statusBar().currentMessage())
+        self.assertTrue(self.f.a_envia_copia.isEnabled())
+        self.f.a_envia_copia.trigger()
+        self.espera()
+        self.assertEqual((len(self.demanats), len(self.correus), self.avisos), (1, 2, []))
+        self.assertIsNone(self.adjunt().testzip())
+
+    def test_la_contrasenya_no_va_a_cap_fitxer(self):
+        self.resposta = (self.compte, "MoltSecreta", True)
+        self.f.envia_copia_correu()
+        self.espera()
+        from noto.ui.config import carpeta_config
+        for arrel in (carpeta_config(), self.projecte):
+            for p in arrel.rglob("*"):
+                if p.is_file():
+                    self.assertNotIn(b"MoltSecreta", p.read_bytes(), p)
+        from noto.ui.preferencies import Preferencies
+        self.assertEqual(Preferencies.llegeix().compte_correu(), self.compte)
+
+    def test_hi_va_el_que_s_acaba_d_escriure(self):
+        self.configura()
+        self.f.obre_element(self.f.projecte.capitols[0])
+        self.f.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.f.editor.insertPlainText("Acabat d'escriure")
+        self.f.envia_copia_correu()
+        self.espera()
+        z = self.adjunt()
+        self.assertTrue(any(b"Acabat d'escriure" in z.read(n) for n in z.namelist() if n.endswith(".md")))
+
+    def test_cancel_lar_no_envia_res(self):
+        self.resposta = None
+        self.assertFalse(self.f.envia_copia_correu())
+        self.assertEqual((self.correus, self.f._enviament), ([], None))
+
+    def test_sense_clauer_es_recorda_nomes_la_sessio(self):
+        self.f.clauer = ClauerFals(funciona=False)
+        self.f.envia_copia_correu()
+        self.espera()
+        self.assertEqual(len(self.avisos), 1)
+        self.f.envia_copia_correu()
+        self.espera()
+        self.assertEqual((len(self.demanats), len(self.correus)), (1, 2))
+
+    def test_sense_recordar_la_treu_del_clauer(self):
+        self.configura()
+        self.resposta = (self.compte, "nova", False)
+        self.assertTrue(self.f.configura_correu())
+        self.assertEqual(self.f.clauer.desades, {})
+        self.f.envia_copia_correu()
+        self.espera()
+        self.assertEqual(self.correus[0][1], "nova")
+
+    def test_canviar_de_compte_treu_la_contrasenya_d_abans(self):
+        self.configura()
+        nou = self.cc.Compte("copia@exemple.cat", "altre@exemple.cat", "smtp.exemple.cat", 465)
+        self.resposta = (nou, "altra", True)
+        self.f.configura_correu()
+        self.assertEqual(self.f.clauer.desades, {nou.clau: "altra"})
+
+    def test_contrasenya_rebutjada_es_torna_a_demanar(self):
+        self.configura()
+        self.resposta = (self.compte, "bona", True)
+        fetes = []
+
+        def envia(compte, contrasenya, m):
+            fetes.append(contrasenya)
+            if contrasenya != "bona":
+                raise self.cc.ErrorCorreu("no", credencials=True)
+        self.f.envia_correu = envia
+        self.f.envia_copia_correu()
+        self.espera()
+        self.assertEqual(fetes, ["clau", "bona"])
+        self.assertEqual(self.demanats, [(self.compte, False, True)])
+        self.assertEqual(len(self.avisos), 1)
+
+    def test_un_error_s_avisa_i_es_pot_tornar_a_provar(self):
+        self.configura()
+
+        def envia(*a):
+            raise RuntimeError("inesperat")
+        self.f.envia_correu = envia
+        self.f.envia_copia_correu()
+        self.espera()
+        self.assertIn("inesperat", self.avisos[0])
+        self.assertEqual(self.demanats, [])
+        self.assertTrue(self.f.a_envia_copia.isEnabled())
+
+    def test_massa_gran(self):
+        self.configura()
+        (self.projecte / ".versions").mkdir(exist_ok=True)
+        (self.projecte / ".versions" / "gros").write_bytes(os.urandom(200_000))
+        preguntes = []
+        self.f.pregunta_sense_historia = lambda mida: preguntes.append(mida) or len(preguntes) > 1
+        with mock.patch.object(self.cc, "MIDA_MAXIMA", 200_000):
+            self.assertFalse(self.f.envia_copia_correu())
+            self.assertTrue(self.f.envia_copia_correu())
+            self.espera()
+            self.assertFalse([n for n in self.adjunt().namelist() if "/.versions/" in n])
+            self.assertEqual((len(preguntes), self.avisos), (2, []))
+            (self.projecte / "gros").write_bytes(os.urandom(200_000))
+            self.assertFalse(self.f.envia_copia_correu())
+        self.assertEqual((len(preguntes), len(self.avisos), len(self.correus)), (2, 1, 1))
+
+    def test_sortir_mentre_s_envia_pregunta(self):
+        import threading
+        self.configura()
+        pas = threading.Event()
+        self.addCleanup(pas.set)
+        self.f.envia_correu = lambda *a: pas.wait(10)
+        respostes = []
+        self.f.pregunta_surt_enviant = lambda: respostes.append(1) or False
+        self.f.envia_copia_correu()
+        self.assertFalse(self.f.a_envia_copia.isEnabled())
+        self.assertFalse(self.f.envia_copia_correu())  # només un alhora
+        self.assertFalse(self.f.close())
+        self.assertEqual(respostes, [1])
+        pas.set()
+        self.espera()
+
+    def test_preferencies_no_esborra_el_compte(self):
+        from noto.ui.preferencies import DialegPreferencies, Preferencies
+        self.configura()
+        d = DialegPreferencies(self.f.prefs, self.f.editor.font_per_defecte, self.f)
+        d._mostra(Preferencies())  # Restaura els valors per defecte
+        self.assertEqual(d.valors().compte_correu(), self.compte)
+
+    def test_dialeg(self):
+        from PySide6.QtWidgets import QDialogButtonBox
+        from noto.ui.correu import DialegCorreu
+        d = DialegCorreu(self.cc.Compte("", "", "", 465), False, True, self.f)
+        ok = d.botons.button(QDialogButtonBox.StandardButton.Ok)
+        self.assertFalse(ok.isEnabled())
+        d.destinatari.setText("copia@exemple.cat")
+        d.remitent.setText("jo@gmail.com")
+        self.assertEqual((d.servidor.text(), d.port.value()), ("smtp.gmail.com", 465))
+        self.assertIn("apppasswords", d.nota.text())
+        self.assertFalse(ok.isEnabled())  # hi falta la contrasenya
+        d.contrasenya.setText("x")
+        self.assertTrue(ok.isEnabled())
+        d.remitent.setText("jo@exemple.cat")
+        self.assertEqual(d.servidor.text(), "")
+        d.servidor.setText("smtp.exemple.cat")
+        d.seguretat.setCurrentIndex(d.seguretat.findData(self.cc.STARTTLS))
+        self.assertEqual(d.port.value(), 587)
+        d.remitent.setText("jo@gmail.com")  # el que ha escrit l'usuari es queda
+        self.assertEqual(d.servidor.text(), "smtp.exemple.cat")
+
+    def test_dialeg_amb_la_contrasenya_desada(self):
+        from PySide6.QtWidgets import QDialogButtonBox
+        from noto.ui.correu import DialegCorreu
+        d = DialegCorreu(self.compte, True, False, self.f)
+        ok = d.botons.button(QDialogButtonBox.StandardButton.Ok)
+        self.assertTrue(ok.isEnabled())
+        self.assertEqual(d.valors(), (self.compte, None, True))
+        d.usuari.setText("un-altre")  # la desada és d'un altre compte
+        self.assertFalse(ok.isEnabled())
+
+
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
 class ModeRecerca(BaseVault):
     """Visualitza → Mode recerca: amaga la part literària, i prou."""
 
@@ -6383,9 +6607,9 @@ class ModeRecerca(BaseVault):
         "ajuda amaga_format amaga_titols amplia_lletra aparella_pi arbre barra_eines cancella_pi "
         "canvia_titol carpetes cerca cerca_anterior cerca_projecte cerca_seguent cita_a_la_nota "
         "concentracio consulta consulta_a_sota consulta_costat consulta_dalt_baix consulta_document "
-        "consulta_endavant consulta_enrere consulta_lectura corrector cursiva dades_projecte desa "
+        "configura_correu consulta_endavant consulta_enrere consulta_lectura corrector cursiva dades_projecte desa "
         "desa_composicio desa_composicio_com desa_projecte_com desplega_tot edita_temes endavant enfocament enllac_a_la_nota "
-        "enrere envia_pi esquema etiquetes exporta_document fons_grafic idioma_corrector instantania "
+        "enrere envia_copia_correu envia_pi esquema etiquetes exporta_document fons_grafic idioma_corrector instantania "
         "llegeix_document llista_marques maquina_escriure maquina_mode marca_anterior marca_dubte "
         "marca_nota marca_seguent marca_todo mencions metadades mida_original mode_recerca "
         "mostra_imatges mou_paragraf_amunt mou_paragraf_avall negreta nota_peu nou_projecte nou_vault "

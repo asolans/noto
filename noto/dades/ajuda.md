@@ -1044,6 +1044,25 @@ cada document se'n guarda la versió anterior a `.versions/`. Mentre hi continue
 guarda una altra com a molt cada hora. Si obres el projecte amb Fàbula, dels documents que hi obris
 només en deixa les 20 més noves; la resta van a `.paperera/`.
 
+### Còpia de seguretat per correu
+
+El botó del sobre (també a *Fitxer → Còpia per correu*) envia el projecte sencer, comprimit en un
+fitxer `.zip`, a l'adreça que hagis triat. Abans desa el document obert. S'envia en segon pla, i a
+la barra d'estat es diu quan ha sortit. Per recuperar una còpia, descomprimeix-la i obre la carpeta.
+
+La primera vegada demana a qui s'envia i amb quin compte: la teva adreça, la contrasenya i el
+servidor de sortida (amb Gmail, iCloud i Yahoo s'omple sol). Es canvia a *Configura el correu…*.
+
+- **Gmail** no accepta la contrasenya de sempre: cal una *contrasenya d'aplicació*, que es crea a
+  `myaccount.google.com/apppasswords` amb la verificació en dos passos activada. Outlook.com no
+  admet programes que envien amb contrasenya.
+- La contrasenya es desa al clauer del sistema, mai en un fitxer de Noto. Si no n'hi ha cap, o si
+  desmarques la casella, Noto la recorda només fins que el tanques.
+- El vault de recerca no hi va si és en una altra carpeta.
+- Hi caben uns 18 MB. Si el projecte n'ocupa més, es pot enviar sense les versions anteriors ni la
+  paperera, si així hi cap.
+- La connexió va xifrada, però el fitxer no: el pot obrir qui tingui accés a la bústia.
+
 ## Escriure a la Pi de BYOK
 
 Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Pi → Envia a la Pi (mode esclau)* hi porta el

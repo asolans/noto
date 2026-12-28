@@ -229,7 +229,7 @@ Architecture: amd64
 Maintainer: $responsable
 Installed-Size: $mida
 Depends: $depen
-Recommends: hunspell-ca, hunspell-es, pandoc
+Recommends: hunspell-ca, hunspell-es, pandoc, libsecret-1-0
 Section: editors
 Priority: optional
 Homepage: https://github.com/asolans/noto

@@ -77,7 +77,7 @@ from ..nucli import valors as vals
 from ..nucli import taula as tl
 from ..nucli import temes_propis as tp
 from ..nucli import imatges as nucli_imatges
-from ..nucli import idees, pi, portar, seccions
+from ..nucli import clauer, copia_correu, idees, pi, portar, seccions
 from ..nucli.preparat import Preparats
 from ..nucli.cerca import Cercador, Opcions as OpcionsCerca
 from ..nucli.capcalera import ClauNoInterpretada
@@ -134,6 +134,7 @@ from .temes_propis import DialegTemes
 from .tira_taula import TiraTaula
 from .paleta import Entrada, Paleta
 from .pdf import pdf_de_html
+from .correu import DialegCorreu, Enviament
 from .pi import LliuramentPi, espera_la_pi
 from .desades import buida_menu, demana_nom, omple_arbre
 from .posicions import Composicio, Posicions
@@ -233,6 +234,7 @@ TEMES_BARRA = {
     "arbre": N_("Lateral esquerre"), "enrere": N_("Navega"), "endavant": N_("Navega"), "nou_capitol": N_("Crea"), "nova_fitxa": N_("Crea"), "nova_idea": N_("Crea"),
     "cerca": N_("Troba"), "cerca_projecte": N_("Troba"), "paleta": N_("Troba"), "outliner": N_("Vista"), "taula": N_("Taula i tasques"), "tasques": N_("Tasques"), "concentracio": N_("Vista"), "consulta": N_("Vista"),
     "desa_composicio": N_("Composició"), "restaura_composicio": N_("Composició"),
+    "envia_copia_correu": N_("Còpia per correu"),
     "maquina_escriure": N_("Escriptura"), "enfocament": N_("Escriptura"),
     "corrector": N_("Llengua"), "tria_idioma": N_("Llengua"), "metadades": N_("Lateral dret"),
 }
@@ -249,6 +251,7 @@ CONSELLS_BARRA = {
                          "composició que has fet servir"),
     "restaura_composicio": N_("Torna a la darrera composició que has fet servir; la fletxa obre la llista per "
                              "triar-ne una altra"),
+    "envia_copia_correu": N_("Envia tot el projecte, comprimit, a la teva adreça de correu"),
     "corrector": N_("Activa o desactiva la correcció ortogràfica mentre s'escriu"),
     "tria_idioma": N_("Tria la llengua del corrector, per al document obert o per a tot el projecte"),
     "arbre": N_("Mostra o amaga el lateral esquerre, amb els capítols i les fitxes"),
@@ -342,6 +345,11 @@ class FinestraPrincipal(QMainWindow):
         # Les imatges `![](https://…)`, llegides de la xarxa amb les imatges visibles i guardades
         # només a la memòria (§6 bis, P11): en arribar, es pinten totes juntes (`_t_imatges`).
         self.imatges_xarxa = ImatgesXarxa(self)
+        # Còpia per correu: el que parla amb el sistema i amb la xarxa, que les proves substitueixen.
+        self.clauer = clauer
+        self.envia_correu = copia_correu.envia
+        self._contrasenyes_correu: dict[str, str] = {}  # les d'aquesta sessió, per compte
+        self._enviament: Enviament | None = None
         self._arribades: set[str] = set()
         self._t_imatges = QTimer(self, singleShot=True, interval=ESPERA_IMATGES_MS)
         self._t_imatges.timeout.connect(self._pinta_arribades)
@@ -766,6 +774,9 @@ class FinestraPrincipal(QMainWindow):
         self.a_preferit.setEnabled(False)
         self.a_desa_com = accio("desa_projecte_com", _("Desa el projecte &com…"), [S.SaveAs, "Ctrl+Shift+S"],
                                 self.desa_projecte_com)
+        self.a_envia_copia = accio("envia_copia_correu", _("&Envia una còpia del projecte per correu"), [],
+                                   lambda: self.envia_copia_correu())
+        accio("configura_correu", _("&Configura el correu…"), [], lambda: self.configura_correu())
         self.a_tanca_projecte = accio("tanca_projecte", _("&Tanca el projecte"), ["Ctrl+Shift+W"],
                                       self.tanca_projecte)
         accio("desa", _("&Desa"), [S.Save], lambda: self.desa())
@@ -942,7 +953,7 @@ class FinestraPrincipal(QMainWindow):
         self.m_plantilles = QMenu(_("Edita la &plantilla"), self)
         self.m_plantilles.setEnabled(False)
         self.m_plantilles.aboutToShow.connect(self._omple_menu_plantilles)
-        self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_tanca_projecte, self.a_tanca_document]
+        self.accions_projecte += [self.a_compila, self.a_desa_com, self.a_envia_copia, self.a_tanca_projecte, self.a_tanca_document]
         for a in self.accions_projecte:
             a.setEnabled(False)
 
@@ -4965,6 +4976,151 @@ class FinestraPrincipal(QMainWindow):
             return False
         self.statusBar().showMessage(_("S'ha desat una còpia del projecte a {}").format(arrel), 8000)
         return True
+
+    # ------------------------------------------------------------ còpia per correu (§36)
+
+    def configura_correu(self, per_enviar: bool = False, rebutjada: bool = False) -> bool:
+        """Fitxer → Còpia per correu → Configura el correu…: l'adreça i el compte. La contrasenya va al
+        clauer del sistema o, si no es vol o no es pot, es recorda només fins que es tanca Noto."""
+        abans = self.prefs.compte_correu()
+        # Si el servidor l'ha `rebutjada`, la desada no serveix: se n'ha d'escriure una altra.
+        te = not rebutjada and abans.complet() and self._contrasenya_correu(abans) is not None
+        valors = self.demana_correu(abans, te, per_enviar)
+        if valors is None:
+            return False
+        compte, contrasenya, recorda = valors
+        self.prefs.posa_compte_correu(compte)
+        self.prefs.desa()
+
+        def al_clauer() -> bool:
+            if abans.complet() and abans.clau != compte.clau:
+                self.clauer.esborra(abans.clau)
+            if not recorda:
+                self.clauer.esborra(compte.clau)
+            elif contrasenya is not None:
+                return self.clauer.desa(compte.clau, contrasenya)
+            return True
+
+        if abans.clau != compte.clau:
+            self._contrasenyes_correu.pop(abans.clau, None)
+        if contrasenya is not None:
+            self._contrasenyes_correu[compte.clau] = contrasenya
+        if not self._espera_correu(_("S'està desant la contrasenya al clauer del sistema…"), al_clauer):
+            self.avisa_correu(_("No s'ha pogut desar la contrasenya al clauer del sistema. "
+                                "Noto la recordarà només fins que el tanquis."))
+        return True
+
+    def _espera_correu(self, text: str, fes):
+        return espera_la_pi(self, text, fes, titol=_("Còpia de seguretat per correu"))
+
+    def _contrasenya_correu(self, compte: copia_correu.Compte) -> str | None:
+        """La d'aquesta sessió o la del clauer, que el sistema pot demanar d'obrir."""
+        if compte.clau not in self._contrasenyes_correu:
+            trobada = self._espera_correu(_("S'està llegint la contrasenya del clauer del sistema…"),
+                                          lambda: self.clauer.llegeix(compte.clau))
+            if not trobada:
+                return None
+            self._contrasenyes_correu[compte.clau] = trobada
+        return self._contrasenyes_correu[compte.clau]
+
+    def demana_correu(self, compte: copia_correu.Compte, te_contrasenya: bool,
+                      per_enviar: bool) -> tuple[copia_correu.Compte, str | None, bool] | None:
+        dialeg = DialegCorreu(compte, te_contrasenya, per_enviar, self)
+        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+
+    def avisa_correu(self, text: str) -> None:
+        QMessageBox.warning(self, _("Còpia de seguretat per correu"), text)
+
+    def pregunta_sense_historia(self, mida: str) -> bool:
+        """La còpia sencera no cap en un correu, però sense les instantànies ni la paperera, sí."""
+        resposta = QMessageBox.question(
+            self, _("Còpia de seguretat per correu"),
+            _("La còpia sencera fa {}, massa per a un correu. Sense les versions anteriors dels documents "
+              "ni la paperera, sí que hi cap. Vols enviar-la sense?").format(mida))
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def pregunta_surt_enviant(self) -> bool:
+        resposta = QMessageBox.question(
+            self, _("Surt"),
+            _("Encara s'està enviant la còpia de seguretat per correu. Si surts ara, potser no arribarà. "
+              "Vols sortir igualment?"))
+        return resposta == QMessageBox.StandardButton.Yes
+
+    def envia_copia_correu(self) -> bool:
+        """El botó del sobre: desa el document, comprimeix el projecte i l'envia a l'adreça configurada.
+        La primera vegada demana el compte. Surt en segon pla; torna si ha començat a enviar-se."""
+        if self.projecte is None or self._enviament is not None:
+            return False
+        compte = self.prefs.compte_correu()
+        contrasenya = self._contrasenya_correu(compte) if compte.complet() else None
+        if contrasenya is None:
+            if not self.configura_correu(per_enviar=True):
+                return False
+            compte = self.prefs.compte_correu()
+            contrasenya = self._contrasenya_correu(compte)
+            if contrasenya is None:
+                return False
+        if not self.deixa_document():
+            return False
+        arrel, titol = self.projecte.arrel, self.projecte.titol
+
+        def fes():
+            with tempfile.TemporaryDirectory(prefix="noto-copia-") as t:
+                sencera = copia_correu.fes_copia(arrel, titol, Path(t))
+                if copia_correu.hi_cap(sencera):
+                    return sencera, None
+                return sencera, copia_correu.fes_copia(arrel, titol, Path(t), historia=False)
+
+        try:
+            copia, sense = self._espera_correu(_("S'està comprimint el projecte…"), fes)
+        except (OSError, ValueError) as e:
+            self.avisa_correu(_("No s'ha pogut fer la còpia del projecte:\n\n{}").format(e))
+            return False
+        if sense is not None:
+            mida = copia_correu.mida_visible
+            if not copia_correu.hi_cap(sense):
+                self.avisa_correu(_(
+                    "La còpia no cap en un correu: fa {}, i {} sense les versions anteriors ni la paperera. "
+                    "El màxim és d'uns {}.").format(mida(copia.mida), mida(sense.mida),
+                                                   mida(copia_correu.MIDA_MAXIMA * 57 // 78)))
+                return False
+            if not self.pregunta_sense_historia(mida(copia.mida)):
+                return False
+            copia = sense
+        m = copia_correu.missatge(compte, titol, copia, historia=sense is None)
+        envia = self.envia_correu
+        self._enviament = Enviament(lambda: envia(compte, contrasenya, m), compte.destinatari,
+                                    copia_correu.mida_visible(copia.mida), self)
+        self._enviament.clau, self._enviament.omesos = compte.clau, copia.omesos
+        self._enviament.acabat.connect(self._correu_acabat)
+        self.a_envia_copia.setEnabled(False)
+        self.statusBar().showMessage(
+            _("S'està enviant la còpia de «{}» a {} ({})…").format(titol, compte.destinatari, self._enviament.mida))
+        self._enviament.comenca()
+        return True
+
+    def _correu_acabat(self, enviament: Enviament, error) -> None:
+        if enviament is not self._enviament:
+            return
+        self._enviament = None
+        enviament.deleteLater()
+        if self._tancada:
+            return
+        self.a_envia_copia.setEnabled(self.projecte is not None)
+        if error is None:
+            self.statusBar().showMessage(
+                _("S'ha enviat la còpia de seguretat a {} ({})").format(enviament.destinatari, enviament.mida), 10000)
+            if enviament.omesos:
+                self.avisa_correu(_("La còpia s'ha enviat, però no s'hi ha pogut incloure:\n\n{}").format(
+                    "\n".join(enviament.omesos[:20])))
+            return
+        self.statusBar().clearMessage()
+        self.avisa_correu(_("No s'ha pogut enviar la còpia de seguretat.\n\n{}").format(error))
+        if error.credencials:
+            # La desada no val: es torna a demanar, i el botó del diàleg la torna a enviar.
+            self._contrasenyes_correu.pop(enviament.clau, None)
+            if self.projecte is not None and self.configura_correu(per_enviar=True, rebutjada=True):
+                self.envia_copia_correu()
 
     def tanca_document(self) -> bool:
         """Fitxer → Tanca el document: desa (o pregunta) i deixa l'editor buit, amb el projecte obert.
@@ -9920,6 +10076,9 @@ class FinestraPrincipal(QMainWindow):
             self.l_estat.setText(_("sense desar") if modificat else _("desat"))
 
     def closeEvent(self, event) -> None:
+        if self._enviament is not None and not self.pregunta_surt_enviant():
+            event.ignore()
+            return
         self.imatges_xarxa.tanca()
         self._recorda_posicio()
         self._recorda_consulta()
