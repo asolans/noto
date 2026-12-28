@@ -1,8 +1,8 @@
-"""Mode esclau: el document actiu s'escriu a la Pi de BYOK (`01 - Format.md`, §29).
+"""Mode esclau: el document actiu s'escriu a la Raspberry Pi (`01 - Format.md`, §29).
 
 És l'única connexió de xarxa de Noto, i només quan l'usuari la demana (P11, excepció
 del 2026-12-13). Tot passa per SSH, amb l'ordre `ssh` de l'ordinador i les seves claus:
-la imatge de BYOK ja porta la de l'usuari a `root`. A la Pi no cal res més que una
+la imatge de la Raspberry Pi ja porta la de l'usuari a `root`. A la Pi no cal res més que una
 shell de busybox (`cat`, `cmp`, `cp`, `mv`, `sleep`) i, per obrir el document
 amb Phileas, l'script `esclau` de la imatge.
 
@@ -42,7 +42,7 @@ from ..i18n import _
 
 CARPETA = "/data/noto"
 USUARI = "root"
-ADRECA = "pi1b"  # el nom que la imatge de BYOK dona per DHCP
+ADRECA = "pi1b"  # el nom que la imatge de la Raspberry Pi dona per DHCP
 ESPERA_S = 20  # el que pot trigar, com a molt, enviar o recollir (la Pi 1B és lenta)
 
 
@@ -92,7 +92,7 @@ def ordre_ssh(adreca: str, usuari: str = USUARI, *, flatpak: bool = False, de_pr
     esperant). accept-new: la primera vegada s'accepta la clau de la Pi; si després
     canvia (una targeta nova), ssh s'hi nega i ho diu.
 
-    `de_prova`: per mirar si a l'adreça hi ha una BYOK (`cerca`), sense apuntar la clau de cap
+    `de_prova`: per mirar si a l'adreça hi ha una Raspberry Pi (`cerca`), sense apuntar la clau de cap
     aparell a `known_hosts` (el router també pot tenir dropbear)."""
     if de_prova:
         nul = "NUL" if sys.platform == "win32" else "/dev/null"
@@ -216,7 +216,7 @@ def cancella(base: list[str], carpeta: str, nom: str) -> None:
 # ------------------------------------------------------------ trobar la Pi a la xarxa
 
 ORDRE_VERSIO = "cat /etc/byok-version"  # «BYOK Phileas 2.12.1 (…)»
-SERVIDOR = b"dropbear"  # el servidor SSH de la imatge de BYOK
+SERVIDOR = b"dropbear"  # el servidor SSH de la imatge de la Raspberry Pi
 ESPERA_PORT_S = 0.6
 
 
@@ -262,8 +262,8 @@ def candidats(prefixos: Iterable[str], port: int = 22, amfitrions: Iterable[int]
     return [a for a, r in zip(adreces, respostes) if r and r.startswith(b"SSH-") and SERVIDOR in r.lower()]
 
 
-def es_byok(base: list[str]) -> bool:
-    """Si l'ordre ssh `base` entra en una BYOK (`/etc/byok-version`)."""
+def es_raspberry_pi(base: list[str]) -> bool:
+    """Si l'ordre ssh `base` entra en una Raspberry Pi (`/etc/byok-version`)."""
     try:
         return executa(base, ORDRE_VERSIO, espera_s=10).startswith(b"BYOK")
     except ErrorPi:
@@ -272,11 +272,11 @@ def es_byok(base: list[str]) -> bool:
 
 def cerca(ordre_per: Callable[[str], list[str]], prefixos: Iterable[str] | None = None,
           **opcions) -> str | None:
-    """L'adreça de la primera BYOK de la xarxa local on entra l'ssh, o None.
+    """L'adreça de la primera Raspberry Pi de la xarxa local on entra l'ssh, o None.
 
     `ordre_per(adreca)` és l'ordre ssh per a aquella adreça (`ordre_ssh(…, de_prova=True)`)."""
     for adreca in candidats(xarxes_locals() if prefixos is None else prefixos, **opcions):
-        if es_byok(ordre_per(adreca)):
+        if es_raspberry_pi(ordre_per(adreca)):
             return adreca
     return None
 
@@ -407,7 +407,7 @@ def aparella(adreca: str, codi: str, clau: str, port: int = PORT_APARELLA, esper
             s.settimeout(espera_s)
             f = s.makefile("rwb")
             if not f.readline().startswith(SALUTACIO):
-                raise ErrorAparella(_("A {} no hi ha cap Pi de BYOK esperant per aparellar-se.").format(adreca))
+                raise ErrorAparella(_("A {} no hi ha cap Raspberry Pi esperant per aparellar-se.").format(adreca))
             f.write(f"{PETICIO}\n{normalitza_codi(codi)}\n{clau}\n".encode("utf-8"))
             f.flush()
             resposta = f.readline().decode("utf-8", "replace").strip()
@@ -433,7 +433,7 @@ def troba_i_aparella(codi: str, clau: str, preferida: str | None = None, port: i
     else:
         trobades = aparellants(prefixos, port)
         if not trobades:
-            raise ErrorAparella(_("No s'ha trobat cap Pi de BYOK esperant per aparellar-se a la xarxa local. "
+            raise ErrorAparella(_("No s'ha trobat cap Raspberry Pi esperant per aparellar-se a la xarxa local. "
                                   "A la Pi, tria «aparella» al menú BYOK de Phileas; la Pi i l'ordinador "
                                   "han de ser a la mateixa xarxa."))
         adreca = trobades[0]

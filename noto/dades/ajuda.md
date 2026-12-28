@@ -1105,9 +1105,9 @@ compte es canvien a *Edita → Preferències → Correu*, on també es tria si e
   paperera, si així hi cap.
 - La connexió va xifrada, però el fitxer no: el pot obrir qui tingui accés a la bústia.
 
-## Escriure a la Pi de BYOK
+## Escriure a la Raspberry Pi
 
-Amb la Pi de BYOK a la mateixa xarxa, *Fitxer → Pi → Envia a la Pi (mode esclau)* hi porta el
+Amb la Raspberry Pi a la mateixa xarxa, *Fitxer → Pi → Envia a la Pi (mode esclau)* hi porta el
 document obert. A la Pi, tria *esclau* al menú BYOK de Phileas: el document s'hi obre sol.
 Mentre hi és, el document està **cedit**: a Noto no es pot canviar, ni moure, ni retirar, i
 porta una icona a l'arbre, a l'outliner i a la barra d'estat («Cedit a la Pi»).
@@ -1139,7 +1139,7 @@ Res del que s'escriu a la Pi no es perd: si hi ha una versió que no ha arribat 
 s'hi envia res al damunt, i es desa al costat com una còpia en conflicte.
 
 La connexió és per SSH, amb les claus de l'ordinador. Si Noto no troba la Pi a l'adreça de
-*Preferències → BYOK* (per defecte, `pi1b`), la busca a la xarxa local i se'n desa l'adreça.
+*Preferències → Raspberry Pi* (per defecte, `pi1b`), la busca a la xarxa local i se'n desa l'adreça.
 També s'hi pot posar a mà la IP que mostra la Pi en el mode esclau.
 
 **Aparellar un ordinador.** La Pi només deixa entrar els ordinadors aparellats, i cada

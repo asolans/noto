@@ -27,7 +27,7 @@ finish-args:
   # Botó dret de l'arbre → Mostra al gestor de fitxers: el gestor de l'ordinador,
   # amb el fitxer seleccionat (`noto/ui/gestor_fitxers.py`). Sense, només s'obre la carpeta.
   - --talk-name=org.freedesktop.FileManager1
-  # Xarxa: només per buscar la Pi de BYOK a la xarxa local quan no s'hi arriba (mode
+  # Xarxa: només per buscar la Raspberry Pi a la xarxa local quan no s'hi arriba (mode
   # esclau, §29; P11, excepció del 2026-12-13). També per a les imatges de la
   # xarxa (2026-12-18) i la còpia per correu (2026-12-28), quan l'usuari ho demana. La
   # contrasenya del correu va al portal de secrets, que no necessita cap permís.

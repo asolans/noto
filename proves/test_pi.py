@@ -1,4 +1,4 @@
-"""Mode esclau: el document actiu s'escriu a la Pi de BYOK (`01 - Format.md`, §29).
+"""Mode esclau: el document actiu s'escriu a la Raspberry Pi (`01 - Format.md`, §29).
 
 Les ordres remotes s'executen amb `sh -c` en una carpeta temporal, que fa de Pi."""
 
@@ -180,16 +180,16 @@ class CercaLaPi(unittest.TestCase):
                 servidor.tanca()
 
     @unittest.skipUnless(SH and os.name == "posix", "cal una shell POSIX")
-    def test_es_byok_i_cerca(self):
-        byok = [SH, "-c", 'echo "BYOK Phileas 2.12.1 (phileas-v2.12.1)"']
+    def test_es_raspberry_pi_i_cerca(self):
+        raspberry = [SH, "-c", 'echo "BYOK Phileas 2.12.1 (phileas-v2.12.1)"']
         altre = [SH, "-c", "echo Debian"]
-        self.assertTrue(pi.es_byok(byok))
-        self.assertFalse(pi.es_byok(altre))
-        self.assertFalse(pi.es_byok([SH, "-c", "exit 255"]))
+        self.assertTrue(pi.es_raspberry_pi(raspberry))
+        self.assertFalse(pi.es_raspberry_pi(altre))
+        self.assertFalse(pi.es_raspberry_pi([SH, "-c", "exit 255"]))
         servidor = ServidorFals(b"SSH-2.0-dropbear_2019.78\r\n")
         try:
             vistes = []
-            ordre = lambda a: vistes.append(a) or (byok if a == "127.0.0.1" else altre)
+            ordre = lambda a: vistes.append(a) or (raspberry if a == "127.0.0.1" else altre)
             self.assertEqual(pi.cerca(ordre, ["127.0.0."], port=servidor.port, amfitrions=range(1, 3)), "127.0.0.1")
             self.assertEqual(vistes, ["127.0.0.1"])
             self.assertIsNone(pi.cerca(lambda a: altre, ["127.0.0."], port=servidor.port, amfitrions=range(1, 3)))

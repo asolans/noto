@@ -799,7 +799,7 @@ class FinestraPrincipal(QMainWindow):
                                       lambda: self.tanca_document())
         accio("exporta_document", _("E&xporta el document…"), [], self.exporta_document)
         self.editor.accio_exporta = self.accions["exporta_document"]
-        # Mode esclau (§29): el document obert s'escriu a la Pi de BYOK i hi torna sol.
+        # Mode esclau (§29): el document obert s'escriu a la Raspberry Pi i hi torna sol.
         self.a_envia_pi = accio("envia_pi", _("Envia a la &Pi (mode esclau)"), [], self.envia_a_la_pi)
         self.a_recupera_pi = accio("recupera_pi", _("Recupera de la P&i"), [], self.recupera_de_la_pi)
         self.a_recupera_pi.setEnabled(False)
@@ -9645,7 +9645,7 @@ class FinestraPrincipal(QMainWindow):
         return pi.ordre_ssh(adreca or self.prefs.pi_adreca or pi.ADRECA, self.prefs.pi_usuari, flatpak=terminal.a_flatpak())
 
     def cerca_la_pi(self) -> str | None:
-        """L'adreça d'una BYOK de la xarxa local, o None (les proves la substitueixen)."""
+        """L'adreça d'una Raspberry Pi de la xarxa local, o None (les proves la substitueixen)."""
         flatpak = terminal.a_flatpak()
         return pi.cerca(lambda a: pi.ordre_ssh(a, self.prefs.pi_usuari, flatpak=flatpak, de_prova=True))
 
@@ -9672,24 +9672,24 @@ class FinestraPrincipal(QMainWindow):
         if error is None:
             return resultat
         if trobada is None:
-            raise pi.ErrorPi(_("{}\n\nTampoc no s'ha trobat cap Pi de BYOK a la xarxa local. És engegada "
+            raise pi.ErrorPi(_("{}\n\nTampoc no s'ha trobat cap Raspberry Pi a la xarxa local. És engegada "
                                "i a la mateixa xarxa que l'ordinador?").format(error), sense_connexio=True)
         if trobada == abans:
             raise error
         self.prefs.pi_adreca = trobada
         self.prefs.desa()
         self.statusBar().showMessage(
-            _("La Pi és a {}: s'ha desat a Preferències → BYOK.").format(trobada), 8000)
+            _("La Pi és a {}: s'ha desat a Preferències → Raspberry Pi.").format(trobada), 8000)
         base = self._ordre_pi()
         return self._espera_la_pi(lambda: fes(base))
 
     def avisa_pi(self, text: str) -> None:
-        QMessageBox.warning(self, _("Pi de BYOK"), text)
+        QMessageBox.warning(self, _("Raspberry Pi"), text)
 
     def pregunta_deixa_la_pi(self, titol: str, error: str) -> bool:
         """No s'ha pogut recollir el document de la Pi: si es torna a editar aquí igualment."""
         resposta = QMessageBox.question(
-            self, _("Pi de BYOK"),
+            self, _("Raspberry Pi"),
             _("No s'ha pogut recollir «{}» de la Pi:\n\n{}\n\nSi continues, aquí s'hi torna a poder "
               "escriure, i el que s'hagi escrit a la Pi es queda només a la Pi ({}). Vols continuar?").format(titol, error, self.carpeta_pi),
         )
@@ -9698,7 +9698,7 @@ class FinestraPrincipal(QMainWindow):
     def pregunta_deixa_pendent(self, titol: str, error: str) -> bool:
         """La Pi no respon: si el document es deixa pendent d'enviar."""
         resposta = QMessageBox.question(
-            self, _("Pi de BYOK"),
+            self, _("Raspberry Pi"),
             _("No s'ha pogut enviar «{}» a la Pi:\n\n{}\n\nEl vols deixar pendent? Aquí no s'hi podrà "
               "escriure, i Noto l'hi portarà quan la Pi sigui engegada (cal que Noto sigui obert). Es pot "
               "cancel·lar quan vulguis.").format(titol, error),
@@ -9725,7 +9725,7 @@ class FinestraPrincipal(QMainWindow):
 
     def pregunta_obre_projecte_cedit(self, titol: str, projecte: Path) -> bool:
         resposta = QMessageBox.question(
-            self, _("Pi de BYOK"),
+            self, _("Raspberry Pi"),
             _("«{}» és d'un altre projecte: {} ({}).\n\nVols obrir aquest projecte?").format(
                 titol, projecte.name, projecte))
         return resposta == QMessageBox.StandardButton.Yes
@@ -9820,7 +9820,7 @@ class FinestraPrincipal(QMainWindow):
         self._cedeix(e)
         missatge = _("«{}» és cedit a la Pi: s'hi escriu allà, fins que el recuperis.").format(e.titol)
         if self.prefs.pi_adreca != adreca:
-            missatge += " " + _("(La Pi és a {}: s'ha desat a Preferències → BYOK.)").format(self.prefs.pi_adreca)
+            missatge += " " + _("(La Pi és a {}: s'ha desat a Preferències → Raspberry Pi.)").format(self.prefs.pi_adreca)
         self.statusBar().showMessage(missatge, 10000)
         return True
 
@@ -9907,7 +9907,7 @@ class FinestraPrincipal(QMainWindow):
     def pregunta_aparella(self, error: str) -> bool:
         """La Pi no accepta la clau d'aquest ordinador: si es vol aparellar ara."""
         resposta = QMessageBox.question(
-            self, _("Pi de BYOK"),
+            self, _("Raspberry Pi"),
             _("La Pi no deixa entrar aquest ordinador:\n\n{}\n\nCal aparellar-lo una vegada: a la Pi es "
               "tria «aparella» i aquí s'escriu el codi que s'hi mostra. Vols fer-ho ara?").format(error))
         return resposta == QMessageBox.StandardButton.Yes

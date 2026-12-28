@@ -28,7 +28,7 @@ class DialegEspera(QDialog):
     def __init__(self, text: str, parent: QWidget | None = None, titol: str | None = None) -> None:
         super().__init__(parent)
         self.setModal(True)
-        self.setWindowTitle(titol or _("Pi de BYOK"))
+        self.setWindowTitle(titol or _("Raspberry Pi"))
         etiqueta = QLabel(text)
         etiqueta.setWordWrap(True)
         barra = QProgressBar(textVisible=False)

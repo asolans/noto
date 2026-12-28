@@ -91,7 +91,7 @@ class Preferencies:
     visor_intern: bool = True  # els PDF i les imatges, al panell de consulta (si no, fora)
     tots_els_fitxers: bool = False  # a l'arbre del vault, també els formats que Noto no coneix
     cercadors: str = CERCADORS_PER_DEFECTE  # «Nom = adreça amb %s», un per línia (§23)
-    # BYOK (mode esclau, §29)
+    # Raspberry Pi (mode esclau, §29)
     pi_adreca: str = pi.ADRECA  # el nom o l'adreça IP de la Pi a la xarxa local
     pi_usuari: str = pi.USUARI
     # Còpia de seguretat per correu (§36). La contrasenya, al clauer.
@@ -410,9 +410,9 @@ class DialegPreferencies(QDialog):
         f.addRow(defecte)
         pestanyes.addTab(recerca, _("Recerca"))
 
-        # -- BYOK (mode esclau)
-        byok = QWidget()
-        f = QFormLayout(byok)
+        # -- Raspberry Pi (mode esclau)
+        raspberry = QWidget()
+        f = QFormLayout(raspberry)
         self.pi_adreca = QLineEdit()
         self.pi_adreca.setPlaceholderText(pi.ADRECA)
         f.addRow(_("Adreça de la Pi:"), self.pi_adreca)
@@ -420,7 +420,7 @@ class DialegPreferencies(QDialog):
         self.pi_usuari.setPlaceholderText(pi.USUARI)
         f.addRow(_("Usuari:"), self.pi_usuari)
         nota = QLabel(_(
-            "Fitxer → Pi → Envia a la Pi deixa escriure el document obert a la Pi de BYOK, a la mateixa "
+            "Fitxer → Pi → Envia a la Pi deixa escriure el document obert a la Raspberry Pi, a la mateixa "
             "xarxa. L'adreça és el nom de la Pi (si el router el coneix) o la IP que mostra la Pi en "
             "el mode esclau; si no la troba, Noto la busca a la xarxa local i la desa aquí. La "
             "connexió és per SSH, amb les claus d'aquest ordinador."
@@ -428,7 +428,7 @@ class DialegPreferencies(QDialog):
         nota.setWordWrap(True)
         paper(nota, "nota")
         f.addRow(nota)
-        pestanyes.addTab(byok, _("BYOK"))
+        pestanyes.addTab(raspberry, _("Raspberry Pi"))
 
         # -- Correu (còpia de seguretat, §36)
         self.pestanya_correu = QWidget()

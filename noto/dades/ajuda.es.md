@@ -1133,9 +1133,9 @@ botón se ve o no.
   papelera, si así cabe.
 - La conexión va cifrada, pero el archivo no: lo puede abrir quien tenga acceso al buzón.
 
-## Escribir en la Pi de BYOK
+## Escribir en la Raspberry Pi
 
-Con la Pi de BYOK en la misma red, *Archivo → Pi → Enviar a la Pi (modo esclavo)* lleva allí el
+Con la Raspberry Pi en la misma red, *Archivo → Pi → Enviar a la Pi (modo esclavo)* lleva allí el
 documento abierto. En la Pi, elige *esclau* en el menú BYOK de Phileas: el documento se abre
 solo. Mientras está allí, el documento está **cedido**: en Noto no se puede cambiar, ni mover, ni
 retirar, y lleva un icono en el árbol, en el outliner y en la barra de estado («Cedido a la Pi»).
@@ -1167,7 +1167,7 @@ Nada de lo que se escribe en la Pi se pierde: si hay una versión que nunca ha l
 envía nada encima, y se guarda al lado como una copia en conflicto.
 
 La conexión es por SSH, con las claves del ordenador. Si Noto no encuentra la Pi en la
-dirección de *Preferencias → BYOK* (por defecto, `pi1b`), la busca en la red local y guarda su
+dirección de *Preferencias → Raspberry Pi* (por defecto, `pi1b`), la busca en la red local y guarda su
 dirección. También se puede poner a mano la IP que muestra la Pi en el modo esclavo.
 
 **Emparejar un ordenador.** La Pi solo deja entrar a los ordenadores emparejados, y cada
