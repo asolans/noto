@@ -7234,7 +7234,7 @@ class ModeRecerca(BaseVault):
         "marca_nota marca_seguent marca_todo mencions metadades mida_original mode_recerca "
         "mostra_imatges mou_paragraf_amunt mou_paragraf_avall negreta nota_peu nou_projecte nou_vault "
         "nova_fitxa nova_idea numeros_linia obre_consulta_a_editor obre_projecte paleta "
-        "personalitza_barra plega_capcalera plega_tot preferencies preferit projectes quant_a quant_a_qt "
+        "personalitza_barra plega_capcalera plega_tot preferencies preferit projectes punt_de_llibre punts_de_llibre quant_a quant_a_qt "
         "recupera_pi redueix_lletra renumera_notes restaura_composicio retalla_zona retira "
         "retira_conflicte salta_nota segueix_enllac sincronitza_consulta substitueix "
         "substitueix_projecte suggeriments surt tanca_document tanca_projecte tasques taula tipografia "
@@ -10316,6 +10316,198 @@ class VisorAlPanell(BaseFinestra):
         self.assertTrue(self.f.consulta.visor.desplacament.hasFocus())
 
 
+@unittest.skipIf(FinestraPrincipal is None, "PySide6 no hi és")
+@unittest.skipUnless(pdf_disponible(), "cal pypdfium2")
+class PuntsDeLlibre(BaseVault):
+    """Els punts de llibre dels PDF (`01 - Format.md`, §38)."""
+
+    def setUp(self):
+        super().setUp()
+        self.pdf = self.vault / "Fonts/Text.pdf"
+        escriu_pdf_amb_text(self.pdf, [["Primera linia de text", "segona linia", "tercera"], ["Altra pagina"],
+                                       ["La darrera pagina"]])
+        self.tria()
+        self.f.show()
+        self.assertTrue(self.f.consulta_fitxer(self.pdf))
+        QTest.qWait(20)
+        self.v = self.f.consulta.visor
+
+    def punt_del_text(self, i, x, y):
+        """Un punt (en punts del PDF, de baix a dalt) en píxels de la pàgina pintada."""
+        from PySide6.QtCore import QPointF
+        w, h = self.v.font.mida(i)
+        p = self.v._pagines[i]
+        return QPointF(x / w * p.width(), (h - y) / h * p.height())
+
+    def posa(self, i=0, x=60, y=350):
+        lloc = (i, self.punt_del_text(i, x, y))
+        self.assertIn(self.v.accio_punt, self.v.menu(lloc=lloc).actions())
+        self.assertTrue(self.f.afegeix_punt())
+        self.v._lloc_punt = None
+        return lloc
+
+    def desats(self):
+        cami = self.projecte / "noto.json"
+        return json.loads(cami.read_text(encoding="utf-8")).get("punts", []) if cami.exists() else []
+
+    def textos(self, menu):
+        return [a.text().replace("&", "") for a in menu.actions()]
+
+    def files(self):
+        ll = self.f.punts.llista
+        return [(ll.topLevelItem(i).text(0), [ll.topLevelItem(i).child(j).text(0)
+                                             for j in range(ll.topLevelItem(i).childCount())])
+                for i in range(ll.topLevelItemCount())]
+
+    def test_afegeix_amb_el_boto_dret_i_esborra(self):
+        bytes_ = self.pdf.read_bytes()
+        lloc = self.posa()
+        d, = self.desats()
+        self.assertEqual((d["fitxer"], d["vault"], d["pagina"], d["nom"]), ("Fonts/Text.pdf", True, 0, "segona linia"))
+        self.assertAlmostEqual(d["dins"], lloc[1].y() / self.v._pagines[0].height(), delta=0.03)
+        # El senyal és a l'alçada del clic, i el botó dret l'hi troba; en un altre lloc, no.
+        (punt, r), = self.v.marques_de(0)
+        self.assertTrue(r.top() <= lloc[1].y() <= r.bottom())
+        self.assertEqual(self.v.marques_de(1), [])
+        self.assertIn("Esborra el punt de llibre «segona linia»", self.textos(self.v.menu(lloc=lloc)))
+        lluny = self.v.menu(lloc=(0, self.punt_del_text(0, 60, 40)))
+        self.assertFalse([t for t in self.textos(lluny) if t.startswith("Esborra")])
+        # Al mateix lloc no se'n posa un altre.
+        self.v._lloc_punt = lloc
+        self.assertFalse(self.f.afegeix_punt())
+        self.assertEqual(len(self.desats()), 1)
+        next(a for a in self.v.menu(lloc=lloc).actions() if "Es&borra" in a.text()).trigger()
+        self.assertEqual((self.desats(), self.v.punts, self.files()), ([], [], []))
+        self.assertEqual(self.pdf.read_bytes(), bytes_)
+
+    def test_text_seleccionat_i_sense_boto_dret(self):
+        inici = self.v.font._text(0).text.index("linia de")
+        self.v.selecciona((0, inici), (0, inici + len("linia de text")))
+        self.assertTrue(self.f.afegeix_punt())
+        self.assertEqual((self.desats()[0]["nom"], self.desats()[0]["ancora"]), ("linia de text", ["linia de text", ""]))
+        # El botó dret fora de la selecció: on s'ha fet clic.
+        self.posa(2)
+        self.assertEqual((self.desats()[1]["pagina"], self.desats()[1]["nom"]), (2, "La darrera pagina"))
+        self.v.selecciona(None, None)
+        self.v.ves_a_pagina(1)
+        QTest.qWait(20)
+        self.assertTrue(self.f.afegeix_punt())  # Ctrl+D: el que es veu a dalt
+        self.assertEqual(self.desats()[2]["pagina"], self.v.pagina_actual())
+        # A l'alçada de la línia: un clic a sobre és el mateix lloc.
+        self.v.menu(lloc=(1, self.punt_del_text(1, 60, 364)))
+        self.assertEqual(self.v.font.tram_de(1, *self.punt_del_text(1, 60, 364).toTuple(), self.v._pagines[1].width(),
+                                             self.v._pagines[1].height(), linia=True), (0, len("Altra pagina")))
+        self.assertFalse(self.f.afegeix_punt())
+
+    def test_el_pdf_sense_text_i_sense_pdf(self):
+        escriu_pdf(self.vault / "Fonts/Escaneig.pdf", 2)
+        self.f.consulta_fitxer(self.vault / "Fonts/Escaneig.pdf")
+        QTest.qWait(20)
+        self.posa()
+        self.assertEqual({"nom", "ancora"} & set(self.desats()[0]), set())
+        self.assertEqual(self.files(), [("Escaneig.pdf  (1)", ["p. 1"])])
+        self.f.consulta_fitxer(self.vault / "Fonts/sub/foto.png", fora=False)
+        self.f.consulta.buida()
+        self.assertEqual(self.v.punts, [])
+        self.assertFalse(self.f.afegeix_punt())
+
+    def test_la_llista_hi_porta_i_enrere_torna(self):
+        altre = self.vault / "Altre.pdf"
+        escriu_pdf_amb_text(altre, [["Un altre llibre"]])
+        self.posa(2)
+        self.posa(0)
+        self.f.consulta_fitxer(altre)
+        QTest.qWait(20)
+        self.assertEqual(self.v.punts, [])
+        self.posa()
+        p = self.f.mostra_punts()
+        self.assertIs(self.f.esquerra.currentWidget(), p)
+        self.assertEqual(self.files(), [("Altre.pdf  (1)", ["p. 1 · Un altre llibre"]),
+                                        ("Text.pdf  (2)", ["p. 1 · segona linia", "p. 3 · La darrera pagina"])])
+        # Les fletxes no obren res; un clic, sí, i el senyal hi és.
+        p.llista.setCurrentItem(p.llista.topLevelItem(1).child(1))
+        self.assertEqual(self.f.consulta.element.cami, altre)
+        p.llista.itemClicked.emit(p.llista.currentItem(), 0)
+        QTest.qWait(50)
+        self.assertEqual(self.f.consulta.element.cami, self.pdf)
+        self.assertEqual(len(self.v.punts), 2)
+        punt = self.v.punts[1]
+        dalt = self.v.desplacament.verticalScrollBar().value()
+        y = self.v._dalts[2] + punt.dins * self.v._pagines[2].height()
+        self.assertTrue(dalt <= y <= dalt + self.v.desplacament.viewport().height())
+        self.assertTrue(self.f.consulta_enrere())
+        self.assertEqual(self.f.consulta.element.cami, altre)
+        # Un clic al document l'obre, i el botó dret del PDF porta als seus punts.
+        p.llista.itemClicked.emit(p.llista.topLevelItem(1), 0)
+        self.assertEqual(self.f.consulta.element.cami, self.pdf)
+        menu = self.v.menu()
+        sub = next(m for a, m in submenus(menu).items() if "Ves a un punt" in a.text().replace("&", ""))
+        self.assertEqual(self.textos(sub), ["p. 1 · segona linia", "p. 3 · La darrera pagina"])
+        sub.actions()[0].trigger()
+        QTest.qWait(50)
+        self.assertEqual(self.v.pagina_actual(), 0)
+
+    def test_tecles_de_la_llista(self):
+        self.posa(0)
+        self.posa(2)
+        p = self.f.mostra_punts()
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(0))
+        self.f.demana_nom_punt = lambda nom: "  El meu   nom "
+        self.f.canvia_titol = lambda *a: self.fail("F2 és de la llista")
+        QTest.keyClick(p.llista, Qt.Key.Key_F2)
+        self.assertEqual(self.desats()[0]["nom"], "El meu nom")
+        self.assertEqual(p.punt().nom, "El meu nom")
+        QTest.keyClick(p.llista, Qt.Key.Key_Delete)  # un de sol, sense preguntar
+        self.assertEqual([d["pagina"] for d in self.desats()], [2])
+        self.assertEqual(p.punt().pagina, 2)  # el que n'ocupa el lloc
+        self.v._lloc_punt = None
+        self.posa(0)
+        p.llista.setCurrentItem(p.llista.topLevelItem(0))
+        preguntes = []
+        self.f.pregunta_esborra_punts = lambda nom, n: preguntes.append((nom, n)) or len(preguntes) > 1
+        QTest.keyClick(p.llista, Qt.Key.Key_Delete)
+        self.assertEqual(len(self.desats()), 2)
+        QTest.keyClick(p.llista, Qt.Key.Key_Delete)
+        self.assertEqual((self.desats(), preguntes), ([], [("Text.pdf", 2)] * 2))
+        QTest.keyClick(p.llista, Qt.Key.Key_Escape)
+        self.assertIs(self.f.esquerra.currentWidget(), self.f.arbre)
+
+    def test_enllaca_a_la_nota(self):
+        self.posa()
+        p = self.f.mostra_punts()
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(0))
+        self.assertFalse(self.f.enllaca_punt(p.punt()))  # a l'editor hi ha un capítol
+        self.f.obre_element(self.f.nota_del_vault(self.vault / "Idea.md"))
+        self.f.consulta.buida()  # no cal que el PDF sigui obert
+        self.f.editor.selectAll()
+        self.f.editor.textCursor().removeSelectedText()
+        p.b_enllaca.click()
+        self.assertEqual(self.f.editor.text_cru(), "[[Text.pdf#page=1&text=segona linia|Text, p. 1]]")
+
+    def test_segueixen_el_pdf_i_els_que_no_hi_son(self):
+        from noto.nucli import vault as vlt
+        self.posa()
+        self.assertTrue(self.f.mou_al_vault(vlt.Entrada(self.pdf, vlt.PDF), self.vault))
+        self.assertEqual(self.desats()[0]["fitxer"], "Text.pdf")
+        self.assertEqual(len(self.v.punts), 1)
+        (self.vault / "Text.pdf").unlink()
+        p = self.f.mostra_punts()
+        self.assertIn("no trobat", self.files()[0][0])
+        p.llista.setCurrentItem(p.llista.topLevelItem(0).child(0))
+        self.assertFalse(p.b_enllaca.isEnabled())
+        self.assertFalse(self.f.ves_al_punt(p.punt()))
+        self.assertEqual(len(self.desats()), 1)
+
+    def test_es_recorden_amb_el_projecte(self):
+        self.posa()
+        self.assertTrue(self.f.tanca_projecte())
+        self.assertEqual((self.files(), self.v.punts), ([], []))
+        self.assertFalse(self.f.a_punts.isEnabled())
+        self.assertIsNone(self.f.mostra_punts())
+        self.assertTrue(self.f.obre_projecte(self.projecte))
+        self.assertEqual(self.files(), [("Text.pdf  (1)", ["p. 1 · segona linia"])])
+
+
 @unittest.skipIf(FinestraPrincipal is None, "cal PySide6")
 class SeguirEnllacos(BaseFinestra):
     """Ctrl+clic, Alt+Retorn i Enrere/Endavant (§19)."""
@@ -12294,7 +12486,7 @@ class IdeesUI(BaseFinestra):
                          ["Cerca", "Recerca", "Escriptura"])
         recerca = next(menus[a] for a in edita.actions() if a.text().replace("&", "") == "Recerca")
         self.assertEqual([a.objectName() for a in recerca.actions() if not a.isSeparator()],
-                         ["nova_idea", "cita_a_la_nota", "enllac_a_la_nota", "retalla_zona"])
+                         ["nova_idea", "cita_a_la_nota", "enllac_a_la_nota", "retalla_zona", "punt_de_llibre"])
 
     def test_des_del_panell_de_consulta(self):
         anna = next(f for f in self.f.projecte.fitxes if f.cami.name == "anna-puig.md")
@@ -13687,7 +13879,7 @@ class MencionsDelDocument(BaseVault):
         una fitxa. Un botó que no pot mostrar res deixa premut el del panell que es veu."""
         e = self.f.esquerra
         self.f.show()
-        self.assertEqual(list(e.botons), ["arbre", "cerca", "marques", "aparicions"])
+        self.assertEqual(list(e.botons), ["arbre", "cerca", "marques", "punts", "aparicions"])
         self.assertIs(e.currentWidget(), self.f.arbre)
         self.assertTrue(e.botons["arbre"].isChecked())
         e.botons["marques"].click()

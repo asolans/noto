@@ -23,6 +23,7 @@ Viu dins del projecte (`noto.json` i `.noto/estat.json`; `noto/nucli/noto_json.p
 - `tasques`, les opcions del panell de tasques que no són les de partida: `ambit` (`vault`, `tot`
   o `carpeta:Fonts`, relativa al vault) i `sense_data` (fals si no es veuen les que no en tenen).
 - `consultes` (`cerca_projecte.ConsultaDesada`, §16 bis) i `taules` (`taula.TaulaDesada`, §16 quater).
+- `punts`, els punts de llibre dels PDF (`punts.Punt`, §38).
 
 A `posicions.json`, a la carpeta de dades de Noto, només hi queda el document cedit a la Pi (`pi`,
 `pi_cancellades`), que n'hi ha un per a tot Noto. Fins a la 0.25.0 hi era tot, per camí del
@@ -41,7 +42,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..i18n import _
-from ..nucli import fitxer, noto_json
+from ..nucli import fitxer, noto_json, punts
 from ..nucli.cerca_projecte import desa_consulta, nom_desada, suprimeix_consulta
 from ..nucli.taula import PREFIX_CARPETA, carpeta_de
 
@@ -385,6 +386,13 @@ class Posicions:
     def recorda_taules(self, projecte, taules: list[dict]) -> None:
         self._recorda_desades("taules", projecte, taules)
 
+    def punts(self, projecte) -> list[punts.Punt]:
+        """Els punts de llibre del projecte (§38)."""
+        return punts.llegeix(self._desades("punts", projecte))
+
+    def recorda_punts(self, projecte, tots: list[punts.Punt]) -> None:
+        self._recorda_desades("punts", projecte, [p.a_dict() for p in tots])
+
     def _desades(self, clau: str, projecte) -> list:
         if (m := self.dades(projecte)) is None:
             return self._desades_velles(clau, projecte)
@@ -484,6 +492,8 @@ class Posicions:
             carpeta = carpeta_de(t["ambit"]) if isinstance(t, dict) and isinstance(t.get("ambit"), str) else None
             if carpeta is not None and trasllada(carpeta) != carpeta:
                 t["ambit"], canviat = PREFIX_CARPETA + trasllada(carpeta), True
+        if projecte is not None and punts.trasllada(self._projecte(projecte).get("punts"), trasllada):
+            canviat = True
         if canviat:
             self.desa()
 
@@ -498,6 +508,8 @@ class Posicions:
             n[k] = valor
         if (coberta := self.coberta_epub(origen)) is not None and not coberta.is_relative_to(Path(origen).absolute()):
             n["coberta_epub"] = noto_json.cami_relatiu(coberta, desti)
+        punts.trasllada(n.get("punts"), lambda r: noto_json.cami_relatiu(noto_json.cami_absolut(r, origen), desti)
+                        if not noto_json.cami_absolut(r, origen).is_relative_to(Path(origen).absolute()) else r, vault=False)
         self.desa()
 
     def desa(self) -> None:

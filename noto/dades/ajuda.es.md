@@ -24,8 +24,8 @@ documento sigue abierto. En el archivo, es `tancat: si`.
 
 El lateral izquierdo (F8) también tiene una barra de botones arriba: la carpeta es el árbol
 del proyecto, lo que se ve al abrirlo; la lupa, la búsqueda en todo el proyecto; el
-rotulador, la lista de marcas por revisar, y la persona, dónde aparece en el manuscrito la
-ficha seleccionada o abierta.
+rotulador, la lista de marcas por revisar; la cinta, los marcadores de los PDF, y la persona,
+dónde aparece en el manuscrito la ficha seleccionada o abierta.
 
 El lateral derecho (F9) tiene una barra de botones arriba para elegir el panel: los metadatos
 del capítulo y de la escena, o las menciones del documento. F9 lo oculta y lo vuelve a mostrar
@@ -771,6 +771,18 @@ Para enlazar una línea del PDF sin citarla, haz clic en ella con el botón dere
 seleccionado) y elige *Enlazar aquí en la nota*: en el cursor de la nota se escribe
 `[[Libro.pdf#page=63&text=…|Libro, p. 47]]`, que lleva a esa línea. Si en la nota tienes texto
 seleccionado, el enlace se hace sobre ese texto.
+
+Para volver a un sitio de un PDF, pon un marcador: botón derecho → *Añadir un marcador aquí*,
+o Ctrl+D. Toma el nombre de la línea o del texto seleccionado y deja una señal en el margen
+de la página. Con el mismo botón derecho puedes ir a los otros marcadores del PDF (*Ir a un
+marcador*) y borrar el que hay donde has hecho clic.
+
+*Marcas → Marcadores…*, o la cinta del lateral izquierdo, muestra todos los PDF que tienen
+alguno y, dentro de cada uno, sus marcadores. Un clic va a él, y *Atrás* del panel vuelve a
+donde estabas. Supr borra el marcador (sobre un PDF, todos los suyos, y lo pregunta) y F2 le
+cambia el nombre. *Enlazar en la nota* escribe un enlace a él en la nota del vault abierta,
+aunque el PDF no lo esté. Los marcadores se guardan con el proyecto; el PDF no se toca nunca.
+Si mueves el PDF desde Noto, lo siguen, y si ya no está, salen como «no encontrado».
 
 Para llevar a la nota un gráfico, una tabla o una figura como imagen, arrastra con Alt
 pulsada sobre la zona del PDF (o de una imagen), o activa el botón de recortar de la cabecera

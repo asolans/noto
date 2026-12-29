@@ -21,10 +21,10 @@ from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QImage, QImageReader, QKeySequence, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtGui import QAction, QImage, QImageReader, QKeySequence, QPainter, QPalette, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QApplication, QCheckBox,
-    QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QSizePolicy, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 
 from ..i18n import _, ngettext
@@ -55,6 +55,8 @@ MAX_PARAULES_LINIA = 12
 # L'àncora d'un enllaç (`&text=`) es busca a la pàgina de l'enllaç i, si no hi és, a les del
 # costat; el final, fins a tantes pàgines després del principi.
 PAGINES_ANCORA = 3
+ALT_PUNT, AMPLE_PUNT = 12, 18  # el senyal d'un punt de llibre, al marge de la pàgina
+AIRE_PUNT = 0.05  # en anar-hi, la part de la pàgina que es deixa veure per sobre
 MIDA_ZONA = 4  # una zona més petita (en píxels, d'amplada o d'alçada) no es retalla
 
 
@@ -534,6 +536,27 @@ class _Pagina(QLabel):
             p.setBrush(color)
             p.drawRect(zona)
             p.end()
+        if marques := self.visor.marques_de(self.i):
+            p = QPainter(self)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            color = self.palette().color(QPalette.ColorRole.Highlight)
+            p.setPen(QPen(color.darker(140), 1))
+            p.setBrush(color)
+            for _punt, r in marques:
+                # Una cinta amb la punta cap al text, al marge esquerre.
+                p.drawPolygon(QPolygonF([r.topLeft(), r.topRight(), QPointF(r.right() - r.height() / 2, r.center().y()),
+                                         r.bottomRight(), r.bottomLeft()]))
+            p.end()
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.ToolTip:
+            punt = next((p for p, r in self.visor.marques_de(self.i) if r.contains(QPointF(event.pos()))), None)
+            if punt is not None:
+                QToolTip.showText(event.globalPos(), _("Punt de llibre: {}").format(
+                    punt.nom or _("p. {}").format(punt.num)), self)
+                return True
+            QToolTip.hideText()
+        return super().event(event)
 
     def mousePressEvent(self, event) -> None:
         if not self.visor._premut(self, event):
@@ -564,6 +587,8 @@ class VisorPagines(QWidget):
     # Una zona triada (Alt+arrossegar o l'acció `a_zona`): la pàgina i el rectangle, en fraccions
     # de la pàgina (0-1). La finestra la retalla (`retalla`) i la porta a la nota.
     zona_triada = Signal(int, QRectF)
+    punt_triat = Signal(object)  # «Ves a un punt de llibre», del botó dret (`punts.Punt`)
+    punt_esborrat = Signal(object)  # i «Esborra el punt de llibre»
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -605,6 +630,11 @@ class VisorPagines(QWidget):
         # del botó dret (pàgina, punt) mentre el menú és obert.
         self.accio_enllac = None
         self._lloc_menu: tuple[int, QPointF] | None = None
+        # Els punts de llibre d'aquest PDF (`noto.nucli.punts`, §38), que posa la finestra; l'acció
+        # d'afegir-ne un, i on s'ha fet clic amb el botó dret, també amb text seleccionat.
+        self.punts: list = []
+        self.accio_punt = None
+        self._lloc_punt: tuple[int, QPointF] | None = None
 
         self.b_menys = self._boto("−", _("Redueix (Ctrl+−)"), self.redueix)
         self.b_mes = self._boto("+", _("Amplia (Ctrl++)"), self.amplia)
@@ -1377,7 +1407,7 @@ class VisorPagines(QWidget):
         amb l'enllaç de fora `url` on s'ha fet clic, si n'hi ha, i `lloc` (pàgina, punt de la
         pàgina pintada), on s'ha fet clic, per a *Enllaça aquí a la nota*."""
         menu = QMenu(self)
-        self._lloc_menu = None
+        self._lloc_menu, self._lloc_punt = None, lloc
         if url is not None:
             menu.addAction(_("&Obre l'enllaç al navegador"), lambda: self.url_demanat.emit(url))
             menu.addAction(_("Copia l'&adreça de l'enllaç"), lambda: QApplication.clipboard().setText(url))
@@ -1393,6 +1423,7 @@ class VisorPagines(QWidget):
         if self.accio_idea is not None and self.accio_idea.isEnabled():
             text = _("Crea una &idea amb aquest text…") if self.te_seleccio() else _("Crea una &idea…")
             menu.addAction(text, self.idea_demanada.emit)
+        self._menu_punts(menu, lloc)
         tot = menu.addAction(_("Selecciona la &pàgina") + "\t" + QKeySequence(
             QKeySequence.StandardKey.SelectAll).toString(QKeySequence.SequenceFormat.NativeText),
             self.selecciona_la_pagina)
@@ -1404,8 +1435,79 @@ class VisorPagines(QWidget):
                 menu.addMenu(cerca)
         if on is not None:
             menu.exec(on)
-            self._lloc_menu = None
+            self._lloc_menu = self._lloc_punt = None
         return menu
+
+    # ------------------------------------------------------------ punts de llibre (§38)
+
+    def _menu_punts(self, menu: QMenu, lloc: tuple[int, QPointF] | None) -> None:
+        if self.accio_punt is None or not isinstance(self.font, FontPdf):
+            return
+        menu.addSeparator()
+        menu.addAction(self.accio_punt)
+        if self.punts:
+            sub = menu.addMenu(_("&Ves a un punt de llibre"))
+            for p in self.punts:
+                pagina = _("p. {}").format(p.num)
+                text = f"{pagina} · {p.nom}" if p.nom else pagina
+                sub.addAction(text.replace("&", "&&"), lambda p=p: self.punt_triat.emit(p))
+        if (punt := self.punt_a(*lloc) if lloc is not None else None) is not None:
+            nom = (punt.nom or _("p. {}").format(punt.num)).replace("&", "&&")
+            menu.addAction(_("Es&borra el punt de llibre «{}»").format(nom), lambda: self.punt_esborrat.emit(punt))
+        menu.addSeparator()
+
+    def posa_punts(self, punts: list) -> None:
+        """Els punts de llibre del document, per ordre; es pinten al marge."""
+        canvien = {p.pagina for p in [*self.punts, *punts]}
+        self.punts = list(punts)
+        for i in canvien:
+            if i < len(self._pagines):
+                self._pagines[i].update()
+
+    def marques_de(self, i: int) -> list[tuple[object, QRectF]]:
+        """Els punts de la pàgina `i` i on se'n pinta el senyal (en píxels de la pàgina)."""
+        alcada = self._pagines[i].height() if i < len(self._pagines) else 0
+        dalt = lambda p: max(0.0, min(alcada - ALT_PUNT, p.dins * alcada - ALT_PUNT / 2))  # noqa: E731
+        return [(p, QRectF(1, dalt(p), AMPLE_PUNT, ALT_PUNT)) for p in self.punts if p.pagina == i]
+
+    def punt_a(self, i: int, punt: QPointF) -> object | None:
+        """El punt de llibre que hi ha a l'alçada de `punt`, el més proper."""
+        lluny = lambda m: abs(m[1].center().y() - punt.y())  # noqa: E731
+        m = min(self.marques_de(i), key=lluny, default=None)
+        return m[0] if m is not None and lluny(m) <= ALT_PUNT else None
+
+    def lloc_per_punt(self) -> tuple[int, float, str, tuple[str, str] | None] | None:
+        """On va un punt de llibre nou: (pàgina, part de l'alçada, text, àncora). El text
+        seleccionat, si el botó dret s'hi ha fet a sobre (o no ve del botó dret); si no, la línia on
+        s'ha fet clic, o la de dalt de tot del panell. None si no hi ha cap PDF."""
+        if not isinstance(self.font, FontPdf) or not self._pagines:
+            return None
+        clic = self._lloc_punt
+        if self.te_seleccio() and (clic is None or any(r.top() <= clic[1].y() <= r.bottom()
+                                                       for r in self._ressalt(clic[0]))):
+            i, _inici, _fi = self._trams()[0]
+            rects = self._ressalt(i)
+            y = rects[0].center().y() if rects else 0.0
+            return i, y / self._pagines[i].height(), self.text_seleccionat(), cita.ancora(self.text_per_ancora())
+        if clic is not None:
+            i, punt = clic
+        else:
+            i = self.pagina_actual()
+            dalt = self.desplacament.verticalScrollBar().value() - self._dalts[i]
+            punt = QPointF(self._pagines[i].width() / 2, max(0, dalt) + ALT_PUNT)
+        pagina = self._pagines[i]
+        inici, fi = self.font.tram_de(i, punt.x(), punt.y(), pagina.width(), pagina.height(), linia=True)
+        # A l'alçada de la línia que li dona el nom, si el clic hi és a sobre (o no n'hi ha hagut).
+        y, rects = punt.y(), self.font.rectangles(i, inici, fi, pagina.width(), pagina.height())
+        rect = next((r for r in rects if r.top() <= y <= r.bottom()), rects[0] if rects and clic is None else None)
+        if rect is not None:
+            y = rect.center().y()
+        return (i, y / pagina.height(), text_net(self.font.text_entre(i, inici, fi)),
+                self.font.ancora_de_linia(i, inici, fi) if fi > inici else None)
+
+    def ves_al_punt(self, punt) -> None:
+        """El punt a la vista, una mica per sota de dalt de tot."""
+        self.situa(punt.pagina, max(0.0, punt.dins - AIRE_PUNT))
 
     def lloc_per_enllac(self) -> tuple[int, tuple[str, str] | None] | None:
         """On porta *Enllaça aquí a la nota*: (pàgina, àncora de la línia, `ancora_de_linia`).

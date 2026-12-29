@@ -70,6 +70,7 @@ from ..nucli import cerca_projecte as cp
 from ..nucli import cerca_web, cessio, cita, notes_peu, retall
 from ..nucli import enllacos as enl
 from ..nucli import paragrafs
+from ..nucli import punts as pll
 from ..nucli import revisio as rv
 from ..nucli import vault as vlt
 from ..nucli import vault_nou
@@ -119,6 +120,7 @@ from .cerca_projecte import PanellCercaProjecte
 from . import revisio as revisio_ui
 from .revisio import PanellMarques
 from .aparicions import PanellAparicions
+from . import punts as punts_ui
 from .lateral_dret import Lateral
 from . import mode_recerca
 from .mencions import PanellMencions
@@ -235,6 +237,7 @@ PANELL_ESQUEMA = "esquema"
 PANELL_VERSIONS = "versions"
 # Els del lateral esquerre.
 PANELL_ARBRE, PANELL_CERCA, PANELL_MARQUES, PANELL_APARICIONS = "arbre", "cerca", "marques", "aparicions"
+PANELL_PUNTS = "punts"
 # Cada grup de botons, separat i emmarcat, és un tema (com les seccions dels menús).
 # El nom surt en passar per l'espai del grup; el decideix el primer botó del grup.
 TEMES_BARRA = {
@@ -510,6 +513,16 @@ class FinestraPrincipal(QMainWindow):
                               accio=lambda: self.mostra_cerca_projecte())
         self.esquerra.afegeix(PANELL_MARQUES, self.marques, "lateral_marques",
                               _("Marques: revisió, notes per a mi i coses per fer"), accio=lambda: self.mostra_marques())
+        self.punts = punts_ui.PanellPunts()  # els punts de llibre dels PDF (§38)
+        self.punts.font_punts = self._grups_de_punts
+        self.punts.obre.connect(lambda punt, focus: self.ves_al_punt(punt, focus))
+        self.punts.obre_document.connect(self._obre_pdf_de_punts)
+        self.punts.esborra.connect(self.esborra_punts)
+        self.punts.canvia_nom.connect(self.canvia_nom_punt)
+        self.punts.enllaca.connect(self.enllaca_punt)
+        self.punts.tanca.connect(self.tanca_cerca_projecte)
+        self.esquerra.afegeix(PANELL_PUNTS, self.punts, "punts_de_llibre", _("Punts de llibre dels PDF"),
+                              accio=lambda: self.mostra_punts())
         self.esquerra.afegeix(PANELL_APARICIONS, self.aparicions, "lateral_aparicions",
                               _("On surt la fitxa al manuscrit"), accio=self._boto_aparicions)
 
@@ -589,6 +602,9 @@ class FinestraPrincipal(QMainWindow):
         self.consulta.epub.resol_xarxa = lambda url: (self.imatges_xarxa.imatge(url)
                                                       if self.prefs.mostra_imatges else None)
         self.consulta.editor.menu_cerca = self.consulta.visor.menu_cerca = self.menu_cerca_web
+        self.consulta.visor.punt_triat.connect(lambda punt: self.ves_al_punt(punt))
+        self.consulta.visor.punt_esborrat.connect(lambda punt: self.esborra_punts([punt]))
+        self.consulta.canvia.connect(self._punts_al_visor)
         self.consulta.visor.zona_triada.connect(lambda i, zona: self.retalla_a_la_nota(i, zona))
         self.consulta.lectura.menu_cerca = self.consulta.epub.menu_cerca = self.menu_cerca_web
         self.centre = Divisor()
@@ -891,6 +907,8 @@ class FinestraPrincipal(QMainWindow):
         self.a_llista_marques = accio("llista_marques", _("&Llista de marques…"), ["Ctrl+Alt+M"],
                                       lambda: self.mostra_marques())
         self.a_llista_marques.setEnabled(False)
+        self.a_punts = accio("punts_de_llibre", _("&Punts de llibre…"), [], lambda: self.mostra_punts())
+        self.a_punts.setEnabled(False)
         accio("marca_seguent", _("Marca s&egüent"), ["Ctrl+Alt+N"], lambda: self.salta_marca(1))
         accio("marca_anterior", _("Marca a&nterior"), ["Ctrl+Alt+P"], lambda: self.salta_marca(-1))
         accio("accepta_marca", _("Accepta o tan&ca la marca"), ["Ctrl+Alt+A"],
@@ -930,6 +948,8 @@ class FinestraPrincipal(QMainWindow):
             "cita_a_la_nota", _("Ci&ta a la nota"), ["Ctrl+Alt+Q"], lambda: self.cita_a_la_nota())
         self.consulta.visor.accio_enllac = accio(
             "enllac_a_la_nota", _("&Enllaça aquí a la nota"), [], lambda: self.enllaca_a_la_nota())
+        self.consulta.visor.accio_punt = accio(
+            "punt_de_llibre", _("Afegeix un &punt de llibre aquí"), ["Ctrl+D"], lambda: self.afegeix_punt())
         # Retallar una zona del PDF: l'acció és del visor (n'és l'estat); aquí, la drecera i el menú.
         zona = self.consulta.visor.a_zona
         zona.setShortcuts(tecles())
@@ -2046,6 +2066,133 @@ class FinestraPrincipal(QMainWindow):
                 and cami is not None and cami.is_relative_to(self.vault):
             return cami.relative_to(self.vault).with_suffix("").as_posix()
         return document.titol
+
+    # ------------------------------------------------------------ punts de llibre dels PDF (§38)
+
+    def mostra_punts(self) -> "punts_ui.PanellPunts | None":
+        """Marques → Punts de llibre…: la llista, al lateral esquerre."""
+        if self.projecte is None:
+            return None
+        if self.a_concentracio.isChecked():
+            self.a_concentracio.trigger()
+        if not self.a_arbre.isChecked():
+            self.a_arbre.trigger()
+        self.esquerra.setCurrentWidget(self.punts)
+        self.punts.comenca()
+        return self.punts
+
+    def _punts(self) -> list[pll.Punt]:
+        return self.posicions.punts(self.projecte.arrel) if self.projecte is not None else []
+
+    def _cami_del_punt(self, punt: pll.Punt) -> Path | None:
+        return pll.cami(punt, self.projecte.arrel, self.vault)
+
+    def _grups_de_punts(self) -> list:
+        grups = []
+        for fitxer_, vault, punts in pll.agrupa(self._punts()):
+            cami = self._cami_del_punt(punts[0])
+            grups.append(punts_ui.Grup(fitxer_, vault, cami, cami is not None and cami.is_file(), punts))
+        return grups
+
+    def _punts_al_visor(self) -> None:
+        """Els senyals del PDF que hi ha al panell de consulta."""
+        c, punts = self.consulta, []
+        if self.projecte is not None and c.es_fitxer() and not c.es_epub():
+            clau = pll.referencia(c.element.cami, self.projecte.arrel, self.vault)
+            punts = next((ps for fitxer_, vault, ps in pll.agrupa(self._punts()) if (fitxer_, vault) == clau), [])
+        c.visor.posa_punts(punts)
+
+    def _refes_punts(self, tria: pll.Punt | None = None) -> None:
+        self._punts_al_visor()
+        self.punts.refes(tria)
+
+    def _desa_punts(self, punts: list[pll.Punt], tria: pll.Punt | None = None) -> None:
+        self.posicions.recorda_punts(self.projecte.arrel, punts)
+        self._refes_punts(tria)
+
+    def afegeix_punt(self) -> bool:
+        """Edita → Recerca → Afegeix un punt de llibre aquí (Ctrl+D, i el botó dret del PDF): on
+        s'ha fet clic, al text seleccionat o al que es veu a dalt del panell."""
+        c, v = self.consulta, self.consulta.visor
+        visible = self.projecte is not None and c.isVisibleTo(self) and c.es_fitxer() and not c.es_epub()
+        lloc = v.lloc_per_punt() if visible else None
+        if lloc is None:
+            self.statusBar().showMessage(_("Per posar un punt de llibre, obre un PDF al panell de consulta"), 5000)
+            return False
+        pagina, dins, text, ancora = lloc
+        punts = self._punts()
+        punt = pll.nou(*pll.referencia(c.element.cami, self.projecte.arrel, self.vault), pagina, dins,
+                       pll.nom_de_text(text), v.etiqueta(pagina), ancora)
+        if pll.al_mateix_lloc(punts, punt) is not None:
+            self.statusBar().showMessage(_("Aquí ja hi ha un punt de llibre."), 4000)
+            return False
+        self._desa_punts([*punts, punt], punt)
+        self.statusBar().showMessage(_("Punt de llibre afegit: {}").format(punts_ui.descripcio(punt)), 5000)
+        return True
+
+    def ves_al_punt(self, punt: pll.Punt, focus: bool = True) -> bool:
+        """El PDF al panell de consulta, al punt; *Enrere* del panell torna on s'era."""
+        if not self._obre_pdf(self._cami_del_punt(punt), punt.fitxer, punt):
+            return False
+        if focus:
+            self.consulta.dona_focus()
+        return True
+
+    def _obre_pdf_de_punts(self, grup, focus: bool) -> None:
+        if self._obre_pdf(grup.cami, grup.fitxer) and focus:
+            self.consulta.dona_focus()
+
+    def _obre_pdf(self, cami: Path | None, nom: str, punt: pll.Punt | None = None) -> bool:
+        if cami is None or not cami.is_file():
+            self.statusBar().showMessage(_("{}: el document ja no és aquí.").format(nom), 5000)
+            self.punts.refes()
+            return False
+        abans = self.consulta.on_soc()
+        if not self.consulta_fitxer(cami, fora=False):
+            return False
+        if punt is not None:
+            self.consulta.visor.ves_al_punt(punt)
+        if abans is not None and not abans.mateix(self.consulta.on_soc()):
+            self.consulta.apunta(abans)
+        return True
+
+    def pregunta_esborra_punts(self, nom: str, n: int) -> bool:
+        return QMessageBox.question(self, _("Esborra els punts de llibre"), ngettext(
+            "Vols esborrar el punt de llibre de «{}»? El PDF no es toca.",
+            "Vols esborrar els {} punts de llibre de «{}»? El PDF no es toca.", n).format(
+                *((nom,) if n == 1 else (n, nom)))) == QMessageBox.StandardButton.Yes
+
+    def esborra_punts(self, punts: list[pll.Punt]) -> bool:
+        """Esborra un punt o, després de preguntar-ho, tots els d'un PDF."""
+        if self.projecte is None or not punts:
+            return False
+        if len(punts) > 1 and not self.pregunta_esborra_punts(punts[0].fitxer.rsplit("/", 1)[-1], len(punts)):
+            return False
+        self._desa_punts([p for p in self._punts() if p not in punts])
+        self.statusBar().showMessage(
+            _("Punt de llibre esborrat: {}").format(punts_ui.descripcio(punts[0])) if len(punts) == 1 else
+            _("Punts de llibre esborrats: {}").format(len(punts)), 5000)
+        return True
+
+    def demana_nom_punt(self, nom: str) -> str | None:
+        text, d_acord = QInputDialog.getText(self, _("Canvia el nom del punt de llibre"),
+                                             _("Nom (buit, només la pàgina):"), QLineEdit.EchoMode.Normal, nom)
+        return text if d_acord else None
+
+    def canvia_nom_punt(self, punt: pll.Punt) -> bool:
+        nom = self.demana_nom_punt(punt.nom)
+        if nom is None or (nou := replace(punt, nom=" ".join(nom.split()))) == punt:
+            return False
+        self._desa_punts([nou if p == punt else p for p in self._punts()], nou)
+        return True
+
+    def enllaca_punt(self, punt: pll.Punt) -> bool:
+        """Del panell: un enllaç al punt, al cursor de la nota, com *Enllaça aquí a la nota*."""
+        cami = self._cami_del_punt(punt)
+        if cami is None or not cami.is_file():
+            self.statusBar().showMessage(_("{}: el document ja no és aquí.").format(punt.fitxer), 5000)
+            return False
+        return self._enllaca_pagina(cami, punt.pagina, punt.num, punt.ancora)
 
     # ------------------------------------------------------------ aparicions d'una fitxa
 
@@ -3444,6 +3591,8 @@ class FinestraPrincipal(QMainWindow):
                 giny.posa(panell)
             if isinstance(lateral.get("visible"), bool) and lateral["visible"] != accio_.isChecked():
                 accio_.trigger()
+        if self.esquerra.actual() == PANELL_PUNTS:
+            self.punts.refes()
         if self.esquerra.actual() == PANELL_MARQUES and self.marques.isVisible():
             focus = QApplication.focusWidget()
             self.marques.comenca()
@@ -3729,6 +3878,7 @@ class FinestraPrincipal(QMainWindow):
         self.a_cerca_projecte.setEnabled(True)
         self.a_substitueix_projecte.setEnabled(True)
         self.a_llista_marques.setEnabled(True)
+        self.a_punts.setEnabled(True)
         self.cerca_projecte.oblida()
         self.cerca_projecte.posa_vault(self.vault)
         self.carpetes.posa_vault(self.vault)
@@ -3742,6 +3892,8 @@ class FinestraPrincipal(QMainWindow):
         self.tira_taula.buida()
         self.marques.oblida()
         self.aparicions.oblida()
+        self.punts.oblida()
+        self._refes_punts()
         self._cau_aparicions.clear()
         self.mencions.oblida()
         self._mencions.oblida()
@@ -4093,6 +4245,7 @@ class FinestraPrincipal(QMainWindow):
         if self._index_vault is not None:
             self._index_vault.invalida()
         self._refresca_arbre()
+        self._refes_punts()  # els del que s'ha retirat hi queden, «no trobat»
         self._documents_canviats()
         if obert and not self.enrere():  # el document d'abans o, si no n'hi ha, el primer
             primer = (self.projecte.capitols or self.projecte.fitxes or [None])[0]
@@ -4233,21 +4386,24 @@ class FinestraPrincipal(QMainWindow):
         if lloc is None:
             self.statusBar().showMessage(_("Per enllaçar-hi, obre un PDF al panell de consulta"), 5000)
             return False
+        i, ancora = lloc
+        return self._enllaca_pagina(c.element.cami, i, v.etiqueta(i), ancora)
+
+    def _enllaca_pagina(self, pdf: Path, i: int, etiqueta: str, ancora: tuple[str, str] | None) -> bool:
+        """Escriu l'enllaç a la pàgina `i` de `pdf` al cursor de la nota del vault oberta."""
         if not isinstance(self.element, vlt.NotaVault) or self.editor.isReadOnly():
             self.statusBar().showMessage(_("Per enllaçar-hi, obre a l'editor una nota del vault"), 5000)
             return False
-        pdf = c.element.cami
         arrel = self.element.arrel
         enllac = vlt.enllac_a(self._index_de(arrel), self.element.cami, pdf) if pdf.is_relative_to(arrel) else None
         if enllac is None:
             self.statusBar().showMessage(_("{} no és del vault de la nota: no s'hi pot enllaçar").format(pdf.name),
                                          5000)
             return False
-        i, ancora = lloc
         cursor = self.editor.textCursor()
         seleccionat = cursor.selectedText()
         text = seleccionat if cita.es_text_d_enllac(seleccionat) else None
-        ref = cita.referencia(enllac[2:-2], pdf.stem, i + 1, v.etiqueta(i), ancora=ancora, text=text)
+        ref = cita.referencia(enllac[2:-2], pdf.stem, i + 1, etiqueta, ancora=ancora, text=text)
         cursor.beginEditBlock()
         if text is None:
             cursor.setPosition(cursor.selectionEnd())
@@ -4501,6 +4657,7 @@ class FinestraPrincipal(QMainWindow):
                 reubica(consultat)
             self.consulta.refresca()  # el títol i el que vigila
         self.posicions.mou(self.vault, vell_rel, nou_rel, projecte=self.projecte.arrel)
+        self._refes_punts()
         try:
             versions.mou(self.vault, vell_rel, nou_rel)
         except OSError as e:  # el fitxer ja s'ha mogut: les versions es queden on eren
@@ -4731,6 +4888,7 @@ class FinestraPrincipal(QMainWindow):
         self.carpetes.posa_vault(vault)
         self.taula.posa_vault(vault)
         self.marques.posa_vault(vault)
+        self._refes_punts()
         self._vault_als_panells_drets(vault)
         if self._carpetes_visibles():
             self.carpetes.refes(rellegeix=True)
@@ -4769,6 +4927,7 @@ class FinestraPrincipal(QMainWindow):
         if self.taula_visible():
             self.taula.refes(rellegeix=True)
         self.marques.posa_vault(None)
+        self._refes_punts()
         self._vault_als_panells_drets(None)
         self._refresca_arbre()
         return True
@@ -5259,6 +5418,8 @@ class FinestraPrincipal(QMainWindow):
         self.cerca_projecte.oblida()
         self.marques.oblida()
         self.aparicions.oblida()
+        self.punts.oblida()
+        self._refes_punts()
         self._cau_aparicions.clear()
         self.mencions.oblida()
         self._mencions.oblida()
@@ -5282,7 +5443,7 @@ class FinestraPrincipal(QMainWindow):
         self.editor.blockSignals(False)
         self.editor.setReadOnly(True)  # sense document, no s'hi pot escriure res que es perdria
         for a in (*self.accions_projecte, self.a_outliner, self.a_pla, self.a_taula, self.a_consulta, self.a_consulta_document,
-                  self.a_cerca_projecte, self.a_substitueix_projecte, self.a_llista_marques, self.a_preferit,
+                  self.a_cerca_projecte, self.a_substitueix_projecte, self.a_llista_marques, self.a_punts, self.a_preferit,
                   self.a_tancat, self.a_retira_conflicte):
             a.setEnabled(False)
         self.a_preferit.setChecked(False)

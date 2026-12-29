@@ -49,7 +49,7 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
             "cerca", "cerca_seguent", "cerca_anterior", "substitueix", "|",
             "cerca_projecte", "substitueix_projecte")),
         Submenu(N_("Recerca"), "vault_recerca", (
-            "nova_idea", "|", "cita_a_la_nota", "enllac_a_la_nota", "retalla_zona")),
+            "nova_idea", "|", "cita_a_la_nota", "enllac_a_la_nota", "retalla_zona", "|", "punt_de_llibre")),
         "|",
         Submenu(N_("Escriptura"), "llapis", (
             "negreta", "cursiva", "|", "mou_paragraf_amunt", "mou_paragraf_avall", "|",
@@ -64,6 +64,7 @@ MENUS: dict[str, tuple[str | Submenu, ...]] = {
         Submenu(N_("Per a mi"), "marca_todo", ("marca_nota", "marca_todo", "marca_dubte")),
         Submenu(N_("Revisa"), "lateral_marques", (
             "llista_marques", "|", "marca_seguent", "marca_anterior", "|", "accepta_marca", "rebutja_marca")),
+        "punts_de_llibre",
         "|",
         Submenu(N_("Notes al peu"), "nota_peu", ("nota_peu", "salta_nota", "|", "renumera_notes")),
     ),

@@ -1465,7 +1465,7 @@ msgid_plural "POV en {}"
 msgstr[0] "POV en {}"
 msgstr[1] "POV en {}"
 
-#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/revisio.py
+#: noto/ui/aparicions.py noto/ui/cerca_projecte.py noto/ui/punts.py noto/ui/revisio.py
 msgid "Torna a l'arbre del projecte (Esc)"
 msgstr "Vuelve al árbol del proyecto (Esc)"
 
@@ -1966,7 +1966,7 @@ msgstr "Se están preparando las notas del vault; la búsqueda se hará cuando t
 msgid "No s'ha trobat enlloc."
 msgstr "No se ha encontrado en ninguna parte."
 
-#: noto/ui/cerca_projecte.py noto/ui/finestra.py
+#: noto/ui/cerca_projecte.py noto/ui/finestra.py noto/ui/punts.py
 #, python-brace-format
 msgid "en {} document"
 msgid_plural "en {} documents"
@@ -3255,6 +3255,10 @@ msgid "Marques: revisió, notes per a mi i coses per fer"
 msgstr "Marcas: revisión, notas para mí y cosas por hacer"
 
 #: noto/ui/finestra.py
+msgid "Punts de llibre dels PDF"
+msgstr "Marcadores de los PDF"
+
+#: noto/ui/finestra.py
 msgid "On surt la fitxa al manuscrit"
 msgstr "Dónde aparece la ficha en el manuscrito"
 
@@ -3516,6 +3520,10 @@ msgid "&Llista de marques…"
 msgstr "&Lista de marcas…"
 
 #: noto/ui/finestra.py
+msgid "&Punts de llibre…"
+msgstr "Mar&cadores…"
+
+#: noto/ui/finestra.py
 msgid "Marca s&egüent"
 msgstr "Marca s&iguiente"
 
@@ -3602,6 +3610,10 @@ msgstr "Ci&tar en la nota"
 #: noto/ui/finestra.py
 msgid "&Enllaça aquí a la nota"
 msgstr "&Enlazar aquí en la nota"
+
+#: noto/ui/finestra.py
+msgid "Afegeix un &punt de llibre aquí"
+msgstr "Añadir un &marcador aquí"
 
 #: noto/ui/finestra.py
 msgid "&Escena nova…"
@@ -4031,6 +4043,53 @@ msgstr "no se ha podido: {}"
 #: noto/ui/finestra.py
 msgid "Ja no hi és: torna a cercar."
 msgstr "Ya no está: vuelve a buscar."
+
+#: noto/ui/finestra.py
+msgid "Per posar un punt de llibre, obre un PDF al panell de consulta"
+msgstr "Para poner un marcador, abre un PDF en el panel de consulta"
+
+#: noto/ui/finestra.py
+msgid "Aquí ja hi ha un punt de llibre."
+msgstr "Aquí ya hay un marcador."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Punt de llibre afegit: {}"
+msgstr "Marcador añadido: {}"
+
+#: noto/ui/finestra.py noto/ui/punts.py
+#, python-brace-format
+msgid "{}: el document ja no és aquí."
+msgstr "{}: el documento ya no está aquí."
+
+#: noto/ui/finestra.py
+msgid "Esborra els punts de llibre"
+msgstr "Borrar los marcadores"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Vols esborrar el punt de llibre de «{}»? El PDF no es toca."
+msgid_plural "Vols esborrar els {} punts de llibre de «{}»? El PDF no es toca."
+msgstr[0] "¿Quieres borrar el marcador de «{}»? El PDF no se toca."
+msgstr[1] "¿Quieres borrar los {} marcadores de «{}»? El PDF no se toca."
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Punt de llibre esborrat: {}"
+msgstr "Marcador borrado: {}"
+
+#: noto/ui/finestra.py
+#, python-brace-format
+msgid "Punts de llibre esborrats: {}"
+msgstr "Marcadores borrados: {}"
+
+#: noto/ui/finestra.py
+msgid "Canvia el nom del punt de llibre"
+msgstr "Cambiar el nombre del marcador"
+
+#: noto/ui/finestra.py
+msgid "Nom (buit, només la pàgina):"
+msgstr "Nombre (vacío, solo la página):"
 
 #: noto/ui/finestra.py
 msgid "Per veure on surt, selecciona o obre una fitxa (un personatge, un lloc…)."
@@ -5348,7 +5407,7 @@ msgstr "&Abrir con el programa del sistema"
 msgid "&Carpeta nova…"
 msgstr "&Carpeta nueva…"
 
-#: noto/ui/finestra.py
+#: noto/ui/finestra.py noto/ui/punts.py
 msgid "Canvia el &nom…"
 msgstr "Cambiar el &nombre…"
 
@@ -6376,7 +6435,7 @@ msgstr "A través de la investigación: {}"
 msgid "Els enllaços que porten a la nota de la recerca d'on ve la fitxa"
 msgstr "Los enlaces que llevan a la nota de la investigación de donde viene la ficha"
 
-#: noto/ui/mencions.py
+#: noto/ui/mencions.py noto/ui/punts.py
 msgid "&Ves-hi"
 msgstr "&Ir allí"
 
@@ -7093,6 +7152,67 @@ msgstr "Dónde se crea el proyecto"
 #, python-brace-format
 msgid "Es crearà {}"
 msgstr "Se creará {}"
+
+#: noto/ui/punts.py noto/ui/visor.py
+#, python-brace-format
+msgid "p. {}"
+msgstr "p. {}"
+
+#: noto/ui/punts.py
+msgid "Punts de llibre"
+msgstr "Marcadores"
+
+#: noto/ui/punts.py
+msgid "Enllaça a la nota"
+msgstr "Enlazar en la nota"
+
+#: noto/ui/punts.py
+msgid "Escriu un enllaç a aquest punt al cursor de la nota del vault oberta a l'editor"
+msgstr "Escribe un enlace a este marcador en el cursor de la nota del vault abierta en el editor"
+
+#: noto/ui/punts.py
+msgid "Esborra"
+msgstr "Borrar"
+
+#: noto/ui/punts.py
+msgid "Esborra el punt de llibre, o tots els del PDF (Supr). El PDF no es toca."
+msgstr "Borra el marcador, o todos los del PDF (Supr). El PDF no se toca."
+
+#: noto/ui/punts.py
+#, python-brace-format
+msgid "{}  ({}) — no trobat"
+msgstr "{}  ({}) — no encontrado"
+
+#: noto/ui/punts.py
+#, python-brace-format
+msgid "{} punt de llibre"
+msgid_plural "{} punts de llibre"
+msgstr[0] "{} marcador"
+msgstr[1] "{} marcadores"
+
+#: noto/ui/punts.py
+msgid "Cap punt de llibre. Per posar-ne un, obre un PDF al panell de consulta i fes-hi clic amb el botó dret (o Ctrl+D)."
+msgstr "Ningún marcador. Para poner uno, abre un PDF en el panel de consulta y haz clic en él con el botón derecho (o Ctrl+D)."
+
+#: noto/ui/punts.py
+msgid "&Obre el PDF"
+msgstr "&Abrir el PDF"
+
+#: noto/ui/punts.py
+msgid "&Enllaça a la nota"
+msgstr "&Enlazar en la nota"
+
+#: noto/ui/punts.py
+msgid "Es&borra el punt de llibre"
+msgstr "&Borrar el marcador"
+
+#: noto/ui/punts.py
+msgid "Es&borra tots els punts de llibre del PDF…"
+msgstr "&Borrar todos los marcadores del PDF…"
+
+#: noto/ui/punts.py
+msgid "Supr"
+msgstr "Supr"
 
 #: noto/ui/resum_pla.py
 msgid "També les &escenes"
@@ -7979,6 +8099,11 @@ msgid "no té cap pàgina"
 msgstr "no tiene ninguna página"
 
 #: noto/ui/visor.py
+#, python-brace-format
+msgid "Punt de llibre: {}"
+msgstr "Marcador: {}"
+
+#: noto/ui/visor.py
 msgid "Redueix (Ctrl+−)"
 msgstr "Reducir (Ctrl+−)"
 
@@ -8032,3 +8157,12 @@ msgstr "{} de {} (pág. {})"
 #: noto/ui/visor.py
 msgid "Selecciona la &pàgina"
 msgstr "Seleccionar la &página"
+
+#: noto/ui/visor.py
+msgid "&Ves a un punt de llibre"
+msgstr "&Ir a un marcador"
+
+#: noto/ui/visor.py
+#, python-brace-format
+msgid "Es&borra el punt de llibre «{}»"
+msgstr "&Borrar el marcador «{}»"

@@ -947,7 +947,7 @@ Visualitza → Composició, també a la barra d'eines: per anar d'un document a 
 
 Viu a la carpeta del projecte (2026-12-27; `noto/nucli/noto_json.py`, `noto/ui/posicions.py`, `noto/ui/vaults.py`), perquè el segueixi si es mou, es copia o se'n canvia el nom. Dos fitxers JSON en UTF-8:
 
-- **`noto.json`**, el que s'ha configurat (`noto_json.CONFIGURACIO`): `composicions` (§21), `consultes` (§16 bis), `taules` (§16 quater), `vault` (§19) i `plantilles` (§19 bis), `mode_recerca`, `tasques` (§34), `compilacio_exclosos` i `coberta_epub` (§13). `versio` és 1. Els camins (`vault`, `coberta_epub`) són relatius al projecte, amb `/`; absoluts només si són en un altre disc de Windows. Només es crea quan hi ha alguna cosa per desar.
+- **`noto.json`**, el que s'ha configurat (`noto_json.CONFIGURACIO`): `composicions` (§21), `consultes` (§16 bis), `taules` (§16 quater), `vault` (§19) i `plantilles` (§19 bis), `mode_recerca`, `tasques` (§34), `compilacio_exclosos` i `coberta_epub` (§13) i `punts` (§38). `versio` és 1. Els camins (`vault`, `coberta_epub`) són relatius al projecte, amb `/`; absoluts només si són en un altre disc de Windows. Només es crea quan hi ha alguna cosa per desar.
 - **`.noto/estat.json`**, on s'havia deixat la feina: `darrer`, `cursors`, `darrer_vault`, `consulta`, `composicio_actual`, `vault_cami` i `vaults` (per nom de la carpeta del vault: `cursors`, `pagines`, `darrer`). Es pot esborrar: només es perd la posició (P1). Al vault no s'hi escriu res.
 
 Regles:
@@ -988,3 +988,14 @@ Regles:
 - **Buits**: un filtre de l'outliner, a totes tres vistes: *Sense sinopsi* (la pròpia) i *Sense text* (cap paraula, amb el recompte de §7). Tab, amb el filtre posat, passa a la peça que ocupa el lloc de la que s'acaba d'omplir.
 - **Exporta el resum** (Fitxer → Exporta; `noto/nucli/resum_pla.py`): `# n. Capítol` i la sinopsi, i `## Escena` i la seva, si es volen. Els signes de Markdown d'una sinopsi s'escapen, perquè és text pla; dels enllaços en queda el text. No porta ni la safata ni els estats, i no fa cas dels filtres. El desa `compilacio.exporta`, amb els formats de §13.
 - **Fases** (totes fetes): 1, la vista, editar i crear; 2, moure, la safata i desfer; 3, per revisar: color per estat, llargada, buits, filtres i exportar el resum.
+
+## 38. Punts de llibre dels PDF
+
+Un lloc d'un PDF on es vol tornar (2026-12-29; `noto/nucli/punts.py`, `noto/ui/punts.py`). *Fàbula no ho té*, i no llegeix `noto.json`. El PDF no es modifica mai.
+
+- **On es desa**: a `noto.json` (§35), clau `punts`, una llista de `{"fitxer", "vault", "pagina", "dins", "nom", "etiqueta", "ancora"}`. `fitxer` és relatiu al vault (`vault` cert) o al projecte; `pagina`, la posició dins del fitxer (0, la primera, com a `pagines`); `dins`, l'alçada, de 0 (dalt) a 1; `etiqueta`, la numeració impresa; `ancora`, les primeres i les darreres paraules (`cita.ancora`), per a l'enllaç. `nom`, `etiqueta` i `ancora` només hi són si en tenen. Una entrada sense fitxer o sense pàgina no es llegeix. Són del projecte: un altre projecte amb el mateix vault no els veu.
+- **Posar-ne un** (Ctrl+D, Edita → Recerca, i el botó dret del PDF): on s'ha fet clic; amb text seleccionat, al seu principi, si el clic hi és a sobre o no ve del botó dret; sense res, a la línia de dalt del panell. L'alçada és la de la línia, si el clic hi és a sobre. El nom és el text seleccionat o la línia, retallat a 60 caràcters; sense text (un PDF escanejat), només la pàgina. A menys de mig per cent de l'alçada d'un altre punt no se'n posa cap.
+- **Senyal**: una cinta al marge esquerre de la pàgina, amb el color de la selecció; el nom surt en passar-hi el ratolí. El botó dret a la seva alçada (12 píxels amunt o avall) ofereix esborrar-lo.
+- **La llista** (Marques → Punts de llibre…, o el lateral esquerre): els PDF pel nom del fitxer i, a dins, els punts per ordre. Un clic o Retorn hi va i queda a l'historial del panell; les fletxes no obren res. Supr n'esborra un sense preguntar, o tots els d'un PDF després de preguntar-ho. F2, el nom.
+- **Enllaça a la nota**: el mateix enllaç que *Enllaça aquí a la nota* (§19), sense haver d'obrir el PDF.
+- **Quan el PDF es mou**: des de Noto (també una carpeta sencera), els punts el segueixen. Mogut o esborrat per fora, o retirat a la paperera, queden a la llista com a «no trobat», i si torna, tornen. *Desa el projecte com…* els copia.

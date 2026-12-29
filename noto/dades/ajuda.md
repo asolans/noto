@@ -23,8 +23,8 @@ no s'hi pot escriure, però el document continua obert. Al fitxer, és `tancat: 
 
 El lateral esquerre (F8) també té una barra de botons a dalt: la carpeta és l'arbre del
 projecte, el que es veu en obrir-lo; la lupa, la cerca a tot el projecte; el retolador, la
-llista de marques per revisar, i la persona, on surt al manuscrit la fitxa seleccionada o
-oberta.
+llista de marques per revisar; la cinta, els punts de llibre dels PDF, i la persona, on surt
+al manuscrit la fitxa seleccionada o oberta.
 
 El lateral dret (F9) té una barra de botons a dalt per triar-hi el panell: les metadades del
 capítol i de l'escena, o les mencions del document. F9 l'amaga i el torna a mostrar amb el
@@ -754,6 +754,18 @@ Per enllaçar una línia del PDF sense citar-la, fes-hi clic amb el botó dret (
 seleccionat) i tria *Enllaça aquí a la nota*: al cursor de la nota s'hi escriu
 `[[Llibre.pdf#page=63&text=…|Llibre, p. 47]]`, que porta a aquella línia. Si a la nota hi
 tens text seleccionat, l'enllaç es fa sobre aquest text.
+
+Per tornar a un lloc d'un PDF, posa-hi un punt de llibre: botó dret → *Afegeix un punt de
+llibre aquí*, o Ctrl+D. Agafa el nom de la línia o del text seleccionat i deixa un senyal
+al marge de la pàgina. Amb el mateix botó dret pots anar als altres punts del PDF (*Ves a un
+punt de llibre*) i esborrar el que hi ha on has fet clic.
+
+*Marques → Punts de llibre…*, o la cinta del lateral esquerre, mostra tots els PDF que en
+tenen i, a dins de cadascun, els seus punts. Un clic hi va, i *Enrere* del panell torna on
+eres. Supr esborra el punt (sobre un PDF, tots els seus, i ho pregunta) i F2 en canvia el nom.
+*Enllaça a la nota* en fa un enllaç a la nota del vault oberta, encara que el PDF no ho
+sigui. Els punts es desen amb el projecte; el PDF no es toca mai. Si mous el PDF des de
+Noto, el segueixen, i si ja no hi és, surten com a «no trobat».
 
 Per portar a la nota un gràfic, una taula o una figura com a imatge, arrossega amb Alt
 premuda sobre la zona del PDF (o d'una imatge), o activa el botó de retallar de la capçalera

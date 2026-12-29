@@ -4,7 +4,7 @@ Dos fitxers JSON, a la carpeta del projecte:
 
 - `noto.json`, el que l'usuari ha configurat (`CONFIGURACIO`): composicions, consultes i
   taules desades, el vault de recerca i les seves plantilles, el mode recerca, les opcions
-  de les tasques, els capítols exclosos en compilar i la coberta de l'EPUB.
+  de les tasques, els capítols exclosos en compilar, la coberta de l'EPUB i els punts de llibre.
 - `.noto/estat.json`, on s'havia deixat la feina (la resta de claus): cursors, pàgines,
   darrer document. Com tot el que hi ha a `.noto/` (P1), es pot esborrar sense perdre res
   que s'hagi escrit o configurat.
@@ -28,7 +28,7 @@ FITXER_CONFIG = "noto.json"
 FITXER_ESTAT = reanomena.REGISTRE.parent / "estat.json"
 VERSIO = 1
 CONFIGURACIO = ("vault", "plantilles", "mode_recerca", "composicions", "consultes", "taules", "tasques",
-                "compilacio_exclosos", "coberta_epub")
+                "compilacio_exclosos", "coberta_epub", "punts")
 
 
 def es_projecte(arrel) -> bool:
