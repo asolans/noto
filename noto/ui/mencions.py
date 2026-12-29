@@ -31,6 +31,7 @@ from .esquema import buida
 from .estil_panell import vesteix
 from ..i18n import _, ngettext
 from ..nucli import mencions as mn
+from .un_cop import executa
 
 ROL = Qt.ItemDataRole.UserRole
 SECCIO_ENLLACOS, SECCIO_SENSE, SECCIO_RECERCA = "enllacos", "sense", "recerca"
@@ -91,7 +92,7 @@ class PanellMencions(QWidget):
         self.llista.itemClicked.connect(lambda item: self._ves(item, ves=False))
         self.llista.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.llista.customContextMenuRequested.connect(
-            lambda pos: self.menu(self.llista.itemAt(pos)).exec(self.llista.viewport().mapToGlobal(pos)))
+            lambda pos: executa(self.menu(self.llista.itemAt(pos)), self.llista.viewport().mapToGlobal(pos)))
 
         capsa = QVBoxLayout(self)
         capsa.addLayout(capcalera)

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 from .esquema import buida
 from .estil_panell import vesteix
 from ..i18n import _, ngettext
+from .un_cop import executa
 from ..nucli.punts import Punt
 
 ROL_GRUP = Qt.ItemDataRole.UserRole
@@ -232,7 +233,7 @@ class PanellPunts(QWidget):
 
     def _menu(self, pos) -> None:
         if self.llista.itemAt(pos) is not None and (menu := self.menu()) is not None:
-            menu.exec(self.llista.viewport().mapToGlobal(pos))
+            executa(menu, self.llista.viewport().mapToGlobal(pos))
 
     def eventFilter(self, objecte, event) -> bool:
         if objecte is self.llista and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress):

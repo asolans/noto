@@ -21,6 +21,7 @@ from ..nucli import cerca_projecte as cp
 from ..nucli import taula as tl
 from ..nucli.noms import ordre_natural
 from .estil_panell import vesteix_dialeg
+from .un_cop import executa
 
 
 def carpetes(arrel: Path, excloses: list[Path] = ()) -> list[Path]:
@@ -143,7 +144,7 @@ class AmbitCarpeta:
         """La carpeta del vault on es cerca, o None si es cancel·la."""
         dialeg = DialegCarpetaVault(self.vault, "", parent=self, cerca=True)
         dialeg.tria(actual)
-        return dialeg.carpeta() if dialeg.exec() == DialegCarpetaVault.DialogCode.Accepted else None
+        return dialeg.carpeta() if executa(dialeg) == DialegCarpetaVault.DialogCode.Accepted else None
 
     def segueix_carpeta(self, trasllada: Callable[[Path], Path]) -> bool:
         """S'ha mogut o canviat de nom una carpeta del vault: si és la triada (o la conté), la segueix,

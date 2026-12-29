@@ -515,8 +515,9 @@ class CampLlista(QWidget):
 
     def posa_completador(self, noms: list[str]) -> None:
         self._completables = list(noms)
-        self._model_noms = QStringListModel(noms, self)
-        completador = QCompleter(self._model_noms, self.entrada)
+        completador = QCompleter(self.entrada)
+        self._model_noms = QStringListModel(noms, completador)  # se'n va amb ell, quan se'n posa un altre
+        completador.setModel(self._model_noms)
         completador.setMaxVisibleItems(12)
         completador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completador.setFilterMode(Qt.MatchFlag.MatchContains)

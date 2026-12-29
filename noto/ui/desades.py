@@ -124,8 +124,11 @@ def demana_nom(pare: QWidget, titol: str, etiqueta: str, proposta: str, desades:
         completador = QCompleter(cp.seccions_desades(desades), casella)
         completador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         casella.setCompleter(completador)
-    while d.exec() == QInputDialog.DialogCode.Accepted:
-        nom = d.textValue().strip()
-        if not nom.endswith("/"):  # només la secció: hi falta el nom
-            return cp.nom_desada(nom) or None
-    return None
+    try:
+        while d.exec() == QInputDialog.DialogCode.Accepted:
+            nom = d.textValue().strip()
+            if not nom.endswith("/"):  # només la secció: hi falta el nom
+                return cp.nom_desada(nom) or None
+        return None
+    finally:
+        d.deleteLater()  # com `un_cop.executa`, però es pot tornar a obrir

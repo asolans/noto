@@ -38,6 +38,7 @@ from ..nucli import fitxer
 from ..nucli import temes_propis as tp
 from . import temes
 from .estil_panell import Casella, Desplegable, Nombre, vesteix_dialeg
+from .un_cop import executa
 
 NOMS_COLORS = {
     "fons": N_("Fons de l'editor:"), "text": N_("Text de l'editor:"),
@@ -505,7 +506,7 @@ class DialegTemes(QDialog):
         substitueix = d.addButton(_("&Substitueix"), QMessageBox.ButtonRole.DestructiveRole)
         d.addButton(_("Cancel·la"), QMessageBox.ButtonRole.RejectRole)
         d.setDefaultButton(conserva)
-        d.exec()
+        executa(d)
         return True if d.clickedButton() is substitueix else False if d.clickedButton() is conserva else None
 
     def pregunta_suprimeix(self, nom: str) -> bool:

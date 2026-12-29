@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QMenu, QToolButton, QWidget
 
 from ..i18n import _
 from . import icones
+from .desades import buida_menu
 
 MIDA_ICONA = 64
 
@@ -44,7 +45,7 @@ class BotoNotaNova(QToolButton):
         self.hide()
 
     def _omple(self) -> None:
-        self.menu_nou.clear()
+        buida_menu(self.menu_nou)
         if self.omple is not None:
             self.omple(self.menu_nou)
 

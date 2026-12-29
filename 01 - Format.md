@@ -894,6 +894,14 @@ Visualitza → Composició, també a la barra d'eines: per anar d'un document a 
   4. *Les carpetes dinàmiques, plenes en desplegar-les*, com les de l'arbre del vault: ara es creen totes les files encara que siguin plegades.
 - **Descartat**: un índex al disc (SQLite, FTS5): amb aquests temps no aporta res fins a desenes de milers de notes i s'hauria de mantenir al dia amb el que canvia fora; desar els textos preparats d'una sessió a l'altra: estalviaria uns segons de feina en segon pla, que no atura res.
 
+## 32 bis. Memòria: el que s'obre i es tanca
+
+`noto/ui/un_cop.py` i `proves/test_fuites.py` (2026-12-29, després que l'usuari preguntés si les proves controlaven la memòria: no). Un diàleg o un menú té la finestra (o un panell) com a pare, i tancar-lo no l'elimina: n'hi quedava un més cada vegada fins a tancar Noto (uns 10 MB, el de Preferències; 1,6, el de compilar; 0,05, un menú del botó dret).
+
+- **Obrir-los**: sempre amb `un_cop.executa(giny, …)`, que l'elimina en acabar; qui el crida en pot llegir els valors tot seguit. Els que no són modals (la paleta, l'ajuda, la llista de projectes, les estadístiques), amb `WA_DeleteOnClose`. Un menú que es torna a omplir i té submenús, amb `desades.buida_menu`: `clear()` no els treu.
+- **Les proves**: cap `.exec(` fora de l'ajudant (`ExecNomesAmbLAjudant`, amb la llista de les excepcions) i, repetint cada acció en una sola finestra, cap objecte de Qt de més (`Fuites`). Es compten objectes i no MB, que depenen de la màquina. Les altres proves no ho veuen: cadascuna elimina la finestra en acabar.
+- **Mesures** (el mateix dia, a Linux i sense pantalla): 160 MB amb la finestra buida, 190 amb un llibre de 160.000 paraules i 213 amb un vault de 3.000 notes; estable escrivint, desant, canviant de projecte i als panells, els PDF, les imatges, els EPUB, la cerca i la taula. Canviar de capítol hi deixa uns 20 KB cada cop, de Qt i no de Python: no se'n sap la causa (uns 25 MB en 1.200 canvis).
+
 ## 33. Temes de colors de l'usuari
 
 `noto/nucli/temes_propis.py`, el diàleg `noto/ui/temes_propis.py` i Visualitza → Temes → *Edita els temes…* (`edita_temes`). Demanat per l'usuari el 2026-12-24. *Fàbula no ho té.*

@@ -11066,6 +11066,9 @@ class GestioDelVault(BaseFinestra):
             def exec(_, _posicio):
                 vistos.append((self.f._element_seleccionat(), self.f._escena_seleccionada()))
 
+            def deleteLater(_):
+                pass
+
         self.f.menu_arbre = Menu
         self.f._menu_arbre(None)
         self.assertEqual(vistos, [(capitols[1], (capitols[1], None))])

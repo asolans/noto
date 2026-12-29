@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import _, ngettext
 from ..nucli import cita
+from .un_cop import executa
 from ..nucli.cerca import Cercador, Opcions
 from ..nucli.format import es_adreca
 
@@ -1434,7 +1435,7 @@ class VisorPagines(QWidget):
                 menu.addSeparator()
                 menu.addMenu(cerca)
         if on is not None:
-            menu.exec(on)
+            executa(menu, on)
             self._lloc_menu = self._lloc_punt = None
         return menu
 

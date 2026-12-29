@@ -57,6 +57,7 @@ from ..nucli.temes_propis import FonsGrafic
 from . import fons as fons_mod
 from . import temes
 from .suggeriments import FILES_VISIBLES, LlistaSuggeriments
+from .un_cop import executa
 
 COLUMNA_CARACTERS = 72
 ESPAI_PARAGRAFS = 50  # % de l'alçada d'una línia entre paràgrafs
@@ -1379,7 +1380,7 @@ class Editor(QPlainTextEdit):
             self.ressaltador.rehighlight()
 
     def contextMenuEvent(self, event) -> None:
-        self.menu_contextual(event.pos()).exec(event.globalPos())
+        executa(self.menu_contextual(event.pos()), event.globalPos())
 
     def menu_contextual(self, pos) -> QMenu:
         """El menú del botó dret a `pos`: el de Qt, amb els suggeriments del corrector, crear

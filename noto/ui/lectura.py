@@ -22,6 +22,7 @@ from ..nucli.lectura import ESQUEMA, ESQUEMA_IMATGE, Lectura
 from ..nucli.seccions import normalitza
 from ..nucli.tasques_lectura import ESQUEMA_TASCA
 from .editor import MOSTRA_PROSA, _barreja, _lector
+from .un_cop import executa
 
 INTERLINIAT = 135  # %: més aire que l'editor, per llegir
 ALCADA_IMATGES = 0.6  # una imatge, com a molt, aquesta part de l'alçada del panell (§6 bis)
@@ -68,7 +69,7 @@ class VistaLectura(QTextBrowser):
         super().keyPressEvent(event)
 
     def contextMenuEvent(self, event) -> None:
-        self.menu_contextual(event.pos()).exec(event.globalPos())
+        executa(self.menu_contextual(event.pos()), event.globalPos())
 
     def menu_contextual(self, pos) -> QMenu:
         """El de Qt (copiar, seleccionar-ho tot) i, si es pot, obrir l'enllaç de fora on s'ha

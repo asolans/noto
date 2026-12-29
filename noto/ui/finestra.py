@@ -163,6 +163,7 @@ from .idees import DialegIdea
 from .estadistiques import DialegEstadistiques
 from .versions import DelDocument, DialegVersions, PanellVersions
 from .projectes import CARPETA, NOU, OBRE, DialegNouProjecte, DialegProjectes, LlistaProjectes, clau_de_cami
+from .un_cop import executa
 
 ESPERA_RECOMPTE_MS = 300
 # En documents grans, el recompte espera més, perquè es faci quan l'usuari
@@ -540,7 +541,7 @@ class FinestraPrincipal(QMainWindow):
         self.outliner.menu_safata_demanat.connect(self._obre_menu_safata)
         self._moviments: list[sf.Moviment] = []  # del Pla: els que es poden desfer
         self._desfets: list[sf.Moviment] = []  # i refer
-        self.outliner.menu_demanat.connect(lambda pos: (m := self.menu_outliner()) and m.exec(pos))
+        self.outliner.menu_demanat.connect(lambda pos: (m := self.menu_outliner()) and executa(m, pos))
         self.pila = QStackedWidget()
         self.pila.addWidget(zona_editor)
         self.pila.addWidget(self.outliner)
@@ -1223,9 +1224,8 @@ class FinestraPrincipal(QMainWindow):
     def _menu_barra(self, pos) -> None:
         menu = QMenu(self)
         menu.addAction(self.accions["personalitza_barra"].text())
-        if menu.exec(self.barra.mapToGlobal(pos)) is not None:
+        if executa(menu, self.barra.mapToGlobal(pos)) is not None:
             QTimer.singleShot(0, self.personalitza_barra)  # el clic ha d'haver acabat: refà la barra
-        menu.deleteLater()
 
     def _omple_barra(self) -> None:
         """Els botons que diuen les preferències. Si no han canviat, no fa res."""
@@ -1523,6 +1523,7 @@ class FinestraPrincipal(QMainWindow):
             entrades = self._entrades_accions() + self._entrades_composicions() + self._entrades_projectes()
             titol, guia = _("Paleta d'ordres"), _("Ordre o projecte…")
         paleta = Paleta(entrades, guia, titol, self)
+        paleta.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         paleta.open()
         return paleta
 
@@ -1668,7 +1669,7 @@ class FinestraPrincipal(QMainWindow):
         self.aplica_preferencies()  # cancel·lat: es torna al que hi havia
 
     def demana_temes(self, dialeg: DialegTemes) -> bool:
-        return dialeg.exec() == QDialog.DialogCode.Accepted
+        return executa(dialeg) == QDialog.DialogCode.Accepted
 
     def _previsualitza_tema(self, tema: str | tp.Tema) -> None:
         """Mostra a tot Noto un tema o el que s'està editant, sense desar res."""
@@ -1726,7 +1727,7 @@ class FinestraPrincipal(QMainWindow):
         dialeg = DialegPreferencies(self.prefs, self.editor.font_per_defecte, self, self._vista_previa, accions)
         if pestanya:
             dialeg.mostra_pestanya(pestanya)
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             self.aplica_preferencies()  # cancel·lat: es torna al que hi havia
         else:
             idioma_abans, correu_abans = self.prefs.idioma, self.prefs.compte_correu()
@@ -3488,7 +3489,7 @@ class FinestraPrincipal(QMainWindow):
         cancella = caixa.addButton(_("&Cancel·la"), QMessageBox.ButtonRole.RejectRole)
         caixa.setDefaultButton(nova)
         caixa.setEscapeButton(cancella)
-        caixa.exec()
+        executa(caixa)
         boto = caixa.clickedButton()
         return "actualitza" if boto is actualitza else "nova" if boto is nova else None
 
@@ -4333,7 +4334,7 @@ class FinestraPrincipal(QMainWindow):
         sense = caixa.addButton(no, QMessageBox.ButtonRole.DestructiveRole)
         caixa.addButton(QMessageBox.StandardButton.Cancel)
         caixa.setDefaultButton(actualitza)
-        caixa.exec()
+        executa(caixa)
         return True if caixa.clickedButton() is actualitza else False if caixa.clickedButton() is sense else None
 
     def enllac_per_deixar(self, mime) -> str | None:
@@ -4880,7 +4881,7 @@ class FinestraPrincipal(QMainWindow):
         vault que ja hi ha o, si no, del projecte."""
         costat = self.vault if self.vault is not None else self.projecte.arrel
         dialeg = DialegVaultNou(costat.parent, vault_nou.nom_proposat(self.projecte.titol), self)
-        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+        return dialeg.valors() if executa(dialeg) == QDialog.DialogCode.Accepted else None
 
     def nou_vault(self) -> bool:
         """Projecte → Nou vault de recerca…: el crea, amb Inbox, plantilles d'exemple i
@@ -5067,6 +5068,7 @@ class FinestraPrincipal(QMainWindow):
     def mostra_projectes(self) -> DialegProjectes:
         """Ctrl+Maj+O: preferits i recents. També surt en arrencar si no hi ha cap projecte per obrir."""
         dialeg = DialegProjectes(self.projectes, self)
+        dialeg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialeg.finished.connect(lambda resultat: self._projecte_triat(dialeg) if resultat else None)
         dialeg.open()
         return dialeg
@@ -5137,7 +5139,7 @@ class FinestraPrincipal(QMainWindow):
     def demana_nou_projecte(self) -> tuple[Path, str, str, str] | None:
         """El diàleg del projecte nou: (carpeta on es crea, títol, autoria, idioma), o None."""
         dialeg = DialegNouProjecte(self.carpeta_per_a_projectes_nous(), self.prefs.idioma_per_defecte(), self)
-        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+        return dialeg.valors() if executa(dialeg) == QDialog.DialogCode.Accepted else None
 
     def nou_projecte(self) -> bool:
         valors = self.demana_nou_projecte()
@@ -5158,7 +5160,7 @@ class FinestraPrincipal(QMainWindow):
     def demana_copia_projecte(self) -> tuple[Path, str] | None:
         """El diàleg de *Desa el projecte com…*: (carpeta on va la còpia, títol nou), o None."""
         dialeg = DialegNouProjecte(self.projecte.arrel.parent, self.prefs.idioma_per_defecte(), self, copia_de=self.projecte.titol)
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         pare, titol, _autor, _idioma = dialeg.valors()
         return pare, titol
@@ -5242,7 +5244,7 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_correu(self, compte: copia_correu.Compte, te_contrasenya: bool) -> tuple[copia_correu.Compte, str | None, bool] | None:
         dialeg = DialegCorreu(compte, te_contrasenya, self)
-        return dialeg.valors() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+        return dialeg.valors() if executa(dialeg) == QDialog.DialogCode.Accepted else None
 
     def avisa_correu(self, text: str) -> None:
         QMessageBox.warning(self, _("Còpia de seguretat per correu"), text)
@@ -5502,7 +5504,7 @@ class FinestraPrincipal(QMainWindow):
                   for c in capitols]
         dialeg = DialegCompila(self.projecte.titol, carpeta, config(), self, llista,
                                coberta=self.posicions.coberta_epub(self.projecte.arrel))
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         opcions, desti = dialeg.valors()
         triats = dialeg.triats()
@@ -5549,7 +5551,7 @@ class FinestraPrincipal(QMainWindow):
                                 missatge + "\n\n" + _("Queda per revisar: {}.").format(", ".join(parts)),
                                 QMessageBox.StandardButton.Ok, self)
             caixa.setDetailedText(resum_avisos(resultat, maxim=200))
-            caixa.exec()
+            executa(caixa)
         self.statusBar().showMessage(missatge, 8000)
         return True
 
@@ -5585,7 +5587,7 @@ class FinestraPrincipal(QMainWindow):
         titol_projecte = self.projecte.titol if self.projecte is not None else element.titol
         dialeg = DialegCompila(titol_projecte, carpeta, config(), self, document=element.titol,
                                capitol=isinstance(element, Capitol))
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         return dialeg.valors()
 
@@ -5829,7 +5831,7 @@ class FinestraPrincipal(QMainWindow):
         cancel·la. La llista del títol porta les fitxes de cada grup."""
         fitxes = {g: [f.titol for f in llista] for g, llista in self.projecte.grups.items()}
         dialeg = DialegPortar(relatiu, grups, grup, titol, self, fitxes=fitxes, fragment=fragment)
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         return dialeg.tria()
 
@@ -5847,7 +5849,7 @@ class FinestraPrincipal(QMainWindow):
         nova = caixa.addButton(_("Fes-ne una de &nova"), QMessageBox.ButtonRole.AcceptRole)
         caixa.addButton(_("Cancel·la"), QMessageBox.ButtonRole.RejectRole)
         caixa.setDefaultButton(afegeix or nova)
-        caixa.exec()
+        executa(caixa)
         if afegeix is not None and caixa.clickedButton() is afegeix:
             return "afegeix"
         return "nova" if caixa.clickedButton() is nova else None
@@ -6165,7 +6167,7 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_idea(self, idea: idees.Idea) -> idees.Idea | None:
         dialeg = DialegIdea(idea, self)
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         return dialeg.idea()
 
@@ -6276,7 +6278,7 @@ class FinestraPrincipal(QMainWindow):
 
     def demana_versio(self, dialeg: DialegVersions) -> versions.Versio | None:
         """Mostra les versions i torna la triada (a part, perquè les proves la puguin triar)."""
-        return dialeg.triada if dialeg.exec() == QDialog.DialogCode.Accepted else None
+        return dialeg.triada if executa(dialeg) == QDialog.DialogCode.Accepted else None
 
     def mostra_versions(self, element: Element | None = None) -> bool:
         """Ctrl+Alt+V: les instantànies del document obert; se'n pot recuperar una. Amb `element`
@@ -6504,7 +6506,7 @@ class FinestraPrincipal(QMainWindow):
     def demana_dades_projecte(self) -> tuple[dict[str, str], list[str], dict[str, str]] | None:
         """El diàleg: (camps que canvien, llista d'estats, canvis de nom), o None."""
         dialeg = DialegDadesProjecte(self.projecte, self)
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         return dialeg.camps(), dialeg.estats(), dialeg.noms()
 
@@ -7045,7 +7047,7 @@ class FinestraPrincipal(QMainWindow):
     def _menu_arbre(self, posicio) -> None:
         self._menu_arbre_obert = True  # les accions, sobre la fila de l'arbre i no la de l'outliner
         try:
-            self.menu_arbre().exec(posicio)
+            executa(self.menu_arbre(), posicio)
         finally:
             self._menu_arbre_obert = False
 
@@ -7200,7 +7202,7 @@ class FinestraPrincipal(QMainWindow):
                                     copia=copia)
         pares = {e.cami.parent for e in entrades}
         dialeg.tria(pares.pop() if len(pares) == 1 else self.vault)
-        return dialeg.carpeta() if dialeg.exec() == QDialog.DialogCode.Accepted else None
+        return dialeg.carpeta() if executa(dialeg) == QDialog.DialogCode.Accepted else None
 
     def mou_seleccio_vault(self, entrades: list["vlt.Entrada"]) -> bool:
         """Botó dret → Mou a…, amb una entrada del vault o diverses de triades (§19). Una sola
@@ -8309,7 +8311,7 @@ class FinestraPrincipal(QMainWindow):
     def _omple_menu_aplica_plantilla(self) -> None:
         """Les plantilles que hi van: a una nota, les del vault; a una fitxa, les dels grups."""
         menu = self.m_aplica_plantilla
-        menu.clear()
+        buida_menu(menu)
         if not self._pot_aplicar_plantilla():
             return
         if isinstance(self.element, vlt.NotaVault):
@@ -8708,7 +8710,7 @@ class FinestraPrincipal(QMainWindow):
         conserva = caixa.addButton(_("&Torna'l a desar"), QMessageBox.ButtonRole.AcceptRole)
         despres = caixa.addButton(_("&Decideix-ho més tard"), QMessageBox.ButtonRole.RejectRole)
         caixa.setDefaultButton(despres)
-        caixa.exec()
+        executa(caixa)
         return CONSERVA if caixa.clickedButton() is conserva else DESPRES
 
     # ------------------------------------------------------------ metadades
@@ -9108,10 +9110,7 @@ class FinestraPrincipal(QMainWindow):
     def demana_peca(self, titol_finestra: str) -> tuple[str, str] | None:
         """El títol i la sinopsi d'un capítol o d'una escena nous."""
         dialeg = DialegPeca(titol_finestra, self)
-        try:
-            return dialeg.valors() if dialeg.exec() else None
-        finally:
-            dialeg.deleteLater()
+        return dialeg.valors() if executa(dialeg) else None
 
     def nova_peca(self, capitol: Capitol | None = None, escena: int | None = None) -> bool:
         """Al Pla: una escena de `capitol` (després d'`escena` o al final) o, sense, un capítol al
@@ -9303,10 +9302,7 @@ class FinestraPrincipal(QMainWindow):
         """El diàleg d'Exporta el resum: (amb les escenes, fitxer de sortida), o None."""
         carpeta = Path(str(config().value("compilacio/carpeta", self.projecte.arrel.absolute().parent)))
         dialeg = DialegResum(self.projecte, carpeta, config(), self)
-        try:
-            return dialeg.valors() if dialeg.exec() else None
-        finally:
-            dialeg.deleteLater()
+        return dialeg.valors() if executa(dialeg) else None
 
     def exporta_resum(self) -> bool:
         """Fitxer → Exporta el resum del llibre: els títols i les sinopsis, en un document (§37).
@@ -9336,8 +9332,7 @@ class FinestraPrincipal(QMainWindow):
 
     def _obre_menu_safata(self, pos, element: Element, escena: int | None) -> None:
         menu = self.menu_safata(element, escena)
-        menu.exec(pos)
-        menu.deleteLater()
+        executa(menu, pos)
 
     def menu_safata(self, element: Element, escena: int | None) -> QMenu:
         """El menú del botó dret sobre una peça de la safata."""
@@ -9751,7 +9746,7 @@ class FinestraPrincipal(QMainWindow):
                       pot_document: bool) -> tuple[str, bool] | None:
         """El diàleg: (llengua, True si és per a tot el projecte), o None."""
         dialeg = DialegIdioma(actual, disponibles, idioma_projecte, pot_document, self)
-        if dialeg.exec() != QDialog.DialogCode.Accepted:
+        if executa(dialeg) != QDialog.DialogCode.Accepted:
             return None
         return dialeg.resultat()
 
@@ -10451,7 +10446,7 @@ class FinestraPrincipal(QMainWindow):
         recupera = caixa.addButton(_("&Recupera'ls"), QMessageBox.ButtonRole.AcceptRole)
         caixa.addButton(_("&Guarda'ls a .versions/"), QMessageBox.ButtonRole.RejectRole)
         caixa.setDefaultButton(recupera)
-        caixa.exec()
+        executa(caixa)
         return caixa.clickedButton() is recupera
 
     # ------------------------------------------------------------ diari
@@ -10562,7 +10557,7 @@ class FinestraPrincipal(QMainWindow):
         descarta = caixa.addButton(_("&No desis"), QMessageBox.ButtonRole.DestructiveRole)
         caixa.addButton(_("&Cancel·la"), QMessageBox.ButtonRole.RejectRole)
         caixa.setDefaultButton(desa)
-        caixa.exec()
+        executa(caixa)
         boto = caixa.clickedButton()
         return DESA if boto is desa else DESCARTA if boto is descarta else None
 

@@ -38,6 +38,7 @@ from ..nucli import cerca_projecte as cp
 from ..nucli.consulta_tasques import suma_mesos
 from ..nucli import taula as tl
 from ..nucli import tasques as tq
+from .un_cop import executa
 from ..nucli.tasques_lectura import SIGNES
 
 ROL_ENTRADA = Qt.ItemDataRole.UserRole
@@ -378,8 +379,7 @@ class PanellTasques(AmbitCarpeta, QWidget):
 
     def _obre_menu(self, pos) -> None:
         if (menu := self.menu_contextual(self.llista.itemAt(pos))) is not None:
-            menu.exec(self.llista.viewport().mapToGlobal(pos))
-            menu.deleteLater()
+            executa(menu, self.llista.viewport().mapToGlobal(pos))
 
     def _ves(self, item: QTreeWidgetItem | None, ves: bool) -> None:
         if item is not None and (e := item.data(0, ROL_ENTRADA)) is not None:

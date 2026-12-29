@@ -44,6 +44,7 @@ from ..nucli.preparat import Preparats
 from ..nucli.projecte import Capitol
 from ..nucli.vault import relatiu_o_cami
 from .estil_panell import vesteix_caixa, vesteix_dialeg
+from .un_cop import executa
 
 ESPERA_CERCA_MS = 250
 ESPERA_PREVIA_MS = 120
@@ -560,7 +561,7 @@ class TaulaResultats(AmbitCarpeta, QWidget):
 
     def demana_taules_per_exportar(self, desades: list[tl.TaulaDesada]) -> list[tl.TaulaDesada]:
         dialeg = DialegExportaTaules(desades, self)
-        return dialeg.triades() if dialeg.exec() == QDialog.DialogCode.Accepted else []
+        return dialeg.triades() if executa(dialeg) == QDialog.DialogCode.Accepted else []
 
     def demana_fitxer_per_exportar(self, triades: list[tl.TaulaDesada]) -> Path | None:
         carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))
@@ -588,7 +589,7 @@ class TaulaResultats(AmbitCarpeta, QWidget):
         substitueix = d.addButton(_("&Substitueix"), QMessageBox.ButtonRole.DestructiveRole)
         d.addButton(_("Cancel·la"), QMessageBox.ButtonRole.RejectRole)
         d.setDefaultButton(conserva)
-        d.exec()
+        executa(d)
         return True if d.clickedButton() is substitueix else False if d.clickedButton() is conserva else None
 
     def avisa_error(self, titol: str, text: str) -> None:

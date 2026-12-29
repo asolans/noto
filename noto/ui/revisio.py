@@ -33,6 +33,7 @@ from .esquema import buida
 from .estil_panell import Desplegable, vesteix
 from ..i18n import N_, _
 from ..nucli import revisio as rv
+from .un_cop import executa
 from ..nucli.anotacions import AFEGIT, COMENTARI, DUBTE, NOTA, RESSALT, SUBSTITUCIO, TODO, TRET
 
 ROL_ELEMENT = Qt.ItemDataRole.UserRole
@@ -328,7 +329,7 @@ class PanellMarques(QWidget):
             menu.addSeparator()
             menu.addAction(_("Accepta totes les revisions del capítol"), lambda: self._totes(True))
             menu.addAction(_("Rebutja totes les revisions del capítol"), lambda: self._totes(False))
-        menu.exec(self.llista.viewport().mapToGlobal(pos))
+        executa(menu, self.llista.viewport().mapToGlobal(pos))
 
     def comenca(self) -> None:
         self.refes()

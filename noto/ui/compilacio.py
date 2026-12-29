@@ -36,6 +36,7 @@ from ..nucli import compilacio as comp
 from ..nucli import etiquetes as et
 from ..nucli.noms import slug
 from .estil_panell import Casella, Desplegable, vesteix_dialeg
+from .un_cop import executa
 
 ESCENES = [
     (comp.ESCENES_SEPARADOR, N_("Una ratlla entre escenes (* * *)")),
@@ -387,7 +388,7 @@ class DialegCompila(QDialog):
         menu = QMenu(self)
         for e in self._estats:
             menu.addAction(e, lambda e=e: self.marca(True, {e}))
-        menu.exec(self._b_estat.mapToGlobal(self._b_estat.rect().bottomLeft()))
+        executa(menu, self._b_estat.mapToGlobal(self._b_estat.rect().bottomLeft()))
 
     def _actualitza_compila(self, *_args) -> None:
         n, total = len(self.triats()), self.l_capitols.count()
