@@ -822,8 +822,9 @@ una con su nombre (*Tareas*, *Tablero de encargos*…), y cada proyecto tiene la
 - El botón *Restaurar la composición* de la barra de herramientas (Ctrl+Alt+J) vuelve a la
   última que has usado. La flecha de al lado abre la lista, para elegir otra, cambiarle el
   nombre o eliminarla.
-- *Guardar la composición* (Ctrl+Alt+K) guarda los cambios en la última que has usado, sin
-  preguntar. La ayuda emergente del botón dice cuál es.
+- *Guardar la composición…* (Ctrl+Alt+K) guarda cómo lo tienes ahora, y antes te pregunta dónde:
+  puedes actualizar la última que has usado (la pregunta dice cuál es y qué documentos tiene) o
+  crear una nueva. Si la actualizas, se pierde como estaba.
 
 También salen en la paleta de órdenes, por el nombre, y a la izquierda de la barra de estado,
 abajo: el botón dice la última que has usado y abre la misma lista. A su lado, el botón con el

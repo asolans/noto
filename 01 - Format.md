@@ -698,7 +698,8 @@ Els documents que troba una consulta, una fila cadascun, amb els camps de la cap
 
 Visualitza → Composició, també a la barra d'eines: per anar d'un document a un altre i tornar de pressa a una manera de treballar. N'hi pot haver diverses, amb nom (*Tasques*, *Tauler d'encàrrecs*).
 
-- **La darrera utilitzada** (l'última que s'ha desat o restaurat) és la de *Restaura la composició* (`restaura_composicio`, Ctrl+Alt+J), el botó de la barra, i la de *Desa la composició* (`desa_composicio`, Ctrl+Alt+K), que hi desa els canvis sense preguntar. Si encara no n'hi ha cap, desar-la en demana el nom.
+- **La darrera utilitzada** (l'última que s'ha desat o restaurat) és la de *Restaura la composició* (`restaura_composicio`, Ctrl+Alt+J), el botó de la barra, i la que proposa *Desa la composició…* (`desa_composicio`, Ctrl+Alt+K).
+- **Desar-la** pregunta sempre (2026-12-29; abans substituïa la darrera utilitzada sense dir-ho): actualitzar la darrera utilitzada, que hi surt amb el nom i els documents que té desats, o fer-ne una de nova, amb un altre nom. El botó per defecte és *Fes-ne una de nova*, i a la pregunta de substituir-ne una pel nom, *No*: amb Retorn no se substitueix mai res. Si encara no n'hi ha cap, en demana el nom directament.
 - **La llista** (la fletxa del botó, *Composicions desades* al menú i, pel nom, la paleta d'ordres) torna a la que es tria, que passa a ser la darrera. Des d'aquí també se'n canvia el nom i se suprimeixen (es pregunta abans). Si se suprimeix la darrera utilitzada, ho passa a ser l'última de la llista.
 - **A la barra d'estat** (2026-12-27), al costat del selector de projectes: diu el nom de la darrera utilitzada i obre la mateixa llista.
 - **Una de nova**: *Desa la composició com a…* (`desa_composicio_com`). Els noms són com els de les consultes desades (§16 bis): no distingeixen majúscules i, amb `/`, porten la secció. Si ja n'hi ha una que es diu igual, es pregunta si se substitueix.

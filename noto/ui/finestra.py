@@ -257,8 +257,8 @@ ESTIL_GRUP_BARRA = (
 )
 # El consell de cada botó: què fa (el títol és el text del menú, i la drecera s'hi afegeix).
 CONSELLS_BARRA = {
-    "desa_composicio": N_("Desa com ho tens ara (els documents, on ets, els panells i les mides) a la darrera "
-                         "composició que has fet servir"),
+    "desa_composicio": N_("Desa com ho tens ara (els documents, on ets, els panells i les mides); pregunta si vols "
+                         "actualitzar la darrera composició que has fet servir o fer-ne una de nova"),
     "restaura_composicio": N_("Torna a la darrera composició que has fet servir; la fletxa obre la llista per "
                              "triar-ne una altra"),
     "envia_copia_correu": N_("Envia tot el projecte, comprimit, a la teva adreça de correu"),
@@ -1118,7 +1118,7 @@ class FinestraPrincipal(QMainWindow):
         self.barra_document.titol.seguit.connect(self.ves_a_ruta)
         self.consulta.canvia.connect(self._alinea_consulta)
         self._actualitza_obre_consulta()
-        accio("desa_composicio", _("Desa la &composició"), ["Ctrl+Alt+K"], self.desa_composicio)
+        accio("desa_composicio", _("Desa la &composició…"), ["Ctrl+Alt+K"], self.desa_composicio)
         accio("desa_composicio_com", _("Desa la composició co&m a…"), [], self.desa_composicio_com)
         accio("restaura_composicio", _("&Restaura la composició"), ["Ctrl+Alt+J"], lambda: self.restaura_composicio())
         # També a la fletxa del botó de la barra d'eines.
@@ -3419,12 +3419,15 @@ class FinestraPrincipal(QMainWindow):
                          if isinstance(d, dict) and isinstance(d.get("relatiu"), str))
 
     def desa_composicio(self) -> dict | None:
-        """Visualitza → Desa la composició: com està tot ara, a la darrera composició que s'ha fet
-        servir. Si encara no n'hi ha cap, en demana el nom."""
+        """Visualitza → Desa la composició…: com està tot ara. Pregunta si ha d'anar a la darrera
+        composició que s'ha fet servir o a una de nova; si encara no n'hi ha cap, en demana el nom."""
         if self.projecte is None:
             return None
         actual = self.posicions.composicio(self.projecte.arrel)
-        return self._desa_composicio(actual.nom) if actual is not None else self.desa_composicio_com()
+        tria = self.pregunta_desa_composicio(actual) if actual is not None else "nova"
+        if tria == "actualitza":
+            return self._desa_composicio(actual.nom)
+        return self.desa_composicio_com() if tria == "nova" else None
 
     def desa_composicio_com(self) -> dict | None:
         """Visualitza → Desa la composició com a…: amb un altre nom."""
@@ -3468,10 +3471,32 @@ class FinestraPrincipal(QMainWindow):
         return demana_nom(self, titol, _("Nom de la composició:"), proposta,
                           self.posicions.composicions(self.projecte.arrel))
 
+    def pregunta_desa_composicio(self, actual: Composicio) -> str | None:
+        """On es desa com està tot ara: "actualitza" (a `actual`, que es perd com era), "nova" o None
+        (enlloc). El botó per defecte és el que no substitueix res."""
+        caixa = QMessageBox(self)
+        caixa.setIcon(QMessageBox.Icon.Question)
+        caixa.setWindowTitle(_("Desa la composició"))
+        caixa.setTextFormat(Qt.TextFormat.PlainText)
+        caixa.setText(_("Vols actualitzar la composició «{}» o fer-ne una de nova?").format(
+            cp.nom_visible_desada(actual.nom)))
+        documents = self._consell_composicio(actual)
+        caixa.setInformativeText((_("Ara hi ha desat:") + f"\n{documents}\n\n" if documents else "")
+                                 + _("Si l'actualitzes, es perd com era."))
+        actualitza = caixa.addButton(_("&Actualitza"), QMessageBox.ButtonRole.DestructiveRole)
+        nova = caixa.addButton(_("Fes-ne una de &nova"), QMessageBox.ButtonRole.AcceptRole)
+        cancella = caixa.addButton(_("&Cancel·la"), QMessageBox.ButtonRole.RejectRole)
+        caixa.setDefaultButton(nova)
+        caixa.setEscapeButton(cancella)
+        caixa.exec()
+        boto = caixa.clickedButton()
+        return "actualitza" if boto is actualitza else "nova" if boto is nova else None
+
     def pregunta_sobreescriu_composicio(self, nom: str) -> bool:
+        S = QMessageBox.StandardButton
         return QMessageBox.question(self, _("Desa la composició"),
-                                    _("Ja hi ha una composició «{}». Vols substituir-la?").format(nom)) \
-            == QMessageBox.StandardButton.Yes
+                                    _("Ja hi ha una composició «{}». Vols substituir-la?").format(nom),
+                                    S.Yes | S.No, S.No) == S.Yes
 
     def pregunta_suprimeix_composicio(self, nom: str) -> bool:
         return QMessageBox.question(self, _("Suprimeix la composició"),

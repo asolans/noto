@@ -804,8 +804,9 @@ el seu nom (*Tasques*, *Tauler d'encàrrecs*…), i cada projecte té les seves.
 - El botó *Restaura la composició* de la barra d'eines (Ctrl+Alt+J) torna a la darrera que has
   fet servir. La fletxa del costat obre la llista, per triar-ne una altra, canviar-ne el nom o
   suprimir-la.
-- *Desa la composició* (Ctrl+Alt+K) desa els canvis a la darrera que has fet servir, sense
-  preguntar. El consell del botó diu quina és.
+- *Desa la composició…* (Ctrl+Alt+K) desa com ho tens ara, i abans et pregunta on: pots
+  actualitzar la darrera que has fet servir (la pregunta diu quina és i quins documents hi ha) o
+  fer-ne una de nova. Si l'actualitzes, es perd com era.
 
 També surten a la paleta d'ordres, pel nom, i a l'esquerra de la barra d'estat, a baix: el botó
 diu la darrera que has fet servir i obre la mateixa llista. Al seu costat, el botó amb el títol

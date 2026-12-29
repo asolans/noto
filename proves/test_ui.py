@@ -9961,9 +9961,24 @@ class VisorAlPanell(BaseFinestra):
         f.dret.posa("esquema")
         boto.click()
         self.assertEqual((f.element, f.dret.actual()), (f.projecte.capitols[0], "tasques"))
-        # Desa sense preguntar, a la mateixa.
+        # Desar-la pregunta on: cancel·lar no toca res, i una de nova no toca la que hi havia.
         f.obre_element(f.projecte.capitols[1])
+        preguntades = []
+        tries = [None, "nova", "nova", "actualitza"]
+        f.pregunta_desa_composicio = lambda c: preguntades.append(c.nom) or tries.pop(0)
+        abans = f.posicions.composicions(self.projecte)
         f.accions["desa_composicio"].trigger()
+        noms.append(None)  # una de nova, però sense nom
+        f.accions["desa_composicio"].trigger()
+        self.assertEqual(f.posicions.composicions(self.projecte), abans)
+        noms.append("Tercera")
+        f.accions["desa_composicio"].trigger()
+        self.assertEqual(f.posicions.composicions(self.projecte)[:2], abans)
+        self.assertEqual(f.posicions.composicio(self.projecte).nom, "Tercera")
+        f.posicions.suprimeix_composicio(self.projecte, "Tercera")
+        f.posicions.tria_composicio(self.projecte, "Tasques")
+        f.accions["desa_composicio"].trigger()
+        self.assertEqual(preguntades, ["Tasques"] * 4)
         self.assertEqual(f.posicions.composicio(self.projecte, "Tasques").dades["document"]["relatiu"],
                          f.projecte.capitols[1].relatiu)
         self.assertTrue(f.restaura_composicio("Tauler d'Encàrrecs"))
@@ -9984,6 +9999,27 @@ class VisorAlPanell(BaseFinestra):
         self.assertTrue(f.tanca_projecte())
         self.assertNotIn("Pendents", boto.toolTip())
         self.assertIn("Encara no n'hi ha cap", self.menu_composicions())
+
+    def test_la_pregunta_en_desar_una_composicio(self):
+        from noto.ui.posicions import Composicio
+        f = self.f
+        c = Composicio("Feina/Tasques", {"document": {"relatiu": "manuscrit/a.md"}})
+        vistes = []
+
+        def respon(text):
+            def exec_(caixa):
+                vistes.append((caixa.text(), caixa.informativeText(), caixa.defaultButton().text()))
+                next(b for b in caixa.buttons() if b.text().replace("&", "") == text).click()
+            return exec_
+        original = QMessageBox.exec
+        self.addCleanup(setattr, QMessageBox, "exec", original)
+        for text, resposta in (("Actualitza", "actualitza"), ("Fes-ne una de nova", "nova"), ("Cancel·la", None)):
+            QMessageBox.exec = respon(text)
+            self.assertEqual(f.pregunta_desa_composicio(c), resposta)
+        text, informacio, per_defecte = vistes[0]
+        self.assertIn("Tasques", text)
+        self.assertIn("manuscrit/a.md", informacio)
+        self.assertEqual(per_defecte, "Fes-ne una de &nova")  # Retorn no substitueix res
 
     def test_la_composicio_en_mode_recerca_no_mostra_la_part_literaria(self):
         f = self.f
