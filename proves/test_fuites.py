@@ -3,8 +3,10 @@
 Es compten els objectes de Qt que pengen de la finestra, i no els MB, que depenen de la màquina. Les
 altres proves no ho veurien: cadascuna té una finestra nova i l'elimina en acabar."""
 
+import gc
 import re
 import unittest
+import weakref
 from collections import Counter
 from pathlib import Path
 
@@ -12,6 +14,8 @@ try:
     from PySide6.QtCore import QEvent, QObject, QPoint, QTimer
     from PySide6.QtGui import QContextMenuEvent
     from PySide6.QtWidgets import QApplication, QMenu
+
+    from noto.ui import icones, temes
 except ImportError:  # pragma: no cover
     QApplication = None
 
@@ -39,6 +43,12 @@ class ExecNomesAmbLAjudant(unittest.TestCase):
             if n := len(re.findall(r"\.exec\(", codi)):
                 trobats[cami.name] = n
         self.assertEqual(trobats, self.PERMESOS)
+
+    def test_cap_fila_treta_sense_eliminar(self):
+        """`takeChildren` i `takeChild` no eliminen les files amb PySide: `esquema.buida_item`."""
+        trobats = [cami.name for cami in sorted(UI.glob("*.py"))
+                   if re.search(r"\.take(Children|Child|TopLevelItem)\(", cami.read_text(encoding="utf-8"))]
+        self.assertEqual(trobats, [])
 
 
 @unittest.skipIf(QApplication is None or test_ui.FinestraPrincipal is None, "PySide6 no hi és")
@@ -88,6 +98,84 @@ class Fuites(getattr(test_ui, "BaseFinestra", unittest.TestCase)):
                 ("canvis sense desar", f.pregunta_canvis),
                 ("conflicte", f.pregunta_conflicte)):
             self.comprova(nom, fes, 1)
+
+    def test_projecte(self):
+        """En tornar a obrir un projecte, els camps es refan sencers (també els completadors)."""
+        self.f.show()
+        self.comprova("obre un projecte", lambda: self.f.obre_projecte(self.projecte))
+        self.comprova("tanca'l i obre'l", lambda: (self.f.tanca_projecte(), self.f.obre_projecte(self.projecte)))
+
+    def test_files_de_l_arbre(self):
+        """Les files no són `QObject`: les que es treuen s'han d'eliminar igualment."""
+        f = self.f
+        vault = self.tmp / "vault"
+        vault.mkdir()
+        for nom in ("A.md", "B.md"):
+            (vault / nom).write_text("# Nota\n", encoding="utf-8", newline="\n")
+        f.demana_vault = lambda: vault
+        f.tria_vault()
+        capitol = next(c for c in f.projecte.capitols if len(c.escenes) > 1)
+        f.obre_element(capitol)
+        f._mostra_grup_vault()
+        carpeta = f._item_del_vault(vault)
+
+        def treu_una_nota():
+            (vault / "B.md").unlink()
+            self.assertTrue(f.actualitza_arbre_vault())
+
+        for nom, item, fes in (("recompte", f._items[id(capitol)], f._recompta),
+                               ("una nota que ja no hi és", carpeta, treu_una_nota),
+                               ("carpeta del vault", carpeta, lambda: f._reomple_carpeta_vault(vault))):
+            with self.subTest(nom):
+                self.assertGreater(item.childCount(), 0)
+                darrera = weakref.ref(item.child(item.childCount() - 1))
+                fes()
+                self.buida()
+                gc.collect()
+                self.assertIsNone(darrera())
+
+    def test_una_fila_eliminada_mentre_es_fa_servir(self):
+        """Obrir un capítol n'elimina les files de les escenes, també la que s'ha clicat."""
+        f = self.f
+        f.show()
+        capitols = [c for c in f.projecte.capitols if len(c.escenes) > 1]
+        for activat in (False, True):
+            f.obre_element(f.projecte.capitols[0])
+            f._item_activat(f._items[id(capitols[0])].child(1), activat)
+            self.assertIs(f.element, capitols[0])
+            self.assertEqual(f.escena_del_cursor(), 1)
+        # Arrossegant, l'arbre es pot refer: ni el destí marcat ni la fila per obrir no hi són.
+        arbre = f.arbre
+        arbre.desti_marcat = arbre.per_obrir = f._items[id(capitols[0])].child(0)
+        f._recompta()
+        self.assertIsNone(arbre.rectangle_desti())
+        arbre._obre_en_arrossegar()
+
+    def test_fletxes_i_icones_del_tema(self):
+        """El que es pinta es guarda per color: ni cada repintat ni cada tema no hi han d'afegir res."""
+        self.addCleanup(temes.aplica, temes.actual())
+        temes.aplica("fosc")
+        estil = temes._Estat.estil_tema
+        arbre = self.f.arbre
+        paleta = arbre.palette()
+        self.assertEqual(estil._paleta_fletxes(paleta).cacheKey(), estil._paleta_fletxes(paleta).cacheKey())
+        self.f.show()
+        for _ in range(COPS):
+            arbre.viewport().repaint()
+        paletes = len(estil._paletes)
+        for _ in range(COPS):
+            arbre.viewport().repaint()
+        self.assertEqual(len(estil._paletes), paletes)
+        self.assertGreater(paletes, 0)
+        for tema in ("clar", "fosc"):
+            temes.aplica(tema)
+            self.buida()
+            quantes = icones._pinta.cache_info().currsize
+        temes.aplica("clar")
+        self.buida()
+        temes.aplica("fosc")
+        self.buida()
+        self.assertLessEqual(icones._pinta.cache_info().currsize, quantes)
 
     def test_dialegs_no_modals(self):
         f = self.f

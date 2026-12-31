@@ -54,6 +54,14 @@ def buida(llista: QTreeWidget) -> None:
     llista.blockSignals(abans)
 
 
+def buida_item(item: QTreeWidgetItem) -> None:
+    """Treu i elimina els fills d'`item`, que ha de ser en un arbre. `takeChildren()` i
+    `takeChild()` no els eliminen mai amb PySide, encara que no se'n guardi cap (`01 - Format.md`,
+    §32 bis): uns 10 KB a cada recompte. Tampoc no es fa amb `clear()` (vegeu `buida`)."""
+    arbre = item.treeWidget()
+    arbre.model().removeRows(0, item.childCount(), arbre.indexFromItem(item))
+
+
 def _paraules(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 

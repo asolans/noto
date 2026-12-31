@@ -153,7 +153,7 @@ class DialegDadesProjecte(QDialog):
     def _treu(self) -> None:
         fila = self.l_estats.currentRow()
         if fila >= 0 and self.l_estats.count() > 1:
-            self.l_estats.takeItem(fila)
+            self.l_estats.model().removeRow(fila)
         self._seleccio(self.l_estats.currentRow())
 
     def _mou(self, pas: int) -> None:

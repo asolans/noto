@@ -45,6 +45,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from shiboken6 import isValid
+
 from .. import APP_ID
 from ..i18n import N_, _, ngettext
 from ..nucli import anotacions as an
@@ -127,7 +129,7 @@ from .mencions import PanellMencions
 from .carpetes import PanellCarpetes
 from .etiquetes import TOTS_DOS, PanellEtiquetes
 from .tasques import PanellTasques, omple_menu_tasca
-from .esquema import PanellEsquema
+from .esquema import PanellEsquema, buida_item
 from .estil_panell import vesteix_caixa
 from .config import carpeta_dades, config
 from . import editor as editor_mod
@@ -4042,7 +4044,7 @@ class FinestraPrincipal(QMainWindow):
             return
         if item.childCount() != 1 or item.child(0).data(0, ROL_VAULT) is not None:
             return  # ja s'havia llegit
-        item.takeChildren()
+        buida_item(item)
         for e in vlt.llista(entrada.cami, self.prefs.tots_els_fitxers):
             self._fill_vault(item, e)
         if item.childCount() == 0:
@@ -4712,7 +4714,7 @@ class FinestraPrincipal(QMainWindow):
         if item is None or (item.childCount() == 1 and item.child(0).data(0, ROL_VAULT) is None):
             return  # no s'havia llegit: es llegirà en desplegar-la
         desplegada = item.isExpanded()
-        item.takeChildren()
+        buida_item(item)
         QTreeWidgetItem(item, ["…", ""])
         if desplegada:
             self._desplega_vault(item)
@@ -4796,7 +4798,7 @@ class FinestraPrincipal(QMainWindow):
         # De les de fora cap endins: una carpeta que ja no hi és se'n va amb les de dins.
         for carpeta in sorted(llegides, key=lambda c: len(c.parts)):
             item = llegides[carpeta]
-            if item.treeWidget() is None:
+            if not isValid(item) or item.treeWidget() is None:
                 continue  # era dins d'una que s'ha tret
             canviat |= self._actualitza_carpeta_vault(item, carpeta)
         if canviat:
@@ -4822,7 +4824,7 @@ class FinestraPrincipal(QMainWindow):
             return False
         for i in reversed(range(item.childCount())):
             if clau(item.child(i)) not in claus:  # també «(buit)»
-                item.takeChild(i)
+                item.removeChild(item.child(i))  # no `takeChild`, que no l'elimina (§32 bis)
         for i, e in enumerate(nous):
             if i < item.childCount() and clau(item.child(i)) == (e.cami, e.tipus):
                 continue
@@ -4969,7 +4971,7 @@ class FinestraPrincipal(QMainWindow):
         """El grup de les còpies en conflicte, al final de l'arbre i només si n'hi ha."""
         for i in reversed(range(self.arbre.topLevelItemCount())):
             if self.arbre.topLevelItem(i).data(0, ROL_CONFLICTES):
-                self.arbre.takeTopLevelItem(i)
+                self.arbre.invisibleRootItem().removeChild(self.arbre.topLevelItem(i))
         if not self.projecte.conflictes:
             return
         g = QTreeWidgetItem([_("⚠ Còpies en conflicte"), str(len(self.projecte.conflictes))])
@@ -7588,7 +7590,7 @@ class FinestraPrincipal(QMainWindow):
         item.setToolTip(0, consell)
         self._posa_cedit(item, c.cami)
         expandit = item.isExpanded()
-        item.takeChildren()
+        buida_item(item)
         for i, (e, n) in enumerate(zip(c.escenes, per_escena)):
             fill = QTreeWidgetItem(item, [e.titol, str(n)])
             ArbreProjecte.marca_fix(fill)
@@ -7706,10 +7708,10 @@ class FinestraPrincipal(QMainWindow):
             if isinstance(element, Capitol):
                 self.outliner.selecciona(element, item.data(0, ROL_ESCENA))
                 return
+        escena = item.data(0, ROL_ESCENA)  # ara: en obrir el capítol, la fila de l'escena s'elimina
         self.mostra_editor()
         if element is not self.element and not self.obre_element(element):
             return
-        escena = item.data(0, ROL_ESCENA)
         if escena is not None:
             self._ves_a_escena(escena)
             # En obrir el capítol, les escenes de l'arbre es refan: es torna a seleccionar la mateixa.
@@ -9227,7 +9229,8 @@ class FinestraPrincipal(QMainWindow):
 
     def _apunta_moviment(self, m: "sf.Moviment | None") -> None:
         if m is not None:
-            self._moviments.append(m)
+            self._moviments.append(m)  # cadascun porta el text sencer dels documents que toca
+            del self._moviments[:-MAX_HISTORIAL]
             self._desfets.clear()
             self.outliner.posa_desfer(m.nom)
 

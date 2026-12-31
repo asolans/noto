@@ -8462,7 +8462,7 @@ class MoureAlVault(BaseVault):
         fonts.setExpanded(False)  # la carpeta del document obert, plegada: no s'hi torna
         self.assertTrue(self.deixa("Arxiu/Idea.md", "Arxiu", QAbstractItemView.DropIndicatorPosition.BelowItem))
         self.assertIs(self.f.arbre.currentItem(), self.fill(self.grup_recerca(), "Idea"))
-        self.assertFalse(fonts.isExpanded())
+        self.assertFalse(self.fill(self.grup_recerca(), "Fonts").isExpanded())
         self.assertTrue(self.deixa("Idea.md", "Fonts"))
         # Una carpeta dins d'una altra: el mateix.
         self.assertTrue(self.deixa("Fonts/sub", "Arxiu"))

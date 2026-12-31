@@ -62,6 +62,12 @@ def _pinta(nom: str, color: str, premuda: str | None, triada: str | None) -> QIc
     return resultat
 
 
+def oblida() -> None:
+    """En canviar de tema: les icones porten el color a dins i no es tornarien a demanar (25 MB
+    per color; editant un tema se'n proven molts, `01 - Format.md`, §32 bis)."""
+    _pinta.cache_clear()
+
+
 qAddPostRoutine(_pinta.cache_clear)  # cap imatge no pot sobreviure a l'aplicació
 
 

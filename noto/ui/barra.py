@@ -210,7 +210,7 @@ class PestanyaBarra(QWidget):
     def treu(self) -> None:
         fila = self.llista.currentRow()
         if fila >= 0:
-            self.llista.takeItem(fila)
+            self.llista.model().removeRow(fila)
             self._avisa()
 
     def mou(self, pas: int) -> None:

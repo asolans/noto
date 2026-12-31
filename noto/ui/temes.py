@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory, 
 
 from ..i18n import _
 from ..nucli import temes_propis as tp
+from . import icones
 
 SISTEMA, CLAR, FOSC, CONTRAST_ALT = "sistema", "clar", "fosc", "contrast_alt"
 FOSC_PHILEAS, FOSC_PUR, SEPIA, FOSFOR = "fosc_phileas", "fosc_pur", "sepia", "fosfor"
@@ -259,8 +260,26 @@ class EstilTema(QProxyStyle):
     Flatpak) no es veien.
     """
 
+    MAX_PALETES = 16
+
     def __init__(self):
         super().__init__("Fusion")
+        self._paletes: dict[tuple, QPalette] = {}
+
+    def _paleta_fletxes(self, original: QPalette) -> QPalette:
+        """La de les fletxes per a la paleta d'una vista: sempre la mateixa per a la mateixa. Qt desa
+        cada fletxa pintada a la seva memòria cau amb la paleta de clau: amb una de nova cada cop,
+        no n'aprofitaria cap i s'ompliria (`01 - Format.md`, §32 bis)."""
+        clau = (original.cacheKey(), original.currentColorGroup())
+        pal = self._paletes.get(clau)
+        if pal is None:
+            pal = QPalette(original)
+            for grup in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive, QPalette.ColorGroup.Disabled):
+                pal.setColor(grup, R.WindowText, original.color(grup, R.Text))
+            if len(self._paletes) >= self.MAX_PALETES:
+                self._paletes.clear()
+            self._paletes[clau] = pal
+        return pal
 
     def drawControl(self, element, opcio, pintor, giny=None) -> None:
         if element == QStyle.ControlElement.CE_MenuItem and isinstance(opcio, QStyleOptionMenuItem) \
@@ -277,10 +296,7 @@ class EstilTema(QProxyStyle):
     def drawPrimitive(self, element, opcio, pintor, giny=None) -> None:
         if element == QStyle.PrimitiveElement.PE_IndicatorBranch:
             original = QPalette(opcio.palette)
-            pal = QPalette(original)
-            for grup in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive, QPalette.ColorGroup.Disabled):
-                pal.setColor(grup, R.WindowText, original.color(grup, R.Text))
-            opcio.palette = pal
+            opcio.palette = self._paleta_fletxes(original)
             try:
                 super().drawPrimitive(element, opcio, pintor, giny)
             finally:
@@ -341,6 +357,7 @@ def aplica(tema: str) -> bool:
     if tema == actual() and taules[:3] == _Estat.taules[:3]:
         _Estat.taules = taules  # només el fons gràfic: ni l'estil ni la paleta no canvien
         return True
+    icones.oblida()  # abans de la paleta nova, que fa pintar les d'ara
     hints = QGuiApplication.styleHints()
     if tema == SISTEMA:
         if _Estat.estil.casefold() == "fusion":

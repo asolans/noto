@@ -900,7 +900,14 @@ Visualitza → Composició, també a la barra d'eines: per anar d'un document a 
 
 - **Obrir-los**: sempre amb `un_cop.executa(giny, …)`, que l'elimina en acabar; qui el crida en pot llegir els valors tot seguit. Els que no són modals (la paleta, l'ajuda, la llista de projectes, les estadístiques), amb `WA_DeleteOnClose`. Un menú que es torna a omplir i té submenús, amb `desades.buida_menu`: `clear()` no els treu.
 - **Les proves**: cap `.exec(` fora de l'ajudant (`ExecNomesAmbLAjudant`, amb la llista de les excepcions) i, repetint cada acció en una sola finestra, cap objecte de Qt de més (`Fuites`). Es compten objectes i no MB, que depenen de la màquina. Les altres proves no ho veuen: cadascuna elimina la finestra en acabar.
-- **Mesures** (el mateix dia, a Linux i sense pantalla): 160 MB amb la finestra buida, 190 amb un llibre de 160.000 paraules i 213 amb un vault de 3.000 notes; estable escrivint, desant, canviant de projecte i als panells, els PDF, les imatges, els EPUB, la cerca i la taula. Canviar de capítol hi deixa uns 20 KB cada cop, de Qt i no de Python: no se'n sap la causa (uns 25 MB en 1.200 canvis).
+- **Mesures** (el mateix dia, a Linux i sense pantalla): 160 MB amb la finestra buida, 190 amb un llibre de 160.000 paraules i 213 amb un vault de 3.000 notes; estable escrivint, desant, canviant de projecte i als panells, els PDF, les imatges, els EPUB, la cerca i la taula. Canviar de capítol hi deixava uns 20 KB cada cop: les dues primeres causes de sota.
+- **Què més en perdia** (2026-12-31; mesurat amb `mallinfo2`, repetint cada acció):
+  - *Files de l'arbre*: amb PySide, `takeChildren()` i `takeChild()` no eliminen mai les files, encara que no se'n guardi cap. Passava a cada recompte (cada pausa en escriure) d'un capítol amb escenes i en refer una carpeta del vault. Ara, `esquema.buida_item` (pel model) o `removeChild`. Com que la fila s'elimina de debò, el que en llegeix alguna cosa ho ha de fer **abans** d'obrir el document, i el que en guarda una (arrossegar), comprovar-la amb `isValid`.
+  - *Fletxes de plegar*: `EstilTema` feia una paleta nova per a cada fletxa, i Qt desa cada fletxa pintada amb la paleta de clau: uns 9 KB a cada repintat de l'arbre, també en passar-hi el ratolí, fins al límit de la memòria cau de Qt, que quedava plena de repetides. Ara, sempre la mateixa per a la mateixa vista (`_paleta_fletxes`).
+  - *Icones*: 25 MB per a cada color de tema provat (fins a unes 7 vegades, editant-ne un). Ara, només les del tema d'ara (`icones.oblida`).
+  - *Completadors del panell de metadades*: tres per cada vegada que es refeien les llistes. Qt només elimina el d'abans si és fill del camp de text, no del desplegable.
+  - *Moviments del Pla*: els que es poden desfer porten el text sencer dels documents; se'n guarden 100.
+  - Després, obrir documents, escriure, tots els panells, la consulta (text, lectura, PDF, EPUB, HTML, imatges), l'outliner, el Pla, la taula, els temes i obrir projectes queden per sota d'1 KB per vegada.
 
 ## 33. Temes de colors de l'usuari
 

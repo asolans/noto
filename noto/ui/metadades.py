@@ -558,7 +558,8 @@ class PanellMetadades(QScrollArea):
                 w.addItems(["", *titols(grup)])
                 w.setCurrentText(text)
                 w.blockSignals(False)
-                completador = QCompleter(noms(grup), w)
+                # Fill del camp de text, i no del desplegable: Qt només elimina el d'abans si ho és.
+                completador = QCompleter(noms(grup), w.lineEdit())
                 completador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
                 completador.setFilterMode(Qt.MatchFlag.MatchContains)
                 w.setCompleter(completador)

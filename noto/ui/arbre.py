@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
+from shiboken6 import isValid
+
 from ..i18n import N_, _
 from ..nucli.vault import NOTA, Entrada, sense_inclosos
 from . import fitxers_de_fora, icones
@@ -496,7 +498,8 @@ class ArbreProjecte(QTreeWidget):
 
     def _obre_en_arrossegar(self) -> None:
         item = self.per_obrir
-        if item is not None and item.treeWidget() is self and not item.isExpanded():
+        # L'arbre es pot haver refet mentre s'arrossega (ha canviat el vault): la fila ja no hi és.
+        if item is not None and isValid(item) and item.treeWidget() is self and not item.isExpanded():
             item.setExpanded(True)  # una carpeta del vault encara no llegida es llegeix ara
             self.viewport().update()  # el marc del destí n'inclou els fills
 
@@ -589,7 +592,7 @@ class ArbreProjecte(QTreeWidget):
     def rectangle_desti(self) -> QRect | None:
         """El que ocupa el destí marcat a la vista: la seva fila i les dels seus fills visibles."""
         item = self.desti_marcat
-        if item is None:
+        if item is None or not isValid(item):
             return None
         rect = self.visualItemRect(item)
         if rect.isEmpty():
